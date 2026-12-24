@@ -1,0 +1,93 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "items": [
+    {
+     "ref": "cmusf0is65ge9jcry2uuegnma",
+     "role": "user",
+     "kind": "typed",
+     "status": "complete",
+     "ply": null,
+     "fallback": null,
+     "text": "Is it bad to trade queens when I am a pawn up?",
+     "sentences": [],
+     "verified": false,
+     "annotations": null,
+     "rating": null,
+     "createdAt": "2026-12-15T18:30:00.000Z"
+    },
+    {
+     "ref": "cmf2j95zr707rz5zsbfqgzmeh",
+     "role": "coach",
+     "kind": "typed",
+     "status": "complete",
+     "ply": null,
+     "fallback": null,
+     "text": null,
+     "sentences": [
+      {
+       "t": "No, it is usually good.",
+       "v": true,
+       "c": []
+      },
+      {
+       "t": "With fewer pieces on the board an extra pawn is closer to becoming a queen.",
+       "v": true,
+       "c": []
+      },
+      {
+       "t": "Keep some pawns on, and avoid opposite-coloured bishops.",
+       "v": true,
+       "c": []
+      }
+     ],
+     "verified": true,
+     "annotations": null,
+     "rating": null,
+     "createdAt": "2026-12-15T18:30:04.000Z"
+    },
+    {
+     "ref": "cmajhh1bva4sldzkeliotdmx9",
+     "role": "user",
+     "kind": "chip",
+     "status": "complete",
+     "ply": null,
+     "fallback": null,
+     "text": "Explain the Italian Game",
+     "sentences": [],
+     "verified": false,
+     "annotations": null,
+     "rating": null,
+     "createdAt": "2026-12-18T18:30:00.000Z"
+    },
+    {
+     "ref": "cm8qv8vy80vtqs5ugsdwcnce1",
+     "role": "coach",
+     "kind": "chip",
+     "status": "complete",
+     "ply": null,
+     "fallback": null,
+     "text": null,
+     "sentences": [
+      {
+       "t": "White puts the bishop on c4, where it looks at f7.",
+       "v": true,
+       "c": []
+      },
+      {
+       "t": "Castle early, then choose: c3 and d4 for the centre, or d3 for a slow game.",
+       "v": true,
+       "c": []
+      }
+     ],
+     "verified": true,
+     "annotations": null,
+     "rating": null,
+     "createdAt": "2026-12-18T18:30:04.000Z"
+    }
+   ],
+   "nextCursor": null
+  }
+ }
+}

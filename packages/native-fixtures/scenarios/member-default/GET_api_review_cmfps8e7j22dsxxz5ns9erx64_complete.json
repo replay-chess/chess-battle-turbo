@@ -1,0 +1,63 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "v": 1,
+   "ref": "cmfps8e7j22dsxxz5ns9erx64",
+   "header": {
+    "eyebrow": "Review · vs pawnstorm22 · 0–1",
+    "opponentName": "pawnstorm22",
+    "resultLabel": "0–1"
+   },
+   "accuracy": 79,
+   "moments": [
+    {
+     "ply": 19,
+     "moveLabel": "10…",
+     "fenAfter": "r3kbnr/ppp3pp/5p2/2q1p3/2PnP3/2N2N2/PPP3PP/R1BQ1R1K w kq - 4 11",
+     "playedSan": "Nd4",
+     "bestSan": "Qxc4",
+     "judgement": "blunder",
+     "why0": "Qxc4 wins the pawn on c4.",
+     "result": "revealed",
+     "inBank": true
+    },
+    {
+     "ply": 35,
+     "moveLabel": "18…",
+     "fenAfter": "1k1r3r/pp4pp/2qb1p2/8/P1Pp1BQ1/1P6/2P3PP/R4R1K w - - 4 19",
+     "playedSan": "Bd6",
+     "bestSan": "Ka8",
+     "judgement": "inaccuracy",
+     "why0": "Ka8 answers the check.",
+     "result": "found",
+     "inBank": true
+    },
+    {
+     "ply": 45,
+     "moveLabel": "23…",
+     "fenAfter": "1k1r3r/1p2Q3/p7/7p/P1Pp4/1Pq5/2P3PP/4RR1K w - - 0 24",
+     "playedSan": "a6",
+     "bestSan": "Qxc2",
+     "judgement": "blunder",
+     "why0": "Qxc2 wins the pawn on c2.",
+     "result": "found_retry",
+     "inBank": true
+    }
+   ],
+   "found": 2,
+   "reviewed": 3,
+   "isClean": false,
+   "bestDecision": "Your best decision: 12…O-O-O.",
+   "brilliant": 0,
+   "standouts": [],
+   "bestThisMonth": false,
+   "partial": false,
+   "shareEnabled": true,
+   "added": 3,
+   "nextDueAt": "2026-12-26T08:00:00.000Z",
+   "nextDueLabel": "Saturday",
+   "drillHref": "/train/bank/session?game=cmfps8e7j22dsxxz5ns9erx64"
+  }
+ }
+}

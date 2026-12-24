@@ -1,0 +1,87 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "scope": "game",
+   "thread": null,
+   "messages": [],
+   "nextCursor": null,
+   "game": {
+    "ref": "cm8g4xcz6r4dohn18cc37nzrm",
+    "opponentName": "alapin_al",
+    "userName": "knightowl_88",
+    "userRating": 863,
+    "opponentRating": 859,
+    "userRatingLabel": "863",
+    "opponentRatingLabel": "859",
+    "userColor": "w",
+    "result": "1-0",
+    "openingName": "Sicilian Defense: Delayed Alapin Variation, with e6"
+   },
+   "analysis": {
+    "status": "done",
+    "gradedPlies": 37,
+    "totalPlies": 37
+   },
+   "quota": {
+    "state": "ok",
+    "scope": null,
+    "period": "month",
+    "remainingToday": 26,
+    "remainingPeriod": 113,
+    "resetsAt": "2026-12-25T00:00:00.000Z",
+    "label": "ENGINE-CHECKED ANSWERS"
+   },
+   "limits": {
+    "questionMaxChars": 500
+   },
+   "plyView": {
+    "ply": 18,
+    "position": {
+     "fen": "rnbqkb1r/1p3pp1/p2p3p/3Pp3/4n3/5N2/PP1BBPPP/RN1Q1RK1 w kq - 0 10",
+     "sideToMove": "w",
+     "orient": "w",
+     "lastMove": {
+      "from": "f6",
+      "to": "e4",
+      "san": "Nxe4"
+     },
+     "label": "After 9…Nxe4 · White to move"
+    },
+    "explain": null,
+    "starter": {
+     "sentences": [
+      "I’ve been through your game against alapin_al. No mistakes went into your Mistake Bank. Your best decision: 10.Qa4+.",
+      "Pick a question, or play a move on the board to ask “what if”. Every answer is checked against the engine before you see it."
+     ]
+    },
+    "suggestions": [
+     {
+      "key": "why_good",
+      "label": "Why was 10.Qa4+ a great move?"
+     },
+     {
+      "key": "plan",
+      "label": "What’s the plan here?"
+     },
+     {
+      "key": "what_if",
+      "label": "What if Bxh6?"
+     }
+    ],
+    "engineLine": {
+     "fen": "rnbqkb1r/1p3pp1/p2p3p/3Pp3/4n3/5N2/PP1BBPPP/RN1Q1RK1 w kq - 0 10",
+     "moveNo": 10,
+     "sideToMove": "w",
+     "san": [
+      "Qa4+"
+     ],
+     "uci": [
+      "d1a4"
+     ],
+     "evalText": "+3.2"
+    }
+   }
+  }
+ }
+}

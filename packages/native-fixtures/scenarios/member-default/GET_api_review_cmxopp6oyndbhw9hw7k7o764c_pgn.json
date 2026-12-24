@@ -1,0 +1,8 @@
+{
+ "status": 200,
+ "headers": {
+  "content-type": "application/x-chess-pgn; charset=utf-8",
+  "content-disposition": "attachment; filename=\"replaychess-2026-11-16-exchange_ed.pgn\""
+ },
+ "body": "[Event \"Casual game\"]\n[Site \"ReplayChess\"]\n[Date \"2026.11.16\"]\n[White \"exchange_ed\"]\n[Black \"knightowl_88\"]\n[Result \"0-1\"]\n[ECO \"C41\"]\n[Opening \"Philidor Defense: Exchange Variation\"]\n\n1. e4 e5 2. Nf3 d6 3. d4 exd4 4. Nxd4 Nc6 5. Bc4 g6 6. Be3 Bg7 7. Nc3 Nge7 8. Qd2 O-O 9. O-O-O Nxd4 10. Bxd4 Nc6 11. Bxg7 Kxg7 12. h4 Be6 13. Bxe6 fxe6 14. h5 Qf6 15. hxg6 hxg6 16. Qh6+ Kf7 17. f4 0-1\n"
+}

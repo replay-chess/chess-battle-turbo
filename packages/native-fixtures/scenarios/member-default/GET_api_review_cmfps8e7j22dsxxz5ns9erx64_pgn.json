@@ -1,0 +1,8 @@
+{
+ "status": 200,
+ "headers": {
+  "content-type": "application/x-chess-pgn; charset=utf-8",
+  "content-disposition": "attachment; filename=\"replaychess-2026-12-08-pawnstorm22.pgn\""
+ },
+ "body": "[Event \"Rated game\"]\n[Site \"ReplayChess\"]\n[Date \"2026.12.08\"]\n[White \"pawnstorm22\"]\n[Black \"knightowl_88\"]\n[Result \"0-1\"]\n[ECO \"C30\"]\n[Opening \"King's Gambit\"]\n\n1. e4 e5 2. f4 f6 3. Nf3 Nc6 4. Bc4 d6 5. O-O Qe7 6. d3 Be6 7. fxe5 Bxc4 8. dxc4 dxe5 9. Nc3 Qc5+ 10. Kh1 Nd4 11. Nxd4 exd4 12. Nd5 O-O-O 13. b3 Ne7 14. a4 Nxd5 15. exd5 c6 16. dxc6 Qxc6 17. Qg4+ Kb8 18. Bf4+ Bd6 19. Bxd6+ Qxd6 20. Qxg7 h5 21. Qxf6 Qb4 22. Rae1 Qc3 23. Qe7 a6 24. Re6 Rhe8 25. Qf7 Rxe6 26. Qxe6 Qxc2 27. Qe5+ Ka8 0-1\n"
+}

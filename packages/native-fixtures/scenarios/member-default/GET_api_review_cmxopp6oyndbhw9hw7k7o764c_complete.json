@@ -1,0 +1,41 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "v": 1,
+   "ref": "cmxopp6oyndbhw9hw7k7o764c",
+   "header": {
+    "eyebrow": "Review · vs exchange_ed · 0–1",
+    "opponentName": "exchange_ed",
+    "resultLabel": "0–1"
+   },
+   "accuracy": 89,
+   "moments": [
+    {
+     "ply": 27,
+     "moveLabel": "14…",
+     "fenAfter": "r4r2/ppp3kp/2nppqp1/7P/4P3/2N5/PPPQ1PP1/2KR3R w - - 1 15",
+     "playedSan": "Qf6",
+     "bestSan": "g5",
+     "judgement": "inaccuracy",
+     "why0": "g5 brings the pawn to g5.",
+     "result": null,
+     "inBank": true
+    }
+   ],
+   "found": 0,
+   "reviewed": 0,
+   "isClean": false,
+   "bestDecision": "Your best decision: 11…Kxg7, the only move that held.",
+   "brilliant": 0,
+   "standouts": [],
+   "bestThisMonth": false,
+   "partial": true,
+   "shareEnabled": true,
+   "added": 1,
+   "nextDueAt": "2026-12-27T08:00:00.000Z",
+   "nextDueLabel": "Sunday",
+   "drillHref": "/train/bank/session?game=cmxopp6oyndbhw9hw7k7o764c"
+  }
+ }
+}

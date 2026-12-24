@@ -1,0 +1,405 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "v": 1,
+   "ref": "cmdco5op79r1lewpl10ntuope",
+   "status": "done",
+   "game": {
+    "mode": "online",
+    "source": "replay",
+    "startFen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+    "startPly": 0,
+    "tc": {
+     "label": "Rapid 10+0",
+     "timeClass": "rapid",
+     "initialSec": 600,
+     "incSec": 0
+    },
+    "result": "0-1",
+    "endLabel": "0–1 resigned",
+    "playedAt": "2026-12-14T17:20:00.000Z",
+    "playedAtLabel": "Dec 14",
+    "opening": {
+     "eco": "C47",
+     "name": "Four Knights Game: Italian Variation"
+    },
+    "legend": null
+   },
+   "players": {
+    "w": {
+     "name": "rook_lift_lu",
+     "rating": 1173,
+     "initials": "RO",
+     "kind": "member",
+     "isYou": false
+    },
+    "b": {
+     "name": "knightowl_88",
+     "rating": 1176,
+     "initials": "KN",
+     "kind": "member",
+     "isYou": true
+    }
+   },
+   "you": "b",
+   "moves": "e2e4 e7e5 g1f3 b8c6 f1c4 g8f6 b1c3 g7g6 h2h3 f8g7 e1g1 e8g8 d2d3 f8e8 c1g5 d7d5 e4d5 h7h6 g5f6 d8f6 d5c6 f6c6 a2a3 e5e4 c4b5 c6e6 b5e8 e6e8 d3e4 b7b6 c3d5 e8e4 f1e1 e4f5 e1e8 g8h7 g2g4 f5d7 e8e7 d7c6 e7f7 c8b7 f3e5 c6d5 d1d5 b7d5 a1d1 d5f7 e5f7 g7b2 a3a4 a8e8 g1g2 e8e2 d1d7 e2c2 f7e5 h7h8 e5g6 h8g8 d7c7 c2c7",
+   "san": "e4 e5 Nf3 Nc6 Bc4 Nf6 Nc3 g6 h3 Bg7 O-O O-O d3 Re8 Bg5 d5 exd5 h6 Bxf6 Qxf6 dxc6 Qxc6 a3 e4 Bb5 Qe6 Bxe8 Qxe8 dxe4 b6 Nd5 Qxe4 Re1 Qf5 Re8+ Kh7 g4 Qd7 Re7 Qc6 Rxf7 Bb7 Ne5 Qxd5 Qxd5 Bxd5 Rd1 Bxf7 Nxf7 Bxb2 a4 Re8 Kg2 Re2 Rd7 Rxc2 Ne5+ Kh8 Nxg6+ Kg8 Rxc7 Rxc7",
+   "clocks": [
+    600000,
+    600000,
+    598000,
+    598000,
+    595000,
+    584000,
+    591000,
+    568000,
+    585000,
+    567000,
+    583000,
+    566000,
+    576000,
+    564000,
+    562000,
+    546000,
+    555000,
+    524000,
+    541000,
+    519000,
+    538000,
+    513000,
+    519000,
+    503000,
+    516000,
+    469000,
+    514000,
+    468000,
+    510000,
+    460000,
+    488000,
+    449000,
+    465000,
+    429000,
+    442000,
+    419000,
+    410000,
+    386000,
+    391000,
+    357000,
+    368000,
+    344000,
+    342000,
+    327000,
+    328000,
+    327000,
+    315000,
+    316000,
+    313000,
+    304000,
+    303000,
+    285000,
+    284000,
+    275000,
+    266000,
+    252000,
+    250000,
+    245000,
+    244000,
+    241000,
+    230000,
+    234000
+   ],
+   "analysis": {
+    "version": 1,
+    "engineLabel": "Stockfish 18",
+    "depthLabel": "depth 18",
+    "gradedPlies": 62,
+    "totalPlies": 62,
+    "evals": [
+     32,
+     32,
+     31,
+     36,
+     48,
+     24,
+     24,
+     -29,
+     100,
+     32,
+     36,
+     -15,
+     30,
+     33,
+     117,
+     9,
+     167,
+     142,
+     402,
+     378,
+     384,
+     382,
+     461,
+     347,
+     379,
+     407,
+     463,
+     412,
+     478,
+     470,
+     489,
+     486,
+     484,
+     486,
+     662,
+     485,
+     474,
+     498,
+     527,
+     514,
+     579,
+     603,
+     750,
+     482,
+     489,
+     498,
+     484,
+     26,
+     19,
+     0,
+     63,
+     64,
+     92,
+     10,
+     26,
+     18,
+     19,
+     15,
+     37,
+     42,
+     42,
+     -520,
+     -497
+    ],
+    "best": "e2e4 e7e5 g1f3 b8c6 f1b5 g8f6 d2d3 f6e4 e1g1 f8g7 d2d3 f6e4 d2d3 d7d6 f3g5 h7h6 c3d5 c6a5 g5f6 d8f6 c3e4 a7a6 c4b5 c6b6 c4b5 c6b6 d3e4 e4f3 d3e4 g7c3 d1d3 e8e4 f1e1 e4c4 d5e7 g8h7 d5e7 f5d7 d5f6 d7c6 e7f7 h7h8 d1d4 c6d5 d1d5 b7d5 f7c7 d5f7 e5f7 a8f8 a3a4 b2g7 d1d7 e8e7 d1d7 e2c2 f7e5 h7g8 e5g6 h8g8 g6e7 c2c7",
+    "j": "kkkkkkkMIbggbIIMgXGbEgIEbgggbEEbbIIbEbEbbgIbGbXGGIbgIEbbbgbFXG",
+    "accuracy": {
+     "w": 75,
+     "b": 85
+    },
+    "phaseAccuracy": {
+     "w": [
+      84,
+      86,
+      39
+     ],
+     "b": [
+      70,
+      90,
+      91
+     ]
+    },
+    "phases": {
+     "middlegamePly": 27,
+     "endgamePly": 46
+    },
+    "counts": {
+     "w": [
+      0,
+      0,
+      3,
+      9,
+      4,
+      3,
+      4,
+      0,
+      0,
+      6,
+      0,
+      0,
+      2
+     ],
+     "b": [
+      0,
+      0,
+      2,
+      9,
+      3,
+      7,
+      3,
+      1,
+      0,
+      3,
+      2,
+      0,
+      1
+     ]
+    },
+    "failure": null,
+    "queue": null
+   },
+   "review": {
+    "textStatus": "ready",
+    "textJobQueued": false,
+    "summary": [
+     {
+      "t": "You played at 85 accuracy; your opponent at 75.",
+      "v": false
+     },
+     {
+      "t": "The game was decided on move 31 by your opponent’s Rxc7.",
+      "v": false
+     },
+     {
+      "t": "3 moments are worth a second look.",
+      "v": false
+     }
+    ],
+    "coachLine": {
+     "t": "The game was decided on move 31 by your opponent’s Rxc7.",
+     "v": false
+    },
+    "phaseLine": "Opening lost the thread · middlegame solid · endgame won it",
+    "headline": "Opponent’s Rxc7 decided it · move 31",
+    "isClean": false,
+    "bestPly": 47,
+    "bestDecision": "Your best decision: 24…Bxf7, the only move that held.",
+    "moments": [
+     {
+      "ply": 7,
+      "moveLabel": "4…",
+      "judgement": "mistake",
+      "playedUci": "g7g6",
+      "playedSan": "g6",
+      "bestUci": "f6e4",
+      "bestSan": "Nxe4",
+      "accept": [
+       "f6e4"
+      ],
+      "line": "f6e4 c3e4 d7d5",
+      "lineSan": "Nxe4 Nxe4 d5",
+      "winBefore": 52.7,
+      "winAfter": 40.9,
+      "intent": "attack",
+      "ask": "Move 4. The position is still close. What would you play?",
+      "why": [
+       {
+        "t": "Nxe4 aims the knight at the king.",
+        "v": false
+       },
+       {
+        "t": "You lose about 12 win% points, so this is a mistake.",
+        "v": false
+       }
+      ],
+      "plan": {
+       "attack": "Right instinct. Nxe4 aims the knight at the king.",
+       "defend": "You were thinking: defend. The engine’s idea here was to attack: Nxe4 aims the knight at the king.",
+       "trade": "You were thinking: trade. The engine’s idea here was to attack: Nxe4 aims the knight at the king.",
+       "improve": "You were thinking: improve a piece. The engine’s idea here was to attack: Nxe4 aims the knight at the king.",
+       "unsure": "The engine’s idea here was to attack: Nxe4."
+      },
+      "inBank": true,
+      "card": {
+       "ref": "m_HbzUbeoVmMvG6Q",
+       "dueLabel": "Jan 8"
+      },
+      "result": "revealed",
+      "attempts": 2
+     },
+     {
+      "ply": 13,
+      "moveLabel": "7…",
+      "judgement": "inaccuracy",
+      "playedUci": "f8e8",
+      "playedSan": "Re8",
+      "bestUci": "d7d6",
+      "bestSan": "d6",
+      "accept": [
+       "d7d6",
+       "a7a6",
+       "h7h6"
+      ],
+      "line": "d7d6 a2a4 c6d4 f3d4 e5d4",
+      "lineSan": "d6 a4 Nd4 Nxd4 exd4",
+      "winBefore": 47,
+      "winAfter": 39.4,
+      "intent": "defend",
+      "ask": "Move 7. The position is still close. What would you play?",
+      "why": [
+       {
+        "t": "d6 protects the pawn on e5.",
+        "v": false
+       },
+       {
+        "t": "You lose about 8 win% points, so this is an inaccuracy, not a disaster.",
+        "v": false
+       }
+      ],
+      "plan": {
+       "attack": "You were thinking: attack. The engine’s idea here was to defend: d6 protects the pawn on e5.",
+       "defend": "Right instinct. d6 protects the pawn on e5.",
+       "trade": "You were thinking: trade. The engine’s idea here was to defend: d6 protects the pawn on e5.",
+       "improve": "You were thinking: improve a piece. The engine’s idea here was to defend: d6 protects the pawn on e5.",
+       "unsure": "The engine’s idea here was to defend: d6."
+      },
+      "inBank": true,
+      "card": {
+       "ref": "m_XLPwj0bVMgBqg",
+       "dueLabel": "Jan 22"
+      },
+      "result": "found",
+      "attempts": 1
+     },
+     {
+      "ply": 17,
+      "moveLabel": "9…",
+      "judgement": "blunder",
+      "playedUci": "h7h6",
+      "playedSan": "h6",
+      "bestUci": "c6a5",
+      "bestSan": "Na5",
+      "accept": [
+       "c6a5"
+      ],
+      "line": "c6a5 c3e4 h7h6 e4f6 g7f6 g5f6 d8f6",
+      "lineSan": "Na5 Ne4 h6 Nxf6+ Bxf6 Bxf6 Qxf6",
+      "winBefore": 37.2,
+      "winAfter": 18.5,
+      "intent": "defend",
+      "ask": "Move 9. White’s pawn on d5 is eyeing your knight on c6. What would you play?",
+      "why": [
+       {
+        "t": "Na5 takes the knight on c6 out of danger.",
+        "v": false
+       },
+       {
+        "t": "You lose about 19 win% points, so this is a blunder.",
+        "v": false
+       }
+      ],
+      "plan": {
+       "attack": "You were thinking: attack. The engine’s idea here was to defend: Na5 takes the knight on c6 out of danger.",
+       "defend": "Right instinct. Na5 takes the knight on c6 out of danger.",
+       "trade": "You were thinking: trade. The engine’s idea here was to defend: Na5 takes the knight on c6 out of danger.",
+       "improve": "You were thinking: improve a piece. The engine’s idea here was to defend: Na5 takes the knight on c6 out of danger.",
+       "unsure": "The engine’s idea here was to defend: Na5."
+      },
+      "inBank": true,
+      "card": {
+       "ref": "m_DzE3E69P13YeXO",
+       "dueLabel": "Today"
+      },
+      "result": "found_retry",
+      "attempts": 2
+     }
+    ],
+    "progress": {
+     "momentIndex": 3,
+     "startedAt": "2026-12-14T17:32:00.000Z",
+     "completedAt": "2026-12-14T17:39:00.000Z"
+    }
+   },
+   "share": null
+  }
+ }
+}

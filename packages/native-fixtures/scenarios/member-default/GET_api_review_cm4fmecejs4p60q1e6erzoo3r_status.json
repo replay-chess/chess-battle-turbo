@@ -1,0 +1,33 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "v": 1,
+   "analysis": {
+    "status": "done",
+    "gradedPlies": 67,
+    "totalPlies": 67,
+    "failedAtPly": null,
+    "retryable": false,
+    "retryAt": null,
+    "code": null,
+    "etaSec": null
+   },
+   "review": {
+    "ready": true,
+    "accuracy": 95,
+    "momentsCount": 1,
+    "isClean": false,
+    "coachLine": "The game was decided on move 14 by your opponent’s Ba5.",
+    "coachLineVerified": false
+   },
+   "comparison": null,
+   "bank": {
+    "count": 1,
+    "plies": [
+     8
+    ]
+   }
+  }
+ }
+}

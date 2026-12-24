@@ -1,0 +1,33 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "v": 1,
+   "analysis": {
+    "status": "done",
+    "gradedPlies": 56,
+    "totalPlies": 56,
+    "failedAtPly": null,
+    "retryable": false,
+    "retryAt": null,
+    "code": null,
+    "etaSec": null
+   },
+   "review": {
+    "ready": true,
+    "accuracy": 92,
+    "momentsCount": 1,
+    "isClean": false,
+    "coachLine": "The game was decided on move 22 by your opponent’s Qh5.",
+    "coachLineVerified": false
+   },
+   "comparison": null,
+   "bank": {
+    "count": 1,
+    "plies": [
+     39
+    ]
+   }
+  }
+ }
+}

@@ -1,0 +1,1040 @@
+{
+ "v": 1,
+ "name": "arena-pairing",
+ "title": "The Christmas Eve Arena: find a match, paired after 7 seconds, win from the Game of the Century, back with 2 points",
+ "start": "command",
+ "open": "/tournaments/christmas-eve-arena",
+ "hello": {
+  "bootId": "fixtureBoot1",
+  "useq": 40,
+  "serverNow": 1798137000000
+ },
+ "always": {
+  "clock:ping": {
+   "ok": true,
+   "c": "$c",
+   "s": "$now"
+  },
+  "session:refresh_token": {
+   "ok": true,
+   "ent": 1799173800
+  },
+  "presence:watch": {
+   "ok": true,
+   "states": []
+  },
+  "presence:unwatch": {
+   "ok": true
+  },
+  "game:leave": {
+   "ok": true
+  },
+  "queue:leave": {
+   "ok": true
+  },
+  "tournament:unwatch": {
+   "ok": true
+  },
+  "tournament:cancel_search": {
+   "ok": true
+  },
+  "live:list": {
+   "ok": true,
+   "games": []
+  }
+ },
+ "steps": [
+  {
+   "do": "wait",
+   "t": 0,
+   "command": "tournament:watch",
+   "payload": {
+    "slug": "christmas-eve-arena"
+   }
+  },
+  {
+   "do": "ack",
+   "t": 40,
+   "afterMs": 40,
+   "payload": {
+    "ok": true,
+    "standingsVersion": 47,
+    "liveCount": 9,
+    "topBoard": {
+     "gameRef": "cm3l4jnf0ue6bxkqfb4v0dlnp",
+     "moveNo": 14,
+     "fen": "4kb1r/p2rqppp/5n2/1B2p1B1/4P3/1Q6/PPP2PPP/2KR4 b k - 1 14",
+     "lastMove": [
+      "h1",
+      "d1"
+     ],
+     "clocks": {
+      "w": 144000,
+      "b": 119000,
+      "run": "b",
+      "at": 1798136996000
+     },
+     "white": {
+      "ref": "cmohedp5ct6tzd2c98eedxlnn",
+      "username": "gm_wannabe",
+      "displayName": "gm_wannabe",
+      "initials": "GM",
+      "avatarUrl": null,
+      "rating": 1330,
+      "rank": 1,
+      "score": 11,
+      "fire": true
+     },
+     "black": {
+      "ref": "cmpalcq0g8bsmz3wq2h1mgi2y",
+      "username": "outpost_olga",
+      "displayName": "outpost_olga",
+      "initials": "OU",
+      "avatarUrl": null,
+      "rating": 1284,
+      "rank": 2,
+      "score": 8,
+      "fire": true
+     },
+     "gamesPlayed": {
+      "w": 5,
+      "b": 5
+     }
+    },
+    "me": {
+     "searching": null,
+     "inGameRef": null
+    }
+   }
+  },
+  {
+   "do": "emit",
+   "t": 1540,
+   "afterMs": 1500,
+   "event": "tournament:top_board",
+   "payload": {
+    "gameRef": "cm3l4jnf0ue6bxkqfb4v0dlnp",
+    "moveNo": 15,
+    "fen": "4kb1r/p2r1ppp/4qn2/1B2p1B1/4P3/1Q6/PPP2PPP/2KR4 w k - 2 15",
+    "lastMove": [
+     "e7",
+     "e6"
+    ],
+    "clocks": {
+     "w": 144000,
+     "b": 102000,
+     "run": "w",
+     "at": 1798137001540
+    },
+    "white": {
+     "ref": "cmohedp5ct6tzd2c98eedxlnn",
+     "username": "gm_wannabe",
+     "displayName": "gm_wannabe",
+     "initials": "GM",
+     "avatarUrl": null,
+     "rating": 1330,
+     "rank": 1,
+     "score": 11,
+     "fire": true
+    },
+    "black": {
+     "ref": "cmpalcq0g8bsmz3wq2h1mgi2y",
+     "username": "outpost_olga",
+     "displayName": "outpost_olga",
+     "initials": "OU",
+     "avatarUrl": null,
+     "rating": 1284,
+     "rank": 2,
+     "score": 8,
+     "fire": true
+    },
+    "gamesPlayed": {
+     "w": 5,
+     "b": 5
+    },
+    "slug": "christmas-eve-arena",
+    "liveCount": 9,
+    "at": 1798137001540
+   }
+  },
+  {
+   "do": "emit",
+   "t": 3540,
+   "afterMs": 2000,
+   "event": "tournament:standings_delta",
+   "payload": {
+    "slug": "christmas-eve-arena",
+    "version": 48,
+    "of": 24,
+    "rows": [
+     {
+      "rank": 3,
+      "prevRank": 3,
+      "player": {
+       "ref": "cmzoq85i0exn9aukhz1wo4gya",
+       "username": "skewer_sam",
+       "displayName": "skewer_sam",
+       "initials": "SK",
+       "avatarUrl": null,
+       "rating": 1138
+      },
+      "games": 6,
+      "score": 10,
+      "w": 4,
+      "d": 0,
+      "l": 2,
+      "streak": 4,
+      "fire": true
+     },
+     {
+      "rank": 6,
+      "prevRank": 6,
+      "player": {
+       "ref": "cmw53z8rzbub1b6grjhraw0x8",
+       "username": "sicilian_sue",
+       "displayName": "sicilian_sue",
+       "initials": "SI",
+       "avatarUrl": null,
+       "rating": 1129
+      },
+      "games": 6,
+      "score": 6,
+      "w": 3,
+      "d": 0,
+      "l": 3,
+      "streak": 0,
+      "fire": false
+     }
+    ],
+    "at": 1798137003540
+   }
+  },
+  {
+   "do": "wait",
+   "t": 5040,
+   "command": "tournament:find_match",
+   "payload": {
+    "slug": "christmas-eve-arena"
+   }
+  },
+  {
+   "do": "ack",
+   "t": 5080,
+   "afterMs": 40,
+   "payload": {
+    "ok": true,
+    "since": 1798137005040
+   }
+  },
+  {
+   "do": "emit",
+   "t": 12080,
+   "afterMs": 7000,
+   "event": "tournament:paired",
+   "payload": {
+    "slug": "christmas-eve-arena",
+    "gameRef": "cmy5zdy7xl5f7lgyaj7a71j4l",
+    "color": "b",
+    "opponent": {
+     "ref": "cmwajxy1gvwzrvnep7qidl73g",
+     "username": "e4_enjoyer",
+     "displayName": "e4_enjoyer",
+     "initials": "E4",
+     "avatarUrl": null,
+     "rating": 1185
+    },
+    "positionLabel": "The Game of the Century, New York 1956",
+    "studyStartsAt": 1798137017080,
+    "at": 1798137012080,
+    "useq": 41
+   }
+  },
+  {
+   "do": "emit",
+   "t": 12110,
+   "afterMs": 30,
+   "event": "tournament:game_started",
+   "payload": {
+    "slug": "christmas-eve-arena",
+    "gameRef": "cmy5zdy7xl5f7lgyaj7a71j4l",
+    "whiteRef": "cmwajxy1gvwzrvnep7qidl73g",
+    "blackRef": "cmuujys5j8ilp39q05a1srrg1",
+    "liveCount": 10,
+    "at": 1798137012080
+   }
+  },
+  {
+   "do": "wait",
+   "t": 17110,
+   "command": "game:join",
+   "payload": {
+    "ref": "cmy5zdy7xl5f7lgyaj7a71j4l"
+   }
+  },
+  {
+   "do": "ack",
+   "t": 17150,
+   "afterMs": 40,
+   "payload": {
+    "ok": true,
+    "role": "player",
+    "color": "b",
+    "state": {
+     "v": 2,
+     "ref": "cmy5zdy7xl5f7lgyaj7a71j4l",
+     "seq": 1,
+     "serverNow": 1798137017110,
+     "mode": "TOURNAMENT",
+     "rated": true,
+     "timeClass": "blitz",
+     "tc": {
+      "initialMs": 180000,
+      "incrementMs": 2000,
+      "label": "3+2"
+     },
+     "header": {
+      "left": "Donald Byrne vs Bobby Fischer 1956",
+      "right": "Blitz 3+2 · unrated"
+     },
+     "position": {
+      "name": "The Game of the Century",
+      "event": "Rosenwald Memorial, New York",
+      "year": 1956,
+      "sideToMove": "b",
+      "afterLabel": "after 17.Kf1",
+      "legendSide": "b"
+     },
+     "startFen": "r3r1k1/pp3pbp/1qp3p1/2B5/2BP2b1/Q1n2N2/P4PPP/3R1K1R b - - 3 17",
+     "startPly": 33,
+     "prefix": {
+      "sans": "Nf3 Nf6 c4 g6 Nc3 Bg7 d4 O-O Bf4 d5 Qb3 dxc4 Qxc4 c6 e4 Nbd7 Rd1 Nb6 Qc5 Bg4 Bg5 Na4 Qa3 Nxc3 bxc3 Nxe4 Bxe7 Qb6 Bc4 Nxc3 Bc5 Rfe8+ Kf1",
+      "startMoveNo": 1,
+      "startsBlack": false
+     },
+     "moves": "",
+     "clocksMs": [],
+     "fen": "r3r1k1/pp3pbp/1qp3p1/2B5/2BP2b1/Q1n2N2/P4PPP/3R1K1R b - - 3 17",
+     "turn": "b",
+     "inCheck": false,
+     "phase": "waiting",
+     "study": null,
+     "firstMove": null,
+     "clocks": {
+      "w": 180000,
+      "b": 180000,
+      "run": null,
+      "at": 1798137017110
+     },
+     "frozen": null,
+     "players": {
+      "w": {
+       "ref": "cmwajxy1gvwzrvnep7qidl73g",
+       "displayName": "e4_enjoyer",
+       "initials": "EE",
+       "avatarUrl": null,
+       "rating": 1185,
+       "isBot": false,
+       "online": false,
+       "graceEndsAt": null
+      },
+      "b": {
+       "ref": "cmuujys5j8ilp39q05a1srrg1",
+       "displayName": "knightowl_88",
+       "initials": "KN",
+       "avatarUrl": "fixture://images/avatar-knightowl",
+       "rating": 1107,
+       "isBot": false,
+       "online": true,
+       "graceEndsAt": null
+      }
+     },
+     "you": {
+      "role": "player",
+      "color": "b"
+     },
+     "drawOffer": null,
+     "canOfferAtPly": {
+      "w": 0,
+      "b": 0
+     },
+     "rematch": null,
+     "spectators": 0,
+     "result": null,
+     "tournament": {
+      "slug": "christmas-eve-arena",
+      "name": "Christmas Eve Arena",
+      "endsAt": 1798138800000,
+      "arenaClosed": false,
+      "place": null,
+      "of": 24,
+      "points": null,
+      "fire": false
+     }
+    }
+   }
+  },
+  {
+   "do": "emit",
+   "t": 17350,
+   "afterMs": 200,
+   "event": "presence:update",
+   "payload": {
+    "ref": "cmy5zdy7xl5f7lgyaj7a71j4l",
+    "side": "w",
+    "online": true,
+    "seq": 2
+   }
+  },
+  {
+   "do": "emit",
+   "t": 17350,
+   "afterMs": 0,
+   "event": "game:phase",
+   "payload": {
+    "ref": "cmy5zdy7xl5f7lgyaj7a71j4l",
+    "phase": "study",
+    "clocks": {
+     "w": 180000,
+     "b": 180000,
+     "run": null,
+     "at": 1798137017110
+    },
+    "study": {
+     "endsAt": 1798137047350,
+     "ready": {
+      "w": false,
+      "b": false
+     }
+    },
+    "seq": 3
+   }
+  },
+  {
+   "do": "wait",
+   "t": 21350,
+   "command": "study:ready",
+   "payload": {
+    "ref": "cmy5zdy7xl5f7lgyaj7a71j4l"
+   }
+  },
+  {
+   "do": "emit",
+   "t": 21350,
+   "afterMs": 0,
+   "event": "study:ready",
+   "payload": {
+    "ref": "cmy5zdy7xl5f7lgyaj7a71j4l",
+    "side": "b",
+    "seq": 4
+   }
+  },
+  {
+   "do": "ack",
+   "t": 21350,
+   "afterMs": 0,
+   "payload": {
+    "ok": true,
+    "ready": {
+     "w": false,
+     "b": true
+    }
+   }
+  },
+  {
+   "do": "emit",
+   "t": 23850,
+   "afterMs": 2500,
+   "event": "study:ready",
+   "payload": {
+    "ref": "cmy5zdy7xl5f7lgyaj7a71j4l",
+    "side": "w",
+    "seq": 5
+   }
+  },
+  {
+   "do": "emit",
+   "t": 23850,
+   "afterMs": 0,
+   "event": "game:phase",
+   "payload": {
+    "ref": "cmy5zdy7xl5f7lgyaj7a71j4l",
+    "phase": "first_move",
+    "clocks": {
+     "w": 180000,
+     "b": 180000,
+     "run": null,
+     "at": 1798137017110
+    },
+    "firstMove": {
+     "side": "b",
+     "deadlineAt": 1798137053850
+    },
+    "seq": 6
+   }
+  },
+  {
+   "do": "wait",
+   "t": 26850,
+   "command": "game:move",
+   "payload": {
+    "ref": "cmy5zdy7xl5f7lgyaj7a71j4l",
+    "ply": 33,
+    "uci": "g4e6"
+   }
+  },
+  {
+   "do": "emit",
+   "t": 26850,
+   "afterMs": 0,
+   "event": "move:applied",
+   "payload": {
+    "ref": "cmy5zdy7xl5f7lgyaj7a71j4l",
+    "ply": 34,
+    "uci": "g4e6",
+    "san": "Be6",
+    "by": "b",
+    "clocks": {
+     "w": 180000,
+     "b": 180000,
+     "run": null,
+     "at": 1798137017110
+    },
+    "seq": 7
+   }
+  },
+  {
+   "do": "emit",
+   "t": 26850,
+   "afterMs": 0,
+   "event": "game:phase",
+   "payload": {
+    "ref": "cmy5zdy7xl5f7lgyaj7a71j4l",
+    "phase": "first_move",
+    "clocks": {
+     "w": 180000,
+     "b": 180000,
+     "run": null,
+     "at": 1798137017110
+    },
+    "firstMove": {
+     "side": "w",
+     "deadlineAt": 1798137056850
+    },
+    "seq": 8
+   }
+  },
+  {
+   "do": "ack",
+   "t": 26855,
+   "afterMs": 5,
+   "payload": {
+    "ok": true,
+    "seq": 7,
+    "ply": 34,
+    "san": "Be6",
+    "clocks": {
+     "w": 180000,
+     "b": 180000,
+     "run": null,
+     "at": 1798137017110
+    },
+    "clientMoveId": "$clientMoveId"
+   }
+  },
+  {
+   "do": "emit",
+   "t": 29055,
+   "afterMs": 2200,
+   "event": "move:applied",
+   "payload": {
+    "ref": "cmy5zdy7xl5f7lgyaj7a71j4l",
+    "ply": 35,
+    "uci": "c4e6",
+    "san": "Bxe6",
+    "by": "w",
+    "clocks": {
+     "w": 180000,
+     "b": 180000,
+     "run": null,
+     "at": 1798137017110
+    },
+    "seq": 9
+   }
+  },
+  {
+   "do": "emit",
+   "t": 29055,
+   "afterMs": 0,
+   "event": "game:phase",
+   "payload": {
+    "ref": "cmy5zdy7xl5f7lgyaj7a71j4l",
+    "phase": "playing",
+    "clocks": {
+     "w": 180000,
+     "b": 180000,
+     "run": "b",
+     "at": 1798137029055
+    },
+    "seq": 10
+   }
+  },
+  {
+   "do": "wait",
+   "t": 33155,
+   "command": "game:move",
+   "payload": {
+    "ref": "cmy5zdy7xl5f7lgyaj7a71j4l",
+    "ply": 35,
+    "uci": "b6b5"
+   }
+  },
+  {
+   "do": "emit",
+   "t": 33155,
+   "afterMs": 0,
+   "event": "move:applied",
+   "payload": {
+    "ref": "cmy5zdy7xl5f7lgyaj7a71j4l",
+    "ply": 36,
+    "uci": "b6b5",
+    "san": "Qb5+",
+    "by": "b",
+    "clocks": {
+     "w": 180000,
+     "b": 177975,
+     "run": "w",
+     "at": 1798137033155
+    },
+    "check": true,
+    "seq": 11
+   }
+  },
+  {
+   "do": "ack",
+   "t": 33160,
+   "afterMs": 5,
+   "payload": {
+    "ok": true,
+    "seq": 11,
+    "ply": 36,
+    "san": "Qb5+",
+    "clocks": {
+     "w": 180000,
+     "b": 177975,
+     "run": "w",
+     "at": 1798137033155
+    },
+    "clientMoveId": "$clientMoveId"
+   }
+  },
+  {
+   "do": "emit",
+   "t": 35960,
+   "afterMs": 2800,
+   "event": "move:applied",
+   "payload": {
+    "ref": "cmy5zdy7xl5f7lgyaj7a71j4l",
+    "ply": 37,
+    "uci": "f1g1",
+    "san": "Kg1",
+    "by": "w",
+    "clocks": {
+     "w": 179270,
+     "b": 177975,
+     "run": "b",
+     "at": 1798137035960
+    },
+    "seq": 12
+   }
+  },
+  {
+   "do": "wait",
+   "t": 38960,
+   "command": "game:move",
+   "payload": {
+    "ref": "cmy5zdy7xl5f7lgyaj7a71j4l",
+    "ply": 37,
+    "uci": "c3e2"
+   }
+  },
+  {
+   "do": "emit",
+   "t": 38960,
+   "afterMs": 0,
+   "event": "move:applied",
+   "payload": {
+    "ref": "cmy5zdy7xl5f7lgyaj7a71j4l",
+    "ply": 38,
+    "uci": "c3e2",
+    "san": "Ne2+",
+    "by": "b",
+    "clocks": {
+     "w": 179270,
+     "b": 177050,
+     "run": "w",
+     "at": 1798137038960
+    },
+    "check": true,
+    "seq": 13
+   }
+  },
+  {
+   "do": "ack",
+   "t": 38965,
+   "afterMs": 5,
+   "payload": {
+    "ok": true,
+    "seq": 13,
+    "ply": 38,
+    "san": "Ne2+",
+    "clocks": {
+     "w": 179270,
+     "b": 177050,
+     "run": "w",
+     "at": 1798137038960
+    },
+    "clientMoveId": "$clientMoveId"
+   }
+  },
+  {
+   "do": "emit",
+   "t": 41165,
+   "afterMs": 2200,
+   "event": "move:applied",
+   "payload": {
+    "ref": "cmy5zdy7xl5f7lgyaj7a71j4l",
+    "ply": 39,
+    "uci": "g1f1",
+    "san": "Kf1",
+    "by": "w",
+    "clocks": {
+     "w": 179140,
+     "b": 177050,
+     "run": "b",
+     "at": 1798137041165
+    },
+    "seq": 14
+   }
+  },
+  {
+   "do": "wait",
+   "t": 45265,
+   "command": "game:move",
+   "payload": {
+    "ref": "cmy5zdy7xl5f7lgyaj7a71j4l",
+    "ply": 39,
+    "uci": "e2g3"
+   }
+  },
+  {
+   "do": "emit",
+   "t": 45265,
+   "afterMs": 0,
+   "event": "move:applied",
+   "payload": {
+    "ref": "cmy5zdy7xl5f7lgyaj7a71j4l",
+    "ply": 40,
+    "uci": "e2g3",
+    "san": "Ng3+",
+    "by": "b",
+    "clocks": {
+     "w": 179140,
+     "b": 175025,
+     "run": "w",
+     "at": 1798137045265
+    },
+    "check": true,
+    "seq": 15
+   }
+  },
+  {
+   "do": "ack",
+   "t": 45270,
+   "afterMs": 5,
+   "payload": {
+    "ok": true,
+    "seq": 15,
+    "ply": 40,
+    "san": "Ng3+",
+    "clocks": {
+     "w": 179140,
+     "b": 175025,
+     "run": "w",
+     "at": 1798137045265
+    },
+    "clientMoveId": "$clientMoveId"
+   }
+  },
+  {
+   "do": "emit",
+   "t": 48070,
+   "afterMs": 2800,
+   "event": "move:applied",
+   "payload": {
+    "ref": "cmy5zdy7xl5f7lgyaj7a71j4l",
+    "ply": 41,
+    "uci": "f1g1",
+    "san": "Kg1",
+    "by": "w",
+    "clocks": {
+     "w": 178410,
+     "b": 175025,
+     "run": "b",
+     "at": 1798137048070
+    },
+    "seq": 16
+   }
+  },
+  {
+   "do": "wait",
+   "t": 51070,
+   "command": "game:move",
+   "payload": {
+    "ref": "cmy5zdy7xl5f7lgyaj7a71j4l",
+    "ply": 41,
+    "uci": "b5f1"
+   }
+  },
+  {
+   "do": "emit",
+   "t": 51070,
+   "afterMs": 0,
+   "event": "move:applied",
+   "payload": {
+    "ref": "cmy5zdy7xl5f7lgyaj7a71j4l",
+    "ply": 42,
+    "uci": "b5f1",
+    "san": "Qf1+",
+    "by": "b",
+    "clocks": {
+     "w": 178410,
+     "b": 174100,
+     "run": "w",
+     "at": 1798137051070
+    },
+    "check": true,
+    "seq": 17
+   }
+  },
+  {
+   "do": "ack",
+   "t": 51075,
+   "afterMs": 5,
+   "payload": {
+    "ok": true,
+    "seq": 17,
+    "ply": 42,
+    "san": "Qf1+",
+    "clocks": {
+     "w": 178410,
+     "b": 174100,
+     "run": "w",
+     "at": 1798137051070
+    },
+    "clientMoveId": "$clientMoveId"
+   }
+  },
+  {
+   "do": "emit",
+   "t": 53275,
+   "afterMs": 2200,
+   "event": "move:applied",
+   "payload": {
+    "ref": "cmy5zdy7xl5f7lgyaj7a71j4l",
+    "ply": 43,
+    "uci": "d1f1",
+    "san": "Rxf1",
+    "by": "w",
+    "clocks": {
+     "w": 178280,
+     "b": 174100,
+     "run": "b",
+     "at": 1798137053275
+    },
+    "seq": 18
+   }
+  },
+  {
+   "do": "wait",
+   "t": 57375,
+   "command": "game:move",
+   "payload": {
+    "ref": "cmy5zdy7xl5f7lgyaj7a71j4l",
+    "ply": 43,
+    "uci": "g3e2"
+   }
+  },
+  {
+   "do": "emit",
+   "t": 57375,
+   "afterMs": 0,
+   "event": "move:applied",
+   "payload": {
+    "ref": "cmy5zdy7xl5f7lgyaj7a71j4l",
+    "ply": 44,
+    "uci": "g3e2",
+    "san": "Ne2#",
+    "by": "b",
+    "clocks": {
+     "w": 178280,
+     "b": 172075,
+     "run": "w",
+     "at": 1798137057375
+    },
+    "check": true,
+    "seq": 19
+   }
+  },
+  {
+   "do": "emit",
+   "t": 57375,
+   "afterMs": 0,
+   "event": "game:ended",
+   "payload": {
+    "ref": "cmy5zdy7xl5f7lgyaj7a71j4l",
+    "winner": "b",
+    "method": "checkmate",
+    "ply": 44,
+    "endedAt": 1798137057375,
+    "finalFen": "r3r1k1/pp3pbp/2p1B1p1/2B5/3P4/Q4N2/P3nPPP/5RKR w - - 1 23",
+    "clocks": {
+     "w": 178280,
+     "b": 172075,
+     "run": null,
+     "at": 1798137057375
+    },
+    "rated": true,
+    "seq": 20
+   }
+  },
+  {
+   "do": "ack",
+   "t": 57380,
+   "afterMs": 5,
+   "payload": {
+    "ok": true,
+    "seq": 19,
+    "ply": 44,
+    "san": "Ne2#",
+    "clocks": {
+     "w": 178280,
+     "b": 172075,
+     "run": "w",
+     "at": 1798137057375
+    },
+    "clientMoveId": "$clientMoveId"
+   }
+  },
+  {
+   "do": "emit",
+   "t": 57640,
+   "afterMs": 260,
+   "event": "game:result",
+   "payload": {
+    "seq": 21,
+    "ref": "cmy5zdy7xl5f7lgyaj7a71j4l",
+    "ratings": {
+     "w": {
+      "pool": "blitz",
+      "before": 1185,
+      "after": 1159,
+      "delta": -26,
+      "provisional": false
+     },
+     "b": {
+      "pool": "blitz",
+      "before": 1107,
+      "after": 1124,
+      "delta": 17,
+      "provisional": false
+     }
+    },
+    "tournament": {
+     "sides": {
+      "w": {
+       "points": 0,
+       "fire": false,
+       "rank": 4
+      },
+      "b": {
+       "points": 2,
+       "fire": false,
+       "rank": 24
+      }
+     },
+     "of": 24,
+     "endsAt": 1798138800000,
+     "arenaClosed": false
+    },
+    "review": {
+     "status": "queued",
+     "etaSec": 25
+    }
+   }
+  },
+  {
+   "do": "emit",
+   "t": 57660,
+   "afterMs": 20,
+   "event": "tournament:game_ended",
+   "payload": {
+    "slug": "christmas-eve-arena",
+    "gameRef": "cmy5zdy7xl5f7lgyaj7a71j4l",
+    "liveCount": 9,
+    "at": 1798137057640
+   }
+  },
+  {
+   "do": "emit",
+   "t": 57680,
+   "afterMs": 20,
+   "event": "tournament:standings_delta",
+   "payload": {
+    "slug": "christmas-eve-arena",
+    "version": 49,
+    "of": 24,
+    "rows": [
+     {
+      "rank": 24,
+      "prevRank": 24,
+      "player": {
+       "ref": "cmuujys5j8ilp39q05a1srrg1",
+       "username": "knightowl_88",
+       "displayName": "knightowl_88",
+       "initials": "KN",
+       "avatarUrl": "fixture://images/avatar-knightowl",
+       "rating": 1118
+      },
+      "games": 1,
+      "score": 2,
+      "w": 1,
+      "d": 0,
+      "l": 0,
+      "streak": 1,
+      "fire": false
+     },
+     {
+      "rank": 4,
+      "prevRank": 4,
+      "player": {
+       "ref": "cmwajxy1gvwzrvnep7qidl73g",
+       "username": "e4_enjoyer",
+       "displayName": "e4_enjoyer",
+       "initials": "E4",
+       "avatarUrl": null,
+       "rating": 1185
+      },
+      "games": 6,
+      "score": 7,
+      "w": 3,
+      "d": 1,
+      "l": 2,
+      "streak": 0,
+      "fire": false
+     }
+    ],
+    "at": 1798137057660
+   }
+  }
+ ]
+}

@@ -1,0 +1,94 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "snapshot": {
+    "v": 2,
+    "ref": "cm1e6x3849urjy8wo1l2qtji2",
+    "seq": 0,
+    "serverNow": 1798137000000,
+    "mode": "BOT",
+    "rated": false,
+    "timeClass": "untimed",
+    "tc": null,
+    "header": {
+     "left": "",
+     "right": "vs Engine 1400 · unrated"
+    },
+    "position": null,
+    "startFen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+    "startPly": 0,
+    "prefix": {
+     "sans": "",
+     "startMoveNo": 1,
+     "startsBlack": false
+    },
+    "moves": "e2e4 e7e5 f1c4 g8f6 b1c3 b8c6 g1f3 f8c5 d2d3 h7h6 d1e2 e8g8 c1e3 c5e3 e2e3 f6g4 e3e2 c6d4 f3d4 e5d4 c3b5 g4f6 b5d4 d7d6 e1g1 c8g4 f2f3 g4e6 c4e6 f7e6 d4e6 d8e7 e6f8 a8f8 e2e3 d6d5 e3a7 c7c6 e4d5 c6d5 a1e1 e7b4 b2b3 b4d4 a7d4",
+    "clocksMs": [],
+    "fen": "5rk1/1p4p1/5n1p/3p4/3Q4/1P1P1P2/P1P3PP/4RRK1 b - - 0 23",
+    "turn": "b",
+    "inCheck": false,
+    "phase": "ended",
+    "study": null,
+    "firstMove": null,
+    "clocks": {
+     "w": 0,
+     "b": 0,
+     "run": null,
+     "at": 1796163000000
+    },
+    "frozen": null,
+    "players": {
+     "w": {
+      "ref": null,
+      "displayName": "Engine 1400",
+      "initials": "EN",
+      "avatarUrl": null,
+      "rating": 1400,
+      "isBot": true,
+      "online": true,
+      "graceEndsAt": null
+     },
+     "b": {
+      "ref": "cmuujys5j8ilp39q05a1srrg1",
+      "displayName": "knightowl_88",
+      "initials": "KN",
+      "avatarUrl": "fixture://images/avatar-knightowl",
+      "rating": null,
+      "isBot": false,
+      "online": false,
+      "graceEndsAt": null
+     }
+    },
+    "you": {
+     "role": "player",
+     "color": "b"
+    },
+    "drawOffer": null,
+    "canOfferAtPly": {
+     "w": 0,
+     "b": 0
+    },
+    "rematch": null,
+    "spectators": 0,
+    "result": {
+     "winner": "w",
+     "method": "resignation",
+     "ply": 45,
+     "endedAt": 1796163000000
+    },
+    "status": "COMPLETED",
+    "watchable": false,
+    "updatedAt": 1796163000000,
+    "rev": 0,
+    "bot": {
+     "elo": 1400,
+     "name": "Engine 1400"
+    }
+   },
+   "ratings": null,
+   "pairCapped": false,
+   "positionSlug": null
+  }
+ }
+}

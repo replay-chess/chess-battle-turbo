@@ -1,0 +1,27 @@
+#!/bin/bash
+# Turns raw app screenshots into the pictures of the App Store and Google Play. See README.md next to this file.
+set -euo pipefail
+src="${BASH_SOURCE[0]}"
+while [ -L "$src" ]; do
+  dir="$(cd -P "$(dirname "$src")" && pwd)"
+  src="$(readlink "$src")"
+  [[ "$src" != /* ]] && src="$dir/$src"
+done
+here="$(cd -P "$(dirname "$src")" && pwd)"
+root="$(cd "$here/../../.." && pwd)"
+# A feature worktree without node_modules borrows them from the base worktree.
+for candidate in "$root" "$HOME/open_source/cbt-wt/native"; do
+  if [ -x "$candidate/node_modules/.bin/tsx" ] && [ -d "$candidate/apps/web/node_modules/sharp" ]; then
+    export STORE_SHOTS_DEPS_ROOT="$candidate"
+    break
+  fi
+done
+if [ -z "${STORE_SHOTS_DEPS_ROOT:-}" ]; then
+  echo "store-shots: no node_modules with tsx and sharp in $root or in the base worktree; run pnpm install there" >&2
+  exit 1
+fi
+export NODE_NO_WARNINGS=1
+if [ "${1:-}" = "test" ]; then
+  exec "$STORE_SHOTS_DEPS_ROOT/node_modules/.bin/tsx" --test "$here"/test/*.test.ts
+fi
+exec "$STORE_SHOTS_DEPS_ROOT/node_modules/.bin/tsx" "$here/src/cli.ts" "$@"

@@ -1,0 +1,13 @@
+{
+ "status": 402,
+ "body": {
+  "error": {
+   "code": "payment_update_required",
+   "message": "Update your payment method to continue.",
+   "details": {
+    "portalUrl": "/api/customer-portal"
+   },
+   "requestId": "fixture"
+  }
+ }
+}

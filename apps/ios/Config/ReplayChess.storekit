@@ -1,0 +1,104 @@
+{
+  "appPolicies": {
+    "eula": "",
+    "policies": [
+      {
+        "locale": "en_US",
+        "policyText": "",
+        "policyURL": ""
+      }
+    ]
+  },
+  "identifier": "5D0B7E11",
+  "nonRenewingSubscriptions": [],
+  "products": [
+    {
+      "displayPrice": "200.00",
+      "familyShareable": false,
+      "internalID": "7A1C0F33",
+      "localizations": [
+        {
+          "description": "Every coaching feature, for good",
+          "displayName": "Lifetime",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "tech.playchess.app.coaching.lifetime",
+      "referenceName": "Lifetime",
+      "type": "NonConsumable"
+    }
+  ],
+  "settings": {
+    "_failTransactionsEnabled": false,
+    "_locale": "en_US",
+    "_storefront": "USA",
+    "_storeKitErrors": []
+  },
+  "subscriptionGroups": [
+    {
+      "id": "7A1C0F20",
+      "localizations": [],
+      "name": "ReplayChess Coaching",
+      "subscriptions": [
+        {
+          "adHocOffers": [],
+          "codeOffers": [],
+          "displayPrice": "50.00",
+          "familyShareable": false,
+          "groupNumber": 1,
+          "internalID": "7A1C0F31",
+          "introductoryOffer": {
+            "internalID": "7A1C0F41",
+            "numberOfPeriods": 1,
+            "paymentMode": "free",
+            "subscriptionPeriod": "P1W"
+          },
+          "localizations": [
+            {
+              "description": "Every coaching feature, billed yearly",
+              "displayName": "Yearly",
+              "locale": "en_US"
+            }
+          ],
+          "productID": "tech.playchess.app.coaching.yearly",
+          "recurringSubscriptionPeriod": "P1Y",
+          "referenceName": "Yearly",
+          "subscriptionGroupID": "7A1C0F20",
+          "type": "RecurringSubscription",
+          "winbackOffers": []
+        },
+        {
+          "adHocOffers": [],
+          "codeOffers": [],
+          "displayPrice": "5.00",
+          "familyShareable": false,
+          "groupNumber": 1,
+          "internalID": "7A1C0F32",
+          "introductoryOffer": {
+            "internalID": "7A1C0F42",
+            "numberOfPeriods": 1,
+            "paymentMode": "free",
+            "subscriptionPeriod": "P1W"
+          },
+          "localizations": [
+            {
+              "description": "Every coaching feature, billed monthly",
+              "displayName": "Monthly",
+              "locale": "en_US"
+            }
+          ],
+          "productID": "tech.playchess.app.coaching.monthly",
+          "recurringSubscriptionPeriod": "P1M",
+          "referenceName": "Monthly",
+          "subscriptionGroupID": "7A1C0F20",
+          "type": "RecurringSubscription",
+          "winbackOffers": []
+        }
+      ]
+    }
+  ],
+  "version": {
+    "major": 4,
+    "minor": 0
+  }
+}

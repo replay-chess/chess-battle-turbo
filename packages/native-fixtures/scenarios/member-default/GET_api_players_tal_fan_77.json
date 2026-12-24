@@ -1,0 +1,145 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "player": {
+    "username": "tal_fan_77",
+    "displayName": "tal_fan_77",
+    "initials": "TA",
+    "avatarUrl": "fixture://images/avatar-tal",
+    "headline": {
+     "label": "Rapid",
+     "rating": 1231
+    },
+    "bio": "Sacrifice first, count later.",
+    "countryCode": null,
+    "joinedAt": "2026-09-14T08:00:00.000Z",
+    "visibility": "public",
+    "ratings": {
+     "bullet": {
+      "rating": 1020,
+      "peak": 1056,
+      "games": 40,
+      "provisional": false
+     },
+     "blitz": {
+      "rating": 1174,
+      "peak": 1226,
+      "games": 118,
+      "provisional": false
+     },
+     "rapid": {
+      "rating": 1231,
+      "peak": 1259,
+      "games": 74,
+      "provisional": false
+     }
+    },
+    "gamesTotal": 232,
+    "gamesImported": 0,
+    "linked": [],
+    "ref": "cmm8abhykopbx9zk6mpdjptex"
+   },
+   "access": "full",
+   "overview": {
+    "defaultPool": "rapid",
+    "ratingHistory": {
+     "pool": "rapid",
+     "points": [
+      [
+       1791916200,
+       1169
+      ],
+      [
+       1793125800,
+       1183
+      ],
+      [
+       1794335400,
+       1174
+      ],
+      [
+       1795285800,
+       1195
+      ],
+      [
+       1796322600,
+       1207
+      ],
+      [
+       1797100200,
+       1199
+      ],
+      [
+       1797705000,
+       1220
+      ],
+      [
+       1798050600,
+       1231
+      ]
+     ],
+     "first": 1169,
+     "last": 1231,
+     "peak": 1231,
+     "peakAt": "2026-12-23T18:30:00.000Z",
+     "delta": 62,
+     "aria": "rapid rating over 90 days, from 1169 to 1231, peak 1231"
+    },
+    "recentGames": [
+     {
+      "ref": "cmuiis3aktoq8d299j90i4r67",
+      "color": "b",
+      "result": "win",
+      "opponent": {
+       "name": "knightowl_88",
+       "rating": 1210,
+       "kind": "member"
+      },
+      "headline": null,
+      "opening": {
+       "eco": "C59",
+       "name": "Italian Game: Two Knights Defense, Polerio Defense, Suhle Defense"
+      },
+      "positionTitle": null,
+      "tc": {
+       "label": "Rapid 10+0",
+       "timeClass": "rapid"
+      },
+      "playedAt": "2026-12-24T16:12:00.000Z",
+      "playedAtLabel": "Dec 24",
+      "ratingDelta": 21,
+      "source": "replay",
+      "finalFen": "3rr2k/p4ppb/3q3p/3N4/2P5/1P2P2P/P5P1/3RQ1K1 w - - 1 28",
+      "analysisStatus": "none",
+      "momentsCount": 0,
+      "accuracy": null,
+      "hasComparison": false
+     }
+    ],
+    "strengths": null,
+    "strengthsProgress": {
+     "analysed": 0,
+     "needed": 20
+    },
+    "milestones": [
+     {
+      "kind": "RATING_PEAK",
+      "key": "rapid",
+      "title": "New rapid peak 1231",
+      "detail": null,
+      "fen": null,
+      "href": null,
+      "progress": 1,
+      "target": 1,
+      "achievedAt": "2026-12-23T18:30:00.000Z"
+     }
+    ]
+   },
+   "states": {
+    "newUser": false,
+    "notLinked": true
+   }
+  }
+ }
+}

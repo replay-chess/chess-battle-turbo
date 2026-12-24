@@ -1,0 +1,126 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "snapshot": {
+    "v": 2,
+    "ref": "cm8yhzmd650imt4amw0dupdku",
+    "seq": 0,
+    "serverNow": 1798137000000,
+    "mode": "ONLINE",
+    "rated": false,
+    "timeClass": "blitz",
+    "tc": {
+     "initialMs": 300000,
+     "incrementMs": 3000,
+     "label": "5+3"
+    },
+    "header": {
+     "left": "",
+     "right": "Blitz 5+3 · unrated"
+    },
+    "position": null,
+    "startFen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+    "startPly": 0,
+    "prefix": {
+     "sans": "",
+     "startMoveNo": 1,
+     "startsBlack": false
+    },
+    "moves": "e2e4 e7e5 g1f3 b8c6 f1c4 f8c5 c2c3 d7d6 d2d4 e5d4 c3d4 c5b6 e1g1 g8f6 e4e5 f6d7 e5d6 c7d6 f1e1 c6e7 f3g5 e8g8 d1h5 d7f6 c4f7 f8f7 h5f7 g8h8 e1e7 d8e7 f7e7",
+    "clocksMs": [
+     300000,
+     300000,
+     302000,
+     301000,
+     305000,
+     302000,
+     306000,
+     304000,
+     309000,
+     305000,
+     312000,
+     308000,
+     302000,
+     310000,
+     304000,
+     306000,
+     302000,
+     307000,
+     304000,
+     308000,
+     297000,
+     308000,
+     289000,
+     305000,
+     276000,
+     306000,
+     278000,
+     307000,
+     276000,
+     305000,
+     278000
+    ],
+    "fen": "r1b4k/pp2Q1pp/1b1p1n2/6N1/3P4/8/PP3PPP/RNB3K1 b - - 0 16",
+    "turn": "b",
+    "inCheck": false,
+    "phase": "ended",
+    "study": null,
+    "firstMove": null,
+    "clocks": {
+     "w": 278000,
+     "b": 305000,
+     "run": null,
+     "at": 1796940420000
+    },
+    "frozen": null,
+    "players": {
+     "w": {
+      "ref": null,
+      "displayName": "evans_eva",
+      "initials": "EE",
+      "avatarUrl": null,
+      "rating": null,
+      "isBot": false,
+      "online": false,
+      "graceEndsAt": null
+     },
+     "b": {
+      "ref": "cmuujys5j8ilp39q05a1srrg1",
+      "displayName": "knightowl_88",
+      "initials": "KN",
+      "avatarUrl": "fixture://images/avatar-knightowl",
+      "rating": 1404,
+      "isBot": false,
+      "online": false,
+      "graceEndsAt": null
+     }
+    },
+    "you": {
+     "role": "player",
+     "color": "b"
+    },
+    "drawOffer": null,
+    "canOfferAtPly": {
+     "w": 0,
+     "b": 0
+    },
+    "rematch": null,
+    "spectators": 0,
+    "result": {
+     "winner": "w",
+     "method": "resignation",
+     "ply": 31,
+     "endedAt": 1796940420000
+    },
+    "status": "COMPLETED",
+    "watchable": true,
+    "updatedAt": 1796940420000,
+    "rev": 0
+   },
+   "ratings": null,
+   "pairCapped": false,
+   "positionSlug": null
+  }
+ }
+}

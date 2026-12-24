@@ -1,0 +1,14 @@
+{
+ "status": 409,
+ "body": {
+  "error": {
+   "code": "conflict",
+   "message": "Google Play manages this membership.",
+   "details": {
+    "reason": "managed_by_store",
+    "managedBy": "google_play"
+   },
+   "requestId": "fixture"
+  }
+ }
+}

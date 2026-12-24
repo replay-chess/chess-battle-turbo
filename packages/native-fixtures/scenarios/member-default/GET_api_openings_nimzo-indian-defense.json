@@ -1,0 +1,54 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "slug": "nimzo-indian-defense",
+   "ref": "cmoplbr75i8jjqkeyjnsfp4z6",
+   "eco": "E20",
+   "name": "Nimzo-Indian Defense",
+   "family": "e",
+   "line": "1.d4 Nf6 2.c4 e6 3.Nc3 Bb4",
+   "fen": "rnbqk2r/pppp1ppp/4pn2/8/1bPP4/2N5/PP2PPPP/R1BQKBNR w KQkq - 2 4",
+   "plies": {
+    "san": [
+     "d4",
+     "Nf6",
+     "c4",
+     "e6",
+     "Nc3",
+     "Bb4"
+    ],
+    "uci": [
+     "d2d4",
+     "g8f6",
+     "c2c4",
+     "e7e6",
+     "b1c3",
+     "f8b4"
+    ],
+    "fens": [
+     "rnbqkbnr/pppppppp/8/8/3P4/8/PPP1PPPP/RNBQKBNR b KQkq - 0 1",
+     "rnbqkb1r/pppppppp/5n2/8/3P4/8/PPP1PPPP/RNBQKBNR w KQkq - 1 2",
+     "rnbqkb1r/pppppppp/5n2/8/2PP4/8/PP2PPPP/RNBQKBNR b KQkq - 0 2",
+     "rnbqkb1r/pppp1ppp/4pn2/8/2PP4/8/PP2PPPP/RNBQKBNR w KQkq - 0 3",
+     "rnbqkb1r/pppp1ppp/4pn2/8/2PP4/2N5/PP2PPPP/R1BQKBNR b KQkq - 1 3",
+     "rnbqk2r/pppp1ppp/4pn2/8/1bPP4/2N5/PP2PPPP/R1BQKBNR w KQkq - 2 4"
+    ]
+   },
+   "ideas": [
+    "Takes the centre.",
+    "Controls e4.",
+    "Takes space.",
+    "Opens the bishop.",
+    "Fights for e4.",
+    "Pins the knight that fights for e4."
+   ],
+   "userColor": "b",
+   "explanationUrl": null,
+   "legends": [],
+   "prose": [
+    "The pin on c3 stops e4. Black is ready to give the bishop for the knight and to play against doubled pawns."
+   ]
+  }
+ }
+}

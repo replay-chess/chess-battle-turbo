@@ -1,0 +1,15 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "checkoutUrl": "https://checkout.example.com/session/fixture",
+   "sessionId": "chk_fixture",
+   "plan": "monthly",
+   "trial": false,
+   "chargeDate": "2026-12-24T18:30:00.000Z",
+   "priceCents": 500,
+   "currency": "USD",
+   "interval": "month"
+  }
+ }
+}

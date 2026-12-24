@@ -1,0 +1,44 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "pool": "bullet",
+   "window": "90d",
+   "games": 0,
+   "wins": 0,
+   "draws": 0,
+   "losses": 0,
+   "statLine": null,
+   "phases": {
+    "opening": {
+     "you": null,
+     "band": null,
+     "analysed": 0
+    },
+    "middlegame": {
+     "you": null,
+     "band": null,
+     "analysed": 0
+    },
+    "endgame": {
+     "you": null,
+     "band": null,
+     "analysed": 0
+    }
+   },
+   "band": null,
+   "pendingAnalysis": 0,
+   "highlights": {
+    "highest": null,
+    "bestWin": null,
+    "bestStreak": null,
+    "avgOpponent": null
+   },
+   "byColour": {
+    "whiteScorePct": null,
+    "blackScorePct": null
+   },
+   "enough": false
+  }
+ }
+}

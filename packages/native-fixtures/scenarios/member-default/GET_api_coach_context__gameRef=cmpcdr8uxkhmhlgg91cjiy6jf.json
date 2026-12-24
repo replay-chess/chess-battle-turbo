@@ -1,0 +1,93 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "scope": "game",
+   "thread": null,
+   "messages": [],
+   "nextCursor": null,
+   "game": {
+    "ref": "cmpcdr8uxkhmhlgg91cjiy6jf",
+    "opponentName": "taimanov_tina",
+    "userName": "knightowl_88",
+    "userRating": 871,
+    "opponentRating": 880,
+    "userRatingLabel": "871",
+    "opponentRatingLabel": "880",
+    "userColor": "b",
+    "result": "0-1",
+    "openingName": "Sicilian Defense: Taimanov Variation"
+   },
+   "analysis": {
+    "status": "done",
+    "gradedPlies": 56,
+    "totalPlies": 56
+   },
+   "quota": {
+    "state": "ok",
+    "scope": null,
+    "period": "month",
+    "remainingToday": 26,
+    "remainingPeriod": 113,
+    "resetsAt": "2026-12-25T00:00:00.000Z",
+    "label": "ENGINE-CHECKED ANSWERS"
+   },
+   "limits": {
+    "questionMaxChars": 500
+   },
+   "plyView": {
+    "ply": 39,
+    "position": {
+     "fen": "3r2k1/p4ppp/4pN2/3p4/8/5Q2/Pqr2PPP/R3R1K1 b - - 0 20",
+     "sideToMove": "b",
+     "orient": "b",
+     "lastMove": {
+      "from": "h5",
+      "to": "f6",
+      "san": "Nxf6+"
+     },
+     "label": "After 20.Nxf6+ · Black to move"
+    },
+    "explain": null,
+    "starter": {
+     "sentences": [
+      "I’ve been through your game against taimanov_tina. This is the moment that mattered: after 20.Nxf6+ you played 20…gxf6, and the review marked it a mistake.",
+      "Ask me why, pick a question, or play a move on the board to ask “what if”. Every answer is checked against the engine before you see it."
+     ]
+    },
+    "suggestions": [
+     {
+      "key": "why_marked",
+      "label": "Why was 20…gxf6 a mistake?"
+     },
+     {
+      "key": "plan",
+      "label": "What’s the plan here?"
+     }
+    ],
+    "engineLine": {
+     "fen": "3r2k1/p4ppp/4pN2/3p4/8/5Q2/Pqr2PPP/R3R1K1 b - - 0 20",
+     "moveNo": 20,
+     "sideToMove": "b",
+     "san": [
+      "Qxf6",
+      "Qxf6",
+      "gxf6",
+      "Re3",
+      "f5",
+      "Rg3+"
+     ],
+     "uci": [
+      "b2f6",
+      "f3f6",
+      "g7f6",
+      "e1e3",
+      "f6f5",
+      "e3g3"
+     ],
+     "evalText": "−3.6"
+    }
+   }
+  }
+ }
+}

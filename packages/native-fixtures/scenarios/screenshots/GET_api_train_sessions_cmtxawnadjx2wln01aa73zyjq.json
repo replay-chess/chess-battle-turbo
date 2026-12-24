@@ -1,0 +1,121 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "ref": "cmtxawnadjx2wln01aa73zyjq",
+   "kind": "bank",
+   "status": "active",
+   "theme": null,
+   "items": [
+    {
+     "itemId": "a1",
+     "kind": "review_position",
+     "pass": 1,
+     "cardRef": "m_DzE3E69P13YeXO",
+     "puzzleId": null,
+     "fen": "r1bqr1k1/ppp2pbp/2n2np1/3Pp1B1/2B5/2NP1N1P/PPP2PP1/R2Q1RK1 b - - 0 9",
+     "setup": [],
+     "lastMove": [
+      "e4",
+      "d5"
+     ],
+     "solution": [
+      "c6a5"
+     ],
+     "accept": [],
+     "orient": "b",
+     "theme": {
+      "key": "rc:kingSafety",
+      "label": "King safety"
+     },
+     "rating": null,
+     "sourceLabel": "vs rook_lift_lu · Dec 14 · move 9",
+     "context": {
+      "gameRef": "cmdco5op79r1lewpl10ntuope",
+      "gamePly": 17,
+      "gameLabel": "Your game vs rook_lift_lu · Dec 14 · move 9",
+      "playedUci": "h7h6",
+      "playedSan": "h6",
+      "judgement": "blunder",
+      "costText": "Na5 was the move here, about -1.4 for you. h6 let it go."
+     },
+     "text": {
+      "hint": "Look at your knight on c6. What can it see?",
+      "stepHints": [
+       "Look at your knight on c6. What can it see?"
+      ],
+      "look": null,
+      "correct": "Na5 is the engine's choice here, about -1.4 for you.",
+      "wrongGameMove": "h6 is what you played. After Bxf6 White wins your knight.",
+      "verified": true
+     },
+     "preview": {
+      "again": {
+       "label": "< 10 min",
+       "due": "2026-12-24T18:40:00.000Z",
+       "days": 0.0069
+      },
+      "hard": {
+       "label": "4 weeks",
+       "due": "2027-01-23T08:00:00.000Z",
+       "days": 30
+      },
+      "good": {
+       "label": "6 weeks",
+       "due": "2027-02-06T08:00:00.000Z",
+       "days": 44
+      },
+      "easy": {
+       "label": "2 months",
+       "due": "2027-03-08T08:00:00.000Z",
+       "days": 74
+      }
+     },
+     "previewAfterAgain": {
+      "again": {
+       "label": "< 10 min",
+       "due": "2026-12-24T18:50:00.000Z",
+       "days": 0.0069
+      },
+      "hard": {
+       "label": "1 day",
+       "due": "2026-12-25T08:00:00.000Z",
+       "days": 1
+      },
+      "good": {
+       "label": "2 days",
+       "due": "2026-12-26T08:00:00.000Z",
+       "days": 2
+      },
+      "easy": {
+       "label": "3 days",
+       "due": "2026-12-27T08:00:00.000Z",
+       "days": 3
+      }
+     },
+     "cardReps": 1,
+     "mastery": 2
+    }
+   ],
+   "resumeIndex": 0,
+   "queueLabels": [
+    {
+     "itemId": "a1",
+     "label": "rook_lift_lu · move 9 · King safety"
+    }
+   ],
+   "header": {
+    "title": "Mistake Bank",
+    "solveStreak": 0,
+    "rating": null
+   },
+   "capRemaining": 10,
+   "countsTowardCap": true,
+   "stream": false,
+   "targetCount": 1,
+   "themes": null,
+   "widened": null,
+   "empty": null
+  }
+ }
+}

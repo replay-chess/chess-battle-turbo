@@ -1,0 +1,19 @@
+{
+ "status": 200,
+ "body": {
+  "data": [
+   {
+    "slug": "italian-game",
+    "eco": "C50",
+    "name": "Italian Game",
+    "line": "1.e4 e5 2.Nf3 Nc6 3.Bc4",
+    "placement": "r1bqkbnr/pppp1ppp/2n5/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R",
+    "sideToMove": "b"
+   }
+  ],
+  "meta": {
+   "nextCursor": null,
+   "total": 1
+  }
+ }
+}

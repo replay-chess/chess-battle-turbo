@@ -1,0 +1,104 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "scope": "game",
+   "thread": null,
+   "messages": [],
+   "nextCursor": null,
+   "game": {
+    "ref": "cmuiis3aktoq8d299j90i4r67",
+    "opponentName": "tal_fan_77",
+    "userName": "knightowl_88",
+    "userRating": 1210,
+    "opponentRating": 1220,
+    "userRatingLabel": "1210",
+    "opponentRatingLabel": "1220",
+    "userColor": "w",
+    "result": "0-1",
+    "openingName": "Italian Game: Two Knights Defense, Polerio Defense, Suhle Defense"
+   },
+   "analysis": {
+    "status": "done",
+    "gradedPlies": 54,
+    "totalPlies": 54
+   },
+   "quota": {
+    "state": "ok",
+    "scope": null,
+    "period": "month",
+    "remainingToday": 26,
+    "remainingPeriod": 113,
+    "resetsAt": "2026-12-25T00:00:00.000Z",
+    "label": "ENGINE-CHECKED ANSWERS"
+   },
+   "limits": {
+    "questionMaxChars": 500
+   },
+   "plyView": {
+    "ply": 32,
+    "position": {
+     "fen": "r2r2k1/p1q2pp1/2pb1n1p/5b2/2n5/2NNB2P/PPP1BPP1/R2Q1RK1 w - - 7 17",
+     "sideToMove": "w",
+     "orient": "w",
+     "lastMove": {
+      "from": "a5",
+      "to": "c4",
+      "san": "Nc4"
+     },
+     "label": "After 16…Nc4 · White to move"
+    },
+    "explain": {
+     "ply": 32,
+     "san": "17.b3",
+     "judgement": "INACCURACY",
+     "label": "Inaccuracy",
+     "question": "Why was 17.b3 an inaccuracy?",
+     "cached": true
+    },
+    "starter": {
+     "sentences": [
+      "I’ve been through your game against tal_fan_77. This is the moment that mattered: after 16…Nc4 you played 17.b3, and the review marked it an inaccuracy.",
+      "Ask me why, pick a question, or play a move on the board to ask “what if”. Every answer is checked against the engine before you see it."
+     ]
+    },
+    "suggestions": [
+     {
+      "key": "why_marked",
+      "label": "Why was 17.b3 an inaccuracy?"
+     },
+     {
+      "key": "plan",
+      "label": "What’s the plan here?"
+     },
+     {
+      "key": "what_if",
+      "label": "What if Bxh6?"
+     }
+    ],
+    "engineLine": {
+     "fen": "r2r2k1/p1q2pp1/2pb1n1p/5b2/2n5/2NNB2P/PPP1BPP1/R2Q1RK1 w - - 7 17",
+     "moveNo": 17,
+     "sideToMove": "w",
+     "san": [
+      "Qc1",
+      "Nxe3",
+      "Qxe3",
+      "Rab8",
+      "Qf3",
+      "Bxd3"
+     ],
+     "uci": [
+      "d1c1",
+      "c4e3",
+      "c1e3",
+      "a8b8",
+      "e3f3",
+      "f5d3"
+     ],
+     "evalText": "−0.2"
+    }
+   }
+  }
+ }
+}

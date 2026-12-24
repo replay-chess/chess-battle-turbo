@@ -1,0 +1,144 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "version": 0,
+   "total": 7,
+   "rows": [
+    {
+     "rank": 1,
+     "prevRank": null,
+     "player": {
+      "ref": "cm8zyjy3guvsqm7td9n1dtqfs",
+      "username": "zugzwang_zoe",
+      "displayName": "zugzwang_zoe",
+      "initials": "ZU",
+      "avatarUrl": "fixture://images/avatar-zoe",
+      "rating": 1240
+     },
+     "games": 0,
+     "score": 0,
+     "w": 0,
+     "d": 0,
+     "l": 0,
+     "streak": 0,
+     "fire": false
+    },
+    {
+     "rank": 2,
+     "prevRank": null,
+     "player": {
+      "ref": "cmf1y8ef9k6pmxfj9c1fm063h",
+      "username": "quiet_move_ana",
+      "displayName": "quiet_move_ana",
+      "initials": "QU",
+      "avatarUrl": null,
+      "rating": 1161
+     },
+     "games": 0,
+     "score": 0,
+     "w": 0,
+     "d": 0,
+     "l": 0,
+     "streak": 0,
+     "fire": false
+    },
+    {
+     "rank": 3,
+     "prevRank": null,
+     "player": {
+      "ref": "cmigqcivxdywgnpbx1cz8479h",
+      "username": "rook_lift_lu",
+      "displayName": "rook_lift_lu",
+      "initials": "RO",
+      "avatarUrl": null,
+      "rating": 1124
+     },
+     "games": 0,
+     "score": 0,
+     "w": 0,
+     "d": 0,
+     "l": 0,
+     "streak": 0,
+     "fire": false
+    },
+    {
+     "rank": 4,
+     "prevRank": null,
+     "player": {
+      "ref": "cmy16c2xz38prrtqwdx3w8u93",
+      "username": "martin_k",
+      "displayName": "martin_k",
+      "initials": "MA",
+      "avatarUrl": null,
+      "rating": 1142
+     },
+     "games": 0,
+     "score": 0,
+     "w": 0,
+     "d": 0,
+     "l": 0,
+     "streak": 0,
+     "fire": false
+    },
+    {
+     "rank": 5,
+     "prevRank": null,
+     "player": {
+      "ref": "cmwajxy1gvwzrvnep7qidl73g",
+      "username": "e4_enjoyer",
+      "displayName": "e4_enjoyer",
+      "initials": "E4",
+      "avatarUrl": null,
+      "rating": 1185
+     },
+     "games": 0,
+     "score": 0,
+     "w": 0,
+     "d": 0,
+     "l": 0,
+     "streak": 0,
+     "fire": false
+    },
+    {
+     "rank": 6,
+     "prevRank": null,
+     "player": {
+      "ref": "cm3buai2lsntjk6xnp2zc1ood",
+      "username": "pawnstorm22",
+      "displayName": "pawnstorm22",
+      "initials": "PA",
+      "avatarUrl": null,
+      "rating": 1088
+     },
+     "games": 0,
+     "score": 0,
+     "w": 0,
+     "d": 0,
+     "l": 0,
+     "streak": 0,
+     "fire": false
+    },
+    {
+     "rank": 7,
+     "prevRank": null,
+     "player": {
+      "ref": "cmnim47j9rgglzvvebzhcq4yu",
+      "username": "opposite_sq",
+      "displayName": "opposite_sq",
+      "initials": "OP",
+      "avatarUrl": null,
+      "rating": 1097
+     },
+     "games": 0,
+     "score": 0,
+     "w": 0,
+     "d": 0,
+     "l": 0,
+     "streak": 0,
+     "fire": false
+    }
+   ]
+  }
+ }
+}

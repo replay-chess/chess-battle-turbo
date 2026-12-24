@@ -1,0 +1,523 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "items": [
+    {
+     "ref": "cm0dukaai2jha6g0m9xr5pgc6",
+     "role": "user",
+     "kind": "typed",
+     "status": "complete",
+     "ply": null,
+     "fallback": null,
+     "text": "Is it bad to trade queens when I am a pawn up?",
+     "sentences": [],
+     "verified": false,
+     "annotations": null,
+     "rating": null,
+     "createdAt": "2026-12-22T18:30:00.000Z"
+    },
+    {
+     "ref": "cmh5w74y12wlp2wnet2y1o4ib",
+     "role": "coach",
+     "kind": "typed",
+     "status": "complete",
+     "ply": null,
+     "fallback": null,
+     "text": null,
+     "sentences": [
+      {
+       "t": "No, it is usually good.",
+       "v": true,
+       "c": []
+      },
+      {
+       "t": "With fewer pieces on the board an extra pawn is closer to becoming a queen.",
+       "v": true,
+       "c": []
+      },
+      {
+       "t": "Keep some pawns on, and avoid opposite-coloured bishops.",
+       "v": true,
+       "c": []
+      }
+     ],
+     "verified": true,
+     "annotations": null,
+     "rating": null,
+     "createdAt": "2026-12-22T18:33:00.000Z"
+    },
+    {
+     "ref": "cml6b70uqj8xh96e4ebjgzsta",
+     "role": "user",
+     "kind": "chip",
+     "status": "complete",
+     "ply": null,
+     "fallback": null,
+     "text": "Explain the Italian Game",
+     "sentences": [],
+     "verified": false,
+     "annotations": null,
+     "rating": null,
+     "createdAt": "2026-12-22T18:36:00.000Z"
+    },
+    {
+     "ref": "cm4kopvxpkxfq5l6vg37rpmb4",
+     "role": "coach",
+     "kind": "chip",
+     "status": "complete",
+     "ply": null,
+     "fallback": null,
+     "text": null,
+     "sentences": [
+      {
+       "t": "White puts the bishop on c4, where it looks at f7.",
+       "v": true,
+       "c": []
+      },
+      {
+       "t": "Castle early, then choose: c3 and d4 for the centre, or d3 for a slow game.",
+       "v": true,
+       "c": []
+      }
+     ],
+     "verified": true,
+     "annotations": null,
+     "rating": null,
+     "createdAt": "2026-12-22T18:39:00.000Z"
+    },
+    {
+     "ref": "cmwor6qt8niaov0455jch91zr",
+     "role": "user",
+     "kind": "chip",
+     "status": "complete",
+     "ply": null,
+     "fallback": null,
+     "text": "What should I study this week?",
+     "sentences": [],
+     "verified": false,
+     "annotations": null,
+     "rating": null,
+     "createdAt": "2026-12-22T18:42:00.000Z"
+    },
+    {
+     "ref": "cmfse3ts2k7cqcwuqwavzkp24",
+     "role": "coach",
+     "kind": "chip",
+     "status": "complete",
+     "ply": null,
+     "fallback": null,
+     "text": null,
+     "sentences": [
+      {
+       "t": "Start with the positions you have due today: they come from your own games.",
+       "v": true,
+       "c": []
+      },
+      {
+       "t": "Then do ten puzzles on threats.",
+       "v": true,
+       "c": []
+      },
+      {
+       "t": "Missed threats in the middlegame cost you more points than anything else.",
+       "v": true,
+       "c": []
+      }
+     ],
+     "verified": true,
+     "annotations": null,
+     "rating": "up",
+     "createdAt": "2026-12-22T18:45:00.000Z"
+    },
+    {
+     "ref": "cmocjds73p41q20207gij79ao",
+     "role": "user",
+     "kind": "chip",
+     "status": "complete",
+     "ply": null,
+     "fallback": null,
+     "text": "Why did I lose my last game?",
+     "sentences": [],
+     "verified": false,
+     "annotations": null,
+     "rating": null,
+     "createdAt": "2026-12-22T18:48:00.000Z"
+    },
+    {
+     "ref": "cmp6oe3armmm6vleo4fabywze",
+     "role": "coach",
+     "kind": "chip",
+     "status": "complete",
+     "ply": null,
+     "fallback": null,
+     "text": null,
+     "sentences": [
+      {
+       "t": "Against tal_fan_77 you missed one move.",
+       "v": true,
+       "c": []
+      },
+      {
+       "t": "On move 19 Black’s bishop on f5 had no defender, and Rxf5 was winning a piece.",
+       "v": true,
+       "c": [
+        {
+         "san": "Rxf5",
+         "source": "engine"
+        }
+       ]
+      },
+      {
+       "t": "You played Qd2, and two moves later Bxc6 gave a bishop for a pawn.",
+       "v": true,
+       "c": [
+        {
+         "san": "Qd2",
+         "source": "game"
+        },
+        {
+         "san": "Bxc6",
+         "source": "engine"
+        }
+       ]
+      }
+     ],
+     "verified": true,
+     "annotations": {
+      "arrows": [
+       {
+        "from": "f1",
+        "to": "f5",
+        "tone": "pv-1"
+       }
+      ],
+      "squares": [
+       "f5"
+      ],
+      "line": {
+       "fen": "r2r2k1/p1q2pp1/2p2n1p/5b2/8/1PNNP1bP/P1P1B1P1/R2Q1RK1 w - - 1 19",
+       "san": [
+        "Rxf5",
+        "Re8",
+        "Rf3",
+        "Nh5",
+        "Nf4",
+        "Bxf4"
+       ],
+       "uci": [
+        "f1f5",
+        "d8e8",
+        "f5f3",
+        "f6h5",
+        "d3f4",
+        "g3f4"
+       ]
+      }
+     },
+     "rating": null,
+     "createdAt": "2026-12-22T18:51:00.000Z"
+    },
+    {
+     "ref": "cmvz8quzv8mav0e8mufizaz6i",
+     "role": "user",
+     "kind": "typed",
+     "status": "complete",
+     "ply": null,
+     "fallback": null,
+     "text": "Is it bad to trade queens when I am a pawn up?",
+     "sentences": [],
+     "verified": false,
+     "annotations": null,
+     "rating": null,
+     "createdAt": "2026-12-22T18:54:00.000Z"
+    },
+    {
+     "ref": "cms1ezqncvn8696gqjpghddm0",
+     "role": "coach",
+     "kind": "typed",
+     "status": "complete",
+     "ply": null,
+     "fallback": null,
+     "text": null,
+     "sentences": [
+      {
+       "t": "No, it is usually good.",
+       "v": true,
+       "c": []
+      },
+      {
+       "t": "With fewer pieces on the board an extra pawn is closer to becoming a queen.",
+       "v": true,
+       "c": []
+      },
+      {
+       "t": "Keep some pawns on, and avoid opposite-coloured bishops.",
+       "v": true,
+       "c": []
+      }
+     ],
+     "verified": true,
+     "annotations": null,
+     "rating": null,
+     "createdAt": "2026-12-22T18:57:00.000Z"
+    },
+    {
+     "ref": "cmkzlm2v51cfqqo67zj8ytqsf",
+     "role": "user",
+     "kind": "chip",
+     "status": "complete",
+     "ply": null,
+     "fallback": null,
+     "text": "Explain the Italian Game",
+     "sentences": [],
+     "verified": false,
+     "annotations": null,
+     "rating": null,
+     "createdAt": "2026-12-22T19:00:00.000Z"
+    },
+    {
+     "ref": "cmc56jw47xq0li05fhmre0h70",
+     "role": "coach",
+     "kind": "chip",
+     "status": "complete",
+     "ply": null,
+     "fallback": null,
+     "text": null,
+     "sentences": [
+      {
+       "t": "White puts the bishop on c4, where it looks at f7.",
+       "v": true,
+       "c": []
+      },
+      {
+       "t": "Castle early, then choose: c3 and d4 for the centre, or d3 for a slow game.",
+       "v": true,
+       "c": []
+      }
+     ],
+     "verified": true,
+     "annotations": null,
+     "rating": null,
+     "createdAt": "2026-12-22T19:03:00.000Z"
+    },
+    {
+     "ref": "cm9qdi1s0o9oaooxlvsiaf7ww",
+     "role": "user",
+     "kind": "chip",
+     "status": "complete",
+     "ply": null,
+     "fallback": null,
+     "text": "What should I study this week?",
+     "sentences": [],
+     "verified": false,
+     "annotations": null,
+     "rating": null,
+     "createdAt": "2026-12-22T19:06:00.000Z"
+    },
+    {
+     "ref": "cm2zudqnhvudcqp89c8pqlbom",
+     "role": "coach",
+     "kind": "chip",
+     "status": "complete",
+     "ply": null,
+     "fallback": null,
+     "text": null,
+     "sentences": [
+      {
+       "t": "Start with the positions you have due today: they come from your own games.",
+       "v": true,
+       "c": []
+      },
+      {
+       "t": "Then do ten puzzles on threats.",
+       "v": true,
+       "c": []
+      },
+      {
+       "t": "Missed threats in the middlegame cost you more points than anything else.",
+       "v": true,
+       "c": []
+      }
+     ],
+     "verified": true,
+     "annotations": null,
+     "rating": "up",
+     "createdAt": "2026-12-22T19:09:00.000Z"
+    },
+    {
+     "ref": "cmai1va0pgrhfejpxt3h1b10s",
+     "role": "user",
+     "kind": "chip",
+     "status": "complete",
+     "ply": null,
+     "fallback": null,
+     "text": "Why did I lose my last game?",
+     "sentences": [],
+     "verified": false,
+     "annotations": null,
+     "rating": null,
+     "createdAt": "2026-12-22T19:12:00.000Z"
+    },
+    {
+     "ref": "cmd0qrrj0vk6hunqtyruh055d",
+     "role": "coach",
+     "kind": "chip",
+     "status": "complete",
+     "ply": null,
+     "fallback": null,
+     "text": null,
+     "sentences": [
+      {
+       "t": "Against tal_fan_77 you missed one move.",
+       "v": true,
+       "c": []
+      },
+      {
+       "t": "On move 19 Black’s bishop on f5 had no defender, and Rxf5 was winning a piece.",
+       "v": true,
+       "c": [
+        {
+         "san": "Rxf5",
+         "source": "engine"
+        }
+       ]
+      },
+      {
+       "t": "You played Qd2, and two moves later Bxc6 gave a bishop for a pawn.",
+       "v": true,
+       "c": [
+        {
+         "san": "Qd2",
+         "source": "game"
+        },
+        {
+         "san": "Bxc6",
+         "source": "engine"
+        }
+       ]
+      }
+     ],
+     "verified": true,
+     "annotations": {
+      "arrows": [
+       {
+        "from": "f1",
+        "to": "f5",
+        "tone": "pv-1"
+       }
+      ],
+      "squares": [
+       "f5"
+      ],
+      "line": {
+       "fen": "r2r2k1/p1q2pp1/2p2n1p/5b2/8/1PNNP1bP/P1P1B1P1/R2Q1RK1 w - - 1 19",
+       "san": [
+        "Rxf5",
+        "Re8",
+        "Rf3",
+        "Nh5",
+        "Nf4",
+        "Bxf4"
+       ],
+       "uci": [
+        "f1f5",
+        "d8e8",
+        "f5f3",
+        "f6h5",
+        "d3f4",
+        "g3f4"
+       ]
+      }
+     },
+     "rating": null,
+     "createdAt": "2026-12-22T19:15:00.000Z"
+    },
+    {
+     "ref": "cmdp13f8sd6a7m1pgl6yk3s0x",
+     "role": "user",
+     "kind": "typed",
+     "status": "complete",
+     "ply": null,
+     "fallback": null,
+     "text": "Is it bad to trade queens when I am a pawn up?",
+     "sentences": [],
+     "verified": false,
+     "annotations": null,
+     "rating": null,
+     "createdAt": "2026-12-22T19:18:00.000Z"
+    },
+    {
+     "ref": "cmz85hnwl9l9ky44zrdfbs5g2",
+     "role": "coach",
+     "kind": "typed",
+     "status": "complete",
+     "ply": null,
+     "fallback": null,
+     "text": null,
+     "sentences": [
+      {
+       "t": "No, it is usually good.",
+       "v": true,
+       "c": []
+      },
+      {
+       "t": "With fewer pieces on the board an extra pawn is closer to becoming a queen.",
+       "v": true,
+       "c": []
+      },
+      {
+       "t": "Keep some pawns on, and avoid opposite-coloured bishops.",
+       "v": true,
+       "c": []
+      }
+     ],
+     "verified": true,
+     "annotations": null,
+     "rating": null,
+     "createdAt": "2026-12-22T19:21:00.000Z"
+    },
+    {
+     "ref": "cmbifjwxqgepyjzkj2dg6hpmo",
+     "role": "user",
+     "kind": "chip",
+     "status": "complete",
+     "ply": null,
+     "fallback": null,
+     "text": "Explain the Italian Game",
+     "sentences": [],
+     "verified": false,
+     "annotations": null,
+     "rating": null,
+     "createdAt": "2026-12-22T19:24:00.000Z"
+    },
+    {
+     "ref": "cm5qnir8oowajy2avkph0fktv",
+     "role": "coach",
+     "kind": "chip",
+     "status": "complete",
+     "ply": null,
+     "fallback": null,
+     "text": null,
+     "sentences": [
+      {
+       "t": "White puts the bishop on c4, where it looks at f7.",
+       "v": true,
+       "c": []
+      },
+      {
+       "t": "Castle early, then choose: c3 and d4 for the centre, or d3 for a slow game.",
+       "v": true,
+       "c": []
+      }
+     ],
+     "verified": true,
+     "annotations": null,
+     "rating": null,
+     "createdAt": "2026-12-22T19:27:00.000Z"
+    }
+   ],
+   "nextCursor": "p3"
+  }
+ }
+}

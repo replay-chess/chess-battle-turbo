@@ -1,0 +1,146 @@
+{
+ "status": 200,
+ "headers": {
+  "content-type": "text/event-stream"
+ },
+ "events": [
+  {
+   "afterMs": 180,
+   "id": "0",
+   "event": "meta",
+   "data": {
+    "threadRef": "cm3ekb078sasg1xhekwd7hu77",
+    "userMessageRef": "cmwh6scdc6uartuez5sqau5wa",
+    "coachMessageRef": "cmrn08jyffltln1453af9ue8f",
+    "model": "llm",
+    "replay": false
+   }
+  },
+  {
+   "afterMs": 60,
+   "id": "1",
+   "event": "status",
+   "data": {
+    "phase": "thinking"
+   }
+  },
+  {
+   "afterMs": 60,
+   "id": "2",
+   "event": "status",
+   "data": {
+    "phase": "writing"
+   }
+  },
+  {
+   "afterMs": 620,
+   "id": "3",
+   "event": "sentence",
+   "data": {
+    "i": 0,
+    "text": "Tal would take the bishop, then look for a sacrifice on f7.",
+    "verified": true,
+    "checks": []
+   }
+  },
+  {
+   "afterMs": 620,
+   "id": "4",
+   "event": "sentence",
+   "data": {
+    "i": 1,
+    "text": "Rxf5 first is the engine’s move too, about +2.7.",
+    "verified": true,
+    "checks": [
+     {
+      "san": "Rxf5",
+      "source": "engine"
+     }
+    ]
+   }
+  },
+  {
+   "afterMs": 620,
+   "id": "5",
+   "event": "sentence",
+   "data": {
+    "i": 2,
+    "text": "After that, Qd2 and Raf1 build pressure on the f-file.",
+    "verified": true,
+    "checks": [
+     {
+      "san": "Qd2",
+      "source": "game"
+     },
+     {
+      "san": "Raf1",
+      "source": "engine"
+     }
+    ]
+   }
+  },
+  {
+   "afterMs": 120,
+   "id": "6",
+   "event": "annotation",
+   "data": {
+    "arrows": [
+     {
+      "from": "f1",
+      "to": "f5",
+      "tone": "pv-1"
+     }
+    ],
+    "squares": [
+     "f5"
+    ],
+    "line": {
+     "fen": "r2r2k1/p1q2pp1/2p2n1p/5b2/8/1PNNP1bP/P1P1B1P1/R2Q1RK1 w - - 1 19",
+     "san": [
+      "Rxf5",
+      "Re8",
+      "Rf3",
+      "Nh5",
+      "Nf4",
+      "Bxf4"
+     ],
+     "uci": [
+      "f1f5",
+      "d8e8",
+      "f5f3",
+      "f6h5",
+      "d3f4",
+      "g3f4"
+     ]
+    },
+    "i": 2
+   }
+  },
+  {
+   "afterMs": 40,
+   "id": "7",
+   "event": "quota",
+   "data": {
+    "state": "ok",
+    "scope": null,
+    "period": "month",
+    "remainingToday": 25,
+    "remainingPeriod": 112,
+    "resetsAt": "2026-12-25T00:00:00.000Z",
+    "label": "ENGINE-CHECKED ANSWERS"
+   }
+  },
+  {
+   "afterMs": 20,
+   "id": "8",
+   "event": "done",
+   "data": {
+    "verified": true,
+    "counted": true,
+    "truncated": false,
+    "stopped": false
+   }
+  }
+ ],
+ "end": "close"
+}

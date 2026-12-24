@@ -1,0 +1,96 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "tournament": {
+    "ref": "cm8r9lt975pfusisyftc8zbgq",
+    "slug": "endgame-evening",
+    "name": "Endgame Evening",
+    "description": "Rapid games from Shirov’s bishop ending. No opening theory needed.",
+    "clock": {
+     "initialSeconds": 600,
+     "incrementSeconds": 0,
+     "label": "Rapid 10+0",
+     "pool": "rapid"
+    },
+    "durationMinutes": 90,
+    "source": {
+     "order": 0,
+     "label": "Shirov’s Bishop, Linares 1998",
+     "fen": "8/8/4kpp1/3p1b2/p6P/2B5/6P1/6K1 b - - 0 47",
+     "sideToMove": "b",
+     "note": "Shirov’s position before 47…Bh3."
+    },
+    "positionsCount": 1,
+    "players": 7,
+    "cap": 48,
+    "liveGames": 0,
+    "phase": "upcoming",
+    "startsAt": "2026-12-29T19:00:00.000Z",
+    "lobbyOpensAt": "2026-12-29T18:00:00.000Z",
+    "endsAt": null,
+    "lateJoinUntil": null,
+    "finishedAt": null,
+    "scoring": {
+     "win": 2,
+     "draw": 1,
+     "fire": true
+    },
+    "topAvatars": [
+     {
+      "ref": "cmiz4aamsghb9xamxm6kyt1jp",
+      "username": "hanging_pawn7",
+      "displayName": "hanging_pawn7",
+      "initials": "HA",
+      "avatarUrl": null,
+      "rating": 1412
+     },
+     {
+      "ref": "cm1c2h3ifs656e48h3txyagma",
+      "username": "lucena_now",
+      "displayName": "lucena_now",
+      "initials": "LU",
+      "avatarUrl": "fixture://images/avatar-lucena",
+      "rating": 1391
+     },
+     {
+      "ref": "cm96fnepcpt3vrv0s1lip4lwu",
+      "username": "luft_lars",
+      "displayName": "luft_lars",
+      "initials": "LU",
+      "avatarUrl": null,
+      "rating": 1275
+     },
+     {
+      "ref": "cmnpilx0vvsi2j8du76s0vuwh",
+      "username": "berlin_wall_b",
+      "displayName": "berlin_wall_b",
+      "initials": "BE",
+      "avatarUrl": null,
+      "rating": 1266
+     },
+     {
+      "ref": "cmf1y8ef9k6pmxfj9c1fm063h",
+      "username": "quiet_move_ana",
+      "displayName": "quiet_move_ana",
+      "initials": "QU",
+      "avatarUrl": null,
+      "rating": 1161
+     }
+    ],
+    "visibility": "public"
+   },
+   "format": "arena",
+   "inviter": {
+    "ref": "cmutdz7gmsmxzspe8tqyfouze",
+    "username": "vera_b",
+    "displayName": "vera_b",
+    "initials": "VE",
+    "avatarUrl": "fixture://images/avatar-vera",
+    "rating": 1206
+   },
+   "joinState": "open",
+   "serverNow": 1798137000000
+  }
+ }
+}

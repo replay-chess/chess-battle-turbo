@@ -1,0 +1,262 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "v": 1,
+   "ref": "cmzwltlt61g31kjd1t89541z3",
+   "status": "ready",
+   "attempts": 1,
+   "analysisStatus": "done",
+   "legend": {
+    "name": "Fischer",
+    "fullName": "Bobby Fischer",
+    "year": 1956,
+    "title": "Donald Byrne vs Bobby Fischer",
+    "positionRef": "cmmeqxoy8ssvnrrgc9fx3oaka"
+   },
+   "you": "b",
+   "players": {
+    "w": {
+     "name": "Donald Byrne",
+     "rating": 1600,
+     "initials": "DO",
+     "kind": "bot",
+     "isYou": false
+    },
+    "b": {
+     "name": "knightowl_88",
+     "rating": null,
+     "initials": "KN",
+     "kind": "member",
+     "isYou": true
+    }
+   },
+   "startFen": "r3r1k1/pp3pbp/1qp3p1/2B5/2BP2b1/Q1n2N2/P4PPP/3R1K1R b - - 3 17",
+   "startPly": 33,
+   "matched": 1,
+   "compared": 1,
+   "divergence": {
+    "ply": 1,
+    "moveLabel": "18.",
+    "by": "opponent",
+    "userUci": "c4e6",
+    "userSan": "Bxe6",
+    "legendUci": "c5b6",
+    "legendSan": "Bxb6",
+    "fenBefore": "r3r1k1/pp3pbp/1qp1b1p1/2B5/2BP4/Q1n2N2/P4PPP/3R1K1R w - - 4 18"
+   },
+   "evalAtDivergence": null,
+   "legendResult": "black_won",
+   "legendTotalMoves": 41,
+   "userResult": "win",
+   "summaryLine": "You matched 1 of 1 moves before the game left Fischer’s path on 18.Bxe6.",
+   "paragraph": "The engine left the game’s path on 18.Bxe6 (Byrne played 18.Bxb6), so the comparison stops there.",
+   "outcomeLine": "Fischer won this; you won.",
+   "yourLine": {
+    "uci": "g4e6 c4e6 b6b5 f1g1 c3e2 g1f1 e2g3 f1g1 b5f1 d1f1 g3e2",
+    "rows": [
+     {
+      "n": "17.",
+      "w": null,
+      "b": "Be6",
+      "mark": "match"
+     },
+     {
+      "n": "18.",
+      "w": "Bxe6",
+      "b": "Qb5+",
+      "mark": "none"
+     },
+     {
+      "n": "19.",
+      "w": "Kg1",
+      "b": "Ne2+",
+      "mark": "none"
+     },
+     {
+      "n": "20.",
+      "w": "Kf1",
+      "b": "Ng3+",
+      "mark": "none"
+     },
+     {
+      "n": "21.",
+      "w": "Kg1",
+      "b": "Qf1+",
+      "mark": "none"
+     },
+     {
+      "n": "22.",
+      "w": "Rxf1",
+      "b": "Ne2#",
+      "mark": "none"
+     }
+    ]
+   },
+   "legendLine": {
+    "uci": "g4e6 c5b6 e6c4 f1g1 c3e2 g1f1 e2d4 f1g1 d4e2 g1f1 e2c3 f1g1 a7b6 a3b4 a8a4 b4b6 c3d1 h2h3 a4a2 g1h2 d1f2 h1e1 e8e1 b6d8 g7f8 f3e1 c4d5 e1f3 f2e4 d8b8 b7b5 h3h4 h7h5 f3e5 g8g7 h2g1 f8c5 g1f1 e4g3 f1e1 c5b4 e1d1 d5b3 d1c1 g3e2 c1b1 e2c3 b1c1 a2c2",
+    "rows": [
+     {
+      "n": "17.",
+      "w": null,
+      "b": "Be6",
+      "mark": "none"
+     },
+     {
+      "n": "18.",
+      "w": "Bxb6",
+      "b": "Bxc4+",
+      "mark": "none"
+     },
+     {
+      "n": "19.",
+      "w": "Kg1",
+      "b": "Ne2+",
+      "mark": "none"
+     },
+     {
+      "n": "20.",
+      "w": "Kf1",
+      "b": "Nxd4+",
+      "mark": "none"
+     },
+     {
+      "n": "21.",
+      "w": "Kg1",
+      "b": "Ne2+",
+      "mark": "none"
+     },
+     {
+      "n": "22.",
+      "w": "Kf1",
+      "b": "Nc3+",
+      "mark": "none"
+     },
+     {
+      "n": "23.",
+      "w": "Kg1",
+      "b": "axb6",
+      "mark": "none"
+     },
+     {
+      "n": "24.",
+      "w": "Qb4",
+      "b": "Ra4",
+      "mark": "none"
+     },
+     {
+      "n": "25.",
+      "w": "Qxb6",
+      "b": "Nxd1",
+      "mark": "none"
+     },
+     {
+      "n": "26.",
+      "w": "h3",
+      "b": "Rxa2",
+      "mark": "none"
+     },
+     {
+      "n": "27.",
+      "w": "Kh2",
+      "b": "Nxf2",
+      "mark": "none"
+     },
+     {
+      "n": "28.",
+      "w": "Re1",
+      "b": "Rxe1",
+      "mark": "none"
+     },
+     {
+      "n": "29.",
+      "w": "Qd8+",
+      "b": "Bf8",
+      "mark": "none"
+     },
+     {
+      "n": "30.",
+      "w": "Nxe1",
+      "b": "Bd5",
+      "mark": "none"
+     },
+     {
+      "n": "31.",
+      "w": "Nf3",
+      "b": "Ne4",
+      "mark": "none"
+     },
+     {
+      "n": "32.",
+      "w": "Qb8",
+      "b": "b5",
+      "mark": "none"
+     },
+     {
+      "n": "33.",
+      "w": "h4",
+      "b": "h5",
+      "mark": "none"
+     },
+     {
+      "n": "34.",
+      "w": "Ne5",
+      "b": "Kg7",
+      "mark": "none"
+     },
+     {
+      "n": "35.",
+      "w": "Kg1",
+      "b": "Bc5+",
+      "mark": "none"
+     },
+     {
+      "n": "36.",
+      "w": "Kf1",
+      "b": "Ng3+",
+      "mark": "none"
+     },
+     {
+      "n": "37.",
+      "w": "Ke1",
+      "b": "Bb4+",
+      "mark": "none"
+     },
+     {
+      "n": "38.",
+      "w": "Kd1",
+      "b": "Bb3+",
+      "mark": "none"
+     },
+     {
+      "n": "39.",
+      "w": "Kc1",
+      "b": "Ne2+",
+      "mark": "none"
+     },
+     {
+      "n": "40.",
+      "w": "Kb1",
+      "b": "Nc3+",
+      "mark": "none"
+     },
+     {
+      "n": "41.",
+      "w": "Kc1",
+      "b": "Rc2#",
+      "mark": "none"
+     }
+    ]
+   },
+   "practice": {
+    "ply": 1,
+    "href": "/practice?game=cmzwltlt61g31kjd1t89541z3&ply=1",
+    "botElo": 1600
+   },
+   "hasExplanation": false,
+   "explanation": null,
+   "audioUrl": null,
+   "updatedAt": "2026-12-21T21:11:00.000Z"
+  }
+ }
+}

@@ -1,0 +1,52 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "v": 1,
+   "ref": "cmhbvab1yml06iuhb0ift89x9",
+   "header": {
+    "eyebrow": "Review · vs apocalypse_abe · 1–0",
+    "opponentName": "apocalypse_abe",
+    "resultLabel": "1–0"
+   },
+   "accuracy": 87,
+   "moments": [
+    {
+     "ply": 20,
+     "moveLabel": "11.",
+     "fenAfter": "2kr1b1r/pp1npppp/2n5/qB6/3P4/2N5/PPPB1PPP/R2QK2R b KQ - 4 11",
+     "playedSan": "Bd2",
+     "bestSan": "Bxc6",
+     "judgement": "blunder",
+     "why0": "Bxc6 aims the bishop at the king.",
+     "result": null,
+     "inBank": true
+    },
+    {
+     "ply": 30,
+     "moveLabel": "16.",
+     "fenAfter": "1k3b1r/pp1r1ppp/4p3/5q2/3n4/2N1B3/PPP2PPP/2R1QRK1 b - - 1 16",
+     "playedSan": "Be3",
+     "bestSan": "Ne2",
+     "judgement": "blunder",
+     "why0": "Ne2 challenges the knight on d4.",
+     "result": null,
+     "inBank": true
+    }
+   ],
+   "found": 0,
+   "reviewed": 0,
+   "isClean": false,
+   "bestDecision": "Your best decision: 22.Rxc5, the only move that held.",
+   "brilliant": 0,
+   "standouts": [],
+   "bestThisMonth": false,
+   "partial": true,
+   "shareEnabled": true,
+   "added": 2,
+   "nextDueAt": "2026-12-28T08:00:00.000Z",
+   "nextDueLabel": "Monday",
+   "drillHref": "/train/bank/session?game=cmhbvab1yml06iuhb0ift89x9"
+  }
+ }
+}

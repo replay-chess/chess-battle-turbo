@@ -1,0 +1,13 @@
+{
+ "status": 409,
+ "body": {
+  "error": {
+   "code": "conflict",
+   "message": "You have no membership to change.",
+   "details": {
+    "reason": "not_active"
+   },
+   "requestId": "fixture"
+  }
+ }
+}

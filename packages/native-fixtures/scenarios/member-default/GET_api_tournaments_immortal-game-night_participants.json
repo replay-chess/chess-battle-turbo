@@ -1,0 +1,101 @@
+{
+ "status": 200,
+ "body": {
+  "data": [
+   {
+    "player": {
+     "ref": "cm8zyjy3guvsqm7td9n1dtqfs",
+     "username": "zugzwang_zoe",
+     "displayName": "zugzwang_zoe",
+     "initials": "ZU",
+     "avatarUrl": "fixture://images/avatar-zoe",
+     "rating": 1240
+    },
+    "seed": 1,
+    "joinedAt": "2026-12-24T18:05:00.000Z",
+    "tags": []
+   },
+   {
+    "player": {
+     "ref": "cmwajxy1gvwzrvnep7qidl73g",
+     "username": "e4_enjoyer",
+     "displayName": "e4_enjoyer",
+     "initials": "E4",
+     "avatarUrl": null,
+     "rating": 1185
+    },
+    "seed": 2,
+    "joinedAt": "2026-12-24T18:09:00.000Z",
+    "tags": []
+   },
+   {
+    "player": {
+     "ref": "cmf1y8ef9k6pmxfj9c1fm063h",
+     "username": "quiet_move_ana",
+     "displayName": "quiet_move_ana",
+     "initials": "QU",
+     "avatarUrl": null,
+     "rating": 1161
+    },
+    "seed": 3,
+    "joinedAt": "2026-12-24T18:06:00.000Z",
+    "tags": []
+   },
+   {
+    "player": {
+     "ref": "cmy16c2xz38prrtqwdx3w8u93",
+     "username": "martin_k",
+     "displayName": "martin_k",
+     "initials": "MA",
+     "avatarUrl": null,
+     "rating": 1142
+    },
+    "seed": 4,
+    "joinedAt": "2026-12-24T18:08:00.000Z",
+    "tags": []
+   },
+   {
+    "player": {
+     "ref": "cmigqcivxdywgnpbx1cz8479h",
+     "username": "rook_lift_lu",
+     "displayName": "rook_lift_lu",
+     "initials": "RO",
+     "avatarUrl": null,
+     "rating": 1124
+    },
+    "seed": 5,
+    "joinedAt": "2026-12-24T18:07:00.000Z",
+    "tags": []
+   },
+   {
+    "player": {
+     "ref": "cmnim47j9rgglzvvebzhcq4yu",
+     "username": "opposite_sq",
+     "displayName": "opposite_sq",
+     "initials": "OP",
+     "avatarUrl": null,
+     "rating": 1097
+    },
+    "seed": 6,
+    "joinedAt": "2026-12-24T18:11:00.000Z",
+    "tags": []
+   },
+   {
+    "player": {
+     "ref": "cm3buai2lsntjk6xnp2zc1ood",
+     "username": "pawnstorm22",
+     "displayName": "pawnstorm22",
+     "initials": "PA",
+     "avatarUrl": null,
+     "rating": 1088
+    },
+    "seed": 7,
+    "joinedAt": "2026-12-24T18:10:00.000Z",
+    "tags": []
+   }
+  ],
+  "meta": {
+   "nextCursor": null
+  }
+ }
+}

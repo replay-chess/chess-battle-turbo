@@ -1,0 +1,57 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "v": 1,
+   "ref": "cmd2o9kwbldd38x6wwozhl8ak",
+   "status": "none",
+   "game": {
+    "mode": "legend_bot",
+    "source": "replay",
+    "startFen": "rn2kb1r/p3qppp/2p2n2/1p2p1B1/2B1P3/1QN5/PPP2PPP/R3K2R w KQkq - 0 10",
+    "startPly": 18,
+    "tc": {
+     "label": "Untimed",
+     "timeClass": "untimed",
+     "initialSec": 0,
+     "incSec": 0
+    },
+    "result": "1/2-1/2",
+    "endLabel": "½–½ repetition",
+    "playedAt": "2026-12-20T09:15:00.000Z",
+    "playedAtLabel": "Dec 20",
+    "opening": {
+     "eco": "C41",
+     "name": "Philidor Defense"
+    },
+    "legend": {
+     "name": "Morphy",
+     "compareHref": "/review/cmd2o9kwbldd38x6wwozhl8ak/legend"
+    }
+   },
+   "players": {
+    "w": {
+     "name": "knightowl_88",
+     "rating": null,
+     "initials": "KN",
+     "kind": "member",
+     "isYou": true
+    },
+    "b": {
+     "name": "Duke Karl of Brunswick and Count Isouard",
+     "rating": 1400,
+     "initials": "DU",
+     "kind": "bot",
+     "isYou": false
+    }
+   },
+   "you": "w",
+   "moves": "c3b5 c6b5 c4b5 b8d7 b5a4 a8b8 a4b5 b8a8 b5a4 a8b8 a4b5 b8a8 b5a4 a8b8 a4b5 b8a8",
+   "san": "Nxb5 cxb5 Bxb5+ Nbd7 Ba4 Rb8 Bb5 Ra8 Ba4 Rb8 Bb5 Ra8 Ba4 Rb8 Bb5 Ra8",
+   "clocks": [],
+   "analysis": null,
+   "review": null,
+   "share": null
+  }
+ }
+}

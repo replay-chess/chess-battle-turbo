@@ -1,0 +1,63 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "v": 1,
+   "ref": "cmkxd08fzpyrc2x4ns1fh84m8",
+   "header": {
+    "eyebrow": "Review · vs zugzwang_zoe · ½–½",
+    "opponentName": "zugzwang_zoe",
+    "resultLabel": "½–½"
+   },
+   "accuracy": 79,
+   "moments": [
+    {
+     "ply": 19,
+     "moveLabel": "10…",
+     "fenAfter": "r3k2r/1bp1nppp/p1nqp3/1pb5/4P3/2P2N2/PPQNBPPP/R1B2RK1 w kq - 3 11",
+     "playedSan": "Qd6",
+     "bestSan": "Ng6",
+     "judgement": "mistake",
+     "why0": "Ng6 brings the knight to g6.",
+     "result": null,
+     "inBank": true
+    },
+    {
+     "ply": 23,
+     "moveLabel": "12…",
+     "fenAfter": "r3k2r/1bp1nppp/pb1qp3/1p2n1B1/4P3/1NP2N2/PPQ1BPPP/R4RK1 w kq - 7 13",
+     "playedSan": "Ne5",
+     "bestSan": "e5",
+     "judgement": "blunder",
+     "why0": "e5 brings the pawn to e5.",
+     "result": null,
+     "inBank": true
+    },
+    {
+     "ply": 37,
+     "moveLabel": "19…",
+     "fenAfter": "4k2r/r1pqnppp/p1b1p3/Qp6/3PPB2/5B2/PP3PPP/3R1RK1 w k - 5 20",
+     "playedSan": "Ra7",
+     "bestSan": "O-O",
+     "judgement": "mistake",
+     "why0": "O-O brings the king to g8.",
+     "result": null,
+     "inBank": false
+    }
+   ],
+   "found": 0,
+   "reviewed": 0,
+   "isClean": false,
+   "bestDecision": "Your best decision: 6…Ne7.",
+   "brilliant": 0,
+   "standouts": [],
+   "bestThisMonth": false,
+   "partial": true,
+   "shareEnabled": true,
+   "added": 2,
+   "nextDueAt": "2026-12-30T08:00:00.000Z",
+   "nextDueLabel": "Wednesday",
+   "drillHref": "/train/bank/session?game=cmkxd08fzpyrc2x4ns1fh84m8"
+  }
+ }
+}

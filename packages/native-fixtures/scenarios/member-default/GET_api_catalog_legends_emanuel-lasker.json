@@ -1,0 +1,35 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "card": {
+    "slug": "emanuel-lasker",
+    "ref": "cmvey47mdk2xtmoum0piresh9",
+    "name": "Emanuel Lasker",
+    "initials": "EL",
+    "years": "1868–1941",
+    "living": false,
+    "eraKey": "classical",
+    "style": "Practical",
+    "portrait": {
+     "url96": "fixture://images/legend-emanuel-lasker",
+     "url256": "fixture://images/legend-emanuel-lasker",
+     "credit": "Public domain"
+    },
+    "positionsCount": 0,
+    "lessonsCount": 0,
+    "playSlug": null
+   },
+   "short": "Lasker",
+   "birthPlace": "Berlinchen",
+   "bio": "World Champion for 27 years (1894–1921), longer than anyone else. A fighter who looked for the move his opponent liked least.",
+   "themes": [
+    "Endgame",
+    "Defence"
+   ],
+   "lessons": [],
+   "positions": [],
+   "articles": []
+  }
+ }
+}

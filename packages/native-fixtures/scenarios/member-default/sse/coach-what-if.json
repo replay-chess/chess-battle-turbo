@@ -1,0 +1,140 @@
+{
+ "status": 200,
+ "headers": {
+  "content-type": "text/event-stream"
+ },
+ "events": [
+  {
+   "afterMs": 180,
+   "id": "0",
+   "event": "meta",
+   "data": {
+    "threadRef": "cm3ekb078sasg1xhekwd7hu77",
+    "userMessageRef": "cmh6rij7s88ydc6khhqiqw6ft",
+    "coachMessageRef": "cmepzlfh9brgp8xtvxpiup8f6",
+    "model": "llm",
+    "replay": false
+   }
+  },
+  {
+   "afterMs": 60,
+   "id": "1",
+   "event": "status",
+   "data": {
+    "phase": "engine",
+    "label": "Checking Nd5 with the engine"
+   }
+  },
+  {
+   "afterMs": 60,
+   "id": "2",
+   "event": "status",
+   "data": {
+    "phase": "writing"
+   }
+  },
+  {
+   "afterMs": 620,
+   "id": "3",
+   "event": "sentence",
+   "data": {
+    "i": 0,
+    "text": "Nd5 gives a knight away: Black takes it with the knight from f6.",
+    "verified": true,
+    "checks": [
+     {
+      "san": "Nd5",
+      "source": "whatif"
+     }
+    ]
+   }
+  },
+  {
+   "afterMs": 620,
+   "id": "4",
+   "event": "sentence",
+   "data": {
+    "i": 1,
+    "text": "The bishop on f5 is still loose, but you are now a piece down.",
+    "verified": true,
+    "checks": []
+   }
+  },
+  {
+   "afterMs": 620,
+   "id": "5",
+   "event": "sentence",
+   "data": {
+    "i": 2,
+    "text": "The engine rates Nd5 about −3.7 for White.",
+    "verified": true,
+    "checks": [
+     {
+      "san": "Nd5",
+      "source": "whatif"
+     }
+    ]
+   }
+  },
+  {
+   "afterMs": 120,
+   "id": "6",
+   "event": "annotation",
+   "data": {
+    "arrows": [
+     {
+      "from": "c3",
+      "to": "d5",
+      "tone": "neutral"
+     },
+     {
+      "from": "f6",
+      "to": "d5",
+      "tone": "bad"
+     }
+    ],
+    "squares": [
+     "d5"
+    ],
+    "line": {
+     "fen": "r2r2k1/p1q2pp1/2p2n1p/5b2/8/1PNNP1bP/P1P1B1P1/R2Q1RK1 w - - 1 19",
+     "san": [
+      "Nd5",
+      "Nxd5"
+     ],
+     "uci": [
+      "c3d5",
+      "f6d5"
+     ]
+    },
+    "i": 2
+   }
+  },
+  {
+   "afterMs": 40,
+   "id": "7",
+   "event": "quota",
+   "data": {
+    "state": "ok",
+    "scope": null,
+    "period": "month",
+    "remainingToday": 25,
+    "remainingPeriod": 112,
+    "resetsAt": "2026-12-25T00:00:00.000Z",
+    "label": "ENGINE-CHECKED ANSWERS"
+   }
+  },
+  {
+   "afterMs": 20,
+   "id": "8",
+   "event": "done",
+   "data": {
+    "verified": true,
+    "counted": true,
+    "truncated": false,
+    "stopped": false
+   }
+  }
+ ],
+ "end": "close"
+}

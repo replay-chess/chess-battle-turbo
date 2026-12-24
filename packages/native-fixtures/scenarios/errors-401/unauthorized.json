@@ -1,0 +1,10 @@
+{
+ "status": 401,
+ "body": {
+  "error": {
+   "code": "unauthorized",
+   "message": "Sign in to continue.",
+   "requestId": "fixture"
+  }
+ }
+}

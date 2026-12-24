@@ -1,0 +1,100 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "tournament": {
+    "ref": "cmo0350szqf4tie8yz6xhunon",
+    "slug": "fischer-friday",
+    "name": "Fischer Friday",
+    "description": "Every game from the Game of the Century.",
+    "clock": {
+     "initialSeconds": 180,
+     "incrementSeconds": 0,
+     "label": "Blitz 3+0",
+     "pool": "blitz"
+    },
+    "durationMinutes": 45,
+    "source": {
+     "order": 0,
+     "label": "The Game of the Century, Rosenwald Memorial, New York 1956",
+     "fen": "r3r1k1/pp3pbp/1qp3p1/2B5/2BP2b1/Q1n2N2/P4PPP/3R1K1R b - - 3 17",
+     "sideToMove": "b",
+     "note": "Fischer’s position after 17.Kf1."
+    },
+    "positionsCount": 1,
+    "players": 18,
+    "cap": 32,
+    "liveGames": 0,
+    "phase": "finished",
+    "startsAt": "2026-12-18T20:00:00.000Z",
+    "lobbyOpensAt": "2026-12-18T19:00:00.000Z",
+    "endsAt": "2026-12-18T20:45:00.000Z",
+    "lateJoinUntil": "2026-12-18T20:35:00.000Z",
+    "finishedAt": "2026-12-18T20:49:00.000Z",
+    "scoring": {
+     "win": 2,
+     "draw": 1,
+     "fire": true
+    },
+    "topAvatars": [
+     {
+      "ref": "cm1c2h3ifs656e48h3txyagma",
+      "username": "lucena_now",
+      "displayName": "lucena_now",
+      "initials": "LU",
+      "avatarUrl": "fixture://images/avatar-lucena",
+      "rating": 1391
+     },
+     {
+      "ref": "cmutdz7gmsmxzspe8tqyfouze",
+      "username": "vera_b",
+      "displayName": "vera_b",
+      "initials": "VE",
+      "avatarUrl": "fixture://images/avatar-vera",
+      "rating": 1206
+     },
+     {
+      "ref": "cmohedp5ct6tzd2c98eedxlnn",
+      "username": "gm_wannabe",
+      "displayName": "gm_wannabe",
+      "initials": "GM",
+      "avatarUrl": null,
+      "rating": 1330
+     },
+     {
+      "ref": "cmio19lcdsumt76ty0zu7skks",
+      "username": "minority_max",
+      "displayName": "minority_max",
+      "initials": "MI",
+      "avatarUrl": null,
+      "rating": 1248
+     },
+     {
+      "ref": "cmlt9ekwr7pjhphm6wf908mqr",
+      "username": "king_walk_ken",
+      "displayName": "king_walk_ken",
+      "initials": "KI",
+      "avatarUrl": null,
+      "rating": 1403
+     }
+    ],
+    "visibility": "public",
+    "host": null,
+    "positions": [
+     {
+      "order": 0,
+      "label": "The Game of the Century, Rosenwald Memorial, New York 1956",
+      "fen": "r3r1k1/pp3pbp/1qp3p1/2B5/2BP2b1/Q1n2N2/P4PPP/3R1K1R b - - 3 17",
+      "sideToMove": "b",
+      "note": "Fischer’s position after 17.Kf1."
+     }
+    ],
+    "startedAt": "2026-12-18T20:00:00.000Z",
+    "cancelledReason": null
+   },
+   "standingsVersion": 66,
+   "topBoardHint": null,
+   "serverNow": 1798137000000
+  }
+ }
+}

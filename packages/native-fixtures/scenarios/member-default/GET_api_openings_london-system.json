@@ -1,0 +1,50 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "slug": "london-system",
+   "ref": "cm2wiego2irrnpg5dkdpvl7a0",
+   "eco": "D02",
+   "name": "London System",
+   "family": "d",
+   "line": "1.d4 d5 2.Nf3 Nf6 3.Bf4",
+   "fen": "rnbqkb1r/ppp1pppp/5n2/3p4/3P1B2/5N2/PPP1PPPP/RN1QKB1R b KQkq - 3 3",
+   "plies": {
+    "san": [
+     "d4",
+     "d5",
+     "Nf3",
+     "Nf6",
+     "Bf4"
+    ],
+    "uci": [
+     "d2d4",
+     "d7d5",
+     "g1f3",
+     "g8f6",
+     "c1f4"
+    ],
+    "fens": [
+     "rnbqkbnr/pppppppp/8/8/3P4/8/PPP1PPPP/RNBQKBNR b KQkq - 0 1",
+     "rnbqkbnr/ppp1pppp/8/3p4/3P4/8/PPP1PPPP/RNBQKBNR w KQkq - 0 2",
+     "rnbqkbnr/ppp1pppp/8/3p4/3P4/5N2/PPP1PPPP/RNBQKB1R b KQkq - 1 2",
+     "rnbqkb1r/ppp1pppp/5n2/3p4/3P4/5N2/PPP1PPPP/RNBQKB1R w KQkq - 2 3",
+     "rnbqkb1r/ppp1pppp/5n2/3p4/3P1B2/5N2/PPP1PPPP/RN1QKB1R b KQkq - 3 3"
+    ]
+   },
+   "ideas": [
+    "Takes the centre.",
+    "Black does the same.",
+    "Develops.",
+    "Develops.",
+    "The bishop leaves before e3 closes the door."
+   ],
+   "userColor": "w",
+   "explanationUrl": null,
+   "legends": [],
+   "prose": [
+    "White plays the same setup against almost everything: Bf4, e3, c3, Bd3 and castles."
+   ]
+  }
+ }
+}

@@ -1,0 +1,145 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "snapshot": {
+    "v": 2,
+    "ref": "cmbpcvql6iphp26wice0hclrf",
+    "seq": 0,
+    "serverNow": 1798137000000,
+    "mode": "ONLINE",
+    "rated": false,
+    "timeClass": "rapid",
+    "tc": {
+     "initialMs": 600000,
+     "incrementMs": 0,
+     "label": "10+0"
+    },
+    "header": {
+     "left": "",
+     "right": "Rapid 10+0 · unrated"
+    },
+    "position": null,
+    "startFen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+    "startPly": 0,
+    "prefix": {
+     "sans": "",
+     "startMoveNo": 1,
+     "startsBlack": false
+    },
+    "moves": "e2e4 e7e5 g1f3 b8c6 f1c4 g8f6 f3g5 d8e7 g5f7 h8g8 f7g5 c6d4 c4g8 f6g8 g5f3 d4f3 d1f3 d7d6 d2d3 c8e6 h2h4 e8c8 c1g5 g8f6 b1c3 e7d7 a2a4 d7c6 g5f6 g7f6 f3f6 e6g4 f2f3 g4d7 a1c1 d8e8 b2b3 c6c3 e1e2 c3b2 f6f7 f8h6 f3f4 d7g4 e2f2 b2d4 f2f1 e8f8 f7e6 g4e6",
+    "clocksMs": [
+     600000,
+     600000,
+     598000,
+     598000,
+     596000,
+     596000,
+     593000,
+     587000,
+     584000,
+     584000,
+     572000,
+     575000,
+     561000,
+     566000,
+     555000,
+     562000,
+     553000,
+     555000,
+     537000,
+     550000,
+     529000,
+     546000,
+     522000,
+     530000,
+     506000,
+     518000,
+     498000,
+     502000,
+     492000,
+     497000,
+     489000,
+     490000,
+     482000,
+     482000,
+     461000,
+     472000,
+     455000,
+     463000,
+     441000,
+     426000,
+     423000,
+     377000,
+     280000,
+     352000,
+     267000,
+     346000,
+     248000,
+     332000,
+     238000,
+     328000
+    ],
+    "fen": "2k2r2/ppp4p/3pb2b/4p3/P2qPP1P/1P1P4/2P3P1/2R2K1R w - - 0 26",
+    "turn": "w",
+    "inCheck": false,
+    "phase": "ended",
+    "study": null,
+    "firstMove": null,
+    "clocks": {
+     "w": 238000,
+     "b": 328000,
+     "run": null,
+     "at": 1797775920000
+    },
+    "frozen": null,
+    "players": {
+     "w": {
+      "ref": "cmuujys5j8ilp39q05a1srrg1",
+      "displayName": "knightowl_88",
+      "initials": "KN",
+      "avatarUrl": "fixture://images/avatar-knightowl",
+      "rating": 1176,
+      "isBot": false,
+      "online": false,
+      "graceEndsAt": null
+     },
+     "b": {
+      "ref": null,
+      "displayName": "fried_liver_fan",
+      "initials": "FL",
+      "avatarUrl": null,
+      "rating": null,
+      "isBot": false,
+      "online": false,
+      "graceEndsAt": null
+     }
+    },
+    "you": {
+     "role": "player",
+     "color": "w"
+    },
+    "drawOffer": null,
+    "canOfferAtPly": {
+     "w": 0,
+     "b": 0
+    },
+    "rematch": null,
+    "spectators": 0,
+    "result": {
+     "winner": "b",
+     "method": "resignation",
+     "ply": 50,
+     "endedAt": 1797775920000
+    },
+    "status": "COMPLETED",
+    "watchable": true,
+    "updatedAt": 1797775920000,
+    "rev": 0
+   },
+   "ratings": null,
+   "pairCapped": false,
+   "positionSlug": null
+  }
+ }
+}

@@ -1,0 +1,398 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "v": 1,
+   "ref": "cm8nd95byysebuppco459wkkm",
+   "status": "done",
+   "game": {
+    "mode": "imported",
+    "source": "chesscom",
+    "startFen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+    "startPly": 0,
+    "tc": {
+     "label": "Blitz 5+0",
+     "timeClass": "blitz",
+     "initialSec": 300,
+     "incSec": 0
+    },
+    "result": "0-1",
+    "endLabel": "0–1 resigned",
+    "playedAt": "2026-11-24T19:36:00.000Z",
+    "playedAtLabel": "Nov 24",
+    "opening": {
+     "eco": "B00",
+     "name": "Borg Defense"
+    },
+    "legend": null
+   },
+   "players": {
+    "w": {
+     "name": "knightowl_88",
+     "rating": 1047,
+     "initials": "KN",
+     "kind": "member",
+     "isYou": true
+    },
+    "b": {
+     "name": "borg_attacks",
+     "rating": 1062,
+     "initials": "BO",
+     "kind": "external",
+     "isYou": false
+    }
+   },
+   "you": "w",
+   "moves": "e2e4 g7g5 d1g4 d7d5 g4g5 d5e4 g5e5 g8f6 b1c3 h8g8 c3e4 f6g4 e5b5 c7c6 b5b3 d8d4 b3f3 g4e5 f3e3 d4b6 e3b6 a7b6 d2d4 e5g4 h2h3 g4h6 c1h6 f8h6 f1c4 b6b5 c4b3 b8a6 a2a3 b5b4 a3b4 b7b5 e1f1 c8f5 e4c5 a6c7 g1f3 a8a1 f3e1 c7d5 b3d5 c6d5 g2g4 f5e4 c5e4 d5e4 f1g2 h6d2 f2f3 e4e3",
+   "san": "e4 g5 Qg4 d5 Qxg5 dxe4 Qe5 Nf6 Nc3 Rg8 Nxe4 Ng4 Qb5+ c6 Qb3 Qd4 Qf3 Ne5 Qe3 Qb6 Qxb6 axb6 d4 Ng4 h3 Nh6 Bxh6 Bxh6 Bc4 b5 Bb3 Na6 a3 b4 axb4 b5 Kf1 Bf5 Nc5 Nc7 Nf3 Rxa1+ Ne1 Nd5 Bxd5 cxd5 g4 Be4 Nxe4 dxe4 Kg2 Bd2 f3 e3",
+   "clocks": [
+    300000,
+    300000,
+    298000,
+    294000,
+    295000,
+    288000,
+    291000,
+    283000,
+    287000,
+    278000,
+    283000,
+    275000,
+    273000,
+    273000,
+    267000,
+    269000,
+    258000,
+    265000,
+    251000,
+    260000,
+    247000,
+    258000,
+    246000,
+    254000,
+    241000,
+    251000,
+    238000,
+    248000,
+    233000,
+    244000,
+    231000,
+    241000,
+    225000,
+    235000,
+    220000,
+    231000,
+    214000,
+    223000,
+    209000,
+    219000,
+    200000,
+    215000,
+    196000,
+    209000,
+    192000,
+    206000,
+    190000,
+    203000,
+    188000,
+    201000,
+    186000,
+    198000,
+    172000,
+    195000
+   ],
+   "analysis": {
+    "version": 1,
+    "engineLabel": "Stockfish 18",
+    "depthLabel": "depth 18",
+    "gradedPlies": 54,
+    "totalPlies": 54,
+    "evals": [
+     32,
+     32,
+     148,
+     2,
+     8,
+     9,
+     22,
+     -69,
+     -76,
+     -72,
+     28,
+     27,
+     86,
+     43,
+     144,
+     128,
+     192,
+     91,
+     89,
+     30,
+     170,
+     157,
+     155,
+     163,
+     173,
+     160,
+     175,
+     88,
+     98,
+     7,
+     55,
+     8,
+     75,
+     28,
+     165,
+     174,
+     295,
+     240,
+     337,
+     336,
+     399,
+     -435,
+     -501,
+     -502,
+     -385,
+     -422,
+     -434,
+     -463,
+     -479,
+     -488,
+     -482,
+     -516,
+     -529,
+     -608,
+     -565
+    ],
+    "best": "e2e4 e7e5 d2d4 d7d5 g4g5 d5e4 d2d3 g8f6 b1c3 b8c6 c3e4 f8g7 e5h5 b8c6 b5e2 a7a5 f2f3 g4e5 f3e2 d4e3 d2d4 a7b6 d2d4 e5g6 f2f3 g4f6 g2g3 f8h6 f1d3 g8g2 c4d3 g8g2 g1e2 c6c5 a3b4 g8g2 g2g4 c8b7 e4c5 a6c7 a1a8 a8a1 f3e1 h6d2 g2g4 c6d5 g2g4 f5e4 c5e4 d5e4 f1e2 h6d2 c2c4 a1e1",
+    "j": "kkMbbbIbbIbIgIEIIbIMEGbEEEIGIggIgMbIgIbbXGbIgbbbbbEbgE",
+    "accuracy": {
+     "w": 65,
+     "b": 83
+    },
+    "phaseAccuracy": {
+     "w": [
+      79,
+      39,
+      91
+     ],
+     "b": [
+      77,
+      77,
+      98
+     ]
+    },
+    "phases": {
+     "middlegamePly": 28,
+     "endgamePly": 49
+    },
+    "counts": {
+     "w": [
+      0,
+      0,
+      0,
+      9,
+      4,
+      6,
+      1,
+      0,
+      0,
+      5,
+      1,
+      0,
+      1
+     ],
+     "b": [
+      0,
+      0,
+      3,
+      9,
+      3,
+      1,
+      1,
+      0,
+      0,
+      8,
+      2,
+      0,
+      0
+     ]
+    },
+    "failure": null,
+    "queue": null
+   },
+   "review": {
+    "textStatus": "ready",
+    "textJobQueued": false,
+    "summary": [
+     {
+      "t": "You played at 65 accuracy; your opponent at 83.",
+      "v": false
+     },
+     {
+      "t": "Your endgame was the strongest part (91).",
+      "v": false
+     },
+     {
+      "t": "The game turned on move 21, when Nf3 lost a rook.",
+      "v": false
+     },
+     {
+      "t": "3 moments are worth a second look.",
+      "v": false
+     }
+    ],
+    "coachLine": {
+     "t": "The game turned on move 21, when Nf3 lost a rook.",
+     "v": false
+    },
+    "phaseLine": "Opening equal · middlegame lost the thread · endgame solid",
+    "headline": "Dropped a rook · move 21",
+    "isClean": false,
+    "bestPly": 34,
+    "bestDecision": "Your best decision: 18.axb4.",
+    "moments": [
+     {
+      "ply": 2,
+      "moveLabel": "2.",
+      "judgement": "mistake",
+      "playedUci": "d1g4",
+      "playedSan": "Qg4",
+      "bestUci": "b1c3",
+      "bestSan": "Nc3",
+      "accept": [
+       "b1c3",
+       "d2d4",
+       "h2h4"
+      ],
+      "line": "b1c3 d7d6 d2d4 h7h6 c1e3 f8g7 h2h4 g5h4",
+      "lineSan": "Nc3 d6 d4 h6 Be3 Bg7 h4 gxh4",
+      "winBefore": 63.3,
+      "winAfter": 50.2,
+      "intent": "improve",
+      "ask": "Move 2. You are better here. What would you play?",
+      "why": [
+       {
+        "t": "Nc3 brings the knight to c3.",
+        "v": false
+       },
+       {
+        "t": "You lose about 13 win% points, so this is a mistake.",
+        "v": false
+       }
+      ],
+      "plan": {
+       "attack": "You were thinking: attack. The engine’s idea here was to improve a piece: Nc3 brings the knight to c3.",
+       "defend": "You were thinking: defend. The engine’s idea here was to improve a piece: Nc3 brings the knight to c3.",
+       "trade": "You were thinking: trade. The engine’s idea here was to improve a piece: Nc3 brings the knight to c3.",
+       "improve": "Right instinct. Nc3 brings the knight to c3.",
+       "unsure": "The engine’s idea here was to improve a piece: Nc3."
+      },
+      "inBank": true,
+      "card": {
+       "ref": "m_XnByTDzbTK7ORG",
+       "dueLabel": "Apr 14"
+      },
+      "result": "found",
+      "attempts": 1
+     },
+     {
+      "ply": 16,
+      "moveLabel": "9.",
+      "judgement": "inaccuracy",
+      "playedUci": "b3f3",
+      "playedSan": "Qf3",
+      "bestUci": "f2f3",
+      "bestSan": "f3",
+      "accept": [
+       "f2f3",
+       "d2d3"
+      ],
+      "line": "f2f3 g4f6 g1e2 d4b6 e4f6 e7f6",
+      "lineSan": "f3 Nf6 Ne2 Qb6 Nxf6+ exf6",
+      "winBefore": 67,
+      "winAfter": 58.3,
+      "intent": "defend",
+      "ask": "Move 9. Black’s queen on d4 is eyeing your knight on e4. What would you play?",
+      "why": [
+       {
+        "t": "f3 protects the knight on e4.",
+        "v": false
+       },
+       {
+        "t": "You lose about 9 win% points, so this is an inaccuracy, not a disaster.",
+        "v": false
+       }
+      ],
+      "plan": {
+       "attack": "You were thinking: attack. The engine’s idea here was to defend: f3 protects the knight on e4.",
+       "defend": "Right instinct. f3 protects the knight on e4.",
+       "trade": "You were thinking: trade. The engine’s idea here was to defend: f3 protects the knight on e4.",
+       "improve": "You were thinking: improve a piece. The engine’s idea here was to defend: f3 protects the knight on e4.",
+       "unsure": "The engine’s idea here was to defend: f3."
+      },
+      "inBank": true,
+      "card": {
+       "ref": "m_q7TczGn3Y9yOw2",
+       "dueLabel": "Jan 11"
+      },
+      "result": "found_retry",
+      "attempts": 2
+     },
+     {
+      "ply": 40,
+      "moveLabel": "21.",
+      "judgement": "blunder",
+      "playedUci": "g1f3",
+      "playedSan": "Nf3",
+      "bestUci": "a1a8",
+      "bestSan": "Rxa8+",
+      "accept": [
+       "a1a8"
+      ],
+      "line": "a1a8 c7a8 g2g4",
+      "lineSan": "Rxa8+ Nxa8 g4",
+      "winBefore": 81.3,
+      "winAfter": 16.8,
+      "intent": "attack",
+      "ask": "Move 21. You are better here. What would you play?",
+      "why": [
+       {
+        "t": "Rxa8+ gives check.",
+        "v": false
+       },
+       {
+        "t": "After Nf3, Rxa1+ wins material.",
+        "v": false
+       },
+       {
+        "t": "You lose about 65 win% points, so this is the move that decided the game.",
+        "v": false
+       }
+      ],
+      "plan": {
+       "attack": "Right instinct. Rxa8+ gives check.",
+       "defend": "You were thinking: defend. The engine’s idea here was to attack: Rxa8+ gives check.",
+       "trade": "You were thinking: trade. The engine’s idea here was to attack: Rxa8+ gives check.",
+       "improve": "You were thinking: improve a piece. The engine’s idea here was to attack: Rxa8+ gives check.",
+       "unsure": "The engine’s idea here was to attack: Rxa8+."
+      },
+      "inBank": true,
+      "card": {
+       "ref": "m_pstPOcwkMFfREa",
+       "dueLabel": "Jan 29"
+      },
+      "result": "revealed",
+      "attempts": 2
+     }
+    ],
+    "progress": {
+     "momentIndex": 3,
+     "startedAt": "2026-11-24T19:48:00.000Z",
+     "completedAt": "2026-11-24T19:55:00.000Z"
+    }
+   },
+   "share": null
+  }
+ }
+}

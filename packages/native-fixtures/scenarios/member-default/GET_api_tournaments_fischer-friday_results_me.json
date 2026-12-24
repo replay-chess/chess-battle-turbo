@@ -1,0 +1,20 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "played": false,
+   "rank": null,
+   "of": 18,
+   "score": 0,
+   "games": 0,
+   "w": 0,
+   "d": 0,
+   "l": 0,
+   "ratingDelta": null,
+   "bestGame": null,
+   "coachMoments": null,
+   "pendingAnalyses": 0,
+   "rows": []
+  }
+ }
+}

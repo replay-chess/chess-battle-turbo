@@ -1,0 +1,90 @@
+{
+ "status": 201,
+ "body": {
+  "data": {
+   "game": {
+    "v": 2,
+    "ref": "cmf8klfshmvb3n26ffkbl678w",
+    "seq": 0,
+    "serverNow": 1798137000000,
+    "mode": "BOT",
+    "rated": false,
+    "timeClass": "blitz",
+    "tc": {
+     "initialMs": 300000,
+     "incrementMs": 3000,
+     "label": "5+3"
+    },
+    "header": {
+     "left": "",
+     "right": "vs Engine 1200 · unrated"
+    },
+    "position": null,
+    "startFen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+    "startPly": 0,
+    "prefix": {
+     "sans": "",
+     "startMoveNo": 1,
+     "startsBlack": false
+    },
+    "moves": "",
+    "clocksMs": [],
+    "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+    "turn": "w",
+    "inCheck": false,
+    "phase": "playing",
+    "study": null,
+    "firstMove": null,
+    "clocks": {
+     "w": 300000,
+     "b": 300000,
+     "run": null,
+     "at": 1798137000000
+    },
+    "frozen": null,
+    "players": {
+     "w": {
+      "ref": "cmuujys5j8ilp39q05a1srrg1",
+      "displayName": "knightowl_88",
+      "initials": "KN",
+      "avatarUrl": "fixture://images/avatar-knightowl",
+      "rating": 1246,
+      "isBot": false,
+      "online": false,
+      "graceEndsAt": null
+     },
+     "b": {
+      "ref": null,
+      "displayName": "Engine 1200",
+      "initials": "EN",
+      "avatarUrl": null,
+      "rating": 1200,
+      "isBot": true,
+      "online": true,
+      "graceEndsAt": null
+     }
+    },
+    "you": {
+     "role": "player",
+     "color": "w"
+    },
+    "drawOffer": null,
+    "canOfferAtPly": {
+     "w": 0,
+     "b": 0
+    },
+    "rematch": null,
+    "spectators": 0,
+    "result": null,
+    "status": "IN_PROGRESS",
+    "watchable": false,
+    "updatedAt": 1798137000000,
+    "rev": 0,
+    "bot": {
+     "elo": 1200,
+     "name": "Engine 1200"
+    }
+   }
+  }
+ }
+}

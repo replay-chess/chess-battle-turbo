@@ -1,0 +1,27 @@
+{
+ "status": 200,
+ "body": {
+  "data": [
+   {
+    "slug": "kings-indian-defense",
+    "eco": "E60",
+    "name": "King's Indian Defense",
+    "line": "1.d4 Nf6 2.c4 g6",
+    "placement": "rnbqkb1r/pppppp1p/5np1/8/2PP4/8/PP2PPPP/RNBQKBNR",
+    "sideToMove": "w"
+   },
+   {
+    "slug": "nimzo-indian-defense",
+    "eco": "E20",
+    "name": "Nimzo-Indian Defense",
+    "line": "1.d4 Nf6 2.c4 e6 3.Nc3 Bb4",
+    "placement": "rnbqk2r/pppp1ppp/4pn2/8/1bPP4/2N5/PP2PPPP/R1BQKBNR",
+    "sideToMove": "w"
+   }
+  ],
+  "meta": {
+   "nextCursor": null,
+   "total": 2
+  }
+ }
+}

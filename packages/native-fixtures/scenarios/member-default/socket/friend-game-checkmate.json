@@ -1,0 +1,964 @@
+{
+ "v": 1,
+ "name": "friend-game-checkmate",
+ "title": "A friend game from the Opera Game position: study, 15 moves, checkmate, and the review as it is written",
+ "start": "command",
+ "open": "/game/cmrh50b6306jk8aecxv603tjf",
+ "hello": {
+  "bootId": "fixtureBoot1",
+  "useq": 40,
+  "serverNow": 1798137000000
+ },
+ "always": {
+  "clock:ping": {
+   "ok": true,
+   "c": "$c",
+   "s": "$now"
+  },
+  "session:refresh_token": {
+   "ok": true,
+   "ent": 1799173800
+  },
+  "presence:watch": {
+   "ok": true,
+   "states": []
+  },
+  "presence:unwatch": {
+   "ok": true
+  },
+  "game:leave": {
+   "ok": true
+  },
+  "queue:leave": {
+   "ok": true
+  },
+  "tournament:unwatch": {
+   "ok": true
+  },
+  "tournament:cancel_search": {
+   "ok": true
+  },
+  "live:list": {
+   "ok": true,
+   "games": []
+  }
+ },
+ "steps": [
+  {
+   "do": "wait",
+   "t": 0,
+   "command": "game:join",
+   "payload": {
+    "ref": "cmrh50b6306jk8aecxv603tjf"
+   }
+  },
+  {
+   "do": "ack",
+   "t": 40,
+   "afterMs": 40,
+   "payload": {
+    "ok": true,
+    "role": "player",
+    "color": "w",
+    "state": {
+     "v": 2,
+     "ref": "cmrh50b6306jk8aecxv603tjf",
+     "seq": 1,
+     "serverNow": 1798137000000,
+     "mode": "FRIEND",
+     "rated": false,
+     "timeClass": "blitz",
+     "tc": {
+      "initialMs": 300000,
+      "incrementMs": 3000,
+      "label": "5+3"
+     },
+     "header": {
+      "left": "Paul Morphy vs Duke Karl of Brunswick and Count Isouard 1858",
+      "right": "Blitz 5+3 · casual"
+     },
+     "position": {
+      "name": "The Opera Game",
+      "event": "Paris Opera",
+      "year": 1858,
+      "sideToMove": "w",
+      "afterLabel": "after 9…b5",
+      "legendSide": "w"
+     },
+     "startFen": "rn2kb1r/p3qppp/2p2n2/1p2p1B1/2B1P3/1QN5/PPP2PPP/R3K2R w KQkq - 0 10",
+     "startPly": 18,
+     "prefix": {
+      "sans": "e4 e5 Nf3 d6 d4 Bg4 dxe5 Bxf3 Qxf3 dxe5 Bc4 Nf6 Qb3 Qe7 Nc3 c6 Bg5 b5",
+      "startMoveNo": 1,
+      "startsBlack": false
+     },
+     "moves": "",
+     "clocksMs": [],
+     "fen": "rn2kb1r/p3qppp/2p2n2/1p2p1B1/2B1P3/1QN5/PPP2PPP/R3K2R w KQkq - 0 10",
+     "turn": "w",
+     "inCheck": false,
+     "phase": "waiting",
+     "study": null,
+     "firstMove": null,
+     "clocks": {
+      "w": 300000,
+      "b": 300000,
+      "run": null,
+      "at": 1798137000000
+     },
+     "frozen": null,
+     "players": {
+      "w": {
+       "ref": "cmuujys5j8ilp39q05a1srrg1",
+       "displayName": "knightowl_88",
+       "initials": "KN",
+       "avatarUrl": "fixture://images/avatar-knightowl",
+       "rating": 1107,
+       "isBot": false,
+       "online": true,
+       "graceEndsAt": null
+      },
+      "b": {
+       "ref": "cmutdz7gmsmxzspe8tqyfouze",
+       "displayName": "vera_b",
+       "initials": "VB",
+       "avatarUrl": "fixture://images/avatar-vera",
+       "rating": 1206,
+       "isBot": false,
+       "online": false,
+       "graceEndsAt": null
+      }
+     },
+     "you": {
+      "role": "player",
+      "color": "w"
+     },
+     "drawOffer": null,
+     "canOfferAtPly": {
+      "w": 0,
+      "b": 0
+     },
+     "rematch": null,
+     "spectators": 0,
+     "result": null
+    }
+   }
+  },
+  {
+   "do": "emit",
+   "t": 940,
+   "afterMs": 900,
+   "event": "presence:update",
+   "payload": {
+    "ref": "cmrh50b6306jk8aecxv603tjf",
+    "side": "b",
+    "online": true,
+    "seq": 2
+   }
+  },
+  {
+   "do": "emit",
+   "t": 940,
+   "afterMs": 0,
+   "event": "game:phase",
+   "payload": {
+    "ref": "cmrh50b6306jk8aecxv603tjf",
+    "phase": "study",
+    "clocks": {
+     "w": 300000,
+     "b": 300000,
+     "run": null,
+     "at": 1798137000000
+    },
+    "study": {
+     "endsAt": 1798137030940,
+     "ready": {
+      "w": false,
+      "b": false
+     }
+    },
+    "seq": 3
+   }
+  },
+  {
+   "do": "wait",
+   "t": 4940,
+   "command": "study:ready",
+   "payload": {
+    "ref": "cmrh50b6306jk8aecxv603tjf"
+   }
+  },
+  {
+   "do": "emit",
+   "t": 4940,
+   "afterMs": 0,
+   "event": "study:ready",
+   "payload": {
+    "ref": "cmrh50b6306jk8aecxv603tjf",
+    "side": "w",
+    "seq": 4
+   }
+  },
+  {
+   "do": "ack",
+   "t": 4940,
+   "afterMs": 0,
+   "payload": {
+    "ok": true,
+    "ready": {
+     "w": true,
+     "b": false
+    }
+   }
+  },
+  {
+   "do": "emit",
+   "t": 7440,
+   "afterMs": 2500,
+   "event": "study:ready",
+   "payload": {
+    "ref": "cmrh50b6306jk8aecxv603tjf",
+    "side": "b",
+    "seq": 5
+   }
+  },
+  {
+   "do": "emit",
+   "t": 7440,
+   "afterMs": 0,
+   "event": "game:phase",
+   "payload": {
+    "ref": "cmrh50b6306jk8aecxv603tjf",
+    "phase": "first_move",
+    "clocks": {
+     "w": 300000,
+     "b": 300000,
+     "run": null,
+     "at": 1798137000000
+    },
+    "firstMove": {
+     "side": "w",
+     "deadlineAt": 1798137037440
+    },
+    "seq": 6
+   }
+  },
+  {
+   "do": "wait",
+   "t": 10440,
+   "command": "game:move",
+   "payload": {
+    "ref": "cmrh50b6306jk8aecxv603tjf",
+    "ply": 18,
+    "uci": "c3b5"
+   }
+  },
+  {
+   "do": "emit",
+   "t": 10440,
+   "afterMs": 0,
+   "event": "move:applied",
+   "payload": {
+    "ref": "cmrh50b6306jk8aecxv603tjf",
+    "ply": 19,
+    "uci": "c3b5",
+    "san": "Nxb5",
+    "by": "w",
+    "clocks": {
+     "w": 300000,
+     "b": 300000,
+     "run": null,
+     "at": 1798137000000
+    },
+    "seq": 7
+   }
+  },
+  {
+   "do": "emit",
+   "t": 10440,
+   "afterMs": 0,
+   "event": "game:phase",
+   "payload": {
+    "ref": "cmrh50b6306jk8aecxv603tjf",
+    "phase": "first_move",
+    "clocks": {
+     "w": 300000,
+     "b": 300000,
+     "run": null,
+     "at": 1798137000000
+    },
+    "firstMove": {
+     "side": "b",
+     "deadlineAt": 1798137040440
+    },
+    "seq": 8
+   }
+  },
+  {
+   "do": "ack",
+   "t": 10445,
+   "afterMs": 5,
+   "payload": {
+    "ok": true,
+    "seq": 7,
+    "ply": 19,
+    "san": "Nxb5",
+    "clocks": {
+     "w": 300000,
+     "b": 300000,
+     "run": null,
+     "at": 1798137000000
+    },
+    "clientMoveId": "$clientMoveId"
+   }
+  },
+  {
+   "do": "emit",
+   "t": 12645,
+   "afterMs": 2200,
+   "event": "move:applied",
+   "payload": {
+    "ref": "cmrh50b6306jk8aecxv603tjf",
+    "ply": 20,
+    "uci": "c6b5",
+    "san": "cxb5",
+    "by": "b",
+    "clocks": {
+     "w": 300000,
+     "b": 300000,
+     "run": null,
+     "at": 1798137000000
+    },
+    "seq": 9
+   }
+  },
+  {
+   "do": "emit",
+   "t": 12645,
+   "afterMs": 0,
+   "event": "game:phase",
+   "payload": {
+    "ref": "cmrh50b6306jk8aecxv603tjf",
+    "phase": "playing",
+    "clocks": {
+     "w": 300000,
+     "b": 300000,
+     "run": "w",
+     "at": 1798137012645
+    },
+    "seq": 10
+   }
+  },
+  {
+   "do": "wait",
+   "t": 16745,
+   "command": "game:move",
+   "payload": {
+    "ref": "cmrh50b6306jk8aecxv603tjf",
+    "ply": 20,
+    "uci": "c4b5"
+   }
+  },
+  {
+   "do": "emit",
+   "t": 16745,
+   "afterMs": 0,
+   "event": "move:applied",
+   "payload": {
+    "ref": "cmrh50b6306jk8aecxv603tjf",
+    "ply": 21,
+    "uci": "c4b5",
+    "san": "Bxb5+",
+    "by": "w",
+    "clocks": {
+     "w": 298975,
+     "b": 300000,
+     "run": "b",
+     "at": 1798137016745
+    },
+    "check": true,
+    "seq": 11
+   }
+  },
+  {
+   "do": "ack",
+   "t": 16750,
+   "afterMs": 5,
+   "payload": {
+    "ok": true,
+    "seq": 11,
+    "ply": 21,
+    "san": "Bxb5+",
+    "clocks": {
+     "w": 298975,
+     "b": 300000,
+     "run": "b",
+     "at": 1798137016745
+    },
+    "clientMoveId": "$clientMoveId"
+   }
+  },
+  {
+   "do": "emit",
+   "t": 19550,
+   "afterMs": 2800,
+   "event": "move:applied",
+   "payload": {
+    "ref": "cmrh50b6306jk8aecxv603tjf",
+    "ply": 22,
+    "uci": "b8d7",
+    "san": "Nbd7",
+    "by": "b",
+    "clocks": {
+     "w": 298975,
+     "b": 300270,
+     "run": "w",
+     "at": 1798137019550
+    },
+    "seq": 12
+   }
+  },
+  {
+   "do": "wait",
+   "t": 22550,
+   "command": "game:move",
+   "payload": {
+    "ref": "cmrh50b6306jk8aecxv603tjf",
+    "ply": 22,
+    "uci": "e1c1"
+   }
+  },
+  {
+   "do": "emit",
+   "t": 22550,
+   "afterMs": 0,
+   "event": "move:applied",
+   "payload": {
+    "ref": "cmrh50b6306jk8aecxv603tjf",
+    "ply": 23,
+    "uci": "e1c1",
+    "san": "O-O-O",
+    "by": "w",
+    "clocks": {
+     "w": 299050,
+     "b": 300270,
+     "run": "b",
+     "at": 1798137022550
+    },
+    "seq": 13
+   }
+  },
+  {
+   "do": "ack",
+   "t": 22555,
+   "afterMs": 5,
+   "payload": {
+    "ok": true,
+    "seq": 13,
+    "ply": 23,
+    "san": "O-O-O",
+    "clocks": {
+     "w": 299050,
+     "b": 300270,
+     "run": "b",
+     "at": 1798137022550
+    },
+    "clientMoveId": "$clientMoveId"
+   }
+  },
+  {
+   "do": "emit",
+   "t": 24755,
+   "afterMs": 2200,
+   "event": "move:applied",
+   "payload": {
+    "ref": "cmrh50b6306jk8aecxv603tjf",
+    "ply": 24,
+    "uci": "a8d8",
+    "san": "Rd8",
+    "by": "b",
+    "clocks": {
+     "w": 299050,
+     "b": 301140,
+     "run": "w",
+     "at": 1798137024755
+    },
+    "seq": 14
+   }
+  },
+  {
+   "do": "wait",
+   "t": 28855,
+   "command": "game:move",
+   "payload": {
+    "ref": "cmrh50b6306jk8aecxv603tjf",
+    "ply": 24,
+    "uci": "d1d7"
+   }
+  },
+  {
+   "do": "emit",
+   "t": 28855,
+   "afterMs": 0,
+   "event": "move:applied",
+   "payload": {
+    "ref": "cmrh50b6306jk8aecxv603tjf",
+    "ply": 25,
+    "uci": "d1d7",
+    "san": "Rxd7",
+    "by": "w",
+    "clocks": {
+     "w": 298025,
+     "b": 301140,
+     "run": "b",
+     "at": 1798137028855
+    },
+    "seq": 15
+   }
+  },
+  {
+   "do": "ack",
+   "t": 28860,
+   "afterMs": 5,
+   "payload": {
+    "ok": true,
+    "seq": 15,
+    "ply": 25,
+    "san": "Rxd7",
+    "clocks": {
+     "w": 298025,
+     "b": 301140,
+     "run": "b",
+     "at": 1798137028855
+    },
+    "clientMoveId": "$clientMoveId"
+   }
+  },
+  {
+   "do": "emit",
+   "t": 31660,
+   "afterMs": 2800,
+   "event": "move:applied",
+   "payload": {
+    "ref": "cmrh50b6306jk8aecxv603tjf",
+    "ply": 26,
+    "uci": "d8d7",
+    "san": "Rxd7",
+    "by": "b",
+    "clocks": {
+     "w": 298025,
+     "b": 301410,
+     "run": "w",
+     "at": 1798137031660
+    },
+    "seq": 16
+   }
+  },
+  {
+   "do": "wait",
+   "t": 34660,
+   "command": "game:move",
+   "payload": {
+    "ref": "cmrh50b6306jk8aecxv603tjf",
+    "ply": 26,
+    "uci": "h1d1"
+   }
+  },
+  {
+   "do": "emit",
+   "t": 34660,
+   "afterMs": 0,
+   "event": "move:applied",
+   "payload": {
+    "ref": "cmrh50b6306jk8aecxv603tjf",
+    "ply": 27,
+    "uci": "h1d1",
+    "san": "Rd1",
+    "by": "w",
+    "clocks": {
+     "w": 298100,
+     "b": 301410,
+     "run": "b",
+     "at": 1798137034660
+    },
+    "seq": 17
+   }
+  },
+  {
+   "do": "ack",
+   "t": 34665,
+   "afterMs": 5,
+   "payload": {
+    "ok": true,
+    "seq": 17,
+    "ply": 27,
+    "san": "Rd1",
+    "clocks": {
+     "w": 298100,
+     "b": 301410,
+     "run": "b",
+     "at": 1798137034660
+    },
+    "clientMoveId": "$clientMoveId"
+   }
+  },
+  {
+   "do": "emit",
+   "t": 36865,
+   "afterMs": 2200,
+   "event": "move:applied",
+   "payload": {
+    "ref": "cmrh50b6306jk8aecxv603tjf",
+    "ply": 28,
+    "uci": "e7e6",
+    "san": "Qe6",
+    "by": "b",
+    "clocks": {
+     "w": 298100,
+     "b": 302280,
+     "run": "w",
+     "at": 1798137036865
+    },
+    "seq": 18
+   }
+  },
+  {
+   "do": "wait",
+   "t": 40965,
+   "command": "game:move",
+   "payload": {
+    "ref": "cmrh50b6306jk8aecxv603tjf",
+    "ply": 28,
+    "uci": "b5d7"
+   }
+  },
+  {
+   "do": "emit",
+   "t": 40965,
+   "afterMs": 0,
+   "event": "move:applied",
+   "payload": {
+    "ref": "cmrh50b6306jk8aecxv603tjf",
+    "ply": 29,
+    "uci": "b5d7",
+    "san": "Bxd7+",
+    "by": "w",
+    "clocks": {
+     "w": 297075,
+     "b": 302280,
+     "run": "b",
+     "at": 1798137040965
+    },
+    "check": true,
+    "seq": 19
+   }
+  },
+  {
+   "do": "ack",
+   "t": 40970,
+   "afterMs": 5,
+   "payload": {
+    "ok": true,
+    "seq": 19,
+    "ply": 29,
+    "san": "Bxd7+",
+    "clocks": {
+     "w": 297075,
+     "b": 302280,
+     "run": "b",
+     "at": 1798137040965
+    },
+    "clientMoveId": "$clientMoveId"
+   }
+  },
+  {
+   "do": "emit",
+   "t": 43770,
+   "afterMs": 2800,
+   "event": "move:applied",
+   "payload": {
+    "ref": "cmrh50b6306jk8aecxv603tjf",
+    "ply": 30,
+    "uci": "f6d7",
+    "san": "Nxd7",
+    "by": "b",
+    "clocks": {
+     "w": 297075,
+     "b": 302550,
+     "run": "w",
+     "at": 1798137043770
+    },
+    "seq": 20
+   }
+  },
+  {
+   "do": "wait",
+   "t": 46770,
+   "command": "game:move",
+   "payload": {
+    "ref": "cmrh50b6306jk8aecxv603tjf",
+    "ply": 30,
+    "uci": "b3b8"
+   }
+  },
+  {
+   "do": "emit",
+   "t": 46770,
+   "afterMs": 0,
+   "event": "move:applied",
+   "payload": {
+    "ref": "cmrh50b6306jk8aecxv603tjf",
+    "ply": 31,
+    "uci": "b3b8",
+    "san": "Qb8+",
+    "by": "w",
+    "clocks": {
+     "w": 297150,
+     "b": 302550,
+     "run": "b",
+     "at": 1798137046770
+    },
+    "check": true,
+    "seq": 21
+   }
+  },
+  {
+   "do": "ack",
+   "t": 46775,
+   "afterMs": 5,
+   "payload": {
+    "ok": true,
+    "seq": 21,
+    "ply": 31,
+    "san": "Qb8+",
+    "clocks": {
+     "w": 297150,
+     "b": 302550,
+     "run": "b",
+     "at": 1798137046770
+    },
+    "clientMoveId": "$clientMoveId"
+   }
+  },
+  {
+   "do": "emit",
+   "t": 48975,
+   "afterMs": 2200,
+   "event": "move:applied",
+   "payload": {
+    "ref": "cmrh50b6306jk8aecxv603tjf",
+    "ply": 32,
+    "uci": "d7b8",
+    "san": "Nxb8",
+    "by": "b",
+    "clocks": {
+     "w": 297150,
+     "b": 303420,
+     "run": "w",
+     "at": 1798137048975
+    },
+    "seq": 22
+   }
+  },
+  {
+   "do": "wait",
+   "t": 53075,
+   "command": "game:move",
+   "payload": {
+    "ref": "cmrh50b6306jk8aecxv603tjf",
+    "ply": 32,
+    "uci": "d1d8"
+   }
+  },
+  {
+   "do": "emit",
+   "t": 53075,
+   "afterMs": 0,
+   "event": "move:applied",
+   "payload": {
+    "ref": "cmrh50b6306jk8aecxv603tjf",
+    "ply": 33,
+    "uci": "d1d8",
+    "san": "Rd8#",
+    "by": "w",
+    "clocks": {
+     "w": 296125,
+     "b": 303420,
+     "run": "b",
+     "at": 1798137053075
+    },
+    "check": true,
+    "seq": 23
+   }
+  },
+  {
+   "do": "emit",
+   "t": 53075,
+   "afterMs": 0,
+   "event": "game:ended",
+   "payload": {
+    "ref": "cmrh50b6306jk8aecxv603tjf",
+    "winner": "w",
+    "method": "checkmate",
+    "ply": 33,
+    "endedAt": 1798137053075,
+    "finalFen": "1n1Rkb1r/p4ppp/4q3/4p1B1/4P3/8/PPP2PPP/2K5 b k - 1 17",
+    "clocks": {
+     "w": 296125,
+     "b": 303420,
+     "run": null,
+     "at": 1798137053075
+    },
+    "rated": false,
+    "seq": 24
+   }
+  },
+  {
+   "do": "ack",
+   "t": 53080,
+   "afterMs": 5,
+   "payload": {
+    "ok": true,
+    "seq": 23,
+    "ply": 33,
+    "san": "Rd8#",
+    "clocks": {
+     "w": 296125,
+     "b": 303420,
+     "run": "b",
+     "at": 1798137053075
+    },
+    "clientMoveId": "$clientMoveId"
+   }
+  },
+  {
+   "do": "emit",
+   "t": 53340,
+   "afterMs": 260,
+   "event": "game:result",
+   "payload": {
+    "seq": 25,
+    "ref": "cmrh50b6306jk8aecxv603tjf",
+    "ratings": null,
+    "tournament": null,
+    "review": {
+     "status": "queued",
+     "etaSec": 25
+    }
+   }
+  },
+  {
+   "do": "emit",
+   "t": 53640,
+   "afterMs": 300,
+   "event": "analysis:queued",
+   "payload": {
+    "v": 1,
+    "gameRef": "cmrh50b6306jk8aecxv603tjf",
+    "position": 0,
+    "etaSec": 25,
+    "useq": 41
+   }
+  },
+  {
+   "do": "emit",
+   "t": 55440,
+   "afterMs": 1800,
+   "event": "analysis:progress",
+   "payload": {
+    "v": 1,
+    "gameRef": "cmrh50b6306jk8aecxv603tjf",
+    "from": 0,
+    "gradedPlies": 8,
+    "totalPlies": 15,
+    "evals": [
+     251,
+     287,
+     379,
+     461,
+     483,
+     494,
+     536,
+     552,
+     579
+    ],
+    "best": "c3b5 e7b4 c4b5 e8d8 e1c1 a8d8 d1d7 f6d7",
+    "j": "GIGEbbbE",
+    "depthP50": 18,
+    "useq": 42
+   }
+  },
+  {
+   "do": "emit",
+   "t": 56140,
+   "afterMs": 700,
+   "event": "analysis:progress",
+   "payload": {
+    "v": 1,
+    "gameRef": "cmrh50b6306jk8aecxv603tjf",
+    "from": 8,
+    "gradedPlies": 15,
+    "totalPlies": 15,
+    "evals": [
+     568,
+     576,
+     205,
+     29998,
+     29999,
+     29999,
+     30000
+    ],
+    "best": "h1d1 e7d6 g5f6 f6d7 b3b8 d7b8 d1d8",
+    "j": "GEXXBFb",
+    "depthP50": 18,
+    "useq": 43
+   }
+  },
+  {
+   "do": "emit",
+   "t": 56740,
+   "afterMs": 600,
+   "event": "analysis:writing",
+   "payload": {
+    "v": 1,
+    "gameRef": "cmrh50b6306jk8aecxv603tjf",
+    "at": 0,
+    "of": 1,
+    "useq": 44
+   }
+  },
+  {
+   "do": "emit",
+   "t": 57340,
+   "afterMs": 600,
+   "event": "analysis:writing",
+   "payload": {
+    "v": 1,
+    "gameRef": "cmrh50b6306jk8aecxv603tjf",
+    "at": 1,
+    "of": 1,
+    "useq": 45
+   }
+  },
+  {
+   "do": "emit",
+   "t": 57840,
+   "afterMs": 500,
+   "event": "analysis:done",
+   "payload": {
+    "v": 1,
+    "gameRef": "cmrh50b6306jk8aecxv603tjf",
+    "analysisVersion": 1,
+    "accuracy": 72,
+    "momentsCount": 1,
+    "headline": "Opponent’s Nxd7 decided it · move 15",
+    "coachLine": null,
+    "isClean": false,
+    "bank": null,
+    "bankAdded": null,
+    "bankDue": 10,
+    "useq": 46
+   }
+  }
+ ]
+}

@@ -1,0 +1,34 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "code": "BRRXJXTV",
+   "status": "accepted",
+   "creator": {
+    "ref": "cmm8abhykopbx9zk6mpdjptex",
+    "username": "tal_fan_77",
+    "displayName": "tal_fan_77",
+    "initials": "TA",
+    "avatarUrl": "fixture://images/avatar-tal",
+    "rating": 1231,
+    "provisional": false
+   },
+   "tc": {
+    "preset": "10+0",
+    "initialSeconds": 600,
+    "incrementSeconds": 0,
+    "label": "10+0",
+    "long": "10 min per side",
+    "group": "rapid"
+   },
+   "rated": true,
+   "creatorColor": "random",
+   "startFrom": "start",
+   "position": null,
+   "studySeconds": 0,
+   "expiresAt": "2026-12-25T17:30:00.000Z",
+   "createdAt": "2026-12-24T17:50:00.000Z",
+   "gameRef": "cmrh50b6306jk8aecxv603tjf"
+  }
+ }
+}

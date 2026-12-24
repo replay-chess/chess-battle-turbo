@@ -1,0 +1,32 @@
+{
+ "status": 200,
+ "body": {
+  "entitled": true,
+  "plan": "player",
+  "planKey": "monthly",
+  "interval": "month",
+  "priceCents": 500,
+  "status": "active",
+  "subscriptionId": "sub_fixture",
+  "currentPeriodEnd": "2026-12-29T09:12:00.000Z",
+  "cancelAtPeriodEnd": false,
+  "trial": {
+   "active": true,
+   "used": true,
+   "endsAt": "2026-12-29T09:12:00.000Z",
+   "daysLeft": 5
+  },
+  "customerId": "cus_fixture",
+  "paywall": true,
+  "trialEligible": false,
+  "subscription": {
+   "id": "sub_fixture",
+   "status": "active",
+   "productId": "prod_monthly",
+   "nextBillingDate": "2026-12-29T09:12:00.000Z",
+   "planKey": "monthly",
+   "interval": "month",
+   "priceCents": 500
+  }
+ }
+}

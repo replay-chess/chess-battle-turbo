@@ -1,0 +1,52 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "v": 1,
+   "ref": "cm8yhzmd650imt4amw0dupdku",
+   "header": {
+    "eyebrow": "Review · vs evans_eva · 1–0",
+    "opponentName": "evans_eva",
+    "resultLabel": "1–0"
+   },
+   "accuracy": 62,
+   "moments": [
+    {
+     "ply": 15,
+     "moveLabel": "8…",
+     "fenAfter": "r1bqk2r/pppn1ppp/1bnp4/4P3/2BP4/5N2/PP3PPP/RNBQ1RK1 w kq - 1 9",
+     "playedSan": "Nd7",
+     "bestSan": "dxe5",
+     "judgement": "blunder",
+     "why0": "dxe5 trades on e5.",
+     "result": null,
+     "inBank": true
+    },
+    {
+     "ply": 25,
+     "moveLabel": "13…",
+     "fenAfter": "r1bq2k1/pp2nrpp/1b1p1n2/6NQ/3P4/8/PP3PPP/RNB1R1K1 w - - 0 14",
+     "playedSan": "Rxf7",
+     "bestSan": "Kh8",
+     "judgement": "blunder",
+     "why0": "Kh8 answers the check.",
+     "result": null,
+     "inBank": true
+    }
+   ],
+   "found": 0,
+   "reviewed": 0,
+   "isClean": false,
+   "bestDecision": "Your best decision: 12…Nf6, the only move that held.",
+   "brilliant": 0,
+   "standouts": [],
+   "bestThisMonth": false,
+   "partial": true,
+   "shareEnabled": true,
+   "added": 2,
+   "nextDueAt": "2026-12-25T08:00:00.000Z",
+   "nextDueLabel": "tomorrow",
+   "drillHref": "/train/bank/session?game=cm8yhzmd650imt4amw0dupdku"
+  }
+ }
+}

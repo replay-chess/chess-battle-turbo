@@ -1,0 +1,173 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "v": 1,
+   "ref": "cmt4oupo6mkyev37mimi4zi90",
+   "status": "failed",
+   "game": {
+    "mode": "online",
+    "source": "replay",
+    "startFen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+    "startPly": 0,
+    "tc": {
+     "label": "Bullet 1+0",
+     "timeClass": "bullet",
+     "initialSec": 60,
+     "incSec": 0
+    },
+    "result": "1-0",
+    "endLabel": "1–0 checkmate",
+    "playedAt": "2026-12-23T22:14:00.000Z",
+    "playedAtLabel": "Dec 23",
+    "opening": {
+     "eco": "D02",
+     "name": "Queen's Pawn Game: Zukertort Variation"
+    },
+    "legend": null
+   },
+   "players": {
+    "w": {
+     "name": "knightrider_ro",
+     "rating": 1139,
+     "initials": "KN",
+     "kind": "member",
+     "isYou": false
+    },
+    "b": {
+     "name": "knightowl_88",
+     "rating": 890,
+     "initials": "KN",
+     "kind": "member",
+     "isYou": true
+    }
+   },
+   "you": "b",
+   "moves": "d2d4 d7d5 g1f3 e7e5 d4e5 b8c6 b1c3 f7f6 e5f6 g8f6 e2e3 c8e6 f1b5 a7a6 b5c6 b7c6 c1d2 f8b4 e1g1 e8g8 a2a3 b4d6 f1e1 f6g4 h2h3 d8g5 f3g5 g4f2 d1e2 f2h3 g2h3 e6d7 e2d3 d6e7 d3h7",
+   "san": "d4 d5 Nf3 e5 dxe5 Nc6 Nc3 f6 exf6 Nxf6 e3 Be6 Bb5 a6 Bxc6+ bxc6 Bd2 Bb4 O-O O-O a3 Bd6 Re1 Ng4 h3 Qg5 Nxg5 Nxf2 Qe2 Nxh3+ gxh3 Bd7 Qd3 Be7 Qxh7#",
+   "clocks": [
+    60000,
+    60000,
+    57000,
+    59000,
+    56000,
+    58000,
+    55000,
+    57000,
+    54000,
+    56000,
+    53000,
+    55000,
+    51000,
+    52000,
+    51000,
+    51000,
+    50000,
+    51000,
+    49000,
+    50000,
+    48000,
+    48000,
+    44000,
+    47000,
+    42000,
+    43000,
+    38000,
+    38000,
+    33000,
+    36000,
+    32000,
+    34000,
+    28000,
+    30000,
+    28000
+   ],
+   "analysis": {
+    "version": 1,
+    "engineLabel": "Stockfish 18",
+    "depthLabel": "depth 18",
+    "gradedPlies": 21,
+    "totalPlies": 35,
+    "evals": [
+     32,
+     27,
+     25,
+     23,
+     112,
+     97,
+     115,
+     90,
+     244,
+     81,
+     89,
+     59,
+     90,
+     68,
+     93,
+     52,
+     55,
+     -8,
+     39,
+     17,
+     21,
+     -59
+    ],
+    "best": "e2e4 d7d5 g1f3 e7e6 f3e5 g8e7 c1f4 g8e7 d1d5 g8f6 g2g3 f8b4 f1d3 a7a6 f3d4 b7c6 d1d3 f8d6 f3g5 e8g8 c3b5",
+    "j": "kkkIEEgMMGggEbgGIggbI",
+    "accuracy": {
+     "w": null,
+     "b": null
+    },
+    "phaseAccuracy": {
+     "w": [],
+     "b": []
+    },
+    "phases": {
+     "middlegamePly": null,
+     "endgamePly": null
+    },
+    "counts": {
+     "w": [
+      7,
+      0,
+      0,
+      0,
+      2,
+      4,
+      2,
+      0,
+      0,
+      2,
+      1,
+      0,
+      0
+     ],
+     "b": [
+      7,
+      0,
+      2,
+      2,
+      1,
+      2,
+      1,
+      0,
+      0,
+      1,
+      1,
+      0,
+      0
+     ]
+    },
+    "failure": {
+     "failedAtPly": 21,
+     "retryable": true,
+     "retryAt": null,
+     "code": "engine_failed"
+    },
+    "queue": null
+   },
+   "review": null,
+   "share": null
+  }
+ }
+}

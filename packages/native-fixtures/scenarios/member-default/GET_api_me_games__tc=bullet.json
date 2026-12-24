@@ -1,0 +1,163 @@
+{
+ "status": 200,
+ "body": {
+  "data": [
+   {
+    "ref": "cmt4oupo6mkyev37mimi4zi90",
+    "color": "b",
+    "result": "loss",
+    "opponent": {
+     "name": "knightrider_ro",
+     "rating": 1139,
+     "kind": "member",
+     "provisional": false
+    },
+    "headline": null,
+    "opening": {
+     "eco": "D02",
+     "name": "Queen's Pawn Game: Zukertort Variation"
+    },
+    "positionTitle": null,
+    "tc": {
+     "label": "Bullet 1+0",
+     "timeClass": "bullet"
+    },
+    "playedAt": "2026-12-23T22:14:00.000Z",
+    "playedAtLabel": "Dec 23",
+    "ratingDelta": -7,
+    "source": "replay",
+    "finalFen": "r4rk1/2pbb1pQ/p1p5/3p2N1/8/P1N1P2P/1PPB4/R3R1K1 b - - 0 18",
+    "analysisStatus": "failed",
+    "momentsCount": 0,
+    "accuracy": null,
+    "hasComparison": false
+   },
+   {
+    "ref": "cmpcdr8uxkhmhlgg91cjiy6jf",
+    "color": "b",
+    "result": "win",
+    "opponent": {
+     "name": "taimanov_tina",
+     "rating": 880,
+     "kind": "external"
+    },
+    "headline": "Opponent’s Qh5 decided it · move 22",
+    "opening": {
+     "eco": "B44",
+     "name": "Sicilian Defense: Taimanov Variation"
+    },
+    "positionTitle": null,
+    "tc": {
+     "label": "Bullet 1+0",
+     "timeClass": "bullet"
+    },
+    "playedAt": "2026-12-11T23:02:00.000Z",
+    "playedAtLabel": "Dec 11",
+    "ratingDelta": null,
+    "source": "chesscom",
+    "finalFen": "8/p3kp1p/4pp2/3p4/8/8/P4qrP/1R2RK2 w - - 2 29",
+    "analysisStatus": "done",
+    "momentsCount": 1,
+    "accuracy": 92,
+    "hasComparison": false
+   },
+   {
+    "ref": "cm8g4xcz6r4dohn18cc37nzrm",
+    "color": "w",
+    "result": "win",
+    "opponent": {
+     "name": "alapin_al",
+     "rating": 859,
+     "kind": "external"
+    },
+    "headline": "Clean game",
+    "opening": {
+     "eco": "B40",
+     "name": "Sicilian Defense: Delayed Alapin Variation, with e6"
+    },
+    "positionTitle": null,
+    "tc": {
+     "label": "Bullet 2+1",
+     "timeClass": "bullet"
+    },
+    "playedAt": "2026-12-02T22:48:00.000Z",
+    "playedAtLabel": "Dec 2",
+    "ratingDelta": null,
+    "source": "chesscom",
+    "finalFen": "Nn3rk1/4bpp1/p2p3p/3Ppb2/1P6/5N2/3BBPPP/R4RK1 b - - 0 19",
+    "analysisStatus": "done",
+    "momentsCount": 0,
+    "accuracy": 96,
+    "hasComparison": false
+   },
+   {
+    "ref": "cm11wrru3yo61iz1dd6fbqqdt",
+    "color": "w",
+    "result": "win",
+    "opponent": {
+     "name": "cochrane_kit",
+     "rating": 842,
+     "kind": "external"
+    },
+    "headline": "Dropped a bishop · move 13",
+    "opening": {
+     "eco": "B20",
+     "name": "Sicilian Defense: Staunton-Cochrane Variation"
+    },
+    "positionTitle": null,
+    "tc": {
+     "label": "Bullet 1+0",
+     "timeClass": "bullet"
+    },
+    "playedAt": "2026-11-18T23:17:00.000Z",
+    "playedAtLabel": "Nov 18",
+    "ratingDelta": null,
+    "source": "chesscom",
+    "finalFen": "r2qr1kb/pp3p2/2n4B/2p2p1Q/8/2Np4/PP4PP/5RK1 b - - 1 20",
+    "analysisStatus": "done",
+    "momentsCount": 1,
+    "accuracy": 71,
+    "hasComparison": false
+   },
+   {
+    "ref": "cm30x8d81j406hu6xie0ede9h",
+    "color": "b",
+    "result": "loss",
+    "opponent": {
+     "name": "bullet_betty",
+     "rating": 866,
+     "kind": "external"
+    },
+    "headline": "Dropped a queen · move 13",
+    "opening": {
+     "eco": "D02",
+     "name": "Queen's Pawn Game: Zukertort Variation"
+    },
+    "positionTitle": null,
+    "tc": {
+     "label": "Bullet 1+0",
+     "timeClass": "bullet"
+    },
+    "playedAt": "2026-11-03T23:40:00.000Z",
+    "playedAtLabel": "Nov 3",
+    "ratingDelta": null,
+    "source": "chesscom",
+    "finalFen": "r4rk1/2pbb1pQ/p1p5/3p2N1/8/P1N1P2P/1PPB4/R3R1K1 b - - 0 18",
+    "analysisStatus": "done",
+    "momentsCount": 3,
+    "accuracy": 60,
+    "hasComparison": false
+   }
+  ],
+  "meta": {
+   "nextCursor": null,
+   "filteredTotal": 5,
+   "counts": {
+    "all": 52,
+    "replay": 23,
+    "chesscom": 21,
+    "lichess": 8
+   }
+  }
+ }
+}

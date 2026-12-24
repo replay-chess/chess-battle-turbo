@@ -1,0 +1,8 @@
+{
+ "status": 200,
+ "headers": {
+  "content-type": "application/x-chess-pgn; charset=utf-8",
+  "content-disposition": "attachment; filename=\"replaychess-2026-12-24-zugzwang_zoe.pgn\""
+ },
+ "body": "[Event \"Rated game\"]\n[Site \"ReplayChess\"]\n[Date \"2026.12.24\"]\n[White \"zugzwang_zoe\"]\n[Black \"knightowl_88\"]\n[Result \"1/2-1/2\"]\n[ECO \"C00\"]\n[Opening \"French Defense: King's Indian Attack\"]\n\n1. e4 e6 2. d3 d5 3. Nd2 dxe4 4. dxe4 Bc5 5. Ngf3 Nc6 6. Bb5 Ne7 7. O-O a6 8. Be2 b5 9. c3 Bb7 10. Qc2 Qd6 11. Nb3 Bb6 12. Bg5 Ne5 13. Rad1 Nxf3+ 14. Bxf3 Qe5 15. Qd2 Bc6 16. Nd4 Bxd4 17. cxd4 Qd6 18. Bf4 Qd7 19. Qa5 Ra7 20. d5 exd5 21. exd5 Bxd5 22. Rfe1 O-O 23. Rxe7 Qxe7 24. Bxd5 Qe2 25. Rb1 1/2-1/2\n"
+}

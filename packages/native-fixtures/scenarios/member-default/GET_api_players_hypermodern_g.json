@@ -1,0 +1,145 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "player": {
+    "username": "hypermodern_g",
+    "displayName": "hypermodern_g",
+    "initials": "HY",
+    "avatarUrl": null,
+    "headline": {
+     "label": "Rapid",
+     "rating": 1305
+    },
+    "bio": null,
+    "countryCode": null,
+    "joinedAt": "2026-09-14T08:00:00.000Z",
+    "visibility": "public",
+    "ratings": {
+     "bullet": {
+      "rating": 1190,
+      "peak": 1226,
+      "games": 40,
+      "provisional": false
+     },
+     "blitz": {
+      "rating": 1258,
+      "peak": 1310,
+      "games": 118,
+      "provisional": false
+     },
+     "rapid": {
+      "rating": 1305,
+      "peak": 1333,
+      "games": 74,
+      "provisional": false
+     }
+    },
+    "gamesTotal": 232,
+    "gamesImported": 0,
+    "linked": [],
+    "ref": "cmtpy27f776l8224o7f2oqsv1"
+   },
+   "access": "full",
+   "overview": {
+    "defaultPool": "rapid",
+    "ratingHistory": {
+     "pool": "rapid",
+     "points": [
+      [
+       1791916200,
+       1243
+      ],
+      [
+       1793125800,
+       1257
+      ],
+      [
+       1794335400,
+       1248
+      ],
+      [
+       1795285800,
+       1269
+      ],
+      [
+       1796322600,
+       1281
+      ],
+      [
+       1797100200,
+       1273
+      ],
+      [
+       1797705000,
+       1294
+      ],
+      [
+       1798050600,
+       1305
+      ]
+     ],
+     "first": 1243,
+     "last": 1305,
+     "peak": 1305,
+     "peakAt": "2026-12-23T18:30:00.000Z",
+     "delta": 62,
+     "aria": "rapid rating over 90 days, from 1243 to 1305, peak 1305"
+    },
+    "recentGames": [
+     {
+      "ref": "cmmz91twhkzcnpmq8f8pm73i4",
+      "color": "b",
+      "result": "win",
+      "opponent": {
+       "name": "knightowl_88",
+       "rating": 1100,
+       "kind": "member"
+      },
+      "headline": null,
+      "opening": {
+       "eco": "D31",
+       "name": "Queen's Gambit Declined: Queen's Knight Variation"
+      },
+      "positionTitle": null,
+      "tc": {
+       "label": "Blitz 5+3",
+       "timeClass": "blitz"
+      },
+      "playedAt": "2026-12-21T18:32:00.000Z",
+      "playedAtLabel": "Dec 21",
+      "ratingDelta": 13,
+      "source": "replay",
+      "finalFen": "r3k3/1b3pBQ/p3p2p/1p4p1/1qpP4/8/3K1PnP/R5R1 w q - 6 23",
+      "analysisStatus": "none",
+      "momentsCount": 0,
+      "accuracy": null,
+      "hasComparison": false
+     }
+    ],
+    "strengths": null,
+    "strengthsProgress": {
+     "analysed": 0,
+     "needed": 20
+    },
+    "milestones": [
+     {
+      "kind": "RATING_PEAK",
+      "key": "rapid",
+      "title": "New rapid peak 1305",
+      "detail": null,
+      "fen": null,
+      "href": null,
+      "progress": 1,
+      "target": 1,
+      "achievedAt": "2026-12-23T18:30:00.000Z"
+     }
+    ]
+   },
+   "states": {
+    "newUser": false,
+    "notLinked": true
+   }
+  }
+ }
+}

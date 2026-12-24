@@ -1,0 +1,134 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "snapshot": {
+    "v": 2,
+    "ref": "cm11wrru3yo61iz1dd6fbqqdt",
+    "seq": 0,
+    "serverNow": 1798137000000,
+    "mode": "ONLINE",
+    "rated": false,
+    "timeClass": "bullet",
+    "tc": {
+     "initialMs": 60000,
+     "incrementMs": 0,
+     "label": "1+0"
+    },
+    "header": {
+     "left": "",
+     "right": "Bullet 1+0 · unrated"
+    },
+    "position": null,
+    "startFen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+    "startPly": 0,
+    "prefix": {
+     "sans": "",
+     "startMoveNo": 1,
+     "startsBlack": false
+    },
+    "moves": "e2e4 c7c5 c2c4 b8c6 b1c3 g7g6 g1f3 f8g7 f1e2 g8f6 d2d3 e8g8 c1g5 d8b6 d1c1 f8e8 e1g1 e7e6 g5h6 g7h8 f3h4 b6d8 c1d1 d7d5 e2h5 f6h5 h4g6 h7g6 f2f4 d5c4 f4f5 e6f5 e4f5 c8f5 f1f5 g6f5 d1h5 c4d3 a1f1",
+    "clocksMs": [
+     60000,
+     60000,
+     58000,
+     59000,
+     54000,
+     58000,
+     54000,
+     57000,
+     51000,
+     56000,
+     50000,
+     53000,
+     47000,
+     50000,
+     44000,
+     47000,
+     42000,
+     42000,
+     41000,
+     41000,
+     24000,
+     25000,
+     22000,
+     22000,
+     20000,
+     20000,
+     15000,
+     16000,
+     11000,
+     12000,
+     9000,
+     9000,
+     7000,
+     8000,
+     6000,
+     8000,
+     3000,
+     0,
+     2000
+    ],
+    "fen": "r2qr1kb/pp3p2/2n4B/2p2p1Q/8/2Np4/PP4PP/5RK1 b - - 1 20",
+    "turn": "b",
+    "inCheck": false,
+    "phase": "ended",
+    "study": null,
+    "firstMove": null,
+    "clocks": {
+     "w": 2000,
+     "b": 0,
+     "run": null,
+     "at": 1795043820000
+    },
+    "frozen": null,
+    "players": {
+     "w": {
+      "ref": "cmuujys5j8ilp39q05a1srrg1",
+      "displayName": "knightowl_88",
+      "initials": "KN",
+      "avatarUrl": "fixture://images/avatar-knightowl",
+      "rating": 856,
+      "isBot": false,
+      "online": false,
+      "graceEndsAt": null
+     },
+     "b": {
+      "ref": null,
+      "displayName": "cochrane_kit",
+      "initials": "CK",
+      "avatarUrl": null,
+      "rating": null,
+      "isBot": false,
+      "online": false,
+      "graceEndsAt": null
+     }
+    },
+    "you": {
+     "role": "player",
+     "color": "w"
+    },
+    "drawOffer": null,
+    "canOfferAtPly": {
+     "w": 0,
+     "b": 0
+    },
+    "rematch": null,
+    "spectators": 0,
+    "result": {
+     "winner": "w",
+     "method": "timeout",
+     "ply": 39,
+     "endedAt": 1795043820000
+    },
+    "status": "COMPLETED",
+    "watchable": true,
+    "updatedAt": 1795043820000,
+    "rev": 0
+   },
+   "ratings": null,
+   "pairCapped": false,
+   "positionSlug": null
+  }
+ }
+}

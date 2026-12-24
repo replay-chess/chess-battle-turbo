@@ -1,0 +1,34 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "v": 1,
+   "analysis": {
+    "status": "done",
+    "gradedPlies": 31,
+    "totalPlies": 31,
+    "failedAtPly": null,
+    "retryable": false,
+    "retryAt": null,
+    "code": null,
+    "etaSec": null
+   },
+   "review": {
+    "ready": true,
+    "accuracy": 62,
+    "momentsCount": 2,
+    "isClean": false,
+    "coachLine": "The game turned on move 13, when Rxf7 lost the exchange.",
+    "coachLineVerified": false
+   },
+   "comparison": null,
+   "bank": {
+    "count": 2,
+    "plies": [
+     15,
+     25
+    ]
+   }
+  }
+ }
+}

@@ -1,0 +1,93 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "scope": "game",
+   "thread": null,
+   "messages": [],
+   "nextCursor": null,
+   "game": {
+    "ref": "cm8nd95byysebuppco459wkkm",
+    "opponentName": "borg_attacks",
+    "userName": "knightowl_88",
+    "userRating": 1047,
+    "opponentRating": 1062,
+    "userRatingLabel": "1047",
+    "opponentRatingLabel": "1062",
+    "userColor": "w",
+    "result": "0-1",
+    "openingName": "Borg Defense"
+   },
+   "analysis": {
+    "status": "done",
+    "gradedPlies": 54,
+    "totalPlies": 54
+   },
+   "quota": {
+    "state": "ok",
+    "scope": null,
+    "period": "month",
+    "remainingToday": 26,
+    "remainingPeriod": 113,
+    "resetsAt": "2026-12-25T00:00:00.000Z",
+    "label": "ENGINE-CHECKED ANSWERS"
+   },
+   "limits": {
+    "questionMaxChars": 500
+   },
+   "plyView": {
+    "ply": 2,
+    "position": {
+     "fen": "rnbqkbnr/pppppp1p/8/6p1/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2",
+     "sideToMove": "w",
+     "orient": "w",
+     "lastMove": {
+      "from": "g7",
+      "to": "g5",
+      "san": "g5"
+     },
+     "label": "After 1…g5 · White to move"
+    },
+    "explain": null,
+    "starter": {
+     "sentences": [
+      "I’ve been through your game against borg_attacks. This is the moment that mattered: after 1…g5 you played 2.Qg4, and the review marked it a mistake.",
+      "Ask me why, pick a question, or play a move on the board to ask “what if”. Every answer is checked against the engine before you see it."
+     ]
+    },
+    "suggestions": [
+     {
+      "key": "why_marked",
+      "label": "Why was 2.Qg4 a mistake?"
+     },
+     {
+      "key": "plan",
+      "label": "What’s the plan here?"
+     }
+    ],
+    "engineLine": {
+     "fen": "rnbqkbnr/pppppp1p/8/6p1/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2",
+     "moveNo": 2,
+     "sideToMove": "w",
+     "san": [
+      "Nc3",
+      "d6",
+      "d4",
+      "h6",
+      "Be3",
+      "Bg7"
+     ],
+     "uci": [
+      "b1c3",
+      "d7d6",
+      "d2d4",
+      "h7h6",
+      "c1e3",
+      "f8g7"
+     ],
+     "evalText": "+1.5"
+    }
+   }
+  }
+ }
+}

@@ -1,0 +1,86 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "user": {
+    "ref": "cmuujys5j8ilp39q05a1srrg1",
+    "code": "KNIGHTOWL88",
+    "name": "knightowl_88",
+    "email": "knightowl_88@example.com",
+    "avatarUrl": "fixture://images/avatar-knightowl",
+    "role": "user",
+    "onboarded": false,
+    "ratingLabel": null,
+    "timeZone": "Europe/London",
+    "storeToken": "b1dd531e-cf46-47fc-a219-6e08b95dd280"
+   },
+   "entitlement": {
+    "state": "none",
+    "member": false,
+    "entitled": false,
+    "paywall": true,
+    "planKey": null,
+    "interval": null,
+    "priceCents": null,
+    "status": null,
+    "currentPeriodEnd": null,
+    "cancelAtPeriodEnd": false,
+    "trial": {
+     "active": false,
+     "used": false,
+     "endsAt": null,
+     "daysLeft": null,
+     "eligible": true
+    },
+    "paymentIssue": null,
+    "hasBillingPortal": false
+   },
+   "flags": {
+    "account-v3": true,
+    "admin-v3": false,
+    "analysis-redirect": true,
+    "bank-remove": true,
+    "coach": true,
+    "coach-feedback": true,
+    "coach-hint-llm": true,
+    "coach-legend-chip": true,
+    "coach-voice": true,
+    "game-v3": true,
+    "home": true,
+    "import-v3": true,
+    "learn-v3": true,
+    "live-protocol-v2": true,
+    "onboarding-v3": true,
+    "online-legend-pool": true,
+    "play-hub-v3": true,
+    "review-lapsed-read": true,
+    "review-llm-text": true,
+    "review-share": true,
+    "review-v3": true,
+    "shell-v3": true,
+    "tournaments-v3": true,
+    "train": true,
+    "weakness": true
+   },
+   "buildId": "fixture-build",
+   "onboarding": {
+    "step": "welcome",
+    "done": false,
+    "ratingBand": null,
+    "ratingBandSource": null,
+    "initialRating": null,
+    "goals": [],
+    "dailyMinutes": null,
+    "onboardedAt": null
+   },
+   "accounts": [],
+   "import": null,
+   "badges": {
+    "bankDue": 0,
+    "trainDot": false,
+    "weaknessReady": false
+   },
+   "catalogVersion": "5a1e77e0"
+  }
+ }
+}

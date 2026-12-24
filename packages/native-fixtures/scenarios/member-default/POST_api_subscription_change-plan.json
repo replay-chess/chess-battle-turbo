@@ -1,0 +1,61 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "membership": {
+    "state": "switching",
+    "plan": {
+     "key": "yearly",
+     "name": "Coaching",
+     "priceCents": 5000,
+     "currency": "USD",
+     "interval": "year"
+    },
+    "periodEnd": "2027-12-05T10:04:00.000Z",
+    "cancelAtPeriodEnd": false,
+    "cancelledAt": null,
+    "trial": {
+     "active": false,
+     "used": true,
+     "startedAt": "2026-11-28T10:04:00.000Z",
+     "endsAt": "2026-12-05T10:04:00.000Z",
+     "day": null,
+     "daysLeft": 0
+    },
+    "scheduledChange": {
+     "planKey": "monthly",
+     "effectiveAt": "2027-12-05T10:04:00.000Z"
+    },
+    "pause": null,
+    "payment": {
+     "lastFailedAt": null,
+     "reason": null,
+     "nextRetryAt": null
+    },
+    "actions": {
+     "switchTo": [],
+     "cancel": false,
+     "resume": false,
+     "keepYearly": true,
+     "pause": false,
+     "cancelPause": false,
+     "resumeNow": false,
+     "updatePayment": false,
+     "portal": true,
+     "renew": false,
+     "startTrial": false
+    },
+    "managedBy": "web",
+    "notes": [],
+    "freshness": {
+     "source": "db",
+     "subscriptionUpdatedAt": "2026-12-05T10:04:00.000Z"
+    },
+    "summary": "Coaching · yearly · switching"
+   },
+   "message": "You switch to the yearly plan on January 5.",
+   "change": "upgrade",
+   "paymentLink": null
+  }
+ }
+}

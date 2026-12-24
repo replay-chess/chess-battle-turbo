@@ -1,0 +1,24 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "pool": "bullet",
+   "points": [
+    [
+     1798064040,
+     890
+    ],
+    [
+     1798064040,
+     883
+    ]
+   ],
+   "first": 890,
+   "last": 883,
+   "peak": 890,
+   "peakAt": "2026-12-23T22:14:00.000Z",
+   "delta": -7,
+   "aria": "bullet rating over 90 days, from 890 to 883, peak 890"
+  }
+ }
+}

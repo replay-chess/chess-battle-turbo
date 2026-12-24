@@ -1,0 +1,90 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "snapshot": {
+    "v": 2,
+    "ref": "cmu1ix2khecgj8w30l5k3b116",
+    "seq": 0,
+    "serverNow": 1798137009030,
+    "mode": "FRIEND",
+    "rated": false,
+    "timeClass": "rapid",
+    "tc": {
+     "initialMs": 600000,
+     "incrementMs": 5000,
+     "label": "10+5"
+    },
+    "header": {
+     "left": "",
+     "right": "Rematch · Rapid 10+5 · casual"
+    },
+    "position": null,
+    "startFen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+    "startPly": 0,
+    "prefix": {
+     "sans": "",
+     "startMoveNo": 1,
+     "startsBlack": false
+    },
+    "moves": "",
+    "clocksMs": [],
+    "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+    "turn": "w",
+    "inCheck": false,
+    "phase": "waiting",
+    "study": null,
+    "firstMove": null,
+    "clocks": {
+     "w": 600000,
+     "b": 600000,
+     "run": null,
+     "at": 1798137009030
+    },
+    "frozen": null,
+    "players": {
+     "w": {
+      "ref": "cmuujys5j8ilp39q05a1srrg1",
+      "displayName": "knightowl_88",
+      "initials": "KN",
+      "avatarUrl": "fixture://images/avatar-knightowl",
+      "rating": 1195,
+      "isBot": false,
+      "online": false,
+      "graceEndsAt": null
+     },
+     "b": {
+      "ref": "cmutdz7gmsmxzspe8tqyfouze",
+      "displayName": "vera_b",
+      "initials": "VB",
+      "avatarUrl": "fixture://images/avatar-vera",
+      "rating": 1287,
+      "isBot": false,
+      "online": false,
+      "graceEndsAt": null
+     }
+    },
+    "you": {
+     "role": "player",
+     "color": "w"
+    },
+    "drawOffer": null,
+    "canOfferAtPly": {
+     "w": 0,
+     "b": 0
+    },
+    "rematch": null,
+    "spectators": 0,
+    "result": null,
+    "rematchOf": "cmqh8zjsvlnuyq7f24owu3g4i",
+    "status": "IN_PROGRESS",
+    "watchable": true,
+    "updatedAt": 1798137009030,
+    "rev": 0
+   },
+   "ratings": null,
+   "pairCapped": false,
+   "positionSlug": null
+  }
+ }
+}

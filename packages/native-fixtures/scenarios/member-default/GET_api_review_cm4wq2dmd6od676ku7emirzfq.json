@@ -1,0 +1,138 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "v": 1,
+   "ref": "cm4wq2dmd6od676ku7emirzfq",
+   "status": "queued",
+   "game": {
+    "mode": "online",
+    "source": "replay",
+    "startFen": "b2r3r/k4p1p/p2q1np1/NppP4/3p1Q2/P4PPB/1PP4P/1K1RR3 w - - 1 24",
+    "startPly": 46,
+    "tc": {
+     "label": "Blitz 5+3",
+     "timeClass": "blitz",
+     "initialSec": 300,
+     "incSec": 3
+    },
+    "result": "1-0",
+    "endLabel": "1–0 resigned",
+    "playedAt": "2026-12-24T18:30:00.000Z",
+    "playedAtLabel": "Dec 24",
+    "opening": {
+     "eco": "B07",
+     "name": "Pirc Defense"
+    },
+    "legend": null
+   },
+   "players": {
+    "w": {
+     "name": "knightowl_88",
+     "rating": 1107,
+     "initials": "KN",
+     "kind": "member",
+     "isYou": true
+    },
+    "b": {
+     "name": "opposite_sq",
+     "rating": 1097,
+     "initials": "OP",
+     "kind": "member",
+     "isYou": false
+    }
+   },
+   "you": "w",
+   "moves": "f4d6 d8d6 b2b4 c5b4 e1e7 a7b6 a5b3 d4d3 a3b4 a8d5 b3c1 h8d8 d1d3 h7h5 f3f4 f6e8 d3d2 d5e4 c1d3 f7f5 h3g2 e4g2 d2g2 e8f6 b1c1",
+   "san": "Qxd6 Rxd6 b4 cxb4 Re7+ Kb6 Nb3 d3 axb4 Bxd5 Nc1 Rhd8 Rxd3 h5 f4 Ne8 Rd2 Be4 Nd3 f5 Bg2 Bxg2 Rxg2 Nf6 Kc1",
+   "clocks": [
+    300000,
+    300000,
+    298975,
+    300270,
+    299050,
+    301140,
+    298025,
+    301410,
+    298100,
+    302280,
+    297075,
+    302550,
+    297150,
+    303420,
+    296125,
+    303690,
+    296200,
+    304560,
+    295175,
+    304830,
+    295250,
+    305700,
+    294225,
+    305970,
+    294300
+   ],
+   "analysis": {
+    "version": 1,
+    "engineLabel": "Stockfish 18",
+    "depthLabel": "depth 18",
+    "gradedPlies": 0,
+    "totalPlies": 25,
+    "evals": [],
+    "best": "",
+    "j": "",
+    "accuracy": {
+     "w": null,
+     "b": null
+    },
+    "phaseAccuracy": {
+     "w": [],
+     "b": []
+    },
+    "phases": {
+     "middlegamePly": null,
+     "endgamePly": null
+    },
+    "counts": {
+     "w": [
+      13,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "b": [
+      12,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ]
+    },
+    "failure": null,
+    "queue": {
+     "position": 2,
+     "etaSec": 95
+    }
+   },
+   "review": null,
+   "share": null
+  }
+ }
+}

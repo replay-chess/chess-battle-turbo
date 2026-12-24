@@ -1,0 +1,298 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "serverNow": "2026-12-24T18:30:00.000Z",
+   "state": "default",
+   "counts": {
+    "due": 10,
+    "dueRaw": 18,
+    "all": 81,
+    "capRemaining": 10,
+    "cap": 10
+   },
+   "rows": [
+    {
+     "cardRef": "m_8HLyuZPREdXKiQ",
+     "fen": "8/2R5/4pn1p/4p1k1/4P1Pp/r4P2/8/4BBK1 w - - 7 45",
+     "orient": "w",
+     "lastMove": [
+      "d7",
+      "f6"
+     ],
+     "theme": {
+      "key": "endgame",
+      "label": "Endgame"
+     },
+     "judgement": "inaccuracy",
+     "playedSan": "Bd2+",
+     "moveNo": 45,
+     "opponent": "e4_enjoyer",
+     "playedAtLabel": "Dec 22",
+     "phase": "endgame",
+     "source": "own",
+     "mastery": 0,
+     "isDue": true,
+     "nextLabel": null,
+     "skippedToday": false,
+     "occurrences": 1,
+     "gameRef": "cme0l2f8b0fzglp80ino0eyy6",
+     "gamePly": 70
+    },
+    {
+     "cardRef": "m_2h4b8ofYreJvO8",
+     "fen": "2k1B3/ppp3pp/8/4p3/2P3R1/8/PP1b1rPP/6K1 b - - 0 22",
+     "orient": "b",
+     "lastMove": [
+      "e4",
+      "g4"
+     ],
+     "theme": {
+      "key": "endgame",
+      "label": "Endgame"
+     },
+     "judgement": "blunder",
+     "playedSan": "Re2",
+     "moveNo": 22,
+     "opponent": "philidor_phil",
+     "playedAtLabel": "Dec 17",
+     "phase": "endgame",
+     "source": "own",
+     "mastery": 2,
+     "isDue": false,
+     "nextLabel": "Sat",
+     "skippedToday": false,
+     "occurrences": 1,
+     "gameRef": "cmwq8in95onvsfgzem7ovdkv5",
+     "gamePly": 43
+    },
+    {
+     "cardRef": "m_eHqoDpR6SCO66p",
+     "fen": "1k1r3r/pp2Q3/8/7p/P1Pp4/1Pq5/2P3PP/4RR1K b - - 4 23",
+     "orient": "b",
+     "lastMove": [
+      "f6",
+      "e7"
+     ],
+     "theme": {
+      "key": "rc:kingSafety",
+      "label": "King safety"
+     },
+     "judgement": "blunder",
+     "playedSan": "a6",
+     "moveNo": 23,
+     "opponent": "pawnstorm22",
+     "playedAtLabel": "Dec 8",
+     "phase": "endgame",
+     "source": "own",
+     "mastery": 3,
+     "isDue": false,
+     "nextLabel": "Sat",
+     "skippedToday": false,
+     "occurrences": 1,
+     "gameRef": "cmfps8e7j22dsxxz5ns9erx64",
+     "gamePly": 45
+    },
+    {
+     "cardRef": "m_gnbh6nJHrrXEBA",
+     "fen": "4R3/8/1kr3p1/pp3p1p/1P2rP2/2nN2P1/2PR3P/K7 w - - 2 45",
+     "orient": "w",
+     "lastMove": [
+      "c4",
+      "e4"
+     ],
+     "theme": {
+      "key": "endgame",
+      "label": "Endgame"
+     },
+     "judgement": "mistake",
+     "playedSan": "Rb8+",
+     "moveNo": 45,
+     "opponent": "knightrider_ro",
+     "playedAtLabel": "Dec 15",
+     "phase": "endgame",
+     "source": "own",
+     "mastery": 2,
+     "isDue": false,
+     "nextLabel": "Tue",
+     "skippedToday": false,
+     "occurrences": 1,
+     "gameRef": "cmos00oyf2jyxdoahkv50s9j1",
+     "gamePly": 42
+    },
+    {
+     "cardRef": "m_HZSglxUVrKX54b",
+     "fen": "8/8/4kpp1/3p1b2/7P/p1B3P1/8/6K1 b - - 0 48",
+     "orient": "b",
+     "lastMove": [
+      "g2",
+      "g3"
+     ],
+     "theme": {
+      "key": "bishopEndgame",
+      "label": "Bishop endgame"
+     },
+     "judgement": "inaccuracy",
+     "playedSan": "Be4",
+     "moveNo": 48,
+     "opponent": "Veselin Topalov",
+     "playedAtLabel": "Dec 5",
+     "phase": "endgame",
+     "source": "own",
+     "mastery": 3,
+     "isDue": false,
+     "nextLabel": "Jan 3",
+     "skippedToday": false,
+     "occurrences": 1,
+     "gameRef": "cmsqtlqeieei16pu8kvr3jkcd",
+     "gamePly": 2
+    }
+   ],
+   "facets": {
+    "theme": [
+     {
+      "key": "middlegame",
+      "label": "Middlegame",
+      "n": 29
+     },
+     {
+      "key": "opening",
+      "label": "Opening",
+      "n": 15
+     },
+     {
+      "key": "rc:missedThreat",
+      "label": "Missed threat",
+      "n": 8
+     },
+     {
+      "key": "hangingPiece",
+      "label": "Loose piece",
+      "n": 4
+     },
+     {
+      "key": "rc:kingSafety",
+      "label": "King safety",
+      "n": 4
+     },
+     {
+      "key": "rc:recapture",
+      "label": "Recapture first",
+      "n": 4
+     },
+     {
+      "key": "endgame",
+      "label": "Endgame",
+      "n": 3
+     },
+     {
+      "key": "pin",
+      "label": "Pin",
+      "n": 3
+     },
+     {
+      "key": "rc:defendedTarget",
+      "label": "Defended pawn",
+      "n": 3
+     },
+     {
+      "key": "rc:development",
+      "label": "Development",
+      "n": 3
+     },
+     {
+      "key": "castling",
+      "label": "Castling",
+      "n": 2
+     },
+     {
+      "key": "bishopEndgame",
+      "label": "Bishop endgame",
+      "n": 1
+     },
+     {
+      "key": "kingsideAttack",
+      "label": "Kingside attack",
+      "n": 1
+     },
+     {
+      "key": "mateIn1",
+      "label": "Mate in 1",
+      "n": 1
+     }
+    ],
+    "phase": [
+     {
+      "key": "opening",
+      "label": "Opening",
+      "n": 29
+     },
+     {
+      "key": "middlegame",
+      "label": "Middlegame",
+      "n": 47
+     },
+     {
+      "key": "endgame",
+      "label": "Endgame",
+      "n": 5
+     }
+    ],
+    "source": [
+     {
+      "key": "own",
+      "label": "My mistakes",
+      "n": 79
+     },
+     {
+      "key": "missed",
+      "label": "Missed chances",
+      "n": 2
+     }
+    ]
+   },
+   "upcoming": [
+    {
+     "label": "Tomorrow",
+     "n": 9
+    },
+    {
+     "label": "Saturday",
+     "n": 10
+    },
+    {
+     "label": "Sunday",
+     "n": 5
+    },
+    {
+     "label": "Monday",
+     "n": 1
+    }
+   ],
+   "nextBatch": {
+    "at": "2026-12-25T04:00:00.000Z",
+    "atLabel": "04:00",
+    "count": 9,
+    "whenLabel": "tomorrow at 04:00",
+    "dayStartHour": 4,
+    "dayKey": "2026-12-25",
+    "todayKey": "2026-12-24",
+    "todayEndsAt": "2026-12-25T04:00:00.000Z"
+   },
+   "focusTheme": {
+    "key": "fork",
+    "label": "Forks"
+   },
+   "emptyCtas": null,
+   "lesson": null,
+   "start": {
+    "kind": "new",
+    "n": 10
+   }
+  },
+  "meta": {
+   "nextCursor": null,
+   "complete": true
+  }
+ }
+}

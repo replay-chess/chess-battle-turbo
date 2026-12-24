@@ -1,0 +1,42 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "slug": "queens-gambit",
+   "ref": "cm2qgi59rrtwfeqf8bh7amtea",
+   "eco": "D06",
+   "name": "Queen's Gambit",
+   "family": "d",
+   "line": "1.d4 d5 2.c4",
+   "fen": "rnbqkbnr/ppp1pppp/8/3p4/2PP4/8/PP2PPPP/RNBQKBNR b KQkq - 0 2",
+   "plies": {
+    "san": [
+     "d4",
+     "d5",
+     "c4"
+    ],
+    "uci": [
+     "d2d4",
+     "d7d5",
+     "c2c4"
+    ],
+    "fens": [
+     "rnbqkbnr/pppppppp/8/8/3P4/8/PPP1PPPP/RNBQKBNR b KQkq - 0 1",
+     "rnbqkbnr/ppp1pppp/8/3p4/3P4/8/PPP1PPPP/RNBQKBNR w KQkq - 0 2",
+     "rnbqkbnr/ppp1pppp/8/3p4/2PP4/8/PP2PPPP/RNBQKBNR b KQkq - 0 2"
+    ]
+   },
+   "ideas": [
+    "Takes the centre.",
+    "Black does the same.",
+    "Offers a pawn for the centre."
+   ],
+   "userColor": "w",
+   "explanationUrl": null,
+   "legends": [],
+   "prose": [
+    "White offers the c-pawn to pull Black’s d-pawn away. Black rarely keeps the pawn for long."
+   ]
+  }
+ }
+}

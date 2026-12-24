@@ -1,0 +1,158 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "lesson": {
+    "slug": "shirov-bishop-h3",
+    "title": "The Bishop on h3",
+    "idea": "Give a piece to win a tempo",
+    "legend": {
+     "slug": "alexei-shirov",
+     "short": "Shirov",
+     "name": "Alexei Shirov"
+    },
+    "event": "Linares",
+    "year": 1998,
+    "whiteName": "Veselin Topalov",
+    "blackName": "Alexei Shirov",
+    "legendColor": "b",
+    "orient": "b",
+    "startPly": 93,
+    "endPly": 106,
+    "intro": "Black is two pawns up, but the bishops stand on opposite colours, and such endings are often drawn. The black king needs to reach e4 in time.",
+    "story": "Linares, 1998. Shirov needed one tempo for his king. He bought it with his last piece.",
+    "outro": "White resigned. The bishop cannot stop pawns on two sides of the board, and the black king supports both.",
+    "playItOut": {
+     "positionSlug": "topalov-shirov-1998",
+     "fromMove": 47
+    },
+    "startFen": "8/8/4kpp1/3p1b2/p6P/2B5/6P1/6K1 b - - 0 47",
+    "steps": [
+     {
+      "ply": 94,
+      "san": "Bh3",
+      "uci": "f5h3",
+      "fen": "8/8/4kpp1/3p4/p6P/2B4b/6P1/6K1 w - - 1 48",
+      "narration": null,
+      "checkpoint": {
+       "prompt": "Your turn. The white king wants to come to e3. How did Shirov win the race?",
+       "hint": "Put the bishop where the g-pawn must take it.",
+       "correctText": "Correct: Bh3!! If White takes, his king needs one move longer. If he does not, the bishop attacks g2.",
+       "badge": "brilliant",
+       "alsoAccept": []
+      }
+     },
+     {
+      "ply": 95,
+      "san": "gxh3",
+      "uci": "g2h3",
+      "fen": "8/8/4kpp1/3p4/p6P/2B4P/8/6K1 b - - 0 48",
+      "narration": "White takes, and his king is one move late.",
+      "checkpoint": null
+     },
+     {
+      "ply": 96,
+      "san": "Kf5",
+      "uci": "e6f5",
+      "fen": "8/8/5pp1/3p1k2/p6P/2B4P/8/6K1 w - - 1 49",
+      "narration": "The king takes the square the bishop left.",
+      "checkpoint": null
+     },
+     {
+      "ply": 97,
+      "san": "Kf2",
+      "uci": "g1f2",
+      "fen": "8/8/5pp1/3p1k2/p6P/2B4P/5K2/8 b - - 2 49",
+      "narration": null,
+      "checkpoint": null
+     },
+     {
+      "ply": 98,
+      "san": "Ke4",
+      "uci": "f5e4",
+      "fen": "8/8/5pp1/3p4/p3k2P/2B4P/5K2/8 w - - 3 50",
+      "narration": "Now the king supports the d-pawn, and White is one step too late.",
+      "checkpoint": null
+     },
+     {
+      "ply": 99,
+      "san": "Bxf6",
+      "uci": "c3f6",
+      "fen": "8/8/5Bp1/3p4/p3k2P/7P/5K2/8 b - - 0 50",
+      "narration": null,
+      "checkpoint": null
+     },
+     {
+      "ply": 100,
+      "san": "d4",
+      "uci": "d5d4",
+      "fen": "8/8/5Bp1/8/p2pk2P/7P/5K2/8 w - - 0 51",
+      "narration": null,
+      "checkpoint": {
+       "prompt": "Your turn. White took on f6. What now?",
+       "hint": "The passed pawns matter more than material.",
+       "correctText": "Correct: d4. The pawn runs, and the king clears the way.",
+       "badge": "best",
+       "alsoAccept": []
+      }
+     },
+     {
+      "ply": 101,
+      "san": "Be7",
+      "uci": "f6e7",
+      "fen": "8/4B3/6p1/8/p2pk2P/7P/5K2/8 b - - 1 51",
+      "narration": null,
+      "checkpoint": null
+     },
+     {
+      "ply": 102,
+      "san": "Kd3",
+      "uci": "e4d3",
+      "fen": "8/4B3/6p1/8/p2p3P/3k3P/5K2/8 w - - 2 52",
+      "narration": "The king goes in front of the pawn.",
+      "checkpoint": null
+     },
+     {
+      "ply": 103,
+      "san": "Bc5",
+      "uci": "e7c5",
+      "fen": "8/8/6p1/2B5/p2p3P/3k3P/5K2/8 b - - 3 52",
+      "narration": null,
+      "checkpoint": null
+     },
+     {
+      "ply": 104,
+      "san": "Kc4",
+      "uci": "d3c4",
+      "fen": "8/8/6p1/2B5/p1kp3P/7P/5K2/8 w - - 4 53",
+      "narration": "The king goes around the bishop.",
+      "checkpoint": null
+     },
+     {
+      "ply": 105,
+      "san": "Be7",
+      "uci": "c5e7",
+      "fen": "8/4B3/6p1/8/p1kp3P/7P/5K2/8 b - - 5 53",
+      "narration": null,
+      "checkpoint": null
+     },
+     {
+      "ply": 106,
+      "san": "Kb3",
+      "uci": "c4b3",
+      "fen": "8/4B3/6p1/8/p2p3P/1k5P/5K2/8 w - - 6 54",
+      "narration": "The king clears the way for the a-pawn. White has nothing left to try.",
+      "checkpoint": null
+     }
+    ],
+    "durationSec": 300,
+    "contentVersion": 1,
+    "legendIndex": {
+     "order": 1,
+     "total": 1
+    }
+   },
+   "progress": null
+  }
+ }
+}

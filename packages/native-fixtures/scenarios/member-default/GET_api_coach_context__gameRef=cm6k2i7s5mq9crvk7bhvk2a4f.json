@@ -1,0 +1,101 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "scope": "game",
+   "thread": null,
+   "messages": [],
+   "nextCursor": null,
+   "game": {
+    "ref": "cm6k2i7s5mq9crvk7bhvk2a4f",
+    "opponentName": "two_knights_tom",
+    "userName": "knightowl_88",
+    "userRating": 1170,
+    "opponentRating": 1186,
+    "userRatingLabel": "1170",
+    "opponentRatingLabel": "1186",
+    "userColor": "w",
+    "result": "0-1",
+    "openingName": "Italian Game: Two Knights Defense, Perreux Variation"
+   },
+   "analysis": {
+    "status": "done",
+    "gradedPlies": 41,
+    "totalPlies": 41
+   },
+   "quota": {
+    "state": "ok",
+    "scope": null,
+    "period": "month",
+    "remainingToday": 26,
+    "remainingPeriod": 113,
+    "resetsAt": "2026-12-25T00:00:00.000Z",
+    "label": "ENGINE-CHECKED ANSWERS"
+   },
+   "limits": {
+    "questionMaxChars": 500
+   },
+   "plyView": {
+    "ply": 10,
+    "position": {
+     "fen": "r1bqkb1r/ppp2ppp/2n2n2/3p2N1/2BpP3/8/PPP2PPP/RNBQK2R w KQkq - 0 6",
+     "sideToMove": "w",
+     "orient": "w",
+     "lastMove": {
+      "from": "d7",
+      "to": "d5",
+      "san": "d5"
+     },
+     "label": "After 5…d5 · White to move"
+    },
+    "explain": null,
+    "starter": {
+     "sentences": [
+      "I’ve been through your game against two_knights_tom. This is the moment that mattered: after 5…d5 you played 6.Bb5, and the review marked it a mistake.",
+      "Ask me why, pick a question, or play a move on the board to ask “what if”. Every answer is checked against the engine before you see it."
+     ]
+    },
+    "suggestions": [
+     {
+      "key": "why_marked",
+      "label": "Why was 6.Bb5 a mistake?"
+     },
+     {
+      "key": "plan",
+      "label": "What’s the plan here?"
+     },
+     {
+      "key": "threat",
+      "label": "What is Black threatening?"
+     },
+     {
+      "key": "what_if",
+      "label": "What if Nxf7?"
+     }
+    ],
+    "engineLine": {
+     "fen": "r1bqkb1r/ppp2ppp/2n2n2/3p2N1/2BpP3/8/PPP2PPP/RNBQK2R w KQkq - 0 6",
+     "moveNo": 6,
+     "sideToMove": "w",
+     "san": [
+      "exd5",
+      "Qe7+",
+      "Kf1",
+      "Ne5",
+      "Qxd4",
+      "h6"
+     ],
+     "uci": [
+      "e4d5",
+      "d8e7",
+      "e1f1",
+      "c6e5",
+      "d1d4",
+      "h7h6"
+     ],
+     "evalText": "−0.7"
+    }
+   }
+  }
+ }
+}

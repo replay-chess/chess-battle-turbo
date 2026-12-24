@@ -1,0 +1,63 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "v": 1,
+   "ref": "cm9od8qvol359s1na8cgumsl2",
+   "header": {
+    "eyebrow": "Review · vs martin_k · 1–0",
+    "opponentName": "martin_k",
+    "resultLabel": "1–0"
+   },
+   "accuracy": 71,
+   "moments": [
+    {
+     "ply": 1,
+     "moveLabel": "10…",
+     "fenAfter": "rn2kb1r/p4ppp/2pq1n2/1p2p1B1/4P3/1QNB4/PPP2PPP/R3K2R w KQkq - 2 11",
+     "playedSan": "Qd6",
+     "bestSan": "Nbd7",
+     "judgement": "blunder",
+     "why0": "Nbd7 protects the knight on f6.",
+     "result": "found",
+     "inBank": true
+    },
+    {
+     "ply": 5,
+     "moveLabel": "12…",
+     "fenAfter": "rn2kb1r/p4ppp/2p2n2/qN2p1B1/4P3/1Q1B4/PPP2PPP/2KR3R w kq - 1 13",
+     "playedSan": "Qa5",
+     "bestSan": "Qxb3",
+     "judgement": "mistake",
+     "why0": "Qxb3 aims the queen at the king.",
+     "result": "found_retry",
+     "inBank": false
+    },
+    {
+     "ply": 17,
+     "moveLabel": "18…",
+     "fenAfter": "rn5r/p3kpp1/5n2/1Bq1p2p/4P3/1Q6/PPPR1PPP/2KR4 w - - 0 19",
+     "playedSan": "h5",
+     "bestSan": "Nc6",
+     "judgement": "blunder",
+     "why0": "Nc6 brings the knight to c6.",
+     "result": "revealed",
+     "inBank": false
+    }
+   ],
+   "found": 2,
+   "reviewed": 3,
+   "isClean": false,
+   "bestDecision": "Your best decision: 16…cxb5, the only move that held.",
+   "brilliant": 0,
+   "standouts": [],
+   "bestThisMonth": false,
+   "partial": false,
+   "shareEnabled": true,
+   "added": 1,
+   "nextDueAt": "2026-12-23T08:00:00.000Z",
+   "nextDueLabel": "today",
+   "drillHref": "/train/bank/session?game=cm9od8qvol359s1na8cgumsl2"
+  }
+ }
+}

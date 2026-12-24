@@ -1,0 +1,13 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "ref": "cmre5e73412hxjq2ss9itk1vr",
+   "status": "ready",
+   "requestedAt": "2026-12-23T18:30:00.000Z",
+   "readyAt": "2026-12-23T18:36:00.000Z",
+   "expiresAt": "2026-12-30T18:30:00.000Z",
+   "nextAllowedAt": "2026-12-24T18:30:00.000Z"
+  }
+ }
+}

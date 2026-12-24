@@ -1,0 +1,391 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "v": 1,
+   "ref": "cmfps8e7j22dsxxz5ns9erx64",
+   "status": "done",
+   "game": {
+    "mode": "online",
+    "source": "replay",
+    "startFen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+    "startPly": 0,
+    "tc": {
+     "label": "Blitz 5+0",
+     "timeClass": "blitz",
+     "initialSec": 300,
+     "incSec": 0
+    },
+    "result": "0-1",
+    "endLabel": "0–1 on time",
+    "playedAt": "2026-12-08T18:48:00.000Z",
+    "playedAtLabel": "Dec 8",
+    "opening": {
+     "eco": "C30",
+     "name": "King's Gambit"
+    },
+    "legend": null
+   },
+   "players": {
+    "w": {
+     "name": "pawnstorm22",
+     "rating": 1077,
+     "initials": "PA",
+     "kind": "member",
+     "isYou": false
+    },
+    "b": {
+     "name": "knightowl_88",
+     "rating": 1045,
+     "initials": "KN",
+     "kind": "member",
+     "isYou": true
+    }
+   },
+   "you": "b",
+   "moves": "e2e4 e7e5 f2f4 f7f6 g1f3 b8c6 f1c4 d7d6 e1g1 d8e7 d2d3 c8e6 f4e5 e6c4 d3c4 d6e5 b1c3 e7c5 g1h1 c6d4 f3d4 e5d4 c3d5 e8c8 b2b3 g8e7 a2a4 e7d5 e4d5 c7c6 d5c6 c5c6 d1g4 c8b8 c1f4 f8d6 f4d6 c6d6 g4g7 h7h5 g7f6 d6b4 a1e1 b4c3 f6e7 a7a6 e1e6 h8e8 e7f7 e8e6 f7e6 c3c2 e6e5 b8a8",
+   "san": "e4 e5 f4 f6 Nf3 Nc6 Bc4 d6 O-O Qe7 d3 Be6 fxe5 Bxc4 dxc4 dxe5 Nc3 Qc5+ Kh1 Nd4 Nxd4 exd4 Nd5 O-O-O b3 Ne7 a4 Nxd5 exd5 c6 dxc6 Qxc6 Qg4+ Kb8 Bf4+ Bd6 Bxd6+ Qxd6 Qxg7 h5 Qxf6 Qb4 Rae1 Qc3 Qe7 a6 Re6 Rhe8 Qf7 Rxe6 Qxe6 Qxc2 Qe5+ Ka8",
+   "clocks": [
+    300000,
+    300000,
+    299000,
+    298000,
+    297000,
+    297000,
+    296000,
+    295000,
+    294000,
+    294000,
+    292000,
+    293000,
+    284000,
+    286000,
+    283000,
+    284000,
+    275000,
+    278000,
+    270000,
+    275000,
+    265000,
+    273000,
+    249000,
+    271000,
+    217000,
+    269000,
+    201000,
+    267000,
+    198000,
+    264000,
+    172000,
+    260000,
+    164000,
+    254000,
+    160000,
+    249000,
+    142000,
+    248000,
+    131000,
+    245000,
+    126000,
+    235000,
+    106000,
+    230000,
+    44000,
+    222000,
+    33000,
+    214000,
+    10000,
+    207000,
+    9000,
+    198000,
+    7000,
+    193000
+   ],
+   "analysis": {
+    "version": 1,
+    "engineLabel": "Stockfish 18",
+    "depthLabel": "depth 18",
+    "gradedPlies": 54,
+    "totalPlies": 54,
+    "evals": [
+     31,
+     30,
+     31,
+     -69,
+     96,
+     85,
+     106,
+     99,
+     129,
+     114,
+     164,
+     118,
+     126,
+     24,
+     76,
+     21,
+     24,
+     -37,
+     -40,
+     -54,
+     132,
+     110,
+     104,
+     106,
+     94,
+     91,
+     121,
+     135,
+     158,
+     119,
+     153,
+     11,
+     26,
+     -13,
+     17,
+     2,
+     110,
+     119,
+     126,
+     135,
+     207,
+     179,
+     288,
+     203,
+     312,
+     110,
+     639,
+     78,
+     84,
+     0,
+     8,
+     7,
+     18,
+     -5,
+     0
+    ],
+    "best": "e2e4 e7e6 g1f3 e5f4 f1c4 b8c6 f1c4 e5f4 d2d4 c8g4 d2d4 c8e6 c4b5 d6e5 e5f6 d6e5 d1e2 e7c5 g1h1 c5c4 f3d4 e5d4 c3d5 g8e7 d1d3 c7c6 a2a4 e7g6 e4d5 c7c6 f1f4 c5c6 d1d3 c6d7 c1d2 b8a8 f4d6 c6d6 g4g7 d4d3 f1f6 d4d3 a1d1 d4d3 e1e7 c3c2 f1f7 h8e8 e7f6 e8e6 f7e6 c3c2 e6e7 b8a8",
+    "j": "kkkkEbbgEggbIgIbIbbXbbbEEgbEbbMbggEIbbbIgIIIXXSbIbGbgb",
+    "accuracy": {
+     "w": 77,
+     "b": 79
+    },
+    "phaseAccuracy": {
+     "w": [
+      81,
+      81,
+      54
+     ],
+     "b": [
+      72,
+      85,
+      58
+     ]
+    },
+    "phases": {
+     "middlegamePly": 22,
+     "endgamePly": 38
+    },
+    "counts": {
+     "w": [
+      0,
+      0,
+      1,
+      8,
+      4,
+      4,
+      2,
+      0,
+      0,
+      5,
+      1,
+      1,
+      1
+     ],
+     "b": [
+      0,
+      0,
+      0,
+      12,
+      2,
+      5,
+      2,
+      0,
+      0,
+      4,
+      0,
+      0,
+      2
+     ]
+    },
+    "failure": null,
+    "queue": null
+   },
+   "review": {
+    "textStatus": "ready",
+    "textJobQueued": false,
+    "summary": [
+     {
+      "t": "You played at 79 accuracy; your opponent at 77.",
+      "v": false
+     },
+     {
+      "t": "The game turned on move 23, when a6 missed Qxc2.",
+      "v": false
+     },
+     {
+      "t": "3 moments are worth a second look.",
+      "v": false
+     }
+    ],
+    "coachLine": {
+     "t": "The game turned on move 23, when a6 missed Qxc2.",
+     "v": false
+    },
+    "phaseLine": "Opening slipped · middlegame equal · endgame slipped",
+    "headline": "Blunder · move 23",
+    "isClean": false,
+    "bestPly": 23,
+    "bestDecision": "Your best decision: 12…O-O-O.",
+    "moments": [
+     {
+      "ply": 19,
+      "moveLabel": "10…",
+      "judgement": "blunder",
+      "playedUci": "c6d4",
+      "playedSan": "Nd4",
+      "bestUci": "c5c4",
+      "bestSan": "Qxc4",
+      "accept": [
+       "c5c4"
+      ],
+      "line": "c5c4 c1e3 f8d6",
+      "lineSan": "Qxc4 Be3 Bd6",
+      "winBefore": 55,
+      "winAfter": 38.1,
+      "intent": "trade",
+      "ask": "Move 10. White just played Kh1. Something was available here. What would you play?",
+      "why": [
+       {
+        "t": "Qxc4 wins the pawn on c4.",
+        "v": false
+       },
+       {
+        "t": "You lose about 17 win% points, so this is a blunder.",
+        "v": false
+       }
+      ],
+      "plan": {
+       "attack": "You were thinking: attack. The engine’s idea here was to trade: Qxc4 wins the pawn on c4.",
+       "defend": "You were thinking: defend. The engine’s idea here was to trade: Qxc4 wins the pawn on c4.",
+       "trade": "Right instinct. Qxc4 wins the pawn on c4.",
+       "improve": "You were thinking: improve a piece. The engine’s idea here was to trade: Qxc4 wins the pawn on c4.",
+       "unsure": "The engine’s idea here was to trade: Qxc4."
+      },
+      "inBank": true,
+      "card": {
+       "ref": "m_kAf5wudKRU0AC",
+       "dueLabel": "Jan 18"
+      },
+      "result": "revealed",
+      "attempts": 2
+     },
+     {
+      "ply": 35,
+      "moveLabel": "18…",
+      "judgement": "inaccuracy",
+      "playedUci": "f8d6",
+      "playedSan": "Bd6",
+      "bestUci": "b8a8",
+      "bestSan": "Ka8",
+      "accept": [
+       "b8a8"
+      ],
+      "line": "b8a8 a1d1 f8c5 f1e1 h8e8 g4h5 h7h6 f4g3",
+      "lineSan": "Ka8 Rad1 Bc5 Rfe1 Rhe8 Qh5 h6 Bg3",
+      "winBefore": 49.8,
+      "winAfter": 40,
+      "intent": "defend",
+      "ask": "Move 18. The position is still close. What would you play?",
+      "why": [
+       {
+        "t": "Ka8 answers the check.",
+        "v": false
+       },
+       {
+        "t": "After Bd6, Bxd6+ gives a check.",
+        "v": false
+       },
+       {
+        "t": "You lose about 10 win% points, so this is an inaccuracy, not a disaster.",
+        "v": false
+       }
+      ],
+      "plan": {
+       "attack": "You were thinking: attack. The engine’s idea here was to defend: Ka8 answers the check.",
+       "defend": "Right instinct. Ka8 answers the check.",
+       "trade": "You were thinking: trade. The engine’s idea here was to defend: Ka8 answers the check.",
+       "improve": "You were thinking: improve a piece. The engine’s idea here was to defend: Ka8 answers the check.",
+       "unsure": "The engine’s idea here was to defend: Ka8."
+      },
+      "inBank": true,
+      "card": {
+       "ref": "m_8HZEMNxRfw8HSm",
+       "dueLabel": "Jan 16"
+      },
+      "result": "found",
+      "attempts": 1
+     },
+     {
+      "ply": 45,
+      "moveLabel": "23…",
+      "judgement": "blunder",
+      "playedUci": "a7a6",
+      "playedSan": "a6",
+      "bestUci": "c3c2",
+      "bestSan": "Qxc2",
+      "accept": [
+       "c3c2"
+      ],
+      "line": "c3c2 f1f7 c2b3",
+      "lineSan": "Qxc2 Rf7 Qxb3",
+      "winBefore": 40,
+      "winAfter": 8.7,
+      "intent": "attack",
+      "ask": "Move 23. White just played Qe7. Something was available here. What would you play?",
+      "why": [
+       {
+        "t": "Qxc2 wins the pawn on c2.",
+        "v": false
+       },
+       {
+        "t": "You lose about 31 win% points, so this is a blunder.",
+        "v": false
+       }
+      ],
+      "plan": {
+       "attack": "Right instinct. Qxc2 wins the pawn on c2.",
+       "defend": "You were thinking: defend. The engine’s idea here was to attack: Qxc2 aims the queen at the king.",
+       "trade": "You were thinking: trade. The engine’s idea here was to attack: Qxc2 aims the queen at the king.",
+       "improve": "You were thinking: improve a piece. The engine’s idea here was to attack: Qxc2 aims the queen at the king.",
+       "unsure": "The engine’s idea here was to attack: Qxc2."
+      },
+      "inBank": true,
+      "card": {
+       "ref": "m_eHqoDpR6SCO66p",
+       "dueLabel": "Sat"
+      },
+      "result": "found_retry",
+      "attempts": 2
+     }
+    ],
+    "progress": {
+     "momentIndex": 3,
+     "startedAt": "2026-12-08T19:00:00.000Z",
+     "completedAt": "2026-12-08T19:07:00.000Z"
+    }
+   },
+   "share": null
+  }
+ }
+}

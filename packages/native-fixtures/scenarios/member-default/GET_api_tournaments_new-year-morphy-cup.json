@@ -1,0 +1,100 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "tournament": {
+    "ref": "cmg5etbpmwtep7wdi2fg8i7ua",
+    "slug": "new-year-morphy-cup",
+    "name": "New Year Morphy Cup",
+    "description": "Start the year the way Morphy would: develop, open lines, attack the king.",
+    "clock": {
+     "initialSeconds": 300,
+     "incrementSeconds": 3,
+     "label": "Blitz 5+3",
+     "pool": "blitz"
+    },
+    "durationMinutes": 60,
+    "source": {
+     "order": 0,
+     "label": "The Opera Game, Paris Opera 1858",
+     "fen": "rn2kb1r/p3qppp/2p2n2/1p2p1B1/2B1P3/1QN5/PPP2PPP/R3K2R w KQkq - 0 10",
+     "sideToMove": "w",
+     "note": "Morphy’s position after 9…b5."
+    },
+    "positionsCount": 1,
+    "players": 26,
+    "cap": 256,
+    "liveGames": 0,
+    "phase": "upcoming",
+    "startsAt": "2027-01-01T17:00:00.000Z",
+    "lobbyOpensAt": "2027-01-01T16:00:00.000Z",
+    "endsAt": null,
+    "lateJoinUntil": null,
+    "finishedAt": null,
+    "scoring": {
+     "win": 2,
+     "draw": 1,
+     "fire": true
+    },
+    "topAvatars": [
+     {
+      "ref": "cmumm2u7g84y0nkmbttx65tqz",
+      "username": "pinned_pete",
+      "displayName": "pinned_pete",
+      "initials": "PI",
+      "avatarUrl": null,
+      "rating": 1421
+     },
+     {
+      "ref": "cmiz4aamsghb9xamxm6kyt1jp",
+      "username": "hanging_pawn7",
+      "displayName": "hanging_pawn7",
+      "initials": "HA",
+      "avatarUrl": null,
+      "rating": 1412
+     },
+     {
+      "ref": "cmlt9ekwr7pjhphm6wf908mqr",
+      "username": "king_walk_ken",
+      "displayName": "king_walk_ken",
+      "initials": "KI",
+      "avatarUrl": null,
+      "rating": 1403
+     },
+     {
+      "ref": "cmob37lis22jkt6c78yvs0zyb",
+      "username": "en_passant_eve",
+      "displayName": "en_passant_eve",
+      "initials": "EN",
+      "avatarUrl": null,
+      "rating": 1394
+     },
+     {
+      "ref": "cmf0bzaw9uwxzm9fa7pqs6c3x",
+      "username": "isolani_ida",
+      "displayName": "isolani_ida",
+      "initials": "IS",
+      "avatarUrl": null,
+      "rating": 1385
+     }
+    ],
+    "visibility": "public",
+    "host": null,
+    "positions": [
+     {
+      "order": 0,
+      "label": "The Opera Game, Paris Opera 1858",
+      "fen": "rn2kb1r/p3qppp/2p2n2/1p2p1B1/2B1P3/1QN5/PPP2PPP/R3K2R w KQkq - 0 10",
+      "sideToMove": "w",
+      "note": "Morphy’s position after 9…b5."
+     }
+    ],
+    "startedAt": null,
+    "cancelledReason": null
+   },
+   "standingsVersion": 0,
+   "topBoardHint": null,
+   "serverNow": 1798137000000
+  }
+ }
+}

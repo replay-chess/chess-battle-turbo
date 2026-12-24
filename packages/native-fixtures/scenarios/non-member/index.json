@@ -1,0 +1,105 @@
+{
+ "v": 1,
+ "scenario": "non-member",
+ "extends": "new-user",
+ "title": "Signed in, tapped Not Now on the plan step: bot games on the phone, Learn, profile, paywall cards",
+ "now": "2026-12-24T18:30:00.000Z",
+ "timeZone": "Europe/London",
+ "session": {
+  "signedIn": true,
+  "userRef": "cmuujys5j8ilp39q05a1srrg1",
+  "username": "knightowl_88",
+  "email": "knightowl_88@example.com",
+  "planSkipped": true
+ },
+ "routes": [
+  {
+   "method": "GET",
+   "path": "/api/accounts",
+   "file": "GET_api_accounts.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me",
+   "file": "GET_api_me.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/import/status",
+   "file": "GET_api_import_status.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/deletion-preview",
+   "file": "GET_api_me_deletion-preview.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/tournaments/boxing-day-blitz/me",
+   "file": "GET_api_tournaments_boxing-day-blitz_me.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/tournaments/bullet-before-dinner/me",
+   "file": "GET_api_tournaments_bullet-before-dinner_me.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/tournaments/christmas-eve-arena/me",
+   "file": "GET_api_tournaments_christmas-eve-arena_me.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/tournaments/endgame-evening/me",
+   "file": "GET_api_tournaments_endgame-evening_me.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/tournaments/fischer-friday/me",
+   "file": "GET_api_tournaments_fischer-friday_me.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/tournaments/game-of-the-century-cup/me",
+   "file": "GET_api_tournaments_game-of-the-century-cup_me.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/tournaments/immortal-game-night/me",
+   "file": "GET_api_tournaments_immortal-game-night_me.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/tournaments/kasparov-night/me",
+   "file": "GET_api_tournaments_kasparov-night_me.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/tournaments/midwinter-opera-arena/me",
+   "file": "GET_api_tournaments_midwinter-opera-arena_me.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/tournaments/new-year-morphy-cup/me",
+   "file": "GET_api_tournaments_new-year-morphy-cup_me.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/tournaments/owls-and-friends/me",
+   "file": "GET_api_tournaments_owls-and-friends_me.json"
+  },
+  {
+   "method": "PATCH",
+   "path": "/api/me/onboarding",
+   "file": "PATCH_api_me_onboarding.json",
+   "echo": [
+    {
+     "op": "merge",
+     "from": "",
+     "into": "data.onboarding"
+    }
+   ]
+  }
+ ],
+ "sockets": []
+}

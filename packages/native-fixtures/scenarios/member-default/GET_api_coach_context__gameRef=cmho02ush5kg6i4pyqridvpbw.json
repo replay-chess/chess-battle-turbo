@@ -1,0 +1,97 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "scope": "game",
+   "thread": null,
+   "messages": [],
+   "nextCursor": null,
+   "game": {
+    "ref": "cmho02ush5kg6i4pyqridvpbw",
+    "opponentName": "lucena_now",
+    "userName": "knightowl_88",
+    "userRating": 1098,
+    "opponentRating": 1386,
+    "userRatingLabel": "1098",
+    "opponentRatingLabel": "1386",
+    "userColor": "b",
+    "result": "1-0",
+    "openingName": "Philidor Defense"
+   },
+   "analysis": {
+    "status": "done",
+    "gradedPlies": 45,
+    "totalPlies": 45
+   },
+   "quota": {
+    "state": "ok",
+    "scope": null,
+    "period": "month",
+    "remainingToday": 26,
+    "remainingPeriod": 113,
+    "resetsAt": "2026-12-25T00:00:00.000Z",
+    "label": "ENGINE-CHECKED ANSWERS"
+   },
+   "limits": {
+    "questionMaxChars": 500
+   },
+   "plyView": {
+    "ply": 1,
+    "position": {
+     "fen": "rn2kb1r/p3qppp/2p2n2/1N2p1B1/2B1P3/1Q6/PPP2PPP/R3K2R b KQkq - 0 10",
+     "sideToMove": "b",
+     "orient": "b",
+     "lastMove": {
+      "from": "c3",
+      "to": "b5",
+      "san": "Nxb5"
+     },
+     "label": "After 10.Nxb5 · Black to move"
+    },
+    "explain": null,
+    "starter": {
+     "sentences": [
+      "I’ve been through your game against lucena_now. This is the moment that mattered: after 10.Nxb5 you played 10…cxb5, and the review marked it an inaccuracy.",
+      "Ask me why, pick a question, or play a move on the board to ask “what if”. Every answer is checked against the engine before you see it."
+     ]
+    },
+    "suggestions": [
+     {
+      "key": "why_marked",
+      "label": "Why was 10…cxb5 an inaccuracy?"
+     },
+     {
+      "key": "plan",
+      "label": "What’s the plan here?"
+     },
+     {
+      "key": "what_if",
+      "label": "What if Qa3?"
+     }
+    ],
+    "engineLine": {
+     "fen": "rn2kb1r/p3qppp/2p2n2/1N2p1B1/2B1P3/1Q6/PPP2PPP/R3K2R b KQkq - 0 10",
+     "moveNo": 10,
+     "sideToMove": "b",
+     "san": [
+      "Qb4+",
+      "Qxb4",
+      "Bxb4+",
+      "c3",
+      "cxb5",
+      "Bxb5+"
+     ],
+     "uci": [
+      "e7b4",
+      "b3b4",
+      "f8b4",
+      "c2c3",
+      "c6b5",
+      "c4b5"
+     ],
+     "evalText": "+3.1"
+    }
+   }
+  }
+ }
+}

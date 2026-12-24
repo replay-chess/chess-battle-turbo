@@ -1,0 +1,44 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "card": {
+    "network": "visa",
+    "last4": "4242",
+    "expMonth": "08",
+    "expYear": "2029",
+    "declined": true
+   },
+   "invoices": [
+    {
+     "paymentId": "pay_fixture_2",
+     "date": "2026-12-18T10:05:00.000Z",
+     "description": "Coaching · monthly",
+     "amountCents": 500,
+     "currency": "USD",
+     "status": "failed",
+     "invoiceUrl": null
+    },
+    {
+     "paymentId": "pay_fixture_1",
+     "date": "2026-12-05T10:04:00.000Z",
+     "description": "Coaching · monthly",
+     "amountCents": 500,
+     "currency": "USD",
+     "status": "paid",
+     "invoiceUrl": null
+    },
+    {
+     "paymentId": "trial-start",
+     "date": "2026-11-28T10:04:00.000Z",
+     "description": "Trial started · card saved",
+     "amountCents": 0,
+     "currency": "USD",
+     "status": "no_charge",
+     "invoiceUrl": null
+    }
+   ],
+   "degraded": false
+  }
+ }
+}

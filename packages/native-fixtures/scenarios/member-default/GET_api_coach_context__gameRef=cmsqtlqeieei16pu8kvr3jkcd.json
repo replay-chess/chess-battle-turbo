@@ -1,0 +1,93 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "scope": "game",
+   "thread": null,
+   "messages": [],
+   "nextCursor": null,
+   "game": {
+    "ref": "cmsqtlqeieei16pu8kvr3jkcd",
+    "opponentName": "Veselin Topalov",
+    "userName": "knightowl_88",
+    "userRating": 1052,
+    "opponentRating": 1400,
+    "userRatingLabel": "1052",
+    "opponentRatingLabel": "1400",
+    "userColor": "b",
+    "result": "0-1",
+    "openingName": "Grünfeld Defense"
+   },
+   "analysis": {
+    "status": "done",
+    "gradedPlies": 39,
+    "totalPlies": 39
+   },
+   "quota": {
+    "state": "ok",
+    "scope": null,
+    "period": "month",
+    "remainingToday": 26,
+    "remainingPeriod": 113,
+    "resetsAt": "2026-12-25T00:00:00.000Z",
+    "label": "ENGINE-CHECKED ANSWERS"
+   },
+   "limits": {
+    "questionMaxChars": 500
+   },
+   "plyView": {
+    "ply": 2,
+    "position": {
+     "fen": "8/8/4kpp1/3p1b2/7P/p1B3P1/8/6K1 b - - 0 48",
+     "sideToMove": "b",
+     "orient": "b",
+     "lastMove": {
+      "from": "g2",
+      "to": "g3",
+      "san": "g3"
+     },
+     "label": "After 48.g3 · Black to move"
+    },
+    "explain": null,
+    "starter": {
+     "sentences": [
+      "I’ve been through your game against Veselin Topalov. This is the moment that mattered: after 48.g3 you played 48…Be4, and the review marked it an inaccuracy.",
+      "Ask me why, pick a question, or play a move on the board to ask “what if”. Every answer is checked against the engine before you see it."
+     ]
+    },
+    "suggestions": [
+     {
+      "key": "why_marked",
+      "label": "Why was 48…Be4 an inaccuracy?"
+     },
+     {
+      "key": "plan",
+      "label": "What’s the plan here?"
+     }
+    ],
+    "engineLine": {
+     "fen": "8/8/4kpp1/3p1b2/7P/p1B3P1/8/6K1 b - - 0 48",
+     "moveNo": 48,
+     "sideToMove": "b",
+     "san": [
+      "Bg4",
+      "Kf2",
+      "Kf5",
+      "Ke3",
+      "Bd1",
+      "Ba1"
+     ],
+     "uci": [
+      "f5g4",
+      "g1f2",
+      "e6f5",
+      "f2e3",
+      "g4d1",
+      "c3a1"
+     ],
+     "evalText": "−2.6"
+    }
+   }
+  }
+ }
+}

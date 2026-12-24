@@ -1,0 +1,93 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "scope": "game",
+   "thread": null,
+   "messages": [],
+   "nextCursor": null,
+   "game": {
+    "ref": "cmhbvab1yml06iuhb0ift89x9",
+    "opponentName": "apocalypse_abe",
+    "userName": "knightowl_88",
+    "userRating": 1369,
+    "opponentRating": 1361,
+    "userRatingLabel": "1369",
+    "opponentRatingLabel": "1361",
+    "userColor": "w",
+    "result": "1-0",
+    "openingName": "Caro-Kann Defense: Apocalypse Attack"
+   },
+   "analysis": {
+    "status": "done",
+    "gradedPlies": 53,
+    "totalPlies": 53
+   },
+   "quota": {
+    "state": "ok",
+    "scope": null,
+    "period": "month",
+    "remainingToday": 26,
+    "remainingPeriod": 113,
+    "resetsAt": "2026-12-25T00:00:00.000Z",
+    "label": "ENGINE-CHECKED ANSWERS"
+   },
+   "limits": {
+    "questionMaxChars": 500
+   },
+   "plyView": {
+    "ply": 20,
+    "position": {
+     "fen": "2kr1b1r/pp1npppp/2n5/qB6/3P4/2N5/PPP2PPP/R1BQK2R w KQ - 3 11",
+     "sideToMove": "w",
+     "orient": "w",
+     "lastMove": {
+      "from": "e8",
+      "to": "c8",
+      "san": "O-O-O"
+     },
+     "label": "After 10…O-O-O · White to move"
+    },
+    "explain": null,
+    "starter": {
+     "sentences": [
+      "I’ve been through your game against apocalypse_abe. This is the moment that mattered: after 10…O-O-O you played 11.Bd2, and the review marked it a blunder.",
+      "Ask me why, pick a question, or play a move on the board to ask “what if”. Every answer is checked against the engine before you see it."
+     ]
+    },
+    "suggestions": [
+     {
+      "key": "why_marked",
+      "label": "Why was 11.Bd2 a blunder?"
+     },
+     {
+      "key": "plan",
+      "label": "What’s the plan here?"
+     }
+    ],
+    "engineLine": {
+     "fen": "2kr1b1r/pp1npppp/2n5/qB6/3P4/2N5/PPP2PPP/R1BQK2R w KQ - 3 11",
+     "moveNo": 11,
+     "sideToMove": "w",
+     "san": [
+      "Bxc6",
+      "bxc6",
+      "O-O",
+      "Qf5",
+      "Qe2",
+      "Kb7"
+     ],
+     "uci": [
+      "b5c6",
+      "b7c6",
+      "e1g1",
+      "a5f5",
+      "d1e2",
+      "c8b7"
+     ],
+     "evalText": "+2.6"
+    }
+   }
+  }
+ }
+}

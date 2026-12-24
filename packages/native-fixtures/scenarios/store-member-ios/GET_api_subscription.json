@@ -1,0 +1,31 @@
+{
+ "status": 200,
+ "body": {
+  "entitled": true,
+  "plan": "player",
+  "planKey": "yearly",
+  "interval": "year",
+  "priceCents": null,
+  "status": "active",
+  "subscriptionId": "app_store:fixture",
+  "currentPeriodEnd": "2027-12-05T10:04:00.000Z",
+  "cancelAtPeriodEnd": false,
+  "trial": {
+   "active": false,
+   "used": true,
+   "endsAt": "2026-12-05T10:04:00.000Z",
+   "daysLeft": 0
+  },
+  "paywall": true,
+  "trialEligible": false,
+  "subscription": {
+   "id": "app_store:fixture",
+   "status": "active",
+   "productId": "app_store:yearly",
+   "nextBillingDate": "2027-12-05T10:04:00.000Z",
+   "planKey": "yearly",
+   "interval": "year",
+   "priceCents": null
+  }
+ }
+}

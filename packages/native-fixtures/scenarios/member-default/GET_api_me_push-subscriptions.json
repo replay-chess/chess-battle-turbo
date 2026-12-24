@@ -1,0 +1,33 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "items": [
+    {
+     "id": "cmv66sp02jsy7v46rjjdv8gvo",
+     "platform": "ios_app",
+     "createdAt": "2026-11-28T10:12:00.000Z",
+     "lastSuccessAt": "2026-12-24T16:15:00.000Z",
+     "disabled": false,
+     "endpointHash": "7d1f0c3be5a92468"
+    },
+    {
+     "id": "cmvdoy105eryjnos15pmvi8i9",
+     "platform": "android_app",
+     "createdAt": "2026-12-02T08:20:00.000Z",
+     "lastSuccessAt": "2026-12-24T16:15:00.000Z",
+     "disabled": false,
+     "endpointHash": "b04e6a91c27d3f58"
+    },
+    {
+     "id": "cmw1veehz82zj187le07g7j4k",
+     "platform": "web",
+     "createdAt": "2026-12-05T21:03:00.000Z",
+     "lastSuccessAt": null,
+     "disabled": true,
+     "endpointHash": "19c8e2d47fa0b635"
+    }
+   ]
+  }
+ }
+}

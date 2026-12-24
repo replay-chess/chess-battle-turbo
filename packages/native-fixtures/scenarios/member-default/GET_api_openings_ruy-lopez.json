@@ -1,0 +1,51 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "slug": "ruy-lopez",
+   "ref": "cmoipaxyy8xz9l3sriuo01zdj",
+   "eco": "C60",
+   "name": "Ruy Lopez",
+   "family": "c",
+   "line": "1.e4 e5 2.Nf3 Nc6 3.Bb5",
+   "fen": "r1bqkbnr/pppp1ppp/2n5/1B2p3/4P3/5N2/PPPP1PPP/RNBQK2R b KQkq - 3 3",
+   "plies": {
+    "san": [
+     "e4",
+     "e5",
+     "Nf3",
+     "Nc6",
+     "Bb5"
+    ],
+    "uci": [
+     "e2e4",
+     "e7e5",
+     "g1f3",
+     "b8c6",
+     "f1b5"
+    ],
+    "fens": [
+     "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1",
+     "rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2",
+     "rnbqkbnr/pppp1ppp/8/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R b KQkq - 1 2",
+     "r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 2 3",
+     "r1bqkbnr/pppp1ppp/2n5/1B2p3/4P3/5N2/PPPP1PPP/RNBQK2R b KQkq - 3 3"
+    ]
+   },
+   "ideas": [
+    "Takes the centre.",
+    "Black does the same.",
+    "Attacks e5.",
+    "Defends e5.",
+    "Attacks the knight that defends e5."
+   ],
+   "userColor": "w",
+   "explanationUrl": null,
+   "legends": [],
+   "prose": [
+    "The bishop puts long-term pressure on the knight that guards e5.",
+    "White castles, plays c3 and d4, and keeps the tension for as long as possible."
+   ]
+  }
+ }
+}

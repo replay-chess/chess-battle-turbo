@@ -1,0 +1,35 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "v": 1,
+   "analysis": {
+    "status": "done",
+    "gradedPlies": 33,
+    "totalPlies": 33,
+    "failedAtPly": null,
+    "retryable": false,
+    "retryAt": null,
+    "code": null,
+    "etaSec": null
+   },
+   "review": {
+    "ready": true,
+    "accuracy": 89,
+    "momentsCount": 3,
+    "isClean": false,
+    "coachLine": "The game was decided on move 10 by your opponent’s Qxd4.",
+    "coachLineVerified": false
+   },
+   "comparison": null,
+   "bank": {
+    "count": 3,
+    "plies": [
+     10,
+     14,
+     18
+    ]
+   }
+  }
+ }
+}

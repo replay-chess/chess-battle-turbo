@@ -1,0 +1,96 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "tournament": {
+    "ref": "cmo1t1jjykox6rec7ov1aw8t7",
+    "slug": "midwinter-opera-arena",
+    "name": "Midwinter Opera Arena",
+    "description": "An hour of 3+2 from the Opera Game.",
+    "clock": {
+     "initialSeconds": 180,
+     "incrementSeconds": 2,
+     "label": "Blitz 3+2",
+     "pool": "blitz"
+    },
+    "durationMinutes": 60,
+    "source": {
+     "order": 0,
+     "label": "The Opera Game, Paris Opera 1858",
+     "fen": "rn2kb1r/p3qppp/2p2n2/1p2p1B1/2B1P3/1QN5/PPP2PPP/R3K2R w KQkq - 0 10",
+     "sideToMove": "w",
+     "note": "Morphy’s position after 9…b5."
+    },
+    "positionsCount": 1,
+    "players": 20,
+    "cap": 64,
+    "liveGames": 0,
+    "phase": "finished",
+    "startsAt": "2026-12-22T19:00:00.000Z",
+    "lobbyOpensAt": "2026-12-22T18:00:00.000Z",
+    "endsAt": "2026-12-22T20:00:00.000Z",
+    "lateJoinUntil": "2026-12-22T19:50:00.000Z",
+    "finishedAt": "2026-12-22T20:04:00.000Z",
+    "scoring": {
+     "win": 2,
+     "draw": 1,
+     "fire": true
+    },
+    "topAvatars": [
+     {
+      "ref": "cmiz4aamsghb9xamxm6kyt1jp",
+      "username": "hanging_pawn7",
+      "displayName": "hanging_pawn7",
+      "initials": "HA",
+      "avatarUrl": null,
+      "rating": 1412
+     },
+     {
+      "ref": "cmumm2u7g84y0nkmbttx65tqz",
+      "username": "pinned_pete",
+      "displayName": "pinned_pete",
+      "initials": "PI",
+      "avatarUrl": null,
+      "rating": 1421
+     },
+     {
+      "ref": "cm5wkvt9nox3qi91wgv1m7yta",
+      "username": "bishop_pair_bob",
+      "displayName": "bishop_pair_bob",
+      "initials": "BI",
+      "avatarUrl": "fixture://images/avatar-bishop",
+      "rating": 1277
+     },
+     {
+      "ref": "cmm8abhykopbx9zk6mpdjptex",
+      "username": "tal_fan_77",
+      "displayName": "tal_fan_77",
+      "initials": "TA",
+      "avatarUrl": "fixture://images/avatar-tal",
+      "rating": 1174
+     },
+     {
+      "ref": "cm96fnepcpt3vrv0s1lip4lwu",
+      "username": "luft_lars",
+      "displayName": "luft_lars",
+      "initials": "LU",
+      "avatarUrl": null,
+      "rating": 1275
+     }
+    ],
+    "visibility": "public"
+   },
+   "format": "arena",
+   "inviter": {
+    "ref": "cmutdz7gmsmxzspe8tqyfouze",
+    "username": "vera_b",
+    "displayName": "vera_b",
+    "initials": "VE",
+    "avatarUrl": "fixture://images/avatar-vera",
+    "rating": 1206
+   },
+   "joinState": "closed",
+   "serverNow": 1798137000000
+  }
+ }
+}

@@ -1,0 +1,17 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "results": [
+    {
+     "type": "opening",
+     "ref": "sicilian-defense",
+     "title": "Sicilian Defense",
+     "subtitle": "B20 · 1.e4 c5",
+     "href": "/openings/sicilian-defense",
+     "fen": "rnbqkbnr/pp1ppppp/8/2p5/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2"
+    }
+   ]
+  }
+ }
+}

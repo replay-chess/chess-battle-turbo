@@ -1,0 +1,26 @@
+{
+ "status": 201,
+ "body": {
+  "data": {
+   "ref": "cm1g9nsr6v6e3noxo4utv25z0",
+   "kind": "daily",
+   "status": "active",
+   "theme": null,
+   "items": [],
+   "resumeIndex": 0,
+   "queueLabels": [],
+   "header": {
+    "title": "Mistake Bank",
+    "solveStreak": 0,
+    "rating": null
+   },
+   "capRemaining": 10,
+   "countsTowardCap": true,
+   "stream": false,
+   "targetCount": null,
+   "themes": null,
+   "widened": null,
+   "empty": "nothing_matches"
+  }
+ }
+}

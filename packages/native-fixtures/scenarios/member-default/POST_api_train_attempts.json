@@ -1,0 +1,31 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "results": [
+    {
+     "clientAttemptId": "c7ce66d0-fb14-43c2-a4d9-20918cc6cc7e",
+     "status": "ok",
+     "card": {
+      "ref": "m_MTuhJzynU3lBWd",
+      "due": "2026-12-28T08:00:00.000Z",
+      "dueLabel": "in 4 days",
+      "mastery": 2,
+      "reps": 3,
+      "scheduled": true,
+      "requeued": false
+     },
+     "solveStreak": 1,
+     "dayStreak": 5,
+     "theme": {
+      "key": "opening",
+      "pct": 58
+     }
+    }
+   ],
+   "capRemaining": 9,
+   "planDone": 0,
+   "bankDue": 9
+  }
+ }
+}

@@ -1,0 +1,19 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "items": [
+    {
+     "username": "tal_fan_77",
+     "displayName": "tal_fan_77",
+     "initials": "TA",
+     "avatarUrl": "fixture://images/avatar-tal",
+     "headline": {
+      "label": "Rapid",
+      "rating": 1231
+     }
+    }
+   ]
+  }
+ }
+}

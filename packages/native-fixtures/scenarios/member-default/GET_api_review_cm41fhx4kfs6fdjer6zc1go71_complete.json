@@ -1,0 +1,63 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "v": 1,
+   "ref": "cm41fhx4kfs6fdjer6zc1go71",
+   "header": {
+    "eyebrow": "Review · vs opposite_sq · 0–1",
+    "opponentName": "opposite_sq",
+    "resultLabel": "0–1"
+   },
+   "accuracy": 85,
+   "moments": [
+    {
+     "ply": 13,
+     "moveLabel": "7…",
+     "fenAfter": "r2qkb1r/ppp1pppp/2n1b3/8/3P2n1/2NQ1N2/PP2PPPP/R1B1KB1R w KQkq - 7 8",
+     "playedSan": "Ng4",
+     "bestSan": "a6",
+     "judgement": "mistake",
+     "why0": "a6 brings the pawn to a6.",
+     "result": "revealed",
+     "inBank": true
+    },
+    {
+     "ply": 45,
+     "moveLabel": "23…",
+     "fenAfter": "r3k2r/2qb1ppp/1p2p3/p1p1P3/Pn4Q1/5N1P/1P3PP1/RB3RK1 w kq - 2 24",
+     "playedSan": "Qc7",
+     "bestSan": "g6",
+     "judgement": "mistake",
+     "why0": "g6 takes the pawn on g7 out of danger.",
+     "result": "found",
+     "inBank": true
+    },
+    {
+     "ply": 57,
+     "moveLabel": "29…",
+     "fenAfter": "2kr1r2/3b3q/1p2Q3/p1p1P3/Pn6/5N1P/1P3PP1/R4RK1 w - - 1 30",
+     "playedSan": "Bd7",
+     "bestSan": "Kb7",
+     "judgement": "blunder",
+     "why0": "Kb7 answers the check.",
+     "result": "found_retry",
+     "inBank": true
+    }
+   ],
+   "found": 2,
+   "reviewed": 3,
+   "isClean": false,
+   "bestDecision": "Your best decision: 8…Nf6, the only move that held.",
+   "brilliant": 0,
+   "standouts": [],
+   "bestThisMonth": false,
+   "partial": false,
+   "shareEnabled": true,
+   "added": 3,
+   "nextDueAt": "2026-12-23T08:00:00.000Z",
+   "nextDueLabel": "today",
+   "drillHref": "/train/bank/session?game=cm41fhx4kfs6fdjer6zc1go71"
+  }
+ }
+}

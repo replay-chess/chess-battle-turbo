@@ -1,0 +1,50 @@
+ReplayChess native engine
+=========================
+
+This package contains a modified copy of Chal, a chess engine by Naman Thanki.
+
+  Project  Chal 2.0.0, https://github.com/namanthanki/chal
+  Commit   dcf634b00a8dfd9baea1495fa04d679117a98bdc (27 September 2026)
+  Licence  MIT, Copyright (c) 2026 Naman Thanki; the full text is in LICENSE
+  Files    src/chal.c  ->  engine/chal.h
+           src/net.h   ->  engine/chal_net.h   (the neural network, unchanged)
+
+The author states that the network was trained on 35 million positions from games that Chal played against itself.
+
+The apps must show the name "Chal", the copyright line and the MIT licence text on their licences screen.
+
+
+What ReplayChess changed in Chal
+--------------------------------
+
+With upstream's rules kept, the rewritten core visits exactly the same nodes as upstream: `bench 4`, `8`, `12`, `14` and
+`17` gave the same totals (16,053,272 / 16,077,031 / 16,223,421 / 16,344,990 / 16,992,917). The changes after that:
+
+Structure (no effect on play)
+  - all mutable state lives in one struct per engine instance; every symbol is static;
+  - move lists are kept in that struct, one per ply, because threads on phones have small stacks;
+  - the UCI loop, the time manager and reading a network file are gone; engine/rc_engine.c is the interface;
+  - a monotonic wall clock instead of clock(), an atomic stop flag, and a node limit that is checked at every node.
+
+Behaviour
+  - MultiPV: 1 to 4 lines, each searched at the root without the moves of the lines before it;
+  - the en passant square is part of a position's key only when an enemy pawn attacks it, as in chess.js; upstream
+    always added it and so missed repetitions;
+  - a mate on the 100th half-move is a mate, and with a minor piece each (or two knights) a check is searched before the
+    position counts as drawn;
+  - the search goes on after it finds a mate until the depth proves that there is no shorter one;
+  - a new hash entry never keeps the best move of the position it replaces;
+  - evaluations are limited to +-20,000 so that odd positions cannot look like a mate;
+  - the half-move clock of the FEN is read; FENs that the search cannot handle are refused;
+  - when the node budget ends inside the first iteration, the best move so far is returned instead of the first legal one;
+  - scores are given on the scale of the web's Stockfish (factor 0.42, see engine/rc_engine.c).
+
+
+Test data
+---------
+
+engine/bench_positions.h and test/mates.h hold positions made from packages/chess-fixtures: perft positions, the
+calibration openings of ReplayChess, and puzzles from the Lichess open database (CC0).
+
+No code or data of Stockfish is part of this package. The calibration scripts run the web app's own copy of Stockfish.js
+as a separate program on a developer's machine; nothing of it is copied here or into an app.

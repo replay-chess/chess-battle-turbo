@@ -1,0 +1,33 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "relation": "member",
+   "access": "full",
+   "canChallenge": true,
+   "blocked": false,
+   "presenceTicket": null,
+   "h2h": {
+    "w": 1,
+    "d": 0,
+    "l": 1,
+    "recent": [
+     {
+      "gameRef": "cmt4oupo6mkyev37mimi4zi90",
+      "playedAt": "2026-12-23T22:14:00.000Z"
+     },
+     {
+      "gameRef": "cmos00oyf2jyxdoahkv50s9j1",
+      "playedAt": "2026-12-15T20:27:00.000Z"
+     }
+    ],
+    "last": {
+     "gameRef": "cmt4oupo6mkyev37mimi4zi90",
+     "summary": "Last game yesterday: you lost",
+     "playedAt": "2026-12-23T22:14:00.000Z",
+     "href": "/review/cmt4oupo6mkyev37mimi4zi90"
+    }
+   }
+  }
+ }
+}

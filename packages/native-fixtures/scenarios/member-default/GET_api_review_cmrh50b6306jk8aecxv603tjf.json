@@ -1,0 +1,225 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "v": 1,
+   "ref": "cmrh50b6306jk8aecxv603tjf",
+   "status": "done",
+   "game": {
+    "mode": "friend",
+    "source": "replay",
+    "startFen": "rn2kb1r/p3qppp/2p2n2/1p2p1B1/2B1P3/1QN5/PPP2PPP/R3K2R w KQkq - 0 10",
+    "startPly": 18,
+    "tc": {
+     "label": "Blitz 5+3",
+     "timeClass": "blitz",
+     "initialSec": 300,
+     "incSec": 3
+    },
+    "result": "1-0",
+    "endLabel": "1–0 checkmate",
+    "playedAt": "2026-12-24T18:30:00.000Z",
+    "playedAtLabel": "Dec 24",
+    "opening": {
+     "eco": "C41",
+     "name": "Philidor Defense"
+    },
+    "legend": {
+     "name": "Morphy",
+     "compareHref": "/review/cmrh50b6306jk8aecxv603tjf/legend"
+    }
+   },
+   "players": {
+    "w": {
+     "name": "knightowl_88",
+     "rating": 1107,
+     "initials": "KN",
+     "kind": "member",
+     "isYou": true
+    },
+    "b": {
+     "name": "vera_b",
+     "rating": 1206,
+     "initials": "VE",
+     "kind": "member",
+     "isYou": false
+    }
+   },
+   "you": "w",
+   "moves": "c3b5 c6b5 c4b5 b8d7 e1c1 a8d8 d1d7 d8d7 h1d1 e7e6 b5d7 f6d7 b3b8 d7b8 d1d8",
+   "san": "Nxb5 cxb5 Bxb5+ Nbd7 O-O-O Rd8 Rxd7 Rxd7 Rd1 Qe6 Bxd7+ Nxd7 Qb8+ Nxb8 Rd8#",
+   "clocks": [
+    300000,
+    300000,
+    298975,
+    300270,
+    299050,
+    301140,
+    298025,
+    301410,
+    298100,
+    302280,
+    297075,
+    302550,
+    297150,
+    303420,
+    296125
+   ],
+   "analysis": {
+    "version": 1,
+    "engineLabel": "Stockfish 18",
+    "depthLabel": "depth 18",
+    "gradedPlies": 15,
+    "totalPlies": 15,
+    "evals": [
+     251,
+     287,
+     379,
+     461,
+     483,
+     494,
+     536,
+     552,
+     579,
+     568,
+     576,
+     205,
+     29998,
+     29999,
+     29999,
+     30000
+    ],
+    "best": "c3b5 e7b4 c4b5 e8d8 e1c1 a8d8 d1d7 f6d7 h1d1 e7d6 g5f6 f6d7 b3b8 d7b8 d1d8",
+    "j": "GIGEbbbEGEXXBFb",
+    "accuracy": {
+     "w": 72,
+     "b": 57
+    },
+    "phaseAccuracy": {
+     "w": [
+      -1,
+      71,
+      -1
+     ],
+     "b": [
+      -1,
+      57,
+      -1
+     ]
+    },
+    "phases": {
+     "middlegamePly": 0,
+     "endgamePly": 14
+    },
+    "counts": {
+     "w": [
+      0,
+      1,
+      3,
+      3,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      1
+     ],
+     "b": [
+      0,
+      0,
+      0,
+      1,
+      3,
+      0,
+      0,
+      1,
+      0,
+      1,
+      0,
+      0,
+      1
+     ]
+    },
+    "failure": null,
+    "queue": null
+   },
+   "review": {
+    "textStatus": "ready",
+    "textJobQueued": false,
+    "summary": [
+     {
+      "t": "You played at 72 accuracy; your opponent at 57.",
+      "v": false
+     },
+     {
+      "t": "The game was decided on move 15 by your opponent’s Nxd7.",
+      "v": false
+     },
+     {
+      "t": "1 moment is worth a second look.",
+      "v": false
+     }
+    ],
+    "coachLine": {
+     "t": "17.Rd8# finished it the way Morphy did in 1858.",
+     "v": false
+    },
+    "phaseLine": "Opening not reached · middlegame won it · endgame not reached",
+    "headline": "Opponent’s Nxd7 decided it · move 15",
+    "isClean": false,
+    "bestPly": 12,
+    "bestDecision": "Your best decision: 16.Qb8+, a sacrifice that forced mate.",
+    "moments": [
+     {
+      "ply": 10,
+      "moveLabel": "15.",
+      "judgement": "blunder",
+      "playedUci": "b5d7",
+      "playedSan": "Bxd7+",
+      "bestUci": "b5d7",
+      "bestSan": "Bxd7+",
+      "accept": [
+       "b5d7"
+      ],
+      "line": "b5d7 e6d7 b3b8",
+      "lineSan": "Bxd7+ Qxd7 Qb8+",
+      "winBefore": 89.3,
+      "winAfter": 68,
+      "intent": "attack",
+      "ask": "Move 15. Black just played Qe6. Something was available here. What would you play?",
+      "why": [
+       {
+        "t": "Bxd7+ wins the rook on d7.",
+        "v": false
+       },
+       {
+        "t": "You lose about 21 win% points, so this is a blunder.",
+        "v": false
+       }
+      ],
+      "plan": {
+       "attack": "Right instinct. Bxd7+ wins the rook on d7.",
+       "defend": "You were thinking: defend. The engine’s idea here was to attack: Bxd7+ gives check.",
+       "trade": "You were thinking: trade. The engine’s idea here was to attack: Bxd7+ gives check.",
+       "improve": "You were thinking: improve a piece. The engine’s idea here was to attack: Bxd7+ gives check.",
+       "unsure": "The engine’s idea here was to attack: Bxd7+."
+      },
+      "inBank": false,
+      "card": null,
+      "result": null,
+      "attempts": 0
+     }
+    ],
+    "progress": {
+     "momentIndex": 0,
+     "startedAt": null,
+     "completedAt": null
+    }
+   },
+   "share": null
+  }
+ }
+}

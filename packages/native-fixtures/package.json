@@ -1,0 +1,34 @@
+{
+  "name": "@repo/native-fixtures",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    "./*": "./*"
+  },
+  "scripts": {
+    "build": "tsx scripts/build.ts",
+    "build:check": "tsx scripts/build.ts --check",
+    "analyse": "tsx scripts/analyse.ts",
+    "copy-content": "tsx scripts/copy-content.ts",
+    "test": "tsx --test \"test/**/*.test.ts\"",
+    "check-types": "tsc --noEmit",
+    "lint": "eslint src scripts test --max-warnings 0"
+  },
+  "devDependencies": {
+    "@repo/chess-analysis": "workspace:*",
+    "@repo/chess-fixtures": "workspace:*",
+    "@repo/chess-training": "workspace:*",
+    "@repo/contracts": "workspace:*",
+    "@repo/eslint-config": "workspace:*",
+    "@repo/game-core": "workspace:*",
+    "@repo/typescript-config": "workspace:*",
+    "@types/node": "22.15.3",
+    "chess.js": "1.4.0",
+    "eslint": "^9.34.0",
+    "tsx": "4.20.6",
+    "typescript": "5.9.2",
+    "zod": "4.1.12"
+  }
+}

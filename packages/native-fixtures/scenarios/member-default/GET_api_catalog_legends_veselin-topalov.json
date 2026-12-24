@@ -1,0 +1,30 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "card": {
+    "slug": "veselin-topalov",
+    "ref": "cmbn6e0s6cdt9o5i2kbx2o7jb",
+    "name": "Veselin Topalov",
+    "initials": "VT",
+    "years": "b. 1975",
+    "living": true,
+    "eraKey": "modern",
+    "style": "Aggressive",
+    "portrait": null,
+    "positionsCount": 0,
+    "lessonsCount": 0,
+    "playSlug": null
+   },
+   "short": "Topalov",
+   "birthPlace": "Ruse",
+   "bio": "FIDE World Champion in 2005, known for sharp, uncompromising play.",
+   "themes": [
+    "Attack"
+   ],
+   "lessons": [],
+   "positions": [],
+   "articles": []
+  }
+ }
+}

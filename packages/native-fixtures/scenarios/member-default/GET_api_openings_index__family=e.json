@@ -1,0 +1,21 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "rows": [
+    [
+     "kings-indian-defense",
+     "E60",
+     "King's Indian Defense",
+     "cmarzh180w3y69l3iczdzx5pg"
+    ],
+    [
+     "nimzo-indian-defense",
+     "E20",
+     "Nimzo-Indian Defense",
+     "cmoplbr75i8jjqkeyjnsfp4z6"
+    ]
+   ]
+  }
+ }
+}

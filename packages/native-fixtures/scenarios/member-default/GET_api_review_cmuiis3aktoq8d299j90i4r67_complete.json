@@ -1,0 +1,63 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "v": 1,
+   "ref": "cmuiis3aktoq8d299j90i4r67",
+   "header": {
+    "eyebrow": "Review · vs tal_fan_77 · 0–1",
+    "opponentName": "tal_fan_77",
+    "resultLabel": "0–1"
+   },
+   "accuracy": 77,
+   "moments": [
+    {
+     "ply": 32,
+     "moveLabel": "17.",
+     "fenAfter": "r2r2k1/p1q2pp1/2pb1n1p/5b2/2n5/1PNNB2P/P1P1BPP1/R2Q1RK1 b - - 0 17",
+     "playedSan": "b3",
+     "bestSan": "Qc1",
+     "judgement": "inaccuracy",
+     "why0": "Qc1 protects the bishop on e3.",
+     "result": null,
+     "inBank": true
+    },
+    {
+     "ply": 36,
+     "moveLabel": "19.",
+     "fenAfter": "r2r2k1/p1q2pp1/2p2n1p/5b2/8/1PNNP1bP/P1PQB1P1/R4RK1 b - - 2 19",
+     "playedSan": "Qd2",
+     "bestSan": "Rxf5",
+     "judgement": "miss",
+     "why0": "Rxf5 wins the bishop on f5.",
+     "result": null,
+     "inBank": true
+    },
+    {
+     "ply": 40,
+     "moveLabel": "21.",
+     "fenAfter": "r3r1k1/p1q2ppb/2B2n1p/8/8/1PNNP1bP/P1PQ2P1/R4RK1 b - - 0 21",
+     "playedSan": "Bxc6",
+     "bestSan": "Ne2",
+     "judgement": "blunder",
+     "why0": "Ne2 challenges the bishop on g3.",
+     "result": null,
+     "inBank": true
+    }
+   ],
+   "found": 0,
+   "reviewed": 0,
+   "isClean": false,
+   "bestDecision": "Your best decision: 12.Nxd3, the only move that held.",
+   "brilliant": 0,
+   "standouts": [],
+   "bestThisMonth": false,
+   "partial": true,
+   "shareEnabled": true,
+   "added": 3,
+   "nextDueAt": "2026-12-25T08:00:00.000Z",
+   "nextDueLabel": "tomorrow",
+   "drillHref": "/train/bank/session?game=cmuiis3aktoq8d299j90i4r67"
+  }
+ }
+}

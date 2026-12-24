@@ -1,0 +1,77 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "path": [
+    {
+     "slug": "morphy-opera-game",
+     "title": "The Opera Game",
+     "idea": "Development beats material",
+     "legendSlug": "paul-morphy",
+     "legendName": "Paul Morphy",
+     "legendShort": "Morphy",
+     "year": 1858,
+     "initials": "PM",
+     "minutes": 6
+    },
+    {
+     "slug": "anderssen-immortal-game",
+     "title": "The Immortal Game",
+     "idea": "Three pieces are enough to mate",
+     "legendSlug": "adolf-anderssen",
+     "legendName": "Adolf Anderssen",
+     "legendShort": "Anderssen",
+     "year": 1851,
+     "initials": "AA",
+     "minutes": 4
+    },
+    {
+     "slug": "shirov-bishop-h3",
+     "title": "The Bishop on h3",
+     "idea": "Give a piece to win a tempo",
+     "legendSlug": "alexei-shirov",
+     "legendName": "Alexei Shirov",
+     "legendShort": "Shirov",
+     "year": 1998,
+     "initials": "AS",
+     "minutes": 5
+    }
+   ],
+   "lessons": [
+    {
+     "slug": "morphy-opera-game",
+     "title": "The Opera Game",
+     "idea": "Development beats material",
+     "legendSlug": "paul-morphy",
+     "legendName": "Paul Morphy",
+     "legendShort": "Morphy",
+     "year": 1858,
+     "initials": "PM",
+     "minutes": 6
+    },
+    {
+     "slug": "anderssen-immortal-game",
+     "title": "The Immortal Game",
+     "idea": "Three pieces are enough to mate",
+     "legendSlug": "adolf-anderssen",
+     "legendName": "Adolf Anderssen",
+     "legendShort": "Anderssen",
+     "year": 1851,
+     "initials": "AA",
+     "minutes": 4
+    },
+    {
+     "slug": "shirov-bishop-h3",
+     "title": "The Bishop on h3",
+     "idea": "Give a piece to win a tempo",
+     "legendSlug": "alexei-shirov",
+     "legendName": "Alexei Shirov",
+     "legendShort": "Shirov",
+     "year": 1998,
+     "initials": "AS",
+     "minutes": 5
+    }
+   ]
+  }
+ }
+}

@@ -1,0 +1,27 @@
+{
+ "status": 200,
+ "body": {
+  "data": [
+   {
+    "slug": "queens-gambit",
+    "eco": "D06",
+    "name": "Queen's Gambit",
+    "line": "1.d4 d5 2.c4",
+    "placement": "rnbqkbnr/ppp1pppp/8/3p4/2PP4/8/PP2PPPP/RNBQKBNR",
+    "sideToMove": "b"
+   },
+   {
+    "slug": "queens-gambit-declined",
+    "eco": "D30",
+    "name": "Queen's Gambit Declined",
+    "line": "1.d4 d5 2.c4 e6",
+    "placement": "rnbqkbnr/ppp2ppp/4p3/3p4/2PP4/8/PP2PPPP/RNBQKBNR",
+    "sideToMove": "w"
+   }
+  ],
+  "meta": {
+   "nextCursor": null,
+   "total": 2
+  }
+ }
+}

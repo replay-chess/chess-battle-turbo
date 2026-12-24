@@ -1,0 +1,15 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "consent": {
+    "v": 1,
+    "analytics": true,
+    "replay": false,
+    "marketing": false,
+    "at": "2026-11-28T09:58:00.000Z",
+    "source": "app"
+   }
+  }
+ }
+}

@@ -1,0 +1,178 @@
+import XCTest
+
+/// Touch on the shared components, on the pages of the gallery (`-RCRoute /dev/gallery/…`).
+@MainActor
+final class GalleryUITests: XCTestCase {
+    private var app: XCUIApplication!
+
+    override func setUp() async throws {
+        continueAfterFailure = false
+        app = XCUIApplication()
+    }
+
+    private func open(_ page: String) {
+        app.launchArguments = ["-RCRoute", "/dev/gallery/\(page)"]
+        app.launch()
+    }
+
+    private func element(_ id: String) -> XCUIElement { app.descendants(matching: .any).matching(identifier: id).firstMatch }
+
+    /// The middle of a square, White below.
+    private func square(_ name: String) -> XCUICoordinate {
+        let file = CGFloat(name.utf8.first! - 97), rank = CGFloat(Int(name.suffix(1))!)
+        return element("board").coordinate(withNormalizedOffset: CGVector(dx: (file + 0.5) / 8, dy: (8.5 - rank) / 8))
+    }
+
+    private func assertEvent(_ text: String, file: StaticString = #filePath, line: UInt = #line) {
+        let shown = element("event")
+        let found = expectation(for: NSPredicate(format: "label == %@", text), evaluatedWith: shown)
+        XCTAssertEqual(XCTWaiter().wait(for: [found], timeout: 5), .completed, "shows \(shown.label)", file: file, line: line)
+    }
+
+    private func assertGone(_ thing: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
+        XCTAssertTrue(thing.waitForNonExistence(timeout: 5), file: file, line: line)
+    }
+
+    func testMovesByTapAndByDrag() {
+        open("board")
+        XCTAssertTrue(element("board").waitForExistence(timeout: 15))
+        square("e2").tap()
+        square("e4").tap()
+        assertEvent("move e2e4")
+        square("e7").press(forDuration: 0.05, thenDragTo: square("e5"))
+        assertEvent("move e7e5")
+        square("g1").press(forDuration: 0.05, thenDragTo: square("f3"))
+        assertEvent("move g1f3")
+        // No knight goes there: the piece returns and nothing is played.
+        square("b8").press(forDuration: 0.05, thenDragTo: square("b5"))
+        XCTAssertFalse(element("event").label.hasPrefix("move b8"))
+        square("b8").press(forDuration: 0.05, thenDragTo: square("c6"))
+        assertEvent("move b8c6")
+    }
+
+    func testPremove() {
+        open("board")
+        XCTAssertTrue(app.buttons["Premove"].waitForExistence(timeout: 15))
+        app.buttons["Premove"].tap()
+        square("d7").tap()
+        square("d5").tap()
+        assertEvent("premove d7d5")
+    }
+
+    func testPromotionAsksForThePiece() {
+        open("board")
+        XCTAssertTrue(app.buttons["Promotion"].waitForExistence(timeout: 15))
+        app.buttons["Promotion"].tap()
+        square("b7").tap()
+        square("b8").tap()
+        let queen = app.buttons["promote-queen"]
+        XCTAssertTrue(queen.waitForExistence(timeout: 5))
+        XCTAssertGreaterThanOrEqual(queen.frame.width, 44)
+        app.buttons["promote-cancel"].tap()
+        assertGone(queen)
+        square("b7").press(forDuration: 0.05, thenDragTo: square("b8"))
+        XCTAssertTrue(app.buttons["promote-knight"].waitForExistence(timeout: 5))
+        app.buttons["promote-knight"].tap()
+        assertEvent("move b7b8n")
+    }
+
+    /// The first arrow shows the focus on the king, then the arrows walk; Return picks up and puts down.
+    func testKeyboardPlaysAMove() {
+        open("board")
+        XCTAssertTrue(element("board").waitForExistence(timeout: 15))
+        for key in [XCUIKeyboardKey.upArrow, .upArrow, .return, .upArrow, .upArrow, .return] { app.typeKey(key, modifierFlags: []) }
+        assertEvent("move e2e4")
+    }
+
+    func testVoiceOverHasEverySquare() {
+        open("board")
+        XCTAssertTrue(element("square-e2").waitForExistence(timeout: 15))
+        for id in ["square-a1", "square-h8", "square-e2", "square-d5"] { XCTAssertTrue(element(id).exists, id) }
+        XCTAssertTrue(element("square-e2").label.localizedCaseInsensitiveContains("pawn"), element("square-e2").label)
+        let side = element("board").frame.width / 8
+        XCTAssertEqual(element("square-e4").frame.width, side, accuracy: 1)
+        XCTAssertEqual(element("square-e4").frame.minX, element("board").frame.minX + side * 4, accuracy: 1)
+    }
+
+    func testSheetClosesInEveryWay() {
+        open("overlays")
+        let openIt = app.buttons["Sheet"]
+        XCTAssertTrue(openIt.waitForExistence(timeout: 15))
+        let close = app.buttons["Close"]
+        openIt.tap()
+        XCTAssertTrue(close.waitForExistence(timeout: 5))
+        close.tap()
+        assertGone(close)
+        openIt.tap()
+        XCTAssertTrue(close.waitForExistence(timeout: 5))
+        let head = close.coordinate(withNormalizedOffset: CGVector(dx: -3, dy: 0.5))
+        head.press(forDuration: 0.05, thenDragTo: head.withOffset(CGVector(dx: 0, dy: 260)))
+        assertGone(close)
+        openIt.tap()
+        XCTAssertTrue(close.waitForExistence(timeout: 5))
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.3)).tap()
+        assertGone(close)
+        XCTAssertTrue(openIt.isHittable)
+    }
+
+    func testDialogAndToast() {
+        open("overlays")
+        XCTAssertTrue(app.buttons["Dialog"].waitForExistence(timeout: 15))
+        app.buttons["Dialog"].tap()
+        XCTAssertTrue(app.buttons["Cancel"].waitForExistence(timeout: 5))
+        app.buttons["Cancel"].tap()
+        assertGone(app.buttons["Cancel"])
+        app.buttons["Undo Toast"].tap()
+        XCTAssertTrue(app.buttons["Undo"].waitForExistence(timeout: 5))
+        app.buttons["Undo"].tap()
+        XCTAssertTrue(app.staticTexts["Last: undone"].waitForExistence(timeout: 5))
+        assertGone(app.buttons["Undo"])
+    }
+
+    /// Things that take a drag along the line must let a page scroll under them.
+    func testGraphsAndSlidersLetThePageScroll() {
+        open("data/evaluation")
+        let graph = labelled("Evaluation graph")
+        XCTAssertTrue(graph.waitForExistence(timeout: 15))
+        assertScrolls(from: graph, by: 200)
+        let ply = graph.value as? String
+        middle(of: graph).press(forDuration: 0.05, thenDragTo: middle(of: graph).withOffset(CGVector(dx: 90, dy: 0)))
+        XCTAssertNotEqual(graph.value as? String, ply)
+
+        open("choices/sliders")
+        let slider = labelled("Strength")
+        XCTAssertTrue(slider.waitForExistence(timeout: 15))
+        let value = slider.value as? String
+        middle(of: slider).press(forDuration: 0.05, thenDragTo: middle(of: slider).withOffset(CGVector(dx: 90, dy: 0)))
+        XCTAssertNotEqual(slider.value as? String, value)
+        assertScrolls(from: slider, by: 200)
+    }
+
+    private func labelled(_ start: String) -> XCUIElement {
+        app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", start)).firstMatch
+    }
+
+    private func middle(of thing: XCUIElement) -> XCUICoordinate { thing.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)) }
+
+    private func assertScrolls(from thing: XCUIElement, by distance: CGFloat, file: StaticString = #filePath, line: UInt = #line) {
+        let before = thing.frame.minY
+        let value = thing.value as? String
+        let start = middle(of: thing)
+        start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: distance)))
+        sleep(1)
+        XCTAssertGreaterThan(abs(thing.frame.minY - before), 50, file: file, line: line)
+        XCTAssertEqual(thing.value as? String, value, file: file, line: line)
+    }
+
+    func testBoardSpeed() {
+        open("speed")
+        let result = element("speed")
+        XCTAssertTrue(result.waitForExistence(timeout: 15))
+        let done = expectation(for: NSPredicate(format: "label CONTAINS 'frames'"), evaluatedWith: result)
+        XCTAssertEqual(XCTWaiter().wait(for: [done], timeout: 90), .completed, result.label)
+        print("BOARD SPEED: \(result.label)")
+        let text = XCTAttachment(string: result.label)
+        text.lifetime = .keepAlways
+        add(text)
+    }
+}

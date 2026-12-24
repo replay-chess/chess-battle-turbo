@@ -1,0 +1,114 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "tournament": {
+    "ref": "cmhfc9gny9sr32ruxnfl7qkam",
+    "slug": "owls-and-friends",
+    "name": "Owls and Friends",
+    "description": "A private arena for the Thursday group. Bring snacks.",
+    "clock": {
+     "initialSeconds": 180,
+     "incrementSeconds": 2,
+     "label": "Blitz 3+2",
+     "pool": "blitz"
+    },
+    "durationMinutes": 45,
+    "source": {
+     "order": 0,
+     "label": "The Opera Game, Paris Opera 1858",
+     "fen": "rn2kb1r/p3qppp/2p2n2/1p2p1B1/2B1P3/1QN5/PPP2PPP/R3K2R w KQkq - 0 10",
+     "sideToMove": "w",
+     "note": "Morphy’s position after 9…b5."
+    },
+    "positionsCount": 2,
+    "players": 5,
+    "cap": 16,
+    "liveGames": 0,
+    "phase": "upcoming",
+    "startsAt": "2026-12-27T19:30:00.000Z",
+    "lobbyOpensAt": "2026-12-27T18:30:00.000Z",
+    "endsAt": null,
+    "lateJoinUntil": null,
+    "finishedAt": null,
+    "scoring": {
+     "win": 2,
+     "draw": 1,
+     "fire": true
+    },
+    "topAvatars": [
+     {
+      "ref": "cmutdz7gmsmxzspe8tqyfouze",
+      "username": "vera_b",
+      "displayName": "vera_b",
+      "initials": "VE",
+      "avatarUrl": "fixture://images/avatar-vera",
+      "rating": 1206
+     },
+     {
+      "ref": "cmm8abhykopbx9zk6mpdjptex",
+      "username": "tal_fan_77",
+      "displayName": "tal_fan_77",
+      "initials": "TA",
+      "avatarUrl": "fixture://images/avatar-tal",
+      "rating": 1174
+     },
+     {
+      "ref": "cmf1y8ef9k6pmxfj9c1fm063h",
+      "username": "quiet_move_ana",
+      "displayName": "quiet_move_ana",
+      "initials": "QU",
+      "avatarUrl": null,
+      "rating": 1161
+     },
+     {
+      "ref": "cmy16c2xz38prrtqwdx3w8u93",
+      "username": "martin_k",
+      "displayName": "martin_k",
+      "initials": "MA",
+      "avatarUrl": null,
+      "rating": 1142
+     },
+     {
+      "ref": "cmuujys5j8ilp39q05a1srrg1",
+      "username": "knightowl_88",
+      "displayName": "knightowl_88",
+      "initials": "KN",
+      "avatarUrl": "fixture://images/avatar-knightowl",
+      "rating": 1118
+     }
+    ],
+    "visibility": "invite",
+    "host": {
+     "ref": "cmuujys5j8ilp39q05a1srrg1",
+     "username": "knightowl_88",
+     "displayName": "knightowl_88",
+     "initials": "KN",
+     "avatarUrl": "fixture://images/avatar-knightowl",
+     "rating": 1118
+    },
+    "positions": [
+     {
+      "order": 0,
+      "label": "The Opera Game, Paris Opera 1858",
+      "fen": "rn2kb1r/p3qppp/2p2n2/1p2p1B1/2B1P3/1QN5/PPP2PPP/R3K2R w KQkq - 0 10",
+      "sideToMove": "w",
+      "note": "Morphy’s position after 9…b5."
+     },
+     {
+      "order": 1,
+      "label": "Shirov’s Bishop, Linares 1998",
+      "fen": "8/8/4kpp1/3p1b2/p6P/2B5/6P1/6K1 b - - 0 47",
+      "sideToMove": "b",
+      "note": "Shirov’s position before 47…Bh3."
+     }
+    ],
+    "startedAt": null,
+    "cancelledReason": null
+   },
+   "standingsVersion": 0,
+   "topBoardHint": null,
+   "serverNow": 1798137000000
+  }
+ }
+}

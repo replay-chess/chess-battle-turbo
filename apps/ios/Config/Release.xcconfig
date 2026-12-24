@@ -1,0 +1,11 @@
+#include "Base.xcconfig"
+
+// Production (ARCHITECTURE R15: always www, the apex redirects and drops the token).
+RC_ENVIRONMENT = production
+RC_API_BASE_URL = https:/$()/www.playchess.tech
+RC_SOCKET_URL = wss:/$()/ws-chess.playchess.tech
+RC_CLERK_PUBLISHABLE_KEY = pk_live_Y2xlcmsucGxheWNoZXNzLnRlY2gk
+RC_LINK_HOSTS = www.playchess.tech
+
+// Only the team and the two telemetry keys may come from here in a release.
+#include? "Local.xcconfig"

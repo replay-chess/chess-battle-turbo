@@ -1,0 +1,313 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "v": 1,
+   "ref": "cmgav74ko7dk15pjr5xv87mls",
+   "status": "done",
+   "game": {
+    "mode": "imported",
+    "source": "lichess",
+    "startFen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+    "startPly": 0,
+    "tc": {
+     "label": "Blitz 3+0",
+     "timeClass": "blitz",
+     "initialSec": 180,
+     "incSec": 0
+    },
+    "result": "1-0",
+    "endLabel": "1–0 resigned",
+    "playedAt": "2026-12-14T22:51:00.000Z",
+    "playedAtLabel": "Dec 14",
+    "opening": {
+     "eco": "B01",
+     "name": "Scandinavian Defense"
+    },
+    "legend": null
+   },
+   "players": {
+    "w": {
+     "name": "knightowl_88",
+     "rating": 1396,
+     "initials": "KN",
+     "kind": "member",
+     "isYou": true
+    },
+    "b": {
+     "name": "scandi_sven",
+     "rating": 1378,
+     "initials": "SC",
+     "kind": "external",
+     "isYou": false
+    }
+   },
+   "you": "w",
+   "moves": "e2e4 d7d5 e4d5 e7e6 b1c3 g8f6 d5e6 c8e6 f1e2 b8c6 g1f3 d8d7 e1g1 e8c8 d2d3 h7h5 c1e3 f8e7 a2a4 h5h4 h2h3 f6h7 a4a5 a7a6 c3e4 f7f5 e4c3 h7g5 e3g5 e7g5 f3g5 f5f4 g5e6 d7e6 e2g4",
+   "san": "e4 d5 exd5 e6 Nc3 Nf6 dxe6 Bxe6 Be2 Nc6 Nf3 Qd7 O-O O-O-O d3 h5 Be3 Be7 a4 h4 h3 Nh7 a5 a6 Ne4 f5 Nc3 Ng5 Bxg5 Bxg5 Nxg5 f4 Nxe6 Qxe6 Bg4",
+   "clocks": [
+    180000,
+    180000,
+    179000,
+    180000,
+    179000,
+    178000,
+    178000,
+    178000,
+    176000,
+    178000,
+    175000,
+    177000,
+    175000,
+    176000,
+    174000,
+    175000,
+    173000,
+    171000,
+    170000,
+    170000,
+    169000,
+    166000,
+    167000,
+    165000,
+    163000,
+    152000,
+    157000,
+    150000,
+    154000,
+    149000,
+    154000,
+    132000,
+    152000,
+    132000,
+    150000
+   ],
+   "analysis": {
+    "version": 1,
+    "engineLabel": "Stockfish 18",
+    "depthLabel": "depth 18",
+    "gradedPlies": 35,
+    "totalPlies": 35,
+    "evals": [
+     38,
+     36,
+     64,
+     63,
+     109,
+     4,
+     100,
+     92,
+     93,
+     58,
+     54,
+     54,
+     61,
+     60,
+     72,
+     47,
+     75,
+     55,
+     71,
+     15,
+     65,
+     68,
+     130,
+     129,
+     114,
+     36,
+     111,
+     -90,
+     401,
+     390,
+     411,
+     397,
+     608,
+     619,
+     629,
+     641
+    ],
+    "best": "e2e4 e7e6 e4d5 d8d5 d5e6 e6d5 f1b5 c8e6 g1f3 d8d7 g1f3 d8d7 e1g1 e8c8 e2b5 h7h6 f1e1 f6g4 d3d4 a7a6 h2h3 f6d5 d3d4 a7a6 d3d4 g7g5 e4g5 g7g5 f3g5 e6f7 f3g5 d7d6 g5e6 d7e6 e2g4",
+    "j": "kkkgIIEbgEbbbbggEEIgbIEbIIXXEEGIbbb",
+    "accuracy": {
+     "w": 86,
+     "b": 65
+    },
+    "phaseAccuracy": {
+     "w": [
+      87,
+      73,
+      -1
+     ],
+     "b": [
+      86,
+      52,
+      -1
+     ]
+    },
+    "phases": {
+     "middlegamePly": 18,
+     "endgamePly": null
+    },
+    "counts": {
+     "w": [
+      0,
+      0,
+      1,
+      5,
+      4,
+      2,
+      2,
+      0,
+      0,
+      3,
+      0,
+      0,
+      1
+     ],
+     "b": [
+      0,
+      0,
+      0,
+      5,
+      3,
+      3,
+      1,
+      0,
+      0,
+      4,
+      0,
+      0,
+      1
+     ]
+    },
+    "failure": null,
+    "queue": null
+   },
+   "review": {
+    "textStatus": "ready",
+    "textJobQueued": false,
+    "summary": [
+     {
+      "t": "You played at 86 accuracy; your opponent at 65.",
+      "v": false
+     },
+     {
+      "t": "The game was decided on move 14 by your opponent’s Ng5.",
+      "v": false
+     },
+     {
+      "t": "2 moments are worth a second look.",
+      "v": false
+     }
+    ],
+    "coachLine": {
+     "t": "The game was decided on move 14 by your opponent’s Ng5.",
+     "v": false
+    },
+    "phaseLine": "Opening equal · middlegame won it · endgame not reached",
+    "headline": "Opponent’s Ng5 decided it · move 14",
+    "isClean": false,
+    "bestPly": 30,
+    "bestDecision": "Your best decision: 16.Nxg5, the only move that held.",
+    "moments": [
+     {
+      "ply": 4,
+      "moveLabel": "3.",
+      "judgement": "inaccuracy",
+      "playedUci": "b1c3",
+      "playedSan": "Nc3",
+      "bestUci": "f1b5",
+      "bestSan": "Bb5+",
+      "accept": [
+       "f1b5",
+       "d5e6"
+      ],
+      "line": "f1b5 c7c6 d5c6 b8c6",
+      "lineSan": "Bb5+ c6 dxc6 Nxc6",
+      "winBefore": 59.9,
+      "winAfter": 50.4,
+      "intent": "attack",
+      "ask": "Move 3. Black’s pawn on e6 is eyeing your pawn on d5. What would you play?",
+      "why": [
+       {
+        "t": "Bb5+ gives check.",
+        "v": false
+       },
+       {
+        "t": "After Nc3, exd5 wins material.",
+        "v": false
+       },
+       {
+        "t": "You lose about 10 win% points, so this is an inaccuracy, not a disaster.",
+        "v": false
+       }
+      ],
+      "plan": {
+       "attack": "Right instinct. Bb5+ gives check.",
+       "defend": "You were thinking: defend. The engine’s idea here was to attack: Bb5+ gives check.",
+       "trade": "You were thinking: trade. The engine’s idea here was to attack: Bb5+ gives check.",
+       "improve": "You were thinking: improve a piece. The engine’s idea here was to attack: Bb5+ gives check.",
+       "unsure": "The engine’s idea here was to attack: Bb5+."
+      },
+      "inBank": true,
+      "card": {
+       "ref": "m_W1lceun0N9yARp",
+       "dueLabel": "Sun"
+      },
+      "result": null,
+      "attempts": 0
+     },
+     {
+      "ply": 26,
+      "moveLabel": "14.",
+      "judgement": "blunder",
+      "playedUci": "e4c3",
+      "playedSan": "Nc3",
+      "bestUci": "f3g5",
+      "bestSan": "Nfg5",
+      "accept": [
+       "f3g5",
+       "e4g5"
+      ],
+      "line": "f3g5 c8b8 g5h7 f5e4",
+      "lineSan": "Nfg5 Kb8 Nxh7 fxe4",
+      "winBefore": 60.1,
+      "winAfter": 41.8,
+      "intent": "defend",
+      "ask": "Move 14. Black’s pawn on f5 is eyeing your knight on e4. What would you play?",
+      "why": [
+       {
+        "t": "Nfg5 protects the knight on e4.",
+        "v": false
+       },
+       {
+        "t": "You lose about 18 win% points, so this is a blunder.",
+        "v": false
+       }
+      ],
+      "plan": {
+       "attack": "You were thinking: attack. The engine’s idea here was to defend: Nfg5 protects the knight on e4.",
+       "defend": "Right instinct. Nfg5 protects the knight on e4.",
+       "trade": "You were thinking: trade. The engine’s idea here was to defend: Nfg5 protects the knight on e4.",
+       "improve": "You were thinking: improve a piece. The engine’s idea here was to defend: Nfg5 protects the knight on e4.",
+       "unsure": "The engine’s idea here was to defend: Nfg5."
+      },
+      "inBank": true,
+      "card": {
+       "ref": "m_U5PDtg2LDpZ1bi",
+       "dueLabel": "Jan 12"
+      },
+      "result": null,
+      "attempts": 0
+     }
+    ],
+    "progress": {
+     "momentIndex": 0,
+     "startedAt": null,
+     "completedAt": null
+    }
+   },
+   "share": null
+  }
+ }
+}

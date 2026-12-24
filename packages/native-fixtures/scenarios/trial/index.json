@@ -1,0 +1,61 @@
+{
+ "v": 1,
+ "scenario": "trial",
+ "extends": "member-default",
+ "title": "In the free trial until 29 December",
+ "now": "2026-12-24T18:30:00.000Z",
+ "timeZone": "Europe/London",
+ "session": {
+  "signedIn": true,
+  "userRef": "cmuujys5j8ilp39q05a1srrg1",
+  "username": "knightowl_88",
+  "email": "knightowl_88@example.com",
+  "planSkipped": false
+ },
+ "routes": [
+  {
+   "method": "GET",
+   "path": "/api/me",
+   "file": "GET_api_me.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/subscription",
+   "file": "GET_api_subscription.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/billing/activation",
+   "file": "GET_api_billing_activation.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/billing/details",
+   "file": "GET_api_billing_details.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/billing/membership",
+   "file": "GET_api_billing_membership.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/coach/context",
+   "query": {
+    "scope": "general"
+   },
+   "file": "GET_api_coach_context__scope=general.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/deletion-preview",
+   "file": "GET_api_me_deletion-preview.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/billing/refresh",
+   "file": "POST_api_billing_refresh.json"
+  }
+ ],
+ "sockets": []
+}

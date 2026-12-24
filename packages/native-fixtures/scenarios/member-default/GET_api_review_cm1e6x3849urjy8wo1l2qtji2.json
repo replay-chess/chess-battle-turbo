@@ -1,0 +1,336 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "v": 1,
+   "ref": "cm1e6x3849urjy8wo1l2qtji2",
+   "status": "done",
+   "game": {
+    "mode": "bot",
+    "source": "replay",
+    "startFen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+    "startPly": 0,
+    "tc": {
+     "label": "Untimed",
+     "timeClass": "untimed",
+     "initialSec": 0,
+     "incSec": 0
+    },
+    "result": "1-0",
+    "endLabel": "1–0 resigned",
+    "playedAt": "2026-12-01T22:10:00.000Z",
+    "playedAtLabel": "Dec 1",
+    "opening": {
+     "eco": "C50",
+     "name": "Italian Game: Giuoco Pianissimo, Italian Four Knights Variation"
+    },
+    "legend": null
+   },
+   "players": {
+    "w": {
+     "name": "Engine 1400",
+     "rating": 1400,
+     "initials": "EN",
+     "kind": "bot",
+     "isYou": false
+    },
+    "b": {
+     "name": "knightowl_88",
+     "rating": null,
+     "initials": "KN",
+     "kind": "member",
+     "isYou": true
+    }
+   },
+   "you": "b",
+   "moves": "e2e4 e7e5 f1c4 g8f6 b1c3 b8c6 g1f3 f8c5 d2d3 h7h6 d1e2 e8g8 c1e3 c5e3 e2e3 f6g4 e3e2 c6d4 f3d4 e5d4 c3b5 g4f6 b5d4 d7d6 e1g1 c8g4 f2f3 g4e6 c4e6 f7e6 d4e6 d8e7 e6f8 a8f8 e2e3 d6d5 e3a7 c7c6 e4d5 c6d5 a1e1 e7b4 b2b3 b4d4 a7d4",
+   "san": "e4 e5 Bc4 Nf6 Nc3 Nc6 Nf3 Bc5 d3 h6 Qe2 O-O Be3 Bxe3 Qxe3 Ng4 Qe2 Nd4 Nxd4 exd4 Nb5 Nf6 Nxd4 d6 O-O Bg4 f3 Be6 Bxe6 fxe6 Nxe6 Qe7 Nxf8 Rxf8 Qe3 d5 Qxa7 c6 exd5 cxd5 Rae1 Qb4 b3 Qd4+ Qxd4",
+   "clocks": [],
+   "analysis": {
+    "version": 1,
+    "engineLabel": "Stockfish 18",
+    "depthLabel": "depth 18",
+    "gradedPlies": 45,
+    "totalPlies": 45,
+    "evals": [
+     33,
+     38,
+     42,
+     4,
+     -4,
+     -3,
+     -7,
+     -19,
+     20,
+     20,
+     19,
+     -8,
+     -13,
+     -68,
+     0,
+     -3,
+     11,
+     4,
+     13,
+     -32,
+     -21,
+     -132,
+     90,
+     -208,
+     118,
+     115,
+     143,
+     132,
+     322,
+     308,
+     451,
+     464,
+     447,
+     453,
+     450,
+     434,
+     448,
+     422,
+     452,
+     436,
+     459,
+     439,
+     455,
+     451,
+     782,
+     829
+    ],
+    "best": "e2e4 e7e6 g1f3 g8f6 b1c3 b8c6 c4b3 f6e4 d2d3 h7h6 a2a3 e8g8 e1g1 c6d4 f2e3 d7d6 e3d2 c6d4 e2d2 e5d4 c3d5 d7d5 e1g1 d7d5 e1g1 c7c5 f2f3 g4d7 d4e6 c7c5 d4e6 d8d7 e6f8 a8f8 f3f4 d6d5 c2c3 f6h5 a1e1 f6d5 a7d4 e7b4 a7a3 d5d4 a7d4",
+    "j": "kkkkkkkkkbgbIIEEEbgGIXXXbgbMEIbEbbEbEEEEEbEMb",
+    "accuracy": {
+     "w": 85,
+     "b": 73
+    },
+    "phaseAccuracy": {
+     "w": [
+      91,
+      65,
+      98
+     ],
+     "b": [
+      96,
+      57,
+      80
+     ]
+    },
+    "phases": {
+     "middlegamePly": 13,
+     "endgamePly": 34
+    },
+    "counts": {
+     "w": [
+      0,
+      0,
+      0,
+      5,
+      8,
+      2,
+      5,
+      0,
+      0,
+      2,
+      0,
+      0,
+      1
+     ],
+     "b": [
+      0,
+      0,
+      1,
+      6,
+      4,
+      1,
+      4,
+      0,
+      0,
+      2,
+      2,
+      0,
+      2
+     ]
+    },
+    "failure": null,
+    "queue": null
+   },
+   "review": {
+    "textStatus": "ready",
+    "textJobQueued": false,
+    "summary": [
+     {
+      "t": "You played at 73 accuracy; your opponent at 85.",
+      "v": false
+     },
+     {
+      "t": "Your opening was the strongest part (96).",
+      "v": false
+     },
+     {
+      "t": "The game turned on move 14, when Be6 lost a pawn.",
+      "v": false
+     },
+     {
+      "t": "3 moments are worth a second look.",
+      "v": false
+     }
+    ],
+    "coachLine": {
+     "t": "The game turned on move 14, when Be6 lost a pawn.",
+     "v": false
+    },
+    "phaseLine": "Opening solid · middlegame lost the thread · endgame equal",
+    "headline": "Mistake · move 14",
+    "isClean": false,
+    "bestPly": 19,
+    "bestDecision": "Your best decision: 10…exd4, the only move that held.",
+    "moments": [
+     {
+      "ply": 23,
+      "moveLabel": "12…",
+      "judgement": "blunder",
+      "playedUci": "d7d6",
+      "playedSan": "d6",
+      "bestUci": "d7d5",
+      "bestSan": "d5",
+      "accept": [
+       "d7d5"
+      ],
+      "line": "d7d5 e1c1 d5c4 d3c4",
+      "lineSan": "d5 O-O-O dxc4 dxc4",
+      "winBefore": 68.3,
+      "winAfter": 39.3,
+      "intent": "improve",
+      "ask": "Move 12. You are better here. What would you play?",
+      "why": [
+       {
+        "t": "d5 challenges the bishop on c4.",
+        "v": false
+       },
+       {
+        "t": "You lose about 29 win% points, so this is a blunder.",
+        "v": false
+       }
+      ],
+      "plan": {
+       "attack": "You were thinking: attack. The engine’s idea here was to improve a piece: d5 challenges the bishop on c4.",
+       "defend": "You were thinking: defend. The engine’s idea here was to improve a piece: d5 challenges the bishop on c4.",
+       "trade": "You were thinking: trade. The engine’s idea here was to improve a piece: d5 challenges the bishop on c4.",
+       "improve": "Right instinct. d5 challenges the bishop on c4.",
+       "unsure": "The engine’s idea here was to improve a piece: d5."
+      },
+      "inBank": true,
+      "card": {
+       "ref": "m_JSp2UsYaghAqis",
+       "dueLabel": "Dec 31"
+      },
+      "result": "revealed",
+      "attempts": 2
+     },
+     {
+      "ply": 27,
+      "moveLabel": "14…",
+      "judgement": "mistake",
+      "playedUci": "g4e6",
+      "playedSan": "Be6",
+      "bestUci": "g4d7",
+      "bestSan": "Bd7",
+      "accept": [
+       "g4d7",
+       "g4c8",
+       "d6d5"
+      ],
+      "line": "g4d7 c2c3 c7c6 e2f2 d6d5 e4d5 c6d5",
+      "lineSan": "Bd7 c3 c6 Qf2 d5 exd5 cxd5",
+      "winBefore": 38.1,
+      "winAfter": 23.4,
+      "intent": "defend",
+      "ask": "Move 14. White’s pawn on f3 is eyeing your bishop on g4. What would you play?",
+      "why": [
+       {
+        "t": "Bd7 takes the bishop on g4 out of danger.",
+        "v": false
+       },
+       {
+        "t": "After Be6, Nxe6 wins material.",
+        "v": false
+       },
+       {
+        "t": "You lose about 15 win% points, so this is a mistake.",
+        "v": false
+       }
+      ],
+      "plan": {
+       "attack": "You were thinking: attack. The engine’s idea here was to defend: Bd7 takes the bishop on g4 out of danger.",
+       "defend": "Right instinct. Bd7 takes the bishop on g4 out of danger.",
+       "trade": "You were thinking: trade. The engine’s idea here was to defend: Bd7 takes the bishop on g4 out of danger.",
+       "improve": "You were thinking: improve a piece. The engine’s idea here was to defend: Bd7 takes the bishop on g4 out of danger.",
+       "unsure": "The engine’s idea here was to defend: Bd7."
+      },
+      "inBank": true,
+      "card": {
+       "ref": "m_4eb60dO4y0Ksv",
+       "dueLabel": "Sun"
+      },
+      "result": "found",
+      "attempts": 1
+     },
+     {
+      "ply": 43,
+      "moveLabel": "22…",
+      "judgement": "mistake",
+      "playedUci": "b4d4",
+      "playedSan": "Qd4+",
+      "bestUci": "d5d4",
+      "bestSan": "d4",
+      "accept": [
+       "d5d4",
+       "f6h5",
+       "h6h5"
+      ],
+      "line": "d5d4 a2a3 b4c3 a7b7 c3c2",
+      "lineSan": "d4 a3 Qc3 Qxb7 Qxc2",
+      "winBefore": 16,
+      "winAfter": 5.3,
+      "intent": "improve",
+      "ask": "Move 22. You are under pressure. What would you play?",
+      "why": [
+       {
+        "t": "d4 brings the pawn to d4.",
+        "v": false
+       },
+       {
+        "t": "After Qd4+, Qxd4 wins material.",
+        "v": false
+       },
+       {
+        "t": "You lose about 11 win% points, so this is a mistake.",
+        "v": false
+       }
+      ],
+      "plan": {
+       "attack": "You were thinking: attack. The engine’s idea here was to improve a piece: d4 brings the pawn to d4.",
+       "defend": "You were thinking: defend. The engine’s idea here was to improve a piece: d4 brings the pawn to d4.",
+       "trade": "You were thinking: trade. The engine’s idea here was to improve a piece: d4 brings the pawn to d4.",
+       "improve": "Right instinct. d4 brings the pawn to d4.",
+       "unsure": "The engine’s idea here was to improve a piece: d4."
+      },
+      "inBank": false,
+      "card": null,
+      "result": "found_retry",
+      "attempts": 2
+     }
+    ],
+    "progress": {
+     "momentIndex": 3,
+     "startedAt": "2026-12-01T22:22:00.000Z",
+     "completedAt": "2026-12-01T22:29:00.000Z"
+    }
+   },
+   "share": null
+  }
+ }
+}

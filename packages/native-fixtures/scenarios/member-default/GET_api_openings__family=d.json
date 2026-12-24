@@ -1,0 +1,51 @@
+{
+ "status": 200,
+ "body": {
+  "data": [
+   {
+    "slug": "queens-gambit",
+    "eco": "D06",
+    "name": "Queen's Gambit",
+    "line": "1.d4 d5 2.c4",
+    "placement": "rnbqkbnr/ppp1pppp/8/3p4/2PP4/8/PP2PPPP/RNBQKBNR",
+    "sideToMove": "b"
+   },
+   {
+    "slug": "queens-gambit-declined",
+    "eco": "D30",
+    "name": "Queen's Gambit Declined",
+    "line": "1.d4 d5 2.c4 e6",
+    "placement": "rnbqkbnr/ppp2ppp/4p3/3p4/2PP4/8/PP2PPPP/RNBQKBNR",
+    "sideToMove": "w"
+   },
+   {
+    "slug": "slav-defense",
+    "eco": "D10",
+    "name": "Slav Defense",
+    "line": "1.d4 d5 2.c4 c6",
+    "placement": "rnbqkbnr/pp2pppp/2p5/3p4/2PP4/8/PP2PPPP/RNBQKBNR",
+    "sideToMove": "w"
+   },
+   {
+    "slug": "grunfeld-defense",
+    "eco": "D80",
+    "name": "Grünfeld Defense",
+    "line": "1.d4 Nf6 2.c4 g6 3.Nc3 d5",
+    "placement": "rnbqkb1r/ppp1pp1p/5np1/3p4/2PP4/2N5/PP2PPPP/R1BQKBNR",
+    "sideToMove": "w"
+   },
+   {
+    "slug": "london-system",
+    "eco": "D02",
+    "name": "London System",
+    "line": "1.d4 d5 2.Nf3 Nf6 3.Bf4",
+    "placement": "rnbqkb1r/ppp1pppp/5n2/3p4/3P1B2/5N2/PPP1PPPP/RN1QKB1R",
+    "sideToMove": "b"
+   }
+  ],
+  "meta": {
+   "nextCursor": null,
+   "total": 5
+  }
+ }
+}

@@ -1,0 +1,392 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "v": 1,
+   "ref": "cmwq8in95onvsfgzem7ovdkv5",
+   "status": "done",
+   "game": {
+    "mode": "imported",
+    "source": "chesscom",
+    "startFen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+    "startPly": 0,
+    "tc": {
+     "label": "Rapid 10+0",
+     "timeClass": "rapid",
+     "initialSec": 600,
+     "incSec": 0
+    },
+    "result": "0-1",
+    "endLabel": "0–1 checkmate",
+    "playedAt": "2026-12-17T21:33:00.000Z",
+    "playedAtLabel": "Dec 17",
+    "opening": {
+     "eco": "C41",
+     "name": "Philidor Defense"
+    },
+    "legend": null
+   },
+   "players": {
+    "w": {
+     "name": "philidor_phil",
+     "rating": 1168,
+     "initials": "PH",
+     "kind": "external",
+     "isYou": false
+    },
+    "b": {
+     "name": "knightowl_88",
+     "rating": 1184,
+     "initials": "KN",
+     "kind": "member",
+     "isYou": true
+    }
+   },
+   "you": "b",
+   "moves": "e2e4 e7e5 g1f3 d7d6 d2d4 b8c6 f1c4 c8g4 b1c3 d8f6 d4e5 d6e5 c1g5 f6g5 f3g5 g4d1 a1d1 f8d6 g5f7 g8f6 f7h8 e8c8 h8f7 d8f8 c3b5 f6e4 e1g1 c6d4 f1e1 e4f6 c2c3 d4b5 c4b5 f8f7 c3c4 f6g4 d1d2 d6b4 b5e8 b4d2 e1e4 f7f2 e4g4 f2e2 g4g7 e5e4 g7g3 e4e3 e8h5 e2e1",
+   "san": "e4 e5 Nf3 d6 d4 Nc6 Bc4 Bg4 Nc3 Qf6 dxe5 dxe5 Bg5 Qxg5 Nxg5 Bxd1 Rxd1 Bd6 Nxf7 Nf6 Nxh8 O-O-O Nf7 Rf8 Nb5 Nxe4 O-O Nd4 Rfe1 Nf6 c3 Nxb5 Bxb5 Rxf7 c4 Ng4 Rd2 Bb4 Be8 Bxd2 Re4 Rxf2 Rxg4 Re2 Rxg7 e4 Rg3 e3 Bh5 Re1#",
+   "clocks": [
+    600000,
+    600000,
+    597000,
+    591000,
+    585000,
+    580000,
+    566000,
+    568000,
+    537000,
+    554000,
+    513000,
+    530000,
+    510000,
+    521000,
+    509000,
+    507000,
+    507000,
+    500000,
+    473000,
+    451000,
+    465000,
+    446000,
+    456000,
+    441000,
+    409000,
+    429000,
+    383000,
+    422000,
+    346000,
+    364000,
+    341000,
+    353000,
+    323000,
+    348000,
+    262000,
+    337000,
+    240000,
+    331000,
+    221000,
+    325000,
+    185000,
+    311000,
+    176000,
+    297000,
+    161000,
+    293000,
+    115000,
+    285000,
+    113000,
+    280000
+   ],
+   "analysis": {
+    "version": 1,
+    "engineLabel": "Stockfish 18",
+    "depthLabel": "depth 18",
+    "gradedPlies": 50,
+    "totalPlies": 50,
+    "evals": [
+     31,
+     34,
+     37,
+     31,
+     50,
+     42,
+     70,
+     28,
+     68,
+     -73,
+     134,
+     69,
+     62,
+     9,
+     382,
+     282,
+     250,
+     82,
+     400,
+     404,
+     433,
+     436,
+     557,
+     566,
+     570,
+     490,
+     522,
+     479,
+     546,
+     524,
+     586,
+     509,
+     493,
+     334,
+     340,
+     146,
+     226,
+     12,
+     18,
+     -105,
+     8,
+     -463,
+     -489,
+     -495,
+     -37,
+     -71,
+     1,
+     -256,
+     -269,
+     -29999,
+     -30000
+    ],
+    "best": "e2e4 e7e6 g1f3 b8c6 d2d4 e5d4 d4d5 e5d4 h2h3 c6d4 c3d5 d6e5 c3d5 f6g6 c4f7 g4d1 c4f7 g8h6 g5f7 c6a5 f7h8 c6a5 h8f7 d6b4 f7d6 d6c5 f2f3 d6c5 b5d4 e4f2 f7d6 d4b5 a2a4 f8f7 d1d2 a7a6 b5e8 d6b4 d2e2 f7e7 e8f7 f7f4 e8h5 d2e3 g4g7 c8d8 g7g8 e4e3 g3f3 e2e1",
+    "j": "kkkkkgggMXIbgXIbMXbEbIbEgEEgEggbIbMIXbMMXEEXbIXGXb",
+    "accuracy": {
+     "w": 65,
+     "b": 73
+    },
+    "phaseAccuracy": {
+     "w": [
+      77,
+      78,
+      41
+     ],
+     "b": [
+      56,
+      67,
+      57
+     ]
+    },
+    "phases": {
+     "middlegamePly": 16,
+     "endgamePly": 34
+    },
+    "counts": {
+     "w": [
+      0,
+      0,
+      0,
+      4,
+      3,
+      4,
+      3,
+      0,
+      0,
+      3,
+      4,
+      0,
+      4
+     ],
+     "b": [
+      0,
+      0,
+      1,
+      6,
+      4,
+      4,
+      2,
+      0,
+      0,
+      3,
+      1,
+      0,
+      4
+     ]
+    },
+    "failure": null,
+    "queue": null
+   },
+   "review": {
+    "textStatus": "ready",
+    "textJobQueued": false,
+    "summary": [
+     {
+      "t": "You played at 73 accuracy; your opponent at 65.",
+      "v": false
+     },
+     {
+      "t": "The game was decided on move 24 by your opponent’s Rg3.",
+      "v": false
+     },
+     {
+      "t": "3 moments are worth a second look.",
+      "v": false
+     }
+    ],
+    "coachLine": {
+     "t": "The game was decided on move 24 by your opponent’s Rg3.",
+     "v": false
+    },
+    "phaseLine": "Opening slipped · middlegame slipped · endgame slipped",
+    "headline": "Opponent’s Rg3 decided it · move 24",
+    "isClean": false,
+    "bestPly": 47,
+    "bestDecision": "Your best decision: 24…e3, the only move that held.",
+    "moments": [
+     {
+      "ply": 13,
+      "moveLabel": "7…",
+      "judgement": "blunder",
+      "playedUci": "f6g5",
+      "playedSan": "Qxg5",
+      "bestUci": "f6g6",
+      "bestSan": "Qg6",
+      "accept": [
+       "f6g6"
+      ],
+      "line": "f6g6 e1g1 f8d6 c3b5 g8f6 b5d6 c7d6 g5f6",
+      "lineSan": "Qg6 O-O Bd6 Nb5 Nf6 Nxd6+ cxd6 Bxf6",
+      "winBefore": 49.2,
+      "winAfter": 19.7,
+      "intent": "defend",
+      "ask": "Move 7. White’s bishop on g5 is eyeing your queen on f6. What would you play?",
+      "why": [
+       {
+        "t": "Qg6 takes the queen on f6 out of danger.",
+        "v": false
+       },
+       {
+        "t": "After Qxg5, Bxf7+ gives a check.",
+        "v": false
+       },
+       {
+        "t": "You lose about 29 win% points, so this is a blunder.",
+        "v": false
+       }
+      ],
+      "plan": {
+       "attack": "You were thinking: attack. The engine’s idea here was to defend: Qg6 takes the queen on f6 out of danger.",
+       "defend": "Right instinct. Qg6 takes the queen on f6 out of danger.",
+       "trade": "You were thinking: trade. The engine’s idea here was to defend: Qg6 takes the queen on f6 out of danger.",
+       "improve": "You were thinking: improve a piece. The engine’s idea here was to defend: Qg6 takes the queen on f6 out of danger.",
+       "unsure": "The engine’s idea here was to defend: Qg6."
+      },
+      "inBank": true,
+      "card": {
+       "ref": "m_s6SWB7d8o9Ozwh",
+       "dueLabel": "Sat"
+      },
+      "result": "found",
+      "attempts": 1
+     },
+     {
+      "ply": 17,
+      "moveLabel": "9…",
+      "judgement": "blunder",
+      "playedUci": "f8d6",
+      "playedSan": "Bd6",
+      "bestUci": "g8h6",
+      "bestSan": "Nh6",
+      "accept": [
+       "g8h6"
+      ],
+      "line": "g8h6 e1g1 a8d8 c3b5 d8c8 g5f3 a7a6 b5c3",
+      "lineSan": "Nh6 O-O Rd8 Nb5 Rc8 Nf3 a6 Nc3",
+      "winBefore": 42.5,
+      "winAfter": 18.7,
+      "intent": "defend",
+      "ask": "Move 9. The position is still close. What would you play?",
+      "why": [
+       {
+        "t": "Nh6 protects the pawn on f7.",
+        "v": false
+       },
+       {
+        "t": "After Bd6, Nxf7 wins material.",
+        "v": false
+       },
+       {
+        "t": "You lose about 24 win% points, so this is a blunder.",
+        "v": false
+       }
+      ],
+      "plan": {
+       "attack": "You were thinking: attack. The engine’s idea here was to defend: Nh6 protects the pawn on f7.",
+       "defend": "Right instinct. Nh6 protects the pawn on f7.",
+       "trade": "You were thinking: trade. The engine’s idea here was to defend: Nh6 protects the pawn on f7.",
+       "improve": "You were thinking: improve a piece. The engine’s idea here was to defend: Nh6 protects the pawn on f7.",
+       "unsure": "The engine’s idea here was to defend: Nh6."
+      },
+      "inBank": true,
+      "card": {
+       "ref": "m_aCZYi9UtAt8T8d",
+       "dueLabel": "Today"
+      },
+      "result": "found_retry",
+      "attempts": 2
+     },
+     {
+      "ply": 43,
+      "moveLabel": "22…",
+      "judgement": "blunder",
+      "playedUci": "f2e2",
+      "playedSan": "Re2",
+      "bestUci": "d2e3",
+      "bestSan": "Be3",
+      "accept": [
+       "d2e3",
+       "f2f8"
+      ],
+      "line": "d2e3 g4e4 e3b6 e4e5",
+      "lineSan": "Be3 Re4 Bb6 Rxe5",
+      "winBefore": 86.1,
+      "winAfter": 53.4,
+      "intent": "defend",
+      "ask": "Move 22. White’s rook on g4 is eyeing your pawn on g7. What would you play?",
+      "why": [
+       {
+        "t": "Be3 protects the rook on f2.",
+        "v": false
+       },
+       {
+        "t": "After Re2, Rxg7 wins material.",
+        "v": false
+       },
+       {
+        "t": "You lose about 33 win% points, so this is a blunder.",
+        "v": false
+       }
+      ],
+      "plan": {
+       "attack": "You were thinking: attack. The engine’s idea here was to defend: Be3 protects the rook on f2.",
+       "defend": "Right instinct. Be3 protects the rook on f2.",
+       "trade": "You were thinking: trade. The engine’s idea here was to defend: Be3 protects the rook on f2.",
+       "improve": "You were thinking: improve a piece. The engine’s idea here was to defend: Be3 protects the rook on f2.",
+       "unsure": "The engine’s idea here was to defend: Be3."
+      },
+      "inBank": true,
+      "card": {
+       "ref": "m_2h4b8ofYreJvO8",
+       "dueLabel": "Sat"
+      },
+      "result": "revealed",
+      "attempts": 2
+     }
+    ],
+    "progress": {
+     "momentIndex": 3,
+     "startedAt": "2026-12-17T21:45:00.000Z",
+     "completedAt": "2026-12-17T21:52:00.000Z"
+    }
+   },
+   "share": null
+  }
+ }
+}

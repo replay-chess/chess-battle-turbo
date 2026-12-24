@@ -1,0 +1,71 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "slug": "italian-game",
+   "ref": "cmp679wdpkgwx24l7i1lspu1m",
+   "eco": "C50",
+   "name": "Italian Game",
+   "family": "c",
+   "line": "1.e4 e5 2.Nf3 Nc6 3.Bc4",
+   "fen": "r1bqkbnr/pppp1ppp/2n5/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R b KQkq - 3 3",
+   "plies": {
+    "san": [
+     "e4",
+     "e5",
+     "Nf3",
+     "Nc6",
+     "Bc4",
+     "Bc5",
+     "c3",
+     "Nf6",
+     "d4",
+     "exd4"
+    ],
+    "uci": [
+     "e2e4",
+     "e7e5",
+     "g1f3",
+     "b8c6",
+     "f1c4",
+     "f8c5",
+     "c2c3",
+     "g8f6",
+     "d2d4",
+     "e5d4"
+    ],
+    "fens": [
+     "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1",
+     "rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2",
+     "rnbqkbnr/pppp1ppp/8/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R b KQkq - 1 2",
+     "r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 2 3",
+     "r1bqkbnr/pppp1ppp/2n5/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R b KQkq - 3 3",
+     "r1bqk1nr/pppp1ppp/2n5/2b1p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 4 4",
+     "r1bqk1nr/pppp1ppp/2n5/2b1p3/2B1P3/2P2N2/PP1P1PPP/RNBQK2R b KQkq - 0 4",
+     "r1bqk2r/pppp1ppp/2n2n2/2b1p3/2B1P3/2P2N2/PP1P1PPP/RNBQK2R w KQkq - 1 5",
+     "r1bqk2r/pppp1ppp/2n2n2/2b1p3/2BPP3/2P2N2/PP3PPP/RNBQK2R b KQkq - 0 5",
+     "r1bqk2r/pppp1ppp/2n2n2/2b5/2BpP3/2P2N2/PP3PPP/RNBQK2R w KQkq - 0 6"
+    ]
+   },
+   "ideas": [
+    "Takes the centre and opens the bishop.",
+    "Black takes his share of the centre.",
+    "Attacks the pawn on e5.",
+    "Defends it and develops.",
+    "Points at f7, the weakest square.",
+    "The same idea for Black.",
+    "Prepares d4.",
+    "Attacks e4 while White prepares.",
+    "The point of c3.",
+    "Black opens the centre before White builds it."
+   ],
+   "userColor": "w",
+   "explanationUrl": null,
+   "legends": [],
+   "prose": [
+    "White develops the bishop to c4, where it looks at f7, and castles early.",
+    "Plan with c3 and d4 to build a centre. If Black stops it, d3 and a slow kingside build-up is just as good."
+   ]
+  }
+ }
+}

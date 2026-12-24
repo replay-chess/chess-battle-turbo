@@ -1,0 +1,97 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "scope": "game",
+   "thread": null,
+   "messages": [],
+   "nextCursor": null,
+   "game": {
+    "ref": "cmh7tkomc6h768yo7e5ih7mgy",
+    "opponentName": "giuoco_gio",
+    "userName": "knightowl_88",
+    "userRating": 1177,
+    "opponentRating": 1160,
+    "userRatingLabel": "1177",
+    "opponentRatingLabel": "1160",
+    "userColor": "b",
+    "result": "0-1",
+    "openingName": "Italian Game: Giuoco Piano"
+   },
+   "analysis": {
+    "status": "done",
+    "gradedPlies": 42,
+    "totalPlies": 42
+   },
+   "quota": {
+    "state": "ok",
+    "scope": null,
+    "period": "month",
+    "remainingToday": 26,
+    "remainingPeriod": 113,
+    "resetsAt": "2026-12-25T00:00:00.000Z",
+    "label": "ENGINE-CHECKED ANSWERS"
+   },
+   "limits": {
+    "questionMaxChars": 500
+   },
+   "plyView": {
+    "ply": 11,
+    "position": {
+     "fen": "r1bqk2r/ppp1nppp/2np4/2b1p3/2B1P3/P1N2N2/1PPP1PPP/R1BQ1RK1 b kq - 0 6",
+     "sideToMove": "b",
+     "orient": "b",
+     "lastMove": {
+      "from": "a2",
+      "to": "a3",
+      "san": "a3"
+     },
+     "label": "After 6.a3 · Black to move"
+    },
+    "explain": null,
+    "starter": {
+     "sentences": [
+      "I’ve been through your game against giuoco_gio. This is the moment that mattered: after 6.a3 you played 6…Bg4, and the review marked it a mistake.",
+      "Ask me why, pick a question, or play a move on the board to ask “what if”. Every answer is checked against the engine before you see it."
+     ]
+    },
+    "suggestions": [
+     {
+      "key": "why_marked",
+      "label": "Why was 6…Bg4 a mistake?"
+     },
+     {
+      "key": "plan",
+      "label": "What’s the plan here?"
+     },
+     {
+      "key": "what_if",
+      "label": "What if Bxa3?"
+     }
+    ],
+    "engineLine": {
+     "fen": "r1bqk2r/ppp1nppp/2np4/2b1p3/2B1P3/P1N2N2/1PPP1PPP/R1BQ1RK1 b kq - 0 6",
+     "moveNo": 6,
+     "sideToMove": "b",
+     "san": [
+      "O-O",
+      "b4",
+      "Bd4",
+      "Nxd4",
+      "Nxd4",
+      "Ne2"
+     ],
+     "uci": [
+      "e8g8",
+      "b2b4",
+      "c5d4",
+      "f3d4",
+      "c6d4",
+      "c3e2"
+     ],
+     "evalText": "+0.1"
+    }
+   }
+  }
+ }
+}

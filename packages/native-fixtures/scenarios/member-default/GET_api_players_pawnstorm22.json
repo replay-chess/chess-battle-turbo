@@ -1,0 +1,174 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "player": {
+    "username": "pawnstorm22",
+    "displayName": "pawnstorm22",
+    "initials": "PA",
+    "avatarUrl": null,
+    "headline": {
+     "label": "Rapid",
+     "rating": 1149
+    },
+    "bio": null,
+    "countryCode": null,
+    "joinedAt": "2026-09-14T08:00:00.000Z",
+    "visibility": "public",
+    "ratings": {
+     "bullet": {
+      "rating": 1012,
+      "peak": 1048,
+      "games": 40,
+      "provisional": false
+     },
+     "blitz": {
+      "rating": 1088,
+      "peak": 1140,
+      "games": 118,
+      "provisional": false
+     },
+     "rapid": {
+      "rating": 1149,
+      "peak": 1177,
+      "games": 74,
+      "provisional": false
+     }
+    },
+    "gamesTotal": 232,
+    "gamesImported": 0,
+    "linked": [],
+    "ref": "cm3buai2lsntjk6xnp2zc1ood"
+   },
+   "access": "full",
+   "overview": {
+    "defaultPool": "rapid",
+    "ratingHistory": {
+     "pool": "rapid",
+     "points": [
+      [
+       1791916200,
+       1087
+      ],
+      [
+       1793125800,
+       1101
+      ],
+      [
+       1794335400,
+       1092
+      ],
+      [
+       1795285800,
+       1113
+      ],
+      [
+       1796322600,
+       1125
+      ],
+      [
+       1797100200,
+       1117
+      ],
+      [
+       1797705000,
+       1138
+      ],
+      [
+       1798050600,
+       1149
+      ]
+     ],
+     "first": 1087,
+     "last": 1149,
+     "peak": 1149,
+     "peakAt": "2026-12-23T18:30:00.000Z",
+     "delta": 62,
+     "aria": "rapid rating over 90 days, from 1087 to 1149, peak 1149"
+    },
+    "recentGames": [
+     {
+      "ref": "cm4fmecejs4p60q1e6erzoo3r",
+      "color": "b",
+      "result": "loss",
+      "opponent": {
+       "name": "knightowl_88",
+       "rating": 1093,
+       "kind": "member"
+      },
+      "headline": null,
+      "opening": {
+       "eco": "C41",
+       "name": "Philidor Defense"
+      },
+      "positionTitle": null,
+      "tc": {
+       "label": "Blitz 3+2",
+       "timeClass": "blitz"
+      },
+      "playedAt": "2026-12-22T19:52:00.000Z",
+      "playedAtLabel": "Dec 22",
+      "ratingDelta": -21,
+      "source": "replay",
+      "finalFen": "1k1R4/7R/8/4pB1p/7r/2P2P1P/PP2K3/6b1 b - - 6 43",
+      "analysisStatus": "none",
+      "momentsCount": 0,
+      "accuracy": null,
+      "hasComparison": false
+     },
+     {
+      "ref": "cmfps8e7j22dsxxz5ns9erx64",
+      "color": "w",
+      "result": "loss",
+      "opponent": {
+       "name": "knightowl_88",
+       "rating": 1045,
+       "kind": "member"
+      },
+      "headline": null,
+      "opening": {
+       "eco": "C30",
+       "name": "King's Gambit"
+      },
+      "positionTitle": null,
+      "tc": {
+       "label": "Blitz 5+0",
+       "timeClass": "blitz"
+      },
+      "playedAt": "2026-12-08T18:48:00.000Z",
+      "playedAtLabel": "Dec 8",
+      "ratingDelta": -24,
+      "source": "replay",
+      "finalFen": "k2r4/1p6/p7/4Q2p/P1Pp4/1P6/2q3PP/5R1K w - - 2 28",
+      "analysisStatus": "none",
+      "momentsCount": 0,
+      "accuracy": null,
+      "hasComparison": false
+     }
+    ],
+    "strengths": null,
+    "strengthsProgress": {
+     "analysed": 0,
+     "needed": 20
+    },
+    "milestones": [
+     {
+      "kind": "RATING_PEAK",
+      "key": "rapid",
+      "title": "New rapid peak 1149",
+      "detail": null,
+      "fen": null,
+      "href": null,
+      "progress": 1,
+      "target": 1,
+      "achievedAt": "2026-12-23T18:30:00.000Z"
+     }
+    ]
+   },
+   "states": {
+    "newUser": false,
+    "notLinked": true
+   }
+  }
+ }
+}

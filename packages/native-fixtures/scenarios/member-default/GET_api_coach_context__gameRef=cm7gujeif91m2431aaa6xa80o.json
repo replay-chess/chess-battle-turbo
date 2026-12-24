@@ -1,0 +1,97 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "scope": "game",
+   "thread": null,
+   "messages": [],
+   "nextCursor": null,
+   "game": {
+    "ref": "cm7gujeif91m2431aaa6xa80o",
+    "opponentName": "smith_morra_maya",
+    "userName": "knightowl_88",
+    "userRating": 1171,
+    "opponentRating": 1188,
+    "userRatingLabel": "1171",
+    "opponentRatingLabel": "1188",
+    "userColor": "b",
+    "result": "0-1",
+    "openingName": "Sicilian Defense: Smith-Morra Gambit Accepted"
+   },
+   "analysis": {
+    "status": "done",
+    "gradedPlies": 74,
+    "totalPlies": 74
+   },
+   "quota": {
+    "state": "ok",
+    "scope": null,
+    "period": "month",
+    "remainingToday": 26,
+    "remainingPeriod": 113,
+    "resetsAt": "2026-12-25T00:00:00.000Z",
+    "label": "ENGINE-CHECKED ANSWERS"
+   },
+   "limits": {
+    "questionMaxChars": 500
+   },
+   "plyView": {
+    "ply": 33,
+    "position": {
+     "fen": "r4rk1/1bq1bp2/p2ppn1Q/1p2n3/4P3/P1N2N1P/BP3PP1/2R2RK1 b - - 2 17",
+     "sideToMove": "b",
+     "orient": "b",
+     "lastMove": {
+      "from": "a1",
+      "to": "c1",
+      "san": "Rac1"
+     },
+     "label": "After 17.Rac1 · Black to move"
+    },
+    "explain": null,
+    "starter": {
+     "sentences": [
+      "I’ve been through your game against smith_morra_maya. This is the moment that mattered: after 17.Rac1 you played 17…Qd7, and the review marked it a blunder.",
+      "Ask me why, pick a question, or play a move on the board to ask “what if”. Every answer is checked against the engine before you see it."
+     ]
+    },
+    "suggestions": [
+     {
+      "key": "why_marked",
+      "label": "Why was 17…Qd7 a blunder?"
+     },
+     {
+      "key": "plan",
+      "label": "What’s the plan here?"
+     },
+     {
+      "key": "what_if",
+      "label": "What if Qxc3?"
+     }
+    ],
+    "engineLine": {
+     "fen": "r4rk1/1bq1bp2/p2ppn1Q/1p2n3/4P3/P1N2N1P/BP3PP1/2R2RK1 b - - 2 17",
+     "moveNo": 17,
+     "sideToMove": "b",
+     "san": [
+      "Nh7",
+      "Nxe5",
+      "dxe5",
+      "Bxe6",
+      "fxe6",
+      "Qxe6+"
+     ],
+     "uci": [
+      "f6h7",
+      "f3e5",
+      "d6e5",
+      "a2e6",
+      "f7e6",
+      "h6e6"
+     ],
+     "evalText": "−1.7"
+    }
+   }
+  }
+ }
+}

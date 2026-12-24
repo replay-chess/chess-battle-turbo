@@ -1,0 +1,48 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "runs": [
+    {
+     "ref": "cmayz1r3sqblo1e51xjx3j262",
+     "provider": "chesscom",
+     "trigger": "daily",
+     "status": "done",
+     "phase": null,
+     "seen": 20,
+     "total": 20,
+     "imported": 20,
+     "skipped": 0,
+     "analysisQueued": 20,
+     "analysed": 18,
+     "error": null,
+     "startedAt": "2026-12-24T14:55:00.000Z",
+     "finishedAt": "2026-12-24T14:56:00.000Z",
+     "updatedAt": "2026-12-24T14:56:00.000Z"
+    },
+    {
+     "ref": "cmjfnkdxpsrk0orzsotbgsrhb",
+     "provider": "lichess",
+     "trigger": "daily",
+     "status": "done",
+     "phase": null,
+     "seen": 8,
+     "total": 8,
+     "imported": 8,
+     "skipped": 0,
+     "analysisQueued": 8,
+     "analysed": 6,
+     "error": null,
+     "startedAt": "2026-12-24T14:55:00.000Z",
+     "finishedAt": "2026-12-24T14:56:00.000Z",
+     "updatedAt": "2026-12-24T14:56:00.000Z"
+    }
+   ],
+   "firstReview": {
+    "gameRef": "cmuiis3aktoq8d299j90i4r67",
+    "analysisStatus": "done",
+    "momentsCount": 3
+   }
+  }
+ }
+}

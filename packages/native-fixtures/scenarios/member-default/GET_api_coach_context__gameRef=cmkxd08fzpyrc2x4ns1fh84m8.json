@@ -1,0 +1,97 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "scope": "game",
+   "thread": null,
+   "messages": [],
+   "nextCursor": null,
+   "game": {
+    "ref": "cmkxd08fzpyrc2x4ns1fh84m8",
+    "opponentName": "zugzwang_zoe",
+    "userName": "knightowl_88",
+    "userRating": 1107,
+    "opponentRating": 1240,
+    "userRatingLabel": "1107",
+    "opponentRatingLabel": "1240",
+    "userColor": "b",
+    "result": "1/2-1/2",
+    "openingName": "French Defense: King's Indian Attack"
+   },
+   "analysis": {
+    "status": "done",
+    "gradedPlies": 49,
+    "totalPlies": 49
+   },
+   "quota": {
+    "state": "ok",
+    "scope": null,
+    "period": "month",
+    "remainingToday": 26,
+    "remainingPeriod": 113,
+    "resetsAt": "2026-12-25T00:00:00.000Z",
+    "label": "ENGINE-CHECKED ANSWERS"
+   },
+   "limits": {
+    "questionMaxChars": 500
+   },
+   "plyView": {
+    "ply": 19,
+    "position": {
+     "fen": "r2qk2r/1bp1nppp/p1n1p3/1pb5/4P3/2P2N2/PPQNBPPP/R1B2RK1 b kq - 2 10",
+     "sideToMove": "b",
+     "orient": "b",
+     "lastMove": {
+      "from": "d1",
+      "to": "c2",
+      "san": "Qc2"
+     },
+     "label": "After 10.Qc2 · Black to move"
+    },
+    "explain": null,
+    "starter": {
+     "sentences": [
+      "I’ve been through your game against zugzwang_zoe. This is the moment that mattered: after 10.Qc2 you played 10…Qd6, and the review marked it a mistake.",
+      "Ask me why, pick a question, or play a move on the board to ask “what if”. Every answer is checked against the engine before you see it."
+     ]
+    },
+    "suggestions": [
+     {
+      "key": "why_marked",
+      "label": "Why was 10…Qd6 a mistake?"
+     },
+     {
+      "key": "plan",
+      "label": "What’s the plan here?"
+     },
+     {
+      "key": "what_if",
+      "label": "What if Qxd2?"
+     }
+    ],
+    "engineLine": {
+     "fen": "r2qk2r/1bp1nppp/p1n1p3/1pb5/4P3/2P2N2/PPQNBPPP/R1B2RK1 b kq - 2 10",
+     "moveNo": 10,
+     "sideToMove": "b",
+     "san": [
+      "Ng6",
+      "a4",
+      "O-O",
+      "Rd1",
+      "Qe7",
+      "b4"
+     ],
+     "uci": [
+      "e7g6",
+      "a2a4",
+      "e8g8",
+      "f1d1",
+      "d8e7",
+      "b2b4"
+     ],
+     "evalText": "+0.8"
+    }
+   }
+  }
+ }
+}

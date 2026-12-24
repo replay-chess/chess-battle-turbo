@@ -1,0 +1,7 @@
+{
+ "status": 200,
+ "headers": {
+  "content-type": "application/x-chess-pgn; charset=utf-8"
+ },
+ "body": ""
+}

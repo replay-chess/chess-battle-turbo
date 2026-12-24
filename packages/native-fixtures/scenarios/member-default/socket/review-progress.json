@@ -1,0 +1,250 @@
+{
+ "v": 1,
+ "name": "review-progress",
+ "title": "The review of a game that is being analysed: queued, eight plies at a time, writing, done, new cards",
+ "start": "name",
+ "open": "/review/cmxf814kvxykm9wdry95a7m5q",
+ "hello": {
+  "bootId": "fixtureBoot1",
+  "useq": 40,
+  "serverNow": 1798137000000
+ },
+ "always": {
+  "clock:ping": {
+   "ok": true,
+   "c": "$c",
+   "s": "$now"
+  },
+  "session:refresh_token": {
+   "ok": true,
+   "ent": 1799173800
+  },
+  "presence:watch": {
+   "ok": true,
+   "states": []
+  },
+  "presence:unwatch": {
+   "ok": true
+  },
+  "game:leave": {
+   "ok": true
+  },
+  "queue:leave": {
+   "ok": true
+  },
+  "tournament:unwatch": {
+   "ok": true
+  },
+  "tournament:cancel_search": {
+   "ok": true
+  },
+  "live:list": {
+   "ok": true,
+   "games": []
+  }
+ },
+ "steps": [
+  {
+   "do": "emit",
+   "t": 300,
+   "afterMs": 300,
+   "event": "analysis:queued",
+   "payload": {
+    "v": 1,
+    "gameRef": "cmxf814kvxykm9wdry95a7m5q",
+    "position": 0,
+    "etaSec": 25,
+    "useq": 41
+   }
+  },
+  {
+   "do": "emit",
+   "t": 2100,
+   "afterMs": 1800,
+   "event": "analysis:progress",
+   "payload": {
+    "v": 1,
+    "gameRef": "cmxf814kvxykm9wdry95a7m5q",
+    "from": 0,
+    "gradedPlies": 8,
+    "totalPlies": 33,
+    "evals": [
+     39,
+     36,
+     39,
+     34,
+     55,
+     46,
+     52,
+     53,
+     61
+    ],
+    "best": "e2e4 e7e6 g1f3 b8c6 d2d4 e5d4 f3d4 g8f6",
+    "j": "kkkkkkkE",
+    "depthP50": 18,
+    "useq": 42
+   }
+  },
+  {
+   "do": "emit",
+   "t": 3000,
+   "afterMs": 900,
+   "event": "analysis:progress",
+   "payload": {
+    "v": 1,
+    "gameRef": "cmxf814kvxykm9wdry95a7m5q",
+    "from": 8,
+    "gradedPlies": 16,
+    "totalPlies": 33,
+    "evals": [
+     43,
+     48,
+     37,
+     45,
+     34,
+     94,
+     107,
+     109
+    ],
+    "best": "f1b5 g7g6 b1c3 f8g7 d4c6 c6d4 d1d2 c6e5",
+    "j": "EbEbEIbE",
+    "depthP50": 18,
+    "useq": 43
+   }
+  },
+  {
+   "do": "emit",
+   "t": 3900,
+   "afterMs": 900,
+   "event": "analysis:progress",
+   "payload": {
+    "v": 1,
+    "gameRef": "cmxf814kvxykm9wdry95a7m5q",
+    "from": 16,
+    "gradedPlies": 24,
+    "totalPlies": 33,
+    "evals": [
+     101,
+     144,
+     132,
+     180,
+     161,
+     171,
+     153,
+     181
+    ],
+    "best": "e1c1 c6e5 e3d4 g7d4 d4g7 g8g7 c4e2 h7h5",
+    "j": "bgGgbGEg",
+    "depthP50": 18,
+    "useq": 44
+   }
+  },
+  {
+   "do": "emit",
+   "t": 4800,
+   "afterMs": 900,
+   "event": "analysis:progress",
+   "payload": {
+    "v": 1,
+    "gameRef": "cmxf814kvxykm9wdry95a7m5q",
+    "from": 24,
+    "gradedPlies": 32,
+    "totalPlies": 33,
+    "evals": [
+     96,
+     119,
+     72,
+     170,
+     169,
+     183,
+     198,
+     184
+    ],
+    "best": "c4e2 f7e6 f2f4 g6g5 h5g6 f6g6 d2h6 g7f7",
+    "j": "IGgIbEbG",
+    "depthP50": 18,
+    "useq": 45
+   }
+  },
+  {
+   "do": "emit",
+   "t": 5700,
+   "afterMs": 900,
+   "event": "analysis:progress",
+   "payload": {
+    "v": 1,
+    "gameRef": "cmxf814kvxykm9wdry95a7m5q",
+    "from": 32,
+    "gradedPlies": 33,
+    "totalPlies": 33,
+    "evals": [
+     -32
+    ],
+    "best": "h6h7",
+    "j": "X",
+    "depthP50": 18,
+    "useq": 46
+   }
+  },
+  {
+   "do": "emit",
+   "t": 6300,
+   "afterMs": 600,
+   "event": "analysis:writing",
+   "payload": {
+    "v": 1,
+    "gameRef": "cmxf814kvxykm9wdry95a7m5q",
+    "at": 0,
+    "of": 1,
+    "useq": 47
+   }
+  },
+  {
+   "do": "emit",
+   "t": 6900,
+   "afterMs": 600,
+   "event": "analysis:writing",
+   "payload": {
+    "v": 1,
+    "gameRef": "cmxf814kvxykm9wdry95a7m5q",
+    "at": 1,
+    "of": 1,
+    "useq": 48
+   }
+  },
+  {
+   "do": "emit",
+   "t": 7400,
+   "afterMs": 500,
+   "event": "analysis:done",
+   "payload": {
+    "v": 1,
+    "gameRef": "cmxf814kvxykm9wdry95a7m5q",
+    "analysisVersion": 1,
+    "accuracy": 89,
+    "momentsCount": 1,
+    "headline": "1 inaccuracy",
+    "coachLine": null,
+    "isClean": false,
+    "bank": null,
+    "bankAdded": null,
+    "bankDue": 10,
+    "useq": 49
+   }
+  },
+  {
+   "do": "emit",
+   "t": 7800,
+   "afterMs": 400,
+   "event": "bank:due_changed",
+   "payload": {
+    "v": 1,
+    "bankDue": 10,
+    "dueRaw": 18,
+    "total": 81,
+    "nextAt": "2026-12-25T08:00:00.000Z",
+    "useq": 50
+   }
+  }
+ ]
+}

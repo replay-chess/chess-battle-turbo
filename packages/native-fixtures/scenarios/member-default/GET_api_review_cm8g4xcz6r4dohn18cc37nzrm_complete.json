@@ -1,0 +1,46 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "v": 1,
+   "ref": "cm8g4xcz6r4dohn18cc37nzrm",
+   "header": {
+    "eyebrow": "Review · vs alapin_al · 1–0",
+    "opponentName": "alapin_al",
+    "resultLabel": "1–0"
+   },
+   "accuracy": 96,
+   "moments": [],
+   "found": 0,
+   "reviewed": 0,
+   "isClean": true,
+   "bestDecision": "Your best decision: 10.Qa4+, the only move that held.",
+   "brilliant": 0,
+   "standouts": [
+    {
+     "ply": 18,
+     "moveLabel": "10.",
+     "fenAfter": "rnbqkb1r/1p3pp1/p2p3p/3Pp3/Q3n3/5N2/PP1BBPPP/RN3RK1 b kq - 1 10",
+     "san": "Qa4+",
+     "judgement": "great",
+     "caption": "10.Qa4+ was the only good move."
+    },
+    {
+     "ply": 20,
+     "moveLabel": "11.",
+     "fenAfter": "rnb1kb1r/1p1q1pp1/p2p3p/3Pp3/4Q3/5N2/PP1BBPPP/RN3RK1 b kq - 0 11",
+     "san": "Qxe4",
+     "judgement": "great",
+     "caption": "11.Qxe4 was the only good move."
+    }
+   ],
+   "bestThisMonth": false,
+   "partial": true,
+   "shareEnabled": true,
+   "added": 0,
+   "nextDueAt": null,
+   "nextDueLabel": null,
+   "drillHref": null
+  }
+ }
+}

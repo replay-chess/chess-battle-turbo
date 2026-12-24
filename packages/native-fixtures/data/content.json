@@ -1,0 +1,4957 @@
+{
+ "help": {
+  "web": {
+   "platform": "web",
+   "topics": [
+    {
+     "id": "getting-started",
+     "name": "Getting started",
+     "description": "Linking Chess.com, importing, pricing"
+    },
+    {
+     "id": "training",
+     "name": "Training",
+     "description": "Puzzles, patterns, time controls"
+    },
+    {
+     "id": "coach-review",
+     "name": "Coach & review",
+     "description": "Verified lines, grades, Mistake Bank"
+    },
+    {
+     "id": "billing",
+     "name": "Billing",
+     "description": "Prices, cancelling, payments"
+    },
+    {
+     "id": "account",
+     "name": "Account",
+     "description": "Password, email, connected accounts"
+    }
+   ],
+   "answers": [
+    {
+     "id": "link-chesscom",
+     "topic": "getting-started",
+     "q": "How do I link my Chess.com account?",
+     "a": "Go to Settings · Connected accounts and enter your Chess.com username. We read your public games only, never your password.",
+     "links": [
+      {
+       "label": "Connected accounts",
+       "href": "/settings/connected"
+      }
+     ]
+    },
+    {
+     "id": "connect-lichess",
+     "topic": "getting-started",
+     "q": "Can I connect Lichess?",
+     "a": "Yes. Connect Lichess opens Lichess so you can approve read-only access, then brings you back.",
+     "links": []
+    },
+    {
+     "id": "free-trial",
+     "topic": "getting-started",
+     "q": "Is there a free trial?",
+     "a": "Yes, 7 days, once per person. Checkout needs a card; it is charged on day 8 ($5 a month or $50 a year) unless you cancel before then. There is no free plan.",
+     "links": [
+      {
+       "label": "Pricing",
+       "href": "/pricing"
+      }
+     ]
+    },
+    {
+     "id": "what-the-coach-does",
+     "topic": "getting-started",
+     "q": "What does the coach do with my games?",
+     "a": "It analyses every game you import, finds the two or three moments that decided it, and saves each mistake to your Mistake Bank as a puzzle.",
+     "links": []
+    },
+    {
+     "id": "importing-time",
+     "topic": "getting-started",
+     "q": "How long does importing take?",
+     "a": "Importing starts when your trial begins and runs in the background, so you can start training straight away.",
+     "links": []
+    },
+    {
+     "id": "change-level-goals",
+     "topic": "getting-started",
+     "q": "Can I change my level and goals later?",
+     "a": "Yes. Everything you picked during setup can be changed later in Settings.",
+     "links": []
+    },
+    {
+     "id": "daily-puzzles",
+     "topic": "training",
+     "q": "Where do my daily puzzles come from?",
+     "a": "From your own games. Each mistake the coach finds becomes a puzzle, and it comes back on a schedule until you solve it quickly.",
+     "links": []
+    },
+    {
+     "id": "weakness-profile",
+     "topic": "training",
+     "q": "What is the Weakness Profile?",
+     "a": "The patterns that cost you the most games, ranked, with drills for each. It updates as new games are analysed.",
+     "links": []
+    },
+    {
+     "id": "study-phase",
+     "topic": "training",
+     "q": "What is the study phase?",
+     "a": "Before a legend position starts, both players get a short timed look at the board. Moves are blocked until the study timer ends.",
+     "links": []
+    },
+    {
+     "id": "disconnect",
+     "topic": "training",
+     "q": "What happens if I disconnect?",
+     "a": "You have 30 seconds to reconnect. After that the game is lost on time, even against the bot.",
+     "links": []
+    },
+    {
+     "id": "friends-and-bots",
+     "topic": "training",
+     "q": "Can I play friends and bots?",
+     "a": "Yes, as often as you like. The coach reviews those games too.",
+     "links": []
+    },
+    {
+     "id": "time-control",
+     "topic": "training",
+     "q": "Which time control does a position use?",
+     "a": "Each legend position has its own time control, shown on its card, for example 5+3.",
+     "links": []
+    },
+    {
+     "id": "verified",
+     "topic": "coach-review",
+     "q": "What does Verified mean?",
+     "a": "Each coach sentence was checked against the board and the engine before it was shown. Sentences that fail are dropped.",
+     "links": []
+    },
+    {
+     "id": "move-grades",
+     "topic": "coach-review",
+     "q": "How are moves graded?",
+     "a": "By how much each move changes your winning chances. The full method is on How We Grade.",
+     "links": [
+      {
+       "label": "How We Grade",
+       "href": "/how-we-grade"
+      }
+     ]
+    },
+    {
+     "id": "ask-the-coach",
+     "topic": "coach-review",
+     "q": "Can I ask the coach about a move?",
+     "a": "Yes, about any move of any game. A short fair-use pause applies if a lot of questions arrive at once.",
+     "links": [
+      {
+       "label": "Fair use",
+       "href": "/help#fair-use"
+      }
+     ]
+    },
+    {
+     "id": "fair-use",
+     "topic": "coach-review",
+     "q": "Is there a limit on questions to the coach?",
+     "a": "Ask about any move. To keep the coach fast for everyone there is a fair-use limit: 30 questions a day and 150 a month; during the free trial, 10 a day and 40 in total.",
+     "links": []
+    },
+    {
+     "id": "mistake-bank",
+     "topic": "coach-review",
+     "q": "What is the Mistake Bank?",
+     "a": "Positions where you went wrong, saved so you can drill them again. Every mistake is kept.",
+     "links": []
+    },
+    {
+     "id": "review-speed",
+     "topic": "coach-review",
+     "q": "How fast is a game reviewed?",
+     "a": "Usually within a minute of the game ending, whether you played it here or on Chess.com.",
+     "links": []
+    },
+    {
+     "id": "legend-comparison",
+     "topic": "coach-review",
+     "q": "What is the narrated legend comparison?",
+     "a": "The coach compares a moment in your game with a legend game that turned on the same idea, and narrates each one.",
+     "links": []
+    },
+    {
+     "id": "how-do-i-cancel",
+     "topic": "billing",
+     "q": "How do I cancel?",
+     "a": "Profile · Membership · Cancel. During the trial you are not charged at all; after it, you keep access until the end of the paid period. New memberships have a 15-day money-back guarantee: a full refund within 15 days of your first payment, once per person. Lifetime access has nothing to cancel.",
+     "links": []
+    },
+    {
+     "id": "payment-failed",
+     "topic": "billing",
+     "q": "My payment failed. Do I lose access?",
+     "a": "Not straight away. You keep access until the end of the paid period while you update your card.",
+     "links": []
+    },
+    {
+     "id": "who-processes-payments",
+     "topic": "billing",
+     "q": "Who processes payments?",
+     "a": "Checkout runs on the secure page of Polar, our merchant of record: it takes the payment and handles sales tax and VAT. Prices in USD, tax included. We never see your card number.",
+     "links": []
+    },
+    {
+     "id": "how-much",
+     "topic": "billing",
+     "q": "How much does it cost?",
+     "a": "$5 a month, or $50 a year (about $4.17 a month), or $200 once for lifetime access with no renewals. Prices in USD, tax included.",
+     "links": [
+      {
+       "label": "Pricing",
+       "href": "/pricing"
+      }
+     ]
+    },
+    {
+     "id": "switch-plans",
+     "topic": "billing",
+     "q": "Can I switch between monthly and yearly?",
+     "a": "Upgrading to yearly applies now, prorated. Moving to monthly starts at your renewal date. Lifetime ($200 once) ends your subscription at once and refunds the unused days of your last payment.",
+     "links": []
+    },
+    {
+     "id": "data-after-cancel",
+     "topic": "billing",
+     "q": "What happens to my data if I cancel?",
+     "a": "Your games, reviews and Mistake Bank stay saved. New games aren't analysed, and puzzles and the coach pause until you renew.",
+     "links": []
+    },
+    {
+     "id": "delete-account",
+     "topic": "account",
+     "q": "How do I delete my account?",
+     "a": "Settings · Account · Delete account. It cancels an active membership at once. If you paid in the last 15 days and want a refund, write to help@example.com first.",
+     "links": []
+    },
+    {
+     "id": "disconnect-accounts",
+     "topic": "account",
+     "q": "How do I disconnect Chess.com or Lichess?",
+     "a": "Settings · Connected accounts. Disconnecting stops new games from being imported.",
+     "links": []
+    },
+    {
+     "id": "reset-password",
+     "topic": "account",
+     "q": "How do I reset my password?",
+     "a": "Choose Forgot password on the sign-in page and we'll email you a 6-digit code.",
+     "links": [
+      {
+       "label": "Reset password",
+       "href": "/reset-password"
+      }
+     ]
+    },
+    {
+     "id": "what-we-import",
+     "topic": "account",
+     "q": "What do you import from my chess accounts?",
+     "a": "Your rated games and ratings per time control. Never your password, messages or friends.",
+     "links": []
+    },
+    {
+     "id": "change-email",
+     "topic": "account",
+     "q": "How do I change my email address?",
+     "a": "Settings · Account. We send a 6-digit code to the new address; enter it and the change applies.",
+     "links": []
+    },
+    {
+     "id": "sign-out",
+     "topic": "account",
+     "q": "How do I sign out?",
+     "a": "Use Sign out in the top bar, or in Settings · Account.",
+     "links": []
+    }
+   ],
+   "popular": [
+    {
+     "id": "how-we-grade",
+     "label": "Coach & review",
+     "title": "How We Grade Moves",
+     "body": "How each move's grade is worked out.",
+     "href": "/how-we-grade"
+    },
+    {
+     "id": "whats-included",
+     "label": "Billing",
+     "title": "What’s Included",
+     "body": "The 7-day free trial, the price and what’s included.",
+     "href": "/pricing"
+    },
+    {
+     "id": "link-chesscom",
+     "label": "Getting started",
+     "title": "Link Chess.com",
+     "body": "Connect once and every game is analysed.",
+     "href": "/help#getting-started",
+     "signedInHref": "/settings/connected"
+    }
+   ]
+  },
+  "ios": {
+   "platform": "ios",
+   "topics": [
+    {
+     "id": "getting-started",
+     "name": "Getting started",
+     "description": "Linking Chess.com, importing, pricing"
+    },
+    {
+     "id": "training",
+     "name": "Training",
+     "description": "Puzzles, patterns, time controls"
+    },
+    {
+     "id": "coach-review",
+     "name": "Coach & review",
+     "description": "Verified lines, grades, Mistake Bank"
+    },
+    {
+     "id": "billing",
+     "name": "Billing",
+     "description": "Prices, cancelling, payments"
+    },
+    {
+     "id": "account",
+     "name": "Account",
+     "description": "Password, email, connected accounts"
+    }
+   ],
+   "answers": [
+    {
+     "id": "link-chesscom",
+     "topic": "getting-started",
+     "q": "How do I link my Chess.com account?",
+     "a": "Go to Settings · Connected accounts and enter your Chess.com username. We read your public games only, never your password.",
+     "links": [
+      {
+       "label": "Connected accounts",
+       "href": "/settings/connected"
+      }
+     ]
+    },
+    {
+     "id": "connect-lichess",
+     "topic": "getting-started",
+     "q": "Can I connect Lichess?",
+     "a": "Yes. Connect Lichess opens Lichess so you can approve read-only access, then brings you back.",
+     "links": []
+    },
+    {
+     "id": "free-trial",
+     "topic": "getting-started",
+     "q": "Is there a free trial?",
+     "a": "Yes, 7 days, once per person. The App Store charges your Apple Account when the trial ends unless you cancel at least a day before. There is no free plan.",
+     "links": []
+    },
+    {
+     "id": "what-the-coach-does",
+     "topic": "getting-started",
+     "q": "What does the coach do with my games?",
+     "a": "It analyses every game you import, finds the two or three moments that decided it, and saves each mistake to your Mistake Bank as a puzzle.",
+     "links": []
+    },
+    {
+     "id": "importing-time",
+     "topic": "getting-started",
+     "q": "How long does importing take?",
+     "a": "Importing starts when your trial begins and runs in the background, so you can start training straight away.",
+     "links": []
+    },
+    {
+     "id": "change-level-goals",
+     "topic": "getting-started",
+     "q": "Can I change my level and goals later?",
+     "a": "Yes. Everything you picked during setup can be changed later in Settings.",
+     "links": []
+    },
+    {
+     "id": "daily-puzzles",
+     "topic": "training",
+     "q": "Where do my daily puzzles come from?",
+     "a": "From your own games. Each mistake the coach finds becomes a puzzle, and it comes back on a schedule until you solve it quickly.",
+     "links": []
+    },
+    {
+     "id": "weakness-profile",
+     "topic": "training",
+     "q": "What is the Weakness Profile?",
+     "a": "The patterns that cost you the most games, ranked, with drills for each. It updates as new games are analysed.",
+     "links": []
+    },
+    {
+     "id": "study-phase",
+     "topic": "training",
+     "q": "What is the study phase?",
+     "a": "Before a legend position starts, both players get a short timed look at the board. Moves are blocked until the study timer ends.",
+     "links": []
+    },
+    {
+     "id": "disconnect",
+     "topic": "training",
+     "q": "What happens if I disconnect?",
+     "a": "You have 30 seconds to reconnect. After that the game is lost on time, even against the bot.",
+     "links": []
+    },
+    {
+     "id": "friends-and-bots",
+     "topic": "training",
+     "q": "Can I play friends and bots?",
+     "a": "Yes, as often as you like. The coach reviews those games too.",
+     "links": []
+    },
+    {
+     "id": "time-control",
+     "topic": "training",
+     "q": "Which time control does a position use?",
+     "a": "Each legend position has its own time control, shown on its card, for example 5+3.",
+     "links": []
+    },
+    {
+     "id": "verified",
+     "topic": "coach-review",
+     "q": "What does Verified mean?",
+     "a": "Each coach sentence was checked against the board and the engine before it was shown. Sentences that fail are dropped.",
+     "links": []
+    },
+    {
+     "id": "move-grades",
+     "topic": "coach-review",
+     "q": "How are moves graded?",
+     "a": "By how much each move changes your winning chances. The full method is on How We Grade.",
+     "links": [
+      {
+       "label": "How We Grade",
+       "href": "/how-we-grade"
+      }
+     ]
+    },
+    {
+     "id": "ask-the-coach",
+     "topic": "coach-review",
+     "q": "Can I ask the coach about a move?",
+     "a": "Yes, about any move of any game. A short fair-use pause applies if a lot of questions arrive at once.",
+     "links": [
+      {
+       "label": "Fair use",
+       "href": "/help#fair-use"
+      }
+     ]
+    },
+    {
+     "id": "fair-use",
+     "topic": "coach-review",
+     "q": "Is there a limit on questions to the coach?",
+     "a": "Ask about any move. To keep the coach fast for everyone there is a fair-use limit: 30 questions a day and 150 a month; during the free trial, 10 a day and 40 in total.",
+     "links": []
+    },
+    {
+     "id": "mistake-bank",
+     "topic": "coach-review",
+     "q": "What is the Mistake Bank?",
+     "a": "Positions where you went wrong, saved so you can drill them again. Every mistake is kept.",
+     "links": []
+    },
+    {
+     "id": "review-speed",
+     "topic": "coach-review",
+     "q": "How fast is a game reviewed?",
+     "a": "Usually within a minute of the game ending, whether you played it here or on Chess.com.",
+     "links": []
+    },
+    {
+     "id": "legend-comparison",
+     "topic": "coach-review",
+     "q": "What is the narrated legend comparison?",
+     "a": "The coach compares a moment in your game with a legend game that turned on the same idea, and narrates each one.",
+     "links": []
+    },
+    {
+     "id": "how-do-i-cancel",
+     "topic": "billing",
+     "q": "How do I cancel?",
+     "a": "If you subscribed in the app, cancel in Settings · your name · Subscriptions on your iPhone or iPad. If you subscribed on our website, cancel in Settings · Membership. Cancel during the trial and you are not charged; after it, you keep access until the end of the paid period. Apple decides on refunds for App Store purchases: ask at reportaproblem.apple.com. Lifetime access has nothing to cancel.",
+     "links": []
+    },
+    {
+     "id": "payment-failed",
+     "topic": "billing",
+     "q": "My payment failed. Do I lose access?",
+     "a": "Not straight away. You keep access until the end of the paid period. If you subscribed in the app, update the payment method of your Apple Account.",
+     "links": []
+    },
+    {
+     "id": "who-processes-payments",
+     "topic": "billing",
+     "q": "Who processes payments?",
+     "a": "The App Store takes payments made in the app and charges your Apple Account. We never see your card number.",
+     "links": []
+    },
+    {
+     "id": "how-much",
+     "topic": "billing",
+     "q": "How much does it cost?",
+     "a": "Monthly, yearly and lifetime access are listed with their prices in Settings · Membership. The App Store shows the exact amount in your currency before you confirm.",
+     "links": []
+    },
+    {
+     "id": "switch-plans",
+     "topic": "billing",
+     "q": "Can I switch between monthly and yearly?",
+     "a": "Yes. If you subscribed in the app, change the plan in Settings · your name · Subscriptions on your iPhone or iPad; the App Store shows when the change applies and what you pay. Lifetime access is a one-time purchase and does not end a subscription, so cancel the subscription as well.",
+     "links": []
+    },
+    {
+     "id": "data-after-cancel",
+     "topic": "billing",
+     "q": "What happens to my data if I cancel?",
+     "a": "Your games, reviews and Mistake Bank stay saved. New games aren't analysed, and puzzles and the coach pause until you renew.",
+     "links": []
+    },
+    {
+     "id": "delete-account",
+     "topic": "account",
+     "q": "How do I delete my account?",
+     "a": "Settings · Account · Delete account. It cancels a membership you bought on our website. A subscription bought through the App Store is not stopped by it: cancel that first in Settings · your name · Subscriptions on your iPhone or iPad.",
+     "links": []
+    },
+    {
+     "id": "disconnect-accounts",
+     "topic": "account",
+     "q": "How do I disconnect Chess.com or Lichess?",
+     "a": "Settings · Connected accounts. Disconnecting stops new games from being imported.",
+     "links": []
+    },
+    {
+     "id": "reset-password",
+     "topic": "account",
+     "q": "How do I reset my password?",
+     "a": "Choose Forgot password on the sign-in page and we'll email you a 6-digit code.",
+     "links": [
+      {
+       "label": "Reset password",
+       "href": "/reset-password"
+      }
+     ]
+    },
+    {
+     "id": "what-we-import",
+     "topic": "account",
+     "q": "What do you import from my chess accounts?",
+     "a": "Your rated games and ratings per time control. Never your password, messages or friends.",
+     "links": []
+    },
+    {
+     "id": "change-email",
+     "topic": "account",
+     "q": "How do I change my email address?",
+     "a": "Settings · Account. We send a 6-digit code to the new address; enter it and the change applies.",
+     "links": []
+    },
+    {
+     "id": "sign-out",
+     "topic": "account",
+     "q": "How do I sign out?",
+     "a": "Use Sign out in Settings · Account.",
+     "links": []
+    }
+   ],
+   "popular": [
+    {
+     "id": "how-we-grade",
+     "label": "Coach & review",
+     "title": "How We Grade Moves",
+     "body": "How each move's grade is worked out.",
+     "href": "/how-we-grade"
+    },
+    {
+     "id": "link-chesscom",
+     "label": "Getting started",
+     "title": "Link Chess.com",
+     "body": "Connect once and every game is analysed.",
+     "href": "/help#getting-started",
+     "signedInHref": "/settings/connected"
+    }
+   ]
+  },
+  "android": {
+   "platform": "android",
+   "topics": [
+    {
+     "id": "getting-started",
+     "name": "Getting started",
+     "description": "Linking Chess.com, importing, pricing"
+    },
+    {
+     "id": "training",
+     "name": "Training",
+     "description": "Puzzles, patterns, time controls"
+    },
+    {
+     "id": "coach-review",
+     "name": "Coach & review",
+     "description": "Verified lines, grades, Mistake Bank"
+    },
+    {
+     "id": "billing",
+     "name": "Billing",
+     "description": "Prices, cancelling, payments"
+    },
+    {
+     "id": "account",
+     "name": "Account",
+     "description": "Password, email, connected accounts"
+    }
+   ],
+   "answers": [
+    {
+     "id": "link-chesscom",
+     "topic": "getting-started",
+     "q": "How do I link my Chess.com account?",
+     "a": "Go to Settings · Connected accounts and enter your Chess.com username. We read your public games only, never your password.",
+     "links": [
+      {
+       "label": "Connected accounts",
+       "href": "/settings/connected"
+      }
+     ]
+    },
+    {
+     "id": "connect-lichess",
+     "topic": "getting-started",
+     "q": "Can I connect Lichess?",
+     "a": "Yes. Connect Lichess opens Lichess so you can approve read-only access, then brings you back.",
+     "links": []
+    },
+    {
+     "id": "free-trial",
+     "topic": "getting-started",
+     "q": "Is there a free trial?",
+     "a": "Yes, 7 days, once per person. Google Play charges your Google Account when the trial ends unless you cancel at least a day before. There is no free plan.",
+     "links": []
+    },
+    {
+     "id": "what-the-coach-does",
+     "topic": "getting-started",
+     "q": "What does the coach do with my games?",
+     "a": "It analyses every game you import, finds the two or three moments that decided it, and saves each mistake to your Mistake Bank as a puzzle.",
+     "links": []
+    },
+    {
+     "id": "importing-time",
+     "topic": "getting-started",
+     "q": "How long does importing take?",
+     "a": "Importing starts when your trial begins and runs in the background, so you can start training straight away.",
+     "links": []
+    },
+    {
+     "id": "change-level-goals",
+     "topic": "getting-started",
+     "q": "Can I change my level and goals later?",
+     "a": "Yes. Everything you picked during setup can be changed later in Settings.",
+     "links": []
+    },
+    {
+     "id": "daily-puzzles",
+     "topic": "training",
+     "q": "Where do my daily puzzles come from?",
+     "a": "From your own games. Each mistake the coach finds becomes a puzzle, and it comes back on a schedule until you solve it quickly.",
+     "links": []
+    },
+    {
+     "id": "weakness-profile",
+     "topic": "training",
+     "q": "What is the Weakness Profile?",
+     "a": "The patterns that cost you the most games, ranked, with drills for each. It updates as new games are analysed.",
+     "links": []
+    },
+    {
+     "id": "study-phase",
+     "topic": "training",
+     "q": "What is the study phase?",
+     "a": "Before a legend position starts, both players get a short timed look at the board. Moves are blocked until the study timer ends.",
+     "links": []
+    },
+    {
+     "id": "disconnect",
+     "topic": "training",
+     "q": "What happens if I disconnect?",
+     "a": "You have 30 seconds to reconnect. After that the game is lost on time, even against the bot.",
+     "links": []
+    },
+    {
+     "id": "friends-and-bots",
+     "topic": "training",
+     "q": "Can I play friends and bots?",
+     "a": "Yes, as often as you like. The coach reviews those games too.",
+     "links": []
+    },
+    {
+     "id": "time-control",
+     "topic": "training",
+     "q": "Which time control does a position use?",
+     "a": "Each legend position has its own time control, shown on its card, for example 5+3.",
+     "links": []
+    },
+    {
+     "id": "verified",
+     "topic": "coach-review",
+     "q": "What does Verified mean?",
+     "a": "Each coach sentence was checked against the board and the engine before it was shown. Sentences that fail are dropped.",
+     "links": []
+    },
+    {
+     "id": "move-grades",
+     "topic": "coach-review",
+     "q": "How are moves graded?",
+     "a": "By how much each move changes your winning chances. The full method is on How We Grade.",
+     "links": [
+      {
+       "label": "How We Grade",
+       "href": "/how-we-grade"
+      }
+     ]
+    },
+    {
+     "id": "ask-the-coach",
+     "topic": "coach-review",
+     "q": "Can I ask the coach about a move?",
+     "a": "Yes, about any move of any game. A short fair-use pause applies if a lot of questions arrive at once.",
+     "links": [
+      {
+       "label": "Fair use",
+       "href": "/help#fair-use"
+      }
+     ]
+    },
+    {
+     "id": "fair-use",
+     "topic": "coach-review",
+     "q": "Is there a limit on questions to the coach?",
+     "a": "Ask about any move. To keep the coach fast for everyone there is a fair-use limit: 30 questions a day and 150 a month; during the free trial, 10 a day and 40 in total.",
+     "links": []
+    },
+    {
+     "id": "mistake-bank",
+     "topic": "coach-review",
+     "q": "What is the Mistake Bank?",
+     "a": "Positions where you went wrong, saved so you can drill them again. Every mistake is kept.",
+     "links": []
+    },
+    {
+     "id": "review-speed",
+     "topic": "coach-review",
+     "q": "How fast is a game reviewed?",
+     "a": "Usually within a minute of the game ending, whether you played it here or on Chess.com.",
+     "links": []
+    },
+    {
+     "id": "legend-comparison",
+     "topic": "coach-review",
+     "q": "What is the narrated legend comparison?",
+     "a": "The coach compares a moment in your game with a legend game that turned on the same idea, and narrates each one.",
+     "links": []
+    },
+    {
+     "id": "how-do-i-cancel",
+     "topic": "billing",
+     "q": "How do I cancel?",
+     "a": "If you subscribed in the app, cancel in the Google Play app under Payments & subscriptions. If you subscribed on our website, cancel in Settings · Membership. Cancel during the trial and you are not charged; after it, you keep access until the end of the paid period. Google Play handles refunds for its purchases: ask from your Google Play order history. Lifetime access has nothing to cancel.",
+     "links": []
+    },
+    {
+     "id": "payment-failed",
+     "topic": "billing",
+     "q": "My payment failed. Do I lose access?",
+     "a": "Not straight away. You keep access until the end of the paid period. If you subscribed in the app, update the payment method of your Google Account.",
+     "links": []
+    },
+    {
+     "id": "who-processes-payments",
+     "topic": "billing",
+     "q": "Who processes payments?",
+     "a": "Google Play takes payments made in the app and charges your Google Account. We never see your card number.",
+     "links": []
+    },
+    {
+     "id": "how-much",
+     "topic": "billing",
+     "q": "How much does it cost?",
+     "a": "Monthly, yearly and lifetime access are listed with their prices in Settings · Membership. Google Play shows the exact amount in your currency before you confirm.",
+     "links": []
+    },
+    {
+     "id": "switch-plans",
+     "topic": "billing",
+     "q": "Can I switch between monthly and yearly?",
+     "a": "Yes. If you subscribed in the app, change the plan in the Google Play app under Payments & subscriptions; Google Play shows when the change applies and what you pay. Lifetime access is a one-time purchase and does not end a subscription, so cancel the subscription as well.",
+     "links": []
+    },
+    {
+     "id": "data-after-cancel",
+     "topic": "billing",
+     "q": "What happens to my data if I cancel?",
+     "a": "Your games, reviews and Mistake Bank stay saved. New games aren't analysed, and puzzles and the coach pause until you renew.",
+     "links": []
+    },
+    {
+     "id": "delete-account",
+     "topic": "account",
+     "q": "How do I delete my account?",
+     "a": "Settings · Account · Delete account. It cancels a membership you bought on our website. A subscription bought through Google Play is not stopped by it: cancel that first in the Google Play app under Payments & subscriptions.",
+     "links": []
+    },
+    {
+     "id": "disconnect-accounts",
+     "topic": "account",
+     "q": "How do I disconnect Chess.com or Lichess?",
+     "a": "Settings · Connected accounts. Disconnecting stops new games from being imported.",
+     "links": []
+    },
+    {
+     "id": "reset-password",
+     "topic": "account",
+     "q": "How do I reset my password?",
+     "a": "Choose Forgot password on the sign-in page and we'll email you a 6-digit code.",
+     "links": [
+      {
+       "label": "Reset password",
+       "href": "/reset-password"
+      }
+     ]
+    },
+    {
+     "id": "what-we-import",
+     "topic": "account",
+     "q": "What do you import from my chess accounts?",
+     "a": "Your rated games and ratings per time control. Never your password, messages or friends.",
+     "links": []
+    },
+    {
+     "id": "change-email",
+     "topic": "account",
+     "q": "How do I change my email address?",
+     "a": "Settings · Account. We send a 6-digit code to the new address; enter it and the change applies.",
+     "links": []
+    },
+    {
+     "id": "sign-out",
+     "topic": "account",
+     "q": "How do I sign out?",
+     "a": "Use Sign out in Settings · Account.",
+     "links": []
+    }
+   ],
+   "popular": [
+    {
+     "id": "how-we-grade",
+     "label": "Coach & review",
+     "title": "How We Grade Moves",
+     "body": "How each move's grade is worked out.",
+     "href": "/how-we-grade"
+    },
+    {
+     "id": "link-chesscom",
+     "label": "Getting started",
+     "title": "Link Chess.com",
+     "body": "Connect once and every game is analysed.",
+     "href": "/help#getting-started",
+     "signedInHref": "/settings/connected"
+    }
+   ]
+  }
+ },
+ "legal": {
+  "ios": {
+   "terms": {
+    "id": "terms",
+    "audience": "app",
+    "title": "Terms of Service",
+    "description": "The terms for using ReplayChess: your account, the Coaching membership, the free trial, lifetime access, refunds and fair use.",
+    "updated": null,
+    "effective": null,
+    "sections": [
+     {
+      "id": "who-we-are",
+      "title": "Who we are",
+      "blocks": [
+       {
+        "kind": "paragraph",
+        "runs": [
+         {
+          "text": "ReplayChess is a chess coaching service at replaychess.example.com. These terms apply when you use the site and the app."
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "id": "your-account",
+      "title": "Your account",
+      "blocks": [
+       {
+        "kind": "paragraph",
+        "runs": [
+         {
+          "text": "You need an account to use coaching. You sign in with an email and password, with Google or with Apple."
+         }
+        ]
+       },
+       {
+        "kind": "paragraph",
+        "runs": [
+         {
+          "text": "You must be at least 16 years old to create an account, or have the consent of a parent or guardian if you are younger."
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "id": "memberships-and-billing",
+      "title": "Memberships and billing",
+      "blocks": [
+       {
+        "kind": "paragraph",
+        "runs": [
+         {
+          "text": "Coaching is a membership: monthly, yearly, or lifetime access bought once."
+         }
+        ]
+       },
+       {
+        "kind": "list",
+        "items": [
+         [
+          {
+           "text": "You buy from Apple, who takes the payment, sends the receipt and calculates the tax. The price is shown in the store before you confirm."
+          }
+         ],
+         [
+          {
+           "text": "A monthly or yearly membership renews automatically until you cancel it. Cancel at least 24 hours before the end of the period in the settings of your Apple Account. You keep access until the end of the period."
+          }
+         ],
+         [
+          {
+           "text": "If the store offers you a free trial, it tells you how long it lasts and what you pay afterwards. The store decides who can get a trial."
+          }
+         ],
+         [
+          {
+           "text": "Lifetime access is a single payment. It does not end a subscription that is already running in the store: cancel that yourself."
+          }
+         ],
+         [
+          {
+           "text": "Refunds for purchases in an app are decided by Apple (reportaproblem.apple.com). Your legal rights are not affected."
+          }
+         ],
+         [
+          {
+           "text": "One membership works in the apps and on the website when you sign in with the same account."
+          }
+         ],
+         [
+          {
+           "text": "Deleting your account or the app does not cancel a store subscription."
+          }
+         ]
+        ]
+       },
+       {
+        "kind": "paragraph",
+        "runs": [
+         {
+          "text": "Memberships bought on our website follow the billing rules shown at the time of purchase."
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "id": "acceptable-use",
+      "title": "Acceptable use",
+      "blocks": [
+       {
+        "kind": "paragraph",
+        "runs": [
+         {
+          "text": "The coach answers questions about any move, under a fair-use limit that keeps it fast for everyone. Members can ask up to 30 questions a day and 150 a month; during the free trial, 10 a day and 40 in total."
+         }
+        ]
+       },
+       {
+        "kind": "paragraph",
+        "runs": [
+         {
+          "text": "Other people can see your username, photo and bio, your notes on shared positions, and the names and descriptions of tournaments you create. Do not use them, or the reports, to post:"
+         }
+        ]
+       },
+       {
+        "kind": "list",
+        "items": [
+         [
+          {
+           "text": "hate, threats, insults or harassment,"
+          }
+         ],
+         [
+          {
+           "text": "sexual content, or anything that harms or exploits children,"
+          }
+         ],
+         [
+          {
+           "text": "calls to violence, or praise of it,"
+          }
+         ],
+         [
+          {
+           "text": "private information about others, or a false identity,"
+          }
+         ],
+         [
+          {
+           "text": "advertising, spam, or links to harmful software,"
+          }
+         ],
+         [
+          {
+           "text": "anything that is against the law or takes somebody else's work."
+          }
+         ]
+        ]
+       },
+       {
+        "kind": "paragraph",
+        "runs": [
+         {
+          "text": "Do not cheat: no chess engine and no help from others in games against people."
+         }
+        ]
+       },
+       {
+        "kind": "paragraph",
+        "runs": [
+         {
+          "text": "You can report and block other players in the app. We look at reports within 24 hours. We can remove content, limit an account or close it. If you think we were wrong, write to "
+         },
+         {
+          "text": "help@example.com",
+          "href": "mailto:help@example.com"
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "id": "content-and-games",
+      "title": "Content and games",
+      "blocks": [
+       {
+        "kind": "paragraph",
+        "runs": [
+         {
+          "text": "Games you import from Chess.com or Lichess and games you play here are analysed to build your reviews, puzzles, Mistake Bank and Weakness Profile."
+         }
+        ]
+       },
+       {
+        "kind": "paragraph",
+        "runs": [
+         {
+          "text": "The coach's texts are written by an AI model and can be wrong. They are for learning chess, nothing else. You may use them for yourself."
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "id": "ending-the-agreement",
+      "title": "Ending the agreement",
+      "blocks": [
+       {
+        "kind": "paragraph",
+        "runs": [
+         {
+          "text": "You can delete your account at any time in Settings · Account. If you have an active membership, cancel it first. If you bought it in the App Store, only you can cancel it, in the store."
+         }
+        ]
+       },
+       {
+        "kind": "paragraph",
+        "runs": [
+         {
+          "text": "If you cancel, your games, reviews and Mistake Bank stay saved; new games are not analysed, and puzzles and the coach pause until you renew."
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "id": "the-apps",
+      "title": "The apps",
+      "blocks": [
+       {
+        "kind": "paragraph",
+        "runs": [
+         {
+          "text": "These terms also apply to our app for iPhone and iPad. Apple is not a party to them and is not responsible for the app or for its content. For the app from the App Store, Apple's standard licence agreement also applies."
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "id": "contact",
+      "title": "Contact",
+      "blocks": [
+       {
+        "kind": "paragraph",
+        "runs": [
+         {
+          "text": "Questions about these terms: "
+         },
+         {
+          "text": "help@example.com",
+          "href": "mailto:help@example.com"
+         },
+         {
+          "text": ", or the "
+         },
+         {
+          "text": "contact form",
+          "href": "/contact"
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   "privacy": {
+    "id": "privacy",
+    "audience": "app",
+    "title": "Privacy Policy",
+    "description": "What ReplayChess collects, why, who processes it, how long it is kept and how to use your rights.",
+    "updated": null,
+    "effective": null,
+    "sections": [
+     {
+      "id": "what-we-collect",
+      "title": "What we collect",
+      "blocks": [
+       {
+        "kind": "list",
+        "items": [
+         [
+          {
+           "text": "Your account: email address, name, username and avatar."
+          }
+         ],
+         [
+          {
+           "text": "Your photo: the one you add or, if you sign in with Google, the one of your Google account. In the apps you choose one picture; we do not see your other photos."
+          }
+         ],
+         [
+          {
+           "text": "Your chess: the games you import or play here, their analysis, your puzzles, Mistake Bank, training sessions and ratings."
+          }
+         ],
+         [
+          {
+           "text": "Questions to the coach: the questions you ask, the answers you get and the reports you send about an answer."
+          }
+         ],
+         [
+          {
+           "text": "Your settings and the choices you made during setup."
+          }
+         ],
+         [
+          {
+           "text": "Messages you send us through the contact form, and reports about other players or their texts."
+          }
+         ],
+         [
+          {
+           "text": "Purchases in the apps: when you buy a membership in the App Store or on Google Play, the store tells us which product you bought, when it started, when it ends or renews, whether it was cancelled or refunded, and a purchase number. We never see your card or your store password."
+          }
+         ],
+         [
+          {
+           "text": "Notifications: if you turn them on, we store the address of your device or browser for messages (in the apps a push token from Apple or Google), a random number for the installation, the kind of device and the version of the app."
+          }
+         ],
+         [
+          {
+           "text": "Technical data: requests, device type, app version and errors. We use IP addresses for rate limits and against abuse, and store them only as a one-way hash. Our sign-in service keeps the date, device and approximate place of each sign-in, taken from the IP address. Our hosting service keeps IP addresses and the addresses of requests, including search words, in its logs."
+          }
+         ],
+         [
+          {
+           "text": "Your cookie and analytics choices (consent records)."
+          }
+         ]
+        ]
+       },
+       {
+        "kind": "paragraph",
+        "runs": [
+         {
+          "text": "The apps never ask for your location, your contacts or your microphone."
+         }
+        ]
+       },
+       {
+        "kind": "paragraph",
+        "runs": [
+         {
+          "text": "ReplayChess is not made for children. You must be at least 16 years old, or have the consent of a parent or guardian if you are younger. If you learn that a child has an account without that consent, write to us and we will delete it."
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "id": "linked-chess-accounts",
+      "title": "Linked chess accounts",
+      "blocks": [
+       {
+        "kind": "paragraph",
+        "runs": [
+         {
+          "text": "Chess.com: you give us your username and we read your public games and ratings through Chess.com's public API. We never ask for your Chess.com password."
+         }
+        ]
+       },
+       {
+        "kind": "paragraph",
+        "runs": [
+         {
+          "text": "Lichess: you approve read-only access on Lichess. The access token Lichess returns is revoked during the connection step; we do not store it. After that we read your public games."
+         }
+        ]
+       },
+       {
+        "kind": "paragraph",
+        "runs": [
+         {
+          "text": "We import rated games and ratings per time control; never messages or friends. Disconnecting an account in Settings · Connected accounts stops new imports."
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "id": "ai-coach",
+      "title": "The AI coach",
+      "blocks": [
+       {
+        "kind": "paragraph",
+        "runs": [
+         {
+          "text": "The coach's explanations are written by an AI model. We send the text to OpenRouter, which passes it to the company that runs the model we have chosen."
+         }
+        ]
+       },
+       {
+        "kind": "list",
+        "items": [
+         [
+          {
+           "text": "What is sent: the positions, moves, opening and result of the game, the results of our chess engine, the range your rating is in, your question and the earlier questions and answers of the same conversation. For a question about your play in general, also a summary of your recent games, your training and your most common mistakes."
+          }
+         ],
+         [
+          {
+           "text": "What is not sent: your name, username, email address or payment details. Please do not write personal details into a question."
+          }
+         ]
+        ]
+       },
+       {
+        "kind": "paragraph",
+        "runs": [
+         {
+          "text": "We tell OpenRouter to use only providers that do not collect the data we send."
+         }
+        ]
+       },
+       {
+        "kind": "paragraph",
+        "runs": [
+         {
+          "text": "In the apps the coach works only after you allow it. They ask once, before anything is sent. You can take the permission back at any time in Settings · Privacy. Everything except the coach and its texts keeps working. On the website, a question is sent when you ask it."
+         }
+        ]
+       },
+       {
+        "kind": "paragraph",
+        "runs": [
+         {
+          "text": "The coach can be wrong. You can report any answer. We keep questions and answers for 180 days, then delete them."
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "id": "how-we-use-it",
+      "title": "How we use it",
+      "blocks": [
+       {
+        "kind": "list",
+        "items": [
+         [
+          {
+           "text": "To analyse your games and build your reviews, puzzles, Mistake Bank and Weakness Profile."
+          }
+         ],
+         [
+          {
+           "text": "To run your membership and the free trial. To offer one trial per person we keep one-way hashes of the email address and chess usernames that started a trial."
+          }
+         ],
+         [
+          {
+           "text": "To answer your messages and to look at reports."
+          }
+         ],
+         [
+          {
+           "text": "To keep the service working and safe: rate limits, abuse checks and error reports."
+          }
+         ],
+         [
+          {
+           "text": "To understand which features are used, only if you allow it. The events carry the reference number of your account, never your name or email."
+          }
+         ],
+         [
+          {
+           "text": "To see that the service itself works, we count events such as a new account, a payment or a notification that failed. If you have not allowed analytics, these counts carry nothing that points to you."
+          }
+         ]
+        ]
+       },
+       {
+        "kind": "paragraph",
+        "runs": [
+         {
+          "text": "We do not sell your data. We do not use it for advertising. We do not follow you across other companies' apps or websites."
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "id": "processors",
+      "title": "Processors",
+      "blocks": [
+       {
+        "kind": "paragraph",
+        "runs": [
+         {
+          "text": "These companies process data for us, each only for its own part of the service:"
+         }
+        ]
+       },
+       {
+        "kind": "table",
+        "caption": "Processors",
+        "head": [
+         "Processor",
+         "What it does",
+         "Data"
+        ],
+        "rows": [
+         [
+          [
+           {
+            "text": "Vercel"
+           }
+          ],
+          [
+           {
+            "text": "Hosts the website and the app"
+           }
+          ],
+          [
+           {
+            "text": "Requests, IP addresses (in logs)"
+           }
+          ]
+         ],
+         [
+          [
+           {
+            "text": "Neon"
+           }
+          ],
+          [
+           {
+            "text": "Database"
+           }
+          ],
+          [
+           {
+            "text": "Your account, games, training and settings"
+           }
+          ]
+         ],
+         [
+          [
+           {
+            "text": "Oracle Cloud"
+           }
+          ],
+          [
+           {
+            "text": "Runs the real-time game server"
+           }
+          ],
+          [
+           {
+            "text": "Moves and clocks of live games"
+           }
+          ]
+         ],
+         [
+          [
+           {
+            "text": "Cloudflare"
+           }
+          ],
+          [
+           {
+            "text": "DNS, file storage (R2) and email routing"
+           }
+          ],
+          [
+           {
+            "text": "Images and puzzle files; emails to our addresses"
+           }
+          ]
+         ],
+         [
+          [
+           {
+            "text": "Clerk"
+           }
+          ],
+          [
+           {
+            "text": "Sign-in and sessions"
+           }
+          ],
+          [
+           {
+            "text": "Email, name, password (hashed by Clerk), sign-in history with device and approximate place"
+           }
+          ]
+         ],
+         [
+          [
+           {
+            "text": "Polar Software, Inc."
+           }
+          ],
+          [
+           {
+            "text": "For memberships bought on our website: payment processing, subscriptions and sales tax as merchant of record (it uses Stripe to process cards)"
+           }
+          ],
+          [
+           {
+            "text": "Card and billing details, which we never see"
+           }
+          ]
+         ],
+         [
+          [
+           {
+            "text": "OpenRouter"
+           }
+          ],
+          [
+           {
+            "text": "Passes the coach's questions to the company that runs the AI model"
+           }
+          ],
+          [
+           {
+            "text": "What “The AI coach” lists: positions and moves, engine results, your questions. No name, no email"
+           }
+          ]
+         ],
+         [
+          [
+           {
+            "text": "PostHog"
+           }
+          ],
+          [
+           {
+            "text": "Product analytics, only after you allow it"
+           }
+          ],
+          [
+           {
+            "text": "Pages and features used, under the reference number of your account"
+           }
+          ]
+         ],
+         [
+          [
+           {
+            "text": "Sentry"
+           }
+          ],
+          [
+           {
+            "text": "Error reports; session replay only after you allow it"
+           }
+          ],
+          [
+           {
+            "text": "Error details without your name or email"
+           }
+          ]
+         ],
+         [
+          [
+           {
+            "text": "Resend"
+           }
+          ],
+          [
+           {
+            "text": "Sends our emails"
+           }
+          ],
+          [
+           {
+            "text": "Your email address and the message"
+           }
+          ]
+         ],
+         [
+          [
+           {
+            "text": "Apple"
+           }
+          ],
+          [
+           {
+            "text": "App Store purchases; Sign in with Apple, if you choose it; delivers notifications on iPhone and iPad"
+           }
+          ],
+          [
+           {
+            "text": "Purchase details; the name and email address you share, which can be a hidden one; push token and the text of the notification"
+           }
+          ]
+         ],
+         [
+          [
+           {
+            "text": "Google"
+           }
+          ],
+          [
+           {
+            "text": "Google Play purchases; Sign in with Google, if you choose it; delivers notifications on Android"
+           }
+          ],
+          [
+           {
+            "text": "Purchase details; your Google account's email address and name; push token and the text of the notification"
+           }
+          ]
+         ]
+        ]
+       },
+       {
+        "kind": "paragraph",
+        "runs": [
+         {
+          "text": "For purchases in an app, Apple and Google decide themselves how they use your data. Their own privacy policies apply. All others work for us under contracts that ask for the same protection as this page."
+         }
+        ]
+       },
+       {
+        "kind": "paragraph",
+        "runs": [
+         {
+          "text": "Your games come from Chess.com and Lichess, when you link those accounts."
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "id": "your-rights",
+      "title": "Your rights",
+      "blocks": [
+       {
+        "kind": "list",
+        "items": [
+         [
+          {
+           "text": "See or correct your data: Settings, or write to "
+          },
+          {
+           "text": "help@example.com",
+           "href": "mailto:help@example.com"
+          },
+          {
+           "text": "."
+          }
+         ],
+         [
+          {
+           "text": "Delete your account: Settings · Account · Delete account, in the apps and on the website. If you cannot sign in, see "
+          },
+          {
+           "text": "Delete Your Account",
+           "href": "/delete-account"
+          },
+          {
+           "text": ". A subscription from the App Store or Google Play does not stop with your account: cancel it in the store first."
+          }
+         ],
+         [
+          {
+           "text": "Take back a permission: analytics and the AI coach in Settings · Privacy, notifications in Settings · Notifications or in the settings of your device."
+          }
+         ]
+        ]
+       }
+      ]
+     },
+     {
+      "id": "retention",
+      "title": "Retention",
+      "blocks": [
+       {
+        "kind": "list",
+        "items": [
+         [
+          {
+           "text": "Your account data: until you delete your account."
+          }
+         ],
+         [
+          {
+           "text": "Questions to the coach and its answers: 180 days."
+          }
+         ],
+         [
+          {
+           "text": "Contact messages: 180 days, and deleted with your account."
+          }
+         ],
+         [
+          {
+           "text": "Push tokens: until you turn notifications off, sign out or delete your account."
+          }
+         ],
+         [
+          {
+           "text": "Consent records: 24 months; when you delete your account they are kept without the link to it."
+          }
+         ],
+         [
+          {
+           "text": "Trial hashes: kept so the one-trial rule holds after an account is deleted."
+          }
+         ],
+         [
+          {
+           "text": "Payment records: Polar Software, Inc. keeps your orders and invoices as tax and accounting records. When you delete your account we delete your customer record there, and the name, email and address on those records are replaced by one-way hashes. Purchases in an app are kept by Apple or Google."
+          }
+         ],
+         [
+          {
+           "text": "Store purchases: when you delete your account, we keep the purchase number without any link to you, so that the same purchase cannot be used twice."
+          }
+         ],
+         [
+          {
+           "text": "Backups: 30 days."
+          }
+         ]
+        ]
+       }
+      ]
+     },
+     {
+      "id": "contact",
+      "title": "Contact",
+      "blocks": [
+       {
+        "kind": "paragraph",
+        "runs": [
+         {
+          "text": "Privacy questions: "
+         },
+         {
+          "text": "help@example.com",
+          "href": "mailto:help@example.com"
+         },
+         {
+          "text": ", or the "
+         },
+         {
+          "text": "contact form",
+          "href": "/contact"
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   "cookies": {
+    "id": "cookies",
+    "audience": "app",
+    "title": "Cookie Policy",
+    "description": "The cookies and browser storage ReplayChess uses, which ones need your consent, and how to change your choice.",
+    "updated": null,
+    "effective": null,
+    "sections": [
+     {
+      "id": "what-cookies-are",
+      "title": "What cookies are",
+      "blocks": [
+       {
+        "kind": "paragraph",
+        "runs": [
+         {
+          "text": "This page is about our website, replaychess.example.com. In the apps you allow or stop analytics in Settings · Privacy."
+         }
+        ]
+       },
+       {
+        "kind": "paragraph",
+        "runs": [
+         {
+          "text": "Cookies are small files a website stores in your browser. Local and session storage do the same job inside the browser. This page lists every one ReplayChess uses."
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "id": "cookies-we-use",
+      "title": "Cookies we use",
+      "blocks": [
+       {
+        "kind": "paragraph",
+        "runs": [
+         {
+          "text": "These are needed for the site to work (signing in, remembering your choices) and are always on:"
+         }
+        ]
+       },
+       {
+        "kind": "table",
+        "caption": "Essential cookies and storage",
+        "head": [
+         "Name",
+         "Type",
+         "Set by",
+         "Purpose",
+         "Kept for"
+        ],
+        "rows": [
+         [
+          [
+           {
+            "text": "__session"
+           }
+          ],
+          [
+           {
+            "text": "Cookie"
+           }
+          ],
+          [
+           {
+            "text": "Clerk"
+           }
+          ],
+          [
+           {
+            "text": "Keeps you signed in (a short-lived session token)."
+           }
+          ],
+          [
+           {
+            "text": "60 seconds, renewed while you use the site"
+           }
+          ]
+         ],
+         [
+          [
+           {
+            "text": "__session_*"
+           }
+          ],
+          [
+           {
+            "text": "Cookie"
+           }
+          ],
+          [
+           {
+            "text": "Clerk"
+           }
+          ],
+          [
+           {
+            "text": "The same session token, per site instance."
+           }
+          ],
+          [
+           {
+            "text": "60 seconds, renewed"
+           }
+          ]
+         ],
+         [
+          [
+           {
+            "text": "__client_uat"
+           }
+          ],
+          [
+           {
+            "text": "Cookie"
+           }
+          ],
+          [
+           {
+            "text": "Clerk"
+           }
+          ],
+          [
+           {
+            "text": "Tells the site whether you are signed in."
+           }
+          ],
+          [
+           {
+            "text": "1 year"
+           }
+          ]
+         ],
+         [
+          [
+           {
+            "text": "__client_uat_*"
+           }
+          ],
+          [
+           {
+            "text": "Cookie"
+           }
+          ],
+          [
+           {
+            "text": "Clerk"
+           }
+          ],
+          [
+           {
+            "text": "The same flag, per site instance."
+           }
+          ],
+          [
+           {
+            "text": "1 year"
+           }
+          ]
+         ],
+         [
+          [
+           {
+            "text": "__clerk_db_jwt*"
+           }
+          ],
+          [
+           {
+            "text": "Cookie"
+           }
+          ],
+          [
+           {
+            "text": "Clerk"
+           }
+          ],
+          [
+           {
+            "text": "Sign-in on development and preview sites only."
+           }
+          ],
+          [
+           {
+            "text": "1 year"
+           }
+          ]
+         ],
+         [
+          [
+           {
+            "text": "rc_consent"
+           }
+          ],
+          [
+           {
+            "text": "Cookie"
+           }
+          ],
+          [
+           {
+            "text": "ReplayChess"
+           }
+          ],
+          [
+           {
+            "text": "Remembers your cookie choices."
+           }
+          ],
+          [
+           {
+            "text": "1 year"
+           }
+          ]
+         ],
+         [
+          [
+           {
+            "text": "rc_onb"
+           }
+          ],
+          [
+           {
+            "text": "Cookie"
+           }
+          ],
+          [
+           {
+            "text": "ReplayChess"
+           }
+          ],
+          [
+           {
+            "text": "Lets you into the app right after you finish setting up, before your sign-in refreshes."
+           }
+          ],
+          [
+           {
+            "text": "2 minutes"
+           }
+          ]
+         ],
+         [
+          [
+           {
+            "text": "rc_onb_next"
+           }
+          ],
+          [
+           {
+            "text": "Cookie"
+           }
+          ],
+          [
+           {
+            "text": "ReplayChess"
+           }
+          ],
+          [
+           {
+            "text": "Where to continue after setup."
+           }
+          ],
+          [
+           {
+            "text": "Until setup ends"
+           }
+          ]
+         ],
+         [
+          [
+           {
+            "text": "rc_act"
+           }
+          ],
+          [
+           {
+            "text": "Cookie"
+           }
+          ],
+          [
+           {
+            "text": "ReplayChess"
+           }
+          ],
+          [
+           {
+            "text": "Lets you into the app right after you start a membership, before your sign-in refreshes."
+           }
+          ],
+          [
+           {
+            "text": "2 minutes"
+           }
+          ]
+         ],
+         [
+          [
+           {
+            "text": "rc_lichess_pkce"
+           }
+          ],
+          [
+           {
+            "text": "Cookie"
+           }
+          ],
+          [
+           {
+            "text": "ReplayChess"
+           }
+          ],
+          [
+           {
+            "text": "Protects the Lichess connection step."
+           }
+          ],
+          [
+           {
+            "text": "10 minutes"
+           }
+          ]
+         ],
+         [
+          [
+           {
+            "text": "rc_pv"
+           }
+          ],
+          [
+           {
+            "text": "Cookie"
+           }
+          ],
+          [
+           {
+            "text": "ReplayChess"
+           }
+          ],
+          [
+           {
+            "text": "Which version of your synced settings this browser already holds, so pages load them without a flash."
+           }
+          ],
+          [
+           {
+            "text": "1 year"
+           }
+          ]
+         ],
+         [
+          [
+           {
+            "text": "theme"
+           }
+          ],
+          [
+           {
+            "text": "Local storage"
+           }
+          ],
+          [
+           {
+            "text": "ReplayChess"
+           }
+          ],
+          [
+           {
+            "text": "Your light or dark theme."
+           }
+          ],
+          [
+           {
+            "text": "Until you clear it"
+           }
+          ]
+         ],
+         [
+          [
+           {
+            "text": "rc-*"
+           }
+          ],
+          [
+           {
+            "text": "Local storage"
+           }
+          ],
+          [
+           {
+            "text": "ReplayChess"
+           }
+          ],
+          [
+           {
+            "text": "Your app preferences and unsent work (board settings, shortcuts, banners you closed, training answers waiting to sync)."
+           }
+          ],
+          [
+           {
+            "text": "Until you clear it"
+           }
+          ]
+         ],
+         [
+          [
+           {
+            "text": "rc:*"
+           }
+          ],
+          [
+           {
+            "text": "Local storage"
+           }
+          ],
+          [
+           {
+            "text": "ReplayChess"
+           }
+          ],
+          [
+           {
+            "text": "Sound and narration settings, and when to remind you about installing the app."
+           }
+          ],
+          [
+           {
+            "text": "Until you clear it"
+           }
+          ]
+         ],
+         [
+          [
+           {
+            "text": "rc.*"
+           }
+          ],
+          [
+           {
+            "text": "Local storage"
+           }
+          ],
+          [
+           {
+            "text": "ReplayChess"
+           }
+          ],
+          [
+           {
+            "text": "Whether you have finished a game on this device (the install reminder waits for it)."
+           }
+          ],
+          [
+           {
+            "text": "Until you clear it"
+           }
+          ]
+         ],
+         [
+          [
+           {
+            "text": "rc:*"
+           }
+          ],
+          [
+           {
+            "text": "Session storage"
+           }
+          ],
+          [
+           {
+            "text": "ReplayChess"
+           }
+          ],
+          [
+           {
+            "text": "Whether this visit was counted for the install reminder, and the share link made for a game in this tab."
+           }
+          ],
+          [
+           {
+            "text": "Until you close the tab"
+           }
+          ]
+         ],
+         [
+          [
+           {
+            "text": "rc.*"
+           }
+          ],
+          [
+           {
+            "text": "Session storage"
+           }
+          ],
+          [
+           {
+            "text": "ReplayChess"
+           }
+          ],
+          [
+           {
+            "text": "Short-lived state for this tab: unsent form drafts, update and error-recovery reloads, and a sign-out in progress."
+           }
+          ],
+          [
+           {
+            "text": "Until you close the tab"
+           }
+          ]
+         ],
+         [
+          [
+           {
+            "text": "chess-*"
+           }
+          ],
+          [
+           {
+            "text": "Local storage"
+           }
+          ],
+          [
+           {
+            "text": "ReplayChess"
+           }
+          ],
+          [
+           {
+            "text": "The game you are playing, so a reload does not lose it."
+           }
+          ],
+          [
+           {
+            "text": "Until the game ends"
+           }
+          ]
+         ]
+        ]
+       }
+      ]
+     },
+     {
+      "id": "analytics",
+      "title": "Analytics",
+      "blocks": [
+       {
+        "kind": "paragraph",
+        "runs": [
+         {
+          "text": "These measure how the site is used. Nothing in them holds your name or email; your browser's settings can block them."
+         }
+        ]
+       },
+       {
+        "kind": "table",
+        "caption": "Analytics cookies and storage",
+        "head": [
+         "Name",
+         "Type",
+         "Set by",
+         "Purpose",
+         "Kept for"
+        ],
+        "rows": [
+         [
+          [
+           {
+            "text": "ph_*"
+           }
+          ],
+          [
+           {
+            "text": "Cookie"
+           }
+          ],
+          [
+           {
+            "text": "PostHog"
+           }
+          ],
+          [
+           {
+            "text": "Counts visits and which pages are used, without your name or email."
+           }
+          ],
+          [
+           {
+            "text": "1 year"
+           }
+          ]
+         ],
+         [
+          [
+           {
+            "text": "ph_*"
+           }
+          ],
+          [
+           {
+            "text": "Local storage"
+           }
+          ],
+          [
+           {
+            "text": "PostHog"
+           }
+          ],
+          [
+           {
+            "text": "The same, kept in the browser."
+           }
+          ],
+          [
+           {
+            "text": "Until you switch analytics off"
+           }
+          ]
+         ],
+         [
+          [
+           {
+            "text": "ph_*"
+           }
+          ],
+          [
+           {
+            "text": "Session storage"
+           }
+          ],
+          [
+           {
+            "text": "PostHog"
+           }
+          ],
+          [
+           {
+            "text": "The current visit."
+           }
+          ],
+          [
+           {
+            "text": "Until you close the tab"
+           }
+          ]
+         ],
+         [
+          [
+           {
+            "text": "__ph_opt_in_out_*"
+           }
+          ],
+          [
+           {
+            "text": "Local storage"
+           }
+          ],
+          [
+           {
+            "text": "PostHog"
+           }
+          ],
+          [
+           {
+            "text": "Whether analytics may record."
+           }
+          ],
+          [
+           {
+            "text": "Until you switch analytics off"
+           }
+          ]
+         ],
+         [
+          [
+           {
+            "text": "rc_ft"
+           }
+          ],
+          [
+           {
+            "text": "Cookie"
+           }
+          ],
+          [
+           {
+            "text": "ReplayChess"
+           }
+          ],
+          [
+           {
+            "text": "Which campaign link brought you here (first visit only)."
+           }
+          ],
+          [
+           {
+            "text": "30 days"
+           }
+          ]
+         ],
+         [
+          [
+           {
+            "text": "sentryReplaySession"
+           }
+          ],
+          [
+           {
+            "text": "Session storage"
+           }
+          ],
+          [
+           {
+            "text": "Sentry"
+           }
+          ],
+          [
+           {
+            "text": "Records the page when something breaks, without what you type."
+           }
+          ],
+          [
+           {
+            "text": "Until you close the tab"
+           }
+          ]
+         ]
+        ]
+       }
+      ]
+     },
+     {
+      "id": "your-choices",
+      "title": "Your choices",
+      "blocks": [
+       {
+        "kind": "paragraph",
+        "runs": [
+         {
+          "text": "You can delete or block cookies in your browser's settings."
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "id": "contact",
+      "title": "Contact",
+      "blocks": [
+       {
+        "kind": "paragraph",
+        "runs": [
+         {
+          "text": "Questions about cookies: "
+         },
+         {
+          "text": "help@example.com",
+          "href": "mailto:help@example.com"
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   "licenses": {
+    "id": "licenses",
+    "audience": "app",
+    "title": "Third-Party Licences",
+    "description": "The chess engine, open data, software, fonts and media ReplayChess uses, and their licences.",
+    "updated": null,
+    "effective": null,
+    "sections": [
+     {
+      "id": "chess-engine",
+      "title": "Chess engine",
+      "blocks": [
+       {
+        "kind": "paragraph",
+        "runs": [
+         {
+          "text": "The bots, hints and practice in the apps run on a modified version of Chal 2.0.0, a chess engine by Naman Thanki: "
+         },
+         {
+          "text": "https://www.example.com/",
+          "href": "https://www.example.com/"
+         },
+         {
+          "text": "."
+         }
+        ]
+       },
+       {
+        "kind": "paragraph",
+        "runs": [
+         {
+          "text": "MIT License. Copyright (c) 2026 Naman Thanki."
+         }
+        ]
+       },
+       {
+        "kind": "paragraph",
+        "runs": [
+         {
+          "text": "Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the \"Software\"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:"
+         }
+        ]
+       },
+       {
+        "kind": "paragraph",
+        "runs": [
+         {
+          "text": "The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software."
+         }
+        ]
+       },
+       {
+        "kind": "paragraph",
+        "runs": [
+         {
+          "text": "THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE."
+         }
+        ]
+       },
+       {
+        "kind": "paragraph",
+        "runs": [
+         {
+          "text": "Reviews are analysed on our servers with Stockfish 18, which is not part of the apps."
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "id": "open-data",
+      "title": "Open data",
+      "blocks": [
+       {
+        "kind": "list",
+        "items": [
+         [
+          {
+           "text": "Puzzles from the "
+          },
+          {
+           "text": "Lichess open database",
+           "href": "https://www.example.com/"
+          },
+          {
+           "text": " (CC0)."
+          }
+         ],
+         [
+          {
+           "text": "Opening names and lines from the Lichess "
+          },
+          {
+           "text": "chess-openings",
+           "href": "https://www.example.com/"
+          },
+          {
+           "text": " dataset (CC0)."
+          }
+         ],
+         [
+          {
+           "text": "Lichess game data used to check our analysis (CC0)."
+          }
+         ]
+        ]
+       },
+       {
+        "kind": "paragraph",
+        "runs": [
+         {
+          "text": "CC0 needs no credit; we give it anyway, with thanks to Lichess."
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "id": "fonts",
+      "title": "Fonts",
+      "blocks": [
+       {
+        "kind": "list",
+        "items": [
+         [
+          {
+           "text": "Geist and Geist Mono, SIL Open Font License 1.1."
+          }
+         ],
+         [
+          {
+           "text": "Instrument Serif, SIL Open Font License 1.1."
+          }
+         ]
+        ]
+       }
+      ]
+     },
+     {
+      "id": "icons",
+      "title": "Icons",
+      "blocks": [
+       {
+        "kind": "paragraph",
+        "runs": [
+         {
+          "text": "Icons from "
+         },
+         {
+          "text": "Lucide",
+          "href": "https://www.example.com/"
+         },
+         {
+          "text": ", ISC License."
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "id": "sounds-and-pieces",
+      "title": "Sounds and pieces",
+      "blocks": [
+       {
+        "kind": "paragraph",
+        "runs": [
+         {
+          "text": "The sounds and the move-quality icons on the board are our own work."
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "id": "contact",
+      "title": "Contact",
+      "blocks": [
+       {
+        "kind": "paragraph",
+        "runs": [
+         {
+          "text": "Licence questions or a request for source code: "
+         },
+         {
+          "text": "help@example.com",
+          "href": "mailto:help@example.com"
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   "delete-account": {
+    "id": "delete-account",
+    "audience": "app",
+    "title": "Delete Your Account",
+    "description": "How to delete a ReplayChess account and its data, in the app, on the website or by email, and what is kept.",
+    "updated": null,
+    "effective": null,
+    "sections": [
+     {
+      "id": "how",
+      "title": "How to delete it",
+      "blocks": [
+       {
+        "kind": "paragraph",
+        "runs": [
+         {
+          "text": "This page is for ReplayChess: the app for iPhone, iPad and Android, and the website replaychess.example.com. They share one account."
+         }
+        ]
+       },
+       {
+        "kind": "list",
+        "items": [
+         [
+          {
+           "text": "Sign in to the app or to the website."
+          }
+         ],
+         [
+          {
+           "text": "Open Settings, then Account, then Delete account."
+          }
+         ],
+         [
+          {
+           "text": "Read what is removed, type your username to confirm and confirm that it is you."
+          }
+         ],
+         [
+          {
+           "text": "The account is deleted at once. We email you a confirmation."
+          }
+         ]
+        ]
+       },
+       {
+        "kind": "paragraph",
+        "runs": [
+         {
+          "text": "Finish or resign a game you are playing first. If you host an upcoming tournament, cancel it or hand it over first."
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "id": "by-email",
+      "title": "If you cannot sign in",
+      "blocks": [
+       {
+        "kind": "paragraph",
+        "runs": [
+         {
+          "text": "Write to "
+         },
+         {
+          "text": "help@example.com",
+          "href": "mailto:help@example.com?subject=Delete%20my%20ReplayChess%20account"
+         },
+         {
+          "text": " from the email address of your account, and give your username. We check that the account is yours before we delete it."
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "id": "subscriptions",
+      "title": "Subscriptions",
+      "blocks": [
+       {
+        "kind": "paragraph",
+        "runs": [
+         {
+          "text": "A membership you bought on our website ends when you delete the account, and nothing more is charged."
+         }
+        ]
+       },
+       {
+        "kind": "paragraph",
+        "runs": [
+         {
+          "text": "A subscription you bought in the App Store or on Google Play is billed by the store, and deleting your account does not stop it. Cancel it first in the store's subscription settings."
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "id": "deleted",
+      "title": "What is deleted",
+      "blocks": [
+       {
+        "kind": "list",
+        "items": [
+         [
+          {
+           "text": "Your profile: name, username, email address, avatar and bio."
+          }
+         ],
+         [
+          {
+           "text": "The games you imported, their reviews and your coach conversations."
+          }
+         ],
+         [
+          {
+           "text": "Your Mistake Bank, puzzles, training sessions, ratings and settings."
+          }
+         ],
+         [
+          {
+           "text": "Your linked Chess.com and Lichess accounts here. Your accounts on those sites are not touched."
+          }
+         ],
+         [
+          {
+           "text": "Your devices for notifications and the messages you sent us through the contact form."
+          }
+         ]
+        ]
+       },
+       {
+        "kind": "paragraph",
+        "runs": [
+         {
+          "text": "Backups that still hold the data clear within 30 days. Your username is not reserved: someone else can take it afterwards."
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "id": "kept",
+      "title": "What is kept",
+      "blocks": [
+       {
+        "kind": "list",
+        "items": [
+         [
+          {
+           "text": "Games and tournament results you share with other people stay in their history, with your name replaced by “Deleted player”."
+          }
+         ],
+         [
+          {
+           "text": "One-way hashes that show a free trial was used, so that the one-trial rule holds."
+          }
+         ],
+         [
+          {
+           "text": "Consent records, for 24 months, without a link to you."
+          }
+         ],
+         [
+          {
+           "text": "Orders and invoices, which Polar Software, Inc. or the store keeps as tax and accounting records."
+          }
+         ],
+         [
+          {
+           "text": "The number of a purchase in an app, without a link to you, so that the same purchase cannot be used twice."
+          }
+         ]
+        ]
+       }
+      ]
+     },
+     {
+      "id": "some-data",
+      "title": "Delete some data only",
+      "blocks": [
+       {
+        "kind": "paragraph",
+        "runs": [
+         {
+          "text": "To remove the games of one linked account and keep yours, open Settings, then Connected accounts, unlink the account and choose to delete its games."
+         }
+        ]
+       },
+       {
+        "kind": "paragraph",
+        "runs": [
+         {
+          "text": "Our "
+         },
+         {
+          "text": "Privacy Policy",
+          "href": "/privacy"
+         },
+         {
+          "text": " says what we collect and why."
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "android": {
+   "terms": {
+    "id": "terms",
+    "audience": "app",
+    "title": "Terms of Service",
+    "description": "The terms for using ReplayChess: your account, the Coaching membership, the free trial, lifetime access, refunds and fair use.",
+    "updated": null,
+    "effective": null,
+    "sections": [
+     {
+      "id": "who-we-are",
+      "title": "Who we are",
+      "blocks": [
+       {
+        "kind": "paragraph",
+        "runs": [
+         {
+          "text": "ReplayChess is a chess coaching service at replaychess.example.com. These terms apply when you use the site and the app."
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "id": "your-account",
+      "title": "Your account",
+      "blocks": [
+       {
+        "kind": "paragraph",
+        "runs": [
+         {
+          "text": "You need an account to use coaching. You sign in with an email and password, with Google or with Apple."
+         }
+        ]
+       },
+       {
+        "kind": "paragraph",
+        "runs": [
+         {
+          "text": "You must be at least 16 years old to create an account, or have the consent of a parent or guardian if you are younger."
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "id": "memberships-and-billing",
+      "title": "Memberships and billing",
+      "blocks": [
+       {
+        "kind": "paragraph",
+        "runs": [
+         {
+          "text": "Coaching is a membership: monthly, yearly, or lifetime access bought once."
+         }
+        ]
+       },
+       {
+        "kind": "list",
+        "items": [
+         [
+          {
+           "text": "You buy from Google, who takes the payment, sends the receipt and calculates the tax. The price is shown in the store before you confirm."
+          }
+         ],
+         [
+          {
+           "text": "A monthly or yearly membership renews automatically until you cancel it. Cancel at least 24 hours before the end of the period in Google Play. You keep access until the end of the period."
+          }
+         ],
+         [
+          {
+           "text": "If the store offers you a free trial, it tells you how long it lasts and what you pay afterwards. The store decides who can get a trial."
+          }
+         ],
+         [
+          {
+           "text": "Lifetime access is a single payment. It does not end a subscription that is already running in the store: cancel that yourself."
+          }
+         ],
+         [
+          {
+           "text": "Refunds for purchases in an app are decided by Google Play. Your legal rights are not affected."
+          }
+         ],
+         [
+          {
+           "text": "One membership works in the apps and on the website when you sign in with the same account."
+          }
+         ],
+         [
+          {
+           "text": "Deleting your account or the app does not cancel a store subscription."
+          }
+         ]
+        ]
+       },
+       {
+        "kind": "paragraph",
+        "runs": [
+         {
+          "text": "Memberships bought on our website follow the billing rules shown at the time of purchase."
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "id": "acceptable-use",
+      "title": "Acceptable use",
+      "blocks": [
+       {
+        "kind": "paragraph",
+        "runs": [
+         {
+          "text": "The coach answers questions about any move, under a fair-use limit that keeps it fast for everyone. Members can ask up to 30 questions a day and 150 a month; during the free trial, 10 a day and 40 in total."
+         }
+        ]
+       },
+       {
+        "kind": "paragraph",
+        "runs": [
+         {
+          "text": "Other people can see your username, photo and bio, your notes on shared positions, and the names and descriptions of tournaments you create. Do not use them, or the reports, to post:"
+         }
+        ]
+       },
+       {
+        "kind": "list",
+        "items": [
+         [
+          {
+           "text": "hate, threats, insults or harassment,"
+          }
+         ],
+         [
+          {
+           "text": "sexual content, or anything that harms or exploits children,"
+          }
+         ],
+         [
+          {
+           "text": "calls to violence, or praise of it,"
+          }
+         ],
+         [
+          {
+           "text": "private information about others, or a false identity,"
+          }
+         ],
+         [
+          {
+           "text": "advertising, spam, or links to harmful software,"
+          }
+         ],
+         [
+          {
+           "text": "anything that is against the law or takes somebody else's work."
+          }
+         ]
+        ]
+       },
+       {
+        "kind": "paragraph",
+        "runs": [
+         {
+          "text": "Do not cheat: no chess engine and no help from others in games against people."
+         }
+        ]
+       },
+       {
+        "kind": "paragraph",
+        "runs": [
+         {
+          "text": "You can report and block other players in the app. We look at reports within 24 hours. We can remove content, limit an account or close it. If you think we were wrong, write to "
+         },
+         {
+          "text": "help@example.com",
+          "href": "mailto:help@example.com"
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "id": "content-and-games",
+      "title": "Content and games",
+      "blocks": [
+       {
+        "kind": "paragraph",
+        "runs": [
+         {
+          "text": "Games you import from Chess.com or Lichess and games you play here are analysed to build your reviews, puzzles, Mistake Bank and Weakness Profile."
+         }
+        ]
+       },
+       {
+        "kind": "paragraph",
+        "runs": [
+         {
+          "text": "The coach's texts are written by an AI model and can be wrong. They are for learning chess, nothing else. You may use them for yourself."
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "id": "ending-the-agreement",
+      "title": "Ending the agreement",
+      "blocks": [
+       {
+        "kind": "paragraph",
+        "runs": [
+         {
+          "text": "You can delete your account at any time in Settings · Account. If you have an active membership, cancel it first. If you bought it on Google Play, only you can cancel it, in the store."
+         }
+        ]
+       },
+       {
+        "kind": "paragraph",
+        "runs": [
+         {
+          "text": "If you cancel, your games, reviews and Mistake Bank stay saved; new games are not analysed, and puzzles and the coach pause until you renew."
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "id": "the-apps",
+      "title": "The apps",
+      "blocks": [
+       {
+        "kind": "paragraph",
+        "runs": [
+         {
+          "text": "These terms also apply to our app for Android. Google is not a party to them and is not responsible for the app or for its content."
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "id": "contact",
+      "title": "Contact",
+      "blocks": [
+       {
+        "kind": "paragraph",
+        "runs": [
+         {
+          "text": "Questions about these terms: "
+         },
+         {
+          "text": "help@example.com",
+          "href": "mailto:help@example.com"
+         },
+         {
+          "text": ", or the "
+         },
+         {
+          "text": "contact form",
+          "href": "/contact"
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   "privacy": {
+    "id": "privacy",
+    "audience": "app",
+    "title": "Privacy Policy",
+    "description": "What ReplayChess collects, why, who processes it, how long it is kept and how to use your rights.",
+    "updated": null,
+    "effective": null,
+    "sections": [
+     {
+      "id": "what-we-collect",
+      "title": "What we collect",
+      "blocks": [
+       {
+        "kind": "list",
+        "items": [
+         [
+          {
+           "text": "Your account: email address, name, username and avatar."
+          }
+         ],
+         [
+          {
+           "text": "Your photo: the one you add or, if you sign in with Google, the one of your Google account. In the apps you choose one picture; we do not see your other photos."
+          }
+         ],
+         [
+          {
+           "text": "Your chess: the games you import or play here, their analysis, your puzzles, Mistake Bank, training sessions and ratings."
+          }
+         ],
+         [
+          {
+           "text": "Questions to the coach: the questions you ask, the answers you get and the reports you send about an answer."
+          }
+         ],
+         [
+          {
+           "text": "Your settings and the choices you made during setup."
+          }
+         ],
+         [
+          {
+           "text": "Messages you send us through the contact form, and reports about other players or their texts."
+          }
+         ],
+         [
+          {
+           "text": "Purchases in the apps: when you buy a membership in the App Store or on Google Play, the store tells us which product you bought, when it started, when it ends or renews, whether it was cancelled or refunded, and a purchase number. We never see your card or your store password."
+          }
+         ],
+         [
+          {
+           "text": "Notifications: if you turn them on, we store the address of your device or browser for messages (in the apps a push token from Apple or Google), a random number for the installation, the kind of device and the version of the app."
+          }
+         ],
+         [
+          {
+           "text": "Technical data: requests, device type, app version and errors. We use IP addresses for rate limits and against abuse, and store them only as a one-way hash. Our sign-in service keeps the date, device and approximate place of each sign-in, taken from the IP address. Our hosting service keeps IP addresses and the addresses of requests, including search words, in its logs."
+          }
+         ],
+         [
+          {
+           "text": "Your cookie and analytics choices (consent records)."
+          }
+         ]
+        ]
+       },
+       {
+        "kind": "paragraph",
+        "runs": [
+         {
+          "text": "The apps never ask for your location, your contacts or your microphone."
+         }
+        ]
+       },
+       {
+        "kind": "paragraph",
+        "runs": [
+         {
+          "text": "ReplayChess is not made for children. You must be at least 16 years old, or have the consent of a parent or guardian if you are younger. If you learn that a child has an account without that consent, write to us and we will delete it."
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "id": "linked-chess-accounts",
+      "title": "Linked chess accounts",
+      "blocks": [
+       {
+        "kind": "paragraph",
+        "runs": [
+         {
+          "text": "Chess.com: you give us your username and we read your public games and ratings through Chess.com's public API. We never ask for your Chess.com password."
+         }
+        ]
+       },
+       {
+        "kind": "paragraph",
+        "runs": [
+         {
+          "text": "Lichess: you approve read-only access on Lichess. The access token Lichess returns is revoked during the connection step; we do not store it. After that we read your public games."
+         }
+        ]
+       },
+       {
+        "kind": "paragraph",
+        "runs": [
+         {
+          "text": "We import rated games and ratings per time control; never messages or friends. Disconnecting an account in Settings · Connected accounts stops new imports."
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "id": "ai-coach",
+      "title": "The AI coach",
+      "blocks": [
+       {
+        "kind": "paragraph",
+        "runs": [
+         {
+          "text": "The coach's explanations are written by an AI model. We send the text to OpenRouter, which passes it to the company that runs the model we have chosen."
+         }
+        ]
+       },
+       {
+        "kind": "list",
+        "items": [
+         [
+          {
+           "text": "What is sent: the positions, moves, opening and result of the game, the results of our chess engine, the range your rating is in, your question and the earlier questions and answers of the same conversation. For a question about your play in general, also a summary of your recent games, your training and your most common mistakes."
+          }
+         ],
+         [
+          {
+           "text": "What is not sent: your name, username, email address or payment details. Please do not write personal details into a question."
+          }
+         ]
+        ]
+       },
+       {
+        "kind": "paragraph",
+        "runs": [
+         {
+          "text": "We tell OpenRouter to use only providers that do not collect the data we send."
+         }
+        ]
+       },
+       {
+        "kind": "paragraph",
+        "runs": [
+         {
+          "text": "In the apps the coach works only after you allow it. They ask once, before anything is sent. You can take the permission back at any time in Settings · Privacy. Everything except the coach and its texts keeps working. On the website, a question is sent when you ask it."
+         }
+        ]
+       },
+       {
+        "kind": "paragraph",
+        "runs": [
+         {
+          "text": "The coach can be wrong. You can report any answer. We keep questions and answers for 180 days, then delete them."
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "id": "how-we-use-it",
+      "title": "How we use it",
+      "blocks": [
+       {
+        "kind": "list",
+        "items": [
+         [
+          {
+           "text": "To analyse your games and build your reviews, puzzles, Mistake Bank and Weakness Profile."
+          }
+         ],
+         [
+          {
+           "text": "To run your membership and the free trial. To offer one trial per person we keep one-way hashes of the email address and chess usernames that started a trial."
+          }
+         ],
+         [
+          {
+           "text": "To answer your messages and to look at reports."
+          }
+         ],
+         [
+          {
+           "text": "To keep the service working and safe: rate limits, abuse checks and error reports."
+          }
+         ],
+         [
+          {
+           "text": "To understand which features are used, only if you allow it. The events carry the reference number of your account, never your name or email."
+          }
+         ],
+         [
+          {
+           "text": "To see that the service itself works, we count events such as a new account, a payment or a notification that failed. If you have not allowed analytics, these counts carry nothing that points to you."
+          }
+         ]
+        ]
+       },
+       {
+        "kind": "paragraph",
+        "runs": [
+         {
+          "text": "We do not sell your data. We do not use it for advertising. We do not follow you across other companies' apps or websites."
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "id": "processors",
+      "title": "Processors",
+      "blocks": [
+       {
+        "kind": "paragraph",
+        "runs": [
+         {
+          "text": "These companies process data for us, each only for its own part of the service:"
+         }
+        ]
+       },
+       {
+        "kind": "table",
+        "caption": "Processors",
+        "head": [
+         "Processor",
+         "What it does",
+         "Data"
+        ],
+        "rows": [
+         [
+          [
+           {
+            "text": "Vercel"
+           }
+          ],
+          [
+           {
+            "text": "Hosts the website and the app"
+           }
+          ],
+          [
+           {
+            "text": "Requests, IP addresses (in logs)"
+           }
+          ]
+         ],
+         [
+          [
+           {
+            "text": "Neon"
+           }
+          ],
+          [
+           {
+            "text": "Database"
+           }
+          ],
+          [
+           {
+            "text": "Your account, games, training and settings"
+           }
+          ]
+         ],
+         [
+          [
+           {
+            "text": "Oracle Cloud"
+           }
+          ],
+          [
+           {
+            "text": "Runs the real-time game server"
+           }
+          ],
+          [
+           {
+            "text": "Moves and clocks of live games"
+           }
+          ]
+         ],
+         [
+          [
+           {
+            "text": "Cloudflare"
+           }
+          ],
+          [
+           {
+            "text": "DNS, file storage (R2) and email routing"
+           }
+          ],
+          [
+           {
+            "text": "Images and puzzle files; emails to our addresses"
+           }
+          ]
+         ],
+         [
+          [
+           {
+            "text": "Clerk"
+           }
+          ],
+          [
+           {
+            "text": "Sign-in and sessions"
+           }
+          ],
+          [
+           {
+            "text": "Email, name, password (hashed by Clerk), sign-in history with device and approximate place"
+           }
+          ]
+         ],
+         [
+          [
+           {
+            "text": "Polar Software, Inc."
+           }
+          ],
+          [
+           {
+            "text": "For memberships bought on our website: payment processing, subscriptions and sales tax as merchant of record (it uses Stripe to process cards)"
+           }
+          ],
+          [
+           {
+            "text": "Card and billing details, which we never see"
+           }
+          ]
+         ],
+         [
+          [
+           {
+            "text": "OpenRouter"
+           }
+          ],
+          [
+           {
+            "text": "Passes the coach's questions to the company that runs the AI model"
+           }
+          ],
+          [
+           {
+            "text": "What “The AI coach” lists: positions and moves, engine results, your questions. No name, no email"
+           }
+          ]
+         ],
+         [
+          [
+           {
+            "text": "PostHog"
+           }
+          ],
+          [
+           {
+            "text": "Product analytics, only after you allow it"
+           }
+          ],
+          [
+           {
+            "text": "Pages and features used, under the reference number of your account"
+           }
+          ]
+         ],
+         [
+          [
+           {
+            "text": "Sentry"
+           }
+          ],
+          [
+           {
+            "text": "Error reports; session replay only after you allow it"
+           }
+          ],
+          [
+           {
+            "text": "Error details without your name or email"
+           }
+          ]
+         ],
+         [
+          [
+           {
+            "text": "Resend"
+           }
+          ],
+          [
+           {
+            "text": "Sends our emails"
+           }
+          ],
+          [
+           {
+            "text": "Your email address and the message"
+           }
+          ]
+         ],
+         [
+          [
+           {
+            "text": "Apple"
+           }
+          ],
+          [
+           {
+            "text": "App Store purchases; Sign in with Apple, if you choose it; delivers notifications on iPhone and iPad"
+           }
+          ],
+          [
+           {
+            "text": "Purchase details; the name and email address you share, which can be a hidden one; push token and the text of the notification"
+           }
+          ]
+         ],
+         [
+          [
+           {
+            "text": "Google"
+           }
+          ],
+          [
+           {
+            "text": "Google Play purchases; Sign in with Google, if you choose it; delivers notifications on Android"
+           }
+          ],
+          [
+           {
+            "text": "Purchase details; your Google account's email address and name; push token and the text of the notification"
+           }
+          ]
+         ]
+        ]
+       },
+       {
+        "kind": "paragraph",
+        "runs": [
+         {
+          "text": "For purchases in an app, Apple and Google decide themselves how they use your data. Their own privacy policies apply. All others work for us under contracts that ask for the same protection as this page."
+         }
+        ]
+       },
+       {
+        "kind": "paragraph",
+        "runs": [
+         {
+          "text": "Your games come from Chess.com and Lichess, when you link those accounts."
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "id": "your-rights",
+      "title": "Your rights",
+      "blocks": [
+       {
+        "kind": "list",
+        "items": [
+         [
+          {
+           "text": "See or correct your data: Settings, or write to "
+          },
+          {
+           "text": "help@example.com",
+           "href": "mailto:help@example.com"
+          },
+          {
+           "text": "."
+          }
+         ],
+         [
+          {
+           "text": "Delete your account: Settings · Account · Delete account, in the apps and on the website. If you cannot sign in, see "
+          },
+          {
+           "text": "Delete Your Account",
+           "href": "/delete-account"
+          },
+          {
+           "text": ". A subscription from the App Store or Google Play does not stop with your account: cancel it in the store first."
+          }
+         ],
+         [
+          {
+           "text": "Take back a permission: analytics and the AI coach in Settings · Privacy, notifications in Settings · Notifications or in the settings of your device."
+          }
+         ]
+        ]
+       }
+      ]
+     },
+     {
+      "id": "retention",
+      "title": "Retention",
+      "blocks": [
+       {
+        "kind": "list",
+        "items": [
+         [
+          {
+           "text": "Your account data: until you delete your account."
+          }
+         ],
+         [
+          {
+           "text": "Questions to the coach and its answers: 180 days."
+          }
+         ],
+         [
+          {
+           "text": "Contact messages: 180 days, and deleted with your account."
+          }
+         ],
+         [
+          {
+           "text": "Push tokens: until you turn notifications off, sign out or delete your account."
+          }
+         ],
+         [
+          {
+           "text": "Consent records: 24 months; when you delete your account they are kept without the link to it."
+          }
+         ],
+         [
+          {
+           "text": "Trial hashes: kept so the one-trial rule holds after an account is deleted."
+          }
+         ],
+         [
+          {
+           "text": "Payment records: Polar Software, Inc. keeps your orders and invoices as tax and accounting records. When you delete your account we delete your customer record there, and the name, email and address on those records are replaced by one-way hashes. Purchases in an app are kept by Apple or Google."
+          }
+         ],
+         [
+          {
+           "text": "Store purchases: when you delete your account, we keep the purchase number without any link to you, so that the same purchase cannot be used twice."
+          }
+         ],
+         [
+          {
+           "text": "Backups: 30 days."
+          }
+         ]
+        ]
+       }
+      ]
+     },
+     {
+      "id": "contact",
+      "title": "Contact",
+      "blocks": [
+       {
+        "kind": "paragraph",
+        "runs": [
+         {
+          "text": "Privacy questions: "
+         },
+         {
+          "text": "help@example.com",
+          "href": "mailto:help@example.com"
+         },
+         {
+          "text": ", or the "
+         },
+         {
+          "text": "contact form",
+          "href": "/contact"
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   "cookies": {
+    "id": "cookies",
+    "audience": "app",
+    "title": "Cookie Policy",
+    "description": "The cookies and browser storage ReplayChess uses, which ones need your consent, and how to change your choice.",
+    "updated": null,
+    "effective": null,
+    "sections": [
+     {
+      "id": "what-cookies-are",
+      "title": "What cookies are",
+      "blocks": [
+       {
+        "kind": "paragraph",
+        "runs": [
+         {
+          "text": "This page is about our website, replaychess.example.com. In the apps you allow or stop analytics in Settings · Privacy."
+         }
+        ]
+       },
+       {
+        "kind": "paragraph",
+        "runs": [
+         {
+          "text": "Cookies are small files a website stores in your browser. Local and session storage do the same job inside the browser. This page lists every one ReplayChess uses."
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "id": "cookies-we-use",
+      "title": "Cookies we use",
+      "blocks": [
+       {
+        "kind": "paragraph",
+        "runs": [
+         {
+          "text": "These are needed for the site to work (signing in, remembering your choices) and are always on:"
+         }
+        ]
+       },
+       {
+        "kind": "table",
+        "caption": "Essential cookies and storage",
+        "head": [
+         "Name",
+         "Type",
+         "Set by",
+         "Purpose",
+         "Kept for"
+        ],
+        "rows": [
+         [
+          [
+           {
+            "text": "__session"
+           }
+          ],
+          [
+           {
+            "text": "Cookie"
+           }
+          ],
+          [
+           {
+            "text": "Clerk"
+           }
+          ],
+          [
+           {
+            "text": "Keeps you signed in (a short-lived session token)."
+           }
+          ],
+          [
+           {
+            "text": "60 seconds, renewed while you use the site"
+           }
+          ]
+         ],
+         [
+          [
+           {
+            "text": "__session_*"
+           }
+          ],
+          [
+           {
+            "text": "Cookie"
+           }
+          ],
+          [
+           {
+            "text": "Clerk"
+           }
+          ],
+          [
+           {
+            "text": "The same session token, per site instance."
+           }
+          ],
+          [
+           {
+            "text": "60 seconds, renewed"
+           }
+          ]
+         ],
+         [
+          [
+           {
+            "text": "__client_uat"
+           }
+          ],
+          [
+           {
+            "text": "Cookie"
+           }
+          ],
+          [
+           {
+            "text": "Clerk"
+           }
+          ],
+          [
+           {
+            "text": "Tells the site whether you are signed in."
+           }
+          ],
+          [
+           {
+            "text": "1 year"
+           }
+          ]
+         ],
+         [
+          [
+           {
+            "text": "__client_uat_*"
+           }
+          ],
+          [
+           {
+            "text": "Cookie"
+           }
+          ],
+          [
+           {
+            "text": "Clerk"
+           }
+          ],
+          [
+           {
+            "text": "The same flag, per site instance."
+           }
+          ],
+          [
+           {
+            "text": "1 year"
+           }
+          ]
+         ],
+         [
+          [
+           {
+            "text": "__clerk_db_jwt*"
+           }
+          ],
+          [
+           {
+            "text": "Cookie"
+           }
+          ],
+          [
+           {
+            "text": "Clerk"
+           }
+          ],
+          [
+           {
+            "text": "Sign-in on development and preview sites only."
+           }
+          ],
+          [
+           {
+            "text": "1 year"
+           }
+          ]
+         ],
+         [
+          [
+           {
+            "text": "rc_consent"
+           }
+          ],
+          [
+           {
+            "text": "Cookie"
+           }
+          ],
+          [
+           {
+            "text": "ReplayChess"
+           }
+          ],
+          [
+           {
+            "text": "Remembers your cookie choices."
+           }
+          ],
+          [
+           {
+            "text": "1 year"
+           }
+          ]
+         ],
+         [
+          [
+           {
+            "text": "rc_onb"
+           }
+          ],
+          [
+           {
+            "text": "Cookie"
+           }
+          ],
+          [
+           {
+            "text": "ReplayChess"
+           }
+          ],
+          [
+           {
+            "text": "Lets you into the app right after you finish setting up, before your sign-in refreshes."
+           }
+          ],
+          [
+           {
+            "text": "2 minutes"
+           }
+          ]
+         ],
+         [
+          [
+           {
+            "text": "rc_onb_next"
+           }
+          ],
+          [
+           {
+            "text": "Cookie"
+           }
+          ],
+          [
+           {
+            "text": "ReplayChess"
+           }
+          ],
+          [
+           {
+            "text": "Where to continue after setup."
+           }
+          ],
+          [
+           {
+            "text": "Until setup ends"
+           }
+          ]
+         ],
+         [
+          [
+           {
+            "text": "rc_act"
+           }
+          ],
+          [
+           {
+            "text": "Cookie"
+           }
+          ],
+          [
+           {
+            "text": "ReplayChess"
+           }
+          ],
+          [
+           {
+            "text": "Lets you into the app right after you start a membership, before your sign-in refreshes."
+           }
+          ],
+          [
+           {
+            "text": "2 minutes"
+           }
+          ]
+         ],
+         [
+          [
+           {
+            "text": "rc_lichess_pkce"
+           }
+          ],
+          [
+           {
+            "text": "Cookie"
+           }
+          ],
+          [
+           {
+            "text": "ReplayChess"
+           }
+          ],
+          [
+           {
+            "text": "Protects the Lichess connection step."
+           }
+          ],
+          [
+           {
+            "text": "10 minutes"
+           }
+          ]
+         ],
+         [
+          [
+           {
+            "text": "rc_pv"
+           }
+          ],
+          [
+           {
+            "text": "Cookie"
+           }
+          ],
+          [
+           {
+            "text": "ReplayChess"
+           }
+          ],
+          [
+           {
+            "text": "Which version of your synced settings this browser already holds, so pages load them without a flash."
+           }
+          ],
+          [
+           {
+            "text": "1 year"
+           }
+          ]
+         ],
+         [
+          [
+           {
+            "text": "theme"
+           }
+          ],
+          [
+           {
+            "text": "Local storage"
+           }
+          ],
+          [
+           {
+            "text": "ReplayChess"
+           }
+          ],
+          [
+           {
+            "text": "Your light or dark theme."
+           }
+          ],
+          [
+           {
+            "text": "Until you clear it"
+           }
+          ]
+         ],
+         [
+          [
+           {
+            "text": "rc-*"
+           }
+          ],
+          [
+           {
+            "text": "Local storage"
+           }
+          ],
+          [
+           {
+            "text": "ReplayChess"
+           }
+          ],
+          [
+           {
+            "text": "Your app preferences and unsent work (board settings, shortcuts, banners you closed, training answers waiting to sync)."
+           }
+          ],
+          [
+           {
+            "text": "Until you clear it"
+           }
+          ]
+         ],
+         [
+          [
+           {
+            "text": "rc:*"
+           }
+          ],
+          [
+           {
+            "text": "Local storage"
+           }
+          ],
+          [
+           {
+            "text": "ReplayChess"
+           }
+          ],
+          [
+           {
+            "text": "Sound and narration settings, and when to remind you about installing the app."
+           }
+          ],
+          [
+           {
+            "text": "Until you clear it"
+           }
+          ]
+         ],
+         [
+          [
+           {
+            "text": "rc.*"
+           }
+          ],
+          [
+           {
+            "text": "Local storage"
+           }
+          ],
+          [
+           {
+            "text": "ReplayChess"
+           }
+          ],
+          [
+           {
+            "text": "Whether you have finished a game on this device (the install reminder waits for it)."
+           }
+          ],
+          [
+           {
+            "text": "Until you clear it"
+           }
+          ]
+         ],
+         [
+          [
+           {
+            "text": "rc:*"
+           }
+          ],
+          [
+           {
+            "text": "Session storage"
+           }
+          ],
+          [
+           {
+            "text": "ReplayChess"
+           }
+          ],
+          [
+           {
+            "text": "Whether this visit was counted for the install reminder, and the share link made for a game in this tab."
+           }
+          ],
+          [
+           {
+            "text": "Until you close the tab"
+           }
+          ]
+         ],
+         [
+          [
+           {
+            "text": "rc.*"
+           }
+          ],
+          [
+           {
+            "text": "Session storage"
+           }
+          ],
+          [
+           {
+            "text": "ReplayChess"
+           }
+          ],
+          [
+           {
+            "text": "Short-lived state for this tab: unsent form drafts, update and error-recovery reloads, and a sign-out in progress."
+           }
+          ],
+          [
+           {
+            "text": "Until you close the tab"
+           }
+          ]
+         ],
+         [
+          [
+           {
+            "text": "chess-*"
+           }
+          ],
+          [
+           {
+            "text": "Local storage"
+           }
+          ],
+          [
+           {
+            "text": "ReplayChess"
+           }
+          ],
+          [
+           {
+            "text": "The game you are playing, so a reload does not lose it."
+           }
+          ],
+          [
+           {
+            "text": "Until the game ends"
+           }
+          ]
+         ]
+        ]
+       }
+      ]
+     },
+     {
+      "id": "analytics",
+      "title": "Analytics",
+      "blocks": [
+       {
+        "kind": "paragraph",
+        "runs": [
+         {
+          "text": "These measure how the site is used. Nothing in them holds your name or email; your browser's settings can block them."
+         }
+        ]
+       },
+       {
+        "kind": "table",
+        "caption": "Analytics cookies and storage",
+        "head": [
+         "Name",
+         "Type",
+         "Set by",
+         "Purpose",
+         "Kept for"
+        ],
+        "rows": [
+         [
+          [
+           {
+            "text": "ph_*"
+           }
+          ],
+          [
+           {
+            "text": "Cookie"
+           }
+          ],
+          [
+           {
+            "text": "PostHog"
+           }
+          ],
+          [
+           {
+            "text": "Counts visits and which pages are used, without your name or email."
+           }
+          ],
+          [
+           {
+            "text": "1 year"
+           }
+          ]
+         ],
+         [
+          [
+           {
+            "text": "ph_*"
+           }
+          ],
+          [
+           {
+            "text": "Local storage"
+           }
+          ],
+          [
+           {
+            "text": "PostHog"
+           }
+          ],
+          [
+           {
+            "text": "The same, kept in the browser."
+           }
+          ],
+          [
+           {
+            "text": "Until you switch analytics off"
+           }
+          ]
+         ],
+         [
+          [
+           {
+            "text": "ph_*"
+           }
+          ],
+          [
+           {
+            "text": "Session storage"
+           }
+          ],
+          [
+           {
+            "text": "PostHog"
+           }
+          ],
+          [
+           {
+            "text": "The current visit."
+           }
+          ],
+          [
+           {
+            "text": "Until you close the tab"
+           }
+          ]
+         ],
+         [
+          [
+           {
+            "text": "__ph_opt_in_out_*"
+           }
+          ],
+          [
+           {
+            "text": "Local storage"
+           }
+          ],
+          [
+           {
+            "text": "PostHog"
+           }
+          ],
+          [
+           {
+            "text": "Whether analytics may record."
+           }
+          ],
+          [
+           {
+            "text": "Until you switch analytics off"
+           }
+          ]
+         ],
+         [
+          [
+           {
+            "text": "rc_ft"
+           }
+          ],
+          [
+           {
+            "text": "Cookie"
+           }
+          ],
+          [
+           {
+            "text": "ReplayChess"
+           }
+          ],
+          [
+           {
+            "text": "Which campaign link brought you here (first visit only)."
+           }
+          ],
+          [
+           {
+            "text": "30 days"
+           }
+          ]
+         ],
+         [
+          [
+           {
+            "text": "sentryReplaySession"
+           }
+          ],
+          [
+           {
+            "text": "Session storage"
+           }
+          ],
+          [
+           {
+            "text": "Sentry"
+           }
+          ],
+          [
+           {
+            "text": "Records the page when something breaks, without what you type."
+           }
+          ],
+          [
+           {
+            "text": "Until you close the tab"
+           }
+          ]
+         ]
+        ]
+       }
+      ]
+     },
+     {
+      "id": "your-choices",
+      "title": "Your choices",
+      "blocks": [
+       {
+        "kind": "paragraph",
+        "runs": [
+         {
+          "text": "You can delete or block cookies in your browser's settings."
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "id": "contact",
+      "title": "Contact",
+      "blocks": [
+       {
+        "kind": "paragraph",
+        "runs": [
+         {
+          "text": "Questions about cookies: "
+         },
+         {
+          "text": "help@example.com",
+          "href": "mailto:help@example.com"
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   "licenses": {
+    "id": "licenses",
+    "audience": "app",
+    "title": "Third-Party Licences",
+    "description": "The chess engine, open data, software, fonts and media ReplayChess uses, and their licences.",
+    "updated": null,
+    "effective": null,
+    "sections": [
+     {
+      "id": "chess-engine",
+      "title": "Chess engine",
+      "blocks": [
+       {
+        "kind": "paragraph",
+        "runs": [
+         {
+          "text": "The bots, hints and practice in the apps run on a modified version of Chal 2.0.0, a chess engine by Naman Thanki: "
+         },
+         {
+          "text": "https://www.example.com/",
+          "href": "https://www.example.com/"
+         },
+         {
+          "text": "."
+         }
+        ]
+       },
+       {
+        "kind": "paragraph",
+        "runs": [
+         {
+          "text": "MIT License. Copyright (c) 2026 Naman Thanki."
+         }
+        ]
+       },
+       {
+        "kind": "paragraph",
+        "runs": [
+         {
+          "text": "Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the \"Software\"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:"
+         }
+        ]
+       },
+       {
+        "kind": "paragraph",
+        "runs": [
+         {
+          "text": "The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software."
+         }
+        ]
+       },
+       {
+        "kind": "paragraph",
+        "runs": [
+         {
+          "text": "THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE."
+         }
+        ]
+       },
+       {
+        "kind": "paragraph",
+        "runs": [
+         {
+          "text": "Reviews are analysed on our servers with Stockfish 18, which is not part of the apps."
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "id": "open-data",
+      "title": "Open data",
+      "blocks": [
+       {
+        "kind": "list",
+        "items": [
+         [
+          {
+           "text": "Puzzles from the "
+          },
+          {
+           "text": "Lichess open database",
+           "href": "https://www.example.com/"
+          },
+          {
+           "text": " (CC0)."
+          }
+         ],
+         [
+          {
+           "text": "Opening names and lines from the Lichess "
+          },
+          {
+           "text": "chess-openings",
+           "href": "https://www.example.com/"
+          },
+          {
+           "text": " dataset (CC0)."
+          }
+         ],
+         [
+          {
+           "text": "Lichess game data used to check our analysis (CC0)."
+          }
+         ]
+        ]
+       },
+       {
+        "kind": "paragraph",
+        "runs": [
+         {
+          "text": "CC0 needs no credit; we give it anyway, with thanks to Lichess."
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "id": "fonts",
+      "title": "Fonts",
+      "blocks": [
+       {
+        "kind": "list",
+        "items": [
+         [
+          {
+           "text": "Geist and Geist Mono, SIL Open Font License 1.1."
+          }
+         ],
+         [
+          {
+           "text": "Instrument Serif, SIL Open Font License 1.1."
+          }
+         ]
+        ]
+       }
+      ]
+     },
+     {
+      "id": "icons",
+      "title": "Icons",
+      "blocks": [
+       {
+        "kind": "paragraph",
+        "runs": [
+         {
+          "text": "Icons from "
+         },
+         {
+          "text": "Lucide",
+          "href": "https://www.example.com/"
+         },
+         {
+          "text": ", ISC License."
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "id": "sounds-and-pieces",
+      "title": "Sounds and pieces",
+      "blocks": [
+       {
+        "kind": "paragraph",
+        "runs": [
+         {
+          "text": "The sounds and the move-quality icons on the board are our own work."
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "id": "contact",
+      "title": "Contact",
+      "blocks": [
+       {
+        "kind": "paragraph",
+        "runs": [
+         {
+          "text": "Licence questions or a request for source code: "
+         },
+         {
+          "text": "help@example.com",
+          "href": "mailto:help@example.com"
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   "delete-account": {
+    "id": "delete-account",
+    "audience": "app",
+    "title": "Delete Your Account",
+    "description": "How to delete a ReplayChess account and its data, in the app, on the website or by email, and what is kept.",
+    "updated": null,
+    "effective": null,
+    "sections": [
+     {
+      "id": "how",
+      "title": "How to delete it",
+      "blocks": [
+       {
+        "kind": "paragraph",
+        "runs": [
+         {
+          "text": "This page is for ReplayChess: the app for iPhone, iPad and Android, and the website replaychess.example.com. They share one account."
+         }
+        ]
+       },
+       {
+        "kind": "list",
+        "items": [
+         [
+          {
+           "text": "Sign in to the app or to the website."
+          }
+         ],
+         [
+          {
+           "text": "Open Settings, then Account, then Delete account."
+          }
+         ],
+         [
+          {
+           "text": "Read what is removed, type your username to confirm and confirm that it is you."
+          }
+         ],
+         [
+          {
+           "text": "The account is deleted at once. We email you a confirmation."
+          }
+         ]
+        ]
+       },
+       {
+        "kind": "paragraph",
+        "runs": [
+         {
+          "text": "Finish or resign a game you are playing first. If you host an upcoming tournament, cancel it or hand it over first."
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "id": "by-email",
+      "title": "If you cannot sign in",
+      "blocks": [
+       {
+        "kind": "paragraph",
+        "runs": [
+         {
+          "text": "Write to "
+         },
+         {
+          "text": "help@example.com",
+          "href": "mailto:help@example.com?subject=Delete%20my%20ReplayChess%20account"
+         },
+         {
+          "text": " from the email address of your account, and give your username. We check that the account is yours before we delete it."
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "id": "subscriptions",
+      "title": "Subscriptions",
+      "blocks": [
+       {
+        "kind": "paragraph",
+        "runs": [
+         {
+          "text": "A membership you bought on our website ends when you delete the account, and nothing more is charged."
+         }
+        ]
+       },
+       {
+        "kind": "paragraph",
+        "runs": [
+         {
+          "text": "A subscription you bought in the App Store or on Google Play is billed by the store, and deleting your account does not stop it. Cancel it first in the store's subscription settings."
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "id": "deleted",
+      "title": "What is deleted",
+      "blocks": [
+       {
+        "kind": "list",
+        "items": [
+         [
+          {
+           "text": "Your profile: name, username, email address, avatar and bio."
+          }
+         ],
+         [
+          {
+           "text": "The games you imported, their reviews and your coach conversations."
+          }
+         ],
+         [
+          {
+           "text": "Your Mistake Bank, puzzles, training sessions, ratings and settings."
+          }
+         ],
+         [
+          {
+           "text": "Your linked Chess.com and Lichess accounts here. Your accounts on those sites are not touched."
+          }
+         ],
+         [
+          {
+           "text": "Your devices for notifications and the messages you sent us through the contact form."
+          }
+         ]
+        ]
+       },
+       {
+        "kind": "paragraph",
+        "runs": [
+         {
+          "text": "Backups that still hold the data clear within 30 days. Your username is not reserved: someone else can take it afterwards."
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "id": "kept",
+      "title": "What is kept",
+      "blocks": [
+       {
+        "kind": "list",
+        "items": [
+         [
+          {
+           "text": "Games and tournament results you share with other people stay in their history, with your name replaced by “Deleted player”."
+          }
+         ],
+         [
+          {
+           "text": "One-way hashes that show a free trial was used, so that the one-trial rule holds."
+          }
+         ],
+         [
+          {
+           "text": "Consent records, for 24 months, without a link to you."
+          }
+         ],
+         [
+          {
+           "text": "Orders and invoices, which Polar Software, Inc. or the store keeps as tax and accounting records."
+          }
+         ],
+         [
+          {
+           "text": "The number of a purchase in an app, without a link to you, so that the same purchase cannot be used twice."
+          }
+         ]
+        ]
+       }
+      ]
+     },
+     {
+      "id": "some-data",
+      "title": "Delete some data only",
+      "blocks": [
+       {
+        "kind": "paragraph",
+        "runs": [
+         {
+          "text": "To remove the games of one linked account and keep yours, open Settings, then Connected accounts, unlink the account and choose to delete its games."
+         }
+        ]
+       },
+       {
+        "kind": "paragraph",
+        "runs": [
+         {
+          "text": "Our "
+         },
+         {
+          "text": "Privacy Policy",
+          "href": "/privacy"
+         },
+         {
+          "text": " says what we collect and why."
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  }
+ }
+}

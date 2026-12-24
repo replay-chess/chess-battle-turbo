@@ -1,0 +1,858 @@
+{
+ "v": 1,
+ "scenario": "maintenance",
+ "extends": "member-default",
+ "title": "Maintenance is running until 19:00: every call answers 503",
+ "now": "2026-12-24T18:30:00.000Z",
+ "timeZone": "Europe/London",
+ "session": {
+  "signedIn": true,
+  "userRef": "cmuujys5j8ilp39q05a1srrg1",
+  "username": "knightowl_88",
+  "email": "knightowl_88@example.com",
+  "planSkipped": false
+ },
+ "routes": [
+  {
+   "method": "DELETE",
+   "path": "/api/me",
+   "file": "maintenance.json"
+  },
+  {
+   "method": "DELETE",
+   "path": "/api/me/push-devices",
+   "file": "maintenance.json"
+  },
+  {
+   "method": "DELETE",
+   "path": "/api/subscription/change-plan",
+   "file": "maintenance.json"
+  },
+  {
+   "method": "DELETE",
+   "path": "/api/accounts/{provider}",
+   "file": "maintenance.json"
+  },
+  {
+   "method": "DELETE",
+   "path": "/api/challenges/{code}",
+   "file": "maintenance.json"
+  },
+  {
+   "method": "DELETE",
+   "path": "/api/share/{code}",
+   "file": "maintenance.json"
+  },
+  {
+   "method": "DELETE",
+   "path": "/api/shared-positions/{code}",
+   "file": "maintenance.json"
+  },
+  {
+   "method": "DELETE",
+   "path": "/api/me/blocks/{username}",
+   "file": "maintenance.json"
+  },
+  {
+   "method": "DELETE",
+   "path": "/api/me/push-subscriptions/{id}",
+   "file": "maintenance.json"
+  },
+  {
+   "method": "DELETE",
+   "path": "/api/train/cards/{ref}",
+   "file": "maintenance.json"
+  },
+  {
+   "method": "DELETE",
+   "path": "/api/tournaments/{slug}/participants/me",
+   "file": "maintenance.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/accounts",
+   "file": "maintenance.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/consent",
+   "file": "maintenance.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/customer-portal",
+   "file": "maintenance.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/healthcheck",
+   "file": "maintenance.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/help",
+   "file": "maintenance.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/home",
+   "file": "maintenance.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/legends",
+   "file": "maintenance.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me",
+   "file": "maintenance.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/openings",
+   "file": "maintenance.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/positions",
+   "file": "maintenance.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/return-target",
+   "file": "maintenance.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/search",
+   "file": "maintenance.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/socket-token",
+   "file": "maintenance.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/subscription",
+   "file": "maintenance.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/tournaments",
+   "file": "maintenance.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/billing/activation",
+   "file": "maintenance.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/billing/details",
+   "file": "maintenance.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/billing/membership",
+   "file": "maintenance.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/catalog/lessons",
+   "file": "maintenance.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/coach/context",
+   "file": "maintenance.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/coach/suggestions",
+   "file": "maintenance.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/import/status",
+   "file": "maintenance.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/learn/progress",
+   "file": "maintenance.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/legacy/pickers",
+   "file": "maintenance.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/badges",
+   "file": "maintenance.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/blocks",
+   "file": "maintenance.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/deletion-preview",
+   "file": "maintenance.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/export",
+   "file": "maintenance.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/games",
+   "file": "maintenance.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/milestones",
+   "file": "maintenance.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/preferences",
+   "file": "maintenance.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/profile",
+   "file": "maintenance.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/push-subscriptions",
+   "file": "maintenance.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/rating-history",
+   "file": "maintenance.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/search",
+   "file": "maintenance.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/stats",
+   "file": "maintenance.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/tournaments",
+   "file": "maintenance.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/openings/index",
+   "file": "maintenance.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/play/hub",
+   "file": "maintenance.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/players/search",
+   "file": "maintenance.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/practice/context",
+   "file": "maintenance.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/system/notice",
+   "file": "GET_api_system_notice.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/train/bank",
+   "file": "maintenance.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/train/prefs",
+   "file": "maintenance.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/train/themes",
+   "file": "maintenance.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/train/today",
+   "file": "maintenance.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/train/weakness",
+   "file": "maintenance.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/usernames/availability",
+   "file": "maintenance.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/challenges/{code}",
+   "file": "maintenance.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/games/{ref}",
+   "file": "maintenance.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/openings/{slug}",
+   "file": "maintenance.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/players/{username}",
+   "file": "maintenance.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/positions/{slug}",
+   "file": "maintenance.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/profile/{referenceId}",
+   "file": "maintenance.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/{ref}",
+   "file": "maintenance.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/share/{code}",
+   "file": "maintenance.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/shared-positions/{code}",
+   "file": "maintenance.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/tournament-invites/{code}",
+   "file": "maintenance.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/tournaments/{slug}",
+   "file": "maintenance.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/accounts/lichess/callback",
+   "file": "maintenance.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/accounts/lichess/start",
+   "file": "maintenance.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/export/download",
+   "file": "maintenance.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/games/export.pgn",
+   "file": "maintenance.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/players/search",
+   "file": "maintenance.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/profile/overview",
+   "file": "maintenance.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/billing/invoices/{paymentId}",
+   "file": "maintenance.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/catalog/legends/{slug}",
+   "file": "maintenance.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/coach/messages/{ref}",
+   "file": "maintenance.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/content/legal/{id}",
+   "file": "maintenance.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/learn/lessons/{slug}",
+   "file": "maintenance.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/train/sessions/{ref}",
+   "file": "maintenance.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/accounts/{provider}/preview",
+   "file": "maintenance.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/games/{ref}/pgn",
+   "file": "maintenance.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/players/{username}/games",
+   "file": "maintenance.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/players/{username}/me",
+   "file": "maintenance.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/players/{username}/milestones",
+   "file": "maintenance.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/players/{username}/rating-history",
+   "file": "maintenance.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/players/{username}/stats",
+   "file": "maintenance.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/{ref}/complete",
+   "file": "maintenance.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/{ref}/legend",
+   "file": "maintenance.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/{ref}/pgn",
+   "file": "maintenance.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/{ref}/status",
+   "file": "maintenance.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/tournaments/{slug}/me",
+   "file": "maintenance.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/tournaments/{slug}/participants",
+   "file": "maintenance.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/tournaments/{slug}/results",
+   "file": "maintenance.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/tournaments/{slug}/standings",
+   "file": "maintenance.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/coach/threads/{ref}/messages",
+   "file": "maintenance.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/play/legend/{slug}/resume",
+   "file": "maintenance.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/tournaments/{slug}/results/me",
+   "file": "maintenance.json"
+  },
+  {
+   "method": "PATCH",
+   "path": "/api/me/onboarding",
+   "file": "maintenance.json"
+  },
+  {
+   "method": "PATCH",
+   "path": "/api/me/preferences",
+   "file": "maintenance.json"
+  },
+  {
+   "method": "PATCH",
+   "path": "/api/me/profile",
+   "file": "maintenance.json"
+  },
+  {
+   "method": "PATCH",
+   "path": "/api/me/username",
+   "file": "maintenance.json"
+  },
+  {
+   "method": "PATCH",
+   "path": "/api/train/prefs",
+   "file": "maintenance.json"
+  },
+  {
+   "method": "PATCH",
+   "path": "/api/accounts/{provider}",
+   "file": "maintenance.json"
+  },
+  {
+   "method": "PATCH",
+   "path": "/api/share/{code}",
+   "file": "maintenance.json"
+  },
+  {
+   "method": "PATCH",
+   "path": "/api/review/{ref}/progress",
+   "file": "maintenance.json"
+  },
+  {
+   "method": "PATCH",
+   "path": "/api/review/{ref}/moments/{ply}",
+   "file": "maintenance.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/challenges",
+   "file": "maintenance.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/checkout",
+   "file": "maintenance.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/contact",
+   "file": "maintenance.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/feedback",
+   "file": "maintenance.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/games",
+   "file": "maintenance.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/reports",
+   "file": "maintenance.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/shared-positions",
+   "file": "maintenance.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/accounts/chesscom",
+   "file": "maintenance.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/billing/portal",
+   "file": "maintenance.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/billing/refresh",
+   "file": "maintenance.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/coach/hint",
+   "file": "maintenance.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/coach/messages",
+   "file": "maintenance.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/email/unsubscribe",
+   "file": "maintenance.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/me/blocks",
+   "file": "maintenance.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/me/export",
+   "file": "maintenance.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/me/push-devices",
+   "file": "maintenance.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/me/push-subscriptions",
+   "file": "maintenance.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/push/clicked",
+   "file": "maintenance.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/session/clear",
+   "file": "maintenance.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/subscription/cancel",
+   "file": "maintenance.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/subscription/change-plan",
+   "file": "maintenance.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/subscription/pause",
+   "file": "maintenance.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/subscription/payment-method",
+   "file": "maintenance.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/subscription/resume",
+   "file": "maintenance.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/train/attempts",
+   "file": "maintenance.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/train/sessions",
+   "file": "maintenance.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/accounts/chesscom/lookup",
+   "file": "maintenance.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/accounts/lichess/exchange",
+   "file": "maintenance.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/billing/iap/apple",
+   "file": "maintenance.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/billing/iap/google",
+   "file": "maintenance.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/me/avatar/upload-url",
+   "file": "maintenance.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/me/games/review-batch",
+   "file": "maintenance.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/subscription/change-plan/preview",
+   "file": "maintenance.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/train/weakness/recompute",
+   "file": "maintenance.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/train/weakness/seen",
+   "file": "maintenance.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/accounts/{provider}/sync",
+   "file": "maintenance.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/challenges/{code}/accept",
+   "file": "maintenance.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/challenges/{code}/decline",
+   "file": "maintenance.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/games/{ref}/checkpoint",
+   "file": "maintenance.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/games/{ref}/complete",
+   "file": "maintenance.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/import/{ref}/retry",
+   "file": "maintenance.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/review/{ref}/analyse",
+   "file": "maintenance.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/review/{ref}/complete",
+   "file": "maintenance.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/review/{ref}/retry",
+   "file": "maintenance.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/review/{ref}/share",
+   "file": "maintenance.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/tournaments/{slug}/end",
+   "file": "maintenance.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/tournaments/{slug}/participants",
+   "file": "maintenance.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/tournaments/{slug}/start",
+   "file": "maintenance.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/coach/messages/{ref}/feedback",
+   "file": "maintenance.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/coach/messages/{ref}/retry",
+   "file": "maintenance.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/coach/messages/{ref}/stop",
+   "file": "maintenance.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/learn/lessons/{slug}/progress",
+   "file": "maintenance.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/learn/openings/{slug}/drill",
+   "file": "maintenance.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/me/push-subscriptions/{id}/test",
+   "file": "maintenance.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/train/cards/{ref}/skip",
+   "file": "maintenance.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/train/sessions/{ref}/end",
+   "file": "maintenance.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/train/sessions/{ref}/extend",
+   "file": "maintenance.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/review/{ref}/legend/compute",
+   "file": "maintenance.json"
+  },
+  {
+   "method": "PUT",
+   "path": "/api/consent",
+   "file": "maintenance.json"
+  }
+ ],
+ "sockets": []
+}

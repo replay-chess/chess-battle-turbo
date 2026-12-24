@@ -1,0 +1,10 @@
+// Copy to Local.xcconfig (ignored by git) and keep only what you need.
+
+// DEVELOPMENT_TEAM = ABCDE12345
+// RC_SENTRY_DSN = https:/$()/…
+// RC_POSTHOG_KEY = phc_…
+// RC_POSTHOG_HOST = https:/$()/eu.i.posthog.com
+
+// A backend on this Mac. Plain http is allowed for localhost in Debug only.
+// RC_API_BASE_URL[config=Debug] = http:/$()/localhost:3000
+// RC_SOCKET_URL[config=Debug] = ws:/$()/localhost:3002

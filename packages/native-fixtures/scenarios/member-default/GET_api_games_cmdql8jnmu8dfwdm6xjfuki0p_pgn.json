@@ -1,0 +1,8 @@
+{
+ "status": 200,
+ "headers": {
+  "content-type": "application/x-chess-pgn; charset=utf-8",
+  "content-disposition": "attachment; filename=\"replaychess-2026-12-06-bishop_pair_bob.pgn\""
+ },
+ "body": "[Event \"Arena\"]\n[Site \"ReplayChess\"]\n[Date \"2026.12.06\"]\n[White \"bishop_pair_bob\"]\n[Black \"knightowl_88\"]\n[Result \"1-0\"]\n[ECO \"D92\"]\n[Opening \"Grünfeld Defense\"]\n[SetUp \"1\"]\n[FEN \"r3r1k1/pp3pbp/1qp3p1/2B5/2BP2b1/Q1n2N2/P4PPP/3R1K1R b - - 3 17\"]\n\n17... Nb5 18. Bxf7+ Kxf7 19. Qb3+ Be6 20. Ng5+ Kg8 21. Nxe6 Qa5 22. Ng5+ Re6 23. Qxe6+ Kh8 24. g3 Nc7 25. Qc4 h6 26. Nf7+ Kh7 27. Ne5 Qb5 28. Qxb5 cxb5 29. h4 Rc8 30. h5 b6 31. Bd6 Bxe5 32. dxe5 Ne6 33. Bb4 Rc2 34. hxg6+ Kg8 35. Be7 Kg7 36. Rd6 Nd4 37. Rxh6 Rxf2+ 38. Kxf2 Ne6 39. Rh7+ Kxg6 40. Rxe6+ Kxh7 41. Kf3 b4 42. Bxb4 Kg7 43. Rc6 b5 44. Kg4 a6 45. Rc7+ Kg6 46. a3 a5 47. Bd2 a4 48. Bc3 Kh6 49. Bb4 Kg6 50. e6 Kf6 51. e7 Kf7 52. Rc6 Ke8 53. Rc8+ Kf7 54. e8=Q+ Kf6 55. Bc3# 1-0\n"
+}

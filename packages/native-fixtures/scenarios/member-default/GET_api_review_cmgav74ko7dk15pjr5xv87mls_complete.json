@@ -1,0 +1,52 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "v": 1,
+   "ref": "cmgav74ko7dk15pjr5xv87mls",
+   "header": {
+    "eyebrow": "Review · vs scandi_sven · 1–0",
+    "opponentName": "scandi_sven",
+    "resultLabel": "1–0"
+   },
+   "accuracy": 86,
+   "moments": [
+    {
+     "ply": 4,
+     "moveLabel": "3.",
+     "fenAfter": "rnbqkbnr/ppp2ppp/4p3/3P4/8/2N5/PPPP1PPP/R1BQKBNR b KQkq - 1 3",
+     "playedSan": "Nc3",
+     "bestSan": "Bb5+",
+     "judgement": "inaccuracy",
+     "why0": "Bb5+ gives check.",
+     "result": null,
+     "inBank": true
+    },
+    {
+     "ply": 26,
+     "moveLabel": "14.",
+     "fenAfter": "2kr3r/1ppqb1pn/p1n1b3/P4p2/7p/2NPBN1P/1PP1BPP1/R2Q1RK1 b - - 1 14",
+     "playedSan": "Nc3",
+     "bestSan": "Nfg5",
+     "judgement": "blunder",
+     "why0": "Nfg5 protects the knight on e4.",
+     "result": null,
+     "inBank": true
+    }
+   ],
+   "found": 0,
+   "reviewed": 0,
+   "isClean": false,
+   "bestDecision": "Your best decision: 16.Nxg5, the only move that held.",
+   "brilliant": 0,
+   "standouts": [],
+   "bestThisMonth": false,
+   "partial": true,
+   "shareEnabled": true,
+   "added": 2,
+   "nextDueAt": "2026-12-27T08:00:00.000Z",
+   "nextDueLabel": "Sunday",
+   "drillHref": "/train/bank/session?game=cmgav74ko7dk15pjr5xv87mls"
+  }
+ }
+}

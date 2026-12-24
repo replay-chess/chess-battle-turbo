@@ -1,0 +1,52 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "v": 1,
+   "ref": "cm85z53857lpsk0cnka4i9k72",
+   "header": {
+    "eyebrow": "Review · vs pirc_pirate · 1–0",
+    "opponentName": "pirc_pirate",
+    "resultLabel": "1–0"
+   },
+   "accuracy": 91,
+   "moments": [
+    {
+     "ply": 20,
+     "moveLabel": "11.",
+     "fenAfter": "r1bqkb1r/1p2np2/p1pp2pp/8/B2PNB2/5N2/PPQ2PPP/R3K2R b KQkq - 3 11",
+     "playedSan": "Bf4",
+     "bestSan": "Nf6#",
+     "judgement": "miss",
+     "why0": "Nf6# is mate.",
+     "result": null,
+     "inBank": true
+    },
+    {
+     "ply": 26,
+     "moveLabel": "14.",
+     "fenAfter": "r1b2b1r/1p1knN2/p1p2ppp/q7/B2P1B2/8/PPQN1PPP/R3K2R b KQ - 4 14",
+     "playedSan": "Nd2",
+     "bestSan": "Bd2",
+     "judgement": "mistake",
+     "why0": "Bd2 answers the check.",
+     "result": null,
+     "inBank": true
+    }
+   ],
+   "found": 0,
+   "reviewed": 0,
+   "isClean": false,
+   "bestDecision": "Your best decision: 26.Ne5+.",
+   "brilliant": 0,
+   "standouts": [],
+   "bestThisMonth": false,
+   "partial": true,
+   "shareEnabled": true,
+   "added": 2,
+   "nextDueAt": "2027-01-05T08:00:00.000Z",
+   "nextDueLabel": "Jan 5",
+   "drillHref": "/train/bank/session?game=cm85z53857lpsk0cnka4i9k72"
+  }
+ }
+}

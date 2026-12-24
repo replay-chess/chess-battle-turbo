@@ -1,0 +1,428 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "items": [
+    {
+     "itemId": "p21",
+     "kind": "puzzle",
+     "pass": 1,
+     "cardRef": null,
+     "puzzleId": "PEk6K",
+     "fen": "8/1p4k1/p6p/2q2pp1/3N4/2P1R3/1P3K2/8 b - - 1 41",
+     "setup": [
+      "f5f4"
+     ],
+     "lastMove": null,
+     "solution": [
+      "d4e6",
+      "g7f6",
+      "e6c5"
+     ],
+     "accept": [],
+     "orient": "w",
+     "theme": {
+      "key": "fork",
+      "label": "Fork"
+     },
+     "rating": 1099,
+     "sourceLabel": "Lichess puzzle · below your rating",
+     "context": null,
+     "text": {
+      "hint": "Your knight can give check from two squares. One of them also hits the queen.",
+      "stepHints": [
+       "Your knight can give check from two squares. One of them also hits the queen.",
+       "Look at your knight on e6. What can it see?"
+      ],
+      "look": "Look for one square where a piece attacks two things.",
+      "correct": "Ne6+ hits the king and the queen at once. After the king moves, Nxc5 wins the queen.",
+      "wrongGameMove": null,
+      "verified": true
+     },
+     "preview": {
+      "again": {
+       "label": "< 10 min",
+       "due": "2026-12-24T18:40:00.000Z",
+       "days": 0.0069
+      },
+      "hard": {
+       "label": "2 days",
+       "due": "2026-12-26T08:00:00.000Z",
+       "days": 2
+      },
+      "good": {
+       "label": "5 days",
+       "due": "2026-12-29T08:00:00.000Z",
+       "days": 5
+      },
+      "easy": {
+       "label": "11 days",
+       "due": "2027-01-04T08:00:00.000Z",
+       "days": 11
+      }
+     },
+     "previewAfterAgain": {
+      "again": {
+       "label": "< 10 min",
+       "due": "2026-12-24T18:50:00.000Z",
+       "days": 0.0069
+      },
+      "hard": {
+       "label": "1 day",
+       "due": "2026-12-25T08:00:00.000Z",
+       "days": 1
+      },
+      "good": {
+       "label": "2 days",
+       "due": "2026-12-26T08:00:00.000Z",
+       "days": 2
+      },
+      "easy": {
+       "label": "3 days",
+       "due": "2026-12-27T08:00:00.000Z",
+       "days": 3
+      }
+     },
+     "cardReps": null,
+     "mastery": null
+    },
+    {
+     "itemId": "p22",
+     "kind": "puzzle",
+     "pass": 1,
+     "cardRef": null,
+     "puzzleId": "6u6bL",
+     "fen": "r2qrbk1/p2b1p1p/5p1B/1p1N3Q/8/8/PP4PP/R4RK1 b - - 5 18",
+     "setup": [
+      "d7e6"
+     ],
+     "lastMove": null,
+     "solution": [
+      "d5f6",
+      "d8f6",
+      "f1f6"
+     ],
+     "accept": [],
+     "orient": "w",
+     "theme": {
+      "key": "fork",
+      "label": "Fork"
+     },
+     "rating": 1105,
+     "sourceLabel": "Lichess puzzle · below your rating",
+     "context": null,
+     "text": {
+      "hint": "Your knight can give check from two squares. One of them also hits the rook.",
+      "stepHints": [
+       "Your knight can give check from two squares. One of them also hits the rook.",
+       "Look at your rook on f1. What can it see along the half-open f-file?"
+      ],
+      "look": "Look for one square where a piece attacks two things.",
+      "correct": "Nxf6+ hits the king and the rook at once. After Qxf6, Rxf6 wins the queen.",
+      "wrongGameMove": null,
+      "verified": true
+     },
+     "preview": {
+      "again": {
+       "label": "< 10 min",
+       "due": "2026-12-24T18:40:00.000Z",
+       "days": 0.0069
+      },
+      "hard": {
+       "label": "2 days",
+       "due": "2026-12-26T08:00:00.000Z",
+       "days": 2
+      },
+      "good": {
+       "label": "4 days",
+       "due": "2026-12-28T08:00:00.000Z",
+       "days": 4
+      },
+      "easy": {
+       "label": "10 days",
+       "due": "2027-01-03T08:00:00.000Z",
+       "days": 10
+      }
+     },
+     "previewAfterAgain": {
+      "again": {
+       "label": "< 10 min",
+       "due": "2026-12-24T18:50:00.000Z",
+       "days": 0.0069
+      },
+      "hard": {
+       "label": "1 day",
+       "due": "2026-12-25T08:00:00.000Z",
+       "days": 1
+      },
+      "good": {
+       "label": "2 days",
+       "due": "2026-12-26T08:00:00.000Z",
+       "days": 2
+      },
+      "easy": {
+       "label": "3 days",
+       "due": "2026-12-27T08:00:00.000Z",
+       "days": 3
+      }
+     },
+     "cardReps": null,
+     "mastery": null
+    },
+    {
+     "itemId": "p23",
+     "kind": "puzzle",
+     "pass": 1,
+     "cardRef": null,
+     "puzzleId": "gkIxF",
+     "fen": "1k2r2r/pPq5/4b3/3p3p/3R2pP/1PP3P1/P2NQ3/2KR4 w - - 4 31",
+     "setup": [
+      "e2d3"
+     ],
+     "lastMove": null,
+     "solution": [
+      "e6f5",
+      "d3f5",
+      "c7c3",
+      "c1b1",
+      "c3d4"
+     ],
+     "accept": [],
+     "orient": "b",
+     "theme": {
+      "key": "fork",
+      "label": "Fork"
+     },
+     "rating": 1597,
+     "sourceLabel": "Lichess puzzle · above your rating",
+     "context": null,
+     "text": {
+      "hint": "Look at your bishop on e6. What can it see?",
+      "stepHints": [
+       "Look at your bishop on e6. What can it see?",
+       "Your queen can give check and hit the rook at the same time.",
+       "Look at your queen on c3. What can it see?"
+      ],
+      "look": "Look for one square where a piece attacks two things.",
+      "correct": "Bf5 sets up Qxc3+, which hits the king and the rook at once.",
+      "wrongGameMove": null,
+      "verified": true
+     },
+     "preview": {
+      "again": {
+       "label": "< 10 min",
+       "due": "2026-12-24T18:40:00.000Z",
+       "days": 0.0069
+      },
+      "hard": {
+       "label": "2 days",
+       "due": "2026-12-26T08:00:00.000Z",
+       "days": 2
+      },
+      "good": {
+       "label": "4 days",
+       "due": "2026-12-28T08:00:00.000Z",
+       "days": 4
+      },
+      "easy": {
+       "label": "9 days",
+       "due": "2027-01-02T08:00:00.000Z",
+       "days": 9
+      }
+     },
+     "previewAfterAgain": {
+      "again": {
+       "label": "< 10 min",
+       "due": "2026-12-24T18:50:00.000Z",
+       "days": 0.0069
+      },
+      "hard": {
+       "label": "1 day",
+       "due": "2026-12-25T08:00:00.000Z",
+       "days": 1
+      },
+      "good": {
+       "label": "2 days",
+       "due": "2026-12-26T08:00:00.000Z",
+       "days": 2
+      },
+      "easy": {
+       "label": "3 days",
+       "due": "2026-12-27T08:00:00.000Z",
+       "days": 3
+      }
+     },
+     "cardReps": null,
+     "mastery": null
+    },
+    {
+     "itemId": "p24",
+     "kind": "puzzle",
+     "pass": 1,
+     "cardRef": null,
+     "puzzleId": "fhKEw",
+     "fen": "r1bqkb1r/pp2pppp/2n5/3Nn3/3pQB2/7N/PPP2PPP/R3KB1R b KQkq - 3 9",
+     "setup": [
+      "e5g6"
+     ],
+     "lastMove": null,
+     "solution": [
+      "d5c7",
+      "d8c7",
+      "f4c7"
+     ],
+     "accept": [],
+     "orient": "w",
+     "theme": {
+      "key": "fork",
+      "label": "Fork"
+     },
+     "rating": 1665,
+     "sourceLabel": "Lichess puzzle · above your rating",
+     "context": null,
+     "text": {
+      "hint": "Your knight can give check from two squares. One of them also hits the rook.",
+      "stepHints": [
+       "Your knight can give check from two squares. One of them also hits the rook.",
+       "Look at your bishop on f4. What can it see?"
+      ],
+      "look": "Look for one square where a piece attacks two things.",
+      "correct": "Nc7+ hits the king and the rook at once. After Qxc7, Bxc7 wins the queen.",
+      "wrongGameMove": null,
+      "verified": true
+     },
+     "preview": {
+      "again": {
+       "label": "< 10 min",
+       "due": "2026-12-24T18:40:00.000Z",
+       "days": 0.0069
+      },
+      "hard": {
+       "label": "2 days",
+       "due": "2026-12-26T08:00:00.000Z",
+       "days": 2
+      },
+      "good": {
+       "label": "5 days",
+       "due": "2026-12-29T08:00:00.000Z",
+       "days": 5
+      },
+      "easy": {
+       "label": "11 days",
+       "due": "2027-01-04T08:00:00.000Z",
+       "days": 11
+      }
+     },
+     "previewAfterAgain": {
+      "again": {
+       "label": "< 10 min",
+       "due": "2026-12-24T18:50:00.000Z",
+       "days": 0.0069
+      },
+      "hard": {
+       "label": "1 day",
+       "due": "2026-12-25T08:00:00.000Z",
+       "days": 1
+      },
+      "good": {
+       "label": "2 days",
+       "due": "2026-12-26T08:00:00.000Z",
+       "days": 2
+      },
+      "easy": {
+       "label": "3 days",
+       "due": "2026-12-27T08:00:00.000Z",
+       "days": 3
+      }
+     },
+     "cardReps": null,
+     "mastery": null
+    },
+    {
+     "itemId": "p25",
+     "kind": "puzzle",
+     "pass": 1,
+     "cardRef": null,
+     "puzzleId": "Ry42v",
+     "fen": "1nbqr1n1/4rQbk/pp4pp/2pPN3/P7/2NB3P/1P3PPB/R3R1K1 b - - 0 22",
+     "setup": [
+      "e7f7"
+     ],
+     "lastMove": null,
+     "solution": [
+      "d3g6",
+      "h7h8",
+      "e5f7"
+     ],
+     "accept": [],
+     "orient": "w",
+     "theme": {
+      "key": "fork",
+      "label": "Fork"
+     },
+     "rating": 1668,
+     "sourceLabel": "Lichess puzzle · above your rating",
+     "context": null,
+     "text": {
+      "hint": "Your bishop can give check and hit the rook at the same time.",
+      "stepHints": [
+       "Your bishop can give check and hit the rook at the same time.",
+       "Your knight can give check and hit the queen at the same time."
+      ],
+      "look": "Look for one square where a piece attacks two things.",
+      "correct": "Bxg6+ hits the king and the rook at once. After the king moves, Nxf7# is mate.",
+      "wrongGameMove": null,
+      "verified": true
+     },
+     "preview": {
+      "again": {
+       "label": "< 10 min",
+       "due": "2026-12-24T18:40:00.000Z",
+       "days": 0.0069
+      },
+      "hard": {
+       "label": "2 days",
+       "due": "2026-12-26T08:00:00.000Z",
+       "days": 2
+      },
+      "good": {
+       "label": "5 days",
+       "due": "2026-12-29T08:00:00.000Z",
+       "days": 5
+      },
+      "easy": {
+       "label": "10 days",
+       "due": "2027-01-03T08:00:00.000Z",
+       "days": 10
+      }
+     },
+     "previewAfterAgain": {
+      "again": {
+       "label": "< 10 min",
+       "due": "2026-12-24T18:50:00.000Z",
+       "days": 0.0069
+      },
+      "hard": {
+       "label": "1 day",
+       "due": "2026-12-25T08:00:00.000Z",
+       "days": 1
+      },
+      "good": {
+       "label": "2 days",
+       "due": "2026-12-26T08:00:00.000Z",
+       "days": 2
+      },
+      "easy": {
+       "label": "3 days",
+       "due": "2026-12-27T08:00:00.000Z",
+       "days": 3
+      }
+     },
+     "cardReps": null,
+     "mastery": null
+    }
+   ],
+   "stream": true
+  }
+ }
+}

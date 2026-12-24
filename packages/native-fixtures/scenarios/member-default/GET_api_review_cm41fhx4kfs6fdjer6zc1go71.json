@@ -1,0 +1,420 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "v": 1,
+   "ref": "cm41fhx4kfs6fdjer6zc1go71",
+   "status": "done",
+   "game": {
+    "mode": "online",
+    "source": "replay",
+    "startFen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+    "startPly": 0,
+    "tc": {
+     "label": "Blitz 5+3",
+     "timeClass": "blitz",
+     "initialSec": 300,
+     "incSec": 3
+    },
+    "result": "0-1",
+    "endLabel": "0–1 checkmate",
+    "playedAt": "2026-12-19T19:44:00.000Z",
+    "playedAtLabel": "Dec 19",
+    "opening": {
+     "eco": "D20",
+     "name": "Queen's Gambit Accepted: Accelerated Mannheim Variation"
+    },
+    "legend": null
+   },
+   "players": {
+    "w": {
+     "name": "opposite_sq",
+     "rating": 1097,
+     "initials": "OP",
+     "kind": "member",
+     "isYou": false
+    },
+    "b": {
+     "name": "knightowl_88",
+     "rating": 1084,
+     "initials": "KN",
+     "kind": "member",
+     "isYou": true
+    }
+   },
+   "you": "b",
+   "moves": "d2d4 d7d5 c2c4 d5c4 d1a4 c8d7 a4c4 g8f6 b1c3 b8c6 g1f3 d7e6 c4d3 f6g4 h2h3 g4f6 e2e4 e6d7 d4d5 c6b4 d3d2 e7e6 e4e5 f6d5 a2a4 f8c5 c3d5 b4d5 d2d3 c5b4 c1d2 d5f4 d3d4 b4d2 f3d2 f4d5 f1d3 a7a5 e1g1 d5b4 d3b1 b7b6 d2f3 c7c5 d4g4 d8c7 g4g7 e8c8 g7f7 h8g8 b1h7 g8f8 f7h5 d7e8 h5g4 c7h7 g4e6 e8d7 e6b6 f8f3 b6c5 d7c6 g2f3 h7h3 a1c1 d8g8",
+   "san": "d4 d5 c4 dxc4 Qa4+ Bd7 Qxc4 Nf6 Nc3 Nc6 Nf3 Be6 Qd3 Ng4 h3 Nf6 e4 Bd7 d5 Nb4 Qd2 e6 e5 Nfxd5 a4 Bc5 Nxd5 Nxd5 Qd3 Bb4+ Bd2 Nf4 Qd4 Bxd2+ Nxd2 Nd5 Bd3 a5 O-O Nb4 Bb1 b6 Nf3 c5 Qg4 Qc7 Qxg7 O-O-O Qxf7 Rhg8 Bxh7 Rgf8 Qh5 Be8 Qg4 Qxh7 Qxe6+ Bd7 Qxb6 Rxf3 Qxc5+ Bc6 gxf3 Qxh3 Rac1 Rg8#",
+   "clocks": [
+    300000,
+    300000,
+    302000,
+    301000,
+    304000,
+    303000,
+    305000,
+    305000,
+    306000,
+    306000,
+    305000,
+    307000,
+    307000,
+    305000,
+    302000,
+    295000,
+    304000,
+    295000,
+    293000,
+    294000,
+    285000,
+    287000,
+    286000,
+    285000,
+    286000,
+    272000,
+    275000,
+    268000,
+    267000,
+    250000,
+    266000,
+    247000,
+    254000,
+    218000,
+    255000,
+    204000,
+    251000,
+    202000,
+    252000,
+    203000,
+    246000,
+    201000,
+    244000,
+    201000,
+    239000,
+    190000,
+    236000,
+    190000,
+    231000,
+    186000,
+    229000,
+    180000,
+    228000,
+    173000,
+    213000,
+    167000,
+    210000,
+    158000,
+    208000,
+    138000,
+    204000,
+    132000,
+    198000,
+    128000,
+    193000,
+    123000
+   ],
+   "analysis": {
+    "version": 1,
+    "engineLabel": "Stockfish 18",
+    "depthLabel": "depth 18",
+    "gradedPlies": 66,
+    "totalPlies": 66,
+    "evals": [
+     31,
+     26,
+     29,
+     27,
+     48,
+     13,
+     24,
+     34,
+     32,
+     31,
+     36,
+     34,
+     105,
+     108,
+     274,
+     185,
+     172,
+     168,
+     187,
+     168,
+     177,
+     155,
+     155,
+     -54,
+     -54,
+     -171,
+     -119,
+     -140,
+     -144,
+     -206,
+     -171,
+     -192,
+     -101,
+     -95,
+     -102,
+     -182,
+     -110,
+     -126,
+     -110,
+     -122,
+     -76,
+     -173,
+     -59,
+     -111,
+     -11,
+     -33,
+     88,
+     89,
+     101,
+     12,
+     101,
+     108,
+     191,
+     133,
+     199,
+     -91,
+     -96,
+     -207,
+     -29,
+     -83,
+     -78,
+     -347,
+     -340,
+     -29992,
+     -29995,
+     -29999,
+     -30000
+    ],
+    "best": "e2e4 g8f6 c2c4 e7e6 e2e3 b8c6 a4c4 g8f6 b1c3 e7e6 g1f3 e7e6 c4d3 d8d7 d4d5 g4f6 e2e4 e6d7 e4e5 c6b4 d3d1 c7c6 a2a3 f6d5 f1e2 d7c6 f1e2 b4d5 d2c2 d8e7 c1d2 a7a5 d3d4 b4d2 d4d2 d8g5 b2b4 d7c6 d3e4 d7c6 d4g4 d7c6 d4g4 d7c6 d4g4 g7g6 g4g7 e8c8 b1h7 d8f8 b1h7 d8f8 f7g7 b4d5 h5h6 c7h7 f3g5 c8b7 e6b6 f8f3 f1c1 d7c6 a1a3 h7h3 c5c4 d8g8",
+    "j": "kkkkkEbbbEbIbMIGbbEGEEXbMgEbIgbIbGIIEEEgIIgIbMbbIIbIgIXbIXbbXGXbEb",
+    "accuracy": {
+     "w": 75,
+     "b": 85
+    },
+    "phaseAccuracy": {
+     "w": [
+      80,
+      66,
+      -1
+     ],
+     "b": [
+      87,
+      81,
+      -1
+     ]
+    },
+    "phases": {
+     "middlegamePly": 35,
+     "endgamePly": null
+    },
+    "counts": {
+     "w": [
+      0,
+      0,
+      0,
+      11,
+      6,
+      2,
+      3,
+      0,
+      0,
+      6,
+      1,
+      0,
+      4
+     ],
+     "b": [
+      0,
+      0,
+      4,
+      9,
+      4,
+      3,
+      2,
+      0,
+      0,
+      8,
+      2,
+      0,
+      1
+     ]
+    },
+    "failure": null,
+    "queue": null
+   },
+   "review": {
+    "textStatus": "ready",
+    "textJobQueued": false,
+    "summary": [
+     {
+      "t": "You played at 85 accuracy; your opponent at 75.",
+      "v": false
+     },
+     {
+      "t": "The game was decided on move 31 by your opponent’s Qxc5+.",
+      "v": false
+     },
+     {
+      "t": "3 moments are worth a second look.",
+      "v": false
+     }
+    ],
+    "coachLine": {
+     "t": "The game was decided on move 31 by your opponent’s Qxc5+.",
+     "v": false
+    },
+    "phaseLine": "Opening equal · middlegame won it · endgame not reached",
+    "headline": "Opponent’s Qxc5+ decided it · move 31",
+    "isClean": false,
+    "bestPly": 15,
+    "bestDecision": "Your best decision: 8…Nf6, the only move that held.",
+    "moments": [
+     {
+      "ply": 13,
+      "moveLabel": "7…",
+      "judgement": "mistake",
+      "playedUci": "f6g4",
+      "playedSan": "Ng4",
+      "bestUci": "a7a6",
+      "bestSan": "a6",
+      "accept": [
+       "a7a6",
+       "e6d7"
+      ],
+      "line": "a7a6 e2e4 e6g4 d4d5 g4f3 g2f3",
+      "lineSan": "a6 e4 Bg4 d5 Bxf3 gxf3",
+      "winBefore": 40.2,
+      "winAfter": 26.7,
+      "intent": "improve",
+      "ask": "Move 7. The position is still close. What would you play?",
+      "why": [
+       {
+        "t": "a6 brings the pawn to a6.",
+        "v": false
+       },
+       {
+        "t": "You lose about 13 win% points, so this is a mistake.",
+        "v": false
+       }
+      ],
+      "plan": {
+       "attack": "You were thinking: attack. The engine’s idea here was to improve a piece: a6 brings the pawn to a6.",
+       "defend": "You were thinking: defend. The engine’s idea here was to improve a piece: a6 brings the pawn to a6.",
+       "trade": "You were thinking: trade. The engine’s idea here was to improve a piece: a6 brings the pawn to a6.",
+       "improve": "Right instinct. a6 brings the pawn to a6.",
+       "unsure": "The engine’s idea here was to improve a piece: a6."
+      },
+      "inBank": true,
+      "card": {
+       "ref": "m_T4EC4jY1jujAP4",
+       "dueLabel": "Today"
+      },
+      "result": "revealed",
+      "attempts": 2
+     },
+     {
+      "ply": 45,
+      "moveLabel": "23…",
+      "judgement": "mistake",
+      "playedUci": "d8c7",
+      "playedSan": "Qc7",
+      "bestUci": "g7g6",
+      "bestSan": "g6",
+      "accept": [
+       "g7g6"
+      ],
+      "line": "g7g6 b1e4 b4d5 f3d2 e8g8 h3h4 d8c7 g4g3",
+      "lineSan": "g6 Be4 Nd5 Nd2 O-O h4 Qc7 Qg3",
+      "winBefore": 53,
+      "winAfter": 42,
+      "intent": "defend",
+      "ask": "Move 23. White’s queen on g4 is eyeing your pawn on g7. What would you play?",
+      "why": [
+       {
+        "t": "g6 takes the pawn on g7 out of danger.",
+        "v": false
+       },
+       {
+        "t": "After Qc7, Qxg7 wins material.",
+        "v": false
+       },
+       {
+        "t": "You lose about 11 win% points, so this is a mistake.",
+        "v": false
+       }
+      ],
+      "plan": {
+       "attack": "You were thinking: attack. The engine’s idea here was to defend: g6 takes the pawn on g7 out of danger.",
+       "defend": "Right instinct. g6 takes the pawn on g7 out of danger.",
+       "trade": "You were thinking: trade. The engine’s idea here was to defend: g6 takes the pawn on g7 out of danger.",
+       "improve": "You were thinking: improve a piece. The engine’s idea here was to defend: g6 takes the pawn on g7 out of danger.",
+       "unsure": "The engine’s idea here was to defend: g6."
+      },
+      "inBank": true,
+      "card": {
+       "ref": "m_9UDWvgiFSiD1p",
+       "dueLabel": "Sat"
+      },
+      "result": "found",
+      "attempts": 1
+     },
+     {
+      "ply": 57,
+      "moveLabel": "29…",
+      "judgement": "blunder",
+      "playedUci": "e8d7",
+      "playedSan": "Bd7",
+      "bestUci": "c8b7",
+      "bestSan": "Kb7",
+      "accept": [
+       "c8b7"
+      ],
+      "line": "c8b7 f3g5 h7g7 e6g4 d8d4 f2f4 f8g8 a1d1",
+      "lineSan": "Kb7 Ng5 Qg7 Qg4 Rd4 f4 Rg8 Rad1",
+      "winBefore": 68.2,
+      "winAfter": 52.7,
+      "intent": "defend",
+      "ask": "Move 29. White’s queen on e6 is eyeing your pawn on b6. What would you play?",
+      "why": [
+       {
+        "t": "Kb7 answers the check.",
+        "v": false
+       },
+       {
+        "t": "After Bd7, Qxb6 wins material.",
+        "v": false
+       },
+       {
+        "t": "You lose about 16 win% points, so this is a blunder.",
+        "v": false
+       }
+      ],
+      "plan": {
+       "attack": "You were thinking: attack. The engine’s idea here was to defend: Kb7 answers the check.",
+       "defend": "Right instinct. Kb7 answers the check.",
+       "trade": "You were thinking: trade. The engine’s idea here was to defend: Kb7 answers the check.",
+       "improve": "You were thinking: improve a piece. The engine’s idea here was to defend: Kb7 answers the check.",
+       "unsure": "The engine’s idea here was to defend: Kb7."
+      },
+      "inBank": true,
+      "card": {
+       "ref": "m_LQ3KcarpnJU8NU",
+       "dueLabel": "Today"
+      },
+      "result": "found_retry",
+      "attempts": 2
+     }
+    ],
+    "progress": {
+     "momentIndex": 3,
+     "startedAt": "2026-12-19T19:56:00.000Z",
+     "completedAt": "2026-12-19T20:03:00.000Z"
+    }
+   },
+   "share": null
+  }
+ }
+}

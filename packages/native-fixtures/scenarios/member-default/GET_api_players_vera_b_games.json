@@ -1,0 +1,40 @@
+{
+ "status": 200,
+ "body": {
+  "data": [
+   {
+    "ref": "cmb75equvu8lxbz5dg0yyph6c",
+    "color": "w",
+    "result": "loss",
+    "opponent": {
+     "name": "knightowl_88",
+     "rating": 1210,
+     "kind": "member"
+    },
+    "headline": null,
+    "opening": {
+     "eco": "C50",
+     "name": "Italian Game: Rousseau Gambit"
+    },
+    "positionTitle": null,
+    "tc": {
+     "label": "Rapid 10+5",
+     "timeClass": "rapid"
+    },
+    "playedAt": "2026-12-23T20:41:00.000Z",
+    "playedAtLabel": "Dec 23",
+    "ratingDelta": null,
+    "source": "replay",
+    "finalFen": "r3k1BN/1pp3pp/8/p1b1p3/4P3/5P1b/PP1NnP1P/2B3KR w q - 6 17",
+    "analysisStatus": "none",
+    "momentsCount": 0,
+    "accuracy": null,
+    "hasComparison": false
+   }
+  ],
+  "meta": {
+   "nextCursor": null,
+   "total": 1
+  }
+ }
+}

@@ -1,0 +1,40 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "state": "not_found",
+   "reason": null,
+   "resumeUrl": null,
+   "entitlement": {
+    "state": "none",
+    "member": false,
+    "entitled": false,
+    "paywall": true,
+    "planKey": null,
+    "interval": null,
+    "priceCents": null,
+    "status": null,
+    "currentPeriodEnd": null,
+    "cancelAtPeriodEnd": false,
+    "trial": {
+     "active": false,
+     "used": false,
+     "endsAt": null,
+     "daysLeft": null,
+     "eligible": true
+    },
+    "paymentIssue": null,
+    "hasBillingPortal": false
+   },
+   "trial": {
+    "active": false,
+    "endsAt": null,
+    "chargeDate": null
+   },
+   "plan": null,
+   "emailMasked": "k•••••••••••@example.com",
+   "reference": "sub_fix…88",
+   "waitedMs": 0
+  }
+ }
+}

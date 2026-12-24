@@ -1,0 +1,15 @@
+{
+  "engine": "chal-2.0.0-rc1",
+  "rows": [
+    { "elo": 400, "nodes": 400, "multiPv": 4, "weaken": { "altPct": 0.55, "maxLossCp": 900, "randomPct": 0.45 } },
+    { "elo": 600, "nodes": 400, "multiPv": 4, "weaken": { "altPct": 0.6, "maxLossCp": 600, "randomPct": 0.32 } },
+    { "elo": 800, "nodes": 400, "multiPv": 4, "weaken": { "altPct": 0.6, "maxLossCp": 400, "randomPct": 0.22 } },
+    { "elo": 1000, "nodes": 500, "multiPv": 4, "weaken": { "altPct": 0.6, "maxLossCp": 300, "randomPct": 0.19 } },
+    { "elo": 1200, "nodes": 600, "multiPv": 4, "weaken": { "altPct": 0.6, "maxLossCp": 200, "randomPct": 0.11 } },
+    { "elo": 1400, "nodes": 1100, "multiPv": 4, "weaken": { "altPct": 0.55, "maxLossCp": 150, "randomPct": 0.05 } },
+    { "elo": 1600, "nodes": 1800, "multiPv": 4, "weaken": { "altPct": 0.5, "maxLossCp": 100, "randomPct": 0.02 } },
+    { "elo": 1800, "nodes": 2300, "multiPv": 4, "weaken": { "altPct": 0.4, "maxLossCp": 60, "randomPct": 0 } },
+    { "elo": 2000, "nodes": 5200, "multiPv": 4, "weaken": { "altPct": 0.35, "maxLossCp": 40, "randomPct": 0 } },
+    { "elo": 2200, "nodes": 14000, "multiPv": 4, "weaken": { "altPct": 0.3, "maxLossCp": 30, "randomPct": 0 } }
+  ]
+}

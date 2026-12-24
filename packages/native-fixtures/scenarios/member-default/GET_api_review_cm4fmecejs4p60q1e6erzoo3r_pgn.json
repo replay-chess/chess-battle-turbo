@@ -1,0 +1,8 @@
+{
+ "status": 200,
+ "headers": {
+  "content-type": "application/x-chess-pgn; charset=utf-8",
+  "content-disposition": "attachment; filename=\"replaychess-2026-12-22-pawnstorm22.pgn\""
+ },
+ "body": "[Event \"Arena\"]\n[Site \"ReplayChess\"]\n[Date \"2026.12.22\"]\n[White \"knightowl_88\"]\n[Black \"pawnstorm22\"]\n[Result \"1-0\"]\n[ECO \"C41\"]\n[Opening \"Philidor Defense\"]\n[SetUp \"1\"]\n[FEN \"rn2kb1r/p3qppp/2p2n2/1p2p1B1/2B1P3/1QN5/PPP2PPP/R3K2R w KQkq - 0 10\"]\n\n10. Nxb5 Qb4+ 11. Qxb4 Bxb4+ 12. c3 cxb5 13. Bxb5+ Nbd7 14. Rd1 Ba5 15. Bxf6 gxf6 16. Bxd7+ Ke7 17. Ba4 Rad8 18. Bb3 Rhg8 19. Rxd8 Rxg2 20. Rd1 Rg4 21. f3 Rh4 22. h3 Bb6 23. Rd2 Ba5 24. Kd1 Bc7 25. Re1 h5 26. Bc4 a5 27. Ke2 Bd8 28. Ba6 Ke6 29. Rh1 Bb6 30. Bb5 Ke7 31. Rd7+ Ke8 32. Rc7+ Kd8 33. Rxf7 a4 34. Bxa4 Kc8 35. Rh7 f5 36. Bd7+ Kb7 37. Ba4+ Kb8 38. Bc6 Ba7 39. Bd5 fxe4 40. Bxe4 Kc8 41. Rd1 Bg1 42. Bf5+ Kb8 43. Rd8# 1-0\n"
+}

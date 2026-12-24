@@ -1,0 +1,21 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "username": "knightowl_88",
+   "emailMasked": "k•••••••••••@example.com",
+   "counts": {
+    "games": 0,
+    "mistakes": 0,
+    "linkedAccounts": 0
+   },
+   "membership": {
+    "active": true,
+    "inTrial": true,
+    "periodEnd": "2026-12-29T09:12:00.000Z",
+    "managedBy": "web"
+   },
+   "blockers": []
+  }
+ }
+}

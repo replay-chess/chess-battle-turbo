@@ -1,0 +1,10 @@
+{
+ "status": 202,
+ "body": {
+  "data": {
+   "status": "computing",
+   "queuedAt": "2026-12-24T18:30:00.000Z",
+   "scopeChanged": false
+  }
+ }
+}

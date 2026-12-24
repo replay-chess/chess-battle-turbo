@@ -1,0 +1,10 @@
+{
+ "status": 409,
+ "body": {
+  "error": {
+   "code": "conflict",
+   "message": "This device is no longer registered.",
+   "requestId": "fixture"
+  }
+ }
+}

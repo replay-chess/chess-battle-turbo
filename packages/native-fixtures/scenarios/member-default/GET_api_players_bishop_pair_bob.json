@@ -1,0 +1,174 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "player": {
+    "username": "bishop_pair_bob",
+    "displayName": "bishop_pair_bob",
+    "initials": "BI",
+    "avatarUrl": "fixture://images/avatar-bishop",
+    "headline": {
+     "label": "Rapid",
+     "rating": 1340
+    },
+    "bio": null,
+    "countryCode": null,
+    "joinedAt": "2026-09-14T08:00:00.000Z",
+    "visibility": "public",
+    "ratings": {
+     "bullet": {
+      "rating": 1204,
+      "peak": 1240,
+      "games": 40,
+      "provisional": false
+     },
+     "blitz": {
+      "rating": 1277,
+      "peak": 1329,
+      "games": 118,
+      "provisional": false
+     },
+     "rapid": {
+      "rating": 1340,
+      "peak": 1368,
+      "games": 74,
+      "provisional": false
+     }
+    },
+    "gamesTotal": 232,
+    "gamesImported": 0,
+    "linked": [],
+    "ref": "cm5wkvt9nox3qi91wgv1m7yta"
+   },
+   "access": "full",
+   "overview": {
+    "defaultPool": "rapid",
+    "ratingHistory": {
+     "pool": "rapid",
+     "points": [
+      [
+       1791916200,
+       1278
+      ],
+      [
+       1793125800,
+       1292
+      ],
+      [
+       1794335400,
+       1283
+      ],
+      [
+       1795285800,
+       1304
+      ],
+      [
+       1796322600,
+       1316
+      ],
+      [
+       1797100200,
+       1308
+      ],
+      [
+       1797705000,
+       1329
+      ],
+      [
+       1798050600,
+       1340
+      ]
+     ],
+     "first": 1278,
+     "last": 1340,
+     "peak": 1340,
+     "peakAt": "2026-12-23T18:30:00.000Z",
+     "delta": 62,
+     "aria": "rapid rating over 90 days, from 1278 to 1340, peak 1340"
+    },
+    "recentGames": [
+     {
+      "ref": "cmp16ilxj7afsp2i6jwpytdlp",
+      "color": "b",
+      "result": "win",
+      "opponent": {
+       "name": "knightowl_88",
+       "rating": 1084,
+       "kind": "member"
+      },
+      "headline": null,
+      "opening": {
+       "eco": "C40",
+       "name": "King's Knight Opening"
+      },
+      "positionTitle": null,
+      "tc": {
+       "label": "Blitz 3+0",
+       "timeClass": "blitz"
+      },
+      "playedAt": "2026-12-16T19:58:00.000Z",
+      "playedAtLabel": "Dec 16",
+      "ratingDelta": null,
+      "source": "replay",
+      "finalFen": "rnbqkbnr/pppp1ppp/8/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R b KQkq - 1 2",
+      "analysisStatus": "none",
+      "momentsCount": 0,
+      "accuracy": null,
+      "hasComparison": false
+     },
+     {
+      "ref": "cmdql8jnmu8dfwdm6xjfuki0p",
+      "color": "w",
+      "result": "win",
+      "opponent": {
+       "name": "knightowl_88",
+       "rating": 1052,
+       "kind": "member"
+      },
+      "headline": null,
+      "opening": {
+       "eco": "D92",
+       "name": "Grünfeld Defense"
+      },
+      "positionTitle": null,
+      "tc": {
+       "label": "Blitz 3+2",
+       "timeClass": "blitz"
+      },
+      "playedAt": "2026-12-06T20:14:00.000Z",
+      "playedAtLabel": "Dec 6",
+      "ratingDelta": 9,
+      "source": "replay",
+      "finalFen": "2R1Q3/8/5k2/1p6/p5K1/P1B3P1/8/8 b - - 2 55",
+      "analysisStatus": "none",
+      "momentsCount": 0,
+      "accuracy": null,
+      "hasComparison": false
+     }
+    ],
+    "strengths": null,
+    "strengthsProgress": {
+     "analysed": 0,
+     "needed": 20
+    },
+    "milestones": [
+     {
+      "kind": "RATING_PEAK",
+      "key": "rapid",
+      "title": "New rapid peak 1340",
+      "detail": null,
+      "fen": null,
+      "href": null,
+      "progress": 1,
+      "target": 1,
+      "achievedAt": "2026-12-23T18:30:00.000Z"
+     }
+    ]
+   },
+   "states": {
+    "newUser": false,
+    "notLinked": true
+   }
+  }
+ }
+}

@@ -1,0 +1,27 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "rows": [
+    [
+     "sicilian-defense",
+     "B20",
+     "Sicilian Defense",
+     "cm7qbszkhvqiw613yzikfr8bu"
+    ],
+    [
+     "caro-kann-defense",
+     "B10",
+     "Caro-Kann Defense",
+     "cmpn8wboaef8oi7qovzlshhe8"
+    ],
+    [
+     "scandinavian-defense",
+     "B01",
+     "Scandinavian Defense",
+     "cmdh1teavwzc5jfplw44jtmwf"
+    ]
+   ]
+  }
+ }
+}

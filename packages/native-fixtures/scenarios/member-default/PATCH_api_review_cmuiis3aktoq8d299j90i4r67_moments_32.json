@@ -1,0 +1,14 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "ply": 32,
+   "inBank": true,
+   "card": {
+    "ref": "m_DzsBTZfPaAG5OT",
+    "dueAt": "2026-12-25T08:00:00.000Z",
+    "dueLabel": "tomorrow"
+   }
+  }
+ }
+}

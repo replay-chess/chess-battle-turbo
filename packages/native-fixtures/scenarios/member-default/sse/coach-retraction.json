@@ -1,0 +1,204 @@
+{
+ "status": 200,
+ "headers": {
+  "content-type": "text/event-stream"
+ },
+ "events": [
+  {
+   "afterMs": 180,
+   "id": "0",
+   "event": "meta",
+   "data": {
+    "threadRef": "cm3ekb078sasg1xhekwd7hu77",
+    "userMessageRef": "cmt8yrxlep8497b3wtddpi120",
+    "coachMessageRef": "cm48t4uj7r2gl8mi1mw6zp12u",
+    "model": "llm",
+    "replay": false
+   }
+  },
+  {
+   "afterMs": 60,
+   "id": "1",
+   "event": "status",
+   "data": {
+    "phase": "thinking"
+   }
+  },
+  {
+   "afterMs": 60,
+   "id": "2",
+   "event": "status",
+   "data": {
+    "phase": "writing"
+   }
+  },
+  {
+   "afterMs": 620,
+   "id": "3",
+   "event": "sentence",
+   "data": {
+    "i": 0,
+    "text": "Qd2 doesn’t lose anything by itself, but it lets Rxf5 pass.",
+    "verified": true,
+    "checks": [
+     {
+      "san": "Qd2",
+      "source": "game"
+     },
+     {
+      "san": "Rxf5",
+      "source": "engine"
+     }
+    ]
+   }
+  },
+  {
+   "afterMs": 620,
+   "id": "4",
+   "event": "sentence",
+   "data": {
+    "i": 1,
+    "text": "After Bg3 Black threatens your knight on d3, so there was no time.",
+    "verified": true,
+    "checks": [
+     {
+      "san": "Bg3",
+      "source": "game"
+     }
+    ]
+   }
+  },
+  {
+   "afterMs": 700,
+   "id": "5",
+   "event": "retract",
+   "data": {
+    "fromIndex": 1,
+    "reason": "unverified"
+   }
+  },
+  {
+   "afterMs": 60,
+   "id": "6",
+   "event": "status",
+   "data": {
+    "phase": "rechecking"
+   }
+  },
+  {
+   "afterMs": 620,
+   "id": "7",
+   "event": "sentence",
+   "data": {
+    "i": 1,
+    "text": "After Bg3 nothing of Black’s defends the bishop on f5.",
+    "verified": true,
+    "checks": [
+     {
+      "san": "Bg3",
+      "source": "game"
+     }
+    ]
+   }
+  },
+  {
+   "afterMs": 620,
+   "id": "8",
+   "event": "sentence",
+   "data": {
+    "i": 2,
+    "text": "Your rook on f1 sees it down the open f-file, so Rxf5 wins a whole piece.",
+    "verified": true,
+    "checks": [
+     {
+      "san": "Rxf5",
+      "source": "engine"
+     }
+    ]
+   }
+  },
+  {
+   "afterMs": 620,
+   "id": "9",
+   "event": "sentence",
+   "data": {
+    "i": 3,
+    "text": "The engine rates Rxf5 about +2.7 and Qd2 about −0.6.",
+    "verified": true,
+    "checks": [
+     {
+      "san": "Rxf5",
+      "source": "engine"
+     },
+     {
+      "san": "Qd2",
+      "source": "game"
+     }
+    ]
+   }
+  },
+  {
+   "afterMs": 120,
+   "id": "10",
+   "event": "annotation",
+   "data": {
+    "arrows": [
+     {
+      "from": "f1",
+      "to": "f5",
+      "tone": "pv-1"
+     }
+    ],
+    "squares": [
+     "f5"
+    ],
+    "line": {
+     "fen": "r2r2k1/p1q2pp1/2p2n1p/5b2/8/1PNNP1bP/P1P1B1P1/R2Q1RK1 w - - 1 19",
+     "san": [
+      "Rxf5",
+      "Re8",
+      "Rf3",
+      "Nh5",
+      "Nf4",
+      "Bxf4"
+     ],
+     "uci": [
+      "f1f5",
+      "d8e8",
+      "f5f3",
+      "f6h5",
+      "d3f4",
+      "g3f4"
+     ]
+    },
+    "i": 3
+   }
+  },
+  {
+   "afterMs": 40,
+   "id": "11",
+   "event": "quota",
+   "data": {
+    "state": "ok",
+    "scope": null,
+    "period": "month",
+    "remainingToday": 25,
+    "remainingPeriod": 112,
+    "resetsAt": "2026-12-25T00:00:00.000Z",
+    "label": "ENGINE-CHECKED ANSWERS"
+   }
+  },
+  {
+   "afterMs": 20,
+   "id": "12",
+   "event": "done",
+   "data": {
+    "verified": true,
+    "counted": true,
+    "truncated": false,
+    "stopped": false
+   }
+  }
+ ],
+ "end": "close"
+}

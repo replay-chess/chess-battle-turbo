@@ -1,0 +1,10 @@
+{
+ "status": 200,
+ "body": {
+  "data": [],
+  "meta": {
+   "nextCursor": null,
+   "themes": []
+  }
+ }
+}

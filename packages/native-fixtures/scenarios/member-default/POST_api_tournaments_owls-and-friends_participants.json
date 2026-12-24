@@ -1,0 +1,21 @@
+{
+ "status": 201,
+ "body": {
+  "data": {
+   "me": {
+    "participant": true,
+    "isHost": true,
+    "canLeave": true,
+    "seed": 5,
+    "of": 5,
+    "row": null,
+    "state": "idle",
+    "currentGameRef": null,
+    "inviteUrl": "https://replaychess.example.com/join-tournament/WESAEJ5Y?i=kn8.4T7QHW",
+    "accessCode": "WESAEJ5Y",
+    "entitled": true
+   },
+   "lobbyUrl": "/tournaments/owls-and-friends"
+  }
+ }
+}

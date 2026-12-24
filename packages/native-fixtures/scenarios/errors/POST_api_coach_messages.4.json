@@ -1,0 +1,10 @@
+{
+ "status": 409,
+ "body": {
+  "error": {
+   "code": "in_flight",
+   "message": "This request is already being processed. Try again in a moment.",
+   "requestId": "fixture"
+  }
+ }
+}

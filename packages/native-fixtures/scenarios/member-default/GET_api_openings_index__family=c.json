@@ -1,0 +1,51 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "rows": [
+    [
+     "italian-game",
+     "C50",
+     "Italian Game",
+     "cmp679wdpkgwx24l7i1lspu1m"
+    ],
+    [
+     "ruy-lopez",
+     "C60",
+     "Ruy Lopez",
+     "cmoipaxyy8xz9l3sriuo01zdj"
+    ],
+    [
+     "philidor-defense",
+     "C41",
+     "Philidor Defense",
+     "cmekx0vz0ib7a3avxoov7nxr3"
+    ],
+    [
+     "french-defense",
+     "C00",
+     "French Defense",
+     "cm92tyqsjr7rlynq4x6cs4v82"
+    ],
+    [
+     "scotch-game",
+     "C44",
+     "Scotch Game",
+     "cm83ctl1zl9giknbpnxqzs7c6"
+    ],
+    [
+     "kings-gambit",
+     "C30",
+     "King's Gambit",
+     "cm4ypd0wz767c20ayhm63xawy"
+    ],
+    [
+     "vienna-game",
+     "C25",
+     "Vienna Game",
+     "cmrmqxnh6ixjnmfpixrpduyyp"
+    ]
+   ]
+  }
+ }
+}

@@ -1,0 +1,8 @@
+{
+ "status": 200,
+ "headers": {
+  "content-type": "application/x-chess-pgn; charset=utf-8",
+  "content-disposition": "attachment; filename=\"replaychess-2026-12-24-tal_fan_77.pgn\""
+ },
+ "body": "[Event \"Rated game\"]\n[Site \"ReplayChess\"]\n[Date \"2026.12.24\"]\n[White \"knightowl_88\"]\n[Black \"tal_fan_77\"]\n[Result \"0-1\"]\n[ECO \"C59\"]\n[Opening \"Italian Game: Two Knights Defense, Polerio Defense, Suhle Defense\"]\n\n1. e4 e5 2. Nf3 Nc6 3. Bc4 Nf6 4. Ng5 d5 5. exd5 Na5 6. Bb5+ c6 7. dxc6 bxc6 8. Be2 h6 9. Nf3 e4 10. Ne5 Bd6 11. d4 exd3 12. Nxd3 Qc7 13. h3 O-O 14. O-O Rd8 15. Nc3 Bf5 16. Be3 Nc4 17. b3 Nxe3 18. fxe3 Bg3 19. Qd2 Bh7 20. Bf3 Re8 21. Bxc6 Qxc6 22. Rad1 Qb6 23. Rxf6 Qxf6 24. Nd5 Qd6 25. Ne1 Bxe1 26. Qxe1 Rad8 27. c4 Kh8 0-1\n"
+}

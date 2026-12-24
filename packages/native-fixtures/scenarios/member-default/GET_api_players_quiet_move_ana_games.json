@@ -1,0 +1,40 @@
+{
+ "status": 200,
+ "body": {
+  "data": [
+   {
+    "ref": "cmj0b0wut6xw0u7v20rgm3fes",
+    "color": "b",
+    "result": "loss",
+    "opponent": {
+     "name": "knightowl_88",
+     "rating": 1192,
+     "kind": "member"
+    },
+    "headline": null,
+    "opening": {
+     "eco": "A45",
+     "name": "Indian Defense"
+    },
+    "positionTitle": null,
+    "tc": {
+     "label": "Rapid 10+0",
+     "timeClass": "rapid"
+    },
+    "playedAt": "2026-12-18T20:03:00.000Z",
+    "playedAtLabel": "Dec 18",
+    "ratingDelta": -26,
+    "source": "replay",
+    "finalFen": "3rr1k1/pp1q1p1p/5Npb/2p1Pb2/5P2/5N2/PP2Q1PP/R1BR2K1 b - - 8 21",
+    "analysisStatus": "none",
+    "momentsCount": 0,
+    "accuracy": null,
+    "hasComparison": false
+   }
+  ],
+  "meta": {
+   "nextCursor": null,
+   "total": 1
+  }
+ }
+}

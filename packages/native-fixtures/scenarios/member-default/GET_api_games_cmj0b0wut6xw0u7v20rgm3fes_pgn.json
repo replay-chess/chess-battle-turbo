@@ -1,0 +1,8 @@
+{
+ "status": 200,
+ "headers": {
+  "content-type": "application/x-chess-pgn; charset=utf-8",
+  "content-disposition": "attachment; filename=\"replaychess-2026-12-18-quiet_move_ana.pgn\""
+ },
+ "body": "[Event \"Rated game\"]\n[Site \"ReplayChess\"]\n[Date \"2026.12.18\"]\n[White \"knightowl_88\"]\n[Black \"quiet_move_ana\"]\n[Result \"1-0\"]\n[ECO \"A45\"]\n[Opening \"Indian Defense\"]\n\n1. d4 Nf6 2. e3 d6 3. Bd3 g6 4. c3 Bg7 5. f4 O-O 6. Nf3 Re8 7. O-O Nbd7 8. e4 c5 9. e5 Nd5 10. Be4 N7b6 11. dxc5 dxc5 12. Qe2 Bh6 13. Rd1 e6 14. c4 Qe7 15. cxd5 exd5 16. Bxd5 Nxd5 17. Rxd5 Be6 18. Rd1 Bf5 19. Nc3 Rad8 20. Nd5 Qd7 21. Nf6+ 1-0\n"
+}

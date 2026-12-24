@@ -1,0 +1,14 @@
+{
+ "status": 403,
+ "body": {
+  "error": {
+   "code": "forbidden",
+   "message": "Allow the AI coach before you ask it a question.",
+   "details": {
+    "reason": "ai_permission_required",
+    "version": 1
+   },
+   "requestId": "fixture"
+  }
+ }
+}

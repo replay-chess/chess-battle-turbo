@@ -1,0 +1,97 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "scope": "game",
+   "thread": null,
+   "messages": [],
+   "nextCursor": null,
+   "game": {
+    "ref": "cm41fhx4kfs6fdjer6zc1go71",
+    "opponentName": "opposite_sq",
+    "userName": "knightowl_88",
+    "userRating": 1084,
+    "opponentRating": 1097,
+    "userRatingLabel": "1084",
+    "opponentRatingLabel": "1097",
+    "userColor": "b",
+    "result": "0-1",
+    "openingName": "Queen's Gambit Accepted: Accelerated Mannheim Variation"
+   },
+   "analysis": {
+    "status": "done",
+    "gradedPlies": 66,
+    "totalPlies": 66
+   },
+   "quota": {
+    "state": "ok",
+    "scope": null,
+    "period": "month",
+    "remainingToday": 26,
+    "remainingPeriod": 113,
+    "resetsAt": "2026-12-25T00:00:00.000Z",
+    "label": "ENGINE-CHECKED ANSWERS"
+   },
+   "limits": {
+    "questionMaxChars": 500
+   },
+   "plyView": {
+    "ply": 13,
+    "position": {
+     "fen": "r2qkb1r/ppp1pppp/2n1bn2/8/3P4/2NQ1N2/PP2PPPP/R1B1KB1R b KQkq - 6 7",
+     "sideToMove": "b",
+     "orient": "b",
+     "lastMove": {
+      "from": "c4",
+      "to": "d3",
+      "san": "Qd3"
+     },
+     "label": "After 7.Qd3 · Black to move"
+    },
+    "explain": null,
+    "starter": {
+     "sentences": [
+      "I’ve been through your game against opposite_sq. This is the moment that mattered: after 7.Qd3 you played 7…Ng4, and the review marked it a mistake.",
+      "Ask me why, pick a question, or play a move on the board to ask “what if”. Every answer is checked against the engine before you see it."
+     ]
+    },
+    "suggestions": [
+     {
+      "key": "why_marked",
+      "label": "Why was 7…Ng4 a mistake?"
+     },
+     {
+      "key": "plan",
+      "label": "What’s the plan here?"
+     },
+     {
+      "key": "what_if",
+      "label": "What if Qxd4?"
+     }
+    ],
+    "engineLine": {
+     "fen": "r2qkb1r/ppp1pppp/2n1bn2/8/3P4/2NQ1N2/PP2PPPP/R1B1KB1R b KQkq - 6 7",
+     "moveNo": 7,
+     "sideToMove": "b",
+     "san": [
+      "a6",
+      "e4",
+      "Bg4",
+      "d5",
+      "Bxf3",
+      "gxf3"
+     ],
+     "uci": [
+      "a7a6",
+      "e2e4",
+      "e6g4",
+      "d4d5",
+      "g4f3",
+      "g2f3"
+     ],
+     "evalText": "+1.1"
+    }
+   }
+  }
+ }
+}

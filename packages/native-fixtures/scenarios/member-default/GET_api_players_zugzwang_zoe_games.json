@@ -1,0 +1,40 @@
+{
+ "status": 200,
+ "body": {
+  "data": [
+   {
+    "ref": "cm9d9m9aaa3wrnxf9phi42a2j",
+    "color": "w",
+    "result": "draw",
+    "opponent": {
+     "name": "knightowl_88",
+     "rating": 1062,
+     "kind": "member"
+    },
+    "headline": null,
+    "opening": {
+     "eco": "C00",
+     "name": "French Defense: King's Indian Attack"
+    },
+    "positionTitle": null,
+    "tc": {
+     "label": "Blitz 5+3",
+     "timeClass": "blitz"
+    },
+    "playedAt": "2026-12-12T21:12:00.000Z",
+    "playedAtLabel": "Dec 12",
+    "ratingDelta": null,
+    "source": "replay",
+    "finalFen": "5rk1/r1p2ppp/p7/Qp1B4/5B2/8/PP2qPPP/1R4K1 b - - 2 25",
+    "analysisStatus": "none",
+    "momentsCount": 0,
+    "accuracy": null,
+    "hasComparison": false
+   }
+  ],
+  "meta": {
+   "nextCursor": null,
+   "total": 1
+  }
+ }
+}

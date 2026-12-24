@@ -1,0 +1,32 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "achieved": [
+    {
+     "kind": "MATE_LIKE_LEGEND",
+     "key": "opera-game",
+     "title": "Mate like Morphy",
+     "detail": "Opera Game position, move 17",
+     "fen": "1n1Rkb1r/p4ppp/4q3/4p1B1/4P3/8/PPP2PPP/2K5 b k - 1 17",
+     "href": "/review/cmdnk5hnq6zxd3ybns8ju1u76",
+     "progress": 1,
+     "target": 1,
+     "achievedAt": "2026-12-23T08:20:00.000Z"
+    },
+    {
+     "kind": "RATING_PEAK",
+     "key": "rapid",
+     "title": "New rapid peak 1210",
+     "detail": null,
+     "fen": null,
+     "href": "/profile",
+     "progress": 1,
+     "target": 1,
+     "achievedAt": "2026-12-18T20:03:00.000Z"
+    }
+   ],
+   "next": []
+  }
+ }
+}

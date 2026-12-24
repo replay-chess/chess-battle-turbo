@@ -1,0 +1,133 @@
+{
+ "status": 200,
+ "body": {
+  "data": [
+   {
+    "ref": "cmdnk5hnq6zxd3ybns8ju1u76",
+    "color": "w",
+    "result": "win",
+    "opponent": {
+     "name": "Duke Karl of Brunswick and Count Isouard",
+     "rating": 1400,
+     "kind": "bot"
+    },
+    "headline": "Opponent’s Nxd7 decided it · move 15",
+    "opening": {
+     "eco": "C41",
+     "name": "Philidor Defense"
+    },
+    "positionTitle": "Paul Morphy vs Duke Karl of Brunswick and Count Isouard",
+    "tc": {
+     "label": "Untimed",
+     "timeClass": "untimed"
+    },
+    "playedAt": "2026-12-23T08:20:00.000Z",
+    "playedAtLabel": "Dec 23",
+    "ratingDelta": null,
+    "source": "replay",
+    "finalFen": "1n1Rkb1r/p4ppp/4q3/4p1B1/4P3/8/PPP2PPP/2K5 b k - 1 17",
+    "analysisStatus": "done",
+    "momentsCount": 1,
+    "accuracy": 72,
+    "hasComparison": true
+   },
+   {
+    "ref": "cmzwltlt61g31kjd1t89541z3",
+    "color": "b",
+    "result": "win",
+    "opponent": {
+     "name": "Donald Byrne",
+     "rating": 1600,
+     "kind": "bot"
+    },
+    "headline": "Clean game",
+    "opening": {
+     "eco": "D92",
+     "name": "Grünfeld Defense"
+    },
+    "positionTitle": "Donald Byrne vs Bobby Fischer",
+    "tc": {
+     "label": "Untimed",
+     "timeClass": "untimed"
+    },
+    "playedAt": "2026-12-21T21:05:00.000Z",
+    "playedAtLabel": "Dec 21",
+    "ratingDelta": null,
+    "source": "replay",
+    "finalFen": "r3r1k1/pp3pbp/2p1B1p1/2B5/3P4/Q4N2/P3nPPP/5RKR w - - 1 23",
+    "analysisStatus": "done",
+    "momentsCount": 0,
+    "accuracy": 99,
+    "hasComparison": true
+   },
+   {
+    "ref": "cmd2o9kwbldd38x6wwozhl8ak",
+    "color": "w",
+    "result": "draw",
+    "opponent": {
+     "name": "Duke Karl of Brunswick and Count Isouard",
+     "rating": 1400,
+     "kind": "bot"
+    },
+    "headline": null,
+    "opening": {
+     "eco": "C41",
+     "name": "Philidor Defense"
+    },
+    "positionTitle": "Paul Morphy vs Duke Karl of Brunswick and Count Isouard",
+    "tc": {
+     "label": "Untimed",
+     "timeClass": "untimed"
+    },
+    "playedAt": "2026-12-20T09:15:00.000Z",
+    "playedAtLabel": "Dec 20",
+    "ratingDelta": null,
+    "source": "replay",
+    "finalFen": "r3kb1r/p2nqppp/5n2/1B2p1B1/4P3/1Q6/PPP2PPP/R3K2R w KQk - 13 18",
+    "analysisStatus": "none",
+    "momentsCount": 0,
+    "accuracy": null,
+    "hasComparison": false
+   },
+   {
+    "ref": "cmsqtlqeieei16pu8kvr3jkcd",
+    "color": "b",
+    "result": "win",
+    "opponent": {
+     "name": "Veselin Topalov",
+     "rating": 1400,
+     "kind": "bot"
+    },
+    "headline": "Opponent’s Bc5 decided it · move 53",
+    "opening": {
+     "eco": "D85",
+     "name": "Grünfeld Defense"
+    },
+    "positionTitle": "Veselin Topalov vs Alexei Shirov",
+    "tc": {
+     "label": "Blitz 3+2",
+     "timeClass": "blitz"
+    },
+    "playedAt": "2026-12-05T21:40:00.000Z",
+    "playedAtLabel": "Dec 5",
+    "ratingDelta": null,
+    "source": "replay",
+    "finalFen": "8/8/6p1/8/3pk2P/5b2/1B4q1/6K1 w - - 8 67",
+    "analysisStatus": "done",
+    "momentsCount": 1,
+    "accuracy": 93,
+    "hasComparison": true
+   }
+  ],
+  "meta": {
+   "nextCursor": null,
+   "filteredTotal": 4,
+   "counts": {
+    "all": 52,
+    "replay": 23,
+    "chesscom": 21,
+    "lichess": 8
+   }
+  }
+ }
+}

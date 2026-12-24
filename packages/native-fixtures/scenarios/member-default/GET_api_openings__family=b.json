@@ -1,0 +1,35 @@
+{
+ "status": 200,
+ "body": {
+  "data": [
+   {
+    "slug": "sicilian-defense",
+    "eco": "B20",
+    "name": "Sicilian Defense",
+    "line": "1.e4 c5",
+    "placement": "rnbqkbnr/pp1ppppp/8/2p5/4P3/8/PPPP1PPP/RNBQKBNR",
+    "sideToMove": "w"
+   },
+   {
+    "slug": "caro-kann-defense",
+    "eco": "B10",
+    "name": "Caro-Kann Defense",
+    "line": "1.e4 c6",
+    "placement": "rnbqkbnr/pp1ppppp/2p5/8/4P3/8/PPPP1PPP/RNBQKBNR",
+    "sideToMove": "w"
+   },
+   {
+    "slug": "scandinavian-defense",
+    "eco": "B01",
+    "name": "Scandinavian Defense",
+    "line": "1.e4 d5",
+    "placement": "rnbqkbnr/ppp1pppp/8/3p4/4P3/8/PPPP1PPP/RNBQKBNR",
+    "sideToMove": "w"
+   }
+  ],
+  "meta": {
+   "nextCursor": null,
+   "total": 3
+  }
+ }
+}

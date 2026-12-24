@@ -1,0 +1,400 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "ref": "cm76xmk8132a3dt002xld38bs",
+   "kind": "daily",
+   "status": "active",
+   "theme": null,
+   "items": [
+    {
+     "itemId": "a1",
+     "kind": "review_position",
+     "pass": 1,
+     "cardRef": "m_DzE3E69P13YeXO",
+     "puzzleId": null,
+     "fen": "r1bqr1k1/ppp2pbp/2n2np1/3Pp1B1/2B5/2NP1N1P/PPP2PP1/R2Q1RK1 b - - 0 9",
+     "setup": [],
+     "lastMove": [
+      "e4",
+      "d5"
+     ],
+     "solution": [
+      "c6a5"
+     ],
+     "accept": [],
+     "orient": "b",
+     "theme": {
+      "key": "rc:kingSafety",
+      "label": "King safety"
+     },
+     "rating": null,
+     "sourceLabel": "vs rook_lift_lu · Dec 14 · move 9",
+     "context": {
+      "gameRef": "cmdco5op79r1lewpl10ntuope",
+      "gamePly": 17,
+      "gameLabel": "Your game vs rook_lift_lu · Dec 14 · move 9",
+      "playedUci": "h7h6",
+      "playedSan": "h6",
+      "judgement": "blunder",
+      "costText": "Na5 was the move here, about -1.4 for you. h6 let it go."
+     },
+     "text": {
+      "hint": "Look at your knight on c6. What can it see?",
+      "stepHints": [
+       "Look at your knight on c6. What can it see?"
+      ],
+      "look": null,
+      "correct": "Na5 is the engine's choice here, about -1.4 for you.",
+      "wrongGameMove": "h6 is what you played. After Bxf6 White wins your knight.",
+      "verified": true
+     },
+     "preview": {
+      "again": {
+       "label": "< 10 min",
+       "due": "2026-12-24T18:40:00.000Z",
+       "days": 0.0069
+      },
+      "hard": {
+       "label": "4 weeks",
+       "due": "2027-01-23T08:00:00.000Z",
+       "days": 30
+      },
+      "good": {
+       "label": "6 weeks",
+       "due": "2027-02-06T08:00:00.000Z",
+       "days": 44
+      },
+      "easy": {
+       "label": "2 months",
+       "due": "2027-03-08T08:00:00.000Z",
+       "days": 74
+      }
+     },
+     "previewAfterAgain": {
+      "again": {
+       "label": "< 10 min",
+       "due": "2026-12-24T18:50:00.000Z",
+       "days": 0.0069
+      },
+      "hard": {
+       "label": "1 day",
+       "due": "2026-12-25T08:00:00.000Z",
+       "days": 1
+      },
+      "good": {
+       "label": "2 days",
+       "due": "2026-12-26T08:00:00.000Z",
+       "days": 2
+      },
+      "easy": {
+       "label": "3 days",
+       "due": "2026-12-27T08:00:00.000Z",
+       "days": 3
+      }
+     },
+     "cardReps": 1,
+     "mastery": 2
+    },
+    {
+     "itemId": "a2",
+     "kind": "review_position",
+     "pass": 1,
+     "cardRef": "m_LQ3KcarpnJU8NU",
+     "puzzleId": null,
+     "fen": "2krbr2/7q/1p2Q3/p1p1P3/Pn6/5N1P/1P3PP1/R4RK1 b - - 0 29",
+     "setup": [],
+     "lastMove": [
+      "g4",
+      "e6"
+     ],
+     "solution": [
+      "c8b7"
+     ],
+     "accept": [],
+     "orient": "b",
+     "theme": {
+      "key": "middlegame",
+      "label": "Middlegame"
+     },
+     "rating": null,
+     "sourceLabel": "vs opposite_sq · Dec 19 · move 29",
+     "context": {
+      "gameRef": "cm41fhx4kfs6fdjer6zc1go71",
+      "gamePly": 57,
+      "gameLabel": "Your game vs opposite_sq · Dec 19 · move 29",
+      "playedUci": "e8d7",
+      "playedSan": "Bd7",
+      "judgement": "blunder",
+      "costText": "Kb7 was the move here, about +2.1 for you. Bd7 let it go."
+     },
+     "text": {
+      "hint": "Look at your king on c8. What can it see?",
+      "stepHints": [
+       "Look at your king on c8. What can it see?"
+      ],
+      "look": null,
+      "correct": "Kb7 is the engine's choice here, about +2.1 for you.",
+      "wrongGameMove": "Bd7 is what you played. After Qxb6 White wins your pawn.",
+      "verified": true
+     },
+     "preview": {
+      "again": {
+       "label": "< 10 min",
+       "due": "2026-12-24T18:40:00.000Z",
+       "days": 0.0069
+      },
+      "hard": {
+       "label": "12 days",
+       "due": "2027-01-05T08:00:00.000Z",
+       "days": 12
+      },
+      "good": {
+       "label": "2 weeks",
+       "due": "2027-01-10T08:00:00.000Z",
+       "days": 17
+      },
+      "easy": {
+       "label": "4 weeks",
+       "due": "2027-01-21T08:00:00.000Z",
+       "days": 28
+      }
+     },
+     "previewAfterAgain": {
+      "again": {
+       "label": "< 10 min",
+       "due": "2026-12-24T18:50:00.000Z",
+       "days": 0.0069
+      },
+      "hard": {
+       "label": "1 day",
+       "due": "2026-12-25T08:00:00.000Z",
+       "days": 1
+      },
+      "good": {
+       "label": "2 days",
+       "due": "2026-12-26T08:00:00.000Z",
+       "days": 2
+      },
+      "easy": {
+       "label": "3 days",
+       "due": "2026-12-27T08:00:00.000Z",
+       "days": 3
+      }
+     },
+     "cardReps": 1,
+     "mastery": 2
+    },
+    {
+     "itemId": "a3",
+     "kind": "review_position",
+     "pass": 1,
+     "cardRef": "m_1a8RTLS7s8Nlwc",
+     "puzzleId": null,
+     "fen": "r3k2r/p2n1ppp/5n2/1B2p1B1/1b2P3/2P5/PP3PPP/R3K2R w KQkq - 1 14",
+     "setup": [],
+     "lastMove": [
+      "b8",
+      "d7"
+     ],
+     "solution": [
+      "c3b4"
+     ],
+     "accept": [],
+     "orient": "w",
+     "theme": {
+      "key": "hangingPiece",
+      "label": "Loose piece"
+     },
+     "rating": null,
+     "sourceLabel": "vs pawnstorm22 · Dec 22 · move 14",
+     "context": {
+      "gameRef": "cm4fmecejs4p60q1e6erzoo3r",
+      "gamePly": 8,
+      "gameLabel": "Your game vs pawnstorm22 · Dec 22 · move 14",
+      "playedUci": "a1d1",
+      "playedSan": "Rd1",
+      "judgement": "inaccuracy",
+      "costText": "cxb4 won a bishop here, about +3.5 for you. Rd1 let it go."
+     },
+     "text": {
+      "hint": "Look at your pawn on c3. What can it see?",
+      "stepHints": [
+       "Look at your pawn on c3. What can it see?"
+      ],
+      "look": null,
+      "correct": "cxb4 wins the bishop. Nothing of Black’s defends b4, and the engine rates the position about +3.5 for you.",
+      "wrongGameMove": "Not the move. Something of Black’s is loose: count the defenders of the bishop on b4.",
+      "verified": true
+     },
+     "preview": {
+      "again": {
+       "label": "< 10 min",
+       "due": "2026-12-24T18:40:00.000Z",
+       "days": 0.0069
+      },
+      "hard": {
+       "label": "2 days",
+       "due": "2026-12-26T08:00:00.000Z",
+       "days": 2
+      },
+      "good": {
+       "label": "5 days",
+       "due": "2026-12-29T08:00:00.000Z",
+       "days": 5
+      },
+      "easy": {
+       "label": "11 days",
+       "due": "2027-01-04T08:00:00.000Z",
+       "days": 11
+      }
+     },
+     "previewAfterAgain": {
+      "again": {
+       "label": "< 10 min",
+       "due": "2026-12-24T18:50:00.000Z",
+       "days": 0.0069
+      },
+      "hard": {
+       "label": "1 day",
+       "due": "2026-12-25T08:00:00.000Z",
+       "days": 1
+      },
+      "good": {
+       "label": "2 days",
+       "due": "2026-12-26T08:00:00.000Z",
+       "days": 2
+      },
+      "easy": {
+       "label": "3 days",
+       "due": "2026-12-27T08:00:00.000Z",
+       "days": 3
+      }
+     },
+     "cardReps": 0,
+     "mastery": 0
+    },
+    {
+     "itemId": "a4",
+     "kind": "review_position",
+     "pass": 1,
+     "cardRef": "m_eNkY126Vu3HFG",
+     "puzzleId": null,
+     "fen": "1r6/3k2p1/2p1pn1p/4p3/1b2P1PP/2R5/r1PBKPB1/6R1 w - - 4 27",
+     "setup": [],
+     "lastMove": [
+      "d6",
+      "b4"
+     ],
+     "solution": [
+      "c3d3"
+     ],
+     "accept": [],
+     "orient": "w",
+     "theme": {
+      "key": "rc:missedThreat",
+      "label": "Missed threat"
+     },
+     "rating": null,
+     "sourceLabel": "vs e4_enjoyer · Dec 22 · move 27",
+     "context": {
+      "gameRef": "cme0l2f8b0fzglp80ino0eyy6",
+      "gamePly": 34,
+      "gameLabel": "Your game vs e4_enjoyer · Dec 22 · move 27",
+      "playedUci": "g1b1",
+      "playedSan": "Rb1",
+      "judgement": "blunder",
+      "costText": "Rd3+ was the move here, about -0.2 for you. Rb1 let it go."
+     },
+     "text": {
+      "hint": "Look at your rook on c3. What can it see?",
+      "stepHints": [
+       "Look at your rook on c3. What can it see?"
+      ],
+      "look": null,
+      "correct": "Rd3+ is the engine's choice here, about -0.2 for you.",
+      "wrongGameMove": "Rb1 is what you played. After Bxc3 Black wins your rook.",
+      "verified": true
+     },
+     "preview": {
+      "again": {
+       "label": "< 10 min",
+       "due": "2026-12-24T18:40:00.000Z",
+       "days": 0.0069
+      },
+      "hard": {
+       "label": "2 days",
+       "due": "2026-12-26T08:00:00.000Z",
+       "days": 2
+      },
+      "good": {
+       "label": "4 days",
+       "due": "2026-12-28T08:00:00.000Z",
+       "days": 4
+      },
+      "easy": {
+       "label": "9 days",
+       "due": "2027-01-02T08:00:00.000Z",
+       "days": 9
+      }
+     },
+     "previewAfterAgain": {
+      "again": {
+       "label": "< 10 min",
+       "due": "2026-12-24T18:50:00.000Z",
+       "days": 0.0069
+      },
+      "hard": {
+       "label": "1 day",
+       "due": "2026-12-25T08:00:00.000Z",
+       "days": 1
+      },
+      "good": {
+       "label": "2 days",
+       "due": "2026-12-26T08:00:00.000Z",
+       "days": 2
+      },
+      "easy": {
+       "label": "3 days",
+       "due": "2026-12-27T08:00:00.000Z",
+       "days": 3
+      }
+     },
+     "cardReps": 0,
+     "mastery": 0
+    }
+   ],
+   "resumeIndex": 0,
+   "queueLabels": [
+    {
+     "itemId": "a1",
+     "label": "rook_lift_lu · move 9 · King safety"
+    },
+    {
+     "itemId": "a2",
+     "label": "opposite_sq · move 29 · Middlegame"
+    },
+    {
+     "itemId": "a3",
+     "label": "pawnstorm22 · move 14 · Loose piece"
+    },
+    {
+     "itemId": "a4",
+     "label": "e4_enjoyer · move 27 · Missed threat"
+    }
+   ],
+   "header": {
+    "title": "Mistake Bank",
+    "solveStreak": 0,
+    "rating": null
+   },
+   "capRemaining": 10,
+   "countsTowardCap": true,
+   "stream": false,
+   "targetCount": 4,
+   "themes": null,
+   "widened": null,
+   "empty": null
+  }
+ }
+}

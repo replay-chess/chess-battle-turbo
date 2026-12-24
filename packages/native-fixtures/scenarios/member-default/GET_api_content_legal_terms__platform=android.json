@@ -1,0 +1,279 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "id": "terms",
+   "audience": "app",
+   "title": "Terms of Service",
+   "description": "The terms for using ReplayChess: your account, the Coaching membership, the free trial, lifetime access, refunds and fair use.",
+   "updated": null,
+   "effective": null,
+   "sections": [
+    {
+     "id": "who-we-are",
+     "title": "Who we are",
+     "blocks": [
+      {
+       "kind": "paragraph",
+       "runs": [
+        {
+         "text": "ReplayChess is a chess coaching service at replaychess.example.com. These terms apply when you use the site and the app."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "your-account",
+     "title": "Your account",
+     "blocks": [
+      {
+       "kind": "paragraph",
+       "runs": [
+        {
+         "text": "You need an account to use coaching. You sign in with an email and password, with Google or with Apple."
+        }
+       ]
+      },
+      {
+       "kind": "paragraph",
+       "runs": [
+        {
+         "text": "You must be at least 16 years old to create an account, or have the consent of a parent or guardian if you are younger."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "memberships-and-billing",
+     "title": "Memberships and billing",
+     "blocks": [
+      {
+       "kind": "paragraph",
+       "runs": [
+        {
+         "text": "Coaching is a membership: monthly, yearly, or lifetime access bought once."
+        }
+       ]
+      },
+      {
+       "kind": "list",
+       "items": [
+        [
+         {
+          "text": "You buy from Google, who takes the payment, sends the receipt and calculates the tax. The price is shown in the store before you confirm."
+         }
+        ],
+        [
+         {
+          "text": "A monthly or yearly membership renews automatically until you cancel it. Cancel at least 24 hours before the end of the period in Google Play. You keep access until the end of the period."
+         }
+        ],
+        [
+         {
+          "text": "If the store offers you a free trial, it tells you how long it lasts and what you pay afterwards. The store decides who can get a trial."
+         }
+        ],
+        [
+         {
+          "text": "Lifetime access is a single payment. It does not end a subscription that is already running in the store: cancel that yourself."
+         }
+        ],
+        [
+         {
+          "text": "Refunds for purchases in an app are decided by Google Play. Your legal rights are not affected."
+         }
+        ],
+        [
+         {
+          "text": "One membership works in the apps and on the website when you sign in with the same account."
+         }
+        ],
+        [
+         {
+          "text": "Deleting your account or the app does not cancel a store subscription."
+         }
+        ]
+       ]
+      },
+      {
+       "kind": "paragraph",
+       "runs": [
+        {
+         "text": "Memberships bought on our website follow the billing rules shown at the time of purchase."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "acceptable-use",
+     "title": "Acceptable use",
+     "blocks": [
+      {
+       "kind": "paragraph",
+       "runs": [
+        {
+         "text": "The coach answers questions about any move, under a fair-use limit that keeps it fast for everyone. Members can ask up to 30 questions a day and 150 a month; during the free trial, 10 a day and 40 in total."
+        }
+       ]
+      },
+      {
+       "kind": "paragraph",
+       "runs": [
+        {
+         "text": "Other people can see your username, photo and bio, your notes on shared positions, and the names and descriptions of tournaments you create. Do not use them, or the reports, to post:"
+        }
+       ]
+      },
+      {
+       "kind": "list",
+       "items": [
+        [
+         {
+          "text": "hate, threats, insults or harassment,"
+         }
+        ],
+        [
+         {
+          "text": "sexual content, or anything that harms or exploits children,"
+         }
+        ],
+        [
+         {
+          "text": "calls to violence, or praise of it,"
+         }
+        ],
+        [
+         {
+          "text": "private information about others, or a false identity,"
+         }
+        ],
+        [
+         {
+          "text": "advertising, spam, or links to harmful software,"
+         }
+        ],
+        [
+         {
+          "text": "anything that is against the law or takes somebody else's work."
+         }
+        ]
+       ]
+      },
+      {
+       "kind": "paragraph",
+       "runs": [
+        {
+         "text": "Do not cheat: no chess engine and no help from others in games against people."
+        }
+       ]
+      },
+      {
+       "kind": "paragraph",
+       "runs": [
+        {
+         "text": "You can report and block other players in the app. We look at reports within 24 hours. We can remove content, limit an account or close it. If you think we were wrong, write to "
+        },
+        {
+         "text": "help@example.com",
+         "href": "mailto:help@example.com"
+        },
+        {
+         "text": "."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "content-and-games",
+     "title": "Content and games",
+     "blocks": [
+      {
+       "kind": "paragraph",
+       "runs": [
+        {
+         "text": "Games you import from Chess.com or Lichess and games you play here are analysed to build your reviews, puzzles, Mistake Bank and Weakness Profile."
+        }
+       ]
+      },
+      {
+       "kind": "paragraph",
+       "runs": [
+        {
+         "text": "The coach's texts are written by an AI model and can be wrong. They are for learning chess, nothing else. You may use them for yourself."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "ending-the-agreement",
+     "title": "Ending the agreement",
+     "blocks": [
+      {
+       "kind": "paragraph",
+       "runs": [
+        {
+         "text": "You can delete your account at any time in Settings · Account. If you have an active membership, cancel it first. If you bought it on Google Play, only you can cancel it, in the store."
+        }
+       ]
+      },
+      {
+       "kind": "paragraph",
+       "runs": [
+        {
+         "text": "If you cancel, your games, reviews and Mistake Bank stay saved; new games are not analysed, and puzzles and the coach pause until you renew."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "the-apps",
+     "title": "The apps",
+     "blocks": [
+      {
+       "kind": "paragraph",
+       "runs": [
+        {
+         "text": "These terms also apply to our app for Android. Google is not a party to them and is not responsible for the app or for its content."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "contact",
+     "title": "Contact",
+     "blocks": [
+      {
+       "kind": "paragraph",
+       "runs": [
+        {
+         "text": "Questions about these terms: "
+        },
+        {
+         "text": "help@example.com",
+         "href": "mailto:help@example.com"
+        },
+        {
+         "text": ", or the "
+        },
+        {
+         "text": "contact form",
+         "href": "/contact"
+        },
+        {
+         "text": "."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ }
+}

@@ -1,0 +1,163 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "options": [
+    {
+     "key": "fork",
+     "label": "Forks",
+     "group": "recommended",
+     "pct": null,
+     "attempts": 21,
+     "available": 412,
+     "recommended": true
+    },
+    {
+     "key": "pin",
+     "label": "Pins",
+     "group": "tactics",
+     "pct": null,
+     "attempts": 28,
+     "available": 401,
+     "recommended": false
+    },
+    {
+     "key": "hangingPiece",
+     "label": "Loose pieces",
+     "group": "material",
+     "pct": null,
+     "attempts": 22,
+     "available": 390,
+     "recommended": false
+    },
+    {
+     "key": "backRankMate",
+     "label": "Back rank",
+     "group": "mates",
+     "pct": null,
+     "attempts": 18,
+     "available": 379,
+     "recommended": false
+    },
+    {
+     "key": "mateIn2",
+     "label": "Mate in 2",
+     "group": "mates",
+     "pct": null,
+     "attempts": 18,
+     "available": 368,
+     "recommended": false
+    },
+    {
+     "key": "discoveredAttack",
+     "label": "Discovered attack",
+     "group": "tactics",
+     "pct": null,
+     "attempts": 18,
+     "available": 357,
+     "recommended": false
+    },
+    {
+     "key": "skewer",
+     "label": "Skewers",
+     "group": "tactics",
+     "pct": null,
+     "attempts": 18,
+     "available": 346,
+     "recommended": false
+    },
+    {
+     "key": "capturingDefender",
+     "label": "Remove the defender",
+     "group": "tactics",
+     "pct": null,
+     "attempts": 0,
+     "available": 335,
+     "recommended": false
+    },
+    {
+     "key": "trappedPiece",
+     "label": "Trapped piece",
+     "group": "material",
+     "pct": null,
+     "attempts": 0,
+     "available": 324,
+     "recommended": false
+    },
+    {
+     "key": "sacrifice",
+     "label": "Sacrifice",
+     "group": "tactics",
+     "pct": null,
+     "attempts": 0,
+     "available": 313,
+     "recommended": false
+    },
+    {
+     "key": "deflection",
+     "label": "Deflection",
+     "group": "tactics",
+     "pct": null,
+     "attempts": 0,
+     "available": 302,
+     "recommended": false
+    },
+    {
+     "key": "attraction",
+     "label": "Attraction",
+     "group": "tactics",
+     "pct": null,
+     "attempts": 0,
+     "available": 291,
+     "recommended": false
+    },
+    {
+     "key": "mateIn1",
+     "label": "Mate in 1",
+     "group": "mates",
+     "pct": null,
+     "attempts": 2,
+     "available": 280,
+     "recommended": false
+    },
+    {
+     "key": "mateIn3",
+     "label": "Mate in 3",
+     "group": "mates",
+     "pct": null,
+     "attempts": 0,
+     "available": 269,
+     "recommended": false
+    },
+    {
+     "key": "defensiveMove",
+     "label": "Defend the threat",
+     "group": "defence",
+     "pct": null,
+     "attempts": 0,
+     "available": 258,
+     "recommended": false
+    },
+    {
+     "key": "rookEndgame",
+     "label": "Rook endgame",
+     "group": "endgames",
+     "pct": null,
+     "attempts": 0,
+     "available": 247,
+     "recommended": false
+    },
+    {
+     "key": "pawnEndgame",
+     "label": "Pawn endgame",
+     "group": "endgames",
+     "pct": null,
+     "attempts": 0,
+     "available": 236,
+     "recommended": false
+    }
+   ],
+   "rating": 1100
+  }
+ }
+}

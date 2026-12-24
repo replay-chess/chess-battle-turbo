@@ -1,0 +1,24 @@
+{
+ "status": 200,
+ "body": {
+  "data": [
+   {
+    "username": "salty_sven",
+    "displayName": "salty_sven",
+    "avatarUrl": null,
+    "initials": "SA",
+    "blockedAt": "2026-12-11T21:40:00.000Z"
+   },
+   {
+    "username": "rematch_rick",
+    "displayName": "rematch_rick",
+    "avatarUrl": null,
+    "initials": "RE",
+    "blockedAt": "2026-12-03T17:05:00.000Z"
+   }
+  ],
+  "meta": {
+   "nextCursor": null
+  }
+ }
+}

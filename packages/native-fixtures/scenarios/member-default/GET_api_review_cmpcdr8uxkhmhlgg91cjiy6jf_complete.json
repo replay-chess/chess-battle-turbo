@@ -1,0 +1,41 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "v": 1,
+   "ref": "cmpcdr8uxkhmhlgg91cjiy6jf",
+   "header": {
+    "eyebrow": "Review · vs taimanov_tina · 0–1",
+    "opponentName": "taimanov_tina",
+    "resultLabel": "0–1"
+   },
+   "accuracy": 92,
+   "moments": [
+    {
+     "ply": 39,
+     "moveLabel": "20…",
+     "fenAfter": "3r2k1/p4p1p/4pp2/3p4/8/5Q2/Pqr2PPP/R3R1K1 w - - 0 21",
+     "playedSan": "gxf6",
+     "bestSan": "Qxf6",
+     "judgement": "mistake",
+     "why0": "Qxf6 wins the knight on f6.",
+     "result": "found",
+     "inBank": true
+    }
+   ],
+   "found": 1,
+   "reviewed": 1,
+   "isClean": false,
+   "bestDecision": "Your best decision: 12…Qxd6, the only move that held.",
+   "brilliant": 0,
+   "standouts": [],
+   "bestThisMonth": false,
+   "partial": false,
+   "shareEnabled": true,
+   "added": 1,
+   "nextDueAt": "2026-12-26T08:00:00.000Z",
+   "nextDueLabel": "Saturday",
+   "drillHref": "/train/bank/session?game=cmpcdr8uxkhmhlgg91cjiy6jf"
+  }
+ }
+}

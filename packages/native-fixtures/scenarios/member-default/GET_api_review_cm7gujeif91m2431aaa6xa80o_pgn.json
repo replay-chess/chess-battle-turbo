@@ -1,0 +1,8 @@
+{
+ "status": 200,
+ "headers": {
+  "content-type": "application/x-chess-pgn; charset=utf-8",
+  "content-disposition": "attachment; filename=\"replaychess-2026-11-21-smith_morra_maya.pgn\""
+ },
+ "body": "[Event \"Casual game\"]\n[Site \"ReplayChess\"]\n[Date \"2026.11.21\"]\n[White \"smith_morra_maya\"]\n[Black \"knightowl_88\"]\n[Result \"0-1\"]\n[ECO \"B21\"]\n[Opening \"Sicilian Defense: Smith-Morra Gambit Accepted\"]\n\n1. e4 c5 2. d4 cxd4 3. c3 dxc3 4. Nxc3 d6 5. Bc4 Nc6 6. a3 a6 7. Nf3 Nf6 8. O-O e6 9. h3 Be7 10. Be3 O-O 11. Qd2 b5 12. Ba2 Bb7 13. Ng5 h6 14. Nf3 Qc7 15. Bxh6 gxh6 16. Qxh6 Ne5 17. Rac1 Qd7 18. Qg5+ Ng6 19. e5 Nd5 20. Qh6 Nxc3 21. Rxc3 dxe5 22. Ng5 Bxg5 23. Qxg5 Qe7 24. Qg4 Qf6 25. Rc7 Bd5 26. Bb1 Rac8 27. Rxc8 Rxc8 28. Bxg6 Qxg6 29. Qxg6+ fxg6 30. Re1 Rc2 31. Rxe5 Rxb2 32. Rg5 Kg7 33. h4 Kh6 34. f4 Rxg2+ 35. Rxg2 Bxg2 36. Kxg2 Kh5 37. Kg3 a5 0-1\n"
+}

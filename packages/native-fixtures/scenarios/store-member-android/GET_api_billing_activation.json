@@ -1,0 +1,45 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "state": "active",
+   "reason": null,
+   "resumeUrl": null,
+   "entitlement": {
+    "state": "member",
+    "member": true,
+    "entitled": true,
+    "paywall": true,
+    "planKey": "monthly",
+    "interval": "month",
+    "priceCents": null,
+    "status": "active",
+    "currentPeriodEnd": "2027-01-05T10:04:00.000Z",
+    "cancelAtPeriodEnd": false,
+    "trial": {
+     "active": false,
+     "used": true,
+     "endsAt": "2026-12-05T10:04:00.000Z",
+     "daysLeft": null,
+     "eligible": false
+    },
+    "paymentIssue": null,
+    "hasBillingPortal": false,
+    "managedBy": "google_play"
+   },
+   "trial": {
+    "active": false,
+    "endsAt": "2026-12-05T10:04:00.000Z",
+    "chargeDate": null
+   },
+   "plan": {
+    "interval": "month",
+    "priceCents": 500,
+    "lifetime": false
+   },
+   "emailMasked": "k•••••••••••@example.com",
+   "reference": "sub_fix…88",
+   "waitedMs": 0
+  }
+ }
+}

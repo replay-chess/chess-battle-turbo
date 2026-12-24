@@ -1,0 +1,27 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "runs": [
+    {
+     "ref": "cmebkxb09sem8m4mai8xih2b5",
+     "provider": "chesscom",
+     "trigger": "manual",
+     "status": "running",
+     "phase": "saving",
+     "seen": 20,
+     "total": 20,
+     "imported": 12,
+     "skipped": 0,
+     "analysisQueued": 12,
+     "analysed": 6,
+     "error": null,
+     "startedAt": "2026-12-24T18:28:00.000Z",
+     "finishedAt": null,
+     "updatedAt": "2026-12-24T18:30:00.000Z"
+    }
+   ],
+   "firstReview": null
+  }
+ }
+}

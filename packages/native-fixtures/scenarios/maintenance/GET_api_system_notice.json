@@ -1,0 +1,31 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "notice": {
+    "v": 1,
+    "id": "2026-12-24-database",
+    "mode": "active",
+    "startsAt": "2026-12-24T18:15:00.000Z",
+    "endsAt": "2026-12-24T19:00:00.000Z",
+    "message": "We are updating the database. Your games and reviews are safe. We expect to be back at 19:00 London time.",
+    "affects": [
+     "all"
+    ],
+    "statusUrl": "https://status.example.com"
+   },
+   "clients": {
+    "ios": {
+     "min": "1.0.0",
+     "latest": "1.0.0",
+     "storeUrl": "https://apps.example.com/replaychess"
+    },
+    "android": {
+     "min": "1.0.0",
+     "latest": "1.0.0",
+     "storeUrl": "https://play.example.com/replaychess"
+    }
+   }
+  }
+ }
+}

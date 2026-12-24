@@ -1,0 +1,42 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "code": "DH43FVR9",
+   "status": "open",
+   "creator": {
+    "ref": "cmutdz7gmsmxzspe8tqyfouze",
+    "username": "vera_b",
+    "displayName": "vera_b",
+    "initials": "VE",
+    "avatarUrl": "fixture://images/avatar-vera",
+    "rating": 1206,
+    "provisional": false
+   },
+   "tc": {
+    "preset": "5+3",
+    "initialSeconds": 300,
+    "incrementSeconds": 3,
+    "label": "5+3",
+    "long": "5 min + 3 s per move",
+    "group": "blitz"
+   },
+   "rated": false,
+   "creatorColor": "random",
+   "startFrom": "legend",
+   "position": {
+    "slug": "opera-game",
+    "name": "The Opera Game",
+    "event": "Paris",
+    "year": 1858,
+    "sideToMove": "w",
+    "afterLabel": "after 9…b5",
+    "fen": "rn2kb1r/p3qppp/2p2n2/1p2p1B1/2B1P3/1QN5/PPP2PPP/R3K2R w KQkq - 0 10"
+   },
+   "studySeconds": 30,
+   "expiresAt": "2026-12-25T18:26:00.000Z",
+   "createdAt": "2026-12-24T18:26:00.000Z",
+   "gameRef": null
+  }
+ }
+}

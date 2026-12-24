@@ -1,0 +1,145 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "player": {
+    "username": "vera_b",
+    "displayName": "vera_b",
+    "initials": "VE",
+    "avatarUrl": "fixture://images/avatar-vera",
+    "headline": {
+     "label": "Rapid",
+     "rating": 1287
+    },
+    "bio": null,
+    "countryCode": null,
+    "joinedAt": "2026-09-14T08:00:00.000Z",
+    "visibility": "public",
+    "ratings": {
+     "bullet": {
+      "rating": 1101,
+      "peak": 1137,
+      "games": 40,
+      "provisional": false
+     },
+     "blitz": {
+      "rating": 1206,
+      "peak": 1258,
+      "games": 118,
+      "provisional": false
+     },
+     "rapid": {
+      "rating": 1287,
+      "peak": 1315,
+      "games": 74,
+      "provisional": false
+     }
+    },
+    "gamesTotal": 232,
+    "gamesImported": 0,
+    "linked": [],
+    "ref": "cmutdz7gmsmxzspe8tqyfouze"
+   },
+   "access": "full",
+   "overview": {
+    "defaultPool": "rapid",
+    "ratingHistory": {
+     "pool": "rapid",
+     "points": [
+      [
+       1791916200,
+       1225
+      ],
+      [
+       1793125800,
+       1239
+      ],
+      [
+       1794335400,
+       1230
+      ],
+      [
+       1795285800,
+       1251
+      ],
+      [
+       1796322600,
+       1263
+      ],
+      [
+       1797100200,
+       1255
+      ],
+      [
+       1797705000,
+       1276
+      ],
+      [
+       1798050600,
+       1287
+      ]
+     ],
+     "first": 1225,
+     "last": 1287,
+     "peak": 1287,
+     "peakAt": "2026-12-23T18:30:00.000Z",
+     "delta": 62,
+     "aria": "rapid rating over 90 days, from 1225 to 1287, peak 1287"
+    },
+    "recentGames": [
+     {
+      "ref": "cmb75equvu8lxbz5dg0yyph6c",
+      "color": "w",
+      "result": "loss",
+      "opponent": {
+       "name": "knightowl_88",
+       "rating": 1210,
+       "kind": "member"
+      },
+      "headline": null,
+      "opening": {
+       "eco": "C50",
+       "name": "Italian Game: Rousseau Gambit"
+      },
+      "positionTitle": null,
+      "tc": {
+       "label": "Rapid 10+5",
+       "timeClass": "rapid"
+      },
+      "playedAt": "2026-12-23T20:41:00.000Z",
+      "playedAtLabel": "Dec 23",
+      "ratingDelta": null,
+      "source": "replay",
+      "finalFen": "r3k1BN/1pp3pp/8/p1b1p3/4P3/5P1b/PP1NnP1P/2B3KR w q - 6 17",
+      "analysisStatus": "none",
+      "momentsCount": 0,
+      "accuracy": null,
+      "hasComparison": false
+     }
+    ],
+    "strengths": null,
+    "strengthsProgress": {
+     "analysed": 0,
+     "needed": 20
+    },
+    "milestones": [
+     {
+      "kind": "RATING_PEAK",
+      "key": "rapid",
+      "title": "New rapid peak 1287",
+      "detail": null,
+      "fen": null,
+      "href": null,
+      "progress": 1,
+      "target": 1,
+      "achievedAt": "2026-12-23T18:30:00.000Z"
+     }
+    ]
+   },
+   "states": {
+    "newUser": false,
+    "notLinked": true
+   }
+  }
+ }
+}

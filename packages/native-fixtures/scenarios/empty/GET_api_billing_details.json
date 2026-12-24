@@ -1,0 +1,26 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "card": {
+    "network": "visa",
+    "last4": "4242",
+    "expMonth": "08",
+    "expYear": "2029",
+    "declined": false
+   },
+   "invoices": [
+    {
+     "paymentId": "trial-start",
+     "date": "2026-12-22T09:12:00.000Z",
+     "description": "Trial started · card saved",
+     "amountCents": 0,
+     "currency": "USD",
+     "status": "no_charge",
+     "invoiceUrl": null
+    }
+   ],
+   "degraded": false
+  }
+ }
+}

@@ -1,0 +1,10 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "bankDue": 1284,
+   "trainDot": true,
+   "weaknessReady": true
+  }
+ }
+}

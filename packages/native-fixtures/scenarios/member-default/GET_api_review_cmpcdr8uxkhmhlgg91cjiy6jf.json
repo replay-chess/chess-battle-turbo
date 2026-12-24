@@ -1,0 +1,311 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "v": 1,
+   "ref": "cmpcdr8uxkhmhlgg91cjiy6jf",
+   "status": "done",
+   "game": {
+    "mode": "imported",
+    "source": "chesscom",
+    "startFen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+    "startPly": 0,
+    "tc": {
+     "label": "Bullet 1+0",
+     "timeClass": "bullet",
+     "initialSec": 60,
+     "incSec": 0
+    },
+    "result": "0-1",
+    "endLabel": "0–1 checkmate",
+    "playedAt": "2026-12-11T23:02:00.000Z",
+    "playedAtLabel": "Dec 11",
+    "opening": {
+     "eco": "B44",
+     "name": "Sicilian Defense: Taimanov Variation"
+    },
+    "legend": null
+   },
+   "players": {
+    "w": {
+     "name": "taimanov_tina",
+     "rating": 880,
+     "initials": "TA",
+     "kind": "external",
+     "isYou": false
+    },
+    "b": {
+     "name": "knightowl_88",
+     "rating": 871,
+     "initials": "KN",
+     "kind": "member",
+     "isYou": true
+    }
+   },
+   "you": "b",
+   "moves": "e2e4 c7c5 g1f3 b8c6 d2d4 c5d4 f3d4 e7e6 d4c6 b7c6 b1c3 d7d5 e4d5 c6d5 c1f4 g8f6 f1b5 c8d7 b5d7 d8d7 e1g1 f8d6 f4d6 d7d6 f1e1 e8g8 c3b5 d6c6 b5c3 f8d8 c3e2 a8c8 e2g3 c6c2 d1f3 c2b2 g3h5 c8c2 h5f6 g7f6 f3g4 g8f8 g4h5 c2f2 h5h6 f8e7 h6g7 d8c8 g7g3 c8c2 a1b1 f2g2 g3g2 c2g2 g1f1 b2f2",
+   "san": "e4 c5 Nf3 Nc6 d4 cxd4 Nxd4 e6 Nxc6 bxc6 Nc3 d5 exd5 cxd5 Bf4 Nf6 Bb5+ Bd7 Bxd7+ Qxd7 O-O Bd6 Bxd6 Qxd6 Re1 O-O Nb5 Qc6 Nc3 Rfd8 Ne2 Rac8 Ng3 Qxc2 Qf3 Qxb2 Nh5 Rc2 Nxf6+ gxf6 Qg4+ Kf8 Qh5 Rxf2 Qh6+ Ke7 Qg7 Rc8 Qg3 Rcc2 Rab1 Rxg2+ Qxg2 Rxg2+ Kf1 Qf2#",
+   "clocks": [
+    60000,
+    60000,
+    60000,
+    59000,
+    60000,
+    58000,
+    60000,
+    57000,
+    59000,
+    56000,
+    59000,
+    54000,
+    58000,
+    54000,
+    57000,
+    54000,
+    55000,
+    52000,
+    54000,
+    52000,
+    53000,
+    51000,
+    52000,
+    51000,
+    51000,
+    51000,
+    50000,
+    49000,
+    48000,
+    47000,
+    47000,
+    46000,
+    46000,
+    45000,
+    44000,
+    42000,
+    33000,
+    38000,
+    31000,
+    36000,
+    28000,
+    36000,
+    22000,
+    33000,
+    21000,
+    31000,
+    17000,
+    27000,
+    15000,
+    26000,
+    15000,
+    24000,
+    13000,
+    24000,
+    11000,
+    22000
+   ],
+   "analysis": {
+    "version": 1,
+    "engineLabel": "Stockfish 18",
+    "depthLabel": "depth 18",
+    "gradedPlies": 56,
+    "totalPlies": 56,
+    "evals": [
+     41,
+     35,
+     44,
+     37,
+     43,
+     42,
+     24,
+     43,
+     51,
+     30,
+     35,
+     27,
+     32,
+     -19,
+     -35,
+     -35,
+     32,
+     -44,
+     -43,
+     -59,
+     -69,
+     -72,
+     -54,
+     -55,
+     -48,
+     -57,
+     -64,
+     -132,
+     -55,
+     -97,
+     -74,
+     -69,
+     -45,
+     -237,
+     -213,
+     -321,
+     -349,
+     -375,
+     -322,
+     -358,
+     -167,
+     -172,
+     -153,
+     -344,
+     -366,
+     -391,
+     -341,
+     -353,
+     -302,
+     -1159,
+     -29991,
+     -29996,
+     -29997,
+     -29997,
+     -29998,
+     -29999,
+     -30000
+    ],
+    "best": "e2e4 e7e6 g1f3 b8c6 d2d4 c5d4 f3d4 g7g6 b1c3 b7c6 f1d3 d7d6 f1d3 c6d5 c1f4 a7a6 c3b5 c8d7 e1g1 d8d7 e1g1 f8e7 f4d6 d7d6 c3e2 e8g8 b2b3 d6b6 a2a4 a8b8 c3e2 d8c8 c2c3 c6c2 d1d4 c2b2 a1b1 f6h5 a1b1 b2f6 f3g4 g8f8 a1b1 c2f2 h5h3 f8g8 a1b1 b2b6 e1e6 c8c2 e1e6 f2g2 g1h1 c2g2 g1h1 b2f2",
+    "j": "kkkkkkkkEbEEgbbIIbEbbEbGEbIIggbgXGIbEggMbbMbEgEgXbEbEbEb",
+    "accuracy": {
+     "w": 82,
+     "b": 92
+    },
+    "phaseAccuracy": {
+     "w": [
+      90,
+      76,
+      63
+     ],
+     "b": [
+      93,
+      80,
+      95
+     ]
+    },
+    "phases": {
+     "middlegamePly": 20,
+     "endgamePly": 40
+    },
+    "counts": {
+     "w": [
+      0,
+      0,
+      0,
+      5,
+      10,
+      3,
+      4,
+      0,
+      0,
+      3,
+      1,
+      0,
+      2
+     ],
+     "b": [
+      0,
+      0,
+      2,
+      12,
+      2,
+      5,
+      4,
+      0,
+      0,
+      2,
+      1,
+      0,
+      0
+     ]
+    },
+    "failure": null,
+    "queue": null
+   },
+   "review": {
+    "textStatus": "ready",
+    "textJobQueued": false,
+    "summary": [
+     {
+      "t": "You played at 92 accuracy; your opponent at 82.",
+      "v": false
+     },
+     {
+      "t": "The game was decided on move 22 by your opponent’s Qh5.",
+      "v": false
+     },
+     {
+      "t": "1 moment is worth a second look.",
+      "v": false
+     }
+    ],
+    "coachLine": {
+     "t": "The game was decided on move 22 by your opponent’s Qh5.",
+     "v": false
+    },
+    "phaseLine": "Opening solid · middlegame equal · endgame won it",
+    "headline": "Opponent’s Qh5 decided it · move 22",
+    "isClean": false,
+    "bestPly": 23,
+    "bestDecision": "Your best decision: 12…Qxd6, the only move that held.",
+    "moments": [
+     {
+      "ply": 39,
+      "moveLabel": "20…",
+      "judgement": "mistake",
+      "playedUci": "g7f6",
+      "playedSan": "gxf6",
+      "bestUci": "b2f6",
+      "bestSan": "Qxf6",
+      "accept": [
+       "b2f6"
+      ],
+      "line": "b2f6 f3f6 g7f6",
+      "lineSan": "Qxf6 Qxf6 gxf6",
+      "winBefore": 78.9,
+      "winAfter": 64.9,
+      "intent": "trade",
+      "ask": "Move 20. White just played Nxf6+. Something was available here. What would you play?",
+      "why": [
+       {
+        "t": "Qxf6 wins the knight on f6.",
+        "v": false
+       },
+       {
+        "t": "After gxf6, Qg4+ gives a check.",
+        "v": false
+       },
+       {
+        "t": "You lose about 14 win% points, so this is a mistake.",
+        "v": false
+       }
+      ],
+      "plan": {
+       "attack": "You were thinking: attack. The engine’s idea here was to trade: Qxf6 wins the knight on f6.",
+       "defend": "You were thinking: defend. The engine’s idea here was to trade: Qxf6 wins the knight on f6.",
+       "trade": "Right instinct. Qxf6 wins the knight on f6.",
+       "improve": "You were thinking: improve a piece. The engine’s idea here was to trade: Qxf6 wins the knight on f6.",
+       "unsure": "The engine’s idea here was to trade: Qxf6."
+      },
+      "inBank": true,
+      "card": {
+       "ref": "m_BfpaDd0jCRCbtV",
+       "dueLabel": "Sat"
+      },
+      "result": "found",
+      "attempts": 1
+     }
+    ],
+    "progress": {
+     "momentIndex": 1,
+     "startedAt": "2026-12-11T23:14:00.000Z",
+     "completedAt": "2026-12-11T23:21:00.000Z"
+    }
+   },
+   "share": null
+  }
+ }
+}

@@ -1,0 +1,63 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "v": 1,
+   "ref": "cm7u2e48a5s5p494tgrurgp2r",
+   "header": {
+    "eyebrow": "Review · vs short_system · 1–0",
+    "opponentName": "short_system",
+    "resultLabel": "1–0"
+   },
+   "accuracy": 89,
+   "moments": [
+    {
+     "ply": 10,
+     "moveLabel": "6.",
+     "fenAfter": "rn2kbnr/pp2pppp/1qp3b1/3pP3/3P4/2NB1N2/PPP2PPP/R1BQK2R b KQkq - 6 6",
+     "playedSan": "Nc3",
+     "bestSan": "Bxg6",
+     "judgement": "mistake",
+     "why0": "Bxg6 aims the bishop at the king.",
+     "result": "found",
+     "inBank": true
+    },
+    {
+     "ply": 14,
+     "moveLabel": "8.",
+     "fenAfter": "rn2kbnr/pp3ppp/1q2p1b1/2ppP3/3P1N2/3B1N2/PPP2PPP/R1BQK2R b KQkq - 1 8",
+     "playedSan": "Nf4",
+     "bestSan": "Bxg6",
+     "judgement": "inaccuracy",
+     "why0": "Bxg6 aims the bishop at the king.",
+     "result": "found_retry",
+     "inBank": true
+    },
+    {
+     "ply": 18,
+     "moveLabel": "10.",
+     "fenAfter": "rn2kbnr/pp3pp1/1q2p1p1/3pP3/3N4/3B4/PPP2PPP/R1BQK2R b KQkq - 0 10",
+     "playedSan": "Nxd4",
+     "bestSan": "O-O",
+     "judgement": "inaccuracy",
+     "why0": "O-O brings the king to g1.",
+     "result": "revealed",
+     "inBank": true
+    }
+   ],
+   "found": 2,
+   "reviewed": 3,
+   "isClean": false,
+   "bestDecision": "Your best decision: 11.Bb5+, the only move that held.",
+   "brilliant": 0,
+   "standouts": [],
+   "bestThisMonth": false,
+   "partial": false,
+   "shareEnabled": true,
+   "added": 3,
+   "nextDueAt": "2026-12-30T08:00:00.000Z",
+   "nextDueLabel": "Wednesday",
+   "drillHref": "/train/bank/session?game=cm7u2e48a5s5p494tgrurgp2r"
+  }
+ }
+}

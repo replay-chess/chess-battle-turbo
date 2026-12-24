@@ -1,0 +1,14 @@
+{
+ "status": 402,
+ "body": {
+  "error": {
+   "code": "subscription_required",
+   "message": "A ReplayChess membership is needed for this.",
+   "details": {
+    "reason": "trial_used",
+    "upgradeUrl": "/pricing?reason=ended"
+   },
+   "requestId": "fixture"
+  }
+ }
+}

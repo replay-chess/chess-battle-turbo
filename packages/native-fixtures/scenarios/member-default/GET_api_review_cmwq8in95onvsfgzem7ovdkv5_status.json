@@ -1,0 +1,35 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "v": 1,
+   "analysis": {
+    "status": "done",
+    "gradedPlies": 50,
+    "totalPlies": 50,
+    "failedAtPly": null,
+    "retryable": false,
+    "retryAt": null,
+    "code": null,
+    "etaSec": null
+   },
+   "review": {
+    "ready": true,
+    "accuracy": 73,
+    "momentsCount": 3,
+    "isClean": false,
+    "coachLine": "The game was decided on move 24 by your opponent’s Rg3.",
+    "coachLineVerified": false
+   },
+   "comparison": null,
+   "bank": {
+    "count": 3,
+    "plies": [
+     13,
+     17,
+     43
+    ]
+   }
+  }
+ }
+}

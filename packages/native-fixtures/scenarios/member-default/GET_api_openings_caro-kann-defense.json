@@ -1,0 +1,38 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "slug": "caro-kann-defense",
+   "ref": "cmpn8wboaef8oi7qovzlshhe8",
+   "eco": "B10",
+   "name": "Caro-Kann Defense",
+   "family": "b",
+   "line": "1.e4 c6",
+   "fen": "rnbqkbnr/pp1ppppp/2p5/8/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2",
+   "plies": {
+    "san": [
+     "e4",
+     "c6"
+    ],
+    "uci": [
+     "e2e4",
+     "c7c6"
+    ],
+    "fens": [
+     "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1",
+     "rnbqkbnr/pp1ppppp/2p5/8/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2"
+    ]
+   },
+   "ideas": [
+    "Takes the centre.",
+    "Prepares d5 and keeps the light-squared bishop free."
+   ],
+   "userColor": "b",
+   "explanationUrl": null,
+   "legends": [],
+   "prose": [
+    "A solid answer to 1. e4. Black plays d5 and develops the bishop outside the pawn chain."
+   ]
+  }
+ }
+}

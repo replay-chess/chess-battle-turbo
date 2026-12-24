@@ -1,0 +1,349 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "v": 1,
+   "ref": "cm7u2e48a5s5p494tgrurgp2r",
+   "status": "done",
+   "game": {
+    "mode": "imported",
+    "source": "lichess",
+    "startFen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+    "startPly": 0,
+    "tc": {
+     "label": "Blitz 3+0",
+     "timeClass": "blitz",
+     "initialSec": 180,
+     "incSec": 0
+    },
+    "result": "1-0",
+    "endLabel": "1–0 checkmate",
+    "playedAt": "2026-12-04T22:26:00.000Z",
+    "playedAtLabel": "Dec 4",
+    "opening": {
+     "eco": "B12",
+     "name": "Caro-Kann Defense: Advance Variation, Short Variation"
+    },
+    "legend": null
+   },
+   "players": {
+    "w": {
+     "name": "knightowl_88",
+     "rating": 1397,
+     "initials": "KN",
+     "kind": "member",
+     "isYou": true
+    },
+    "b": {
+     "name": "short_system",
+     "rating": 1385,
+     "initials": "SH",
+     "kind": "external",
+     "isYou": false
+    }
+   },
+   "you": "w",
+   "moves": "e2e4 c7c6 d2d4 d7d5 e4e5 c8f5 g1f3 d8b6 f1d3 f5g6 b1c3 e7e6 c3e2 c6c5 e2f4 c5d4 f4g6 h7g6 f3d4 b6d4 d3b5 b8c6 d1d4 a7a6 b5c6 b7c6 c1d2 f8c5 d4c5 a8b8 d2b4 g8e7 c5e7",
+   "san": "e4 c6 d4 d5 e5 Bf5 Nf3 Qb6 Bd3 Bg6 Nc3 e6 Ne2 c5 Nf4 cxd4 Nxg6 hxg6 Nxd4 Qxd4 Bb5+ Nc6 Qxd4 a6 Bxc6+ bxc6 Bd2 Bc5 Qxc5 Rb8 Bb4 Ne7 Qxe7#",
+   "clocks": [
+    180000,
+    180000,
+    179000,
+    180000,
+    178000,
+    179000,
+    177000,
+    179000,
+    169000,
+    176000,
+    164000,
+    172000,
+    162000,
+    163000,
+    155000,
+    161000,
+    154000,
+    161000,
+    147000,
+    159000,
+    146000,
+    157000,
+    146000,
+    156000,
+    145000,
+    155000,
+    141000,
+    154000,
+    140000,
+    153000,
+    136000,
+    152000,
+    134000
+   ],
+   "analysis": {
+    "version": 1,
+    "engineLabel": "Stockfish 18",
+    "depthLabel": "depth 18",
+    "gradedPlies": 33,
+    "totalPlies": 33,
+    "evals": [
+     36,
+     33,
+     42,
+     42,
+     38,
+     35,
+     39,
+     37,
+     84,
+     60,
+     195,
+     72,
+     75,
+     51,
+     57,
+     -21,
+     -2,
+     -5,
+     -2,
+     -94,
+     511,
+     490,
+     514,
+     485,
+     569,
+     579,
+     571,
+     557,
+     712,
+     758,
+     29993,
+     769,
+     29999,
+     30000
+    ],
+    "best": "e2e4 e7e6 d2d4 d7d5 e4e5 c8f5 f1e2 e7e6 c2c4 f5d3 d3g6 e7e6 e1g1 g8e7 e1g1 g6d3 f4g6 h7g6 e1g1 f8c5 d3b5 b8c6 b5c6 g8e7 d4b6 b7c6 d4b6 g8e7 d4c5 g8e7 c5c6 b8b4 c5e7",
+    "j": "kkkkkkkggMMbgEIEbbIXGbEgEbEgbMMMb",
+    "accuracy": {
+     "w": 89,
+     "b": 63
+    },
+    "phaseAccuracy": {
+     "w": [
+      82,
+      96,
+      -1
+     ],
+     "b": [
+      51,
+      88,
+      -1
+     ]
+    },
+    "phases": {
+     "middlegamePly": 23,
+     "endgamePly": 33
+    },
+    "counts": {
+     "w": [
+      0,
+      0,
+      1,
+      3,
+      3,
+      2,
+      4,
+      0,
+      0,
+      2,
+      2,
+      0,
+      0
+     ],
+     "b": [
+      0,
+      0,
+      0,
+      4,
+      2,
+      3,
+      3,
+      0,
+      0,
+      0,
+      3,
+      0,
+      1
+     ]
+    },
+    "failure": null,
+    "queue": null
+   },
+   "review": {
+    "textStatus": "ready",
+    "textJobQueued": false,
+    "summary": [
+     {
+      "t": "You played at 89 accuracy; your opponent at 63.",
+      "v": false
+     },
+     {
+      "t": "The game was decided on move 10 by your opponent’s Qxd4.",
+      "v": false
+     },
+     {
+      "t": "3 moments are worth a second look.",
+      "v": false
+     }
+    ],
+    "coachLine": {
+     "t": "The game was decided on move 10 by your opponent’s Qxd4.",
+     "v": false
+    },
+    "phaseLine": "Opening won it · middlegame solid · endgame not reached",
+    "headline": "Opponent’s Qxd4 decided it · move 10",
+    "isClean": false,
+    "bestPly": 20,
+    "bestDecision": "Your best decision: 11.Bb5+, the only move that held.",
+    "moments": [
+     {
+      "ply": 10,
+      "moveLabel": "6.",
+      "judgement": "mistake",
+      "playedUci": "b1c3",
+      "playedSan": "Nc3",
+      "bestUci": "d3g6",
+      "bestSan": "Bxg6",
+      "accept": [
+       "d3g6"
+      ],
+      "line": "d3g6 h7g6 e5e6",
+      "lineSan": "Bxg6 hxg6 e6",
+      "winBefore": 67.2,
+      "winAfter": 56.6,
+      "intent": "attack",
+      "ask": "Move 6. You are better here. What would you play?",
+      "why": [
+       {
+        "t": "Bxg6 aims the bishop at the king.",
+        "v": false
+       },
+       {
+        "t": "You lose about 11 win% points, so this is a mistake.",
+        "v": false
+       }
+      ],
+      "plan": {
+       "attack": "Right instinct. Bxg6 aims the bishop at the king.",
+       "defend": "You were thinking: defend. The engine’s idea here was to attack: Bxg6 aims the bishop at the king.",
+       "trade": "You were thinking: trade. The engine’s idea here was to attack: Bxg6 aims the bishop at the king.",
+       "improve": "You were thinking: improve a piece. The engine’s idea here was to attack: Bxg6 aims the bishop at the king.",
+       "unsure": "The engine’s idea here was to attack: Bxg6."
+      },
+      "inBank": true,
+      "card": {
+       "ref": "m_YFk1AgEGmWRFC",
+       "dueLabel": "Wed"
+      },
+      "result": "found",
+      "attempts": 1
+     },
+     {
+      "ply": 14,
+      "moveLabel": "8.",
+      "judgement": "inaccuracy",
+      "playedUci": "e2f4",
+      "playedSan": "Nf4",
+      "bestUci": "d3g6",
+      "bestSan": "Bxg6",
+      "accept": [
+       "d3g6",
+       "e1g1",
+       "c2c3"
+      ],
+      "line": "d3g6 h7g6 c2c3",
+      "lineSan": "Bxg6 hxg6 c3",
+      "winBefore": 55.2,
+      "winAfter": 48.1,
+      "intent": "attack",
+      "ask": "Move 8. The position is still close. What would you play?",
+      "why": [
+       {
+        "t": "Bxg6 aims the bishop at the king.",
+        "v": false
+       },
+       {
+        "t": "You lose about 7 win% points, so this is an inaccuracy, not a disaster.",
+        "v": false
+       }
+      ],
+      "plan": {
+       "attack": "Right instinct. Bxg6 aims the bishop at the king.",
+       "defend": "You were thinking: defend. The engine’s idea here was to attack: Bxg6 aims the bishop at the king.",
+       "trade": "You were thinking: trade. The engine’s idea here was to attack: Bxg6 aims the bishop at the king.",
+       "improve": "You were thinking: improve a piece. The engine’s idea here was to attack: Bxg6 aims the bishop at the king.",
+       "unsure": "The engine’s idea here was to attack: Bxg6."
+      },
+      "inBank": true,
+      "card": {
+       "ref": "m_lucUml8iUaBA2m",
+       "dueLabel": "Feb 15"
+      },
+      "result": "found_retry",
+      "attempts": 2
+     },
+     {
+      "ply": 18,
+      "moveLabel": "10.",
+      "judgement": "inaccuracy",
+      "playedUci": "f3d4",
+      "playedSan": "Nxd4",
+      "bestUci": "e1g1",
+      "bestSan": "O-O",
+      "accept": [
+       "e1g1",
+       "a2a3",
+       "g2g3"
+      ],
+      "line": "e1g1 b8d7 g2g3 g8e7 h2h4 e7c6 f1e1 f8b4",
+      "lineSan": "O-O Nd7 g3 Ne7 h4 Nc6 Re1 Bb4",
+      "winBefore": 49.8,
+      "winAfter": 41.4,
+      "intent": "improve",
+      "ask": "Move 10. The position is still close. What would you play?",
+      "why": [
+       {
+        "t": "O-O brings the king to g1.",
+        "v": false
+       },
+       {
+        "t": "You lose about 8 win% points, so this is an inaccuracy, not a disaster.",
+        "v": false
+       }
+      ],
+      "plan": {
+       "attack": "You were thinking: attack. The engine’s idea here was to improve a piece: O-O brings the king to g1.",
+       "defend": "You were thinking: defend. The engine’s idea here was to improve a piece: O-O brings the king to g1.",
+       "trade": "You were thinking: trade. The engine’s idea here was to improve a piece: O-O brings the king to g1.",
+       "improve": "Right instinct. O-O brings the king to g1.",
+       "unsure": "The engine’s idea here was to improve a piece: O-O."
+      },
+      "inBank": true,
+      "card": {
+       "ref": "m_NYipYcGzxy3Tj8",
+       "dueLabel": "Jan 9"
+      },
+      "result": "revealed",
+      "attempts": 2
+     }
+    ],
+    "progress": {
+     "momentIndex": 3,
+     "startedAt": "2026-12-04T22:38:00.000Z",
+     "completedAt": "2026-12-04T22:45:00.000Z"
+    }
+   },
+   "share": null
+  }
+ }
+}

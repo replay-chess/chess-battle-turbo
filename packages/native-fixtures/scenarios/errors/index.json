@@ -1,0 +1,910 @@
+{
+ "v": 1,
+ "scenario": "errors",
+ "extends": "member-default",
+ "title": "Every screen gets the error it can really get; asking again gives the next one",
+ "now": "2026-12-24T18:30:00.000Z",
+ "timeZone": "Europe/London",
+ "session": {
+  "signedIn": true,
+  "userRef": "cmuujys5j8ilp39q05a1srrg1",
+  "username": "knightowl_88",
+  "email": "knightowl_88@example.com",
+  "planSkipped": false
+ },
+ "routes": [
+  {
+   "method": "DELETE",
+   "path": "/api/me",
+   "file": "DELETE_api_me.json",
+   "then": [
+    "DELETE_api_me.2.json",
+    "DELETE_api_me.3.json"
+   ]
+  },
+  {
+   "method": "DELETE",
+   "path": "/api/subscription/change-plan",
+   "file": "DELETE_api_subscription_change-plan.json"
+  },
+  {
+   "method": "DELETE",
+   "path": "/api/accounts/{provider}",
+   "file": "DELETE_api_accounts_{provider}.json"
+  },
+  {
+   "method": "DELETE",
+   "path": "/api/challenges/{code}",
+   "file": "DELETE_api_challenges_{code}.json"
+  },
+  {
+   "method": "DELETE",
+   "path": "/api/share/{code}",
+   "file": "DELETE_api_share_{code}.json"
+  },
+  {
+   "method": "DELETE",
+   "path": "/api/shared-positions/{code}",
+   "file": "DELETE_api_shared-positions_{code}.json"
+  },
+  {
+   "method": "DELETE",
+   "path": "/api/me/blocks/{username}",
+   "file": "DELETE_api_me_blocks_{username}.json"
+  },
+  {
+   "method": "DELETE",
+   "path": "/api/me/push-subscriptions/{id}",
+   "file": "DELETE_api_me_push-subscriptions_{id}.json"
+  },
+  {
+   "method": "DELETE",
+   "path": "/api/train/cards/{ref}",
+   "file": "DELETE_api_train_cards_{ref}.json"
+  },
+  {
+   "method": "DELETE",
+   "path": "/api/tournaments/{slug}/participants/me",
+   "file": "DELETE_api_tournaments_{slug}_participants_me.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/accounts",
+   "file": "GET_api_accounts.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/customer-portal",
+   "file": "GET_api_customer-portal.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/healthcheck",
+   "file": "GET_api_healthcheck.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/help",
+   "file": "GET_api_help.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/home",
+   "file": "GET_api_home.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/legends",
+   "file": "GET_api_legends.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/openings",
+   "file": "GET_api_openings.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/positions",
+   "file": "GET_api_positions.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/return-target",
+   "file": "GET_api_return-target.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/search",
+   "file": "GET_api_search.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/subscription",
+   "file": "GET_api_subscription.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/tournaments",
+   "file": "GET_api_tournaments.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/billing/activation",
+   "file": "GET_api_billing_activation.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/billing/details",
+   "file": "GET_api_billing_details.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/billing/membership",
+   "file": "GET_api_billing_membership.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/catalog/lessons",
+   "file": "GET_api_catalog_lessons.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/coach/context",
+   "file": "GET_api_coach_context.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/coach/suggestions",
+   "file": "GET_api_coach_suggestions.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/import/status",
+   "file": "GET_api_import_status.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/learn/progress",
+   "file": "GET_api_learn_progress.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/legacy/pickers",
+   "file": "GET_api_legacy_pickers.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/blocks",
+   "file": "GET_api_me_blocks.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/deletion-preview",
+   "file": "GET_api_me_deletion-preview.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/export",
+   "file": "GET_api_me_export.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/games",
+   "file": "GET_api_me_games.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/milestones",
+   "file": "GET_api_me_milestones.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/profile",
+   "file": "GET_api_me_profile.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/push-subscriptions",
+   "file": "GET_api_me_push-subscriptions.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/rating-history",
+   "file": "GET_api_me_rating-history.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/search",
+   "file": "GET_api_me_search.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/stats",
+   "file": "GET_api_me_stats.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/tournaments",
+   "file": "GET_api_me_tournaments.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/openings/index",
+   "file": "GET_api_openings_index.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/play/hub",
+   "file": "GET_api_play_hub.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/players/search",
+   "file": "GET_api_players_search.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/practice/context",
+   "file": "GET_api_practice_context.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/train/bank",
+   "file": "GET_api_train_bank.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/train/prefs",
+   "file": "GET_api_train_prefs.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/train/themes",
+   "file": "GET_api_train_themes.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/train/today",
+   "file": "GET_api_train_today.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/train/weakness",
+   "file": "GET_api_train_weakness.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/usernames/availability",
+   "file": "GET_api_usernames_availability.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/challenges/{code}",
+   "file": "GET_api_challenges_{code}.json",
+   "then": [
+    "GET_api_challenges_{code}.2.json",
+    "GET_api_challenges_{code}.3.json",
+    "GET_api_challenges_{code}.4.json"
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/games/{ref}",
+   "file": "GET_api_games_{ref}.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/openings/{slug}",
+   "file": "GET_api_openings_{slug}.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/players/{username}",
+   "file": "GET_api_players_{username}.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/positions/{slug}",
+   "file": "GET_api_positions_{slug}.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/profile/{referenceId}",
+   "file": "GET_api_profile_{referenceId}.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/{ref}",
+   "file": "GET_api_review_{ref}.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/share/{code}",
+   "file": "GET_api_share_{code}.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/shared-positions/{code}",
+   "file": "GET_api_shared-positions_{code}.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/tournament-invites/{code}",
+   "file": "GET_api_tournament-invites_{code}.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/tournaments/{slug}",
+   "file": "GET_api_tournaments_{slug}.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/accounts/lichess/callback",
+   "file": "GET_api_accounts_lichess_callback.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/accounts/lichess/start",
+   "file": "GET_api_accounts_lichess_start.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/export/download",
+   "file": "GET_api_me_export_download.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/games/export.pgn",
+   "file": "GET_api_me_games_export.pgn.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/players/search",
+   "file": "GET_api_me_players_search.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/profile/overview",
+   "file": "GET_api_me_profile_overview.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/billing/invoices/{paymentId}",
+   "file": "GET_api_billing_invoices_{paymentId}.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/catalog/legends/{slug}",
+   "file": "GET_api_catalog_legends_{slug}.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/coach/messages/{ref}",
+   "file": "GET_api_coach_messages_{ref}.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/content/legal/{id}",
+   "file": "GET_api_content_legal_{id}.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/learn/lessons/{slug}",
+   "file": "GET_api_learn_lessons_{slug}.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/train/sessions/{ref}",
+   "file": "GET_api_train_sessions_{ref}.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/accounts/{provider}/preview",
+   "file": "GET_api_accounts_{provider}_preview.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/games/{ref}/pgn",
+   "file": "GET_api_games_{ref}_pgn.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/players/{username}/games",
+   "file": "GET_api_players_{username}_games.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/players/{username}/me",
+   "file": "GET_api_players_{username}_me.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/players/{username}/milestones",
+   "file": "GET_api_players_{username}_milestones.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/players/{username}/rating-history",
+   "file": "GET_api_players_{username}_rating-history.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/players/{username}/stats",
+   "file": "GET_api_players_{username}_stats.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/{ref}/complete",
+   "file": "GET_api_review_{ref}_complete.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/{ref}/legend",
+   "file": "GET_api_review_{ref}_legend.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/{ref}/pgn",
+   "file": "GET_api_review_{ref}_pgn.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/{ref}/status",
+   "file": "GET_api_review_{ref}_status.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/tournaments/{slug}/me",
+   "file": "GET_api_tournaments_{slug}_me.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/tournaments/{slug}/participants",
+   "file": "GET_api_tournaments_{slug}_participants.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/tournaments/{slug}/results",
+   "file": "GET_api_tournaments_{slug}_results.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/tournaments/{slug}/standings",
+   "file": "GET_api_tournaments_{slug}_standings.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/coach/threads/{ref}/messages",
+   "file": "GET_api_coach_threads_{ref}_messages.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/play/legend/{slug}/resume",
+   "file": "GET_api_play_legend_{slug}_resume.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/tournaments/{slug}/results/me",
+   "file": "GET_api_tournaments_{slug}_results_me.json"
+  },
+  {
+   "method": "PATCH",
+   "path": "/api/me/onboarding",
+   "file": "PATCH_api_me_onboarding.json"
+  },
+  {
+   "method": "PATCH",
+   "path": "/api/me/preferences",
+   "file": "PATCH_api_me_preferences.json"
+  },
+  {
+   "method": "PATCH",
+   "path": "/api/me/profile",
+   "file": "PATCH_api_me_profile.json"
+  },
+  {
+   "method": "PATCH",
+   "path": "/api/me/username",
+   "file": "PATCH_api_me_username.json",
+   "then": [
+    "PATCH_api_me_username.2.json"
+   ]
+  },
+  {
+   "method": "PATCH",
+   "path": "/api/train/prefs",
+   "file": "PATCH_api_train_prefs.json"
+  },
+  {
+   "method": "PATCH",
+   "path": "/api/accounts/{provider}",
+   "file": "PATCH_api_accounts_{provider}.json"
+  },
+  {
+   "method": "PATCH",
+   "path": "/api/share/{code}",
+   "file": "PATCH_api_share_{code}.json"
+  },
+  {
+   "method": "PATCH",
+   "path": "/api/review/{ref}/progress",
+   "file": "PATCH_api_review_{ref}_progress.json"
+  },
+  {
+   "method": "PATCH",
+   "path": "/api/review/{ref}/moments/{ply}",
+   "file": "PATCH_api_review_{ref}_moments_{ply}.json",
+   "then": [
+    "PATCH_api_review_{ref}_moments_{ply}.2.json"
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/challenges",
+   "file": "POST_api_challenges.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/checkout",
+   "file": "POST_api_checkout.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/contact",
+   "file": "POST_api_contact.json",
+   "then": [
+    "POST_api_contact.2.json"
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/feedback",
+   "file": "POST_api_feedback.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/games",
+   "file": "POST_api_games.json",
+   "then": [
+    "POST_api_games.2.json",
+    "POST_api_games.3.json"
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/reports",
+   "file": "POST_api_reports.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/shared-positions",
+   "file": "POST_api_shared-positions.json",
+   "then": [
+    "POST_api_shared-positions.2.json"
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/accounts/chesscom",
+   "file": "POST_api_accounts_chesscom.json",
+   "then": [
+    "POST_api_accounts_chesscom.2.json",
+    "POST_api_accounts_chesscom.3.json"
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/billing/portal",
+   "file": "POST_api_billing_portal.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/billing/refresh",
+   "file": "POST_api_billing_refresh.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/coach/hint",
+   "file": "POST_api_coach_hint.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/coach/messages",
+   "file": "POST_api_coach_messages.json",
+   "then": [
+    "POST_api_coach_messages.2.json",
+    "POST_api_coach_messages.3.json",
+    "POST_api_coach_messages.4.json",
+    "POST_api_coach_messages.5.json",
+    "POST_api_coach_messages.6.json",
+    "POST_api_coach_messages.7.json"
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/email/unsubscribe",
+   "file": "POST_api_email_unsubscribe.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/me/blocks",
+   "file": "POST_api_me_blocks.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/me/export",
+   "file": "POST_api_me_export.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/me/push-devices",
+   "file": "POST_api_me_push-devices.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/me/push-subscriptions",
+   "file": "POST_api_me_push-subscriptions.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/session/clear",
+   "file": "POST_api_session_clear.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/subscription/cancel",
+   "file": "POST_api_subscription_cancel.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/subscription/change-plan",
+   "file": "POST_api_subscription_change-plan.json",
+   "then": [
+    "POST_api_subscription_change-plan.2.json"
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/subscription/pause",
+   "file": "POST_api_subscription_pause.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/subscription/payment-method",
+   "file": "POST_api_subscription_payment-method.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/subscription/resume",
+   "file": "POST_api_subscription_resume.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/train/attempts",
+   "file": "POST_api_train_attempts.json",
+   "then": [
+    "POST_api_train_attempts.2.json"
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/train/sessions",
+   "file": "POST_api_train_sessions.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/accounts/chesscom/lookup",
+   "file": "POST_api_accounts_chesscom_lookup.json",
+   "then": [
+    "POST_api_accounts_chesscom_lookup.2.json"
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/accounts/lichess/exchange",
+   "file": "POST_api_accounts_lichess_exchange.json",
+   "then": [
+    "POST_api_accounts_lichess_exchange.2.json"
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/billing/iap/apple",
+   "file": "POST_api_billing_iap_apple.json",
+   "then": [
+    "POST_api_billing_iap_apple.2.json",
+    "POST_api_billing_iap_apple.3.json",
+    "POST_api_billing_iap_apple.4.json"
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/billing/iap/google",
+   "file": "POST_api_billing_iap_google.json",
+   "then": [
+    "POST_api_billing_iap_google.2.json",
+    "POST_api_billing_iap_google.3.json"
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/me/avatar/upload-url",
+   "file": "POST_api_me_avatar_upload-url.json",
+   "then": [
+    "POST_api_me_avatar_upload-url.2.json"
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/me/games/review-batch",
+   "file": "POST_api_me_games_review-batch.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/subscription/change-plan/preview",
+   "file": "POST_api_subscription_change-plan_preview.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/train/weakness/recompute",
+   "file": "POST_api_train_weakness_recompute.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/train/weakness/seen",
+   "file": "POST_api_train_weakness_seen.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/accounts/{provider}/sync",
+   "file": "POST_api_accounts_{provider}_sync.json",
+   "then": [
+    "POST_api_accounts_{provider}_sync.2.json"
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/challenges/{code}/accept",
+   "file": "POST_api_challenges_{code}_accept.json",
+   "then": [
+    "POST_api_challenges_{code}_accept.2.json",
+    "POST_api_challenges_{code}_accept.3.json",
+    "POST_api_challenges_{code}_accept.4.json"
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/challenges/{code}/decline",
+   "file": "POST_api_challenges_{code}_decline.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/games/{ref}/checkpoint",
+   "file": "POST_api_games_{ref}_checkpoint.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/games/{ref}/complete",
+   "file": "POST_api_games_{ref}_complete.json",
+   "then": [
+    "POST_api_games_{ref}_complete.2.json"
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/import/{ref}/retry",
+   "file": "POST_api_import_{ref}_retry.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/review/{ref}/analyse",
+   "file": "POST_api_review_{ref}_analyse.json",
+   "then": [
+    "POST_api_review_{ref}_analyse.2.json"
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/review/{ref}/complete",
+   "file": "POST_api_review_{ref}_complete.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/review/{ref}/retry",
+   "file": "POST_api_review_{ref}_retry.json",
+   "then": [
+    "POST_api_review_{ref}_retry.2.json"
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/review/{ref}/share",
+   "file": "POST_api_review_{ref}_share.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/tournaments/{slug}/end",
+   "file": "POST_api_tournaments_{slug}_end.json",
+   "then": [
+    "POST_api_tournaments_{slug}_end.2.json"
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/tournaments/{slug}/participants",
+   "file": "POST_api_tournaments_{slug}_participants.json",
+   "then": [
+    "POST_api_tournaments_{slug}_participants.2.json",
+    "POST_api_tournaments_{slug}_participants.3.json",
+    "POST_api_tournaments_{slug}_participants.4.json"
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/tournaments/{slug}/start",
+   "file": "POST_api_tournaments_{slug}_start.json",
+   "then": [
+    "POST_api_tournaments_{slug}_start.2.json"
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/coach/messages/{ref}/feedback",
+   "file": "POST_api_coach_messages_{ref}_feedback.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/coach/messages/{ref}/retry",
+   "file": "POST_api_coach_messages_{ref}_retry.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/coach/messages/{ref}/stop",
+   "file": "POST_api_coach_messages_{ref}_stop.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/learn/lessons/{slug}/progress",
+   "file": "POST_api_learn_lessons_{slug}_progress.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/learn/openings/{slug}/drill",
+   "file": "POST_api_learn_openings_{slug}_drill.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/me/push-subscriptions/{id}/test",
+   "file": "POST_api_me_push-subscriptions_{id}_test.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/train/cards/{ref}/skip",
+   "file": "POST_api_train_cards_{ref}_skip.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/train/sessions/{ref}/end",
+   "file": "POST_api_train_sessions_{ref}_end.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/train/sessions/{ref}/extend",
+   "file": "POST_api_train_sessions_{ref}_extend.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/review/{ref}/legend/compute",
+   "file": "POST_api_review_{ref}_legend_compute.json",
+   "then": [
+    "POST_api_review_{ref}_legend_compute.2.json"
+   ]
+  },
+  {
+   "method": "PUT",
+   "path": "/api/consent",
+   "file": "PUT_api_consent.json"
+  }
+ ],
+ "sockets": []
+}

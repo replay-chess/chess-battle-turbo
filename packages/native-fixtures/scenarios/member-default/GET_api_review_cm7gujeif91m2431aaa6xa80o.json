@@ -1,0 +1,394 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "v": 1,
+   "ref": "cm7gujeif91m2431aaa6xa80o",
+   "status": "done",
+   "game": {
+    "mode": "imported",
+    "source": "chesscom",
+    "startFen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+    "startPly": 0,
+    "tc": {
+     "label": "Rapid 10+0",
+     "timeClass": "rapid",
+     "initialSec": 600,
+     "incSec": 0
+    },
+    "result": "0-1",
+    "endLabel": "0–1 resigned",
+    "playedAt": "2026-11-21T18:22:00.000Z",
+    "playedAtLabel": "Nov 21",
+    "opening": {
+     "eco": "B21",
+     "name": "Sicilian Defense: Smith-Morra Gambit Accepted"
+    },
+    "legend": null
+   },
+   "players": {
+    "w": {
+     "name": "smith_morra_maya",
+     "rating": 1188,
+     "initials": "SM",
+     "kind": "external",
+     "isYou": false
+    },
+    "b": {
+     "name": "knightowl_88",
+     "rating": 1171,
+     "initials": "KN",
+     "kind": "member",
+     "isYou": true
+    }
+   },
+   "you": "b",
+   "moves": "e2e4 c7c5 d2d4 c5d4 c2c3 d4c3 b1c3 d7d6 f1c4 b8c6 a2a3 a7a6 g1f3 g8f6 e1g1 e7e6 h2h3 f8e7 c1e3 e8g8 d1d2 b7b5 c4a2 c8b7 f3g5 h7h6 g5f3 d8c7 e3h6 g7h6 d2h6 c6e5 a1c1 c7d7 h6g5 e5g6 e4e5 f6d5 g5h6 d5c3 c1c3 d6e5 f3g5 e7g5 h6g5 d7e7 g5g4 e7f6 c3c7 b7d5 a2b1 a8c8 c7c8 f8c8 b1g6 f6g6 g4g6 f7g6 f1e1 c8c2 e1e5 c2b2 e5g5 g8g7 h3h4 g7h6 f2f4 b2g2 g5g2 d5g2 g1g2 h6h5 g2g3 a6a5",
+   "san": "e4 c5 d4 cxd4 c3 dxc3 Nxc3 d6 Bc4 Nc6 a3 a6 Nf3 Nf6 O-O e6 h3 Be7 Be3 O-O Qd2 b5 Ba2 Bb7 Ng5 h6 Nf3 Qc7 Bxh6 gxh6 Qxh6 Ne5 Rac1 Qd7 Qg5+ Ng6 e5 Nd5 Qh6 Nxc3 Rxc3 dxe5 Ng5 Bxg5 Qxg5 Qe7 Qg4 Qf6 Rc7 Bd5 Bb1 Rac8 Rxc8 Rxc8 Bxg6 Qxg6 Qxg6+ fxg6 Re1 Rc2 Rxe5 Rxb2 Rg5 Kg7 h4 Kh6 f4 Rxg2+ Rxg2 Bxg2 Kxg2 Kh5 Kg3 a5",
+   "clocks": [
+    600000,
+    600000,
+    598000,
+    598000,
+    596000,
+    593000,
+    594000,
+    585000,
+    592000,
+    582000,
+    589000,
+    581000,
+    588000,
+    578000,
+    585000,
+    576000,
+    572000,
+    574000,
+    570000,
+    572000,
+    568000,
+    567000,
+    567000,
+    566000,
+    565000,
+    562000,
+    563000,
+    549000,
+    560000,
+    544000,
+    559000,
+    528000,
+    516000,
+    518000,
+    501000,
+    515000,
+    477000,
+    499000,
+    460000,
+    489000,
+    453000,
+    488000,
+    425000,
+    481000,
+    423000,
+    479000,
+    417000,
+    474000,
+    389000,
+    456000,
+    383000,
+    443000,
+    377000,
+    442000,
+    374000,
+    440000,
+    350000,
+    440000,
+    347000,
+    430000,
+    344000,
+    429000,
+    343000,
+    428000,
+    339000,
+    418000,
+    333000,
+    403000,
+    331000,
+    403000,
+    331000,
+    402000,
+    328000,
+    400000
+   ],
+   "analysis": {
+    "version": 1,
+    "engineLabel": "Stockfish 18",
+    "depthLabel": "depth 18",
+    "gradedPlies": 74,
+    "totalPlies": 74,
+    "evals": [
+     36,
+     31,
+     33,
+     -12,
+     25,
+     -27,
+     -15,
+     -12,
+     -8,
+     -10,
+     -7,
+     -55,
+     -22,
+     -34,
+     -31,
+     -30,
+     -31,
+     -80,
+     -73,
+     -70,
+     -71,
+     -97,
+     -93,
+     -95,
+     -92,
+     -147,
+     -127,
+     -127,
+     -78,
+     -236,
+     -238,
+     -231,
+     150,
+     -170,
+     273,
+     -207,
+     -214,
+     -281,
+     -210,
+     -220,
+     -109,
+     -114,
+     177,
+     -322,
+     -328,
+     -306,
+     -345,
+     -329,
+     -273,
+     -320,
+     -328,
+     -403,
+     -403,
+     -455,
+     -413,
+     -484,
+     -502,
+     -488,
+     -485,
+     -513,
+     -520,
+     -517,
+     -519,
+     -530,
+     -534,
+     -545,
+     -512,
+     -528,
+     -583,
+     -595,
+     -639,
+     -639,
+     -629,
+     -711,
+     -708
+    ],
+    "best": "e2e4 c7c5 g1f3 c5d4 g1f3 d4c3 b1c3 b8c6 g1f3 b8c6 g1f3 e7e6 g1f3 g8f6 e1g1 e7e6 c1f4 b7b5 a3a4 b7b5 c4a2 b7b5 c4a2 c8b7 f1d1 c6a5 g5f3 c6a5 a1c1 g7h6 d2h6 f6h7 f3g5 f6h7 f3e5 e5g6 f3d4 f6h7 g5g3 d5f4 c1c3 f8c8 f3e5 e7g5 h6g5 d7e7 g5g4 e7h4 c3g3 a8b8 a2d5 a8c8 c7d7 f8c8 f2f3 f6g6 g4g6 f7g6 f2f3 c8c2 e1e5 c2b2 h3h4 b2b1 f2f4 b2b1 g5e5 b2b3 g5g2 d5g2 h4h5 a6a5 g2f3 a6a5",
+    "j": "kkkkkkkkEbggbbbbgEEEgbbbgEbgMGbXXXSbIIEIbXXGbbbggEgbgGgbbGEbbbEEEEEEbGEEgb",
+    "accuracy": {
+     "w": 71,
+     "b": 76
+    },
+    "phaseAccuracy": {
+     "w": [
+      90,
+      49,
+      98
+     ],
+     "b": [
+      95,
+      62,
+      99
+     ]
+    },
+    "phases": {
+     "middlegamePly": 21,
+     "endgamePly": 55
+    },
+    "counts": {
+     "w": [
+      0,
+      0,
+      0,
+      11,
+      8,
+      9,
+      4,
+      0,
+      0,
+      1,
+      1,
+      1,
+      2
+     ],
+     "b": [
+      0,
+      0,
+      5,
+      12,
+      8,
+      3,
+      4,
+      0,
+      0,
+      2,
+      0,
+      0,
+      3
+     ]
+    },
+    "failure": null,
+    "queue": null
+   },
+   "review": {
+    "textStatus": "ready",
+    "textJobQueued": false,
+    "summary": [
+     {
+      "t": "You played at 76 accuracy; your opponent at 71.",
+      "v": false
+     },
+     {
+      "t": "Your endgame was the strongest part (99).",
+      "v": false
+     },
+     {
+      "t": "The game was decided on move 22 by your opponent’s Ng5.",
+      "v": false
+     },
+     {
+      "t": "2 moments are worth a second look.",
+      "v": false
+     }
+    ],
+    "coachLine": {
+     "t": "The game was decided on move 22 by your opponent’s Ng5.",
+     "v": false
+    },
+    "phaseLine": "Opening solid · middlegame slipped · endgame solid",
+    "headline": "Opponent’s Ng5 decided it · move 22",
+    "isClean": false,
+    "bestPly": 29,
+    "bestDecision": "Your best decision: 15…gxh6, the only move that held.",
+    "moments": [
+     {
+      "ply": 33,
+      "moveLabel": "17…",
+      "judgement": "blunder",
+      "playedUci": "c7d7",
+      "playedSan": "Qd7",
+      "bestUci": "f6h7",
+      "bestSan": "Nh7",
+      "accept": [
+       "f6h7"
+      ],
+      "line": "f6h7 f3e5 d6e5 a2e6 f7e6 h6e6",
+      "lineSan": "Nh7 Nxe5 dxe5 Bxe6 fxe6 Qxe6+",
+      "winBefore": 65.2,
+      "winAfter": 26.8,
+      "intent": "defend",
+      "ask": "Move 17. White just played Rac1. Something was available here. What would you play?",
+      "why": [
+       {
+        "t": "Nh7 protects the rook on f8.",
+        "v": false
+       },
+       {
+        "t": "After Qd7, Nxe5 leaves you with doubled pawns.",
+        "v": false
+       },
+       {
+        "t": "You lose about 38 win% points, so this is a blunder.",
+        "v": false
+       }
+      ],
+      "plan": {
+       "attack": "You were thinking: attack. The engine’s idea here was to defend: Nh7 protects the rook on f8.",
+       "defend": "Right instinct. Nh7 protects the rook on f8.",
+       "trade": "You were thinking: trade. The engine’s idea here was to defend: Nh7 protects the rook on f8.",
+       "improve": "You were thinking: improve a piece. The engine’s idea here was to defend: Nh7 protects the rook on f8.",
+       "unsure": "The engine’s idea here was to defend: Nh7."
+      },
+      "inBank": true,
+      "card": {
+       "ref": "m_XMdsuR8bWdiv1",
+       "dueLabel": "Feb 7"
+      },
+      "result": "found",
+      "attempts": 1
+     },
+     {
+      "ply": 41,
+      "moveLabel": "21…",
+      "judgement": "blunder",
+      "playedUci": "d6e5",
+      "playedSan": "dxe5",
+      "bestUci": "f8d8",
+      "bestSan": "Rfd8",
+      "accept": [
+       "f8d8",
+       "f8c8"
+      ],
+      "line": "f8d8 f3d4 e7f8 h6h5 b7e4 c3g3 d6e5 d4e6",
+      "lineSan": "Rfd8 Nd4 Bf8 Qh5 Be4 Rg3 dxe5 Nxe6",
+      "winBefore": 60.3,
+      "winAfter": 34.3,
+      "intent": "improve",
+      "ask": "Move 21. White just played Rxc3. Something was available here. What would you play?",
+      "why": [
+       {
+        "t": "Rfd8 brings the rook to d8.",
+        "v": false
+       },
+       {
+        "t": "You lose about 26 win% points, so this is a blunder.",
+        "v": false
+       }
+      ],
+      "plan": {
+       "attack": "You were thinking: attack. The engine’s idea here was to improve a piece: Rfd8 brings the rook to d8.",
+       "defend": "You were thinking: defend. The engine’s idea here was to improve a piece: Rfd8 brings the rook to d8.",
+       "trade": "You were thinking: trade. The engine’s idea here was to improve a piece: Rfd8 brings the rook to d8.",
+       "improve": "Right instinct. Rfd8 brings the rook to d8.",
+       "unsure": "The engine’s idea here was to improve a piece: Rfd8."
+      },
+      "inBank": true,
+      "card": {
+       "ref": "m_mDi5aPOxJL1EFs",
+       "dueLabel": "Tomorrow"
+      },
+      "result": "found_retry",
+      "attempts": 2
+     }
+    ],
+    "progress": {
+     "momentIndex": 2,
+     "startedAt": "2026-11-21T18:34:00.000Z",
+     "completedAt": "2026-11-21T18:41:00.000Z"
+    }
+   },
+   "share": null
+  }
+ }
+}

@@ -1,0 +1,40 @@
+{
+ "status": 200,
+ "body": {
+  "data": [
+   {
+    "ref": "cmho02ush5kg6i4pyqridvpbw",
+    "color": "w",
+    "result": "win",
+    "opponent": {
+     "name": "knightowl_88",
+     "rating": 1098,
+     "kind": "member"
+    },
+    "headline": null,
+    "opening": {
+     "eco": "C41",
+     "name": "Philidor Defense"
+    },
+    "positionTitle": null,
+    "tc": {
+     "label": "Blitz 3+2",
+     "timeClass": "blitz"
+    },
+    "playedAt": "2026-12-22T19:38:00.000Z",
+    "playedAtLabel": "Dec 22",
+    "ratingDelta": 7,
+    "source": "replay",
+    "finalFen": "1k6/1QR3p1/4P3/p5Bp/8/P4PP1/1PP4P/2K4R b - - 0 32",
+    "analysisStatus": "none",
+    "momentsCount": 0,
+    "accuracy": null,
+    "hasComparison": false
+   }
+  ],
+  "meta": {
+   "nextCursor": null,
+   "total": 1
+  }
+ }
+}

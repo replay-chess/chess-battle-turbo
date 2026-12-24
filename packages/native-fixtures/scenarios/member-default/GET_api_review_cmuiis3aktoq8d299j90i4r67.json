@@ -1,0 +1,396 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "v": 1,
+   "ref": "cmuiis3aktoq8d299j90i4r67",
+   "status": "done",
+   "game": {
+    "mode": "online",
+    "source": "replay",
+    "startFen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+    "startPly": 0,
+    "tc": {
+     "label": "Rapid 10+0",
+     "timeClass": "rapid",
+     "initialSec": 600,
+     "incSec": 0
+    },
+    "result": "0-1",
+    "endLabel": "0–1 resigned",
+    "playedAt": "2026-12-24T16:12:00.000Z",
+    "playedAtLabel": "Dec 24",
+    "opening": {
+     "eco": "C59",
+     "name": "Italian Game: Two Knights Defense, Polerio Defense, Suhle Defense"
+    },
+    "legend": null
+   },
+   "players": {
+    "w": {
+     "name": "knightowl_88",
+     "rating": 1210,
+     "initials": "KN",
+     "kind": "member",
+     "isYou": true
+    },
+    "b": {
+     "name": "tal_fan_77",
+     "rating": 1220,
+     "initials": "TA",
+     "kind": "member",
+     "isYou": false
+    }
+   },
+   "you": "w",
+   "moves": "e2e4 e7e5 g1f3 b8c6 f1c4 g8f6 f3g5 d7d5 e4d5 c6a5 c4b5 c7c6 d5c6 b7c6 b5e2 h7h6 g5f3 e5e4 f3e5 f8d6 d2d4 e4d3 e5d3 d8c7 h2h3 e8g8 e1g1 f8d8 b1c3 c8f5 c1e3 a5c4 b2b3 c4e3 f2e3 d6g3 d1d2 f5h7 e2f3 d8e8 f3c6 c7c6 a1d1 c6b6 f1f6 b6f6 c3d5 f6d6 d3e1 g3e1 d2e1 a8d8 c2c4 g8h8",
+   "san": "e4 e5 Nf3 Nc6 Bc4 Nf6 Ng5 d5 exd5 Na5 Bb5+ c6 dxc6 bxc6 Be2 h6 Nf3 e4 Ne5 Bd6 d4 exd3 Nxd3 Qc7 h3 O-O O-O Rd8 Nc3 Bf5 Be3 Nc4 b3 Nxe3 fxe3 Bg3 Qd2 Bh7 Bf3 Re8 Bxc6 Qxc6 Rad1 Qb6 Rxf6 Qxf6 Nd5 Qd6 Ne1 Bxe1 Qxe1 Rad8 c4 Kh8",
+   "clocks": [
+    598000,
+    590081,
+    580162,
+    587324,
+    569486,
+    568729,
+    565972,
+    557296,
+    546620,
+    553025,
+    534430,
+    532916,
+    529402,
+    519969,
+    508536,
+    514184,
+    494832,
+    492561,
+    488290,
+    478100,
+    465910,
+    470801,
+    450692,
+    447664,
+    442636,
+    431689,
+    418742,
+    422876,
+    402010,
+    398225,
+    392440,
+    380736,
+    390032,
+    370409,
+    371786,
+    367244,
+    360702,
+    348241,
+    356780,
+    336400,
+    337020,
+    331721,
+    324422,
+    311204,
+    318986,
+    297849,
+    297712,
+    291656,
+    283600,
+    269625,
+    276650,
+    254756,
+    253862,
+    247049
+   ],
+   "analysis": {
+    "version": 1,
+    "engineLabel": "Stockfish 18",
+    "depthLabel": "depth 18",
+    "gradedPlies": 54,
+    "totalPlies": 54,
+    "evals": [
+     32,
+     32,
+     31,
+     36,
+     48,
+     24,
+     24,
+     7,
+     16,
+     20,
+     3,
+     0,
+     22,
+     19,
+     26,
+     -10,
+     -6,
+     -25,
+     -22,
+     -18,
+     11,
+     4,
+     -3,
+     1,
+     8,
+     -5,
+     5,
+     -19,
+     8,
+     -30,
+     -8,
+     -29,
+     -24,
+     -120,
+     -137,
+     -127,
+     284,
+     -74,
+     -71,
+     -62,
+     -56,
+     -397,
+     -386,
+     -450,
+     -383,
+     -433,
+     -428,
+     -433,
+     -432,
+     -454,
+     -452,
+     -475,
+     -436,
+     -453,
+     -431
+    ],
+    "best": "e2e4 e7e5 g1f3 b8c6 f1b5 g8f6 d2d3 d7d5 e4d5 c6d4 c4b5 c7c6 d5c6 b7c6 b5d3 h7h6 g5h3 e5e4 f3e5 f8c5 d2d4 e4d3 e5d3 d8c7 g2g3 e8g8 b1d2 c6c5 b1d2 a8b8 f1e1 a5c4 d1c1 c4e3 f2e3 f5h7 f1f5 f5h7 a1d1 c7e7 c3e2 c7c6 d3b4 a8d8 d3f4 b6f6 c3d5 f6d6 d3f4 a8d8 d2e1 h7c2 c2c4 h7e4",
+    "j": "kkkkkkkkkkkkkkkkkkkkkbGbEbggggEbIbGXSbEEXGgggbbbEEbEbE",
+    "accuracy": {
+     "w": 77,
+     "b": 85
+    },
+    "phaseAccuracy": {
+     "w": [
+      95,
+      56,
+      -1
+     ],
+     "b": [
+      96,
+      61,
+      -1
+     ]
+    },
+    "phases": {
+     "middlegamePly": 30,
+     "endgamePly": null
+    },
+    "counts": {
+     "w": [
+      0,
+      0,
+      2,
+      3,
+      4,
+      4,
+      11,
+      0,
+      0,
+      1,
+      0,
+      1,
+      1
+     ],
+     "b": [
+      0,
+      0,
+      1,
+      8,
+      4,
+      3,
+      10,
+      0,
+      0,
+      0,
+      0,
+      0,
+      1
+     ]
+    },
+    "failure": null,
+    "queue": null
+   },
+   "review": {
+    "textStatus": "ready",
+    "textJobQueued": false,
+    "summary": [
+     {
+      "t": "You played at 77 accuracy; your opponent at 85.",
+      "v": false
+     },
+     {
+      "t": "Your opening was the strongest part (95).",
+      "v": false
+     },
+     {
+      "t": "The game turned on move 21, when Bxc6 lost a bishop for a pawn.",
+      "v": false
+     },
+     {
+      "t": "3 moments are worth a second look.",
+      "v": false
+     }
+    ],
+    "coachLine": {
+     "t": "The game turned on move 21, when Bxc6 lost a bishop for a pawn.",
+     "v": false
+    },
+    "phaseLine": "Opening solid · middlegame lost the thread · endgame not reached",
+    "headline": "Dropped a bishop · move 21",
+    "isClean": false,
+    "bestPly": 22,
+    "bestDecision": "Your best decision: 12.Nxd3, the only move that held.",
+    "moments": [
+     {
+      "ply": 32,
+      "moveLabel": "17.",
+      "judgement": "inaccuracy",
+      "playedUci": "b2b3",
+      "playedSan": "b3",
+      "bestUci": "d1c1",
+      "bestSan": "Qc1",
+      "accept": [
+       "d1c1"
+      ],
+      "line": "d1c1 c4e3 c1e3",
+      "lineSan": "Qc1 Nxe3 Qxe3",
+      "winBefore": 47.8,
+      "winAfter": 39.1,
+      "intent": "defend",
+      "ask": "Move 17. The position is still close. What would you play?",
+      "why": [
+       {
+        "t": "Qc1 protects the bishop on e3.",
+        "v": false
+       },
+       {
+        "t": "You lose about 9 win% points, so this is an inaccuracy, not a disaster.",
+        "v": false
+       }
+      ],
+      "plan": {
+       "attack": "You were thinking: attack. The engine’s idea here was to defend: Qc1 protects the bishop on e3.",
+       "defend": "Right instinct. Qc1 protects the bishop on e3.",
+       "trade": "You were thinking: trade. The engine’s idea here was to defend: Qc1 protects the bishop on e3.",
+       "improve": "You were thinking: improve a piece. The engine’s idea here was to defend: Qc1 protects the bishop on e3.",
+       "unsure": "The engine’s idea here was to defend: Qc1."
+      },
+      "inBank": true,
+      "card": {
+       "ref": "m_DzsBTZfPaAG5OT",
+       "dueLabel": "Tomorrow"
+      },
+      "result": null,
+      "attempts": 0
+     },
+     {
+      "ply": 36,
+      "moveLabel": "19.",
+      "judgement": "miss",
+      "playedUci": "d1d2",
+      "playedSan": "Qd2",
+      "bestUci": "f1f5",
+      "bestSan": "Rxf5",
+      "accept": [
+       "f1f5"
+      ],
+      "line": "f1f5 d8e8 f5f3",
+      "lineSan": "Rxf5 Re8 Rf3",
+      "winBefore": 74,
+      "winAfter": 43.2,
+      "intent": "trade",
+      "ask": "Move 19. Black just played Bg3. Something was available here. What would you play?",
+      "why": [
+       {
+        "t": "Rxf5 wins the bishop on f5.",
+        "v": false
+       },
+       {
+        "t": "You lose about 31 win% points, so this is a missed chance.",
+        "v": false
+       }
+      ],
+      "plan": {
+       "attack": "You were thinking: attack. The engine’s idea here was to trade: Rxf5 wins the bishop on f5.",
+       "defend": "You were thinking: defend. The engine’s idea here was to trade: Rxf5 wins the bishop on f5.",
+       "trade": "Right instinct. Rxf5 wins the bishop on f5.",
+       "improve": "You were thinking: improve a piece. The engine’s idea here was to trade: Rxf5 wins the bishop on f5.",
+       "unsure": "The engine’s idea here was to trade: Rxf5."
+      },
+      "inBank": true,
+      "card": {
+       "ref": "m_oztBeKGl9qcQ5",
+       "dueLabel": "Tomorrow"
+      },
+      "result": null,
+      "attempts": 0
+     },
+     {
+      "ply": 40,
+      "moveLabel": "21.",
+      "judgement": "blunder",
+      "playedUci": "f3c6",
+      "playedSan": "Bxc6",
+      "bestUci": "c3e2",
+      "bestSan": "Ne2",
+      "accept": [
+       "c3e2",
+       "a1d1"
+      ],
+      "line": "c3e2 g3h4 e2d4 f6e4 f3e4 e8e4",
+      "lineSan": "Ne2 Bh4 Nd4 Ne4 Bxe4 Rxe4",
+      "winBefore": 44.9,
+      "winAfter": 18.8,
+      "intent": "improve",
+      "ask": "Move 21. The position is still close. What would you play?",
+      "why": [
+       {
+        "t": "Ne2 challenges the bishop on g3.",
+        "v": false
+       },
+       {
+        "t": "After Bxc6, Qxc6 wins material.",
+        "v": false
+       },
+       {
+        "t": "You lose about 26 win% points, so this is the move that decided the game.",
+        "v": false
+       }
+      ],
+      "plan": {
+       "attack": "You were thinking: attack. The engine’s idea here was to improve a piece: Ne2 challenges the bishop on g3.",
+       "defend": "You were thinking: defend. The engine’s idea here was to improve a piece: Ne2 challenges the bishop on g3.",
+       "trade": "You were thinking: trade. The engine’s idea here was to improve a piece: Ne2 challenges the bishop on g3.",
+       "improve": "Right instinct. Ne2 challenges the bishop on g3.",
+       "unsure": "The engine’s idea here was to improve a piece: Ne2."
+      },
+      "inBank": true,
+      "card": {
+       "ref": "m_b3PnNiIZqL0yzO",
+       "dueLabel": "Tomorrow"
+      },
+      "result": null,
+      "attempts": 0
+     }
+    ],
+    "progress": {
+     "momentIndex": 0,
+     "startedAt": null,
+     "completedAt": null
+    }
+   },
+   "share": null
+  }
+ }
+}

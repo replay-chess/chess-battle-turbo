@@ -1,0 +1,8 @@
+{
+ "status": 200,
+ "headers": {
+  "content-type": "application/x-chess-pgn; charset=utf-8",
+  "content-disposition": "attachment; filename=\"replaychess-2026-11-05-zukertort_zed.pgn\""
+ },
+ "body": "[Event \"Casual game\"]\n[Site \"ReplayChess\"]\n[Date \"2026.11.05\"]\n[White \"zukertort_zed\"]\n[Black \"knightowl_88\"]\n[Result \"1-0\"]\n[ECO \"D02\"]\n[Opening \"Queen's Pawn Game: Zukertort Variation\"]\n\n1. d4 d5 2. Nf3 e6 3. c4 g6 4. Nc3 Bg7 5. Bf4 Nc6 6. cxd5 exd5 7. Nb5 Ne5 8. Bxe5 Bxe5 9. Nxe5 f6 10. Nd3 Bd7 11. Nc3 Qe7 12. Qb3 Bc6 13. Nxd5 Bxd5 14. Qxd5 Rd8 15. Qxb7 Rxd4 16. e3 f5 17. Qxa7 Nf6 18. Qxd4 1-0\n"
+}

@@ -1,0 +1,64 @@
+{
+ "status": 200,
+ "headers": {
+  "content-type": "text/event-stream"
+ },
+ "events": [
+  {
+   "afterMs": 180,
+   "id": "0",
+   "event": "meta",
+   "data": {
+    "threadRef": "cm3ekb078sasg1xhekwd7hu77",
+    "userMessageRef": "cm5lzain2aec18bqyhnax13gv",
+    "coachMessageRef": "cm3aeq08t97y2a737pbf3dbbe",
+    "model": "llm",
+    "replay": false
+   }
+  },
+  {
+   "afterMs": 60,
+   "id": "1",
+   "event": "status",
+   "data": {
+    "phase": "thinking"
+   }
+  },
+  {
+   "afterMs": 60,
+   "id": "2",
+   "event": "status",
+   "data": {
+    "phase": "writing"
+   }
+  },
+  {
+   "afterMs": 620,
+   "id": "3",
+   "event": "sentence",
+   "data": {
+    "i": 0,
+    "text": "The f-file is open and Black’s bishop on f5 is loose.",
+    "verified": true,
+    "checks": []
+   }
+  },
+  {
+   "afterMs": 620,
+   "id": "4",
+   "event": "sentence",
+   "data": {
+    "i": 1,
+    "text": "Take it first with Rxf5, then bring the queen to d2 and the other rook to f1.",
+    "verified": true,
+    "checks": [
+     {
+      "san": "Rxf5",
+      "source": "engine"
+     }
+    ]
+   }
+  }
+ ],
+ "end": "cut"
+}

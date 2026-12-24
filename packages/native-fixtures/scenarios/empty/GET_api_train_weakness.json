@@ -1,0 +1,47 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "v": 1,
+   "status": "insufficient",
+   "scope": {
+    "timeClasses": [
+     "RAPID",
+     "BLITZ"
+    ],
+    "since": "2026-05-31T23:00:00.000Z",
+    "months": 6,
+    "maxGames": 300
+   },
+   "scopeLabel": "Rapid and blitz · since Jun 2026",
+   "scopeLabelShort": "0 games · since Jun 2026",
+   "games": {
+    "analysed": 0,
+    "inScope": 0,
+    "pending": 0,
+    "required": 20,
+    "preliminaryFrom": 5
+   },
+   "progress": null,
+   "updating": null,
+   "band": null,
+   "rating": null,
+   "headline": null,
+   "listMode": "own_only",
+   "top": [],
+   "more": [],
+   "preliminary": [],
+   "weekPlan": [],
+   "breakdown": null,
+   "offers": {
+    "includeBullet": null
+   },
+   "failure": null,
+   "version": 0,
+   "seenVersion": 0,
+   "algoVersion": 1,
+   "computedAt": null,
+   "snapshotKey": null
+  }
+ }
+}

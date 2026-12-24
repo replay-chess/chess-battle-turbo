@@ -1,0 +1,79 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "ref": "cmtb024rjqey6ztdksohh7v5y",
+   "variant": "default",
+   "kind": "bank",
+   "eyebrow": "Mistake Bank · session complete",
+   "title": "4 positions reviewed.",
+   "subtitle": "2 on the first try. The others come back sooner.",
+   "stats": {
+    "solved": 3,
+    "total": 4,
+    "firstTry": 2,
+    "withHint": 0,
+    "skipped": 0
+   },
+   "grades": [
+    {
+     "grade": "again",
+     "n": 1,
+     "intervalLabel": "< 10 min"
+    },
+    {
+     "grade": "hard",
+     "n": 1,
+     "intervalLabel": "2 days"
+    },
+    {
+     "grade": "good",
+     "n": 2,
+     "intervalLabel": "6 weeks"
+    },
+    {
+     "grade": "easy",
+     "n": 0,
+     "intervalLabel": "2 months"
+    }
+   ],
+   "themes": [
+    {
+     "key": "hangingPiece",
+     "label": "Loose pieces",
+     "n": 1
+    },
+    {
+     "key": "middlegame",
+     "label": "Middlegame",
+     "n": 1
+    },
+    {
+     "key": "rc:kingSafety",
+     "label": "King safety",
+     "n": 1
+    },
+    {
+     "key": "rc:missedThreat",
+     "label": "Missed threats",
+     "n": 1
+    }
+   ],
+   "milestone": null,
+   "rating": null,
+   "next": {
+    "puzzles": {
+     "href": "/train/puzzles?theme=fork&source=summary",
+     "note": "Forks, matched to your rating"
+    },
+    "lesson": {
+     "slug": "morphy-opera-game",
+     "title": "The Opera Game",
+     "minutes": 6,
+     "href": "/learn/lessons/morphy-opera-game?from=summary"
+    }
+   },
+   "graded": 4
+  }
+ }
+}

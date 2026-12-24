@@ -1,0 +1,159 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "v": 1,
+   "ref": "cmxf814kvxykm9wdry95a7m5q",
+   "status": "running",
+   "game": {
+    "mode": "imported",
+    "source": "chesscom",
+    "startFen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+    "startPly": 0,
+    "tc": {
+     "label": "Blitz 3+2",
+     "timeClass": "blitz",
+     "initialSec": 180,
+     "incSec": 2
+    },
+    "result": "0-1",
+    "endLabel": "0–1 resigned",
+    "playedAt": "2026-12-24T14:52:00.000Z",
+    "playedAtLabel": "Dec 24",
+    "opening": {
+     "eco": "C41",
+     "name": "Philidor Defense: Exchange Variation"
+    },
+    "legend": null
+   },
+   "players": {
+    "w": {
+     "name": "endgame_ellie",
+     "rating": 1038,
+     "initials": "EN",
+     "kind": "external",
+     "isYou": false
+    },
+    "b": {
+     "name": "knightowl_88",
+     "rating": 1041,
+     "initials": "KN",
+     "kind": "member",
+     "isYou": true
+    }
+   },
+   "you": "b",
+   "moves": "e2e4 e7e5 g1f3 d7d6 d2d4 e5d4 f3d4 b8c6 f1c4 g7g6 c1e3 f8g7 b1c3 g8e7 d1d2 e8g8 e1c1 c6d4 e3d4 e7c6 d4g7 g8g7 h2h4 c8e6 c4e6 f7e6 h4h5 d8f6 h5g6 h7g6 d2h6 g7f7 f2f4",
+   "san": "e4 e5 Nf3 d6 d4 exd4 Nxd4 Nc6 Bc4 g6 Be3 Bg7 Nc3 Nge7 Qd2 O-O O-O-O Nxd4 Bxd4 Nc6 Bxg7 Kxg7 h4 Be6 Bxe6 fxe6 h5 Qf6 hxg6 hxg6 Qh6+ Kf7 f4",
+   "clocks": [
+    180000,
+    180000,
+    181000,
+    182000,
+    181000,
+    183000,
+    183000,
+    183000,
+    180000,
+    184000,
+    168000,
+    185000,
+    168000,
+    186000,
+    166000,
+    186000,
+    167000,
+    168000,
+    168000,
+    164000,
+    168000,
+    165000,
+    169000,
+    166000,
+    169000,
+    166000,
+    170000,
+    160000,
+    171000,
+    160000,
+    171000,
+    159000,
+    147000
+   ],
+   "analysis": {
+    "version": 1,
+    "engineLabel": "Stockfish 18",
+    "depthLabel": "depth 18",
+    "gradedPlies": 14,
+    "totalPlies": 33,
+    "evals": [
+     39,
+     36,
+     39,
+     34,
+     55,
+     46,
+     52,
+     53,
+     61,
+     43,
+     48,
+     37,
+     45,
+     34,
+     94
+    ],
+    "best": "e2e4 e7e6 g1f3 b8c6 d2d4 e5d4 f3d4 g8f6 f1b5 g7g6 b1c3 f8g7 d4c6 c6d4",
+    "j": "kkkkkkkEEbEbEI",
+    "accuracy": {
+     "w": null,
+     "b": null
+    },
+    "phaseAccuracy": {
+     "w": [],
+     "b": []
+    },
+    "phases": {
+     "middlegamePly": null,
+     "endgamePly": null
+    },
+    "counts": {
+     "w": [
+      10,
+      0,
+      0,
+      0,
+      3,
+      0,
+      4,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "b": [
+      9,
+      0,
+      0,
+      2,
+      1,
+      0,
+      3,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0
+     ]
+    },
+    "failure": null,
+    "queue": null
+   },
+   "review": null,
+   "share": null
+  }
+ }
+}

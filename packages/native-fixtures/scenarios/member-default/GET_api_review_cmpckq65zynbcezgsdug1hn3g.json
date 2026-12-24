@@ -1,0 +1,338 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "v": 1,
+   "ref": "cmpckq65zynbcezgsdug1hn3g",
+   "status": "done",
+   "game": {
+    "mode": "bot",
+    "source": "replay",
+    "startFen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+    "startPly": 0,
+    "tc": {
+     "label": "Untimed",
+     "timeClass": "untimed",
+     "initialSec": 0,
+     "incSec": 0
+    },
+    "result": "0-1",
+    "endLabel": "0–1 resigned",
+    "playedAt": "2026-12-03T08:05:00.000Z",
+    "playedAtLabel": "Dec 3",
+    "opening": {
+     "eco": "C23",
+     "name": "Bishop's Opening"
+    },
+    "legend": null
+   },
+   "players": {
+    "w": {
+     "name": "Engine 1200",
+     "rating": 1200,
+     "initials": "EN",
+     "kind": "bot",
+     "isYou": false
+    },
+    "b": {
+     "name": "knightowl_88",
+     "rating": null,
+     "initials": "KN",
+     "kind": "member",
+     "isYou": true
+    }
+   },
+   "you": "b",
+   "moves": "e2e4 e7e5 f1c4 b8c6 d2d3 g8f6 f2f4 d7d6 f4f5 c8d7 g1f3 f8e7 e1g1 e8g8 f3g5 h7h6 g5f7 f8f7 c4f7 g8f7 b1c3 f7g8 d1f3 c6d4 f3g3 b7b5 c1h6 f6h5 g3g4 d8e8 f5f6 e7f6 f1f5 d4f5 e4f5 g8h7 c3d5 a8c8 d5f6 g7f6 g4g6 e8g6 f5g6 h7g6 h6e3 f6f5 a1f1 f5f4 e3f2 d7c6 g2g4 h5f6 f2h4 f6g4 f1f3 c6f3",
+   "san": "e4 e5 Bc4 Nc6 d3 Nf6 f4 d6 f5 Bd7 Nf3 Be7 O-O O-O Ng5 h6 Nxf7 Rxf7 Bxf7+ Kxf7 Nc3 Kg8 Qf3 Nd4 Qg3 b5 Bxh6 Nh5 Qg4 Qe8 f6 Bxf6 Rf5 Nxf5 exf5 Kh7 Nd5 Rc8 Nxf6+ gxf6 Qg6+ Qxg6 fxg6+ Kxg6 Be3 f5 Rf1 f4 Bf2 Bc6 g4 Nf6 Bh4 Nxg4 Rf3 Bxf3",
+   "clocks": [],
+   "analysis": {
+    "version": 1,
+    "engineLabel": "Stockfish 18",
+    "depthLabel": "depth 18",
+    "gradedPlies": 56,
+    "totalPlies": 56,
+    "evals": [
+     37,
+     32,
+     43,
+     13,
+     30,
+     30,
+     29,
+     -55,
+     26,
+     -94,
+     29,
+     30,
+     45,
+     30,
+     84,
+     -44,
+     -17,
+     -129,
+     -142,
+     -157,
+     -141,
+     -151,
+     -138,
+     -178,
+     -177,
+     -187,
+     -69,
+     -69,
+     121,
+     125,
+     109,
+     -490,
+     -320,
+     -341,
+     -320,
+     -330,
+     -274,
+     -340,
+     -262,
+     -279,
+     -241,
+     -553,
+     -570,
+     -575,
+     -496,
+     -495,
+     -512,
+     -508,
+     -472,
+     -517,
+     -519,
+     -567,
+     -578,
+     -605,
+     -623,
+     -787,
+     -843
+    ],
+    "best": "e2e4 e7e5 g1f3 g8f6 d2d3 f8c5 g1f3 d7d5 b1c3 d6d5 b1c3 c6a5 a2a4 c6a5 a2a3 d6d5 g5f3 f8f7 c4f7 g8f7 b1c3 c6d4 g2g4 c6d4 f3g3 g8h8 c1h6 d8f8 g3g4 d8e8 c3d5 d7g4 f1f5 c7c6 e4f5 e8f7 h6e3 e8f7 d5f6 g7f6 h6e3 e8g6 f5g6 h7h6 h6d2 c7c5 d3d4 f5f4 e3d2 c8g8 f2h4 h5f6 f2a7 f6g4 h2h3 c6f3",
+    "j": "kkkkbEIIMMEEEgMgMGbGbEgbbMbXbbXIbEbggIbGXbbgEEEbEEEbEbgb",
+    "accuracy": {
+     "w": 74,
+     "b": 85
+    },
+    "phaseAccuracy": {
+     "w": [
+      74,
+      51,
+      94
+     ],
+     "b": [
+      81,
+      74,
+      96
+     ]
+    },
+    "phases": {
+     "middlegamePly": 18,
+     "endgamePly": 42
+    },
+    "counts": {
+     "w": [
+      0,
+      0,
+      0,
+      10,
+      7,
+      3,
+      2,
+      0,
+      0,
+      1,
+      3,
+      0,
+      2
+     ],
+     "b": [
+      0,
+      0,
+      3,
+      7,
+      6,
+      4,
+      2,
+      0,
+      0,
+      3,
+      2,
+      0,
+      1
+     ]
+    },
+    "failure": null,
+    "queue": null
+   },
+   "review": {
+    "textStatus": "ready",
+    "textJobQueued": false,
+    "summary": [
+     {
+      "t": "You played at 85 accuracy; your opponent at 74.",
+      "v": false
+     },
+     {
+      "t": "Your endgame was the strongest part (96).",
+      "v": false
+     },
+     {
+      "t": "The game was decided on move 16 by your opponent’s f6.",
+      "v": false
+     },
+     {
+      "t": "3 moments are worth a second look.",
+      "v": false
+     }
+    ],
+    "coachLine": {
+     "t": "The game was decided on move 16 by your opponent’s f6.",
+     "v": false
+    },
+    "phaseLine": "Opening equal · middlegame won it · endgame solid",
+    "headline": "Opponent’s f6 decided it · move 16",
+    "isClean": false,
+    "bestPly": 17,
+    "bestDecision": "Your best decision: 9…Rxf7, the only move that held.",
+    "moments": [
+     {
+      "ply": 9,
+      "moveLabel": "5…",
+      "judgement": "mistake",
+      "playedUci": "c8d7",
+      "playedSan": "Bd7",
+      "bestUci": "d6d5",
+      "bestSan": "d5",
+      "accept": [
+       "d6d5"
+      ],
+      "line": "d6d5 e4d5 f6d5",
+      "lineSan": "d5 exd5 Nxd5",
+      "winBefore": 58.6,
+      "winAfter": 47.3,
+      "intent": "improve",
+      "ask": "Move 5. The position is still close. What would you play?",
+      "why": [
+       {
+        "t": "d5 challenges the bishop on c4.",
+        "v": false
+       },
+       {
+        "t": "You lose about 11 win% points, so this is a mistake.",
+        "v": false
+       }
+      ],
+      "plan": {
+       "attack": "You were thinking: attack. The engine’s idea here was to improve a piece: d5 challenges the bishop on c4.",
+       "defend": "You were thinking: defend. The engine’s idea here was to improve a piece: d5 challenges the bishop on c4.",
+       "trade": "You were thinking: trade. The engine’s idea here was to improve a piece: d5 challenges the bishop on c4.",
+       "improve": "Right instinct. d5 challenges the bishop on c4.",
+       "unsure": "The engine’s idea here was to improve a piece: d5."
+      },
+      "inBank": true,
+      "card": {
+       "ref": "m_6dpbAegFBARnm",
+       "dueLabel": "Tomorrow"
+      },
+      "result": "found_retry",
+      "attempts": 2
+     },
+     {
+      "ply": 27,
+      "moveLabel": "14…",
+      "judgement": "blunder",
+      "playedUci": "f6h5",
+      "playedSan": "Nh5",
+      "bestUci": "d8f8",
+      "bestSan": "Qf8",
+      "accept": [
+       "d8f8"
+      ],
+      "line": "d8f8 f1f2 b5b4 c3e2 d4e2 f2e2",
+      "lineSan": "Qf8 Rf2 b4 Ne2 Nxe2+ Rxe2",
+      "winBefore": 56.3,
+      "winAfter": 39,
+      "intent": "defend",
+      "ask": "Move 14. White’s bishop on h6 is eyeing your pawn on g7. What would you play?",
+      "why": [
+       {
+        "t": "Qf8 protects the pawn on g7.",
+        "v": false
+       },
+       {
+        "t": "You lose about 17 win% points, so this is a blunder.",
+        "v": false
+       }
+      ],
+      "plan": {
+       "attack": "You were thinking: attack. The engine’s idea here was to defend: Qf8 protects the pawn on g7.",
+       "defend": "Right instinct. Qf8 protects the pawn on g7.",
+       "trade": "You were thinking: trade. The engine’s idea here was to defend: Qf8 protects the pawn on g7.",
+       "improve": "You were thinking: improve a piece. The engine’s idea here was to defend: Qf8 protects the pawn on g7.",
+       "unsure": "The engine’s idea here was to defend: Qf8."
+      },
+      "inBank": true,
+      "card": {
+       "ref": "m_VqomwNkX36H6He",
+       "dueLabel": "Feb 2"
+      },
+      "result": "revealed",
+      "attempts": 2
+     },
+     {
+      "ply": 31,
+      "moveLabel": "16…",
+      "judgement": "inaccuracy",
+      "playedUci": "e7f6",
+      "playedSan": "Bxf6",
+      "bestUci": "d7g4",
+      "bestSan": "Bxg4",
+      "accept": [
+       "d7g4"
+      ],
+      "line": "d7g4 f6f7 e8f7",
+      "lineSan": "Bxg4 f7+ Qxf7",
+      "winBefore": 85.9,
+      "winAfter": 76.5,
+      "intent": "trade",
+      "ask": "Move 16. White’s pawn on f6 is eyeing your bishop on e7. What would you play?",
+      "why": [
+       {
+        "t": "Bxg4 wins the queen on g4.",
+        "v": false
+       },
+       {
+        "t": "You lose about 9 win% points, so this is an inaccuracy, not a disaster.",
+        "v": false
+       }
+      ],
+      "plan": {
+       "attack": "You were thinking: attack. The engine’s idea here was to trade: Bxg4 wins the queen on g4.",
+       "defend": "You were thinking: defend. The engine’s idea here was to trade: Bxg4 wins the queen on g4.",
+       "trade": "Right instinct. Bxg4 wins the queen on g4.",
+       "improve": "You were thinking: improve a piece. The engine’s idea here was to trade: Bxg4 wins the queen on g4.",
+       "unsure": "The engine’s idea here was to trade: Bxg4."
+      },
+      "inBank": true,
+      "card": {
+       "ref": "m_yIV6iq4rWX6B4v",
+       "dueLabel": "Feb 8"
+      },
+      "result": "found",
+      "attempts": 1
+     }
+    ],
+    "progress": {
+     "momentIndex": 3,
+     "startedAt": "2026-12-03T08:17:00.000Z",
+     "completedAt": "2026-12-03T08:24:00.000Z"
+    }
+   },
+   "share": null
+  }
+ }
+}

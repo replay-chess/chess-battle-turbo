@@ -1,0 +1,226 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "v": 1,
+   "ref": "cm8g4xcz6r4dohn18cc37nzrm",
+   "status": "done",
+   "game": {
+    "mode": "imported",
+    "source": "chesscom",
+    "startFen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+    "startPly": 0,
+    "tc": {
+     "label": "Bullet 2+1",
+     "timeClass": "bullet",
+     "initialSec": 120,
+     "incSec": 1
+    },
+    "result": "1-0",
+    "endLabel": "1–0 resigned",
+    "playedAt": "2026-12-02T22:48:00.000Z",
+    "playedAtLabel": "Dec 2",
+    "opening": {
+     "eco": "B40",
+     "name": "Sicilian Defense: Delayed Alapin Variation, with e6"
+    },
+    "legend": null
+   },
+   "players": {
+    "w": {
+     "name": "knightowl_88",
+     "rating": 863,
+     "initials": "KN",
+     "kind": "member",
+     "isYou": true
+    },
+    "b": {
+     "name": "alapin_al",
+     "rating": 859,
+     "initials": "AL",
+     "kind": "external",
+     "isYou": false
+    }
+   },
+   "you": "w",
+   "moves": "e2e4 c7c5 g1f3 e7e6 c2c3 a7a6 d2d4 c5d4 c3d4 d7d6 d4d5 e6e5 f1e2 h7h6 e1g1 g8f6 c1d2 f6e4 d1a4 d8d7 a4e4 d7f5 e4f5 c8f5 b1c3 f8e7 a2a3 e8g8 b2b4 b7b5 a3a4 b5a4 c3a4 f5d7 a4b6 d7f5 b6a8",
+   "san": "e4 c5 Nf3 e6 c3 a6 d4 cxd4 cxd4 d6 d5 e5 Be2 h6 O-O Nf6 Bd2 Nxe4 Qa4+ Qd7 Qxe4 Qf5 Qxf5 Bxf5 Nc3 Be7 a3 O-O b4 b5 a4 bxa4 Nxa4 Bd7 Nb6 Bf5 Nxa8",
+   "clocks": [
+    120000,
+    120000,
+    120000,
+    118000,
+    120000,
+    118000,
+    120000,
+    113000,
+    120000,
+    110000,
+    119000,
+    109000,
+    118000,
+    109000,
+    118000,
+    109000,
+    117000,
+    108000,
+    117000,
+    97000,
+    116000,
+    93000,
+    116000,
+    92000,
+    115000,
+    90000,
+    105000,
+    89000,
+    104000,
+    88000,
+    103000,
+    77000,
+    98000,
+    73000,
+    92000,
+    68000,
+    89000
+   ],
+   "analysis": {
+    "version": 1,
+    "engineLabel": "Stockfish 18",
+    "depthLabel": "depth 18",
+    "gradedPlies": 37,
+    "totalPlies": 37,
+    "evals": [
+     37,
+     30,
+     43,
+     39,
+     48,
+     21,
+     53,
+     61,
+     70,
+     74,
+     89,
+     59,
+     112,
+     110,
+     132,
+     126,
+     124,
+     105,
+     317,
+     319,
+     349,
+     341,
+     382,
+     363,
+     369,
+     359,
+     371,
+     329,
+     343,
+     302,
+     372,
+     357,
+     366,
+     302,
+     408,
+     405,
+     549,
+     548
+    ],
+    "best": "e2e4 e7e6 g1f3 b8c6 d2d4 d7d5 d2d4 d7d5 c3d4 d7d5 b1c3 e6d5 h2h3 g8f6 c1e3 g8f6 f3d2 f8e7 d1a4 b8d7 a4e4 f8e7 e4f5 c8f5 d2e3 f5h7 d2e3 f5g6 d2e3 b8d7 a3a4 b5a4 a1a4 b8d7 a4b6 a8a7 b6a8",
+    "j": "kkkkkgbEbEggEEEbEXGEGgbbEEgEggbbgIbIb",
+    "accuracy": {
+     "w": 96,
+     "b": 81
+    },
+    "phaseAccuracy": {
+     "w": [
+      96,
+      92,
+      -1
+     ],
+     "b": [
+      79,
+      83,
+      -1
+     ]
+    },
+    "phases": {
+     "middlegamePly": 25,
+     "endgamePly": null
+    },
+    "counts": {
+     "w": [
+      0,
+      0,
+      2,
+      6,
+      4,
+      4,
+      3,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "b": [
+      0,
+      0,
+      0,
+      3,
+      6,
+      4,
+      2,
+      0,
+      0,
+      2,
+      0,
+      0,
+      1
+     ]
+    },
+    "failure": null,
+    "queue": null
+   },
+   "review": {
+    "textStatus": "ready",
+    "textJobQueued": false,
+    "summary": [
+     {
+      "t": "You played at 96 accuracy; your opponent at 81.",
+      "v": false
+     },
+     {
+      "t": "The game was decided on move 9 by your opponent’s Nxe4.",
+      "v": false
+     },
+     {
+      "t": "Nothing big to fix in this one.",
+      "v": false
+     }
+    ],
+    "coachLine": {
+     "t": "The game was decided on move 9 by your opponent’s Nxe4.",
+     "v": false
+    },
+    "phaseLine": "Opening won it · middlegame solid · endgame not reached",
+    "headline": "Clean game",
+    "isClean": true,
+    "bestPly": 18,
+    "bestDecision": "Your best decision: 10.Qa4+, the only move that held.",
+    "moments": [],
+    "progress": {
+     "momentIndex": 0,
+     "startedAt": null,
+     "completedAt": null
+    }
+   },
+   "share": null
+  }
+ }
+}

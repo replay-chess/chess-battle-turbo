@@ -1,0 +1,152 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "snapshot": {
+    "v": 2,
+    "ref": "cmj0b0wut6xw0u7v20rgm3fes",
+    "seq": 0,
+    "serverNow": 1798137000000,
+    "mode": "FRIEND",
+    "rated": true,
+    "timeClass": "rapid",
+    "tc": {
+     "initialMs": 600000,
+     "incrementMs": 0,
+     "label": "10+0"
+    },
+    "header": {
+     "left": "",
+     "right": "Rapid 10+0 · rated"
+    },
+    "position": null,
+    "startFen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+    "startPly": 0,
+    "prefix": {
+     "sans": "",
+     "startMoveNo": 1,
+     "startsBlack": false
+    },
+    "moves": "d2d4 g8f6 e2e3 d7d6 f1d3 g7g6 c2c3 f8g7 f2f4 e8g8 g1f3 f8e8 e1g1 b8d7 e3e4 c7c5 e4e5 f6d5 d3e4 d7b6 d4c5 d6c5 d1e2 g7h6 f1d1 e7e6 c3c4 d8e7 c4d5 e6d5 e4d5 b6d5 d1d5 c8e6 d5d1 e6f5 b1c3 a8d8 c3d5 e7d7 d5f6",
+    "clocksMs": [
+     600000,
+     600000,
+     595000,
+     597000,
+     591000,
+     595000,
+     587000,
+     593000,
+     585000,
+     586000,
+     575000,
+     576000,
+     572000,
+     566000,
+     562000,
+     557000,
+     558000,
+     540000,
+     553000,
+     530000,
+     542000,
+     525000,
+     533000,
+     497000,
+     527000,
+     478000,
+     521000,
+     439000,
+     516000,
+     438000,
+     509000,
+     426000,
+     505000,
+     423000,
+     501000,
+     410000,
+     492000,
+     378000,
+     483000,
+     342000,
+     477000
+    ],
+    "fen": "3rr1k1/pp1q1p1p/5Npb/2p1Pb2/5P2/5N2/PP2Q1PP/R1BR2K1 b - - 8 21",
+    "turn": "b",
+    "inCheck": true,
+    "phase": "ended",
+    "study": null,
+    "firstMove": null,
+    "clocks": {
+     "w": 477000,
+     "b": 342000,
+     "run": null,
+     "at": 1797624180000
+    },
+    "frozen": null,
+    "players": {
+     "w": {
+      "ref": "cmuujys5j8ilp39q05a1srrg1",
+      "displayName": "knightowl_88",
+      "initials": "KN",
+      "avatarUrl": "fixture://images/avatar-knightowl",
+      "rating": 1192,
+      "isBot": false,
+      "online": false,
+      "graceEndsAt": null
+     },
+     "b": {
+      "ref": "cmf1y8ef9k6pmxfj9c1fm063h",
+      "displayName": "quiet_move_ana",
+      "initials": "QM",
+      "avatarUrl": null,
+      "rating": 1259,
+      "isBot": false,
+      "online": false,
+      "graceEndsAt": null
+     }
+    },
+    "you": {
+     "role": "player",
+     "color": "w"
+    },
+    "drawOffer": null,
+    "canOfferAtPly": {
+     "w": 0,
+     "b": 0
+    },
+    "rematch": null,
+    "spectators": 0,
+    "result": {
+     "winner": "w",
+     "method": "resignation",
+     "ply": 41,
+     "endedAt": 1797624180000
+    },
+    "status": "COMPLETED",
+    "watchable": true,
+    "updatedAt": 1797624180000,
+    "rev": 0,
+    "friendSide": "b"
+   },
+   "ratings": {
+    "w": {
+     "pool": "rapid",
+     "before": 1192,
+     "after": 1210,
+     "delta": 18,
+     "provisional": false
+    },
+    "b": {
+     "pool": "rapid",
+     "before": 1259,
+     "after": 1233,
+     "delta": -26,
+     "provisional": false
+    }
+   },
+   "pairCapped": false,
+   "positionSlug": null
+  }
+ }
+}

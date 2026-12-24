@@ -1,0 +1,36 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "participant": true,
+   "isHost": false,
+   "canLeave": false,
+   "seed": 11,
+   "of": 13,
+   "row": {
+    "rank": 13,
+    "prevRank": null,
+    "player": {
+     "ref": "cmuujys5j8ilp39q05a1srrg1",
+     "username": "knightowl_88",
+     "displayName": "knightowl_88",
+     "initials": "KN",
+     "avatarUrl": "fixture://images/avatar-knightowl",
+     "rating": 1118
+    },
+    "games": 0,
+    "score": 0,
+    "w": 0,
+    "d": 0,
+    "l": 0,
+    "streak": 0,
+    "fire": false
+   },
+   "state": "idle",
+   "currentGameRef": null,
+   "inviteUrl": "https://replaychess.example.com/join-tournament/GBGG9CJ4?i=kn8.4T7QHW",
+   "accessCode": null,
+   "entitled": true
+  }
+ }
+}

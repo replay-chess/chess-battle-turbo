@@ -1,0 +1,97 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "scope": "game",
+   "thread": null,
+   "messages": [],
+   "nextCursor": null,
+   "game": {
+    "ref": "cmdco5op79r1lewpl10ntuope",
+    "opponentName": "rook_lift_lu",
+    "userName": "knightowl_88",
+    "userRating": 1176,
+    "opponentRating": 1173,
+    "userRatingLabel": "1176",
+    "opponentRatingLabel": "1173",
+    "userColor": "b",
+    "result": "0-1",
+    "openingName": "Four Knights Game: Italian Variation"
+   },
+   "analysis": {
+    "status": "done",
+    "gradedPlies": 62,
+    "totalPlies": 62
+   },
+   "quota": {
+    "state": "ok",
+    "scope": null,
+    "period": "month",
+    "remainingToday": 26,
+    "remainingPeriod": 113,
+    "resetsAt": "2026-12-25T00:00:00.000Z",
+    "label": "ENGINE-CHECKED ANSWERS"
+   },
+   "limits": {
+    "questionMaxChars": 500
+   },
+   "plyView": {
+    "ply": 7,
+    "position": {
+     "fen": "r1bqkb1r/pppp1ppp/2n2n2/4p3/2B1P3/2N2N2/PPPP1PPP/R1BQK2R b KQkq - 5 4",
+     "sideToMove": "b",
+     "orient": "b",
+     "lastMove": {
+      "from": "b1",
+      "to": "c3",
+      "san": "Nc3"
+     },
+     "label": "After 4.Nc3 · Black to move"
+    },
+    "explain": null,
+    "starter": {
+     "sentences": [
+      "I’ve been through your game against rook_lift_lu. This is the moment that mattered: after 4.Nc3 you played 4…g6, and the review marked it a mistake.",
+      "Ask me why, pick a question, or play a move on the board to ask “what if”. Every answer is checked against the engine before you see it."
+     ]
+    },
+    "suggestions": [
+     {
+      "key": "why_marked",
+      "label": "Why was 4…g6 a mistake?"
+     },
+     {
+      "key": "plan",
+      "label": "What’s the plan here?"
+     },
+     {
+      "key": "what_if",
+      "label": "What if Nd5?"
+     }
+    ],
+    "engineLine": {
+     "fen": "r1bqkb1r/pppp1ppp/2n2n2/4p3/2B1P3/2N2N2/PPPP1PPP/R1BQK2R b KQkq - 5 4",
+     "moveNo": 4,
+     "sideToMove": "b",
+     "san": [
+      "Nxe4",
+      "Nxe4",
+      "d5",
+      "Bd3",
+      "Nb4",
+      "Ng3"
+     ],
+     "uci": [
+      "f6e4",
+      "c3e4",
+      "d7d5",
+      "c4d3",
+      "c6b4",
+      "e4g3"
+     ],
+     "evalText": "−0.3"
+    }
+   }
+  }
+ }
+}

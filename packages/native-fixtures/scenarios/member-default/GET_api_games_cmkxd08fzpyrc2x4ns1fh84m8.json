@@ -1,0 +1,125 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "snapshot": {
+    "v": 2,
+    "ref": "cmkxd08fzpyrc2x4ns1fh84m8",
+    "seq": 40,
+    "serverNow": 1798137000000,
+    "mode": "ONLINE",
+    "rated": true,
+    "timeClass": "blitz",
+    "tc": {
+     "initialMs": 300000,
+     "incrementMs": 3000,
+     "label": "5+3"
+    },
+    "header": {
+     "left": "",
+     "right": "Blitz 5+3 · rated"
+    },
+    "position": null,
+    "startFen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+    "startPly": 0,
+    "prefix": {
+     "sans": "",
+     "startMoveNo": 1,
+     "startsBlack": false
+    },
+    "moves": "e2e4 e7e6 d2d3 d7d5 b1d2 d5e4 d3e4 f8c5 g1f3 b8c6 f1b5 g8e7 e1g1 a7a6 b5e2 b7b5 c2c3 c8b7 d1c2 d8d6 d2b3 c5b6 c1g5 c6e5 a1d1 e5f3 e2f3 d6e5 c2d2 b7c6 b3d4 b6d4 c3d4 e5d6 g5f4",
+    "clocksMs": [
+     300000,
+     300000,
+     300575,
+     300575,
+     301150,
+     301150,
+     301725,
+     301725,
+     302300,
+     302300,
+     302875,
+     302875,
+     303450,
+     303450,
+     304025,
+     304025,
+     304600,
+     304600,
+     305175,
+     305175,
+     305750,
+     305750,
+     306325,
+     306325,
+     306900,
+     306900,
+     307475,
+     307475,
+     308050,
+     308050,
+     308625,
+     308625,
+     309200,
+     309200,
+     309775
+    ],
+    "fen": "r3k2r/2p1nppp/p1bqp3/1p6/3PPB2/5B2/PP1Q1PPP/3R1RK1 b kq - 2 18",
+    "turn": "b",
+    "inCheck": false,
+    "phase": "playing",
+    "study": null,
+    "firstMove": null,
+    "clocks": {
+     "w": 309775,
+     "b": 309200,
+     "run": "b",
+     "at": 1798137000000
+    },
+    "frozen": null,
+    "players": {
+     "w": {
+      "ref": "cm8zyjy3guvsqm7td9n1dtqfs",
+      "displayName": "zugzwang_zoe",
+      "initials": "ZZ",
+      "avatarUrl": "fixture://images/avatar-zoe",
+      "rating": 1240,
+      "isBot": false,
+      "online": true,
+      "graceEndsAt": null
+     },
+     "b": {
+      "ref": "cmuujys5j8ilp39q05a1srrg1",
+      "displayName": "knightowl_88",
+      "initials": "KN",
+      "avatarUrl": "fixture://images/avatar-knightowl",
+      "rating": 1107,
+      "isBot": false,
+      "online": true,
+      "graceEndsAt": null
+     }
+    },
+    "you": {
+     "role": "player",
+     "color": "b"
+    },
+    "drawOffer": null,
+    "canOfferAtPly": {
+     "w": 0,
+     "b": 0
+    },
+    "rematch": null,
+    "spectators": 0,
+    "result": null,
+    "status": "IN_PROGRESS",
+    "watchable": true,
+    "updatedAt": 1798137000000,
+    "rev": 0
+   },
+   "ratings": null,
+   "pairCapped": false,
+   "positionSlug": null
+  }
+ }
+}

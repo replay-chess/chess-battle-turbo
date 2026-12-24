@@ -1,0 +1,13 @@
+{
+ "status": 409,
+ "body": {
+  "error": {
+   "code": "conflict",
+   "message": "This conflicts with the current state. Refresh and try again.",
+   "details": {
+    "reason": "same_plan"
+   },
+   "requestId": "fixture"
+  }
+ }
+}

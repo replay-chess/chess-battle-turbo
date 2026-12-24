@@ -1,0 +1,8 @@
+{
+ "status": 200,
+ "headers": {
+  "content-type": "application/x-chess-pgn; charset=utf-8",
+  "content-disposition": "attachment; filename=\"replaychess-2026-12-07-giuoco_gio.pgn\""
+ },
+ "body": "[Event \"Casual game\"]\n[Site \"ReplayChess\"]\n[Date \"2026.12.07\"]\n[White \"giuoco_gio\"]\n[Black \"knightowl_88\"]\n[Result \"0-1\"]\n[ECO \"C50\"]\n[Opening \"Italian Game: Giuoco Piano\"]\n\n1. e4 e5 2. Nf3 Nc6 3. Bc4 Bc5 4. O-O d6 5. Nc3 Nge7 6. a3 Bg4 7. h3 Bh5 8. g4 Bg6 9. d3 Qd7 10. Nd5 Nxd5 11. Bxd5 h5 12. Ng5 O-O-O 13. Qf3 Rdf8 14. b4 Bd4 15. Rb1 Kb8 16. Be3 hxg4 17. hxg4 Rh4 18. Bxd4 Nxd4 19. Qd1 Rxg4+ 20. Kh2 Rxg5 21. f4 Rh8+ 0-1\n"
+}

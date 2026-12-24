@@ -1,0 +1,154 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "v": 1,
+   "ref": "cmvhevzu8q99ebvoyg9ts8oyg",
+   "status": "queued",
+   "game": {
+    "mode": "imported",
+    "source": "chesscom",
+    "startFen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+    "startPly": 0,
+    "tc": {
+     "label": "Rapid 15+0",
+     "timeClass": "rapid",
+     "initialSec": 900,
+     "incSec": 0
+    },
+    "result": "0-1",
+    "endLabel": "0–1 resigned",
+    "playedAt": "2026-12-24T14:20:00.000Z",
+    "playedAtLabel": "Dec 24",
+    "opening": {
+     "eco": "C56",
+     "name": "Italian Game: Two Knights Defense, Perreux Variation"
+    },
+    "legend": null
+   },
+   "players": {
+    "w": {
+     "name": "knightowl_88",
+     "rating": 1184,
+     "initials": "KN",
+     "kind": "member",
+     "isYou": true
+    },
+    "b": {
+     "name": "hedgehog_hal",
+     "rating": 1197,
+     "initials": "HE",
+     "kind": "external",
+     "isYou": false
+    }
+   },
+   "you": "w",
+   "moves": "e2e4 e7e5 g1f3 b8c6 d2d4 e5d4 f1c4 g8f6 f3g5 d7d5 c4b5 d5e4 b5c6 b7c6 e1g1 c8g4 f2f3 e4f3 g5f3 d8d5 f1e1 f8e7 d1e2 e8g8 e2e7 a8e8 e7c7 g4f3 e1e8 f8e8 g2f3 d5f3 c7g3 f3d1 g1g2 e8e2 g2h3 d1c1 g3b8 e2e8 b8f4",
+   "san": "e4 e5 Nf3 Nc6 d4 exd4 Bc4 Nf6 Ng5 d5 Bb5 dxe4 Bxc6+ bxc6 O-O Bg4 f3 exf3 Nxf3 Qd5 Re1+ Be7 Qe2 O-O Qxe7 Rae8 Qxc7 Bxf3 Rxe8 Rxe8 gxf3 Qxf3 Qg3 Qd1+ Kg2 Re2+ Kh3 Qxc1 Qb8+ Re8 Qf4",
+   "clocks": [
+    900000,
+    900000,
+    898000,
+    898000,
+    897000,
+    895000,
+    895000,
+    890000,
+    883000,
+    886000,
+    880000,
+    875000,
+    871000,
+    873000,
+    863000,
+    858000,
+    850000,
+    855000,
+    845000,
+    846000,
+    835000,
+    837000,
+    816000,
+    832000,
+    786000,
+    829000,
+    773000,
+    828000,
+    769000,
+    816000,
+    764000,
+    795000,
+    761000,
+    775000,
+    749000,
+    772000,
+    746000,
+    750000,
+    724000,
+    748000,
+    685000
+   ],
+   "analysis": {
+    "version": 1,
+    "engineLabel": "Stockfish 18",
+    "depthLabel": "depth 18",
+    "gradedPlies": 0,
+    "totalPlies": 41,
+    "evals": [],
+    "best": "",
+    "j": "",
+    "accuracy": {
+     "w": null,
+     "b": null
+    },
+    "phaseAccuracy": {
+     "w": [],
+     "b": []
+    },
+    "phases": {
+     "middlegamePly": null,
+     "endgamePly": null
+    },
+    "counts": {
+     "w": [
+      21,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "b": [
+      20,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ]
+    },
+    "failure": null,
+    "queue": {
+     "position": 2,
+     "etaSec": 95
+    }
+   },
+   "review": null,
+   "share": null
+  }
+ }
+}

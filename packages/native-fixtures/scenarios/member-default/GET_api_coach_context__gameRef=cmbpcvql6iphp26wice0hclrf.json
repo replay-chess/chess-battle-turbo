@@ -1,0 +1,97 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "scope": "game",
+   "thread": null,
+   "messages": [],
+   "nextCursor": null,
+   "game": {
+    "ref": "cmbpcvql6iphp26wice0hclrf",
+    "opponentName": "fried_liver_fan",
+    "userName": "knightowl_88",
+    "userRating": 1176,
+    "opponentRating": 1190,
+    "userRatingLabel": "1176",
+    "opponentRatingLabel": "1190",
+    "userColor": "w",
+    "result": "0-1",
+    "openingName": "Italian Game: Two Knights Defense, Knight Attack"
+   },
+   "analysis": {
+    "status": "done",
+    "gradedPlies": 50,
+    "totalPlies": 50
+   },
+   "quota": {
+    "state": "ok",
+    "scope": null,
+    "period": "month",
+    "remainingToday": 26,
+    "remainingPeriod": 113,
+    "resetsAt": "2026-12-25T00:00:00.000Z",
+    "label": "ENGINE-CHECKED ANSWERS"
+   },
+   "limits": {
+    "questionMaxChars": 500
+   },
+   "plyView": {
+    "ply": 8,
+    "position": {
+     "fen": "r1b1kb1r/ppppqppp/2n2n2/4p1N1/2B1P3/8/PPPP1PPP/RNBQK2R w KQkq - 6 5",
+     "sideToMove": "w",
+     "orient": "w",
+     "lastMove": {
+      "from": "d8",
+      "to": "e7",
+      "san": "Qe7"
+     },
+     "label": "After 4…Qe7 · White to move"
+    },
+    "explain": null,
+    "starter": {
+     "sentences": [
+      "I’ve been through your game against fried_liver_fan. This is the moment that mattered: after 4…Qe7 you played 5.Nxf7, and the review marked it a blunder.",
+      "Ask me why, pick a question, or play a move on the board to ask “what if”. Every answer is checked against the engine before you see it."
+     ]
+    },
+    "suggestions": [
+     {
+      "key": "why_marked",
+      "label": "Why was 5.Nxf7 a blunder?"
+     },
+     {
+      "key": "plan",
+      "label": "What’s the plan here?"
+     },
+     {
+      "key": "what_if",
+      "label": "What if Nxh7?"
+     }
+    ],
+    "engineLine": {
+     "fen": "r1b1kb1r/ppppqppp/2n2n2/4p1N1/2B1P3/8/PPPP1PPP/RNBQK2R w KQkq - 6 5",
+     "moveNo": 5,
+     "sideToMove": "w",
+     "san": [
+      "Bxf7+",
+      "Kd8",
+      "Bb3",
+      "Ke8",
+      "d3",
+      "h6"
+     ],
+     "uci": [
+      "c4f7",
+      "e8d8",
+      "f7b3",
+      "d8e8",
+      "d2d3",
+      "h7h6"
+     ],
+     "evalText": "+1.7"
+    }
+   }
+  }
+ }
+}

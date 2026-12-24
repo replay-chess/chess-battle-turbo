@@ -1,0 +1,8 @@
+{
+ "status": 200,
+ "headers": {
+  "content-type": "application/x-chess-pgn; charset=utf-8",
+  "content-disposition": "attachment; filename=\"replaychess-2026-12-10-evans_eva.pgn\""
+ },
+ "body": "[Event \"Casual game\"]\n[Site \"ReplayChess\"]\n[Date \"2026.12.10\"]\n[White \"evans_eva\"]\n[Black \"knightowl_88\"]\n[Result \"1-0\"]\n[ECO \"C53\"]\n[Opening \"Italian Game: Classical Variation, La Bourdonnais Variation\"]\n\n1. e4 e5 2. Nf3 Nc6 3. Bc4 Bc5 4. c3 d6 5. d4 exd4 6. cxd4 Bb6 7. O-O Nf6 8. e5 Nd7 9. exd6 cxd6 10. Re1+ Ne7 11. Ng5 O-O 12. Qh5 Nf6 13. Bxf7+ Rxf7 14. Qxf7+ Kh8 15. Rxe7 Qxe7 16. Qxe7 1-0\n"
+}

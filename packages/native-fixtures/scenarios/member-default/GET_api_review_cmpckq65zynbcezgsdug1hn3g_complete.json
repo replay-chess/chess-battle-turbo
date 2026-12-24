@@ -1,0 +1,63 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "v": 1,
+   "ref": "cmpckq65zynbcezgsdug1hn3g",
+   "header": {
+    "eyebrow": "Review · vs Engine 1200 · 0–1",
+    "opponentName": "Engine 1200",
+    "resultLabel": "0–1"
+   },
+   "accuracy": 85,
+   "moments": [
+    {
+     "ply": 9,
+     "moveLabel": "5…",
+     "fenAfter": "r2qkb1r/pppb1ppp/2np1n2/4pP2/2B1P3/3P4/PPP3PP/RNBQK1NR w KQkq - 1 6",
+     "playedSan": "Bd7",
+     "bestSan": "d5",
+     "judgement": "mistake",
+     "why0": "d5 challenges the bishop on c4.",
+     "result": "found_retry",
+     "inBank": true
+    },
+    {
+     "ply": 27,
+     "moveLabel": "14…",
+     "fenAfter": "r2q2k1/p1pbb1p1/3p3B/1p2pP1n/3nP3/2NP2Q1/PPP3PP/R4RK1 w - - 1 15",
+     "playedSan": "Nh5",
+     "bestSan": "Qf8",
+     "judgement": "blunder",
+     "why0": "Qf8 protects the pawn on g7.",
+     "result": "revealed",
+     "inBank": true
+    },
+    {
+     "ply": 31,
+     "moveLabel": "16…",
+     "fenAfter": "r3q1k1/p1pb2p1/3p1b1B/1p2p2n/3nP1Q1/2NP4/PPP3PP/R4RK1 w - - 0 17",
+     "playedSan": "Bxf6",
+     "bestSan": "Bxg4",
+     "judgement": "inaccuracy",
+     "why0": "Bxg4 wins the queen on g4.",
+     "result": "found",
+     "inBank": true
+    }
+   ],
+   "found": 2,
+   "reviewed": 3,
+   "isClean": false,
+   "bestDecision": "Your best decision: 9…Rxf7, the only move that held.",
+   "brilliant": 0,
+   "standouts": [],
+   "bestThisMonth": false,
+   "partial": false,
+   "shareEnabled": true,
+   "added": 3,
+   "nextDueAt": "2026-12-25T08:00:00.000Z",
+   "nextDueLabel": "tomorrow",
+   "drillHref": "/train/bank/session?game=cmpckq65zynbcezgsdug1hn3g"
+  }
+ }
+}

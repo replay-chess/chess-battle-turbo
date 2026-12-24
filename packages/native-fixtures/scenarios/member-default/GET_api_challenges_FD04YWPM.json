@@ -1,0 +1,34 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "code": "FD04YWPM",
+   "status": "cancelled",
+   "creator": {
+    "ref": "cm1c2h3ifs656e48h3txyagma",
+    "username": "lucena_now",
+    "displayName": "lucena_now",
+    "initials": "LU",
+    "avatarUrl": "fixture://images/avatar-lucena",
+    "rating": 1422,
+    "provisional": false
+   },
+   "tc": {
+    "preset": "10+0",
+    "initialSeconds": 600,
+    "incrementSeconds": 0,
+    "label": "10+0",
+    "long": "10 min per side",
+    "group": "rapid"
+   },
+   "rated": true,
+   "creatorColor": "random",
+   "startFrom": "start",
+   "position": null,
+   "studySeconds": 0,
+   "expiresAt": "2026-12-25T13:30:00.000Z",
+   "createdAt": "2026-12-24T13:30:00.000Z",
+   "gameRef": null
+  }
+ }
+}

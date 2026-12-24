@@ -1,0 +1,13 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "relation": "member",
+   "access": "full",
+   "canChallenge": true,
+   "blocked": false,
+   "presenceTicket": null,
+   "h2h": null
+  }
+ }
+}

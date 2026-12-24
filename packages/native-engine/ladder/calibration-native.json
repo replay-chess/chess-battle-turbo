@@ -1,0 +1,1178 @@
+{
+  "engine": "chal-2.0.0-rc1",
+  "opponent": "sf18-lite-1a3515d5bd9d, the rungs of packages/game-core/src/bot/strength.ts",
+  "date": "2026-12-24",
+  "method": "Native rungs play the web rung of the same number from the 50 openings of packages/chess-fixtures/calibration/openings.epd, both colours, with the move choice, resignation (three searches above 1000 cp) and 200-ply limit of apps/web/scripts/calibrate-bots.ts. elo is the native side's advantage, ci95 half of its 95 % interval; the goal is 0 within 75.",
+  "status": {
+    "measured": "all final games were played with exactly this row, after tuning, with fresh seeds",
+    "interpolated": "no final games; the estimate is a line (Elo against randomPct, or against log2 of the nodes) through tuning games on both sides of this row",
+    "provisional": "too few games for an estimate; the row is a guess"
+  },
+  "rows": [
+    {
+      "elo": 400,
+      "row": {
+        "elo": 400,
+        "nodes": 400,
+        "multiPv": 4,
+        "weaken": {
+          "altPct": 0.55,
+          "maxLossCp": 900,
+          "randomPct": 0.45
+        }
+      },
+      "status": "measured",
+      "estimate": {
+        "elo": -21,
+        "ci95": 20,
+        "within75": true
+      },
+      "finalGames": {
+        "games": 1000,
+        "wins": 385,
+        "draws": 170,
+        "losses": 445,
+        "score": 0.47,
+        "elo": -21,
+        "ci95": 20
+      },
+      "tuningGames": {
+        "knob": "randomPct",
+        "games": 2200,
+        "settings": [
+          {
+            "nodes": 400,
+            "weaken": {
+              "altPct": 0.6,
+              "maxLossCp": 900,
+              "randomPct": 0.4
+            },
+            "games": 400,
+            "wins": 209,
+            "draws": 46,
+            "losses": 145,
+            "score": 0.58,
+            "elo": 56,
+            "ci95": 32
+          },
+          {
+            "nodes": 400,
+            "weaken": {
+              "altPct": 0.55,
+              "maxLossCp": 900,
+              "randomPct": 0.45
+            },
+            "games": 1000,
+            "wins": 385,
+            "draws": 170,
+            "losses": 445,
+            "score": 0.47,
+            "elo": -21,
+            "ci95": 20
+          },
+          {
+            "nodes": 400,
+            "weaken": {
+              "altPct": 0.5,
+              "maxLossCp": 900,
+              "randomPct": 0.5
+            },
+            "games": 400,
+            "wins": 125,
+            "draws": 77,
+            "losses": 198,
+            "score": 0.4088,
+            "elo": -64,
+            "ci95": 31
+          },
+          {
+            "nodes": 400,
+            "weaken": {
+              "altPct": 0.4,
+              "maxLossCp": 900,
+              "randomPct": 0.6
+            },
+            "games": 400,
+            "wins": 89,
+            "draws": 54,
+            "losses": 257,
+            "score": 0.29,
+            "elo": -155,
+            "ci95": 34
+          }
+        ]
+      },
+      "webScale": {
+        "measured": 331,
+        "ci95": 112
+      }
+    },
+    {
+      "elo": 600,
+      "row": {
+        "elo": 600,
+        "nodes": 400,
+        "multiPv": 4,
+        "weaken": {
+          "altPct": 0.6,
+          "maxLossCp": 600,
+          "randomPct": 0.32
+        }
+      },
+      "status": "measured",
+      "estimate": {
+        "elo": 3,
+        "ci95": 20,
+        "within75": true
+      },
+      "finalGames": {
+        "games": 1000,
+        "wins": 442,
+        "draws": 124,
+        "losses": 434,
+        "score": 0.504,
+        "elo": 3,
+        "ci95": 20
+      },
+      "tuningGames": {
+        "knob": "randomPct",
+        "games": 2200,
+        "settings": [
+          {
+            "nodes": 400,
+            "weaken": {
+              "altPct": 0.6,
+              "maxLossCp": 600,
+              "randomPct": 0.3
+            },
+            "games": 400,
+            "wins": 198,
+            "draws": 46,
+            "losses": 156,
+            "score": 0.5525,
+            "elo": 37,
+            "ci95": 32
+          },
+          {
+            "nodes": 400,
+            "weaken": {
+              "altPct": 0.6,
+              "maxLossCp": 600,
+              "randomPct": 0.32
+            },
+            "games": 1000,
+            "wins": 442,
+            "draws": 124,
+            "losses": 434,
+            "score": 0.504,
+            "elo": 3,
+            "ci95": 20
+          },
+          {
+            "nodes": 400,
+            "weaken": {
+              "altPct": 0.6,
+              "maxLossCp": 600,
+              "randomPct": 0.4
+            },
+            "games": 400,
+            "wins": 112,
+            "draws": 56,
+            "losses": 232,
+            "score": 0.35,
+            "elo": -107,
+            "ci95": 33
+          },
+          {
+            "nodes": 400,
+            "weaken": {
+              "altPct": 0.5,
+              "maxLossCp": 600,
+              "randomPct": 0.5
+            },
+            "games": 400,
+            "wins": 74,
+            "draws": 32,
+            "losses": 294,
+            "score": 0.225,
+            "elo": -214,
+            "ci95": 38
+          }
+        ]
+      },
+      "webScale": {
+        "measured": 557,
+        "ci95": 103
+      }
+    },
+    {
+      "elo": 800,
+      "row": {
+        "elo": 800,
+        "nodes": 400,
+        "multiPv": 4,
+        "weaken": {
+          "altPct": 0.6,
+          "maxLossCp": 400,
+          "randomPct": 0.22
+        }
+      },
+      "status": "measured",
+      "estimate": {
+        "elo": 1,
+        "ci95": 20,
+        "within75": true
+      },
+      "finalGames": {
+        "games": 1000,
+        "wins": 456,
+        "draws": 92,
+        "losses": 452,
+        "score": 0.502,
+        "elo": 1,
+        "ci95": 20
+      },
+      "tuningGames": {
+        "knob": "randomPct",
+        "games": 2200,
+        "settings": [
+          {
+            "nodes": 400,
+            "weaken": {
+              "altPct": 0.6,
+              "maxLossCp": 400,
+              "randomPct": 0.15
+            },
+            "games": 400,
+            "wins": 257,
+            "draws": 29,
+            "losses": 114,
+            "score": 0.6787,
+            "elo": 130,
+            "ci95": 35
+          },
+          {
+            "nodes": 400,
+            "weaken": {
+              "altPct": 0.6,
+              "maxLossCp": 400,
+              "randomPct": 0.22
+            },
+            "games": 1400,
+            "wins": 630,
+            "draws": 127,
+            "losses": 643,
+            "score": 0.4954,
+            "elo": -3,
+            "ci95": 17
+          },
+          {
+            "nodes": 400,
+            "weaken": {
+              "altPct": 0.6,
+              "maxLossCp": 400,
+              "randomPct": 0.3
+            },
+            "games": 400,
+            "wins": 109,
+            "draws": 31,
+            "losses": 260,
+            "score": 0.3113,
+            "elo": -138,
+            "ci95": 35
+          }
+        ]
+      },
+      "webScale": {
+        "measured": 834,
+        "ci95": 84
+      }
+    },
+    {
+      "elo": 1000,
+      "row": {
+        "elo": 1000,
+        "nodes": 500,
+        "multiPv": 4,
+        "weaken": {
+          "altPct": 0.6,
+          "maxLossCp": 300,
+          "randomPct": 0.19
+        }
+      },
+      "status": "measured",
+      "estimate": {
+        "elo": -4,
+        "ci95": 21,
+        "within75": true
+      },
+      "finalGames": {
+        "games": 1000,
+        "wins": 465,
+        "draws": 59,
+        "losses": 476,
+        "score": 0.4945,
+        "elo": -4,
+        "ci95": 21
+      },
+      "tuningGames": {
+        "knob": "randomPct",
+        "games": 2200,
+        "settings": [
+          {
+            "nodes": 500,
+            "weaken": {
+              "altPct": 0.6,
+              "maxLossCp": 300,
+              "randomPct": 0.12
+            },
+            "games": 400,
+            "wins": 284,
+            "draws": 22,
+            "losses": 94,
+            "score": 0.7375,
+            "elo": 179,
+            "ci95": 37
+          },
+          {
+            "nodes": 500,
+            "weaken": {
+              "altPct": 0.6,
+              "maxLossCp": 300,
+              "randomPct": 0.17
+            },
+            "games": 400,
+            "wins": 207,
+            "draws": 30,
+            "losses": 163,
+            "score": 0.555,
+            "elo": 38,
+            "ci95": 33
+          },
+          {
+            "nodes": 500,
+            "weaken": {
+              "altPct": 0.6,
+              "maxLossCp": 300,
+              "randomPct": 0.19
+            },
+            "games": 1000,
+            "wins": 465,
+            "draws": 59,
+            "losses": 476,
+            "score": 0.4945,
+            "elo": -4,
+            "ci95": 21
+          },
+          {
+            "nodes": 500,
+            "weaken": {
+              "altPct": 0.6,
+              "maxLossCp": 300,
+              "randomPct": 0.22
+            },
+            "games": 400,
+            "wins": 160,
+            "draws": 24,
+            "losses": 216,
+            "score": 0.43,
+            "elo": -49,
+            "ci95": 33
+          }
+        ]
+      },
+      "webScale": {
+        "measured": 1006,
+        "ci95": 75
+      }
+    },
+    {
+      "elo": 1200,
+      "row": {
+        "elo": 1200,
+        "nodes": 600,
+        "multiPv": 4,
+        "weaken": {
+          "altPct": 0.6,
+          "maxLossCp": 200,
+          "randomPct": 0.11
+        }
+      },
+      "status": "measured",
+      "estimate": {
+        "elo": 16,
+        "ci95": 21,
+        "within75": true
+      },
+      "finalGames": {
+        "games": 1000,
+        "wins": 501,
+        "draws": 45,
+        "losses": 454,
+        "score": 0.5235,
+        "elo": 16,
+        "ci95": 21
+      },
+      "tuningGames": {
+        "knob": "randomPct",
+        "games": 2200,
+        "settings": [
+          {
+            "nodes": 600,
+            "weaken": {
+              "altPct": 0.6,
+              "maxLossCp": 200,
+              "randomPct": 0.06
+            },
+            "games": 400,
+            "wins": 256,
+            "draws": 14,
+            "losses": 130,
+            "score": 0.6575,
+            "elo": 113,
+            "ci95": 35
+          },
+          {
+            "nodes": 600,
+            "weaken": {
+              "altPct": 0.6,
+              "maxLossCp": 200,
+              "randomPct": 0.1
+            },
+            "games": 400,
+            "wins": 195,
+            "draws": 21,
+            "losses": 184,
+            "score": 0.5138,
+            "elo": 10,
+            "ci95": 33
+          },
+          {
+            "nodes": 600,
+            "weaken": {
+              "altPct": 0.6,
+              "maxLossCp": 200,
+              "randomPct": 0.11
+            },
+            "games": 1000,
+            "wins": 501,
+            "draws": 45,
+            "losses": 454,
+            "score": 0.5235,
+            "elo": 16,
+            "ci95": 21
+          },
+          {
+            "nodes": 600,
+            "weaken": {
+              "altPct": 0.6,
+              "maxLossCp": 200,
+              "randomPct": 0.15
+            },
+            "games": 400,
+            "wins": 154,
+            "draws": 23,
+            "losses": 223,
+            "score": 0.4138,
+            "elo": -60,
+            "ci95": 33
+          }
+        ]
+      },
+      "webScale": {
+        "measured": 1221,
+        "ci95": 55
+      }
+    },
+    {
+      "elo": 1400,
+      "row": {
+        "elo": 1400,
+        "nodes": 1100,
+        "multiPv": 4,
+        "weaken": {
+          "altPct": 0.55,
+          "maxLossCp": 150,
+          "randomPct": 0.05
+        }
+      },
+      "status": "measured",
+      "estimate": {
+        "elo": 12,
+        "ci95": 39,
+        "within75": true
+      },
+      "finalGames": {
+        "games": 300,
+        "wins": 152,
+        "draws": 6,
+        "losses": 142,
+        "score": 0.5167,
+        "elo": 12,
+        "ci95": 39
+      },
+      "tuningGames": {
+        "knob": "nodes",
+        "games": 620,
+        "settings": [
+          {
+            "nodes": 600,
+            "weaken": {
+              "altPct": 0.55,
+              "maxLossCp": 150,
+              "randomPct": 0.05
+            },
+            "games": 160,
+            "wins": 66,
+            "draws": 4,
+            "losses": 90,
+            "score": 0.425,
+            "elo": -52,
+            "ci95": 53
+          },
+          {
+            "nodes": 1100,
+            "weaken": {
+              "altPct": 0.55,
+              "maxLossCp": 150,
+              "randomPct": 0.05
+            },
+            "games": 300,
+            "wins": 152,
+            "draws": 6,
+            "losses": 142,
+            "score": 0.5167,
+            "elo": 12,
+            "ci95": 39
+          },
+          {
+            "nodes": 1500,
+            "weaken": {
+              "altPct": 0.55,
+              "maxLossCp": 150,
+              "randomPct": 0.05
+            },
+            "games": 160,
+            "wins": 85,
+            "draws": 3,
+            "losses": 72,
+            "score": 0.5406,
+            "elo": 28,
+            "ci95": 53
+          }
+        ]
+      },
+      "webScale": {
+        "measured": 1412,
+        "ci95": 39
+      }
+    },
+    {
+      "elo": 1600,
+      "row": {
+        "elo": 1600,
+        "nodes": 1800,
+        "multiPv": 4,
+        "weaken": {
+          "altPct": 0.5,
+          "maxLossCp": 100,
+          "randomPct": 0.02
+        }
+      },
+      "status": "measured",
+      "estimate": {
+        "elo": 41,
+        "ci95": 43,
+        "within75": true
+      },
+      "finalGames": {
+        "games": 240,
+        "wins": 129,
+        "draws": 10,
+        "losses": 101,
+        "score": 0.5583,
+        "elo": 41,
+        "ci95": 43
+      },
+      "tuningGames": {
+        "knob": "nodes",
+        "games": 480,
+        "settings": [
+          {
+            "nodes": 1000,
+            "weaken": {
+              "altPct": 0.5,
+              "maxLossCp": 100,
+              "randomPct": 0.02
+            },
+            "games": 120,
+            "wins": 51,
+            "draws": 3,
+            "losses": 66,
+            "score": 0.4375,
+            "elo": -43,
+            "ci95": 61
+          },
+          {
+            "nodes": 1800,
+            "weaken": {
+              "altPct": 0.5,
+              "maxLossCp": 100,
+              "randomPct": 0.02
+            },
+            "games": 240,
+            "wins": 129,
+            "draws": 10,
+            "losses": 101,
+            "score": 0.5583,
+            "elo": 41,
+            "ci95": 43
+          },
+          {
+            "nodes": 2500,
+            "weaken": {
+              "altPct": 0.5,
+              "maxLossCp": 100,
+              "randomPct": 0.02
+            },
+            "games": 120,
+            "wins": 63,
+            "draws": 3,
+            "losses": 54,
+            "score": 0.5375,
+            "elo": 26,
+            "ci95": 61
+          }
+        ]
+      },
+      "webScale": {
+        "measured": 1616,
+        "ci95": 66
+      }
+    },
+    {
+      "elo": 1800,
+      "row": {
+        "elo": 1800,
+        "nodes": 2300,
+        "multiPv": 4,
+        "weaken": {
+          "altPct": 0.4,
+          "maxLossCp": 60,
+          "randomPct": 0
+        }
+      },
+      "status": "measured",
+      "estimate": {
+        "elo": 28,
+        "ci95": 53,
+        "within75": true
+      },
+      "finalGames": {
+        "games": 160,
+        "wins": 85,
+        "draws": 3,
+        "losses": 72,
+        "score": 0.5406,
+        "elo": 28,
+        "ci95": 53
+      },
+      "tuningGames": {
+        "knob": "nodes",
+        "games": 320,
+        "settings": [
+          {
+            "nodes": 2000,
+            "weaken": {
+              "altPct": 0.4,
+              "maxLossCp": 60,
+              "randomPct": 0
+            },
+            "games": 80,
+            "wins": 36,
+            "draws": 6,
+            "losses": 38,
+            "score": 0.4875,
+            "elo": -9,
+            "ci95": 72
+          },
+          {
+            "nodes": 2300,
+            "weaken": {
+              "altPct": 0.4,
+              "maxLossCp": 60,
+              "randomPct": 0
+            },
+            "games": 160,
+            "wins": 85,
+            "draws": 3,
+            "losses": 72,
+            "score": 0.5406,
+            "elo": 28,
+            "ci95": 53
+          },
+          {
+            "nodes": 5000,
+            "weaken": {
+              "altPct": 0.4,
+              "maxLossCp": 60,
+              "randomPct": 0
+            },
+            "games": 80,
+            "wins": 45,
+            "draws": 2,
+            "losses": 33,
+            "score": 0.575,
+            "elo": 52,
+            "ci95": 75
+          }
+        ]
+      },
+      "webScale": {
+        "measured": 1793,
+        "ci95": 91
+      }
+    },
+    {
+      "elo": 2000,
+      "row": {
+        "elo": 2000,
+        "nodes": 5200,
+        "multiPv": 4,
+        "weaken": {
+          "altPct": 0.35,
+          "maxLossCp": 40,
+          "randomPct": 0
+        }
+      },
+      "status": "measured",
+      "estimate": {
+        "elo": -37,
+        "ci95": 60,
+        "within75": true
+      },
+      "finalGames": {
+        "games": 120,
+        "wins": 50,
+        "draws": 7,
+        "losses": 63,
+        "score": 0.4458,
+        "elo": -37,
+        "ci95": 60
+      },
+      "tuningGames": {
+        "knob": "nodes",
+        "games": 280,
+        "settings": [
+          {
+            "nodes": 4000,
+            "weaken": {
+              "altPct": 0.35,
+              "maxLossCp": 40,
+              "randomPct": 0
+            },
+            "games": 80,
+            "wins": 34,
+            "draws": 5,
+            "losses": 41,
+            "score": 0.4562,
+            "elo": -30,
+            "ci95": 73
+          },
+          {
+            "nodes": 5200,
+            "weaken": {
+              "altPct": 0.35,
+              "maxLossCp": 40,
+              "randomPct": 0
+            },
+            "games": 120,
+            "wins": 50,
+            "draws": 7,
+            "losses": 63,
+            "score": 0.4458,
+            "elo": -37,
+            "ci95": 60
+          },
+          {
+            "nodes": 10000,
+            "weaken": {
+              "altPct": 0.35,
+              "maxLossCp": 40,
+              "randomPct": 0
+            },
+            "games": 80,
+            "wins": 47,
+            "draws": 4,
+            "losses": 29,
+            "score": 0.6125,
+            "elo": 79,
+            "ci95": 75
+          }
+        ]
+      },
+      "webScale": {
+        "measured": 1998,
+        "ci95": 115
+      }
+    },
+    {
+      "elo": 2200,
+      "row": {
+        "elo": 2200,
+        "nodes": 14000,
+        "multiPv": 4,
+        "weaken": {
+          "altPct": 0.3,
+          "maxLossCp": 30,
+          "randomPct": 0
+        }
+      },
+      "status": "measured",
+      "estimate": {
+        "elo": 0,
+        "ci95": 65,
+        "within75": true
+      },
+      "finalGames": {
+        "games": 100,
+        "wins": 47,
+        "draws": 6,
+        "losses": 47,
+        "score": 0.5,
+        "elo": 0,
+        "ci95": 65
+      },
+      "tuningGames": {
+        "knob": "nodes",
+        "games": 615,
+        "settings": [
+          {
+            "nodes": 8000,
+            "weaken": {
+              "altPct": 0.3,
+              "maxLossCp": 30,
+              "randomPct": 0
+            },
+            "games": 35,
+            "wins": 13,
+            "draws": 1,
+            "losses": 21,
+            "score": 0.3857,
+            "elo": -79,
+            "ci95": 113
+          },
+          {
+            "nodes": 12000,
+            "weaken": {
+              "altPct": 0.3,
+              "maxLossCp": 30,
+              "randomPct": 0
+            },
+            "games": 160,
+            "wins": 72,
+            "draws": 3,
+            "losses": 85,
+            "score": 0.4594,
+            "elo": -28,
+            "ci95": 53
+          },
+          {
+            "nodes": 14000,
+            "weaken": {
+              "altPct": 0.3,
+              "maxLossCp": 30,
+              "randomPct": 0
+            },
+            "games": 100,
+            "wins": 47,
+            "draws": 6,
+            "losses": 47,
+            "score": 0.5,
+            "elo": 0,
+            "ci95": 65
+          },
+          {
+            "nodes": 16000,
+            "weaken": {
+              "altPct": 0.3,
+              "maxLossCp": 30,
+              "randomPct": 0
+            },
+            "games": 160,
+            "wins": 81,
+            "draws": 10,
+            "losses": 69,
+            "score": 0.5375,
+            "elo": 26,
+            "ci95": 52
+          },
+          {
+            "nodes": 24000,
+            "weaken": {
+              "altPct": 0.3,
+              "maxLossCp": 30,
+              "randomPct": 0
+            },
+            "games": 160,
+            "wins": 98,
+            "draws": 9,
+            "losses": 53,
+            "score": 0.6406,
+            "elo": 100,
+            "ci95": 54
+          }
+        ]
+      },
+      "webScale": {
+        "measured": 2186,
+        "ci95": 129
+      }
+    }
+  ],
+  "crossChecks": [
+    {
+      "native": 400,
+      "web": 600,
+      "expected": -200,
+      "games": 300,
+      "wins": 31,
+      "draws": 38,
+      "losses": 231,
+      "score": 0.1667,
+      "elo": -278,
+      "ci95": 46
+    },
+    {
+      "native": 600,
+      "web": 400,
+      "expected": 200,
+      "games": 300,
+      "wins": 240,
+      "draws": 13,
+      "losses": 47,
+      "score": 0.8217,
+      "elo": 264,
+      "ci95": 49
+    },
+    {
+      "native": 600,
+      "web": 800,
+      "expected": -200,
+      "games": 300,
+      "wins": 39,
+      "draws": 24,
+      "losses": 237,
+      "score": 0.17,
+      "elo": -274,
+      "ci95": 48
+    },
+    {
+      "native": 800,
+      "web": 600,
+      "expected": 200,
+      "games": 300,
+      "wins": 249,
+      "draws": 4,
+      "losses": 47,
+      "score": 0.8367,
+      "elo": 282,
+      "ci95": 52
+    },
+    {
+      "native": 800,
+      "web": 1000,
+      "expected": -200,
+      "games": 300,
+      "wins": 88,
+      "draws": 27,
+      "losses": 185,
+      "score": 0.3383,
+      "elo": -116,
+      "ci95": 39
+    },
+    {
+      "native": 1000,
+      "web": 800,
+      "expected": 200,
+      "games": 300,
+      "wins": 188,
+      "draws": 7,
+      "losses": 105,
+      "score": 0.6383,
+      "elo": 98,
+      "ci95": 40
+    },
+    {
+      "native": 1000,
+      "web": 1200,
+      "expected": -200,
+      "games": 300,
+      "wins": 62,
+      "draws": 17,
+      "losses": 221,
+      "score": 0.235,
+      "elo": -204,
+      "ci95": 44
+    },
+    {
+      "native": 1200,
+      "web": 1000,
+      "expected": 200,
+      "games": 300,
+      "wins": 237,
+      "draws": 5,
+      "losses": 58,
+      "score": 0.7983,
+      "elo": 238,
+      "ci95": 48
+    },
+    {
+      "native": 1200,
+      "web": 1400,
+      "expected": -200,
+      "games": 100,
+      "wins": 17,
+      "draws": 1,
+      "losses": 82,
+      "score": 0.175,
+      "elo": -266,
+      "ci95": 87
+    },
+    {
+      "native": 1400,
+      "web": 1200,
+      "expected": 200,
+      "games": 300,
+      "wins": 229,
+      "draws": 13,
+      "losses": 58,
+      "score": 0.785,
+      "elo": 224,
+      "ci95": 46
+    },
+    {
+      "native": 1600,
+      "web": 1400,
+      "expected": 200,
+      "games": 100,
+      "wins": 79,
+      "draws": 2,
+      "losses": 19,
+      "score": 0.8,
+      "elo": 238,
+      "ci95": 82
+    }
+  ],
+  "nativeSteps": [
+    {
+      "native": 400,
+      "againstNative": 600,
+      "expected": -200,
+      "games": 400,
+      "wins": 55,
+      "draws": 10,
+      "losses": 335,
+      "score": 0.15,
+      "elo": -300,
+      "ci95": 46
+    },
+    {
+      "native": 600,
+      "againstNative": 800,
+      "expected": -200,
+      "games": 400,
+      "wins": 77,
+      "draws": 13,
+      "losses": 310,
+      "score": 0.2087,
+      "elo": -231,
+      "ci95": 41
+    },
+    {
+      "native": 800,
+      "againstNative": 1000,
+      "expected": -200,
+      "games": 400,
+      "wins": 105,
+      "draws": 8,
+      "losses": 287,
+      "score": 0.2725,
+      "elo": -170,
+      "ci95": 38
+    },
+    {
+      "native": 1000,
+      "againstNative": 1200,
+      "expected": -200,
+      "games": 400,
+      "wins": 87,
+      "draws": 9,
+      "losses": 304,
+      "score": 0.2288,
+      "elo": -210,
+      "ci95": 40
+    },
+    {
+      "native": 1200,
+      "againstNative": 1400,
+      "expected": -200,
+      "games": 400,
+      "wins": 47,
+      "draws": 8,
+      "losses": 345,
+      "score": 0.1275,
+      "elo": -333,
+      "ci95": 50
+    },
+    {
+      "native": 1400,
+      "againstNative": 1600,
+      "expected": -200,
+      "games": 400,
+      "wins": 54,
+      "draws": 18,
+      "losses": 328,
+      "score": 0.1575,
+      "elo": -290,
+      "ci95": 44
+    },
+    {
+      "native": 1600,
+      "againstNative": 1800,
+      "expected": -200,
+      "games": 400,
+      "wins": 37,
+      "draws": 26,
+      "losses": 337,
+      "score": 0.125,
+      "elo": -337,
+      "ci95": 47
+    },
+    {
+      "native": 1800,
+      "againstNative": 2000,
+      "expected": -200,
+      "games": 400,
+      "wins": 38,
+      "draws": 57,
+      "losses": 305,
+      "score": 0.1663,
+      "elo": -279,
+      "ci95": 39
+    },
+    {
+      "native": 2000,
+      "againstNative": 2200,
+      "expected": -200,
+      "games": 400,
+      "wins": 45,
+      "draws": 48,
+      "losses": 307,
+      "score": 0.1725,
+      "elo": -271,
+      "ci95": 40
+    }
+  ],
+  "centipawnScale": null
+}

@@ -1,0 +1,34 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "card": {
+    "slug": "wilhelm-steinitz",
+    "ref": "cm3k2w9ls8m5pmxmdxo90fwe0",
+    "name": "Wilhelm Steinitz",
+    "initials": "WS",
+    "years": "1836–1900",
+    "living": false,
+    "eraKey": "classical",
+    "style": "Positional",
+    "portrait": {
+     "url96": "fixture://images/legend-wilhelm-steinitz",
+     "url256": "fixture://images/legend-wilhelm-steinitz",
+     "credit": "Public domain"
+    },
+    "positionsCount": 0,
+    "lessonsCount": 0,
+    "playSlug": null
+   },
+   "short": "Steinitz",
+   "birthPlace": "Prague",
+   "bio": "The first official World Champion (1886–1894). He taught that an attack needs an advantage first, and that small advantages add up.",
+   "themes": [
+    "Defence"
+   ],
+   "lessons": [],
+   "positions": [],
+   "articles": []
+  }
+ }
+}

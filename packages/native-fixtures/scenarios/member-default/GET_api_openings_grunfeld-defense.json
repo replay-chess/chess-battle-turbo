@@ -1,0 +1,60 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "slug": "grunfeld-defense",
+   "ref": "cmc5sru4qify6dyoa8e34c0a3",
+   "eco": "D80",
+   "name": "Grünfeld Defense",
+   "family": "d",
+   "line": "1.d4 Nf6 2.c4 g6 3.Nc3 d5",
+   "fen": "rnbqkb1r/ppp1pp1p/5np1/3p4/2PP4/2N5/PP2PPPP/R1BQKBNR w KQkq - 0 4",
+   "plies": {
+    "san": [
+     "d4",
+     "Nf6",
+     "c4",
+     "g6",
+     "Nc3",
+     "d5"
+    ],
+    "uci": [
+     "d2d4",
+     "g8f6",
+     "c2c4",
+     "g7g6",
+     "b1c3",
+     "d7d5"
+    ],
+    "fens": [
+     "rnbqkbnr/pppppppp/8/8/3P4/8/PPP1PPPP/RNBQKBNR b KQkq - 0 1",
+     "rnbqkb1r/pppppppp/5n2/8/3P4/8/PPP1PPPP/RNBQKBNR w KQkq - 1 2",
+     "rnbqkb1r/pppppppp/5n2/8/2PP4/8/PP2PPPP/RNBQKBNR b KQkq - 0 2",
+     "rnbqkb1r/pppppp1p/5np1/8/2PP4/8/PP2PPPP/RNBQKBNR w KQkq - 0 3",
+     "rnbqkb1r/pppppp1p/5np1/8/2PP4/2N5/PP2PPPP/R1BQKBNR b KQkq - 1 3",
+     "rnbqkb1r/ppp1pp1p/5np1/3p4/2PP4/2N5/PP2PPPP/R1BQKBNR w KQkq - 0 4"
+    ]
+   },
+   "ideas": [
+    "Takes the centre.",
+    "Controls e4.",
+    "Takes space.",
+    "Prepares Bg7.",
+    "Prepares e4.",
+    "Strikes before White plays e4."
+   ],
+   "userColor": "b",
+   "explanationUrl": null,
+   "legends": [
+    {
+     "slug": "bobby-fischer",
+     "label": "Bobby Fischer reached it in the Game of the Century, 1956",
+     "initials": "BF"
+    }
+   ],
+   "prose": [
+    "Black gives White the centre and attacks it with c5 and the bishop on g7."
+   ]
+  }
+ }
+}

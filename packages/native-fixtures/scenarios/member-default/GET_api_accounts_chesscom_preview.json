@@ -1,0 +1,85 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "provider": "chesscom",
+   "account": {
+    "status": "found",
+    "profile": {
+     "username": "knightowl_88",
+     "displayUsername": "knightowl_88",
+     "name": null,
+     "avatarUrl": null,
+     "countryCode": "GB",
+     "joinedAt": "2023-02-11T10:00:00.000Z",
+     "title": null
+    },
+    "ratings": {
+     "bullet": {
+      "rating": 951,
+      "best": 992,
+      "games": 96
+     },
+     "blitz": {
+      "rating": 1088,
+      "best": 1145,
+      "games": 214
+     },
+     "rapid": {
+      "rating": 1179,
+      "best": 1201,
+      "games": 131
+     }
+    },
+    "headline": {
+     "timeClass": "rapid",
+     "rating": 1179
+    },
+    "totalRatedGames": 441
+   },
+   "recent": [
+    {
+     "result": "win",
+     "opponentName": "endgame_ellie",
+     "opponentRating": 1038,
+     "openingName": "Philidor Defense: Exchange Variation",
+     "timeClass": "blitz",
+     "endedAt": "2026-12-24T14:52:00.000Z"
+    },
+    {
+     "result": "loss",
+     "opponentName": "hedgehog_hal",
+     "opponentRating": 1197,
+     "openingName": "Italian Game: Two Knights Defense, Perreux Variation",
+     "timeClass": "rapid",
+     "endedAt": "2026-12-24T14:20:00.000Z"
+    },
+    {
+     "result": "win",
+     "opponentName": "caro_kann_carl",
+     "opponentRating": 1171,
+     "openingName": "Center Game",
+     "timeClass": "rapid",
+     "endedAt": "2026-12-22T12:40:00.000Z"
+    },
+    {
+     "result": "loss",
+     "opponentName": "fried_liver_fan",
+     "opponentRating": 1190,
+     "openingName": "Italian Game: Two Knights Defense, Knight Attack",
+     "timeClass": "rapid",
+     "endedAt": "2026-12-20T14:12:00.000Z"
+    },
+    {
+     "result": "win",
+     "opponentName": "philidor_phil",
+     "opponentRating": 1168,
+     "openingName": "Philidor Defense",
+     "timeClass": "rapid",
+     "endedAt": "2026-12-17T21:33:00.000Z"
+    }
+   ],
+   "linked": true
+  }
+ }
+}

@@ -1,0 +1,17 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "source": "position",
+   "fen": "rn2kb1r/p3qppp/2p2n2/1p2p1B1/2B1P3/1QN5/PPP2PPP/R3K2R w KQkq - 0 10",
+   "sideToMove": "w",
+   "humanColor": "w",
+   "title": "The Opera Game",
+   "fromLabel": "Paul Morphy vs Duke Karl of Brunswick and Count Isouard, 1858",
+   "botElo": 1200,
+   "backHref": "/legends/opera-game",
+   "compareHref": null,
+   "planLine": "Morphy is two pieces ahead in development. Find the sacrifice that opens the king’s file."
+  }
+ }
+}

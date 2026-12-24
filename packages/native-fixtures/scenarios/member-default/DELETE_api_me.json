@@ -1,0 +1,10 @@
+{
+ "status": 403,
+ "body": {
+  "error": {
+   "code": "reverification_required",
+   "message": "Confirm that it is you.",
+   "requestId": "fixture"
+  }
+ }
+}

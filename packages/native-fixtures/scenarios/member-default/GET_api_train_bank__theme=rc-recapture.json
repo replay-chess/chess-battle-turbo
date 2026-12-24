@@ -1,0 +1,271 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "serverNow": "2026-12-24T18:30:00.000Z",
+   "state": "default",
+   "counts": {
+    "due": 10,
+    "dueRaw": 18,
+    "all": 81,
+    "capRemaining": 10,
+    "cap": 10
+   },
+   "rows": [
+    {
+     "cardRef": "m_MTuhJzynU3lBWd",
+     "fen": "r2q3k/2p1br1n/p1n1p2B/4p3/p3P2P/3P1N2/PPP1Q3/2K3RR w - - 3 19",
+     "orient": "w",
+     "lastMove": [
+      "g8",
+      "h8"
+     ],
+     "theme": {
+      "key": "rc:recapture",
+      "label": "Recapture first"
+     },
+     "judgement": "blunder",
+     "playedSan": "Rg4",
+     "moveNo": 19,
+     "opponent": "kings_gambit_kim",
+     "playedAtLabel": "Dec 19",
+     "phase": "middlegame",
+     "source": "own",
+     "mastery": 1,
+     "isDue": true,
+     "nextLabel": null,
+     "skippedToday": false,
+     "occurrences": 1,
+     "gameRef": "cm7aosgb6mtp6n4m9x2vykzpc",
+     "gamePly": 36
+    },
+    {
+     "cardRef": "m_6dpbAegFBARnm",
+     "fen": "r1bqkb1r/ppp2ppp/2np1n2/4pP2/2B1P3/3P4/PPP3PP/RNBQK1NR b KQkq - 0 5",
+     "orient": "b",
+     "lastMove": [
+      "f4",
+      "f5"
+     ],
+     "theme": {
+      "key": "rc:recapture",
+      "label": "Recapture first"
+     },
+     "judgement": "mistake",
+     "playedSan": "Bd7",
+     "moveNo": 5,
+     "opponent": "Engine 1200",
+     "playedAtLabel": "Dec 3",
+     "phase": "opening",
+     "source": "own",
+     "mastery": 3,
+     "isDue": false,
+     "nextLabel": "Tomorrow",
+     "skippedToday": false,
+     "occurrences": 1,
+     "gameRef": "cmpckq65zynbcezgsdug1hn3g",
+     "gamePly": 9
+    },
+    {
+     "cardRef": "m_DzsBTZfPaAG5OT",
+     "fen": "r2r2k1/p1q2pp1/2pb1n1p/5b2/2n5/2NNB2P/PPP1BPP1/R2Q1RK1 w - - 7 17",
+     "orient": "w",
+     "lastMove": [
+      "a5",
+      "c4"
+     ],
+     "theme": {
+      "key": "rc:recapture",
+      "label": "Recapture first"
+     },
+     "judgement": "inaccuracy",
+     "playedSan": "b3",
+     "moveNo": 17,
+     "opponent": "tal_fan_77",
+     "playedAtLabel": "today",
+     "phase": "middlegame",
+     "source": "own",
+     "mastery": 0,
+     "isDue": false,
+     "nextLabel": "Tomorrow",
+     "skippedToday": false,
+     "occurrences": 1,
+     "gameRef": "cmuiis3aktoq8d299j90i4r67",
+     "gamePly": 32
+    },
+    {
+     "cardRef": "m_XMdsuR8bWdiv1",
+     "fen": "r4rk1/1bq1bp2/p2ppn1Q/1p2n3/4P3/P1N2N1P/BP3PP1/2R2RK1 b - - 2 17",
+     "orient": "b",
+     "lastMove": [
+      "a1",
+      "c1"
+     ],
+     "theme": {
+      "key": "rc:recapture",
+      "label": "Recapture first"
+     },
+     "judgement": "blunder",
+     "playedSan": "Qd7",
+     "moveNo": 17,
+     "opponent": "smith_morra_maya",
+     "playedAtLabel": "Nov 21",
+     "phase": "middlegame",
+     "source": "own",
+     "mastery": 4,
+     "isDue": false,
+     "nextLabel": "Feb 7",
+     "skippedToday": false,
+     "occurrences": 1,
+     "gameRef": "cm7gujeif91m2431aaa6xa80o",
+     "gamePly": 33
+    }
+   ],
+   "facets": {
+    "theme": [
+     {
+      "key": "middlegame",
+      "label": "Middlegame",
+      "n": 29
+     },
+     {
+      "key": "opening",
+      "label": "Opening",
+      "n": 15
+     },
+     {
+      "key": "rc:missedThreat",
+      "label": "Missed threat",
+      "n": 8
+     },
+     {
+      "key": "hangingPiece",
+      "label": "Loose piece",
+      "n": 4
+     },
+     {
+      "key": "rc:kingSafety",
+      "label": "King safety",
+      "n": 4
+     },
+     {
+      "key": "rc:recapture",
+      "label": "Recapture first",
+      "n": 4
+     },
+     {
+      "key": "endgame",
+      "label": "Endgame",
+      "n": 3
+     },
+     {
+      "key": "pin",
+      "label": "Pin",
+      "n": 3
+     },
+     {
+      "key": "rc:defendedTarget",
+      "label": "Defended pawn",
+      "n": 3
+     },
+     {
+      "key": "rc:development",
+      "label": "Development",
+      "n": 3
+     },
+     {
+      "key": "castling",
+      "label": "Castling",
+      "n": 2
+     },
+     {
+      "key": "bishopEndgame",
+      "label": "Bishop endgame",
+      "n": 1
+     },
+     {
+      "key": "kingsideAttack",
+      "label": "Kingside attack",
+      "n": 1
+     },
+     {
+      "key": "mateIn1",
+      "label": "Mate in 1",
+      "n": 1
+     }
+    ],
+    "phase": [
+     {
+      "key": "opening",
+      "label": "Opening",
+      "n": 29
+     },
+     {
+      "key": "middlegame",
+      "label": "Middlegame",
+      "n": 47
+     },
+     {
+      "key": "endgame",
+      "label": "Endgame",
+      "n": 5
+     }
+    ],
+    "source": [
+     {
+      "key": "own",
+      "label": "My mistakes",
+      "n": 79
+     },
+     {
+      "key": "missed",
+      "label": "Missed chances",
+      "n": 2
+     }
+    ]
+   },
+   "upcoming": [
+    {
+     "label": "Tomorrow",
+     "n": 9
+    },
+    {
+     "label": "Saturday",
+     "n": 10
+    },
+    {
+     "label": "Sunday",
+     "n": 5
+    },
+    {
+     "label": "Monday",
+     "n": 1
+    }
+   ],
+   "nextBatch": {
+    "at": "2026-12-25T04:00:00.000Z",
+    "atLabel": "04:00",
+    "count": 9,
+    "whenLabel": "tomorrow at 04:00",
+    "dayStartHour": 4,
+    "dayKey": "2026-12-25",
+    "todayKey": "2026-12-24",
+    "todayEndsAt": "2026-12-25T04:00:00.000Z"
+   },
+   "focusTheme": {
+    "key": "fork",
+    "label": "Forks"
+   },
+   "emptyCtas": null,
+   "lesson": null,
+   "start": {
+    "kind": "new",
+    "n": 10
+   }
+  },
+  "meta": {
+   "nextCursor": null,
+   "complete": true
+  }
+ }
+}

@@ -1,0 +1,18 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "participant": false,
+   "isHost": false,
+   "canLeave": false,
+   "seed": 14,
+   "of": 19,
+   "row": null,
+   "state": "not_participant",
+   "currentGameRef": null,
+   "inviteUrl": null,
+   "accessCode": null,
+   "entitled": false
+  }
+ }
+}

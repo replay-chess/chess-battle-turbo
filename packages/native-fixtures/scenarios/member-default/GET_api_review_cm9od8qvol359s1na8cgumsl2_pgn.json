@@ -1,0 +1,8 @@
+{
+ "status": 200,
+ "headers": {
+  "content-type": "application/x-chess-pgn; charset=utf-8",
+  "content-disposition": "attachment; filename=\"replaychess-2026-12-22-martin_k.pgn\""
+ },
+ "body": "[Event \"Arena\"]\n[Site \"ReplayChess\"]\n[Date \"2026.12.22\"]\n[White \"martin_k\"]\n[Black \"knightowl_88\"]\n[Result \"1-0\"]\n[ECO \"C41\"]\n[Opening \"Philidor Defense\"]\n[SetUp \"1\"]\n[FEN \"rn2kb1r/p3qppp/2p2n2/1p2p1B1/2B1P3/1QN5/PPP2PPP/R3K2R w KQkq - 0 10\"]\n\n10. Bd3 Qd6 11. O-O-O Qb4 12. Nxb5 Qa5 13. Bd2 Qb6 14. Be3 Bc5 15. Bxc5 Qxc5 16. Rd2 cxb5 17. Bxb5+ Ke7 18. Rhd1 h5 19. Rd5 Nxd5 20. Rxd5 Qxf2 21. Rxe5+ Kd8 22. Qd5+ Kc7 23. Re7+ Kc8 24. Qb7+ Kd8 25. Qc7# 1-0\n"
+}

@@ -1,0 +1,448 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "serverNow": "2026-12-24T18:30:00.000Z",
+   "state": "default",
+   "counts": {
+    "due": 4,
+    "dueRaw": 4,
+    "all": 12,
+    "capRemaining": 10,
+    "cap": 10
+   },
+   "rows": [
+    {
+     "cardRef": "m_DzE3E69P13YeXO",
+     "fen": "r1bqr1k1/ppp2pbp/2n2np1/3Pp1B1/2B5/2NP1N1P/PPP2PP1/R2Q1RK1 b - - 0 9",
+     "orient": "b",
+     "lastMove": [
+      "e4",
+      "d5"
+     ],
+     "theme": {
+      "key": "rc:kingSafety",
+      "label": "King safety"
+     },
+     "judgement": "blunder",
+     "playedSan": "h6",
+     "moveNo": 9,
+     "opponent": "rook_lift_lu",
+     "playedAtLabel": "Dec 14",
+     "phase": "opening",
+     "source": "own",
+     "mastery": 2,
+     "isDue": true,
+     "nextLabel": null,
+     "skippedToday": false,
+     "occurrences": 1,
+     "gameRef": "cmdco5op79r1lewpl10ntuope",
+     "gamePly": 17
+    },
+    {
+     "cardRef": "m_LQ3KcarpnJU8NU",
+     "fen": "2krbr2/7q/1p2Q3/p1p1P3/Pn6/5N1P/1P3PP1/R4RK1 b - - 0 29",
+     "orient": "b",
+     "lastMove": [
+      "g4",
+      "e6"
+     ],
+     "theme": {
+      "key": "middlegame",
+      "label": "Middlegame"
+     },
+     "judgement": "blunder",
+     "playedSan": "Bd7",
+     "moveNo": 29,
+     "opponent": "opposite_sq",
+     "playedAtLabel": "Dec 19",
+     "phase": "middlegame",
+     "source": "own",
+     "mastery": 2,
+     "isDue": true,
+     "nextLabel": null,
+     "skippedToday": false,
+     "occurrences": 1,
+     "gameRef": "cm41fhx4kfs6fdjer6zc1go71",
+     "gamePly": 57
+    },
+    {
+     "cardRef": "m_1a8RTLS7s8Nlwc",
+     "fen": "r3k2r/p2n1ppp/5n2/1B2p1B1/1b2P3/2P5/PP3PPP/R3K2R w KQkq - 1 14",
+     "orient": "w",
+     "lastMove": [
+      "b8",
+      "d7"
+     ],
+     "theme": {
+      "key": "hangingPiece",
+      "label": "Loose piece"
+     },
+     "judgement": "inaccuracy",
+     "playedSan": "Rd1",
+     "moveNo": 14,
+     "opponent": "pawnstorm22",
+     "playedAtLabel": "Dec 22",
+     "phase": "middlegame",
+     "source": "own",
+     "mastery": 0,
+     "isDue": true,
+     "nextLabel": null,
+     "skippedToday": false,
+     "occurrences": 1,
+     "gameRef": "cm4fmecejs4p60q1e6erzoo3r",
+     "gamePly": 8
+    },
+    {
+     "cardRef": "m_eNkY126Vu3HFG",
+     "fen": "1r6/3k2p1/2p1pn1p/4p3/1b2P1PP/2R5/r1PBKPB1/6R1 w - - 4 27",
+     "orient": "w",
+     "lastMove": [
+      "d6",
+      "b4"
+     ],
+     "theme": {
+      "key": "rc:missedThreat",
+      "label": "Missed threat"
+     },
+     "judgement": "blunder",
+     "playedSan": "Rb1",
+     "moveNo": 27,
+     "opponent": "e4_enjoyer",
+     "playedAtLabel": "Dec 22",
+     "phase": "middlegame",
+     "source": "own",
+     "mastery": 0,
+     "isDue": true,
+     "nextLabel": null,
+     "skippedToday": false,
+     "occurrences": 1,
+     "gameRef": "cme0l2f8b0fzglp80ino0eyy6",
+     "gamePly": 34
+    },
+    {
+     "cardRef": "m_6dpbAegFBARnm",
+     "fen": "r1bqkb1r/ppp2ppp/2np1n2/4pP2/2B1P3/3P4/PPP3PP/RNBQK1NR b KQkq - 0 5",
+     "orient": "b",
+     "lastMove": [
+      "f4",
+      "f5"
+     ],
+     "theme": {
+      "key": "rc:recapture",
+      "label": "Recapture first"
+     },
+     "judgement": "mistake",
+     "playedSan": "Bd7",
+     "moveNo": 5,
+     "opponent": "Engine 1200",
+     "playedAtLabel": "Dec 3",
+     "phase": "opening",
+     "source": "own",
+     "mastery": 3,
+     "isDue": false,
+     "nextLabel": "Tomorrow",
+     "skippedToday": false,
+     "occurrences": 1,
+     "gameRef": "cmpckq65zynbcezgsdug1hn3g",
+     "gamePly": 9
+    },
+    {
+     "cardRef": "m_BGAhiubjgv623j",
+     "fen": "r1bqkb1r/pp1p1ppp/2n2n2/4p3/2BpP3/2P2Q2/PP3PPP/RNB1K1NR w KQkq - 0 6",
+     "orient": "w",
+     "lastMove": [
+      "c5",
+      "d4"
+     ],
+     "theme": {
+      "key": "rc:development",
+      "label": "Development"
+     },
+     "judgement": "blunder",
+     "playedSan": "cxd4",
+     "moveNo": 6,
+     "opponent": "gm_wannabe",
+     "playedAtLabel": "Dec 10",
+     "phase": "opening",
+     "source": "own",
+     "mastery": 1,
+     "isDue": false,
+     "nextLabel": "Tomorrow",
+     "skippedToday": false,
+     "occurrences": 1,
+     "gameRef": "cm6svdzdjemjdje8dre8bcqy4",
+     "gamePly": 10
+    },
+    {
+     "cardRef": "m_DzsBTZfPaAG5OT",
+     "fen": "r2r2k1/p1q2pp1/2pb1n1p/5b2/2n5/2NNB2P/PPP1BPP1/R2Q1RK1 w - - 7 17",
+     "orient": "w",
+     "lastMove": [
+      "a5",
+      "c4"
+     ],
+     "theme": {
+      "key": "rc:recapture",
+      "label": "Recapture first"
+     },
+     "judgement": "inaccuracy",
+     "playedSan": "b3",
+     "moveNo": 17,
+     "opponent": "tal_fan_77",
+     "playedAtLabel": "today",
+     "phase": "middlegame",
+     "source": "own",
+     "mastery": 0,
+     "isDue": false,
+     "nextLabel": "Tomorrow",
+     "skippedToday": false,
+     "occurrences": 1,
+     "gameRef": "cmuiis3aktoq8d299j90i4r67",
+     "gamePly": 32
+    },
+    {
+     "cardRef": "m_b3PnNiIZqL0yzO",
+     "fen": "r3r1k1/p1q2ppb/2p2n1p/8/8/1PNNPBbP/P1PQ2P1/R4RK1 w - - 5 21",
+     "orient": "w",
+     "lastMove": [
+      "d8",
+      "e8"
+     ],
+     "theme": {
+      "key": "rc:defendedTarget",
+      "label": "Defended pawn"
+     },
+     "judgement": "blunder",
+     "playedSan": "Bxc6",
+     "moveNo": 21,
+     "opponent": "tal_fan_77",
+     "playedAtLabel": "today",
+     "phase": "middlegame",
+     "source": "own",
+     "mastery": 0,
+     "isDue": false,
+     "nextLabel": "Tomorrow",
+     "skippedToday": false,
+     "occurrences": 1,
+     "gameRef": "cmuiis3aktoq8d299j90i4r67",
+     "gamePly": 40
+    },
+    {
+     "cardRef": "m_oztBeKGl9qcQ5",
+     "fen": "r2r2k1/p1q2pp1/2p2n1p/5b2/8/1PNNP1bP/P1P1B1P1/R2Q1RK1 w - - 1 19",
+     "orient": "w",
+     "lastMove": [
+      "d6",
+      "g3"
+     ],
+     "theme": {
+      "key": "hangingPiece",
+      "label": "Loose piece"
+     },
+     "judgement": "miss",
+     "playedSan": "Qd2",
+     "moveNo": 19,
+     "opponent": "tal_fan_77",
+     "playedAtLabel": "today",
+     "phase": "middlegame",
+     "source": "missed",
+     "mastery": 0,
+     "isDue": false,
+     "nextLabel": "Tomorrow",
+     "skippedToday": false,
+     "occurrences": 1,
+     "gameRef": "cmuiis3aktoq8d299j90i4r67",
+     "gamePly": 36
+    },
+    {
+     "cardRef": "m_eHqoDpR6SCO66p",
+     "fen": "1k1r3r/pp2Q3/8/7p/P1Pp4/1Pq5/2P3PP/4RR1K b - - 4 23",
+     "orient": "b",
+     "lastMove": [
+      "f6",
+      "e7"
+     ],
+     "theme": {
+      "key": "rc:kingSafety",
+      "label": "King safety"
+     },
+     "judgement": "blunder",
+     "playedSan": "a6",
+     "moveNo": 23,
+     "opponent": "pawnstorm22",
+     "playedAtLabel": "Dec 8",
+     "phase": "endgame",
+     "source": "own",
+     "mastery": 3,
+     "isDue": false,
+     "nextLabel": "Sat",
+     "skippedToday": false,
+     "occurrences": 1,
+     "gameRef": "cmfps8e7j22dsxxz5ns9erx64",
+     "gamePly": 45
+    },
+    {
+     "cardRef": "m_h9Ygn0KB53dZid",
+     "fen": "r1bqk2r/5p2/p3p2p/1p2n1p1/2pPn3/2P3B1/4BPPP/RQ2K2R w KQkq - 0 16",
+     "orient": "w",
+     "lastMove": [
+      "c6",
+      "e5"
+     ],
+     "theme": {
+      "key": "hangingPiece",
+      "label": "Loose piece"
+     },
+     "judgement": "blunder",
+     "playedSan": "Bxe5",
+     "moveNo": 16,
+     "opponent": "hypermodern_g",
+     "playedAtLabel": "Dec 21",
+     "phase": "middlegame",
+     "source": "own",
+     "mastery": 2,
+     "isDue": false,
+     "nextLabel": "Sat",
+     "skippedToday": false,
+     "occurrences": 1,
+     "gameRef": "cmmz91twhkzcnpmq8f8pm73i4",
+     "gamePly": 30
+    },
+    {
+     "cardRef": "m_JSp2UsYaghAqis",
+     "fen": "r1bq1rk1/pppp1pp1/5n1p/8/2BNP3/3P4/PPP1QPPP/R3K2R b KQ - 0 12",
+     "orient": "b",
+     "lastMove": [
+      "b5",
+      "d4"
+     ],
+     "theme": {
+      "key": "middlegame",
+      "label": "Middlegame"
+     },
+     "judgement": "blunder",
+     "playedSan": "d6",
+     "moveNo": 12,
+     "opponent": "Engine 1400",
+     "playedAtLabel": "Dec 1",
+     "phase": "middlegame",
+     "source": "own",
+     "mastery": 3,
+     "isDue": false,
+     "nextLabel": "Dec 31",
+     "skippedToday": false,
+     "occurrences": 1,
+     "gameRef": "cm1e6x3849urjy8wo1l2qtji2",
+     "gamePly": 23
+    }
+   ],
+   "facets": {
+    "theme": [
+     {
+      "key": "hangingPiece",
+      "label": "Loose piece",
+      "n": 3
+     },
+     {
+      "key": "middlegame",
+      "label": "Middlegame",
+      "n": 2
+     },
+     {
+      "key": "rc:kingSafety",
+      "label": "King safety",
+      "n": 2
+     },
+     {
+      "key": "rc:recapture",
+      "label": "Recapture first",
+      "n": 2
+     },
+     {
+      "key": "rc:defendedTarget",
+      "label": "Defended pawn",
+      "n": 1
+     },
+     {
+      "key": "rc:development",
+      "label": "Development",
+      "n": 1
+     },
+     {
+      "key": "rc:missedThreat",
+      "label": "Missed threat",
+      "n": 1
+     }
+    ],
+    "phase": [
+     {
+      "key": "opening",
+      "label": "Opening",
+      "n": 3
+     },
+     {
+      "key": "middlegame",
+      "label": "Middlegame",
+      "n": 8
+     },
+     {
+      "key": "endgame",
+      "label": "Endgame",
+      "n": 1
+     }
+    ],
+    "source": [
+     {
+      "key": "own",
+      "label": "My mistakes",
+      "n": 11
+     },
+     {
+      "key": "missed",
+      "label": "Missed chances",
+      "n": 1
+     }
+    ]
+   },
+   "upcoming": [
+    {
+     "label": "Tomorrow",
+     "n": 5
+    },
+    {
+     "label": "Saturday",
+     "n": 2
+    },
+    {
+     "label": "Next week",
+     "n": 1
+    }
+   ],
+   "nextBatch": {
+    "at": "2026-12-25T08:00:00.000Z",
+    "atLabel": "08:00",
+    "count": 5,
+    "whenLabel": "tomorrow at 08:00",
+    "dayStartHour": 4,
+    "dayKey": "2026-12-25",
+    "todayKey": "2026-12-24",
+    "todayEndsAt": "2026-12-25T04:00:00.000Z"
+   },
+   "focusTheme": {
+    "key": "fork",
+    "label": "Forks"
+   },
+   "emptyCtas": null,
+   "lesson": null,
+   "start": {
+    "kind": "new",
+    "n": 4
+   }
+  },
+  "meta": {
+   "nextCursor": null,
+   "complete": true
+  }
+ }
+}

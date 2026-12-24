@@ -1,0 +1,63 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "v": 1,
+   "ref": "cm30x8d81j406hu6xie0ede9h",
+   "header": {
+    "eyebrow": "Review · vs bullet_betty · 1–0",
+    "opponentName": "bullet_betty",
+    "resultLabel": "1–0"
+   },
+   "accuracy": 60,
+   "moments": [
+    {
+     "ply": 7,
+     "moveLabel": "4…",
+     "fenAfter": "r1bqkbnr/ppp3pp/2n2p2/3pP3/8/2N2N2/PPP1PPPP/R1BQKB1R w KQkq - 0 5",
+     "playedSan": "f6",
+     "bestSan": "Bb4",
+     "judgement": "mistake",
+     "why0": "Bb4 challenges the knight on c3.",
+     "result": null,
+     "inBank": true
+    },
+    {
+     "ply": 25,
+     "moveLabel": "13…",
+     "fenAfter": "r4rk1/2p3pp/p1pbb3/3p2q1/6n1/P1N1PN1P/1PPB1PP1/R2QR1K1 w - - 1 14",
+     "playedSan": "Qg5",
+     "bestSan": "Nxf2",
+     "judgement": "blunder",
+     "why0": "Nxf2 aims the knight at the king.",
+     "result": null,
+     "inBank": true
+    },
+    {
+     "ply": 33,
+     "moveLabel": "17…",
+     "fenAfter": "r4rk1/2pbb1pp/p1p5/3p2N1/8/P1NQP2P/1PPB4/R3R1K1 w - - 3 18",
+     "playedSan": "Be7",
+     "bestSan": "Bf5",
+     "judgement": "blunder",
+     "why0": "Bf5 protects the pawn on h7.",
+     "result": null,
+     "inBank": false
+    }
+   ],
+   "found": 0,
+   "reviewed": 0,
+   "isClean": false,
+   "bestDecision": "Your best decision: 5…Nxf6, the only move that held.",
+   "brilliant": 0,
+   "standouts": [],
+   "bestThisMonth": false,
+   "partial": true,
+   "shareEnabled": true,
+   "added": 2,
+   "nextDueAt": "2027-01-07T08:00:00.000Z",
+   "nextDueLabel": "Jan 7",
+   "drillHref": "/train/bank/session?game=cm30x8d81j406hu6xie0ede9h"
+  }
+ }
+}

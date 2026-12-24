@@ -1,0 +1,136 @@
+{
+ "status": 200,
+ "body": {
+  "data": [
+   {
+    "ref": "cmuiis3aktoq8d299j90i4r67",
+    "color": "w",
+    "result": "loss",
+    "opponent": {
+     "name": "tal_fan_77",
+     "rating": 1220,
+     "kind": "member",
+     "provisional": false
+    },
+    "headline": "Dropped a bishop · move 21",
+    "opening": {
+     "eco": "C59",
+     "name": "Italian Game: Two Knights Defense, Polerio Defense, Suhle Defense"
+    },
+    "positionTitle": null,
+    "tc": {
+     "label": "Rapid 10+0",
+     "timeClass": "rapid"
+    },
+    "playedAt": "2026-12-24T16:12:00.000Z",
+    "playedAtLabel": "Dec 24",
+    "ratingDelta": -15,
+    "source": "replay",
+    "finalFen": "3rr2k/p4ppb/3q3p/3N4/2P5/1P2P2P/P5P1/3RQ1K1 w - - 1 28",
+    "analysisStatus": "done",
+    "momentsCount": 3,
+    "accuracy": 77,
+    "hasComparison": false
+   },
+   {
+    "ref": "cmb75equvu8lxbz5dg0yyph6c",
+    "color": "b",
+    "result": "win",
+    "opponent": {
+     "name": "vera_b",
+     "rating": 1278,
+     "kind": "member",
+     "provisional": false
+    },
+    "headline": "Opponent’s Kg1 decided it · move 15",
+    "opening": {
+     "eco": "C50",
+     "name": "Italian Game: Rousseau Gambit"
+    },
+    "positionTitle": null,
+    "tc": {
+     "label": "Rapid 10+5",
+     "timeClass": "rapid"
+    },
+    "playedAt": "2026-12-23T20:41:00.000Z",
+    "playedAtLabel": "Dec 23",
+    "ratingDelta": null,
+    "source": "replay",
+    "finalFen": "r3k1BN/1pp3pp/8/p1b1p3/4P3/5P1b/PP1NnP1P/2B3KR w q - 6 17",
+    "analysisStatus": "done",
+    "momentsCount": 2,
+    "accuracy": 81,
+    "hasComparison": false
+   },
+   {
+    "ref": "cmdco5op79r1lewpl10ntuope",
+    "color": "b",
+    "result": "win",
+    "opponent": {
+     "name": "rook_lift_lu",
+     "rating": 1173,
+     "kind": "member",
+     "provisional": false
+    },
+    "headline": "Opponent’s Rxc7 decided it · move 31",
+    "opening": {
+     "eco": "C47",
+     "name": "Four Knights Game: Italian Variation"
+    },
+    "positionTitle": null,
+    "tc": {
+     "label": "Rapid 10+0",
+     "timeClass": "rapid"
+    },
+    "playedAt": "2026-12-14T17:20:00.000Z",
+    "playedAtLabel": "Dec 14",
+    "ratingDelta": 16,
+    "source": "replay",
+    "finalFen": "6k1/p1r5/1p4Np/8/P5P1/7P/1b3PK1/8 w - - 0 32",
+    "analysisStatus": "done",
+    "momentsCount": 3,
+    "accuracy": 85,
+    "hasComparison": false
+   },
+   {
+    "ref": "cm1e6x3849urjy8wo1l2qtji2",
+    "color": "b",
+    "result": "loss",
+    "opponent": {
+     "name": "Engine 1400",
+     "rating": 1400,
+     "kind": "bot"
+    },
+    "headline": "Mistake · move 14",
+    "opening": {
+     "eco": "C50",
+     "name": "Italian Game: Giuoco Pianissimo, Italian Four Knights Variation"
+    },
+    "positionTitle": null,
+    "tc": {
+     "label": "Untimed",
+     "timeClass": "untimed"
+    },
+    "playedAt": "2026-12-01T22:10:00.000Z",
+    "playedAtLabel": "Dec 1",
+    "ratingDelta": null,
+    "source": "replay",
+    "finalFen": "5rk1/1p4p1/5n1p/3p4/3Q4/1P1P1P2/P1P3PP/4RRK1 b - - 0 23",
+    "analysisStatus": "done",
+    "momentsCount": 3,
+    "accuracy": 73,
+    "hasComparison": false
+   }
+  ],
+  "meta": {
+   "nextCursor": null,
+   "filteredTotal": 4,
+   "counts": {
+    "all": 21,
+    "replay": 21,
+    "chesscom": 0,
+    "lichess": 0
+   }
+  }
+ }
+}

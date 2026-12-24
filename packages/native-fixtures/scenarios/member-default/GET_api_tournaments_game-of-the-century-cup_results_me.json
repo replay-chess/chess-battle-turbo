@@ -1,0 +1,48 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "played": true,
+   "rank": 19,
+   "of": 19,
+   "score": 0,
+   "games": 1,
+   "w": 0,
+   "d": 0,
+   "l": 1,
+   "ratingDelta": -7,
+   "bestGame": {
+    "gameRef": "cmdql8jnmu8dfwdm6xjfuki0p",
+    "headline": "84% accuracy",
+    "opponent": {
+     "ref": "cm5wkvt9nox3qi91wgv1m7yta",
+     "username": "bishop_pair_bob",
+     "displayName": "bishop_pair_bob",
+     "initials": "BI",
+     "avatarUrl": "fixture://images/avatar-bishop",
+     "rating": 1283
+    }
+   },
+   "coachMoments": 3,
+   "pendingAnalyses": 0,
+   "rows": [
+    {
+     "gameRef": "cmdql8jnmu8dfwdm6xjfuki0p",
+     "result": "loss",
+     "opponent": {
+      "ref": "cm5wkvt9nox3qi91wgv1m7yta",
+      "username": "bishop_pair_bob",
+      "displayName": "bishop_pair_bob",
+      "initials": "BI",
+      "avatarUrl": "fixture://images/avatar-bishop",
+      "rating": 1283
+     },
+     "note": "Blunder · move 18",
+     "points": 0,
+     "fire": false,
+     "playedAt": "2026-12-06T20:14:00.000Z"
+    }
+   ]
+  }
+ }
+}

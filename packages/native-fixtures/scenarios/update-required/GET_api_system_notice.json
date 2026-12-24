@@ -1,0 +1,20 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "notice": null,
+   "clients": {
+    "ios": {
+     "min": "9.0.0",
+     "latest": "9.1.0",
+     "storeUrl": "https://apps.example.com/replaychess"
+    },
+    "android": {
+     "min": "9.0.0",
+     "latest": "9.1.0",
+     "storeUrl": "https://play.example.com/replaychess"
+    }
+   }
+  }
+ }
+}

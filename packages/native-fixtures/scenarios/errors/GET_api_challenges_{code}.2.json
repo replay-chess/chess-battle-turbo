@@ -1,0 +1,13 @@
+{
+ "status": 410,
+ "body": {
+  "error": {
+   "code": "gone",
+   "message": "This is no longer available.",
+   "details": {
+    "reason": "cancelled"
+   },
+   "requestId": "fixture"
+  }
+ }
+}

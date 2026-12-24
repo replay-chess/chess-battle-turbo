@@ -1,0 +1,68 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "card": {
+    "slug": "adolf-anderssen",
+    "ref": "cmppg3eh0il2wc0nyglfj7dfl",
+    "name": "Adolf Anderssen",
+    "initials": "AA",
+    "years": "1818–1879",
+    "living": false,
+    "eraKey": "romantic",
+    "style": "Sacrificial",
+    "portrait": {
+     "url96": "fixture://images/legend-adolf-anderssen",
+     "url256": "fixture://images/legend-adolf-anderssen",
+     "credit": "Public domain"
+    },
+    "positionsCount": 1,
+    "lessonsCount": 1,
+    "playSlug": "anderssen-kieseritzky-1851"
+   },
+   "short": "Anderssen",
+   "birthPlace": "Breslau",
+   "bio": "German mathematics teacher who won London 1851, the first international tournament, and played the Immortal and the Evergreen Game.",
+   "themes": [
+    "Attack",
+    "Sacrifice"
+   ],
+   "lessons": [
+    {
+     "slug": "anderssen-immortal-game",
+     "title": "The Immortal Game",
+     "sub": "Three pieces are enough to mate",
+     "fen": "rnb1k1nr/p2p1ppp/3B4/1p1NPN1P/6P1/3P1Q2/P1P5/q4Kb1 w kq - 0 20",
+     "orient": "w"
+    }
+   ],
+   "positions": [
+    {
+     "position": {
+      "slug": "anderssen-kieseritzky-1851",
+      "title": "The Immortal Game",
+      "white": "Adolf Anderssen",
+      "black": "Lionel Kieseritzky",
+      "event": "London",
+      "year": 1851,
+      "fen": "rnb1k1nr/p2p1ppp/8/1pbN1N1P/4PBP1/3P1Q2/PqP5/R4KR1 w kq - 0 18",
+      "sideToMove": "w",
+      "heroSide": "w",
+      "themes": [
+       "attack"
+      ],
+      "blurb": "Anderssen gives up both rooks and the queen, and mates with three minor pieces.",
+      "tc": {
+       "initialSeconds": 600,
+       "incrementSeconds": 0
+      },
+      "label": "The Immortal Game, move 18. White to move.",
+      "availableFrom": null
+     },
+     "title": "The Immortal Game"
+    }
+   ],
+   "articles": []
+  }
+ }
+}

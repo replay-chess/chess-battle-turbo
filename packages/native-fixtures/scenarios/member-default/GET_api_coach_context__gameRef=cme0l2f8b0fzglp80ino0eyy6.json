@@ -1,0 +1,97 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "scope": "game",
+   "thread": null,
+   "messages": [],
+   "nextCursor": null,
+   "game": {
+    "ref": "cme0l2f8b0fzglp80ino0eyy6",
+    "opponentName": "e4_enjoyer",
+    "userName": "knightowl_88",
+    "userRating": 1079,
+    "opponentRating": 1189,
+    "userRatingLabel": "1079",
+    "opponentRatingLabel": "1189",
+    "userColor": "w",
+    "result": "1-0",
+    "openingName": "Philidor Defense"
+   },
+   "analysis": {
+    "status": "done",
+    "gradedPlies": 117,
+    "totalPlies": 117
+   },
+   "quota": {
+    "state": "ok",
+    "scope": null,
+    "period": "month",
+    "remainingToday": 26,
+    "remainingPeriod": 113,
+    "resetsAt": "2026-12-25T00:00:00.000Z",
+    "label": "ENGINE-CHECKED ANSWERS"
+   },
+   "limits": {
+    "questionMaxChars": 500
+   },
+   "plyView": {
+    "ply": 0,
+    "position": {
+     "fen": "rn2kb1r/p3qppp/2p2n2/1p2p1B1/2B1P3/1QN5/PPP2PPP/R3K2R w KQkq - 0 10",
+     "sideToMove": "w",
+     "orient": "w",
+     "lastMove": null,
+     "label": "Start position · White to move"
+    },
+    "explain": null,
+    "starter": {
+     "sentences": [
+      "I’ve been through your game against e4_enjoyer. This is the moment that mattered: you played 10.Bxb5, and the review marked it a blunder.",
+      "Ask me why, pick a question, or play a move on the board to ask “what if”. Every answer is checked against the engine before you see it."
+     ]
+    },
+    "suggestions": [
+     {
+      "key": "why_marked",
+      "label": "Why was 10.Bxb5 a blunder?"
+     },
+     {
+      "key": "plan",
+      "label": "What’s the plan here?"
+     },
+     {
+      "key": "threat",
+      "label": "What is Black threatening?"
+     },
+     {
+      "key": "what_if",
+      "label": "What if Qxb5?"
+     }
+    ],
+    "engineLine": {
+     "fen": "rn2kb1r/p3qppp/2p2n2/1p2p1B1/2B1P3/1QN5/PPP2PPP/R3K2R w KQkq - 0 10",
+     "moveNo": 10,
+     "sideToMove": "w",
+     "san": [
+      "Nxb5",
+      "Qb4+",
+      "Qxb4",
+      "Bxb4+",
+      "c3",
+      "cxb5"
+     ],
+     "uci": [
+      "c3b5",
+      "e7b4",
+      "b3b4",
+      "f8b4",
+      "c2c3",
+      "c6b5"
+     ],
+     "evalText": "+3.3"
+    }
+   }
+  }
+ }
+}

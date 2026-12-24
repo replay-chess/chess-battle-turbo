@@ -1,0 +1,17 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "source": "position",
+   "fen": "rnb1k1nr/p2p1ppp/8/1pbN1N1P/4PBP1/3P1Q2/PqP5/R4KR1 w kq - 0 18",
+   "sideToMove": "w",
+   "humanColor": "w",
+   "title": "The Immortal Game",
+   "fromLabel": "Adolf Anderssen vs Lionel Kieseritzky, 1851",
+   "botElo": 1200,
+   "backHref": "/legends/anderssen-kieseritzky-1851",
+   "compareHref": null,
+   "planLine": "Anderssen gives up both rooks and the queen, and mates with three minor pieces."
+  }
+ }
+}

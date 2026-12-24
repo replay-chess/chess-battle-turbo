@@ -1,0 +1,39 @@
+{
+ "status": 201,
+ "body": {
+  "data": {
+   "code": "DDHKHT7K",
+   "url": "https://replaychess.example.com/join/DDHKHT7K",
+   "expiresAt": "2026-12-25T18:30:00.000Z",
+   "challenge": {
+    "code": "DDHKHT7K",
+    "status": "open",
+    "creator": {
+     "ref": "cmuujys5j8ilp39q05a1srrg1",
+     "username": "knightowl_88",
+     "displayName": "knightowl_88",
+     "initials": "KN",
+     "avatarUrl": "fixture://images/avatar-knightowl",
+     "rating": 1246,
+     "provisional": false
+    },
+    "tc": {
+     "preset": "10+0",
+     "initialSeconds": 600,
+     "incrementSeconds": 0,
+     "label": "10+0",
+     "long": "10 min per side",
+     "group": "rapid"
+    },
+    "rated": true,
+    "creatorColor": "random",
+    "startFrom": "start",
+    "position": null,
+    "studySeconds": 0,
+    "expiresAt": "2026-12-25T18:30:00.000Z",
+    "createdAt": "2026-12-24T18:30:00.000Z",
+    "gameRef": null
+   }
+  }
+ }
+}

@@ -1,0 +1,64 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "card": {
+    "slug": "alexei-shirov",
+    "ref": "cmom0pfuknv7lfx1rnnqgoly5",
+    "name": "Alexei Shirov",
+    "initials": "AS",
+    "years": "b. 1972",
+    "living": true,
+    "eraKey": "modern",
+    "style": "Tactical",
+    "portrait": null,
+    "positionsCount": 1,
+    "lessonsCount": 1,
+    "playSlug": "topalov-shirov-1998"
+   },
+   "short": "Shirov",
+   "birthPlace": "Riga",
+   "bio": "Riga-born grandmaster famed for daring sacrifices, including 47…Bh3 against Topalov in 1998.",
+   "themes": [
+    "Endgame",
+    "Sacrifice"
+   ],
+   "lessons": [
+    {
+     "slug": "shirov-bishop-h3",
+     "title": "The Bishop on h3",
+     "sub": "Give a piece to win a tempo",
+     "fen": "8/8/4kpp1/3p1b2/p6P/2B5/6P1/6K1 b - - 0 47",
+     "orient": "b"
+    }
+   ],
+   "positions": [
+    {
+     "position": {
+      "slug": "topalov-shirov-1998",
+      "title": "Shirov’s Bishop",
+      "white": "Veselin Topalov",
+      "black": "Alexei Shirov",
+      "event": "Linares",
+      "year": 1998,
+      "fen": "8/8/4kpp1/3p1b2/p6P/2B5/6P1/6K1 b - - 0 47",
+      "sideToMove": "b",
+      "heroSide": "b",
+      "themes": [
+       "endgame"
+      ],
+      "blurb": "Opposite-coloured bishops, and still Black wins. The quietest corner holds the move.",
+      "tc": {
+       "initialSeconds": 180,
+       "incrementSeconds": 2
+      },
+      "label": "Shirov’s Bishop, move 47. Black to move.",
+      "availableFrom": null
+     },
+     "title": "Shirov’s Bishop"
+    }
+   ],
+   "articles": []
+  }
+ }
+}

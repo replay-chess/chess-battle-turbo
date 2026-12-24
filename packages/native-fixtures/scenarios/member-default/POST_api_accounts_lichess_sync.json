@@ -1,0 +1,24 @@
+{
+ "status": 202,
+ "body": {
+  "data": {
+   "run": {
+    "ref": "cm0jeak3qv4bdbpyn2ms7ndab",
+    "provider": "lichess",
+    "trigger": "manual",
+    "status": "queued",
+    "phase": null,
+    "seen": 8,
+    "total": 8,
+    "imported": 5,
+    "skipped": 0,
+    "analysisQueued": 5,
+    "analysed": 2,
+    "error": null,
+    "startedAt": null,
+    "finishedAt": null,
+    "updatedAt": "2026-12-24T18:30:00.000Z"
+   }
+  }
+ }
+}

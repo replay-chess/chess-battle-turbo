@@ -1,0 +1,14 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "accuracy": 81,
+   "moments": 2,
+   "found": 1,
+   "revealed": 1,
+   "isClean": false,
+   "bestThisMonth": false,
+   "completedAt": "2026-12-23T21:00:00.000Z"
+  }
+ }
+}

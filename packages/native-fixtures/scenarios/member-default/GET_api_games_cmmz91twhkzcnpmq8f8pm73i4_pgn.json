@@ -1,0 +1,8 @@
+{
+ "status": 200,
+ "headers": {
+  "content-type": "application/x-chess-pgn; charset=utf-8",
+  "content-disposition": "attachment; filename=\"replaychess-2026-12-21-hypermodern_g.pgn\""
+ },
+ "body": "[Event \"Rated game\"]\n[Site \"ReplayChess\"]\n[Date \"2026.12.21\"]\n[White \"knightowl_88\"]\n[Black \"hypermodern_g\"]\n[Result \"0-1\"]\n[ECO \"D31\"]\n[Opening \"Queen's Gambit Declined: Queen's Knight Variation\"]\n\n1. d4 d5 2. c4 e6 3. Nc3 Bb4 4. Nf3 Bxc3+ 5. bxc3 dxc4 6. e4 b5 7. a4 c6 8. axb5 cxb5 9. Bf4 Nc6 10. Qb1 a6 11. Be2 Nf6 12. Bg5 h6 13. Bh4 g5 14. Bg3 Nxe4 15. Ne5 Nxe5 16. Bxe5 Nxc3 17. Qc2 Nxe2 18. Bxh8 Nf4 19. Qh7 Nxg2+ 20. Kd2 Qe7 21. Bg7 Bb7 22. Rhg1 Qb4+ 0-1\n"
+}

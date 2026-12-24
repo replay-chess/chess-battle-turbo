@@ -1,0 +1,34 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "v": 1,
+   "analysis": {
+    "status": "done",
+    "gradedPlies": 41,
+    "totalPlies": 41,
+    "failedAtPly": null,
+    "retryable": false,
+    "retryAt": null,
+    "code": null,
+    "etaSec": null
+   },
+   "review": {
+    "ready": true,
+    "accuracy": 72,
+    "momentsCount": 3,
+    "isClean": false,
+    "coachLine": "The game turned on move 16, when O-O-O lost a pawn.",
+    "coachLineVerified": false
+   },
+   "comparison": null,
+   "bank": {
+    "count": 2,
+    "plies": [
+     15,
+     25
+    ]
+   }
+  }
+ }
+}

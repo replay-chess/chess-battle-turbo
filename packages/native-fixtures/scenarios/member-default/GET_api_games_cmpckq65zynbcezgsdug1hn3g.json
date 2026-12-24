@@ -1,0 +1,94 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "snapshot": {
+    "v": 2,
+    "ref": "cmpckq65zynbcezgsdug1hn3g",
+    "seq": 0,
+    "serverNow": 1798137000000,
+    "mode": "BOT",
+    "rated": false,
+    "timeClass": "untimed",
+    "tc": null,
+    "header": {
+     "left": "",
+     "right": "vs Engine 1200 · unrated"
+    },
+    "position": null,
+    "startFen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+    "startPly": 0,
+    "prefix": {
+     "sans": "",
+     "startMoveNo": 1,
+     "startsBlack": false
+    },
+    "moves": "e2e4 e7e5 f1c4 b8c6 d2d3 g8f6 f2f4 d7d6 f4f5 c8d7 g1f3 f8e7 e1g1 e8g8 f3g5 h7h6 g5f7 f8f7 c4f7 g8f7 b1c3 f7g8 d1f3 c6d4 f3g3 b7b5 c1h6 f6h5 g3g4 d8e8 f5f6 e7f6 f1f5 d4f5 e4f5 g8h7 c3d5 a8c8 d5f6 g7f6 g4g6 e8g6 f5g6 h7g6 h6e3 f6f5 a1f1 f5f4 e3f2 d7c6 g2g4 h5f6 f2h4 f6g4 f1f3 c6f3",
+    "clocksMs": [],
+    "fen": "2r5/p1p5/3p2k1/1p2p3/5pnB/3P1b2/PPP4P/6K1 w - - 0 29",
+    "turn": "w",
+    "inCheck": false,
+    "phase": "ended",
+    "study": null,
+    "firstMove": null,
+    "clocks": {
+     "w": 0,
+     "b": 0,
+     "run": null,
+     "at": 1796285100000
+    },
+    "frozen": null,
+    "players": {
+     "w": {
+      "ref": null,
+      "displayName": "Engine 1200",
+      "initials": "EN",
+      "avatarUrl": null,
+      "rating": 1200,
+      "isBot": true,
+      "online": true,
+      "graceEndsAt": null
+     },
+     "b": {
+      "ref": "cmuujys5j8ilp39q05a1srrg1",
+      "displayName": "knightowl_88",
+      "initials": "KN",
+      "avatarUrl": "fixture://images/avatar-knightowl",
+      "rating": null,
+      "isBot": false,
+      "online": false,
+      "graceEndsAt": null
+     }
+    },
+    "you": {
+     "role": "player",
+     "color": "b"
+    },
+    "drawOffer": null,
+    "canOfferAtPly": {
+     "w": 0,
+     "b": 0
+    },
+    "rematch": null,
+    "spectators": 0,
+    "result": {
+     "winner": "b",
+     "method": "resignation",
+     "ply": 56,
+     "endedAt": 1796285100000
+    },
+    "status": "COMPLETED",
+    "watchable": false,
+    "updatedAt": 1796285100000,
+    "rev": 0,
+    "bot": {
+     "elo": 1200,
+     "name": "Engine 1200"
+    }
+   },
+   "ratings": null,
+   "pairCapped": false,
+   "positionSlug": null
+  }
+ }
+}

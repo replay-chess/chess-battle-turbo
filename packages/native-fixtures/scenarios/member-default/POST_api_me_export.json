@@ -1,0 +1,13 @@
+{
+ "status": 202,
+ "body": {
+  "data": {
+   "ref": "cmre5e73412hxjq2ss9itk1vr",
+   "status": "queued",
+   "requestedAt": "2026-12-24T18:30:00.000Z",
+   "readyAt": null,
+   "expiresAt": null,
+   "nextAllowedAt": "2026-12-25T18:30:00.000Z"
+  }
+ }
+}

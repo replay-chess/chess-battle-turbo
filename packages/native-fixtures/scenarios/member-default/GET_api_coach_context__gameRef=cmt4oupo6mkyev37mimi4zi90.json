@@ -1,0 +1,38 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "scope": "game",
+   "thread": null,
+   "messages": [],
+   "nextCursor": null,
+   "game": {
+    "ref": "cmt4oupo6mkyev37mimi4zi90",
+    "opponentName": "knightrider_ro",
+    "userName": "knightowl_88",
+    "userRating": 890,
+    "opponentRating": 1139,
+    "userColor": "b",
+    "result": "1-0",
+    "openingName": "Queen's Pawn Game: Zukertort Variation"
+   },
+   "analysis": {
+    "status": "failed",
+    "gradedPlies": 0,
+    "totalPlies": 35
+   },
+   "quota": {
+    "state": "ok",
+    "scope": null,
+    "period": "month",
+    "remainingToday": 26,
+    "remainingPeriod": 113,
+    "resetsAt": "2026-12-25T00:00:00.000Z",
+    "label": "ENGINE-CHECKED ANSWERS"
+   },
+   "limits": {
+    "questionMaxChars": 500
+   }
+  }
+ }
+}

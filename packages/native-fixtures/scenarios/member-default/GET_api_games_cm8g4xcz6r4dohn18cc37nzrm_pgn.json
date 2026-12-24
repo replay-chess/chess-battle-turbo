@@ -1,0 +1,8 @@
+{
+ "status": 200,
+ "headers": {
+  "content-type": "application/x-chess-pgn; charset=utf-8",
+  "content-disposition": "attachment; filename=\"replaychess-2026-12-02-alapin_al.pgn\""
+ },
+ "body": "[Event \"Casual game\"]\n[Site \"ReplayChess\"]\n[Date \"2026.12.02\"]\n[White \"knightowl_88\"]\n[Black \"alapin_al\"]\n[Result \"1-0\"]\n[ECO \"B40\"]\n[Opening \"Sicilian Defense: Delayed Alapin Variation, with e6\"]\n\n1. e4 c5 2. Nf3 e6 3. c3 a6 4. d4 cxd4 5. cxd4 d6 6. d5 e5 7. Be2 h6 8. O-O Nf6 9. Bd2 Nxe4 10. Qa4+ Qd7 11. Qxe4 Qf5 12. Qxf5 Bxf5 13. Nc3 Be7 14. a3 O-O 15. b4 b5 16. a4 bxa4 17. Nxa4 Bd7 18. Nb6 Bf5 19. Nxa8 1-0\n"
+}

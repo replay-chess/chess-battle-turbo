@@ -1,0 +1,256 @@
+{
+ "status": 200,
+ "body": {
+  "data": [
+   {
+    "ref": "cmuiis3aktoq8d299j90i4r67",
+    "color": "w",
+    "result": "loss",
+    "opponent": {
+     "name": "tal_fan_77",
+     "rating": 1220,
+     "kind": "member",
+     "provisional": false
+    },
+    "headline": "Dropped a bishop · move 21",
+    "opening": {
+     "eco": "C59",
+     "name": "Italian Game: Two Knights Defense, Polerio Defense, Suhle Defense"
+    },
+    "positionTitle": null,
+    "tc": {
+     "label": "Rapid 10+0",
+     "timeClass": "rapid"
+    },
+    "playedAt": "2026-12-24T16:12:00.000Z",
+    "playedAtLabel": "Dec 24",
+    "ratingDelta": -15,
+    "source": "replay",
+    "finalFen": "3rr2k/p4ppb/3q3p/3N4/2P5/1P2P2P/P5P1/3RQ1K1 w - - 1 28",
+    "analysisStatus": "done",
+    "momentsCount": 3,
+    "accuracy": 77,
+    "hasComparison": false
+   },
+   {
+    "ref": "cmho02ush5kg6i4pyqridvpbw",
+    "color": "b",
+    "result": "loss",
+    "opponent": {
+     "name": "lucena_now",
+     "rating": 1386,
+     "kind": "member",
+     "provisional": false
+    },
+    "headline": "Blunder · move 14",
+    "opening": {
+     "eco": "C41",
+     "name": "Philidor Defense"
+    },
+    "positionTitle": null,
+    "tc": {
+     "label": "Blitz 3+2",
+     "timeClass": "blitz"
+    },
+    "playedAt": "2026-12-22T19:38:00.000Z",
+    "playedAtLabel": "Dec 22",
+    "ratingDelta": -5,
+    "source": "replay",
+    "finalFen": "1k6/1QR3p1/4P3/p5Bp/8/P4PP1/1PP4P/2K4R b - - 0 32",
+    "analysisStatus": "done",
+    "momentsCount": 2,
+    "accuracy": 78,
+    "hasComparison": false
+   },
+   {
+    "ref": "cm9od8qvol359s1na8cgumsl2",
+    "color": "b",
+    "result": "loss",
+    "opponent": {
+     "name": "martin_k",
+     "rating": 1140,
+     "kind": "member",
+     "provisional": false
+    },
+    "headline": "Blunder · move 18",
+    "opening": {
+     "eco": "C41",
+     "name": "Philidor Defense"
+    },
+    "positionTitle": null,
+    "tc": {
+     "label": "Blitz 3+2",
+     "timeClass": "blitz"
+    },
+    "playedAt": "2026-12-22T19:06:00.000Z",
+    "playedAtLabel": "Dec 22",
+    "ratingDelta": -13,
+    "source": "replay",
+    "finalFen": "rn1k3r/p1Q1Rpp1/8/1B5p/4P3/8/PPP2qPP/2K5 b - - 8 25",
+    "analysisStatus": "done",
+    "momentsCount": 3,
+    "accuracy": 71,
+    "hasComparison": false
+   },
+   {
+    "ref": "cmmz91twhkzcnpmq8f8pm73i4",
+    "color": "w",
+    "result": "loss",
+    "opponent": {
+     "name": "hypermodern_g",
+     "rating": 1260,
+     "kind": "member",
+     "provisional": false
+    },
+    "headline": "Turning point · move 17",
+    "opening": {
+     "eco": "D31",
+     "name": "Queen's Gambit Declined: Queen's Knight Variation"
+    },
+    "positionTitle": null,
+    "tc": {
+     "label": "Blitz 5+3",
+     "timeClass": "blitz"
+    },
+    "playedAt": "2026-12-21T18:32:00.000Z",
+    "playedAtLabel": "Dec 21",
+    "ratingDelta": -8,
+    "source": "replay",
+    "finalFen": "r3k3/1b3pBQ/p3p2p/1p4p1/1qpP4/8/3K1PnP/R5R1 w q - 6 23",
+    "analysisStatus": "done",
+    "momentsCount": 2,
+    "accuracy": 68,
+    "hasComparison": false
+   },
+   {
+    "ref": "cmp16ilxj7afsp2i6jwpytdlp",
+    "color": "w",
+    "result": "loss",
+    "opponent": {
+     "name": "bishop_pair_bob",
+     "rating": 1281,
+     "kind": "member",
+     "provisional": false
+    },
+    "headline": null,
+    "opening": {
+     "eco": "C40",
+     "name": "King's Knight Opening"
+    },
+    "positionTitle": null,
+    "tc": {
+     "label": "Blitz 3+0",
+     "timeClass": "blitz"
+    },
+    "playedAt": "2026-12-16T19:58:00.000Z",
+    "playedAtLabel": "Dec 16",
+    "ratingDelta": null,
+    "source": "replay",
+    "finalFen": "rnbqkbnr/pppp1ppp/8/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R b KQkq - 1 2",
+    "analysisStatus": "skipped",
+    "momentsCount": 0,
+    "accuracy": null,
+    "hasComparison": false
+   },
+   {
+    "ref": "cm6svdzdjemjdje8dre8bcqy4",
+    "color": "w",
+    "result": "loss",
+    "opponent": {
+     "name": "gm_wannabe",
+     "rating": 1380,
+     "kind": "member",
+     "provisional": false
+    },
+    "headline": "Blunder · move 6",
+    "opening": {
+     "eco": "B20",
+     "name": "Sicilian Defense: Bowdler Attack"
+    },
+    "positionTitle": null,
+    "tc": {
+     "label": "Rapid 10+0",
+     "timeClass": "rapid"
+    },
+    "playedAt": "2026-12-10T19:31:00.000Z",
+    "playedAtLabel": "Dec 10",
+    "ratingDelta": -8,
+    "source": "replay",
+    "finalFen": "r1b3k1/1p3ppp/1p6/4p3/1P6/8/P3NP1P/3K4 w - - 0 21",
+    "analysisStatus": "done",
+    "momentsCount": 3,
+    "accuracy": 75,
+    "hasComparison": false
+   },
+   {
+    "ref": "cmdql8jnmu8dfwdm6xjfuki0p",
+    "color": "b",
+    "result": "loss",
+    "opponent": {
+     "name": "bishop_pair_bob",
+     "rating": 1283,
+     "kind": "member",
+     "provisional": false
+    },
+    "headline": "Blunder · move 18",
+    "opening": {
+     "eco": "D92",
+     "name": "Grünfeld Defense"
+    },
+    "positionTitle": null,
+    "tc": {
+     "label": "Blitz 3+2",
+     "timeClass": "blitz"
+    },
+    "playedAt": "2026-12-06T20:14:00.000Z",
+    "playedAtLabel": "Dec 6",
+    "ratingDelta": -7,
+    "source": "replay",
+    "finalFen": "2R1Q3/8/5k2/1p6/p5K1/P1B3P1/8/8 b - - 2 55",
+    "analysisStatus": "done",
+    "momentsCount": 3,
+    "accuracy": 84,
+    "hasComparison": false
+   },
+   {
+    "ref": "cm1e6x3849urjy8wo1l2qtji2",
+    "color": "b",
+    "result": "loss",
+    "opponent": {
+     "name": "Engine 1400",
+     "rating": 1400,
+     "kind": "bot"
+    },
+    "headline": "Mistake · move 14",
+    "opening": {
+     "eco": "C50",
+     "name": "Italian Game: Giuoco Pianissimo, Italian Four Knights Variation"
+    },
+    "positionTitle": null,
+    "tc": {
+     "label": "Untimed",
+     "timeClass": "untimed"
+    },
+    "playedAt": "2026-12-01T22:10:00.000Z",
+    "playedAtLabel": "Dec 1",
+    "ratingDelta": null,
+    "source": "replay",
+    "finalFen": "5rk1/1p4p1/5n1p/3p4/3Q4/1P1P1P2/P1P3PP/4RRK1 b - - 0 23",
+    "analysisStatus": "done",
+    "momentsCount": 3,
+    "accuracy": 73,
+    "hasComparison": false
+   }
+  ],
+  "meta": {
+   "nextCursor": null,
+   "filteredTotal": 8,
+   "counts": {
+    "all": 21,
+    "replay": 21,
+    "chesscom": 0,
+    "lichess": 0
+   }
+  }
+ }
+}

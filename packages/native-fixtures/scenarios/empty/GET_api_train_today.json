@@ -1,0 +1,106 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "serverNow": "2026-12-24T18:30:00.000Z",
+   "dayKey": "2026-12-24",
+   "weekdayLabel": "Thursday",
+   "plannedMinutes": 11,
+   "state": "default",
+   "streak": {
+    "current": 0,
+    "best": 0,
+    "week": [
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false
+    ],
+    "aria": "No training this week yet"
+   },
+   "plan": {
+    "steps": [
+     {
+      "kind": "import",
+      "title": "Import games",
+      "subtitle": "Connect Chess.com or Lichess · ~1 min",
+      "estMin": 1,
+      "status": "due",
+      "href": "/settings/connected"
+     },
+     {
+      "kind": "puzzles",
+      "title": "3 fork puzzles at your level",
+      "subtitle": "Start here · rating 1100 · ~4 min",
+      "estMin": 4,
+      "status": "next",
+      "href": "/train/puzzles?theme=fork&n=3&source=plan"
+     },
+     {
+      "kind": "lesson",
+      "title": "Legend lesson: The Opera Game",
+      "subtitle": "Development beats material · ~6 min",
+      "estMin": 6,
+      "status": "next",
+      "href": "/learn/lessons/morphy-opera-game?from=plan"
+     }
+    ],
+    "done": 0,
+    "total": 3,
+    "basis": "new",
+    "cta": {
+     "kind": "start",
+     "label": "Start Today's Plan · ~11 min",
+     "href": null
+    },
+    "footnote": "Built from your games and puzzles. Daily cap: 10 reviews."
+   },
+   "due": {
+    "shown": 0,
+    "raw": 0,
+    "capRemaining": 10,
+    "cap": 10,
+    "waitingLine": null,
+    "preview": []
+   },
+   "nextBatch": null,
+   "allTraining": {
+    "bank": {
+     "due": 0,
+     "total": 0
+    },
+    "puzzles": {
+     "themes": []
+    }
+   },
+   "mastery": [],
+   "keepGoing": null,
+   "puzzleRating": {
+    "value": 1100,
+    "provisional": true
+   },
+   "prefs": {
+    "timeZone": "Europe/London",
+    "dayStartHour": 4,
+    "releaseHour": 8
+   },
+   "lessons": [
+    {
+     "legendSlug": "paul-morphy",
+     "legendShort": "Morphy",
+     "done": 0,
+     "total": 3,
+     "nextSlug": "morphy-opera-game"
+    }
+   ],
+   "openingLines": {
+    "due": 0,
+    "total": 0,
+    "nextDueLabel": null
+   }
+  }
+ }
+}

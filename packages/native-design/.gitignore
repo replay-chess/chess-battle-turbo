@@ -1,0 +1,4 @@
+# Made by the sound generator
+.venv/
+__pycache__/
+sounds/preview-all.wav

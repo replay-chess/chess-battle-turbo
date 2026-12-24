@@ -1,0 +1,97 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "scope": "game",
+   "thread": null,
+   "messages": [],
+   "nextCursor": null,
+   "game": {
+    "ref": "cm0hdumnudvhhanl56x8eifnq",
+    "opponentName": "london_larry",
+    "userName": "knightowl_88",
+    "userRating": 1390,
+    "opponentRating": 1399,
+    "userRatingLabel": "1390",
+    "opponentRatingLabel": "1399",
+    "userColor": "w",
+    "result": "1-0",
+    "openingName": "Queen's Pawn Game"
+   },
+   "analysis": {
+    "status": "done",
+    "gradedPlies": 35,
+    "totalPlies": 35
+   },
+   "quota": {
+    "state": "ok",
+    "scope": null,
+    "period": "month",
+    "remainingToday": 26,
+    "remainingPeriod": 113,
+    "resetsAt": "2026-12-25T00:00:00.000Z",
+    "label": "ENGINE-CHECKED ANSWERS"
+   },
+   "limits": {
+    "questionMaxChars": 500
+   },
+   "plyView": {
+    "ply": 20,
+    "position": {
+     "fen": "r1bqk2r/1p3ppp/p3pn2/3p4/1b6/2NQPN2/PPPB1PPP/2KR3R w kq - 1 11",
+     "sideToMove": "w",
+     "orient": "w",
+     "lastMove": {
+      "from": "f8",
+      "to": "b4",
+      "san": "Bb4"
+     },
+     "label": "After 10…Bb4 · White to move"
+    },
+    "explain": null,
+    "starter": {
+     "sentences": [
+      "I’ve been through your game against london_larry. This is the moment that mattered: after 10…Bb4 you played 11.h4, and the review marked it an inaccuracy.",
+      "Ask me why, pick a question, or play a move on the board to ask “what if”. Every answer is checked against the engine before you see it."
+     ]
+    },
+    "suggestions": [
+     {
+      "key": "why_marked",
+      "label": "Why was 11.h4 an inaccuracy?"
+     },
+     {
+      "key": "plan",
+      "label": "What’s the plan here?"
+     },
+     {
+      "key": "what_if",
+      "label": "What if Qxd5?"
+     }
+    ],
+    "engineLine": {
+     "fen": "r1bqk2r/1p3ppp/p3pn2/3p4/1b6/2NQPN2/PPPB1PPP/2KR3R w kq - 1 11",
+     "moveNo": 11,
+     "sideToMove": "w",
+     "san": [
+      "g4",
+      "O-O",
+      "g5",
+      "Bxc3",
+      "Bxc3",
+      "Ne4"
+     ],
+     "uci": [
+      "g2g4",
+      "e8g8",
+      "g4g5",
+      "b4c3",
+      "d2c3",
+      "f6e4"
+     ],
+     "evalText": "+0.7"
+    }
+   }
+  }
+ }
+}

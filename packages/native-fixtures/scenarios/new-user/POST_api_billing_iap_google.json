@@ -1,0 +1,83 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "entitlement": {
+    "state": "trial",
+    "member": true,
+    "entitled": true,
+    "paywall": true,
+    "planKey": "monthly",
+    "interval": "month",
+    "priceCents": null,
+    "status": "active",
+    "currentPeriodEnd": "2026-12-31T18:30:00.000Z",
+    "cancelAtPeriodEnd": false,
+    "trial": {
+     "active": true,
+     "used": true,
+     "endsAt": "2026-12-31T18:30:00.000Z",
+     "daysLeft": 7,
+     "eligible": false
+    },
+    "paymentIssue": null,
+    "hasBillingPortal": false,
+    "managedBy": "google_play"
+   },
+   "membership": {
+    "state": "trial",
+    "plan": {
+     "key": "monthly",
+     "name": "Coaching",
+     "priceCents": null,
+     "currency": "USD",
+     "interval": "month"
+    },
+    "periodEnd": "2026-12-31T18:30:00.000Z",
+    "cancelAtPeriodEnd": false,
+    "cancelledAt": null,
+    "trial": {
+     "active": true,
+     "used": true,
+     "startedAt": "2026-12-24T18:30:00.000Z",
+     "endsAt": "2026-12-31T18:30:00.000Z",
+     "day": 1,
+     "daysLeft": 7
+    },
+    "scheduledChange": null,
+    "pause": null,
+    "payment": {
+     "lastFailedAt": null,
+     "reason": null,
+     "nextRetryAt": null
+    },
+    "actions": {
+     "switchTo": [],
+     "cancel": false,
+     "resume": false,
+     "keepYearly": false,
+     "pause": false,
+     "cancelPause": false,
+     "resumeNow": false,
+     "updatePayment": false,
+     "portal": false,
+     "renew": false,
+     "startTrial": false
+    },
+    "managedBy": "google_play",
+    "notes": [],
+    "freshness": {
+     "source": "db",
+     "subscriptionUpdatedAt": "2026-12-24T18:30:00.000Z"
+    },
+    "summary": "Coaching · trial"
+   },
+   "purchase": {
+    "store": "google_play",
+    "plan": "monthly",
+    "status": "active",
+    "result": "applied"
+   }
+  }
+ }
+}

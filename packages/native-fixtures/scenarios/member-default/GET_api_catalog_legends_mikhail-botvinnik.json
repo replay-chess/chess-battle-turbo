@@ -1,0 +1,34 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "card": {
+    "slug": "mikhail-botvinnik",
+    "ref": "cmthaczzdg8t2279nrqkcv81p",
+    "name": "Mikhail Botvinnik",
+    "initials": "MB",
+    "years": "1911–1995",
+    "living": false,
+    "eraKey": "soviet",
+    "style": "Scientific",
+    "portrait": {
+     "url96": "fixture://images/legend-mikhail-botvinnik",
+     "url256": "fixture://images/legend-mikhail-botvinnik",
+     "credit": "Public domain"
+    },
+    "positionsCount": 0,
+    "lessonsCount": 0,
+    "playSlug": null
+   },
+   "short": "Botvinnik",
+   "birthPlace": "Kuokkala",
+   "bio": "Three-time World Champion and the teacher of Karpov and Kasparov. He made preparation part of the game.",
+   "themes": [
+    "Strategy"
+   ],
+   "lessons": [],
+   "positions": [],
+   "articles": []
+  }
+ }
+}

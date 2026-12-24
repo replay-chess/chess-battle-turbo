@@ -1,0 +1,33 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "v": 1,
+   "analysis": {
+    "status": "done",
+    "gradedPlies": 35,
+    "totalPlies": 35,
+    "failedAtPly": null,
+    "retryable": false,
+    "retryAt": null,
+    "code": null,
+    "etaSec": null
+   },
+   "review": {
+    "ready": true,
+    "accuracy": 84,
+    "momentsCount": 2,
+    "isClean": false,
+    "coachLine": "The game turned on move 6, when exd5 missed Nxd4.",
+    "coachLineVerified": false
+   },
+   "comparison": null,
+   "bank": {
+    "count": 1,
+    "plies": [
+     9
+    ]
+   }
+  }
+ }
+}

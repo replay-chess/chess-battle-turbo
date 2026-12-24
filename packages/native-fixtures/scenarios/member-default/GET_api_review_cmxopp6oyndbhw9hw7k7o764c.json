@@ -1,0 +1,261 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "v": 1,
+   "ref": "cmxopp6oyndbhw9hw7k7o764c",
+   "status": "done",
+   "game": {
+    "mode": "imported",
+    "source": "lichess",
+    "startFen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+    "startPly": 0,
+    "tc": {
+     "label": "Blitz 3+2",
+     "timeClass": "blitz",
+     "initialSec": 180,
+     "incSec": 2
+    },
+    "result": "0-1",
+    "endLabel": "0–1 resigned",
+    "playedAt": "2026-11-16T22:55:00.000Z",
+    "playedAtLabel": "Nov 16",
+    "opening": {
+     "eco": "C41",
+     "name": "Philidor Defense: Exchange Variation"
+    },
+    "legend": null
+   },
+   "players": {
+    "w": {
+     "name": "exchange_ed",
+     "rating": 1380,
+     "initials": "EX",
+     "kind": "external",
+     "isYou": false
+    },
+    "b": {
+     "name": "knightowl_88",
+     "rating": 1376,
+     "initials": "KN",
+     "kind": "member",
+     "isYou": true
+    }
+   },
+   "you": "b",
+   "moves": "e2e4 e7e5 g1f3 d7d6 d2d4 e5d4 f3d4 b8c6 f1c4 g7g6 c1e3 f8g7 b1c3 g8e7 d1d2 e8g8 e1c1 c6d4 e3d4 e7c6 d4g7 g8g7 h2h4 c8e6 c4e6 f7e6 h4h5 d8f6 h5g6 h7g6 d2h6 g7f7 f2f4",
+   "san": "e4 e5 Nf3 d6 d4 exd4 Nxd4 Nc6 Bc4 g6 Be3 Bg7 Nc3 Nge7 Qd2 O-O O-O-O Nxd4 Bxd4 Nc6 Bxg7 Kxg7 h4 Be6 Bxe6 fxe6 h5 Qf6 hxg6 hxg6 Qh6+ Kf7 f4",
+   "clocks": [
+    180000,
+    180000,
+    181000,
+    182000,
+    181000,
+    183000,
+    183000,
+    183000,
+    180000,
+    184000,
+    168000,
+    185000,
+    168000,
+    186000,
+    166000,
+    186000,
+    167000,
+    168000,
+    168000,
+    164000,
+    168000,
+    165000,
+    169000,
+    166000,
+    169000,
+    166000,
+    170000,
+    160000,
+    171000,
+    160000,
+    171000,
+    159000,
+    147000
+   ],
+   "analysis": {
+    "version": 1,
+    "engineLabel": "Stockfish 18",
+    "depthLabel": "depth 18",
+    "gradedPlies": 33,
+    "totalPlies": 33,
+    "evals": [
+     39,
+     36,
+     39,
+     34,
+     55,
+     46,
+     52,
+     53,
+     61,
+     43,
+     48,
+     37,
+     45,
+     34,
+     94,
+     107,
+     109,
+     101,
+     144,
+     132,
+     180,
+     161,
+     171,
+     153,
+     181,
+     96,
+     119,
+     72,
+     170,
+     169,
+     183,
+     198,
+     184,
+     -32
+    ],
+    "best": "e2e4 e7e6 g1f3 b8c6 d2d4 e5d4 f3d4 g8f6 f1b5 g7g6 b1c3 f8g7 d4c6 c6d4 d1d2 c6e5 e1c1 c6e5 e3d4 g7d4 d4g7 g8g7 c4e2 h7h5 c4e2 f7e6 f2f4 g6g5 h5g6 f6g6 d2h6 g7f7 h6h7",
+    "j": "kkkkkkkEEbEbEIbEbgGgbGEgIGgIbEbGX",
+    "accuracy": {
+     "w": 83,
+     "b": 89
+    },
+    "phaseAccuracy": {
+     "w": [
+      98,
+      72,
+      -1
+     ],
+     "b": [
+      92,
+      86,
+      -1
+     ]
+    },
+    "phases": {
+     "middlegamePly": 15,
+     "endgamePly": null
+    },
+    "counts": {
+     "w": [
+      0,
+      0,
+      1,
+      5,
+      4,
+      1,
+      4,
+      0,
+      0,
+      1,
+      0,
+      0,
+      1
+     ],
+     "b": [
+      0,
+      0,
+      3,
+      2,
+      3,
+      3,
+      3,
+      0,
+      0,
+      2,
+      0,
+      0,
+      0
+     ]
+    },
+    "failure": null,
+    "queue": null
+   },
+   "review": {
+    "textStatus": "ready",
+    "textJobQueued": false,
+    "summary": [
+     {
+      "t": "You played at 89 accuracy; your opponent at 83.",
+      "v": false
+     },
+     {
+      "t": "The game turned on move 14, when Qf6 missed g5.",
+      "v": false
+     },
+     {
+      "t": "1 moment is worth a second look.",
+      "v": false
+     }
+    ],
+    "coachLine": {
+     "t": "The game turned on move 14, when Qf6 missed g5.",
+     "v": false
+    },
+    "phaseLine": "Opening solid · middlegame equal · endgame not reached",
+    "headline": "1 inaccuracy",
+    "isClean": false,
+    "bestPly": 21,
+    "bestDecision": "Your best decision: 11…Kxg7, the only move that held.",
+    "moments": [
+     {
+      "ply": 27,
+      "moveLabel": "14…",
+      "judgement": "inaccuracy",
+      "playedUci": "d8f6",
+      "playedSan": "Qf6",
+      "bestUci": "g6g5",
+      "bestSan": "g5",
+      "accept": [
+       "g6g5"
+      ],
+      "line": "g6g5 h5h6 g7h8 c3b5 g5g4 d1f1 d8e7 f2f3",
+      "lineSan": "g5 h6+ Kh8 Nb5 g4 Rdf1 Qe7 f3",
+      "winBefore": 43.4,
+      "winAfter": 34.8,
+      "intent": "improve",
+      "ask": "Move 14. The position is still close. What would you play?",
+      "why": [
+       {
+        "t": "g5 brings the pawn to g5.",
+        "v": false
+       },
+       {
+        "t": "You lose about 9 win% points, so this is an inaccuracy, not a disaster.",
+        "v": false
+       }
+      ],
+      "plan": {
+       "attack": "You were thinking: attack. The engine’s idea here was to improve a piece: g5 brings the pawn to g5.",
+       "defend": "You were thinking: defend. The engine’s idea here was to improve a piece: g5 brings the pawn to g5.",
+       "trade": "You were thinking: trade. The engine’s idea here was to improve a piece: g5 brings the pawn to g5.",
+       "improve": "Right instinct. g5 brings the pawn to g5.",
+       "unsure": "The engine’s idea here was to improve a piece: g5."
+      },
+      "inBank": true,
+      "card": {
+       "ref": "m_r1HiX5CEBqXD7",
+       "dueLabel": "Sun"
+      },
+      "result": null,
+      "attempts": 0
+     }
+    ],
+    "progress": {
+     "momentIndex": 0,
+     "startedAt": null,
+     "completedAt": null
+    }
+   },
+   "share": null
+  }
+ }
+}

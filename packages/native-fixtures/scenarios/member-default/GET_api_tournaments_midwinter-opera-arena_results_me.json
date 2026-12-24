@@ -1,0 +1,96 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "played": true,
+   "rank": 13,
+   "of": 20,
+   "score": 4,
+   "games": 4,
+   "w": 2,
+   "d": 0,
+   "l": 2,
+   "ratingDelta": 15,
+   "bestGame": {
+    "gameRef": "cm4fmecejs4p60q1e6erzoo3r",
+    "headline": "95% accuracy",
+    "opponent": {
+     "ref": "cm3buai2lsntjk6xnp2zc1ood",
+     "username": "pawnstorm22",
+     "displayName": "pawnstorm22",
+     "initials": "PA",
+     "avatarUrl": null,
+     "rating": 1081
+    }
+   },
+   "coachMoments": 9,
+   "pendingAnalyses": 0,
+   "rows": [
+    {
+     "gameRef": "cm4fmecejs4p60q1e6erzoo3r",
+     "result": "win",
+     "opponent": {
+      "ref": "cm3buai2lsntjk6xnp2zc1ood",
+      "username": "pawnstorm22",
+      "displayName": "pawnstorm22",
+      "initials": "PA",
+      "avatarUrl": null,
+      "rating": 1081
+     },
+     "note": "Opponent’s Ba5 decided it · move 14",
+     "points": 2,
+     "fire": false,
+     "playedAt": "2026-12-22T19:52:00.000Z"
+    },
+    {
+     "gameRef": "cmho02ush5kg6i4pyqridvpbw",
+     "result": "loss",
+     "opponent": {
+      "ref": "cm1c2h3ifs656e48h3txyagma",
+      "username": "lucena_now",
+      "displayName": "lucena_now",
+      "initials": "LU",
+      "avatarUrl": "fixture://images/avatar-lucena",
+      "rating": 1386
+     },
+     "note": "Blunder · move 14",
+     "points": 0,
+     "fire": false,
+     "playedAt": "2026-12-22T19:38:00.000Z"
+    },
+    {
+     "gameRef": "cme0l2f8b0fzglp80ino0eyy6",
+     "result": "win",
+     "opponent": {
+      "ref": "cmwajxy1gvwzrvnep7qidl73g",
+      "username": "e4_enjoyer",
+      "displayName": "e4_enjoyer",
+      "initials": "E4",
+      "avatarUrl": null,
+      "rating": 1189
+     },
+     "note": "Opponent’s Rxc2 decided it · move 28",
+     "points": 2,
+     "fire": false,
+     "playedAt": "2026-12-22T19:21:00.000Z"
+    },
+    {
+     "gameRef": "cm9od8qvol359s1na8cgumsl2",
+     "result": "loss",
+     "opponent": {
+      "ref": "cmy16c2xz38prrtqwdx3w8u93",
+      "username": "martin_k",
+      "displayName": "martin_k",
+      "initials": "MA",
+      "avatarUrl": null,
+      "rating": 1140
+     },
+     "note": "Blunder · move 18",
+     "points": 0,
+     "fire": false,
+     "playedAt": "2026-12-22T19:06:00.000Z"
+    }
+   ]
+  }
+ }
+}

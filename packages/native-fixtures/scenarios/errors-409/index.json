@@ -1,0 +1,818 @@
+{
+ "v": 1,
+ "scenario": "errors-409",
+ "extends": "member-default",
+ "title": "Everything answers 409",
+ "now": "2026-12-24T18:30:00.000Z",
+ "timeZone": "Europe/London",
+ "session": {
+  "signedIn": true,
+  "userRef": "cmuujys5j8ilp39q05a1srrg1",
+  "username": "knightowl_88",
+  "email": "knightowl_88@example.com",
+  "planSkipped": false
+ },
+ "routes": [
+  {
+   "method": "DELETE",
+   "path": "/api/me",
+   "file": "conflict.json"
+  },
+  {
+   "method": "DELETE",
+   "path": "/api/subscription/change-plan",
+   "file": "conflict.json"
+  },
+  {
+   "method": "DELETE",
+   "path": "/api/accounts/{provider}",
+   "file": "conflict.json"
+  },
+  {
+   "method": "DELETE",
+   "path": "/api/challenges/{code}",
+   "file": "conflict.json"
+  },
+  {
+   "method": "DELETE",
+   "path": "/api/share/{code}",
+   "file": "conflict.json"
+  },
+  {
+   "method": "DELETE",
+   "path": "/api/shared-positions/{code}",
+   "file": "conflict.json"
+  },
+  {
+   "method": "DELETE",
+   "path": "/api/me/blocks/{username}",
+   "file": "conflict.json"
+  },
+  {
+   "method": "DELETE",
+   "path": "/api/me/push-subscriptions/{id}",
+   "file": "conflict.json"
+  },
+  {
+   "method": "DELETE",
+   "path": "/api/train/cards/{ref}",
+   "file": "conflict.json"
+  },
+  {
+   "method": "DELETE",
+   "path": "/api/tournaments/{slug}/participants/me",
+   "file": "conflict.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/accounts",
+   "file": "conflict.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/customer-portal",
+   "file": "conflict.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/healthcheck",
+   "file": "conflict.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/help",
+   "file": "conflict.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/home",
+   "file": "conflict.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/legends",
+   "file": "conflict.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/openings",
+   "file": "conflict.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/positions",
+   "file": "conflict.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/return-target",
+   "file": "conflict.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/search",
+   "file": "conflict.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/subscription",
+   "file": "conflict.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/tournaments",
+   "file": "conflict.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/billing/activation",
+   "file": "conflict.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/billing/details",
+   "file": "conflict.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/billing/membership",
+   "file": "conflict.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/catalog/lessons",
+   "file": "conflict.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/coach/context",
+   "file": "conflict.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/coach/suggestions",
+   "file": "conflict.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/import/status",
+   "file": "conflict.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/learn/progress",
+   "file": "conflict.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/legacy/pickers",
+   "file": "conflict.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/blocks",
+   "file": "conflict.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/deletion-preview",
+   "file": "conflict.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/export",
+   "file": "conflict.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/games",
+   "file": "conflict.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/milestones",
+   "file": "conflict.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/profile",
+   "file": "conflict.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/push-subscriptions",
+   "file": "conflict.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/rating-history",
+   "file": "conflict.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/search",
+   "file": "conflict.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/stats",
+   "file": "conflict.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/tournaments",
+   "file": "conflict.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/openings/index",
+   "file": "conflict.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/play/hub",
+   "file": "conflict.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/players/search",
+   "file": "conflict.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/practice/context",
+   "file": "conflict.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/train/bank",
+   "file": "conflict.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/train/prefs",
+   "file": "conflict.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/train/themes",
+   "file": "conflict.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/train/today",
+   "file": "conflict.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/train/weakness",
+   "file": "conflict.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/usernames/availability",
+   "file": "conflict.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/challenges/{code}",
+   "file": "conflict.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/games/{ref}",
+   "file": "conflict.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/openings/{slug}",
+   "file": "conflict.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/players/{username}",
+   "file": "conflict.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/positions/{slug}",
+   "file": "conflict.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/profile/{referenceId}",
+   "file": "conflict.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/{ref}",
+   "file": "conflict.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/share/{code}",
+   "file": "conflict.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/shared-positions/{code}",
+   "file": "conflict.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/tournament-invites/{code}",
+   "file": "conflict.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/tournaments/{slug}",
+   "file": "conflict.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/accounts/lichess/callback",
+   "file": "conflict.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/accounts/lichess/start",
+   "file": "conflict.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/export/download",
+   "file": "conflict.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/games/export.pgn",
+   "file": "conflict.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/players/search",
+   "file": "conflict.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/profile/overview",
+   "file": "conflict.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/billing/invoices/{paymentId}",
+   "file": "conflict.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/catalog/legends/{slug}",
+   "file": "conflict.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/coach/messages/{ref}",
+   "file": "conflict.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/content/legal/{id}",
+   "file": "conflict.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/learn/lessons/{slug}",
+   "file": "conflict.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/train/sessions/{ref}",
+   "file": "conflict.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/accounts/{provider}/preview",
+   "file": "conflict.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/games/{ref}/pgn",
+   "file": "conflict.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/players/{username}/games",
+   "file": "conflict.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/players/{username}/me",
+   "file": "conflict.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/players/{username}/milestones",
+   "file": "conflict.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/players/{username}/rating-history",
+   "file": "conflict.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/players/{username}/stats",
+   "file": "conflict.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/{ref}/complete",
+   "file": "conflict.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/{ref}/legend",
+   "file": "conflict.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/{ref}/pgn",
+   "file": "conflict.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/{ref}/status",
+   "file": "conflict.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/tournaments/{slug}/me",
+   "file": "conflict.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/tournaments/{slug}/participants",
+   "file": "conflict.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/tournaments/{slug}/results",
+   "file": "conflict.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/tournaments/{slug}/standings",
+   "file": "conflict.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/coach/threads/{ref}/messages",
+   "file": "conflict.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/play/legend/{slug}/resume",
+   "file": "conflict.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/tournaments/{slug}/results/me",
+   "file": "conflict.json"
+  },
+  {
+   "method": "PATCH",
+   "path": "/api/me/onboarding",
+   "file": "conflict.json"
+  },
+  {
+   "method": "PATCH",
+   "path": "/api/me/preferences",
+   "file": "conflict.json"
+  },
+  {
+   "method": "PATCH",
+   "path": "/api/me/profile",
+   "file": "conflict.json"
+  },
+  {
+   "method": "PATCH",
+   "path": "/api/me/username",
+   "file": "conflict.json"
+  },
+  {
+   "method": "PATCH",
+   "path": "/api/train/prefs",
+   "file": "conflict.json"
+  },
+  {
+   "method": "PATCH",
+   "path": "/api/accounts/{provider}",
+   "file": "conflict.json"
+  },
+  {
+   "method": "PATCH",
+   "path": "/api/share/{code}",
+   "file": "conflict.json"
+  },
+  {
+   "method": "PATCH",
+   "path": "/api/review/{ref}/progress",
+   "file": "conflict.json"
+  },
+  {
+   "method": "PATCH",
+   "path": "/api/review/{ref}/moments/{ply}",
+   "file": "conflict.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/challenges",
+   "file": "conflict.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/checkout",
+   "file": "conflict.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/contact",
+   "file": "conflict.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/feedback",
+   "file": "conflict.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/games",
+   "file": "conflict.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/reports",
+   "file": "conflict.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/shared-positions",
+   "file": "conflict.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/accounts/chesscom",
+   "file": "conflict.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/billing/portal",
+   "file": "conflict.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/billing/refresh",
+   "file": "conflict.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/coach/hint",
+   "file": "conflict.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/coach/messages",
+   "file": "conflict.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/email/unsubscribe",
+   "file": "conflict.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/me/blocks",
+   "file": "conflict.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/me/export",
+   "file": "conflict.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/me/push-devices",
+   "file": "conflict.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/me/push-subscriptions",
+   "file": "conflict.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/session/clear",
+   "file": "conflict.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/subscription/cancel",
+   "file": "conflict.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/subscription/change-plan",
+   "file": "conflict.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/subscription/pause",
+   "file": "conflict.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/subscription/payment-method",
+   "file": "conflict.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/subscription/resume",
+   "file": "conflict.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/train/attempts",
+   "file": "conflict.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/train/sessions",
+   "file": "conflict.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/accounts/chesscom/lookup",
+   "file": "conflict.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/accounts/lichess/exchange",
+   "file": "conflict.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/billing/iap/apple",
+   "file": "conflict.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/billing/iap/google",
+   "file": "conflict.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/me/avatar/upload-url",
+   "file": "conflict.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/me/games/review-batch",
+   "file": "conflict.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/subscription/change-plan/preview",
+   "file": "conflict.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/train/weakness/recompute",
+   "file": "conflict.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/train/weakness/seen",
+   "file": "conflict.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/accounts/{provider}/sync",
+   "file": "conflict.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/challenges/{code}/accept",
+   "file": "conflict.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/challenges/{code}/decline",
+   "file": "conflict.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/games/{ref}/checkpoint",
+   "file": "conflict.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/games/{ref}/complete",
+   "file": "conflict.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/import/{ref}/retry",
+   "file": "conflict.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/review/{ref}/analyse",
+   "file": "conflict.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/review/{ref}/complete",
+   "file": "conflict.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/review/{ref}/retry",
+   "file": "conflict.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/review/{ref}/share",
+   "file": "conflict.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/tournaments/{slug}/end",
+   "file": "conflict.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/tournaments/{slug}/participants",
+   "file": "conflict.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/tournaments/{slug}/start",
+   "file": "conflict.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/coach/messages/{ref}/feedback",
+   "file": "conflict.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/coach/messages/{ref}/retry",
+   "file": "conflict.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/coach/messages/{ref}/stop",
+   "file": "conflict.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/learn/lessons/{slug}/progress",
+   "file": "conflict.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/learn/openings/{slug}/drill",
+   "file": "conflict.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/me/push-subscriptions/{id}/test",
+   "file": "conflict.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/train/cards/{ref}/skip",
+   "file": "conflict.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/train/sessions/{ref}/end",
+   "file": "conflict.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/train/sessions/{ref}/extend",
+   "file": "conflict.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/review/{ref}/legend/compute",
+   "file": "conflict.json"
+  },
+  {
+   "method": "PUT",
+   "path": "/api/consent",
+   "file": "conflict.json"
+  }
+ ],
+ "sockets": []
+}

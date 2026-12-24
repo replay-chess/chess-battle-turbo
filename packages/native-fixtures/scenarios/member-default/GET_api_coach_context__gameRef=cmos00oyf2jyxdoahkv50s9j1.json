@@ -1,0 +1,101 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "scope": "game",
+   "thread": null,
+   "messages": [],
+   "nextCursor": null,
+   "game": {
+    "ref": "cmos00oyf2jyxdoahkv50s9j1",
+    "opponentName": "knightrider_ro",
+    "userName": "knightowl_88",
+    "userRating": 1062,
+    "opponentRating": 1214,
+    "userRatingLabel": "1062",
+    "opponentRatingLabel": "1214",
+    "userColor": "w",
+    "result": "1-0",
+    "openingName": "Pirc Defense"
+   },
+   "analysis": {
+    "status": "done",
+    "gradedPlies": 51,
+    "totalPlies": 51
+   },
+   "quota": {
+    "state": "ok",
+    "scope": null,
+    "period": "month",
+    "remainingToday": 26,
+    "remainingPeriod": 113,
+    "resetsAt": "2026-12-25T00:00:00.000Z",
+    "label": "ENGINE-CHECKED ANSWERS"
+   },
+   "limits": {
+    "questionMaxChars": 500
+   },
+   "plyView": {
+    "ply": 10,
+    "position": {
+     "fen": "7r/4Rp1p/pk1r1np1/1p1b4/1P6/1N1p1PPB/2P4P/1K1R4 w - - 0 29",
+     "sideToMove": "w",
+     "orient": "w",
+     "lastMove": {
+      "from": "a8",
+      "to": "d5",
+      "san": "Bxd5"
+     },
+     "label": "After 28…Bxd5 · White to move"
+    },
+    "explain": null,
+    "starter": {
+     "sentences": [
+      "I’ve been through your game against knightrider_ro. This is the moment that mattered: after 28…Bxd5 you played 29.Nc1, and the review marked it a blunder.",
+      "Ask me why, pick a question, or play a move on the board to ask “what if”. Every answer is checked against the engine before you see it."
+     ]
+    },
+    "suggestions": [
+     {
+      "key": "why_marked",
+      "label": "Why was 29.Nc1 a blunder?"
+     },
+     {
+      "key": "plan",
+      "label": "What’s the plan here?"
+     },
+     {
+      "key": "threat",
+      "label": "What is Black threatening?"
+     },
+     {
+      "key": "what_if",
+      "label": "What if Rxf7?"
+     }
+    ],
+    "engineLine": {
+     "fen": "7r/4Rp1p/pk1r1np1/1p1b4/1P6/1N1p1PPB/2P4P/1K1R4 w - - 0 29",
+     "moveNo": 29,
+     "sideToMove": "w",
+     "san": [
+      "Rxd3",
+      "Rhd8",
+      "Na5",
+      "Ng8",
+      "Re5",
+      "f5"
+     ],
+     "uci": [
+      "d1d3",
+      "h8d8",
+      "b3a5",
+      "f6g8",
+      "e7e5",
+      "f7f5"
+     ],
+     "evalText": "+0.3"
+    }
+   }
+  }
+ }
+}

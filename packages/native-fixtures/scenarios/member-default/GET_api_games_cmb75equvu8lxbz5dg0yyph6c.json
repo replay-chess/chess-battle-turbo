@@ -1,0 +1,128 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "snapshot": {
+    "v": 2,
+    "ref": "cmb75equvu8lxbz5dg0yyph6c",
+    "seq": 0,
+    "serverNow": 1798137000000,
+    "mode": "FRIEND",
+    "rated": false,
+    "timeClass": "rapid",
+    "tc": {
+     "initialMs": 600000,
+     "incrementMs": 5000,
+     "label": "10+5"
+    },
+    "header": {
+     "left": "",
+     "right": "Rapid 10+5 · casual"
+    },
+    "position": null,
+    "startFen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+    "startPly": 0,
+    "prefix": {
+     "sans": "",
+     "startMoveNo": 1,
+     "startsBlack": false
+    },
+    "moves": "e2e4 e7e5 g1f3 b8c6 f1c4 f7f5 d2d3 f5e4 f3g5 d7d5 c4b3 a7a5 d3e4 c6d4 b3d5 d8f6 g5f7 f8c5 f7h8 d4b3 d1f3 f6f3 g2f3 b3a1 d5g8 a1c2 e1f1 c8h3 f1g1 c2d4 b1d2 d4e2",
+    "clocksMs": [
+     600000,
+     600000,
+     604000,
+     604000,
+     607000,
+     607000,
+     591000,
+     448000,
+     584000,
+     447000,
+     564000,
+     431000,
+     562000,
+     390000,
+     549000,
+     348000,
+     516000,
+     332000,
+     472000,
+     319000,
+     417000,
+     319000,
+     421000,
+     322000,
+     376000,
+     301000,
+     372000,
+     253000,
+     336000,
+     215000,
+     326000,
+     211000
+    ],
+    "fen": "r3k1BN/1pp3pp/8/p1b1p3/4P3/5P1b/PP1NnP1P/2B3KR w q - 6 17",
+    "turn": "w",
+    "inCheck": true,
+    "phase": "ended",
+    "study": null,
+    "firstMove": null,
+    "clocks": {
+     "w": 326000,
+     "b": 211000,
+     "run": null,
+     "at": 1798058460000
+    },
+    "frozen": null,
+    "players": {
+     "w": {
+      "ref": "cmutdz7gmsmxzspe8tqyfouze",
+      "displayName": "vera_b",
+      "initials": "VB",
+      "avatarUrl": "fixture://images/avatar-vera",
+      "rating": 1278,
+      "isBot": false,
+      "online": false,
+      "graceEndsAt": null
+     },
+     "b": {
+      "ref": "cmuujys5j8ilp39q05a1srrg1",
+      "displayName": "knightowl_88",
+      "initials": "KN",
+      "avatarUrl": "fixture://images/avatar-knightowl",
+      "rating": 1210,
+      "isBot": false,
+      "online": false,
+      "graceEndsAt": null
+     }
+    },
+    "you": {
+     "role": "player",
+     "color": "b"
+    },
+    "drawOffer": null,
+    "canOfferAtPly": {
+     "w": 0,
+     "b": 0
+    },
+    "rematch": null,
+    "spectators": 0,
+    "result": {
+     "winner": "b",
+     "method": "checkmate",
+     "ply": 32,
+     "endedAt": 1798058460000
+    },
+    "status": "COMPLETED",
+    "watchable": true,
+    "updatedAt": 1798058460000,
+    "rev": 0,
+    "friendSide": "b"
+   },
+   "ratings": null,
+   "pairCapped": false,
+   "positionSlug": null
+  }
+ }
+}

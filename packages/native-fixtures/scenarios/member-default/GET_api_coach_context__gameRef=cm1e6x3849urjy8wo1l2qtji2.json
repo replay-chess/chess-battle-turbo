@@ -1,0 +1,96 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "scope": "game",
+   "thread": null,
+   "messages": [],
+   "nextCursor": null,
+   "game": {
+    "ref": "cm1e6x3849urjy8wo1l2qtji2",
+    "opponentName": "Engine 1400",
+    "userName": "knightowl_88",
+    "userRating": null,
+    "opponentRating": 1400,
+    "opponentRatingLabel": "1400",
+    "userColor": "b",
+    "result": "1-0",
+    "openingName": "Italian Game: Giuoco Pianissimo, Italian Four Knights Variation"
+   },
+   "analysis": {
+    "status": "done",
+    "gradedPlies": 45,
+    "totalPlies": 45
+   },
+   "quota": {
+    "state": "ok",
+    "scope": null,
+    "period": "month",
+    "remainingToday": 26,
+    "remainingPeriod": 113,
+    "resetsAt": "2026-12-25T00:00:00.000Z",
+    "label": "ENGINE-CHECKED ANSWERS"
+   },
+   "limits": {
+    "questionMaxChars": 500
+   },
+   "plyView": {
+    "ply": 23,
+    "position": {
+     "fen": "r1bq1rk1/pppp1pp1/5n1p/8/2BNP3/3P4/PPP1QPPP/R3K2R b KQ - 0 12",
+     "sideToMove": "b",
+     "orient": "b",
+     "lastMove": {
+      "from": "b5",
+      "to": "d4",
+      "san": "Nxd4"
+     },
+     "label": "After 12.Nxd4 · Black to move"
+    },
+    "explain": null,
+    "starter": {
+     "sentences": [
+      "I’ve been through your game against Engine 1400. This is the moment that mattered: after 12.Nxd4 you played 12…d6, and the review marked it a blunder.",
+      "Ask me why, pick a question, or play a move on the board to ask “what if”. Every answer is checked against the engine before you see it."
+     ]
+    },
+    "suggestions": [
+     {
+      "key": "why_marked",
+      "label": "Why was 12…d6 a blunder?"
+     },
+     {
+      "key": "plan",
+      "label": "What’s the plan here?"
+     },
+     {
+      "key": "what_if",
+      "label": "What if Nxe4?"
+     }
+    ],
+    "engineLine": {
+     "fen": "r1bq1rk1/pppp1pp1/5n1p/8/2BNP3/3P4/PPP1QPPP/R3K2R b KQ - 0 12",
+     "moveNo": 12,
+     "sideToMove": "b",
+     "san": [
+      "d5",
+      "O-O-O",
+      "dxc4",
+      "dxc4",
+      "Bd7",
+      "e5"
+     ],
+     "uci": [
+      "d7d5",
+      "e1c1",
+      "d5c4",
+      "d3c4",
+      "c8d7",
+      "e4e5"
+     ],
+     "evalText": "−2.1"
+    }
+   }
+  }
+ }
+}

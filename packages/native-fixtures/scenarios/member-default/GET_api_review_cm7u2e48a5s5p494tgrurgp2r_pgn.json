@@ -1,0 +1,8 @@
+{
+ "status": 200,
+ "headers": {
+  "content-type": "application/x-chess-pgn; charset=utf-8",
+  "content-disposition": "attachment; filename=\"replaychess-2026-12-04-short_system.pgn\""
+ },
+ "body": "[Event \"Casual game\"]\n[Site \"ReplayChess\"]\n[Date \"2026.12.04\"]\n[White \"knightowl_88\"]\n[Black \"short_system\"]\n[Result \"1-0\"]\n[ECO \"B12\"]\n[Opening \"Caro-Kann Defense: Advance Variation, Short Variation\"]\n\n1. e4 c6 2. d4 d5 3. e5 Bf5 4. Nf3 Qb6 5. Bd3 Bg6 6. Nc3 e6 7. Ne2 c5 8. Nf4 cxd4 9. Nxg6 hxg6 10. Nxd4 Qxd4 11. Bb5+ Nc6 12. Qxd4 a6 13. Bxc6+ bxc6 14. Bd2 Bc5 15. Qxc5 Rb8 16. Bb4 Ne7 17. Qxe7# 1-0\n"
+}

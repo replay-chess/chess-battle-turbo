@@ -1,0 +1,9 @@
+{
+ "status": 201,
+ "body": {
+  "data": {
+   "id": "cmrhvzh2uv9nugy5o8rslj68m",
+   "nextReminderAt": "2026-12-24T19:00:00.000Z"
+  }
+ }
+}

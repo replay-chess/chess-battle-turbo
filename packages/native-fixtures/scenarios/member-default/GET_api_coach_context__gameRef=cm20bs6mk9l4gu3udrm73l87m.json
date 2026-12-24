@@ -1,0 +1,97 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "scope": "game",
+   "thread": null,
+   "messages": [],
+   "nextCursor": null,
+   "game": {
+    "ref": "cm20bs6mk9l4gu3udrm73l87m",
+    "opponentName": "caro_kann_carl",
+    "userName": "knightowl_88",
+    "userRating": 1184,
+    "opponentRating": 1171,
+    "userRatingLabel": "1184",
+    "opponentRatingLabel": "1171",
+    "userColor": "w",
+    "result": "1-0",
+    "openingName": "Center Game"
+   },
+   "analysis": {
+    "status": "done",
+    "gradedPlies": 53,
+    "totalPlies": 53
+   },
+   "quota": {
+    "state": "ok",
+    "scope": null,
+    "period": "month",
+    "remainingToday": 26,
+    "remainingPeriod": 113,
+    "resetsAt": "2026-12-25T00:00:00.000Z",
+    "label": "ENGINE-CHECKED ANSWERS"
+   },
+   "limits": {
+    "questionMaxChars": 500
+   },
+   "plyView": {
+    "ply": 22,
+    "position": {
+     "fen": "r3kb1r/pbpn1ppp/1p6/2p1P3/8/2N2PP1/PPP3BP/R3K1NR w KQkq - 2 12",
+     "sideToMove": "w",
+     "orient": "w",
+     "lastMove": {
+      "from": "b8",
+      "to": "d7",
+      "san": "Nd7"
+     },
+     "label": "After 11…Nd7 · White to move"
+    },
+    "explain": null,
+    "starter": {
+     "sentences": [
+      "I’ve been through your game against caro_kann_carl. This is the moment that mattered: after 11…Nd7 you played 12.O-O-O, and the review marked it an inaccuracy.",
+      "Ask me why, pick a question, or play a move on the board to ask “what if”. Every answer is checked against the engine before you see it."
+     ]
+    },
+    "suggestions": [
+     {
+      "key": "why_marked",
+      "label": "Why was 12.O-O-O an inaccuracy?"
+     },
+     {
+      "key": "plan",
+      "label": "What’s the plan here?"
+     },
+     {
+      "key": "threat",
+      "label": "What is Black threatening?"
+     }
+    ],
+    "engineLine": {
+     "fen": "r3kb1r/pbpn1ppp/1p6/2p1P3/8/2N2PP1/PPP3BP/R3K1NR w KQkq - 2 12",
+     "moveNo": 12,
+     "sideToMove": "w",
+     "san": [
+      "Kf1",
+      "O-O-O",
+      "f4",
+      "f6",
+      "e6",
+      "Nb8"
+     ],
+     "uci": [
+      "e1f1",
+      "e8c8",
+      "f3f4",
+      "f7f6",
+      "e5e6",
+      "d7b8"
+     ],
+     "evalText": "+0.2"
+    }
+   }
+  }
+ }
+}

@@ -1,0 +1,18 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "participant": true,
+   "isHost": false,
+   "canLeave": true,
+   "seed": 23,
+   "of": 27,
+   "row": null,
+   "state": "idle",
+   "currentGameRef": null,
+   "inviteUrl": "https://replaychess.example.com/join-tournament/5JGK9C0J?i=kn8.4T7QHW",
+   "accessCode": null,
+   "entitled": true
+  }
+ }
+}

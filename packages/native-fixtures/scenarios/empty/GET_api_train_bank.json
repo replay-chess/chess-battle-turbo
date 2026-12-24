@@ -1,0 +1,37 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "serverNow": "2026-12-24T18:30:00.000Z",
+   "state": "empty",
+   "counts": {
+    "due": 0,
+    "dueRaw": 0,
+    "all": 0,
+    "capRemaining": 10,
+    "cap": 10
+   },
+   "rows": [],
+   "facets": {
+    "theme": [],
+    "phase": [],
+    "source": []
+   },
+   "upcoming": [],
+   "nextBatch": null,
+   "focusTheme": {
+    "key": "fork",
+    "label": "Forks"
+   },
+   "emptyCtas": {
+    "lastGame": null,
+    "hasLinkedAccount": false
+   },
+   "lesson": null
+  },
+  "meta": {
+   "nextCursor": null,
+   "complete": true
+  }
+ }
+}

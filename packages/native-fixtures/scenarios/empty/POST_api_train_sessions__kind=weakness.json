@@ -1,0 +1,26 @@
+{
+ "status": 201,
+ "body": {
+  "data": {
+   "ref": "cmwbughrfoefqbg90v1h5wkc0",
+   "kind": "weakness",
+   "status": "active",
+   "theme": null,
+   "items": [],
+   "resumeIndex": 0,
+   "queueLabels": [],
+   "header": {
+    "title": "Weakness drill",
+    "solveStreak": 0,
+    "rating": null
+   },
+   "capRemaining": null,
+   "countsTowardCap": false,
+   "stream": false,
+   "targetCount": null,
+   "themes": null,
+   "widened": null,
+   "empty": "nothing_matches"
+  }
+ }
+}

@@ -1,0 +1,28 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "code": "nt3q5sa2",
+   "fen": "8/8/4kpp1/3p1b2/p6P/2B5/6P1/6K1 b - - 0 47",
+   "sideToMove": "b",
+   "title": "Topalov vs Shirov",
+   "subtitle": "Linares 1998",
+   "themes": [
+    "endgame"
+   ],
+   "note": "Can you find the move without the engine?",
+   "sharer": {
+    "displayName": "vera_b",
+    "username": "vera_b",
+    "ref": "cmutdz7gmsmxzspe8tqyfouze"
+   },
+   "positionSlug": "topalov-shirov-1998",
+   "defaultTc": {
+    "initialSeconds": 180,
+    "incrementSeconds": 2
+   },
+   "imageVersion": 1,
+   "createdAt": "2026-12-23T22:30:00.000Z"
+  }
+ }
+}

@@ -1,0 +1,96 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "tournament": {
+    "ref": "cm44giagii5l18g7pv7zpu0jh",
+    "slug": "boxing-day-blitz",
+    "name": "Boxing Day Blitz",
+    "description": "Five legend positions, one hour, 5+3.",
+    "clock": {
+     "initialSeconds": 300,
+     "incrementSeconds": 3,
+     "label": "Blitz 5+3",
+     "pool": "blitz"
+    },
+    "durationMinutes": 60,
+    "source": {
+     "order": 0,
+     "label": "The Opera Game, Paris Opera 1858",
+     "fen": "rn2kb1r/p3qppp/2p2n2/1p2p1B1/2B1P3/1QN5/PPP2PPP/R3K2R w KQkq - 0 10",
+     "sideToMove": "w",
+     "note": "Morphy’s position after 9…b5."
+    },
+    "positionsCount": 5,
+    "players": 17,
+    "cap": 128,
+    "liveGames": 0,
+    "phase": "upcoming",
+    "startsAt": "2026-12-26T16:00:00.000Z",
+    "lobbyOpensAt": "2026-12-26T15:00:00.000Z",
+    "endsAt": null,
+    "lateJoinUntil": null,
+    "finishedAt": null,
+    "scoring": {
+     "win": 2,
+     "draw": 1,
+     "fire": true
+    },
+    "topAvatars": [
+     {
+      "ref": "cmumm2u7g84y0nkmbttx65tqz",
+      "username": "pinned_pete",
+      "displayName": "pinned_pete",
+      "initials": "PI",
+      "avatarUrl": null,
+      "rating": 1421
+     },
+     {
+      "ref": "cmiz4aamsghb9xamxm6kyt1jp",
+      "username": "hanging_pawn7",
+      "displayName": "hanging_pawn7",
+      "initials": "HA",
+      "avatarUrl": null,
+      "rating": 1412
+     },
+     {
+      "ref": "cmlt9ekwr7pjhphm6wf908mqr",
+      "username": "king_walk_ken",
+      "displayName": "king_walk_ken",
+      "initials": "KI",
+      "avatarUrl": null,
+      "rating": 1403
+     },
+     {
+      "ref": "cmob37lis22jkt6c78yvs0zyb",
+      "username": "en_passant_eve",
+      "displayName": "en_passant_eve",
+      "initials": "EN",
+      "avatarUrl": null,
+      "rating": 1394
+     },
+     {
+      "ref": "cm1c2h3ifs656e48h3txyagma",
+      "username": "lucena_now",
+      "displayName": "lucena_now",
+      "initials": "LU",
+      "avatarUrl": "fixture://images/avatar-lucena",
+      "rating": 1391
+     }
+    ],
+    "visibility": "public"
+   },
+   "format": "arena",
+   "inviter": {
+    "ref": "cmutdz7gmsmxzspe8tqyfouze",
+    "username": "vera_b",
+    "displayName": "vera_b",
+    "initials": "VE",
+    "avatarUrl": "fixture://images/avatar-vera",
+    "rating": 1206
+   },
+   "joinState": "open",
+   "serverNow": 1798137000000
+  }
+ }
+}

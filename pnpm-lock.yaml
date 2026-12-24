@@ -797,6 +797,76 @@ importers:
         specifier: 4.1.12
         version: 4.1.12
 
+  packages/native-design:
+    dependencies:
+      zod:
+        specifier: 4.1.12
+        version: 4.1.12
+    devDependencies:
+      '@repo/eslint-config':
+        specifier: workspace:*
+        version: link:../eslint-config
+      '@repo/typescript-config':
+        specifier: workspace:*
+        version: link:../typescript-config
+      '@types/node':
+        specifier: 22.15.3
+        version: 22.15.3
+      eslint:
+        specifier: ^9.34.0
+        version: 9.34.0(jiti@2.6.1)
+      sharp:
+        specifier: 0.34.5
+        version: 0.34.5
+      tsx:
+        specifier: 4.20.6
+        version: 4.20.6
+      typescript:
+        specifier: 5.9.2
+        version: 5.9.2
+
+  packages/native-fixtures:
+    devDependencies:
+      '@repo/chess-analysis':
+        specifier: workspace:*
+        version: link:../chess-analysis
+      '@repo/chess-fixtures':
+        specifier: workspace:*
+        version: link:../chess-fixtures
+      '@repo/chess-training':
+        specifier: workspace:*
+        version: link:../chess-training
+      '@repo/contracts':
+        specifier: workspace:*
+        version: link:../contracts
+      '@repo/eslint-config':
+        specifier: workspace:*
+        version: link:../eslint-config
+      '@repo/game-core':
+        specifier: workspace:*
+        version: link:../game-core
+      '@repo/typescript-config':
+        specifier: workspace:*
+        version: link:../typescript-config
+      '@types/node':
+        specifier: 22.15.3
+        version: 22.15.3
+      chess.js:
+        specifier: 1.4.0
+        version: 1.4.0
+      eslint:
+        specifier: ^9.34.0
+        version: 9.34.0(jiti@2.6.1)
+      tsx:
+        specifier: 4.20.6
+        version: 4.20.6
+      typescript:
+        specifier: 5.9.2
+        version: 5.9.2
+      zod:
+        specifier: 4.1.12
+        version: 4.1.12
+
   packages/typescript-config: {}
 
   packages/ui:

@@ -1,0 +1,308 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "v": 1,
+   "ref": "cmdyzu0sv31dvcrgj54c14zk5",
+   "status": "done",
+   "game": {
+    "mode": "imported",
+    "source": "chesscom",
+    "startFen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+    "startPly": 0,
+    "tc": {
+     "label": "Rapid 10+0",
+     "timeClass": "rapid",
+     "initialSec": 600,
+     "incSec": 0
+    },
+    "result": "1-0",
+    "endLabel": "1–0 resigned",
+    "playedAt": "2026-11-05T17:30:00.000Z",
+    "playedAtLabel": "Nov 5",
+    "opening": {
+     "eco": "D02",
+     "name": "Queen's Pawn Game: Zukertort Variation"
+    },
+    "legend": null
+   },
+   "players": {
+    "w": {
+     "name": "zukertort_zed",
+     "rating": 1192,
+     "initials": "ZU",
+     "kind": "external",
+     "isYou": false
+    },
+    "b": {
+     "name": "knightowl_88",
+     "rating": 1171,
+     "initials": "KN",
+     "kind": "member",
+     "isYou": true
+    }
+   },
+   "you": "b",
+   "moves": "d2d4 d7d5 g1f3 e7e6 c2c4 g7g6 b1c3 f8g7 c1f4 b8c6 c4d5 e6d5 c3b5 c6e5 f4e5 g7e5 f3e5 f7f6 e5d3 c8d7 b5c3 d8e7 d1b3 d7c6 c3d5 c6d5 b3d5 a8d8 d5b7 d8d4 e2e3 f6f5 b7a7 g8f6 a7d4",
+   "san": "d4 d5 Nf3 e6 c4 g6 Nc3 Bg7 Bf4 Nc6 cxd5 exd5 Nb5 Ne5 Bxe5 Bxe5 Nxe5 f6 Nd3 Bd7 Nc3 Qe7 Qb3 Bc6 Nxd5 Bxd5 Qxd5 Rd8 Qxb7 Rxd4 e3 f5 Qxa7 Nf6 Qxd4",
+   "clocks": [
+    600000,
+    600000,
+    594000,
+    596000,
+    589000,
+    576000,
+    585000,
+    574000,
+    580000,
+    573000,
+    575000,
+    570000,
+    570000,
+    487000,
+    566000,
+    479000,
+    551000,
+    461000,
+    539000,
+    452000,
+    535000,
+    450000,
+    527000,
+    438000,
+    516000,
+    431000,
+    514000,
+    425000,
+    503000,
+    422000,
+    493000,
+    403000,
+    481000,
+    400000,
+    478000
+   ],
+   "analysis": {
+    "version": 1,
+    "engineLabel": "Stockfish 18",
+    "depthLabel": "depth 18",
+    "gradedPlies": 35,
+    "totalPlies": 35,
+    "evals": [
+     30,
+     31,
+     30,
+     28,
+     28,
+     32,
+     78,
+     63,
+     62,
+     66,
+     163,
+     159,
+     240,
+     234,
+     425,
+     430,
+     434,
+     412,
+     453,
+     454,
+     453,
+     463,
+     511,
+     513,
+     523,
+     496,
+     502,
+     526,
+     550,
+     549,
+     546,
+     554,
+     552,
+     546,
+     689,
+     679
+    ],
+    "best": "d2d4 g8f6 c2c4 e7e6 c2c4 g8f6 c1g5 g8f6 c1g5 g8f6 c4d5 c6d4 c3b5 e8f8 f4e5 g7e5 d4e5 g8f6 e5d3 e8f7 b5c3 c7c6 d1b3 d7c6 e2e3 e7d7 b3d5 c7c6 d5b7 d8d4 e2e3 d4d7 b7c6 d4d7 a7d4",
+    "j": "kkkkkgEEEIbIGMbbEgbEbgbbEEGEbbbEEgb",
+    "accuracy": {
+     "w": 99,
+     "b": 84
+    },
+    "phaseAccuracy": {
+     "w": [
+      99,
+      100,
+      -1
+     ],
+     "b": [
+      81,
+      92,
+      -1
+     ]
+    },
+    "phases": {
+     "middlegamePly": 26,
+     "endgamePly": null
+    },
+    "counts": {
+     "w": [
+      0,
+      0,
+      2,
+      8,
+      5,
+      0,
+      3,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "b": [
+      0,
+      0,
+      0,
+      3,
+      5,
+      4,
+      2,
+      0,
+      0,
+      2,
+      1,
+      0,
+      0
+     ]
+    },
+    "failure": null,
+    "queue": null
+   },
+   "review": {
+    "textStatus": "ready",
+    "textJobQueued": false,
+    "summary": [
+     {
+      "t": "You played at 84 accuracy; your opponent at 99.",
+      "v": false
+     },
+     {
+      "t": "The game turned on move 6, when exd5 missed Nxd4.",
+      "v": false
+     },
+     {
+      "t": "2 moments are worth a second look.",
+      "v": false
+     }
+    ],
+    "coachLine": {
+     "t": "The game turned on move 6, when exd5 missed Nxd4.",
+     "v": false
+    },
+    "phaseLine": "Opening lost the thread · middlegame solid · endgame not reached",
+    "headline": "Inaccuracy · move 6",
+    "isClean": false,
+    "bestPly": 29,
+    "bestDecision": "Your best decision: 15…Rxd4.",
+    "moments": [
+     {
+      "ply": 9,
+      "moveLabel": "5…",
+      "judgement": "inaccuracy",
+      "playedUci": "b8c6",
+      "playedSan": "Nc6",
+      "bestUci": "g8f6",
+      "bestSan": "Nf6",
+      "accept": [
+       "g8f6"
+      ],
+      "line": "g8f6 e2e3 e8g8 a1c1 b7b6 c4d5 f6d5 c3d5",
+      "lineSan": "Nf6 e3 O-O Rc1 b6 cxd5 Nxd5 Nxd5",
+      "winBefore": 44,
+      "winAfter": 35.4,
+      "intent": "defend",
+      "ask": "Move 5. White just played Bf4. Something was available here. What would you play?",
+      "why": [
+       {
+        "t": "Nf6 protects the pawn on d5.",
+        "v": false
+       },
+       {
+        "t": "You lose about 9 win% points, so this is an inaccuracy, not a disaster.",
+        "v": false
+       }
+      ],
+      "plan": {
+       "attack": "You were thinking: attack. The engine’s idea here was to defend: Nf6 protects the pawn on d5.",
+       "defend": "Right instinct. Nf6 protects the pawn on d5.",
+       "trade": "You were thinking: trade. The engine’s idea here was to defend: Nf6 protects the pawn on d5.",
+       "improve": "You were thinking: improve a piece. The engine’s idea here was to defend: Nf6 protects the pawn on d5.",
+       "unsure": "The engine’s idea here was to defend: Nf6."
+      },
+      "inBank": true,
+      "card": {
+       "ref": "m_RXS4MI9eVzFJ2v",
+       "dueLabel": "Jan 12"
+      },
+      "result": "found",
+      "attempts": 1
+     },
+     {
+      "ply": 13,
+      "moveLabel": "7…",
+      "judgement": "mistake",
+      "playedUci": "c6e5",
+      "playedSan": "Ne5",
+      "bestUci": "e8f8",
+      "bestSan": "Kf8",
+      "accept": [
+       "e8f8"
+      ],
+      "line": "e8f8 b5c7 a8b8",
+      "lineSan": "Kf8 Nxc7 Rb8",
+      "winBefore": 29.7,
+      "winAfter": 17.3,
+      "intent": "improve",
+      "ask": "Move 7. White’s knight on b5 is eyeing your pawn on c7. What would you play?",
+      "why": [
+       {
+        "t": "Kf8 brings the king to f8.",
+        "v": false
+       },
+       {
+        "t": "After Ne5, Bxe5 wins material.",
+        "v": false
+       },
+       {
+        "t": "You lose about 12 win% points, so this is a mistake.",
+        "v": false
+       }
+      ],
+      "plan": {
+       "attack": "You were thinking: attack. The engine’s idea here was to improve a piece: Kf8 brings the king to f8.",
+       "defend": "You were thinking: defend. The engine’s idea here was to improve a piece: Kf8 brings the king to f8.",
+       "trade": "You were thinking: trade. The engine’s idea here was to improve a piece: Kf8 brings the king to f8.",
+       "improve": "Right instinct. Kf8 brings the king to f8.",
+       "unsure": "The engine’s idea here was to improve a piece: Kf8."
+      },
+      "inBank": false,
+      "card": null,
+      "result": "found_retry",
+      "attempts": 2
+     }
+    ],
+    "progress": {
+     "momentIndex": 2,
+     "startedAt": "2026-11-05T17:42:00.000Z",
+     "completedAt": "2026-11-05T17:49:00.000Z"
+    }
+   },
+   "share": null
+  }
+ }
+}

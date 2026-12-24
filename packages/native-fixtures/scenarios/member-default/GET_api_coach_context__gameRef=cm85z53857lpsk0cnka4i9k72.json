@@ -1,0 +1,87 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "scope": "game",
+   "thread": null,
+   "messages": [],
+   "nextCursor": null,
+   "game": {
+    "ref": "cm85z53857lpsk0cnka4i9k72",
+    "opponentName": "pirc_pirate",
+    "userName": "knightowl_88",
+    "userRating": 1178,
+    "opponentRating": 1159,
+    "userRatingLabel": "1178",
+    "opponentRatingLabel": "1159",
+    "userColor": "w",
+    "result": "1-0",
+    "openingName": "Pirc Defense"
+   },
+   "analysis": {
+    "status": "done",
+    "gradedPlies": 71,
+    "totalPlies": 71
+   },
+   "quota": {
+    "state": "ok",
+    "scope": null,
+    "period": "month",
+    "remainingToday": 26,
+    "remainingPeriod": 113,
+    "resetsAt": "2026-12-25T00:00:00.000Z",
+    "label": "ENGINE-CHECKED ANSWERS"
+   },
+   "limits": {
+    "questionMaxChars": 500
+   },
+   "plyView": {
+    "ply": 20,
+    "position": {
+     "fen": "r1bqkb1r/1p2np2/p1pp2pp/8/B2PN3/5N2/PPQ2PPP/R1B1K2R w KQkq - 2 11",
+     "sideToMove": "w",
+     "orient": "w",
+     "lastMove": {
+      "from": "g8",
+      "to": "e7",
+      "san": "Ne7"
+     },
+     "label": "After 10…Ne7 · White to move"
+    },
+    "explain": null,
+    "starter": {
+     "sentences": [
+      "I’ve been through your game against pirc_pirate. This is the moment that mattered: after 10…Ne7 you played 11.Bf4, and the review marked it a miss.",
+      "Ask me why, pick a question, or play a move on the board to ask “what if”. Every answer is checked against the engine before you see it."
+     ]
+    },
+    "suggestions": [
+     {
+      "key": "why_marked",
+      "label": "Why was 11.Bf4 a miss?"
+     },
+     {
+      "key": "plan",
+      "label": "What’s the plan here?"
+     },
+     {
+      "key": "what_if",
+      "label": "What if Qxc6+?"
+     }
+    ],
+    "engineLine": {
+     "fen": "r1bqkb1r/1p2np2/p1pp2pp/8/B2PN3/5N2/PPQ2PPP/R1B1K2R w KQkq - 2 11",
+     "moveNo": 11,
+     "sideToMove": "w",
+     "san": [
+      "Nf6#"
+     ],
+     "uci": [
+      "e4f6"
+     ],
+     "evalText": "M1"
+    }
+   }
+  }
+ }
+}

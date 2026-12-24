@@ -1,0 +1,145 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "player": {
+    "username": "martin_k",
+    "displayName": "martin_k",
+    "initials": "MA",
+    "avatarUrl": null,
+    "headline": {
+     "label": "Rapid",
+     "rating": 1198
+    },
+    "bio": null,
+    "countryCode": null,
+    "joinedAt": "2026-09-14T08:00:00.000Z",
+    "visibility": "public",
+    "ratings": {
+     "bullet": {
+      "rating": 1067,
+      "peak": 1103,
+      "games": 40,
+      "provisional": false
+     },
+     "blitz": {
+      "rating": 1142,
+      "peak": 1194,
+      "games": 118,
+      "provisional": false
+     },
+     "rapid": {
+      "rating": 1198,
+      "peak": 1226,
+      "games": 74,
+      "provisional": false
+     }
+    },
+    "gamesTotal": 232,
+    "gamesImported": 0,
+    "linked": [],
+    "ref": "cmy16c2xz38prrtqwdx3w8u93"
+   },
+   "access": "full",
+   "overview": {
+    "defaultPool": "rapid",
+    "ratingHistory": {
+     "pool": "rapid",
+     "points": [
+      [
+       1791916200,
+       1136
+      ],
+      [
+       1793125800,
+       1150
+      ],
+      [
+       1794335400,
+       1141
+      ],
+      [
+       1795285800,
+       1162
+      ],
+      [
+       1796322600,
+       1174
+      ],
+      [
+       1797100200,
+       1166
+      ],
+      [
+       1797705000,
+       1187
+      ],
+      [
+       1798050600,
+       1198
+      ]
+     ],
+     "first": 1136,
+     "last": 1198,
+     "peak": 1198,
+     "peakAt": "2026-12-23T18:30:00.000Z",
+     "delta": 62,
+     "aria": "rapid rating over 90 days, from 1136 to 1198, peak 1198"
+    },
+    "recentGames": [
+     {
+      "ref": "cm9od8qvol359s1na8cgumsl2",
+      "color": "w",
+      "result": "win",
+      "opponent": {
+       "name": "knightowl_88",
+       "rating": 1092,
+       "kind": "member"
+      },
+      "headline": null,
+      "opening": {
+       "eco": "C41",
+       "name": "Philidor Defense"
+      },
+      "positionTitle": null,
+      "tc": {
+       "label": "Blitz 3+2",
+       "timeClass": "blitz"
+      },
+      "playedAt": "2026-12-22T19:06:00.000Z",
+      "playedAtLabel": "Dec 22",
+      "ratingDelta": 19,
+      "source": "replay",
+      "finalFen": "rn1k3r/p1Q1Rpp1/8/1B5p/4P3/8/PPP2qPP/2K5 b - - 8 25",
+      "analysisStatus": "none",
+      "momentsCount": 0,
+      "accuracy": null,
+      "hasComparison": false
+     }
+    ],
+    "strengths": null,
+    "strengthsProgress": {
+     "analysed": 0,
+     "needed": 20
+    },
+    "milestones": [
+     {
+      "kind": "RATING_PEAK",
+      "key": "rapid",
+      "title": "New rapid peak 1198",
+      "detail": null,
+      "fen": null,
+      "href": null,
+      "progress": 1,
+      "target": 1,
+      "achievedAt": "2026-12-23T18:30:00.000Z"
+     }
+    ]
+   },
+   "states": {
+    "newUser": false,
+    "notLinked": true
+   }
+  }
+ }
+}

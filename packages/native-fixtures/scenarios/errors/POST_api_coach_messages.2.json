@@ -1,0 +1,18 @@
+{
+ "status": 429,
+ "headers": {
+  "retry-after": "19800"
+ },
+ "body": {
+  "error": {
+   "code": "fair_use_limit",
+   "message": "You've reached the fair-use limit for now. It resets soon.",
+   "details": {
+    "resetsAt": "2026-12-25T00:00:00.000Z",
+    "scope": "day"
+   },
+   "retryAfterSec": 19800,
+   "requestId": "fixture"
+  }
+ }
+}

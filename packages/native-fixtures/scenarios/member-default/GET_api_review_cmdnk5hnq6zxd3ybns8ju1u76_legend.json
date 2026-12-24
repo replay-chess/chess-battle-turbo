@@ -1,0 +1,163 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "v": 1,
+   "ref": "cmdnk5hnq6zxd3ybns8ju1u76",
+   "status": "ready",
+   "attempts": 1,
+   "analysisStatus": "done",
+   "legend": {
+    "name": "Morphy",
+    "fullName": "Paul Morphy",
+    "year": 1858,
+    "title": "Paul Morphy vs Duke Karl of Brunswick and Count Isouard",
+    "positionRef": "cmsidv4dxu73xdgg6vvvo0q1z"
+   },
+   "you": "w",
+   "players": {
+    "w": {
+     "name": "knightowl_88",
+     "rating": null,
+     "initials": "KN",
+     "kind": "member",
+     "isYou": true
+    },
+    "b": {
+     "name": "Duke Karl of Brunswick and Count Isouard",
+     "rating": 1400,
+     "initials": "DU",
+     "kind": "bot",
+     "isYou": false
+    }
+   },
+   "startFen": "rn2kb1r/p3qppp/2p2n2/1p2p1B1/2B1P3/1QN5/PPP2PPP/R3K2R w KQkq - 0 10",
+   "startPly": 18,
+   "matched": 8,
+   "compared": 8,
+   "divergence": null,
+   "evalAtDivergence": null,
+   "legendResult": "white_won",
+   "legendTotalMoves": 17,
+   "userResult": "win",
+   "summaryLine": "You found every one of Morphy’s moves.",
+   "paragraph": "You found every one of Morphy’s moves from move 10.",
+   "outcomeLine": "Morphy won this; you won.",
+   "yourLine": {
+    "uci": "c3b5 c6b5 c4b5 b8d7 e1c1 a8d8 d1d7 d8d7 h1d1 e7e6 b5d7 f6d7 b3b8 d7b8 d1d8",
+    "rows": [
+     {
+      "n": "10.",
+      "w": "Nxb5",
+      "b": "cxb5",
+      "mark": "match"
+     },
+     {
+      "n": "11.",
+      "w": "Bxb5+",
+      "b": "Nbd7",
+      "mark": "match"
+     },
+     {
+      "n": "12.",
+      "w": "O-O-O",
+      "b": "Rd8",
+      "mark": "match"
+     },
+     {
+      "n": "13.",
+      "w": "Rxd7",
+      "b": "Rxd7",
+      "mark": "match"
+     },
+     {
+      "n": "14.",
+      "w": "Rd1",
+      "b": "Qe6",
+      "mark": "match"
+     },
+     {
+      "n": "15.",
+      "w": "Bxd7+",
+      "b": "Nxd7",
+      "mark": "match"
+     },
+     {
+      "n": "16.",
+      "w": "Qb8+",
+      "b": "Nxb8",
+      "mark": "match"
+     },
+     {
+      "n": "17.",
+      "w": "Rd8#",
+      "b": null,
+      "mark": "match"
+     }
+    ]
+   },
+   "legendLine": {
+    "uci": "c3b5 c6b5 c4b5 b8d7 e1c1 a8d8 d1d7 d8d7 h1d1 e7e6 b5d7 f6d7 b3b8 d7b8 d1d8",
+    "rows": [
+     {
+      "n": "10.",
+      "w": "Nxb5",
+      "b": "cxb5",
+      "mark": "none"
+     },
+     {
+      "n": "11.",
+      "w": "Bxb5+",
+      "b": "Nbd7",
+      "mark": "none"
+     },
+     {
+      "n": "12.",
+      "w": "O-O-O",
+      "b": "Rd8",
+      "mark": "none"
+     },
+     {
+      "n": "13.",
+      "w": "Rxd7",
+      "b": "Rxd7",
+      "mark": "none"
+     },
+     {
+      "n": "14.",
+      "w": "Rd1",
+      "b": "Qe6",
+      "mark": "none"
+     },
+     {
+      "n": "15.",
+      "w": "Bxd7+",
+      "b": "Nxd7",
+      "mark": "none"
+     },
+     {
+      "n": "16.",
+      "w": "Qb8+",
+      "b": "Nxb8",
+      "mark": "none"
+     },
+     {
+      "n": "17.",
+      "w": "Rd8#",
+      "b": null,
+      "mark": "none"
+     }
+    ]
+   },
+   "practice": {
+    "ply": 0,
+    "href": "/practice?game=cmdnk5hnq6zxd3ybns8ju1u76&ply=0",
+    "botElo": 1400
+   },
+   "hasExplanation": false,
+   "explanation": null,
+   "audioUrl": null,
+   "updatedAt": "2026-12-23T08:26:00.000Z"
+  }
+ }
+}

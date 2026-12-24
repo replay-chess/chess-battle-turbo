@@ -1,0 +1,357 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "v": 1,
+   "ref": "cm0hdumnudvhhanl56x8eifnq",
+   "status": "done",
+   "game": {
+    "mode": "imported",
+    "source": "lichess",
+    "startFen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+    "startPly": 0,
+    "tc": {
+     "label": "Blitz 3+0",
+     "timeClass": "blitz",
+     "initialSec": 180,
+     "incSec": 0
+    },
+    "result": "1-0",
+    "endLabel": "1–0 checkmate",
+    "playedAt": "2026-11-28T22:39:00.000Z",
+    "playedAtLabel": "Nov 28",
+    "opening": {
+     "eco": "D00",
+     "name": "Queen's Pawn Game"
+    },
+    "legend": null
+   },
+   "players": {
+    "w": {
+     "name": "knightowl_88",
+     "rating": 1390,
+     "initials": "KN",
+     "kind": "member",
+     "isYou": true
+    },
+    "b": {
+     "name": "london_larry",
+     "rating": 1399,
+     "initials": "LO",
+     "kind": "external",
+     "isYou": false
+    }
+   },
+   "you": "w",
+   "moves": "d2d4 d7d5 e2e3 e7e6 f1d3 g8f6 c1d2 c7c6 b1c3 b8d7 g1f3 a7a6 d1e2 c6c5 d4c5 d7c5 e1c1 c5d3 e2d3 f8b4 h2h4 b4c3 d2c3 f6e4 c3g7 e4f2 d3a3 h8g8 g7h6 f2h1 d1h1 c8d7 f3g5 g8g6 a3f8",
+   "san": "d4 d5 e3 e6 Bd3 Nf6 Bd2 c6 Nc3 Nbd7 Nf3 a6 Qe2 c5 dxc5 Nxc5 O-O-O Nxd3+ Qxd3 Bb4 h4 Bxc3 Bxc3 Ne4 Bxg7 Nxf2 Qa3 Rg8 Bh6 Nxh1 Rxh1 Bd7 Ng5 Rg6 Qf8#",
+   "clocks": [
+    180000,
+    180000,
+    179000,
+    179000,
+    178000,
+    178000,
+    177000,
+    177000,
+    177000,
+    175000,
+    176000,
+    172000,
+    175000,
+    171000,
+    174000,
+    170000,
+    172000,
+    169000,
+    170000,
+    168000,
+    167000,
+    167000,
+    166000,
+    164000,
+    155000,
+    162000,
+    142000,
+    158000,
+    125000,
+    155000,
+    123000,
+    154000,
+    119000,
+    145000,
+    116000
+   ],
+   "analysis": {
+    "version": 1,
+    "engineLabel": "Stockfish 18",
+    "depthLabel": "depth 18",
+    "gradedPlies": 35,
+    "totalPlies": 35,
+    "evals": [
+     38,
+     33,
+     34,
+     13,
+     11,
+     3,
+     -1,
+     -39,
+     3,
+     1,
+     -2,
+     -12,
+     37,
+     -5,
+     -25,
+     -31,
+     -36,
+     -100,
+     -101,
+     -99,
+     66,
+     -31,
+     90,
+     77,
+     173,
+     177,
+     182,
+     -110,
+     -143,
+     -191,
+     -189,
+     -199,
+     -111,
+     -320,
+     29999,
+     30000
+    ],
+    "best": "e2e4 d7d5 c2c4 g8f6 g1f3 c7c5 b2b3 c7c5 c2c4 c6c5 g1f3 c6c5 e3e4 c6c5 d4c5 d7c5 e3e4 b7b5 e2d3 b7b5 e3e4 b4e7 d2c3 c8d7 c3g7 e4f2 d3f1 h8g8 a3c3 f2h1 d1h1 d8e7 g2g4 d8f6 a3f8",
+    "j": "kkkEEEggEEbggbbbIEbXIMbIbbXbgbbIXXb",
+    "accuracy": {
+     "w": 77,
+     "b": 45
+    },
+    "phaseAccuracy": {
+     "w": [
+      92,
+      63,
+      -1
+     ],
+     "b": [
+      91,
+      32,
+      -1
+     ]
+    },
+    "phases": {
+     "middlegamePly": 13,
+     "endgamePly": null
+    },
+    "counts": {
+     "w": [
+      0,
+      0,
+      0,
+      7,
+      2,
+      3,
+      2,
+      0,
+      0,
+      2,
+      0,
+      0,
+      2
+     ],
+     "b": [
+      0,
+      0,
+      0,
+      5,
+      4,
+      2,
+      1,
+      0,
+      0,
+      2,
+      1,
+      0,
+      2
+     ]
+    },
+    "failure": null,
+    "queue": null
+   },
+   "review": {
+    "textStatus": "ready",
+    "textJobQueued": false,
+    "summary": [
+     {
+      "t": "You played at 77 accuracy; your opponent at 45.",
+      "v": false
+     },
+     {
+      "t": "Your opening was the strongest part (92).",
+      "v": false
+     },
+     {
+      "t": "The game was decided on move 17 by your opponent’s Rg6.",
+      "v": false
+     },
+     {
+      "t": "3 moments are worth a second look.",
+      "v": false
+     }
+    ],
+    "coachLine": {
+     "t": "The game was decided on move 17 by your opponent’s Rg6.",
+     "v": false
+    },
+    "phaseLine": "Opening solid · middlegame slipped · endgame not reached",
+    "headline": "Opponent’s Rg6 decided it · move 17",
+    "isClean": false,
+    "bestPly": 24,
+    "bestDecision": "Your best decision: 13.Bxg7.",
+    "moments": [
+     {
+      "ply": 20,
+      "moveLabel": "11.",
+      "judgement": "inaccuracy",
+      "playedUci": "h2h4",
+      "playedSan": "h4",
+      "bestUci": "g2g4",
+      "bestSan": "g4",
+      "accept": [
+       "g2g4",
+       "e3e4"
+      ],
+      "line": "g2g4 e8g8 g4g5 b4c3 d2c3",
+      "lineSan": "g4 O-O g5 Bxc3 Bxc3",
+      "winBefore": 56,
+      "winAfter": 47.1,
+      "intent": "improve",
+      "ask": "Move 11. The position is still close. What would you play?",
+      "why": [
+       {
+        "t": "g4 brings the pawn to g4.",
+        "v": false
+       },
+       {
+        "t": "You lose about 9 win% points, so this is an inaccuracy, not a disaster.",
+        "v": false
+       }
+      ],
+      "plan": {
+       "attack": "You were thinking: attack. The engine’s idea here was to improve a piece: g4 brings the pawn to g4.",
+       "defend": "You were thinking: defend. The engine’s idea here was to improve a piece: g4 brings the pawn to g4.",
+       "trade": "You were thinking: trade. The engine’s idea here was to improve a piece: g4 brings the pawn to g4.",
+       "improve": "Right instinct. g4 brings the pawn to g4.",
+       "unsure": "The engine’s idea here was to improve a piece: g4."
+      },
+      "inBank": true,
+      "card": {
+       "ref": "m_eb9kqu26NZ2jD",
+       "dueLabel": "Jan 28"
+      },
+      "result": null,
+      "attempts": 0
+     },
+     {
+      "ply": 26,
+      "moveLabel": "14.",
+      "judgement": "blunder",
+      "playedUci": "d3a3",
+      "playedSan": "Qa3",
+      "bestUci": "d3d2",
+      "bestSan": "Qd2",
+      "accept": [
+       "d3d2",
+       "d3e2",
+       "d3f1"
+      ],
+      "line": "d3d2 f2h1 g7h8",
+      "lineSan": "Qd2 Nxh1 Bxh8",
+      "winBefore": 66.2,
+      "winAfter": 40,
+      "intent": "defend",
+      "ask": "Move 14. Black’s knight on f2 is eyeing your queen on d3. What would you play?",
+      "why": [
+       {
+        "t": "Qd2 takes the queen on d3 out of danger.",
+        "v": false
+       },
+       {
+        "t": "You lose about 26 win% points, so this is a blunder.",
+        "v": false
+       }
+      ],
+      "plan": {
+       "attack": "You were thinking: attack. The engine’s idea here was to defend: Qd2 takes the queen on d3 out of danger.",
+       "defend": "Right instinct. Qd2 takes the queen on d3 out of danger.",
+       "trade": "You were thinking: trade. The engine’s idea here was to defend: Qd2 takes the queen on d3 out of danger.",
+       "improve": "You were thinking: improve a piece. The engine’s idea here was to defend: Qd2 takes the queen on d3 out of danger.",
+       "unsure": "The engine’s idea here was to defend: Qd2."
+      },
+      "inBank": true,
+      "card": {
+       "ref": "m_cY0qP10uiXF54z",
+       "dueLabel": "Jan 1"
+      },
+      "result": null,
+      "attempts": 0
+     },
+     {
+      "ply": 32,
+      "moveLabel": "17.",
+      "judgement": "blunder",
+      "playedUci": "f3g5",
+      "playedSan": "Ng5",
+      "bestUci": "e3e4",
+      "bestSan": "e4",
+      "accept": [
+       "e3e4",
+       "g2g4"
+      ],
+      "line": "e3e4 d8e7 a3d3 d5e4 d3e4",
+      "lineSan": "e4 Qe7 Qd3 dxe4 Qxe4",
+      "winBefore": 39.9,
+      "winAfter": 23.5,
+      "intent": "improve",
+      "ask": "Move 17. You are under pressure. What would you play?",
+      "why": [
+       {
+        "t": "e4 brings the pawn to e4.",
+        "v": false
+       },
+       {
+        "t": "You lose about 16 win% points, so this is a blunder.",
+        "v": false
+       }
+      ],
+      "plan": {
+       "attack": "You were thinking: attack. The engine’s idea here was to improve a piece: e4 brings the pawn to e4.",
+       "defend": "You were thinking: defend. The engine’s idea here was to improve a piece: e4 brings the pawn to e4.",
+       "trade": "You were thinking: trade. The engine’s idea here was to improve a piece: e4 brings the pawn to e4.",
+       "improve": "Right instinct. e4 brings the pawn to e4.",
+       "unsure": "The engine’s idea here was to improve a piece: e4."
+      },
+      "inBank": true,
+      "card": {
+       "ref": "m_8HcfK5lRfn8mnf",
+       "dueLabel": "Mar 13"
+      },
+      "result": null,
+      "attempts": 0
+     }
+    ],
+    "progress": {
+     "momentIndex": 0,
+     "startedAt": null,
+     "completedAt": null
+    }
+   },
+   "share": null
+  }
+ }
+}

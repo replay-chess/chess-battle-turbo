@@ -1,0 +1,33 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "v": 1,
+   "analysis": {
+    "status": "done",
+    "gradedPlies": 39,
+    "totalPlies": 39,
+    "failedAtPly": null,
+    "retryable": false,
+    "retryAt": null,
+    "code": null,
+    "etaSec": null
+   },
+   "review": {
+    "ready": true,
+    "accuracy": 80,
+    "momentsCount": 3,
+    "isClean": false,
+    "coachLine": "The game turned on move 19, when Kf8 missed Ke7.",
+    "coachLineVerified": false
+   },
+   "comparison": null,
+   "bank": {
+    "count": 1,
+    "plies": [
+     15
+    ]
+   }
+  }
+ }
+}

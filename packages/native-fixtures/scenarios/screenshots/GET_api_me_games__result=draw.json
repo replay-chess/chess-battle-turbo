@@ -1,0 +1,76 @@
+{
+ "status": 200,
+ "body": {
+  "data": [
+   {
+    "ref": "cmd2o9kwbldd38x6wwozhl8ak",
+    "color": "w",
+    "result": "draw",
+    "opponent": {
+     "name": "Duke Karl of Brunswick and Count Isouard",
+     "rating": 1400,
+     "kind": "bot"
+    },
+    "headline": null,
+    "opening": {
+     "eco": "C41",
+     "name": "Philidor Defense"
+    },
+    "positionTitle": "Paul Morphy vs Duke Karl of Brunswick and Count Isouard",
+    "tc": {
+     "label": "Untimed",
+     "timeClass": "untimed"
+    },
+    "playedAt": "2026-12-20T09:15:00.000Z",
+    "playedAtLabel": "Dec 20",
+    "ratingDelta": null,
+    "source": "replay",
+    "finalFen": "r3kb1r/p2nqppp/5n2/1B2p1B1/4P3/1Q6/PPP2PPP/R3K2R w KQk - 13 18",
+    "analysisStatus": "none",
+    "momentsCount": 0,
+    "accuracy": null,
+    "hasComparison": false
+   },
+   {
+    "ref": "cm9d9m9aaa3wrnxf9phi42a2j",
+    "color": "b",
+    "result": "draw",
+    "opponent": {
+     "name": "zugzwang_zoe",
+     "rating": 1245,
+     "kind": "member",
+     "provisional": false
+    },
+    "headline": "Blunder · move 12",
+    "opening": {
+     "eco": "C00",
+     "name": "French Defense: King's Indian Attack"
+    },
+    "positionTitle": null,
+    "tc": {
+     "label": "Blitz 5+3",
+     "timeClass": "blitz"
+    },
+    "playedAt": "2026-12-12T21:12:00.000Z",
+    "playedAtLabel": "Dec 12",
+    "ratingDelta": null,
+    "source": "replay",
+    "finalFen": "5rk1/r1p2ppp/p7/Qp1B4/5B2/8/PP2qPPP/1R4K1 b - - 2 25",
+    "analysisStatus": "done",
+    "momentsCount": 3,
+    "accuracy": 79,
+    "hasComparison": false
+   }
+  ],
+  "meta": {
+   "nextCursor": null,
+   "filteredTotal": 2,
+   "counts": {
+    "all": 21,
+    "replay": 21,
+    "chesscom": 0,
+    "lichess": 0
+   }
+  }
+ }
+}

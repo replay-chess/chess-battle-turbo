@@ -1,0 +1,21 @@
+{
+ "status": 201,
+ "body": {
+  "data": {
+   "me": {
+    "participant": true,
+    "isHost": false,
+    "canLeave": true,
+    "seed": 6,
+    "of": 8,
+    "row": null,
+    "state": "idle",
+    "currentGameRef": null,
+    "inviteUrl": "https://replaychess.example.com/join-tournament/RQ834YQT?i=kn8.4T7QHW",
+    "accessCode": null,
+    "entitled": true
+   },
+   "lobbyUrl": "/tournaments/immortal-game-night"
+  }
+ }
+}

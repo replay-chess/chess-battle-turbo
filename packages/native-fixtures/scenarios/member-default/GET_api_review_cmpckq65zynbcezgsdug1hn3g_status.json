@@ -1,0 +1,35 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "v": 1,
+   "analysis": {
+    "status": "done",
+    "gradedPlies": 56,
+    "totalPlies": 56,
+    "failedAtPly": null,
+    "retryable": false,
+    "retryAt": null,
+    "code": null,
+    "etaSec": null
+   },
+   "review": {
+    "ready": true,
+    "accuracy": 85,
+    "momentsCount": 3,
+    "isClean": false,
+    "coachLine": "The game was decided on move 16 by your opponent’s f6.",
+    "coachLineVerified": false
+   },
+   "comparison": null,
+   "bank": {
+    "count": 3,
+    "plies": [
+     9,
+     27,
+     31
+    ]
+   }
+  }
+ }
+}

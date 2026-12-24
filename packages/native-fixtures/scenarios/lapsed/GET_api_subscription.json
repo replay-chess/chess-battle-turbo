@@ -1,0 +1,32 @@
+{
+ "status": 200,
+ "body": {
+  "entitled": false,
+  "plan": null,
+  "planKey": "monthly",
+  "interval": "month",
+  "priceCents": 500,
+  "status": "expired",
+  "subscriptionId": "sub_fixture",
+  "currentPeriodEnd": "2026-12-19T10:04:00.000Z",
+  "cancelAtPeriodEnd": false,
+  "trial": {
+   "active": false,
+   "used": true,
+   "endsAt": "2026-12-05T10:04:00.000Z",
+   "daysLeft": 0
+  },
+  "customerId": "cus_fixture",
+  "paywall": true,
+  "trialEligible": false,
+  "subscription": {
+   "id": "sub_fixture",
+   "status": "expired",
+   "productId": "prod_monthly",
+   "nextBillingDate": "2026-12-19T10:04:00.000Z",
+   "planKey": "monthly",
+   "interval": "month",
+   "priceCents": 500
+  }
+ }
+}

@@ -1,0 +1,8 @@
+{
+ "status": 200,
+ "headers": {
+  "content-type": "application/x-chess-pgn; charset=utf-8",
+  "content-disposition": "attachment; filename=\"replaychess-2026-12-05-Veselin Topalov.pgn\""
+ },
+ "body": "[Event \"Veselin Topalov vs Alexei Shirov\"]\n[Site \"ReplayChess\"]\n[Date \"2026.12.05\"]\n[White \"Veselin Topalov\"]\n[Black \"knightowl_88\"]\n[Result \"0-1\"]\n[ECO \"D85\"]\n[Opening \"Grünfeld Defense\"]\n[SetUp \"1\"]\n[FEN \"8/8/4kpp1/3p1b2/p6P/2B5/6P1/6K1 b - - 0 47\"]\n\n47... a3 48. g3 Be4 49. Kf1 Bb1 50. Kf2 Kf5 51. Ke3 Be4 52. Bd4 Bh1 53. Bc5 Kg4 54. Bd4 f5 55. Kf2 Bf3 56. Bg7 f4 57. gxf4 Kxf4 58. Ke1 Ke4 59. Kd2 d4 60. Bh6 a2 61. Bf8 Bh5 62. Ke1 a1=Q+ 63. Kf2 Qb2+ 64. Kg1 Bf3 65. Ba3 Qd2 66. Bb2 Qg2# 0-1\n"
+}

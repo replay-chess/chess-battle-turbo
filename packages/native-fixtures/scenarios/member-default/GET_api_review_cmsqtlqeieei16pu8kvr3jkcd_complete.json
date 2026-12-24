@@ -1,0 +1,41 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "v": 1,
+   "ref": "cmsqtlqeieei16pu8kvr3jkcd",
+   "header": {
+    "eyebrow": "Review · vs Veselin Topalov · 0–1",
+    "opponentName": "Veselin Topalov",
+    "resultLabel": "0–1"
+   },
+   "accuracy": 93,
+   "moments": [
+    {
+     "ply": 2,
+     "moveLabel": "48…",
+     "fenAfter": "8/8/4kpp1/3p4/4b2P/p1B3P1/8/6K1 w - - 1 49",
+     "playedSan": "Be4",
+     "bestSan": "Bg4",
+     "judgement": "inaccuracy",
+     "why0": "Bg4 brings the bishop to g4.",
+     "result": "found",
+     "inBank": true
+    }
+   ],
+   "found": 1,
+   "reviewed": 1,
+   "isClean": false,
+   "bestDecision": "Your best decision: 54…f5, the only move that held.",
+   "brilliant": 0,
+   "standouts": [],
+   "bestThisMonth": false,
+   "partial": false,
+   "shareEnabled": true,
+   "added": 1,
+   "nextDueAt": "2027-01-03T08:00:00.000Z",
+   "nextDueLabel": "Jan 3",
+   "drillHref": "/train/bank/session?game=cmsqtlqeieei16pu8kvr3jkcd"
+  }
+ }
+}

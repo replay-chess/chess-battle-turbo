@@ -1,0 +1,83 @@
+{
+ "status": 200,
+ "body": {
+  "data": [
+   {
+    "slug": "opera-game",
+    "title": "The Opera Game",
+    "white": "Paul Morphy",
+    "black": "Duke Karl of Brunswick and Count Isouard",
+    "event": "Paris Opera",
+    "year": 1858,
+    "fen": "rn2kb1r/p3qppp/2p2n2/1p2p1B1/2B1P3/1QN5/PPP2PPP/R3K2R w KQkq - 0 10",
+    "sideToMove": "w",
+    "heroSide": "w",
+    "themes": [
+     "attack"
+    ],
+    "blurb": "Morphy is two pieces ahead in development. Find the sacrifice that opens the king’s file.",
+    "tc": {
+     "initialSeconds": 300,
+     "incrementSeconds": 3
+    },
+    "label": "The Opera Game, move 10. White to move.",
+    "availableFrom": null
+   },
+   {
+    "slug": "byrne-fischer-1956",
+    "title": "The Game of the Century",
+    "white": "Donald Byrne",
+    "black": "Bobby Fischer",
+    "event": "Rosenwald Memorial, New York",
+    "year": 1956,
+    "fen": "r3r1k1/pp3pbp/1qp3p1/2B5/2BP2b1/Q1n2N2/P4PPP/3R1K1R b - - 3 17",
+    "sideToMove": "b",
+    "heroSide": "b",
+    "themes": [
+     "sacrifice"
+    ],
+    "blurb": "White attacks the queen. A 13-year-old found something better than saving it.",
+    "tc": {
+     "initialSeconds": 300,
+     "incrementSeconds": 3
+    },
+    "label": "The Game of the Century, move 17. Black to move.",
+    "availableFrom": null
+   },
+   {
+    "slug": "kasparov-topalov-1999",
+    "title": "Kasparov’s Immortal",
+    "white": "Garry Kasparov",
+    "black": "Veselin Topalov",
+    "event": "Wijk aan Zee",
+    "year": 1999,
+    "fen": "b2r3r/k4p1p/p2q1np1/NppP4/3p1Q2/P4PPB/1PP4P/1K1RR3 w - - 1 24",
+    "sideToMove": "w",
+    "heroSide": "w",
+    "themes": [
+     "sacrifice"
+    ],
+    "blurb": "The black king stands on a7. One rook move starts the longest king hunt of modern chess.",
+    "tc": {
+     "initialSeconds": 300,
+     "incrementSeconds": 3
+    },
+    "label": "Kasparov’s Immortal, move 24. White to move.",
+    "availableFrom": null
+   }
+  ],
+  "meta": {
+   "nextCursor": null,
+   "themes": [
+    {
+     "key": "attack",
+     "count": 1
+    },
+    {
+     "key": "sacrifice",
+     "count": 2
+    }
+   ]
+  }
+ }
+}

@@ -1,0 +1,211 @@
+{
+ "status": 200,
+ "body": {
+  "data": [
+   {
+    "slug": "adolf-anderssen",
+    "ref": "cmppg3eh0il2wc0nyglfj7dfl",
+    "name": "Adolf Anderssen",
+    "initials": "AA",
+    "years": "1818–1879",
+    "living": false,
+    "eraKey": "romantic",
+    "style": "Sacrificial",
+    "portrait": {
+     "url96": "fixture://images/legend-adolf-anderssen",
+     "url256": "fixture://images/legend-adolf-anderssen",
+     "credit": "Public domain"
+    },
+    "positionsCount": 1,
+    "lessonsCount": 1,
+    "playSlug": "anderssen-kieseritzky-1851"
+   },
+   {
+    "slug": "paul-morphy",
+    "ref": "cmse2wrr1xqruidnmvbr2l744",
+    "name": "Paul Morphy",
+    "initials": "PM",
+    "years": "1837–1884",
+    "living": false,
+    "eraKey": "romantic",
+    "style": "Attacking",
+    "portrait": {
+     "url96": "fixture://images/legend-paul-morphy",
+     "url256": "fixture://images/legend-paul-morphy",
+     "credit": "Public domain"
+    },
+    "positionsCount": 1,
+    "lessonsCount": 1,
+    "playSlug": "opera-game"
+   },
+   {
+    "slug": "wilhelm-steinitz",
+    "ref": "cm3k2w9ls8m5pmxmdxo90fwe0",
+    "name": "Wilhelm Steinitz",
+    "initials": "WS",
+    "years": "1836–1900",
+    "living": false,
+    "eraKey": "classical",
+    "style": "Positional",
+    "portrait": {
+     "url96": "fixture://images/legend-wilhelm-steinitz",
+     "url256": "fixture://images/legend-wilhelm-steinitz",
+     "credit": "Public domain"
+    },
+    "positionsCount": 0,
+    "lessonsCount": 0,
+    "playSlug": null
+   },
+   {
+    "slug": "emanuel-lasker",
+    "ref": "cmvey47mdk2xtmoum0piresh9",
+    "name": "Emanuel Lasker",
+    "initials": "EL",
+    "years": "1868–1941",
+    "living": false,
+    "eraKey": "classical",
+    "style": "Practical",
+    "portrait": {
+     "url96": "fixture://images/legend-emanuel-lasker",
+     "url256": "fixture://images/legend-emanuel-lasker",
+     "credit": "Public domain"
+    },
+    "positionsCount": 0,
+    "lessonsCount": 0,
+    "playSlug": null
+   },
+   {
+    "slug": "jose-raul-capablanca",
+    "ref": "cmjtbj7rprxajrqztpsxtuioi",
+    "name": "José Raúl Capablanca",
+    "initials": "JR",
+    "years": "1888–1942",
+    "living": false,
+    "eraKey": "classical",
+    "style": "Endgame",
+    "portrait": {
+     "url96": "fixture://images/legend-jose-raul-capablanca",
+     "url256": "fixture://images/legend-jose-raul-capablanca",
+     "credit": "Public domain"
+    },
+    "positionsCount": 0,
+    "lessonsCount": 0,
+    "playSlug": null
+   },
+   {
+    "slug": "alexander-alekhine",
+    "ref": "cmlcrscv3xgxdo6d5fm9r01sd",
+    "name": "Alexander Alekhine",
+    "initials": "AA",
+    "years": "1892–1946",
+    "living": false,
+    "eraKey": "classical",
+    "style": "Attacking",
+    "portrait": {
+     "url96": "fixture://images/legend-alexander-alekhine",
+     "url256": "fixture://images/legend-alexander-alekhine",
+     "credit": "Public domain"
+    },
+    "positionsCount": 0,
+    "lessonsCount": 0,
+    "playSlug": null
+   },
+   {
+    "slug": "mikhail-botvinnik",
+    "ref": "cmthaczzdg8t2279nrqkcv81p",
+    "name": "Mikhail Botvinnik",
+    "initials": "MB",
+    "years": "1911–1995",
+    "living": false,
+    "eraKey": "soviet",
+    "style": "Scientific",
+    "portrait": {
+     "url96": "fixture://images/legend-mikhail-botvinnik",
+     "url256": "fixture://images/legend-mikhail-botvinnik",
+     "credit": "Public domain"
+    },
+    "positionsCount": 0,
+    "lessonsCount": 0,
+    "playSlug": null
+   },
+   {
+    "slug": "mikhail-tal",
+    "ref": "cmbiyxyis9ok9b8mm4f599l3h",
+    "name": "Mikhail Tal",
+    "initials": "MT",
+    "years": "1936–1992",
+    "living": false,
+    "eraKey": "soviet",
+    "style": "Sacrificial",
+    "portrait": {
+     "url96": "fixture://images/legend-mikhail-tal",
+     "url256": "fixture://images/legend-mikhail-tal",
+     "credit": "Public domain"
+    },
+    "positionsCount": 0,
+    "lessonsCount": 0,
+    "playSlug": null
+   },
+   {
+    "slug": "bobby-fischer",
+    "ref": "cmwurw0de85kk403w93e7l2h7",
+    "name": "Bobby Fischer",
+    "initials": "BF",
+    "years": "1943–2008",
+    "living": false,
+    "eraKey": "modern",
+    "style": "Precise",
+    "portrait": {
+     "url96": "fixture://images/legend-bobby-fischer",
+     "url256": "fixture://images/legend-bobby-fischer",
+     "credit": "Public domain"
+    },
+    "positionsCount": 1,
+    "lessonsCount": 0,
+    "playSlug": "byrne-fischer-1956"
+   },
+   {
+    "slug": "garry-kasparov",
+    "ref": "cmakjv1bsfm8x1u4tfg0vvs1n",
+    "name": "Garry Kasparov",
+    "initials": "GK",
+    "years": "b. 1963",
+    "living": true,
+    "eraKey": "modern",
+    "style": "Dynamic",
+    "portrait": null,
+    "positionsCount": 1,
+    "lessonsCount": 0,
+    "playSlug": "kasparov-topalov-1999"
+   },
+   {
+    "slug": "alexei-shirov",
+    "ref": "cmom0pfuknv7lfx1rnnqgoly5",
+    "name": "Alexei Shirov",
+    "initials": "AS",
+    "years": "b. 1972",
+    "living": true,
+    "eraKey": "modern",
+    "style": "Tactical",
+    "portrait": null,
+    "positionsCount": 1,
+    "lessonsCount": 1,
+    "playSlug": "topalov-shirov-1998"
+   },
+   {
+    "slug": "veselin-topalov",
+    "ref": "cmbn6e0s6cdt9o5i2kbx2o7jb",
+    "name": "Veselin Topalov",
+    "initials": "VT",
+    "years": "b. 1975",
+    "living": true,
+    "eraKey": "modern",
+    "style": "Aggressive",
+    "portrait": null,
+    "positionsCount": 0,
+    "lessonsCount": 0,
+    "playSlug": null
+   }
+  ]
+ }
+}

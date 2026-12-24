@@ -1,0 +1,96 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "tournament": {
+    "ref": "cm79ayfpzef1piq3lw1e3geb5",
+    "slug": "game-of-the-century-cup",
+    "name": "Game of the Century Cup",
+    "description": "Black to move, and a queen to give away.",
+    "clock": {
+     "initialSeconds": 180,
+     "incrementSeconds": 2,
+     "label": "Blitz 3+2",
+     "pool": "blitz"
+    },
+    "durationMinutes": 60,
+    "source": {
+     "order": 0,
+     "label": "The Game of the Century, Rosenwald Memorial, New York 1956",
+     "fen": "r3r1k1/pp3pbp/1qp3p1/2B5/2BP2b1/Q1n2N2/P4PPP/3R1K1R b - - 3 17",
+     "sideToMove": "b",
+     "note": "Fischer’s position after 17.Kf1."
+    },
+    "positionsCount": 1,
+    "players": 19,
+    "cap": 64,
+    "liveGames": 0,
+    "phase": "finished",
+    "startsAt": "2026-12-06T19:45:00.000Z",
+    "lobbyOpensAt": "2026-12-06T18:45:00.000Z",
+    "endsAt": "2026-12-06T20:45:00.000Z",
+    "lateJoinUntil": "2026-12-06T20:35:00.000Z",
+    "finishedAt": "2026-12-06T20:49:00.000Z",
+    "scoring": {
+     "win": 2,
+     "draw": 1,
+     "fire": true
+    },
+    "topAvatars": [
+     {
+      "ref": "cmf0bzaw9uwxzm9fa7pqs6c3x",
+      "username": "isolani_ida",
+      "displayName": "isolani_ida",
+      "initials": "IS",
+      "avatarUrl": null,
+      "rating": 1385
+     },
+     {
+      "ref": "cmlt9ekwr7pjhphm6wf908mqr",
+      "username": "king_walk_ken",
+      "displayName": "king_walk_ken",
+      "initials": "KI",
+      "avatarUrl": null,
+      "rating": 1403
+     },
+     {
+      "ref": "cm8zyjy3guvsqm7td9n1dtqfs",
+      "username": "zugzwang_zoe",
+      "displayName": "zugzwang_zoe",
+      "initials": "ZU",
+      "avatarUrl": "fixture://images/avatar-zoe",
+      "rating": 1240
+     },
+     {
+      "ref": "cm5wkvt9nox3qi91wgv1m7yta",
+      "username": "bishop_pair_bob",
+      "displayName": "bishop_pair_bob",
+      "initials": "BI",
+      "avatarUrl": "fixture://images/avatar-bishop",
+      "rating": 1277
+     },
+     {
+      "ref": "cmob37lis22jkt6c78yvs0zyb",
+      "username": "en_passant_eve",
+      "displayName": "en_passant_eve",
+      "initials": "EN",
+      "avatarUrl": null,
+      "rating": 1394
+     }
+    ],
+    "visibility": "public"
+   },
+   "format": "arena",
+   "inviter": {
+    "ref": "cmutdz7gmsmxzspe8tqyfouze",
+    "username": "vera_b",
+    "displayName": "vera_b",
+    "initials": "VE",
+    "avatarUrl": "fixture://images/avatar-vera",
+    "rating": 1206
+   },
+   "joinState": "closed",
+   "serverNow": 1798137000000
+  }
+ }
+}

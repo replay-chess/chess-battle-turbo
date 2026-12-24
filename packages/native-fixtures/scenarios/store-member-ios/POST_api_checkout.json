@@ -1,0 +1,10 @@
+{
+ "status": 409,
+ "body": {
+  "error": {
+   "code": "already_subscribed",
+   "message": "You already have a membership.",
+   "requestId": "fixture"
+  }
+ }
+}

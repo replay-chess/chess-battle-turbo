@@ -1,0 +1,19 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "status": "completed",
+   "lastPly": null,
+   "stars": 3,
+   "bestStars": 3,
+   "attempts": 1,
+   "milestone": null,
+   "next": {
+    "slug": "shirov-bishop-h3",
+    "title": "The Bishop on h3",
+    "legendShort": "Shirov"
+   },
+   "planDone": 1
+  }
+ }
+}

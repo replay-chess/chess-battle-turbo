@@ -1,0 +1,63 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "v": 1,
+   "ref": "cmardno9b34bxzyejz7zp3w9x",
+   "header": {
+    "eyebrow": "Review · vs queens_gambit_kid · 1–0",
+    "opponentName": "queens_gambit_kid",
+    "resultLabel": "1–0"
+   },
+   "accuracy": 80,
+   "moments": [
+    {
+     "ply": 15,
+     "moveLabel": "8…",
+     "fenAfter": "rn1qkb1r/ppp2p2/5p1p/4p3/3P2b1/2N1PN2/PP3PPP/R2QKB1R w KQkq - 0 9",
+     "playedSan": "e5",
+     "bestSan": "c6",
+     "judgement": "mistake",
+     "why0": "c6 brings the pawn to c6.",
+     "result": null,
+     "inBank": true
+    },
+    {
+     "ply": 33,
+     "moveLabel": "17…",
+     "fenAfter": "r3k2r/p1p1qp2/3b1p2/2N5/2Q4p/4P3/PP3PPP/2R2RK1 w kq - 0 18",
+     "playedSan": "h4",
+     "bestSan": "Qe5",
+     "judgement": "inaccuracy",
+     "why0": "Qe5 aims the queen at the king.",
+     "result": null,
+     "inBank": false
+    },
+    {
+     "ply": 37,
+     "moveLabel": "19…",
+     "fenAfter": "r4k1r/p1p2p2/3b1p2/1QN1q3/7p/4P2P/PP3PP1/2R2RK1 w - - 3 20",
+     "playedSan": "Kf8",
+     "bestSan": "Ke7",
+     "judgement": "blunder",
+     "why0": "Ke7 answers the check.",
+     "result": null,
+     "inBank": false
+    }
+   ],
+   "found": 0,
+   "reviewed": 0,
+   "isClean": false,
+   "bestDecision": "Your best decision: 14…c5.",
+   "brilliant": 0,
+   "standouts": [],
+   "bestThisMonth": false,
+   "partial": true,
+   "shareEnabled": true,
+   "added": 1,
+   "nextDueAt": "2027-01-01T08:00:00.000Z",
+   "nextDueLabel": "Jan 1",
+   "drillHref": "/train/bank/session?game=cmardno9b34bxzyejz7zp3w9x"
+  }
+ }
+}

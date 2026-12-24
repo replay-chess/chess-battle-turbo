@@ -1,0 +1,217 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "serverNow": "2026-12-24T18:30:00.000Z",
+   "dayKey": "2026-12-24",
+   "weekdayLabel": "Thursday",
+   "plannedMinutes": 18,
+   "state": "default",
+   "streak": {
+    "current": 5,
+    "best": 17,
+    "week": [
+     true,
+     true,
+     true,
+     false,
+     false,
+     false,
+     false
+    ],
+    "aria": "5-day streak: trained Monday to Wednesday"
+   },
+   "plan": {
+    "steps": [
+     {
+      "kind": "bank",
+      "title": "Review 10 due mistakes",
+      "subtitle": "Mistake Bank · 9 games · ~8 min",
+      "estMin": 8,
+      "status": "due",
+      "href": "/train/bank/session?plan=1"
+     },
+     {
+      "kind": "puzzles",
+      "title": "3 fork puzzles at your level",
+      "subtitle": "Your lowest-mastery theme · rating 1366 · ~4 min",
+      "estMin": 4,
+      "status": "next",
+      "href": "/train/puzzles?theme=fork&n=3&source=plan"
+     },
+     {
+      "kind": "lesson",
+      "title": "Legend lesson: The Opera Game",
+      "subtitle": "Development beats material · ~6 min",
+      "estMin": 6,
+      "status": "next",
+      "href": "/learn/lessons/morphy-opera-game?from=plan"
+     }
+    ],
+    "done": 0,
+    "total": 3,
+    "basis": "games20",
+    "cta": {
+     "kind": "start",
+     "label": "Start Today's Plan · ~18 min",
+     "href": null
+    },
+    "footnote": "Built from your last 20 games. Daily cap: 10 reviews."
+   },
+   "due": {
+    "shown": 10,
+    "raw": 18,
+    "capRemaining": 10,
+    "cap": 10,
+    "waitingLine": "8 more wait for later days. FSRS keeps it to 10 a day.",
+    "preview": [
+     {
+      "cardRef": "m_MTuhJzynU3lBWd",
+      "fen": "r2q3k/2p1br1n/p1n1p2B/4p3/p3P2P/3P1N2/PPP1Q3/2K3RR w - - 3 19",
+      "orient": "w",
+      "lastMove": [
+       "g8",
+       "h8"
+      ],
+      "themeLabel": "Recapture first",
+      "opponent": "kings_gambit_kim",
+      "moveNo": 19,
+      "label": "Due: recapture first vs kings_gambit_kim, move 19"
+     },
+     {
+      "cardRef": "m_T4EC4jY1jujAP4",
+      "fen": "r2qkb1r/ppp1pppp/2n1bn2/8/3P4/2NQ1N2/PP2PPPP/R1B1KB1R b KQkq - 6 7",
+      "orient": "b",
+      "lastMove": [
+       "c4",
+       "d3"
+      ],
+      "themeLabel": "Opening",
+      "opponent": "opposite_sq",
+      "moveNo": 7,
+      "label": "Due: opening vs opposite_sq, move 7"
+     },
+     {
+      "cardRef": "m_DzE3E69P13YeXO",
+      "fen": "r1bqr1k1/ppp2pbp/2n2np1/3Pp1B1/2B5/2NP1N1P/PPP2PP1/R2Q1RK1 b - - 0 9",
+      "orient": "b",
+      "lastMove": [
+       "e4",
+       "d5"
+      ],
+      "themeLabel": "King safety",
+      "opponent": "rook_lift_lu",
+      "moveNo": 9,
+      "label": "Due: king safety vs rook_lift_lu, move 9"
+     },
+     {
+      "cardRef": "m_cYqpFhpuQQLqST",
+      "fen": "7r/4Rp1p/pk1r1np1/1p1b4/1P6/1N1p1PPB/2P4P/1K1R4 w - - 0 29",
+      "orient": "w",
+      "lastMove": [
+       "a8",
+       "d5"
+      ],
+      "themeLabel": "Middlegame",
+      "opponent": "knightrider_ro",
+      "moveNo": 29,
+      "label": "Due: middlegame vs knightrider_ro, move 29"
+     }
+    ]
+   },
+   "nextBatch": {
+    "at": "2026-12-25T04:00:00.000Z",
+    "atLabel": "04:00",
+    "count": 9,
+    "whenLabel": "tomorrow at 04:00",
+    "dayStartHour": 4,
+    "dayKey": "2026-12-25",
+    "todayKey": "2026-12-24",
+    "todayEndsAt": "2026-12-25T04:00:00.000Z"
+   },
+   "allTraining": {
+    "bank": {
+     "due": 10,
+     "total": 81
+    },
+    "puzzles": {
+     "themes": [
+      {
+       "key": "fork",
+       "label": "Forks",
+       "pct": 24
+      },
+      {
+       "key": "pin",
+       "label": "Pins",
+       "pct": 74
+      },
+      {
+       "key": "hangingPiece",
+       "label": "Loose pieces",
+       "pct": 68
+      }
+     ]
+    },
+    "weakness": {
+     "label": "Missed threats",
+     "inBank": 10,
+     "href": "/train/weakness/missed-threat?from=hub"
+    }
+   },
+   "mastery": [
+    {
+     "key": "pin",
+     "label": "Pins",
+     "pct": 74
+    },
+    {
+     "key": "hangingPiece",
+     "label": "Loose pieces",
+     "pct": 68
+    },
+    {
+     "key": "skewer",
+     "label": "Skewers",
+     "pct": 57
+    },
+    {
+     "key": "backRankMate",
+     "label": "Back rank",
+     "pct": 53
+    }
+   ],
+   "keepGoing": null,
+   "puzzleRating": {
+    "value": 1366,
+    "provisional": false
+   },
+   "prefs": {
+    "timeZone": "Europe/London",
+    "dayStartHour": 4,
+    "releaseHour": 8
+   },
+   "lessons": [
+    {
+     "legendSlug": "paul-morphy",
+     "legendShort": "Morphy",
+     "done": 1,
+     "total": 3,
+     "nextSlug": "morphy-opera-game"
+    },
+    {
+     "legendSlug": "bobby-fischer",
+     "legendShort": "Fischer",
+     "done": 0,
+     "total": 2,
+     "nextSlug": "fischer-game-of-the-century"
+    }
+   ],
+   "openingLines": {
+    "due": 1,
+    "total": 4,
+    "nextDueLabel": "tomorrow at 08:00"
+   }
+  }
+ }
+}

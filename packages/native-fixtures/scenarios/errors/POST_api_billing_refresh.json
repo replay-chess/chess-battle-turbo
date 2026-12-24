@@ -1,0 +1,10 @@
+{
+ "status": 502,
+ "body": {
+  "error": {
+   "code": "upstream_unavailable",
+   "message": "A service we depend on is unavailable. Try again shortly.",
+   "requestId": "fixture"
+  }
+ }
+}

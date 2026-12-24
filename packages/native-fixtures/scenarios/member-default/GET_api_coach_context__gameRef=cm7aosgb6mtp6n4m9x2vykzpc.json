@@ -1,0 +1,97 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "scope": "game",
+   "thread": null,
+   "messages": [],
+   "nextCursor": null,
+   "game": {
+    "ref": "cm7aosgb6mtp6n4m9x2vykzpc",
+    "opponentName": "kings_gambit_kim",
+    "userName": "knightowl_88",
+    "userRating": 1402,
+    "opponentRating": 1391,
+    "userRatingLabel": "1402",
+    "opponentRatingLabel": "1391",
+    "userColor": "w",
+    "result": "1-0",
+    "openingName": "King's Gambit Declined: Queen's Knight Defense"
+   },
+   "analysis": {
+    "status": "done",
+    "gradedPlies": 45,
+    "totalPlies": 45
+   },
+   "quota": {
+    "state": "ok",
+    "scope": null,
+    "period": "month",
+    "remainingToday": 26,
+    "remainingPeriod": 113,
+    "resetsAt": "2026-12-25T00:00:00.000Z",
+    "label": "ENGINE-CHECKED ANSWERS"
+   },
+   "limits": {
+    "questionMaxChars": 500
+   },
+   "plyView": {
+    "ply": 36,
+    "position": {
+     "fen": "r2q3k/2p1br1n/p1n1p2B/4p3/p3P2P/3P1N2/PPP1Q3/2K3RR w - - 3 19",
+     "sideToMove": "w",
+     "orient": "w",
+     "lastMove": {
+      "from": "g8",
+      "to": "h8",
+      "san": "Kh8"
+     },
+     "label": "After 18…Kh8 · White to move"
+    },
+    "explain": null,
+    "starter": {
+     "sentences": [
+      "I’ve been through your game against kings_gambit_kim. This is the moment that mattered: after 18…Kh8 you played 19.Rg4, and the review marked it a blunder.",
+      "Ask me why, pick a question, or play a move on the board to ask “what if”. Every answer is checked against the engine before you see it."
+     ]
+    },
+    "suggestions": [
+     {
+      "key": "why_marked",
+      "label": "Why was 19.Rg4 a blunder?"
+     },
+     {
+      "key": "plan",
+      "label": "What’s the plan here?"
+     },
+     {
+      "key": "what_if",
+      "label": "What if Nxe5?"
+     }
+    ],
+    "engineLine": {
+     "fen": "r2q3k/2p1br1n/p1n1p2B/4p3/p3P2P/3P1N2/PPP1Q3/2K3RR w - - 3 19",
+     "moveNo": 19,
+     "sideToMove": "w",
+     "san": [
+      "Ng5",
+      "Bxg5+",
+      "hxg5",
+      "a3",
+      "g6",
+      "Nd4"
+     ],
+     "uci": [
+      "f3g5",
+      "e7g5",
+      "h4g5",
+      "a4a3",
+      "g5g6",
+      "c6d4"
+     ],
+     "evalText": "+3.9"
+    }
+   }
+  }
+ }
+}

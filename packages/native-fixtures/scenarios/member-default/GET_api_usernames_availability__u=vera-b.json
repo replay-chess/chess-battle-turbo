@@ -1,0 +1,10 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "available": false,
+   "reason": "taken",
+   "suggestion": "knightowl_881"
+  }
+ }
+}

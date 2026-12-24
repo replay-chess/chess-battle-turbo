@@ -1,0 +1,67 @@
+{
+ "status": 200,
+ "body": {
+  "data": [
+   {
+    "slug": "italian-game",
+    "eco": "C50",
+    "name": "Italian Game",
+    "line": "1.e4 e5 2.Nf3 Nc6 3.Bc4",
+    "placement": "r1bqkbnr/pppp1ppp/2n5/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R",
+    "sideToMove": "b"
+   },
+   {
+    "slug": "ruy-lopez",
+    "eco": "C60",
+    "name": "Ruy Lopez",
+    "line": "1.e4 e5 2.Nf3 Nc6 3.Bb5",
+    "placement": "r1bqkbnr/pppp1ppp/2n5/1B2p3/4P3/5N2/PPPP1PPP/RNBQK2R",
+    "sideToMove": "b"
+   },
+   {
+    "slug": "philidor-defense",
+    "eco": "C41",
+    "name": "Philidor Defense",
+    "line": "1.e4 e5 2.Nf3 d6",
+    "placement": "rnbqkbnr/ppp2ppp/3p4/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R",
+    "sideToMove": "w"
+   },
+   {
+    "slug": "french-defense",
+    "eco": "C00",
+    "name": "French Defense",
+    "line": "1.e4 e6",
+    "placement": "rnbqkbnr/pppp1ppp/4p3/8/4P3/8/PPPP1PPP/RNBQKBNR",
+    "sideToMove": "w"
+   },
+   {
+    "slug": "scotch-game",
+    "eco": "C44",
+    "name": "Scotch Game",
+    "line": "1.e4 e5 2.Nf3 Nc6 3.d4",
+    "placement": "r1bqkbnr/pppp1ppp/2n5/4p3/3PP3/5N2/PPP2PPP/RNBQKB1R",
+    "sideToMove": "b"
+   },
+   {
+    "slug": "kings-gambit",
+    "eco": "C30",
+    "name": "King's Gambit",
+    "line": "1.e4 e5 2.f4",
+    "placement": "rnbqkbnr/pppp1ppp/8/4p3/4PP2/8/PPPP2PP/RNBQKBNR",
+    "sideToMove": "b"
+   },
+   {
+    "slug": "vienna-game",
+    "eco": "C25",
+    "name": "Vienna Game",
+    "line": "1.e4 e5 2.Nc3",
+    "placement": "rnbqkbnr/pppp1ppp/8/4p3/4P3/2N5/PPPP1PPP/R1BQKBNR",
+    "sideToMove": "b"
+   }
+  ],
+  "meta": {
+   "nextCursor": null,
+   "total": 7
+  }
+ }
+}

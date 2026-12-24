@@ -1,0 +1,137 @@
+{
+ "status": 200,
+ "body": {
+  "data": [
+   {
+    "ref": "cm4fmecejs4p60q1e6erzoo3r",
+    "color": "w",
+    "result": "win",
+    "opponent": {
+     "name": "pawnstorm22",
+     "rating": 1081,
+     "kind": "member",
+     "provisional": false
+    },
+    "headline": "Opponent’s Ba5 decided it · move 14",
+    "opening": {
+     "eco": "C41",
+     "name": "Philidor Defense"
+    },
+    "positionTitle": null,
+    "tc": {
+     "label": "Blitz 3+2",
+     "timeClass": "blitz"
+    },
+    "playedAt": "2026-12-22T19:52:00.000Z",
+    "playedAtLabel": "Dec 22",
+    "ratingDelta": 14,
+    "source": "replay",
+    "finalFen": "1k1R4/7R/8/4pB1p/7r/2P2P1P/PP2K3/6b1 b - - 6 43",
+    "analysisStatus": "done",
+    "momentsCount": 1,
+    "accuracy": 95,
+    "hasComparison": false
+   },
+   {
+    "ref": "cmho02ush5kg6i4pyqridvpbw",
+    "color": "b",
+    "result": "loss",
+    "opponent": {
+     "name": "lucena_now",
+     "rating": 1386,
+     "kind": "member",
+     "provisional": false
+    },
+    "headline": "Blunder · move 14",
+    "opening": {
+     "eco": "C41",
+     "name": "Philidor Defense"
+    },
+    "positionTitle": null,
+    "tc": {
+     "label": "Blitz 3+2",
+     "timeClass": "blitz"
+    },
+    "playedAt": "2026-12-22T19:38:00.000Z",
+    "playedAtLabel": "Dec 22",
+    "ratingDelta": -5,
+    "source": "replay",
+    "finalFen": "1k6/1QR3p1/4P3/p5Bp/8/P4PP1/1PP4P/2K4R b - - 0 32",
+    "analysisStatus": "done",
+    "momentsCount": 2,
+    "accuracy": 78,
+    "hasComparison": false
+   },
+   {
+    "ref": "cme0l2f8b0fzglp80ino0eyy6",
+    "color": "w",
+    "result": "win",
+    "opponent": {
+     "name": "e4_enjoyer",
+     "rating": 1189,
+     "kind": "member",
+     "provisional": false
+    },
+    "headline": "Opponent’s Rxc2 decided it · move 28",
+    "opening": {
+     "eco": "C41",
+     "name": "Philidor Defense"
+    },
+    "positionTitle": null,
+    "tc": {
+     "label": "Blitz 3+2",
+     "timeClass": "blitz"
+    },
+    "playedAt": "2026-12-22T19:21:00.000Z",
+    "playedAtLabel": "Dec 22",
+    "ratingDelta": 19,
+    "source": "replay",
+    "finalFen": "k6R/1R6/2B1p3/4p3/4P2K/5P2/8/2B5 b - - 0 68",
+    "analysisStatus": "done",
+    "momentsCount": 3,
+    "accuracy": 84,
+    "hasComparison": false
+   },
+   {
+    "ref": "cm9od8qvol359s1na8cgumsl2",
+    "color": "b",
+    "result": "loss",
+    "opponent": {
+     "name": "martin_k",
+     "rating": 1140,
+     "kind": "member",
+     "provisional": false
+    },
+    "headline": "Blunder · move 18",
+    "opening": {
+     "eco": "C41",
+     "name": "Philidor Defense"
+    },
+    "positionTitle": null,
+    "tc": {
+     "label": "Blitz 3+2",
+     "timeClass": "blitz"
+    },
+    "playedAt": "2026-12-22T19:06:00.000Z",
+    "playedAtLabel": "Dec 22",
+    "ratingDelta": -13,
+    "source": "replay",
+    "finalFen": "rn1k3r/p1Q1Rpp1/8/1B5p/4P3/8/PPP2qPP/2K5 b - - 8 25",
+    "analysisStatus": "done",
+    "momentsCount": 3,
+    "accuracy": 71,
+    "hasComparison": false
+   }
+  ],
+  "meta": {
+   "nextCursor": null,
+   "filteredTotal": 4,
+   "counts": {
+    "all": 52,
+    "replay": 23,
+    "chesscom": 21,
+    "lichess": 8
+   }
+  }
+ }
+}

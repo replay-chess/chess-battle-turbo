@@ -1,0 +1,98 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "snapshot": {
+    "v": 2,
+    "ref": "cmp16ilxj7afsp2i6jwpytdlp",
+    "seq": 0,
+    "serverNow": 1798137000000,
+    "mode": "ONLINE",
+    "rated": false,
+    "timeClass": "blitz",
+    "tc": {
+     "initialMs": 180000,
+     "incrementMs": 0,
+     "label": "3+0"
+    },
+    "header": {
+     "left": "",
+     "right": "Blitz 3+0 · casual"
+    },
+    "position": null,
+    "startFen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+    "startPly": 0,
+    "prefix": {
+     "sans": "",
+     "startMoveNo": 1,
+     "startsBlack": false
+    },
+    "moves": "e2e4 e7e5 g1f3",
+    "clocksMs": [
+     178400,
+     177900,
+     176200
+    ],
+    "fen": "rnbqkbnr/pppp1ppp/8/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R b KQkq - 1 2",
+    "turn": "b",
+    "inCheck": false,
+    "phase": "ended",
+    "study": null,
+    "firstMove": null,
+    "clocks": {
+     "w": 176200,
+     "b": 177900,
+     "run": null,
+     "at": 1797451080000
+    },
+    "frozen": null,
+    "players": {
+     "w": {
+      "ref": "cmuujys5j8ilp39q05a1srrg1",
+      "displayName": "knightowl_88",
+      "initials": "KN",
+      "avatarUrl": "fixture://images/avatar-knightowl",
+      "rating": 1084,
+      "isBot": false,
+      "online": false,
+      "graceEndsAt": null
+     },
+     "b": {
+      "ref": "cm5wkvt9nox3qi91wgv1m7yta",
+      "displayName": "bishop_pair_bob",
+      "initials": "BP",
+      "avatarUrl": "fixture://images/avatar-bishop",
+      "rating": 1281,
+      "isBot": false,
+      "online": false,
+      "graceEndsAt": null
+     }
+    },
+    "you": {
+     "role": "player",
+     "color": "w"
+    },
+    "drawOffer": null,
+    "canOfferAtPly": {
+     "w": 0,
+     "b": 0
+    },
+    "rematch": null,
+    "spectators": 0,
+    "result": {
+     "winner": "b",
+     "method": "timeout",
+     "ply": 3,
+     "endedAt": 1797451080000
+    },
+    "status": "COMPLETED",
+    "watchable": true,
+    "updatedAt": 1797451080000,
+    "rev": 0
+   },
+   "ratings": null,
+   "pairCapped": false,
+   "positionSlug": null
+  }
+ }
+}

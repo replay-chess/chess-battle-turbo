@@ -1,0 +1,109 @@
+{
+ "v": 1,
+ "name": "queue-no-opponent",
+ "title": "Online search 1+0: the range widens after 20 seconds, nobody comes within a minute",
+ "start": "command",
+ "open": "/play",
+ "hello": {
+  "bootId": "fixtureBoot1",
+  "useq": 40,
+  "serverNow": 1798137000000
+ },
+ "always": {
+  "clock:ping": {
+   "ok": true,
+   "c": "$c",
+   "s": "$now"
+  },
+  "session:refresh_token": {
+   "ok": true,
+   "ent": 1799173800
+  },
+  "presence:watch": {
+   "ok": true,
+   "states": []
+  },
+  "presence:unwatch": {
+   "ok": true
+  },
+  "game:leave": {
+   "ok": true
+  },
+  "queue:leave": {
+   "ok": true
+  },
+  "tournament:unwatch": {
+   "ok": true
+  },
+  "tournament:cancel_search": {
+   "ok": true
+  },
+  "live:list": {
+   "ok": true,
+   "games": []
+  }
+ },
+ "steps": [
+  {
+   "do": "wait",
+   "t": 0,
+   "command": "queue:join",
+   "payload": {
+    "tc": "1+0"
+   }
+  },
+  {
+   "do": "ack",
+   "t": 40,
+   "afterMs": 40,
+   "payload": {
+    "ok": true,
+    "poolKey": "bullet:std",
+    "pool": "bullet",
+    "preset": "1+0",
+    "joinedAt": 1798137000000,
+    "serverNow": 1798137000000,
+    "rating": {
+     "value": 883,
+     "provisional": false
+    },
+    "range": {
+     "min": 783,
+     "max": 983,
+     "plusMinus": 100
+    },
+    "widenAt": 1798137020000,
+    "mergeAt": 1798137020000,
+    "timeoutAt": 1798137060000,
+    "studySeconds": 0,
+    "preview": null
+   }
+  },
+  {
+   "do": "emit",
+   "t": 20000,
+   "afterMs": 19960,
+   "event": "queue:status",
+   "payload": {
+    "widened": true,
+    "range": {
+     "min": 683,
+     "max": 1083,
+     "plusMinus": 200
+    },
+    "merged": true,
+    "group": "bullet"
+   }
+  },
+  {
+   "do": "emit",
+   "t": 60000,
+   "afterMs": 40000,
+   "event": "queue:timeout",
+   "payload": {
+    "searchedMs": 60000,
+    "poolKey": "bullet:std"
+   }
+  }
+ ]
+}

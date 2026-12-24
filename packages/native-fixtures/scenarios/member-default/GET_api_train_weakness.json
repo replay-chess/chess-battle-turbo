@@ -1,0 +1,190 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "v": 1,
+   "status": "ready",
+   "scope": {
+    "timeClasses": [
+     "RAPID",
+     "BLITZ"
+    ],
+    "since": "2026-11-05T17:30:00.000Z",
+    "months": 6,
+    "maxGames": 300
+   },
+   "scopeLabel": "37 games · rapid and blitz · since Nov 2026",
+   "scopeLabelShort": "37 games · since Nov 2026",
+   "games": {
+    "analysed": 37,
+    "inScope": 37,
+    "pending": 0,
+    "required": 20,
+    "preliminaryFrom": 5
+   },
+   "progress": null,
+   "updating": {
+    "newGames": 0
+   },
+   "band": {
+    "min": 1100,
+    "max": 1300,
+    "label": "1100–1300",
+    "source": "chesscom"
+   },
+   "rating": 1366,
+   "headline": {
+    "text": "You lose most points to missed threats in the middlegame.",
+    "short": "You lose most points to missed threats in the middlegame.",
+    "verified": true
+   },
+   "listMode": "vs_band",
+   "top": [
+    {
+     "rank": 1,
+     "pattern": "rc:missedThreat",
+     "slug": "missed-threat",
+     "label": "Missed threats",
+     "noun": "threat",
+     "unit": "per100",
+     "you": 1.4,
+     "band": 0.3,
+     "trend": "unknown",
+     "trendLabel": "Not enough recent games for a trend",
+     "events": 12,
+     "where": "Middlegame · 7 of the last 20 games",
+     "example": {
+      "fen": "r1bqr1kb/pp3p1p/2n1pnpB/2pp4/2P1P2N/2NP4/PP2BPPP/R2Q1RK1 w - - 0 13",
+      "orient": "w",
+      "mistakeRef": "m_MTvGzgnuGuoo"
+     },
+     "inBank": 10,
+     "matchable": true,
+     "lesson": null
+    },
+    {
+     "rank": 2,
+     "pattern": "pin",
+     "slug": "pin",
+     "label": "Missed pins",
+     "noun": "pin",
+     "unit": "per100",
+     "you": 1,
+     "band": 0.3,
+     "trend": "unknown",
+     "trendLabel": "Not enough recent games for a trend",
+     "events": 8,
+     "where": "Middlegame · 3 of the last 20 games",
+     "example": {
+      "fen": "rn2kbnr/pp2pppp/1qp3b1/3pP3/3P4/3B1N2/PPP2PPP/RNBQK2R w KQkq - 5 6",
+      "orient": "w",
+      "mistakeRef": "m_YFk1AgEGmWRFC"
+     },
+     "inBank": 3,
+     "matchable": true,
+     "lesson": null
+    }
+   ],
+   "more": [],
+   "preliminary": [],
+   "weekPlan": [
+    {
+     "kind": "drill",
+     "label": "Drill missed threats",
+     "sub": "10 positions · 6 from your games + 4 matched puzzles",
+     "href": "/train/weakness/missed-threat"
+    },
+    {
+     "kind": "puzzles",
+     "label": "Defend the threat puzzles at 1366",
+     "sub": "3 drills a session, under a minute each",
+     "href": "/train/puzzles?theme=defensiveMove&n=3"
+    }
+   ],
+   "breakdown": {
+    "phase": {
+     "sentence": "Accuracy by phase. You are above your band in every phase.",
+     "rows": [
+      {
+       "phase": "opening",
+       "label": "Opening",
+       "you": 81,
+       "band": 75
+      },
+      {
+       "phase": "middlegame",
+       "label": "Middlegame",
+       "you": 72,
+       "band": 67
+      },
+      {
+       "phase": "endgame",
+       "label": "Endgame",
+       "you": 91,
+       "band": 80
+      }
+     ]
+    },
+    "clock": {
+     "sentence": "Blunders per 100 moves, by time left on your clock. Below 2 minutes the rate drops.",
+     "ariaLabel": "Blunders per 100 moves: over 5 minutes 7.1, 2 to 5 minutes 7.5, 1 to 2 minutes 6.2, under 1 minute 0.0",
+     "buckets": [
+      {
+       "key": "gt5",
+       "label": "> 5 min",
+       "per100": 7.1,
+       "moves": 337
+      },
+      {
+       "key": "2to5",
+       "label": "2–5 min",
+       "per100": 7.5,
+       "moves": 362
+      },
+      {
+       "key": "1to2",
+       "label": "1–2 min",
+       "per100": 6.2,
+       "moves": 81
+      },
+      {
+       "key": "lt1",
+       "label": "< 1 min",
+       "per100": 0,
+       "moves": 50
+      }
+     ]
+    },
+    "openings": [
+     {
+      "family": "Philidor Defence",
+      "ecoRange": "C41",
+      "games": 6,
+      "scorePct": 67,
+      "note": "most_played"
+     },
+     {
+      "family": "Two Knights Defence",
+      "ecoRange": "C55–C59",
+      "games": 3,
+      "scorePct": 0,
+      "note": "most_points_lost"
+     }
+    ],
+    "strengths": [
+     "You convert won positions: 16 of your last 17 games that reached +3 or better ended in a win.",
+     "Your endgame accuracy is 91, above players at your level (80)."
+    ]
+   },
+   "offers": {
+    "includeBullet": null
+   },
+   "failure": null,
+   "version": 4,
+   "seenVersion": 4,
+   "algoVersion": 1,
+   "computedAt": "2026-12-24T16:31:00.000Z",
+   "snapshotKey": "2026-12-21.my1s3bmo"
+  }
+ }
+}

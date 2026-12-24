@@ -1,0 +1,101 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "snapshot": {
+    "v": 2,
+    "ref": "cmdnk5hnq6zxd3ybns8ju1u76",
+    "seq": 0,
+    "serverNow": 1798137000000,
+    "mode": "BOT",
+    "rated": false,
+    "timeClass": "untimed",
+    "tc": null,
+    "header": {
+     "left": "Paul Morphy vs Duke Karl of Brunswick and Count Isouard 1858",
+     "right": "vs Engine 1400 · unrated"
+    },
+    "position": {
+     "name": "The Opera Game",
+     "event": "Paris Opera",
+     "year": 1858,
+     "afterLabel": "after 9…b5",
+     "legendSide": "w",
+     "sideToMove": "w"
+    },
+    "startFen": "rn2kb1r/p3qppp/2p2n2/1p2p1B1/2B1P3/1QN5/PPP2PPP/R3K2R w KQkq - 0 10",
+    "startPly": 18,
+    "prefix": {
+     "sans": "e4 e5 Nf3 d6 d4 Bg4 dxe5 Bxf3 Qxf3 dxe5 Bc4 Nf6 Qb3 Qe7 Nc3 c6 Bg5 b5",
+     "startMoveNo": 1,
+     "startsBlack": false
+    },
+    "moves": "c3b5 c6b5 c4b5 b8d7 e1c1 a8d8 d1d7 d8d7 h1d1 e7e6 b5d7 f6d7 b3b8 d7b8 d1d8",
+    "clocksMs": [],
+    "fen": "1n1Rkb1r/p4ppp/4q3/4p1B1/4P3/8/PPP2PPP/2K5 b k - 1 17",
+    "turn": "b",
+    "inCheck": true,
+    "phase": "ended",
+    "study": null,
+    "firstMove": null,
+    "clocks": {
+     "w": 0,
+     "b": 0,
+     "run": null,
+     "at": 1798014000000
+    },
+    "frozen": null,
+    "players": {
+     "w": {
+      "ref": "cmuujys5j8ilp39q05a1srrg1",
+      "displayName": "knightowl_88",
+      "initials": "KN",
+      "avatarUrl": "fixture://images/avatar-knightowl",
+      "rating": null,
+      "isBot": false,
+      "online": false,
+      "graceEndsAt": null
+     },
+     "b": {
+      "ref": null,
+      "displayName": "Engine 1400",
+      "initials": "EN",
+      "avatarUrl": null,
+      "rating": 1400,
+      "isBot": true,
+      "online": true,
+      "graceEndsAt": null
+     }
+    },
+    "you": {
+     "role": "player",
+     "color": "w"
+    },
+    "drawOffer": null,
+    "canOfferAtPly": {
+     "w": 0,
+     "b": 0
+    },
+    "rematch": null,
+    "spectators": 0,
+    "result": {
+     "winner": "w",
+     "method": "checkmate",
+     "ply": 33,
+     "endedAt": 1798014000000
+    },
+    "status": "COMPLETED",
+    "watchable": false,
+    "updatedAt": 1798014000000,
+    "rev": 0,
+    "bot": {
+     "elo": 1400,
+     "name": "Engine 1400"
+    }
+   },
+   "ratings": null,
+   "pairCapped": false,
+   "positionSlug": "opera-game"
+  }
+ }
+}

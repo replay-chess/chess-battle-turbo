@@ -1,0 +1,41 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "slug": "opera-game",
+   "title": "The Opera Game",
+   "white": "Paul Morphy",
+   "black": "Duke Karl of Brunswick and Count Isouard",
+   "event": "Paris Opera",
+   "year": 1858,
+   "fen": "rn2kb1r/p3qppp/2p2n2/1p2p1B1/2B1P3/1QN5/PPP2PPP/R3K2R w KQkq - 0 10",
+   "sideToMove": "w",
+   "heroSide": "w",
+   "themes": [
+    "attack"
+   ],
+   "blurb": "Morphy is two pieces ahead in development. Find the sacrifice that opens the king’s file.",
+   "tc": {
+    "initialSeconds": 300,
+    "incrementSeconds": 3
+   },
+   "label": "The Opera Game, move 10. White to move.",
+   "availableFrom": null,
+   "round": null,
+   "ecoCode": "C41",
+   "openingName": "Philidor Defense",
+   "legendRefs": {
+    "white": {
+     "slug": "paul-morphy",
+     "name": "Paul Morphy",
+     "living": false
+    },
+    "black": null
+   },
+   "prefixSans": "e4 e5 Nf3 d6 d4 Bg4 dxe5 Bxf3 Qxf3 dxe5 Bc4 Nf6 Qb3 Qe7 Nc3 c6 Bg5 b5",
+   "startPly": 18,
+   "hasExplanation": false,
+   "articles": []
+  }
+ }
+}

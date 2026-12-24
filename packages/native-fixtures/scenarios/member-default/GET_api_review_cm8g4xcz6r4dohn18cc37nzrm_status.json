@@ -1,0 +1,28 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "v": 1,
+   "analysis": {
+    "status": "done",
+    "gradedPlies": 37,
+    "totalPlies": 37,
+    "failedAtPly": null,
+    "retryable": false,
+    "retryAt": null,
+    "code": null,
+    "etaSec": null
+   },
+   "review": {
+    "ready": true,
+    "accuracy": 96,
+    "momentsCount": 0,
+    "isClean": true,
+    "coachLine": "The game was decided on move 9 by your opponent’s Nxe4.",
+    "coachLineVerified": false
+   },
+   "comparison": null,
+   "bank": null
+  }
+ }
+}

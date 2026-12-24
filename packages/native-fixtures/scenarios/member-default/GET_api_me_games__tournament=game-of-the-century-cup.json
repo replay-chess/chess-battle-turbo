@@ -1,0 +1,47 @@
+{
+ "status": 200,
+ "body": {
+  "data": [
+   {
+    "ref": "cmdql8jnmu8dfwdm6xjfuki0p",
+    "color": "b",
+    "result": "loss",
+    "opponent": {
+     "name": "bishop_pair_bob",
+     "rating": 1283,
+     "kind": "member",
+     "provisional": false
+    },
+    "headline": "Blunder · move 18",
+    "opening": {
+     "eco": "D92",
+     "name": "Grünfeld Defense"
+    },
+    "positionTitle": null,
+    "tc": {
+     "label": "Blitz 3+2",
+     "timeClass": "blitz"
+    },
+    "playedAt": "2026-12-06T20:14:00.000Z",
+    "playedAtLabel": "Dec 6",
+    "ratingDelta": -7,
+    "source": "replay",
+    "finalFen": "2R1Q3/8/5k2/1p6/p5K1/P1B3P1/8/8 b - - 2 55",
+    "analysisStatus": "done",
+    "momentsCount": 3,
+    "accuracy": 84,
+    "hasComparison": false
+   }
+  ],
+  "meta": {
+   "nextCursor": null,
+   "filteredTotal": 1,
+   "counts": {
+    "all": 52,
+    "replay": 23,
+    "chesscom": 21,
+    "lichess": 8
+   }
+  }
+ }
+}

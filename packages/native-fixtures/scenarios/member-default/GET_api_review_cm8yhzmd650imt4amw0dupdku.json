@@ -1,0 +1,303 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "v": 1,
+   "ref": "cm8yhzmd650imt4amw0dupdku",
+   "status": "done",
+   "game": {
+    "mode": "imported",
+    "source": "lichess",
+    "startFen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+    "startPly": 0,
+    "tc": {
+     "label": "Blitz 5+3",
+     "timeClass": "blitz",
+     "initialSec": 300,
+     "incSec": 3
+    },
+    "result": "1-0",
+    "endLabel": "1–0 resigned",
+    "playedAt": "2026-12-10T22:07:00.000Z",
+    "playedAtLabel": "Dec 10",
+    "opening": {
+     "eco": "C53",
+     "name": "Italian Game: Classical Variation, La Bourdonnais Variation"
+    },
+    "legend": null
+   },
+   "players": {
+    "w": {
+     "name": "evans_eva",
+     "rating": 1417,
+     "initials": "EV",
+     "kind": "external",
+     "isYou": false
+    },
+    "b": {
+     "name": "knightowl_88",
+     "rating": 1404,
+     "initials": "KN",
+     "kind": "member",
+     "isYou": true
+    }
+   },
+   "you": "b",
+   "moves": "e2e4 e7e5 g1f3 b8c6 f1c4 f8c5 c2c3 d7d6 d2d4 e5d4 c3d4 c5b6 e1g1 g8f6 e4e5 f6d7 e5d6 c7d6 f1e1 c6e7 f3g5 e8g8 d1h5 d7f6 c4f7 f8f7 h5f7 g8h8 e1e7 d8e7 f7e7",
+   "san": "e4 e5 Nf3 Nc6 Bc4 Bc5 c3 d6 d4 exd4 cxd4 Bb6 O-O Nf6 e5 Nd7 exd6 cxd6 Re1+ Ne7 Ng5 O-O Qh5 Nf6 Bxf7+ Rxf7 Qxf7+ Kh8 Rxe7 Qxe7 Qxe7",
+   "clocks": [
+    300000,
+    300000,
+    302000,
+    301000,
+    305000,
+    302000,
+    306000,
+    304000,
+    309000,
+    305000,
+    312000,
+    308000,
+    302000,
+    310000,
+    304000,
+    306000,
+    302000,
+    307000,
+    304000,
+    308000,
+    297000,
+    308000,
+    289000,
+    305000,
+    276000,
+    306000,
+    278000,
+    307000,
+    276000,
+    305000,
+    278000
+   ],
+   "analysis": {
+    "version": 1,
+    "engineLabel": "Stockfish 18",
+    "depthLabel": "depth 18",
+    "gradedPlies": 31,
+    "totalPlies": 31,
+    "evals": [
+     39,
+     35,
+     44,
+     37,
+     39,
+     30,
+     27,
+     27,
+     69,
+     65,
+     72,
+     72,
+     70,
+     32,
+     47,
+     -53,
+     269,
+     135,
+     167,
+     181,
+     214,
+     88,
+     146,
+     38,
+     36,
+     28,
+     518,
+     513,
+     522,
+     525,
+     614,
+     605
+    ],
+    "best": "d2d4 e7e6 g1f3 b8c6 d2d4 g8f6 c2c3 g8f6 d2d4 e5d4 c3d4 c5b6 c4b5 c8g4 d4d5 d6e5 c1g5 e8g8 f1e1 c6e7 c1g5 e8g8 g5h7 d7f6 c4f7 g8h8 h5f7 g8h8 e1e7 d8g8 f7e7",
+    "j": "kkkkkkkkkkkkgEIXMgbbMIIGbXGFbgb",
+    "accuracy": {
+     "w": 84,
+     "b": 62
+    },
+    "phaseAccuracy": {
+     "w": [
+      79,
+      -1,
+      -1
+     ],
+     "b": [
+      56,
+      -1,
+      -1
+     ]
+    },
+    "phases": {
+     "middlegamePly": 29,
+     "endgamePly": null
+    },
+    "counts": {
+     "w": [
+      0,
+      0,
+      1,
+      4,
+      0,
+      1,
+      6,
+      0,
+      0,
+      2,
+      2,
+      0,
+      0
+     ],
+     "b": [
+      0,
+      0,
+      1,
+      1,
+      1,
+      2,
+      6,
+      1,
+      0,
+      1,
+      0,
+      0,
+      2
+     ]
+    },
+    "failure": null,
+    "queue": null
+   },
+   "review": {
+    "textStatus": "ready",
+    "textJobQueued": false,
+    "summary": [
+     {
+      "t": "You played at 62 accuracy; your opponent at 84.",
+      "v": false
+     },
+     {
+      "t": "The game turned on move 13, when Rxf7 lost the exchange.",
+      "v": false
+     },
+     {
+      "t": "2 moments are worth a second look.",
+      "v": false
+     }
+    ],
+    "coachLine": {
+     "t": "The game turned on move 13, when Rxf7 lost the exchange.",
+     "v": false
+    },
+    "phaseLine": "Opening lost the thread · middlegame not reached · endgame not reached",
+    "headline": "Lost the exchange · move 13",
+    "isClean": false,
+    "bestPly": 23,
+    "bestDecision": "Your best decision: 12…Nf6, the only move that held.",
+    "moments": [
+     {
+      "ply": 15,
+      "moveLabel": "8…",
+      "judgement": "blunder",
+      "playedUci": "f6d7",
+      "playedSan": "Nd7",
+      "bestUci": "d6e5",
+      "bestSan": "dxe5",
+      "accept": [
+       "d6e5"
+      ],
+      "line": "d6e5 d4d5 c6a5",
+      "lineSan": "dxe5 d5 Na5",
+      "winBefore": 54.9,
+      "winAfter": 27.1,
+      "intent": "trade",
+      "ask": "Move 8. White’s pawn on e5 is eyeing your knight on f6. What would you play?",
+      "why": [
+       {
+        "t": "dxe5 trades on e5.",
+        "v": false
+       },
+       {
+        "t": "You lose about 28 win% points, so this is a blunder.",
+        "v": false
+       }
+      ],
+      "plan": {
+       "attack": "You were thinking: attack. The engine’s idea here was to trade: dxe5 trades on e5.",
+       "defend": "You were thinking: defend. The engine’s idea here was to trade: dxe5 trades on e5.",
+       "trade": "Right instinct. dxe5 trades on e5.",
+       "improve": "You were thinking: improve a piece. The engine’s idea here was to trade: dxe5 trades on e5.",
+       "unsure": "The engine’s idea here was to trade: dxe5."
+      },
+      "inBank": true,
+      "card": {
+       "ref": "m_FKz8rwTG35wlnk",
+       "dueLabel": "Jan 11"
+      },
+      "result": null,
+      "attempts": 0
+     },
+     {
+      "ply": 25,
+      "moveLabel": "13…",
+      "judgement": "blunder",
+      "playedUci": "f8f7",
+      "playedSan": "Rxf7",
+      "bestUci": "g8h8",
+      "bestSan": "Kh8",
+      "accept": [
+       "g8h8"
+      ],
+      "line": "g8h8 h5d1 e7f5 b1c3 b6d4",
+      "lineSan": "Kh8 Qd1 Nf5 Nc3 Bxd4",
+      "winBefore": 47.4,
+      "winAfter": 12.9,
+      "intent": "defend",
+      "ask": "Move 13. The position is still close. What would you play?",
+      "why": [
+       {
+        "t": "Kh8 answers the check.",
+        "v": false
+       },
+       {
+        "t": "After Rxf7, Qxf7+ wins material.",
+        "v": false
+       },
+       {
+        "t": "You lose about 34 win% points, so this is the move that decided the game.",
+        "v": false
+       }
+      ],
+      "plan": {
+       "attack": "You were thinking: attack. The engine’s idea here was to defend: Kh8 answers the check.",
+       "defend": "Right instinct. Kh8 answers the check.",
+       "trade": "You were thinking: trade. The engine’s idea here was to defend: Kh8 answers the check.",
+       "improve": "You were thinking: improve a piece. The engine’s idea here was to defend: Kh8 answers the check.",
+       "unsure": "The engine’s idea here was to defend: Kh8."
+      },
+      "inBank": true,
+      "card": {
+       "ref": "m_LA3oAM2p34wYyS",
+       "dueLabel": "Tomorrow"
+      },
+      "result": null,
+      "attempts": 0
+     }
+    ],
+    "progress": {
+     "momentIndex": 0,
+     "startedAt": null,
+     "completedAt": null
+    }
+   },
+   "share": null
+  }
+ }
+}

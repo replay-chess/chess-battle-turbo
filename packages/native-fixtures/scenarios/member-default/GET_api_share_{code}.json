@@ -1,0 +1,10 @@
+{
+ "status": 410,
+ "body": {
+  "error": {
+   "code": "gone",
+   "message": "This review is no longer shared.",
+   "requestId": "fixture"
+  }
+ }
+}

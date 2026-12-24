@@ -1,0 +1,291 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "platform": "ios",
+   "topics": [
+    {
+     "id": "getting-started",
+     "name": "Getting started",
+     "description": "Linking Chess.com, importing, pricing"
+    },
+    {
+     "id": "training",
+     "name": "Training",
+     "description": "Puzzles, patterns, time controls"
+    },
+    {
+     "id": "coach-review",
+     "name": "Coach & review",
+     "description": "Verified lines, grades, Mistake Bank"
+    },
+    {
+     "id": "billing",
+     "name": "Billing",
+     "description": "Prices, cancelling, payments"
+    },
+    {
+     "id": "account",
+     "name": "Account",
+     "description": "Password, email, connected accounts"
+    }
+   ],
+   "answers": [
+    {
+     "id": "link-chesscom",
+     "topic": "getting-started",
+     "q": "How do I link my Chess.com account?",
+     "a": "Go to Settings · Connected accounts and enter your Chess.com username. We read your public games only, never your password.",
+     "links": [
+      {
+       "label": "Connected accounts",
+       "href": "/settings/connected"
+      }
+     ]
+    },
+    {
+     "id": "connect-lichess",
+     "topic": "getting-started",
+     "q": "Can I connect Lichess?",
+     "a": "Yes. Connect Lichess opens Lichess so you can approve read-only access, then brings you back.",
+     "links": []
+    },
+    {
+     "id": "free-trial",
+     "topic": "getting-started",
+     "q": "Is there a free trial?",
+     "a": "Yes, 7 days, once per person. The App Store charges your Apple Account when the trial ends unless you cancel at least a day before. There is no free plan.",
+     "links": []
+    },
+    {
+     "id": "what-the-coach-does",
+     "topic": "getting-started",
+     "q": "What does the coach do with my games?",
+     "a": "It analyses every game you import, finds the two or three moments that decided it, and saves each mistake to your Mistake Bank as a puzzle.",
+     "links": []
+    },
+    {
+     "id": "importing-time",
+     "topic": "getting-started",
+     "q": "How long does importing take?",
+     "a": "Importing starts when your trial begins and runs in the background, so you can start training straight away.",
+     "links": []
+    },
+    {
+     "id": "change-level-goals",
+     "topic": "getting-started",
+     "q": "Can I change my level and goals later?",
+     "a": "Yes. Everything you picked during setup can be changed later in Settings.",
+     "links": []
+    },
+    {
+     "id": "daily-puzzles",
+     "topic": "training",
+     "q": "Where do my daily puzzles come from?",
+     "a": "From your own games. Each mistake the coach finds becomes a puzzle, and it comes back on a schedule until you solve it quickly.",
+     "links": []
+    },
+    {
+     "id": "weakness-profile",
+     "topic": "training",
+     "q": "What is the Weakness Profile?",
+     "a": "The patterns that cost you the most games, ranked, with drills for each. It updates as new games are analysed.",
+     "links": []
+    },
+    {
+     "id": "study-phase",
+     "topic": "training",
+     "q": "What is the study phase?",
+     "a": "Before a legend position starts, both players get a short timed look at the board. Moves are blocked until the study timer ends.",
+     "links": []
+    },
+    {
+     "id": "disconnect",
+     "topic": "training",
+     "q": "What happens if I disconnect?",
+     "a": "You have 30 seconds to reconnect. After that the game is lost on time, even against the bot.",
+     "links": []
+    },
+    {
+     "id": "friends-and-bots",
+     "topic": "training",
+     "q": "Can I play friends and bots?",
+     "a": "Yes, as often as you like. The coach reviews those games too.",
+     "links": []
+    },
+    {
+     "id": "time-control",
+     "topic": "training",
+     "q": "Which time control does a position use?",
+     "a": "Each legend position has its own time control, shown on its card, for example 5+3.",
+     "links": []
+    },
+    {
+     "id": "verified",
+     "topic": "coach-review",
+     "q": "What does Verified mean?",
+     "a": "Each coach sentence was checked against the board and the engine before it was shown. Sentences that fail are dropped.",
+     "links": []
+    },
+    {
+     "id": "move-grades",
+     "topic": "coach-review",
+     "q": "How are moves graded?",
+     "a": "By how much each move changes your winning chances. The full method is on How We Grade.",
+     "links": [
+      {
+       "label": "How We Grade",
+       "href": "/how-we-grade"
+      }
+     ]
+    },
+    {
+     "id": "ask-the-coach",
+     "topic": "coach-review",
+     "q": "Can I ask the coach about a move?",
+     "a": "Yes, about any move of any game. A short fair-use pause applies if a lot of questions arrive at once.",
+     "links": [
+      {
+       "label": "Fair use",
+       "href": "/help#fair-use"
+      }
+     ]
+    },
+    {
+     "id": "fair-use",
+     "topic": "coach-review",
+     "q": "Is there a limit on questions to the coach?",
+     "a": "Ask about any move. To keep the coach fast for everyone there is a fair-use limit: 30 questions a day and 150 a month; during the free trial, 10 a day and 40 in total.",
+     "links": []
+    },
+    {
+     "id": "mistake-bank",
+     "topic": "coach-review",
+     "q": "What is the Mistake Bank?",
+     "a": "Positions where you went wrong, saved so you can drill them again. Every mistake is kept.",
+     "links": []
+    },
+    {
+     "id": "review-speed",
+     "topic": "coach-review",
+     "q": "How fast is a game reviewed?",
+     "a": "Usually within a minute of the game ending, whether you played it here or on Chess.com.",
+     "links": []
+    },
+    {
+     "id": "legend-comparison",
+     "topic": "coach-review",
+     "q": "What is the narrated legend comparison?",
+     "a": "The coach compares a moment in your game with a legend game that turned on the same idea, and narrates each one.",
+     "links": []
+    },
+    {
+     "id": "how-do-i-cancel",
+     "topic": "billing",
+     "q": "How do I cancel?",
+     "a": "If you subscribed in the app, cancel in Settings · your name · Subscriptions on your iPhone or iPad. If you subscribed on our website, cancel in Settings · Membership. Cancel during the trial and you are not charged; after it, you keep access until the end of the paid period. Apple decides on refunds for App Store purchases: ask at reportaproblem.apple.com. Lifetime access has nothing to cancel.",
+     "links": []
+    },
+    {
+     "id": "payment-failed",
+     "topic": "billing",
+     "q": "My payment failed. Do I lose access?",
+     "a": "Not straight away. You keep access until the end of the paid period. If you subscribed in the app, update the payment method of your Apple Account.",
+     "links": []
+    },
+    {
+     "id": "who-processes-payments",
+     "topic": "billing",
+     "q": "Who processes payments?",
+     "a": "The App Store takes payments made in the app and charges your Apple Account. We never see your card number.",
+     "links": []
+    },
+    {
+     "id": "how-much",
+     "topic": "billing",
+     "q": "How much does it cost?",
+     "a": "Monthly, yearly and lifetime access are listed with their prices in Settings · Membership. The App Store shows the exact amount in your currency before you confirm.",
+     "links": []
+    },
+    {
+     "id": "switch-plans",
+     "topic": "billing",
+     "q": "Can I switch between monthly and yearly?",
+     "a": "Yes. If you subscribed in the app, change the plan in Settings · your name · Subscriptions on your iPhone or iPad; the App Store shows when the change applies and what you pay. Lifetime access is a one-time purchase and does not end a subscription, so cancel the subscription as well.",
+     "links": []
+    },
+    {
+     "id": "data-after-cancel",
+     "topic": "billing",
+     "q": "What happens to my data if I cancel?",
+     "a": "Your games, reviews and Mistake Bank stay saved. New games aren't analysed, and puzzles and the coach pause until you renew.",
+     "links": []
+    },
+    {
+     "id": "delete-account",
+     "topic": "account",
+     "q": "How do I delete my account?",
+     "a": "Settings · Account · Delete account. It cancels a membership you bought on our website. A subscription bought through the App Store is not stopped by it: cancel that first in Settings · your name · Subscriptions on your iPhone or iPad.",
+     "links": []
+    },
+    {
+     "id": "disconnect-accounts",
+     "topic": "account",
+     "q": "How do I disconnect Chess.com or Lichess?",
+     "a": "Settings · Connected accounts. Disconnecting stops new games from being imported.",
+     "links": []
+    },
+    {
+     "id": "reset-password",
+     "topic": "account",
+     "q": "How do I reset my password?",
+     "a": "Choose Forgot password on the sign-in page and we'll email you a 6-digit code.",
+     "links": [
+      {
+       "label": "Reset password",
+       "href": "/reset-password"
+      }
+     ]
+    },
+    {
+     "id": "what-we-import",
+     "topic": "account",
+     "q": "What do you import from my chess accounts?",
+     "a": "Your rated games and ratings per time control. Never your password, messages or friends.",
+     "links": []
+    },
+    {
+     "id": "change-email",
+     "topic": "account",
+     "q": "How do I change my email address?",
+     "a": "Settings · Account. We send a 6-digit code to the new address; enter it and the change applies.",
+     "links": []
+    },
+    {
+     "id": "sign-out",
+     "topic": "account",
+     "q": "How do I sign out?",
+     "a": "Use Sign out in Settings · Account.",
+     "links": []
+    }
+   ],
+   "popular": [
+    {
+     "id": "how-we-grade",
+     "label": "Coach & review",
+     "title": "How We Grade Moves",
+     "body": "How each move's grade is worked out.",
+     "href": "/how-we-grade"
+    },
+    {
+     "id": "link-chesscom",
+     "label": "Getting started",
+     "title": "Link Chess.com",
+     "body": "Connect once and every game is analysed.",
+     "href": "/help#getting-started",
+     "signedInHref": "/settings/connected"
+    }
+   ]
+  }
+ }
+}

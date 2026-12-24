@@ -1,0 +1,41 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "slug": "byrne-fischer-1956",
+   "title": "The Game of the Century",
+   "white": "Donald Byrne",
+   "black": "Bobby Fischer",
+   "event": "Rosenwald Memorial, New York",
+   "year": 1956,
+   "fen": "r3r1k1/pp3pbp/1qp3p1/2B5/2BP2b1/Q1n2N2/P4PPP/3R1K1R b - - 3 17",
+   "sideToMove": "b",
+   "heroSide": "b",
+   "themes": [
+    "sacrifice"
+   ],
+   "blurb": "White attacks the queen. A 13-year-old found something better than saving it.",
+   "tc": {
+    "initialSeconds": 300,
+    "incrementSeconds": 3
+   },
+   "label": "The Game of the Century, move 17. Black to move.",
+   "availableFrom": null,
+   "round": null,
+   "ecoCode": "D92",
+   "openingName": "Grünfeld Defense",
+   "legendRefs": {
+    "white": null,
+    "black": {
+     "slug": "bobby-fischer",
+     "name": "Bobby Fischer",
+     "living": false
+    }
+   },
+   "prefixSans": "Nf3 Nf6 c4 g6 Nc3 Bg7 d4 O-O Bf4 d5 Qb3 dxc4 Qxc4 c6 e4 Nbd7 Rd1 Nb6 Qc5 Bg4 Bg5 Na4 Qa3 Nxc3 bxc3 Nxe4 Bxe7 Qb6 Bc4 Nxc3 Bc5 Rfe8+ Kf1",
+   "startPly": 33,
+   "hasExplanation": false,
+   "articles": []
+  }
+ }
+}

@@ -1,0 +1,53 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "state": "free",
+   "plan": {
+    "key": null,
+    "name": null,
+    "priceCents": null,
+    "currency": "USD",
+    "interval": null
+   },
+   "periodEnd": null,
+   "cancelAtPeriodEnd": false,
+   "cancelledAt": null,
+   "trial": {
+    "active": false,
+    "used": false,
+    "startedAt": null,
+    "endsAt": null,
+    "day": null,
+    "daysLeft": 0
+   },
+   "scheduledChange": null,
+   "pause": null,
+   "payment": {
+    "lastFailedAt": null,
+    "reason": null,
+    "nextRetryAt": null
+   },
+   "actions": {
+    "switchTo": [],
+    "cancel": false,
+    "resume": false,
+    "keepYearly": false,
+    "pause": false,
+    "cancelPause": false,
+    "resumeNow": false,
+    "updatePayment": false,
+    "portal": false,
+    "renew": false,
+    "startTrial": true
+   },
+   "managedBy": null,
+   "notes": [],
+   "freshness": {
+    "source": "db",
+    "subscriptionUpdatedAt": null
+   },
+   "summary": "No membership"
+  }
+ }
+}

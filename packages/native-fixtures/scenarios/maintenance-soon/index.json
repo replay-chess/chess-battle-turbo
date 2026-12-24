@@ -1,0 +1,23 @@
+{
+ "v": 1,
+ "scenario": "maintenance-soon",
+ "extends": "member-default",
+ "title": "A notice about maintenance tonight; everything still works",
+ "now": "2026-12-24T18:30:00.000Z",
+ "timeZone": "Europe/London",
+ "session": {
+  "signedIn": true,
+  "userRef": "cmuujys5j8ilp39q05a1srrg1",
+  "username": "knightowl_88",
+  "email": "knightowl_88@example.com",
+  "planSkipped": false
+ },
+ "routes": [
+  {
+   "method": "GET",
+   "path": "/api/system/notice",
+   "file": "GET_api_system_notice.json"
+  }
+ ],
+ "sockets": []
+}

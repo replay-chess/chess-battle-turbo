@@ -1,0 +1,27 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "runs": [
+    {
+     "ref": "cme2fxg3xk2blx5f8w6h3ng4z",
+     "provider": "chesscom",
+     "trigger": "initial",
+     "status": "waiting_for_membership",
+     "phase": null,
+     "seen": 0,
+     "total": null,
+     "imported": 0,
+     "skipped": 0,
+     "analysisQueued": 0,
+     "analysed": 0,
+     "error": null,
+     "startedAt": null,
+     "finishedAt": null,
+     "updatedAt": "2026-12-24T18:30:00.000Z"
+    }
+   ],
+   "firstReview": null
+  }
+ }
+}

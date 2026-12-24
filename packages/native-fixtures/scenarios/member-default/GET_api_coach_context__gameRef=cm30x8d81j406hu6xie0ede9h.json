@@ -1,0 +1,97 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "scope": "game",
+   "thread": null,
+   "messages": [],
+   "nextCursor": null,
+   "game": {
+    "ref": "cm30x8d81j406hu6xie0ede9h",
+    "opponentName": "bullet_betty",
+    "userName": "knightowl_88",
+    "userRating": 849,
+    "opponentRating": 866,
+    "userRatingLabel": "849",
+    "opponentRatingLabel": "866",
+    "userColor": "b",
+    "result": "1-0",
+    "openingName": "Queen's Pawn Game: Zukertort Variation"
+   },
+   "analysis": {
+    "status": "done",
+    "gradedPlies": 35,
+    "totalPlies": 35
+   },
+   "quota": {
+    "state": "ok",
+    "scope": null,
+    "period": "month",
+    "remainingToday": 26,
+    "remainingPeriod": 113,
+    "resetsAt": "2026-12-25T00:00:00.000Z",
+    "label": "ENGINE-CHECKED ANSWERS"
+   },
+   "limits": {
+    "questionMaxChars": 500
+   },
+   "plyView": {
+    "ply": 7,
+    "position": {
+     "fen": "r1bqkbnr/ppp2ppp/2n5/3pP3/8/2N2N2/PPP1PPPP/R1BQKB1R b KQkq - 2 4",
+     "sideToMove": "b",
+     "orient": "b",
+     "lastMove": {
+      "from": "b1",
+      "to": "c3",
+      "san": "Nc3"
+     },
+     "label": "After 4.Nc3 · Black to move"
+    },
+    "explain": null,
+    "starter": {
+     "sentences": [
+      "I’ve been through your game against bullet_betty. This is the moment that mattered: after 4.Nc3 you played 4…f6, and the review marked it a mistake.",
+      "Ask me why, pick a question, or play a move on the board to ask “what if”. Every answer is checked against the engine before you see it."
+     ]
+    },
+    "suggestions": [
+     {
+      "key": "why_marked",
+      "label": "Why was 4…f6 a mistake?"
+     },
+     {
+      "key": "plan",
+      "label": "What’s the plan here?"
+     },
+     {
+      "key": "what_if",
+      "label": "What if Nxe5?"
+     }
+    ],
+    "engineLine": {
+     "fen": "r1bqkbnr/ppp2ppp/2n5/3pP3/8/2N2N2/PPP1PPPP/R1BQKB1R b KQkq - 2 4",
+     "moveNo": 4,
+     "sideToMove": "b",
+     "san": [
+      "Bb4",
+      "Bd2",
+      "Nge7",
+      "Na4",
+      "Bxd2+",
+      "Qxd2"
+     ],
+     "uci": [
+      "f8b4",
+      "c1d2",
+      "g8e7",
+      "c3a4",
+      "b4d2",
+      "d1d2"
+     ],
+     "evalText": "+0.9"
+    }
+   }
+  }
+ }
+}

@@ -1,0 +1,19 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "items": [
+    {
+     "username": "zugzwang_zoe",
+     "displayName": "zugzwang_zoe",
+     "initials": "ZU",
+     "avatarUrl": "fixture://images/avatar-zoe",
+     "headline": {
+      "label": "Rapid",
+      "rating": 1316
+     }
+    }
+   ]
+  }
+ }
+}

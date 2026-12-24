@@ -1,0 +1,34 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "v": 1,
+   "analysis": {
+    "status": "done",
+    "gradedPlies": 35,
+    "totalPlies": 35,
+    "failedAtPly": null,
+    "retryable": false,
+    "retryAt": null,
+    "code": null,
+    "etaSec": null
+   },
+   "review": {
+    "ready": true,
+    "accuracy": 86,
+    "momentsCount": 2,
+    "isClean": false,
+    "coachLine": "The game was decided on move 14 by your opponent’s Ng5.",
+    "coachLineVerified": false
+   },
+   "comparison": null,
+   "bank": {
+    "count": 2,
+    "plies": [
+     4,
+     26
+    ]
+   }
+  }
+ }
+}

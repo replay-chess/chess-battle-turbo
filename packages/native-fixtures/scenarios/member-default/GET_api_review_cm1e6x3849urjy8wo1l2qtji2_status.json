@@ -1,0 +1,34 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "v": 1,
+   "analysis": {
+    "status": "done",
+    "gradedPlies": 45,
+    "totalPlies": 45,
+    "failedAtPly": null,
+    "retryable": false,
+    "retryAt": null,
+    "code": null,
+    "etaSec": null
+   },
+   "review": {
+    "ready": true,
+    "accuracy": 73,
+    "momentsCount": 3,
+    "isClean": false,
+    "coachLine": "The game turned on move 14, when Be6 lost a pawn.",
+    "coachLineVerified": false
+   },
+   "comparison": null,
+   "bank": {
+    "count": 2,
+    "plies": [
+     23,
+     27
+    ]
+   }
+  }
+ }
+}

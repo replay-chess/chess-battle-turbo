@@ -1,0 +1,97 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "scope": "game",
+   "thread": null,
+   "messages": [],
+   "nextCursor": null,
+   "game": {
+    "ref": "cmxopp6oyndbhw9hw7k7o764c",
+    "opponentName": "exchange_ed",
+    "userName": "knightowl_88",
+    "userRating": 1376,
+    "opponentRating": 1380,
+    "userRatingLabel": "1376",
+    "opponentRatingLabel": "1380",
+    "userColor": "b",
+    "result": "0-1",
+    "openingName": "Philidor Defense: Exchange Variation"
+   },
+   "analysis": {
+    "status": "done",
+    "gradedPlies": 33,
+    "totalPlies": 33
+   },
+   "quota": {
+    "state": "ok",
+    "scope": null,
+    "period": "month",
+    "remainingToday": 26,
+    "remainingPeriod": 113,
+    "resetsAt": "2026-12-25T00:00:00.000Z",
+    "label": "ENGINE-CHECKED ANSWERS"
+   },
+   "limits": {
+    "questionMaxChars": 500
+   },
+   "plyView": {
+    "ply": 27,
+    "position": {
+     "fen": "r2q1r2/ppp3kp/2npp1p1/7P/4P3/2N5/PPPQ1PP1/2KR3R b - - 0 14",
+     "sideToMove": "b",
+     "orient": "b",
+     "lastMove": {
+      "from": "h4",
+      "to": "h5",
+      "san": "h5"
+     },
+     "label": "After 14.h5 · Black to move"
+    },
+    "explain": null,
+    "starter": {
+     "sentences": [
+      "I’ve been through your game against exchange_ed. This is the moment that mattered: after 14.h5 you played 14…Qf6, and the review marked it an inaccuracy.",
+      "Ask me why, pick a question, or play a move on the board to ask “what if”. Every answer is checked against the engine before you see it."
+     ]
+    },
+    "suggestions": [
+     {
+      "key": "why_marked",
+      "label": "Why was 14…Qf6 an inaccuracy?"
+     },
+     {
+      "key": "plan",
+      "label": "What’s the plan here?"
+     },
+     {
+      "key": "what_if",
+      "label": "What if Rxf2?"
+     }
+    ],
+    "engineLine": {
+     "fen": "r2q1r2/ppp3kp/2npp1p1/7P/4P3/2N5/PPPQ1PP1/2KR3R b - - 0 14",
+     "moveNo": 14,
+     "sideToMove": "b",
+     "san": [
+      "g5",
+      "h6+",
+      "Kh8",
+      "Nb5",
+      "g4",
+      "Rdf1"
+     ],
+     "uci": [
+      "g6g5",
+      "h5h6",
+      "g7h8",
+      "c3b5",
+      "g5g4",
+      "d1f1"
+     ],
+     "evalText": "+0.7"
+    }
+   }
+  }
+ }
+}

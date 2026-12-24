@@ -1,0 +1,10 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "kind": "legend",
+   "label": "Paul Morphy",
+   "verb": "open"
+  }
+ }
+}

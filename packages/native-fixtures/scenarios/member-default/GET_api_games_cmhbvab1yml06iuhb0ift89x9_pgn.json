@@ -1,0 +1,8 @@
+{
+ "status": 200,
+ "headers": {
+  "content-type": "application/x-chess-pgn; charset=utf-8",
+  "content-disposition": "attachment; filename=\"replaychess-2026-11-08-apocalypse_abe.pgn\""
+ },
+ "body": "[Event \"Casual game\"]\n[Site \"ReplayChess\"]\n[Date \"2026.11.08\"]\n[White \"knightowl_88\"]\n[Black \"apocalypse_abe\"]\n[Result \"1-0\"]\n[ECO \"B10\"]\n[Opening \"Caro-Kann Defense: Apocalypse Attack\"]\n\n1. e4 c6 2. Nf3 d5 3. exd5 cxd5 4. Ne5 Nc6 5. d4 Nf6 6. Bb5 Qb6 7. Nc3 Bd7 8. Nxd7 Nxd7 9. Nxd5 Qa5+ 10. Nc3 O-O-O 11. Bd2 Nxd4 12. Bxd7+ Rxd7 13. O-O Qf5 14. Rc1 Kb8 15. Qe1 e6 16. Be3 Nxc2 17. Qe2 Nxe3 18. Qxe3 Qd3 19. Qf4+ Bd6 20. Qa4 Rhd8 21. Nb5 Bc5 22. Rxc5 a6 23. Nc3 Rd4 24. Qa5 Qc2 25. Qb6 Rd1 26. Nxd1 Rxd1 27. Rxc2 1-0\n"
+}

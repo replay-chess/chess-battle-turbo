@@ -1,0 +1,130 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "snapshot": {
+    "v": 2,
+    "ref": "cm0hdumnudvhhanl56x8eifnq",
+    "seq": 0,
+    "serverNow": 1798137000000,
+    "mode": "ONLINE",
+    "rated": false,
+    "timeClass": "blitz",
+    "tc": {
+     "initialMs": 180000,
+     "incrementMs": 0,
+     "label": "3+0"
+    },
+    "header": {
+     "left": "",
+     "right": "Blitz 3+0 · unrated"
+    },
+    "position": null,
+    "startFen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+    "startPly": 0,
+    "prefix": {
+     "sans": "",
+     "startMoveNo": 1,
+     "startsBlack": false
+    },
+    "moves": "d2d4 d7d5 e2e3 e7e6 f1d3 g8f6 c1d2 c7c6 b1c3 b8d7 g1f3 a7a6 d1e2 c6c5 d4c5 d7c5 e1c1 c5d3 e2d3 f8b4 h2h4 b4c3 d2c3 f6e4 c3g7 e4f2 d3a3 h8g8 g7h6 f2h1 d1h1 c8d7 f3g5 g8g6 a3f8",
+    "clocksMs": [
+     180000,
+     180000,
+     179000,
+     179000,
+     178000,
+     178000,
+     177000,
+     177000,
+     177000,
+     175000,
+     176000,
+     172000,
+     175000,
+     171000,
+     174000,
+     170000,
+     172000,
+     169000,
+     170000,
+     168000,
+     167000,
+     167000,
+     166000,
+     164000,
+     155000,
+     162000,
+     142000,
+     158000,
+     125000,
+     155000,
+     123000,
+     154000,
+     119000,
+     145000,
+     116000
+    ],
+    "fen": "r2qkQ2/1p1b1p1p/p3p1rB/3p2N1/7P/4P3/PPP3P1/2K4R b q - 4 18",
+    "turn": "b",
+    "inCheck": true,
+    "phase": "ended",
+    "study": null,
+    "firstMove": null,
+    "clocks": {
+     "w": 116000,
+     "b": 145000,
+     "run": null,
+     "at": 1795905540000
+    },
+    "frozen": null,
+    "players": {
+     "w": {
+      "ref": "cmuujys5j8ilp39q05a1srrg1",
+      "displayName": "knightowl_88",
+      "initials": "KN",
+      "avatarUrl": "fixture://images/avatar-knightowl",
+      "rating": 1390,
+      "isBot": false,
+      "online": false,
+      "graceEndsAt": null
+     },
+     "b": {
+      "ref": null,
+      "displayName": "london_larry",
+      "initials": "LL",
+      "avatarUrl": null,
+      "rating": null,
+      "isBot": false,
+      "online": false,
+      "graceEndsAt": null
+     }
+    },
+    "you": {
+     "role": "player",
+     "color": "w"
+    },
+    "drawOffer": null,
+    "canOfferAtPly": {
+     "w": 0,
+     "b": 0
+    },
+    "rematch": null,
+    "spectators": 0,
+    "result": {
+     "winner": "w",
+     "method": "checkmate",
+     "ply": 35,
+     "endedAt": 1795905540000
+    },
+    "status": "COMPLETED",
+    "watchable": true,
+    "updatedAt": 1795905540000,
+    "rev": 0
+   },
+   "ratings": null,
+   "pairCapped": false,
+   "positionSlug": null
+  }
+ }
+}

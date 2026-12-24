@@ -1,0 +1,13 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "timeZone": "Europe/London",
+   "dayStartHour": 4,
+   "releaseHour": 8,
+   "bankDailyCap": 10,
+   "newPerDay": 5,
+   "autoGrade": true
+  }
+ }
+}

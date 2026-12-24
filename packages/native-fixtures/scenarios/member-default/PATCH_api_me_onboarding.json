@@ -1,0 +1,21 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "onboarding": {
+    "step": "done",
+    "done": true,
+    "ratingBand": "r800_1200",
+    "ratingBandSource": "chesscom:rapid",
+    "initialRating": 1179,
+    "goals": [
+     "stop_blundering",
+     "study_legends"
+    ],
+    "dailyMinutes": 20,
+    "onboardedAt": "2026-11-28T10:06:00.000Z"
+   },
+   "timeZone": "Europe/London"
+  }
+ }
+}

@@ -1,0 +1,14 @@
+# Made by scripts/generate.sh
+ReplayChess.xcodeproj/
+Config/Info-Debug.plist
+
+# Yours alone
+Config/Local.xcconfig
+
+# Build products. Scripts write to ~/.config/replay-chess/build/native, these are for Xcode and swift build by hand.
+.build/
+DerivedData/
+.swiftpm/
+*.xcuserstate
+xcuserdata/
+.DS_Store

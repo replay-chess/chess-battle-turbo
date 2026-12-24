@@ -1,0 +1,173 @@
+# The Xcode project, made by XcodeGen 2.49. ReplayChess.xcodeproj is not committed: run scripts/generate.sh after a pull.
+# Code lives in Packages/ReplayKit (see its Package.swift); this file only knows the app, its two test targets and the
+# two SDKs that the app target alone may use.
+name: ReplayChess
+
+options:
+  minimumXcodeGenVersion: 2.45.0
+  deploymentTarget:
+    iOS: "17.0"
+  developmentLanguage: en
+  createIntermediateGroups: true
+  groupSortPosition: top
+  xcodeVersion: "27.3"
+  # Config/Info-Debug.plist = Info.plist plus local networking. Nothing else may differ.
+  preGenCommand: scripts/debug-info-plist.sh
+
+configs:
+  Debug: debug # dev backend, fixtures, local networking
+  Staging: release # dev backend, optimised, no debug code: TestFlight for the team
+  Release: release # production
+
+configFiles:
+  Debug: Config/Debug.xcconfig
+  Staging: Config/Staging.xcconfig
+  Release: Config/Release.xcconfig
+
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    TARGETED_DEVICE_FAMILY: "1,2"
+    SUPPORTS_MACCATALYST: NO
+    SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD: NO
+    ENABLE_USER_SCRIPT_SANDBOXING: YES
+    DEAD_CODE_STRIPPING: YES
+    STRING_CATALOG_GENERATE_SYMBOLS: NO
+    ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS: NO
+
+packages:
+  ReplayKit:
+    path: Packages/ReplayKit
+  Sentry:
+    url: https://github.com/getsentry/sentry-cocoa
+    exactVersion: 9.38.0
+  PostHog:
+    url: https://github.com/PostHog/posthog-ios
+    exactVersion: 4.8.0
+  # The same version as in Packages/ReplayKit/Package.swift: the app target sets up the pictures (Services/Pictures.swift).
+  Nuke:
+    url: https://github.com/kean/Nuke
+    exactVersion: 14.0.2
+
+targets:
+  ReplayChess:
+    type: application
+    platform: iOS
+    sources:
+      - path: ReplayChess
+        excludes:
+          - "**/Info.plist"
+          - "**/*.entitlements"
+      - path: Config/ReplayChess.storekit
+        buildPhase: none
+      # Fixture mode (ARCHITECTURE §2.3): the folder "scenarios" of the app. Debug only, see EXCLUDED_SOURCE_FILE_NAMES.
+      - path: ../../packages/native-fixtures/scenarios
+        type: folder
+        buildPhase: resources
+        optional: true
+      # The pictures of "fixture://images/<name>", the folder "images" of the app. Debug only too.
+      - path: ../../packages/native-fixtures/images
+        type: folder
+        buildPhase: resources
+        optional: true
+    dependencies:
+      - package: ReplayKit
+        product: ReplayKit
+      - package: Sentry
+        product: Sentry
+      - package: PostHog
+        product: PostHog
+      - package: Nuke
+        product: Nuke
+    settings:
+      base:
+        PRODUCT_NAME: ReplayChess
+        PRODUCT_MODULE_NAME: ReplayChessApp
+        # ReplayChess/Resources/AppIcon.icon (Icon Composer). Xcode makes the pictures for iOS 17 and 18 from it; an AppIcon set
+        # in the catalogue would be ignored.
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        CODE_SIGN_STYLE: Automatic
+        INFOPLIST_FILE: ReplayChess/Resources/Info.plist
+        CODE_SIGN_ENTITLEMENTS: ReplayChess/Resources/ReplayChess.entitlements
+        EXCLUDED_SOURCE_FILE_NAMES: scenarios images
+      configs:
+        Debug:
+          EXCLUDED_SOURCE_FILE_NAMES: ""
+          INFOPLIST_FILE: Config/Info-Debug.plist
+          CODE_SIGN_ENTITLEMENTS: ReplayChess/Resources/ReplayChess-Dev.entitlements
+        Staging:
+          CODE_SIGN_ENTITLEMENTS: ReplayChess/Resources/ReplayChess-Dev.entitlements
+
+  ReplayChessTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [ReplayChessTests]
+    dependencies:
+      - target: ReplayChess
+      - package: ReplayKit
+        product: ReplayKit
+        link: false
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(RC_BUNDLE_ID).tests
+        GENERATE_INFOPLIST_FILE: YES
+
+  ReplayChessUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [ReplayChessUITests]
+    dependencies:
+      - target: ReplayChess
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(RC_BUNDLE_ID).uitests
+        GENERATE_INFOPLIST_FILE: YES
+
+schemes:
+  # Debug: what everybody runs. The StoreKit file answers purchases without a store account.
+  ReplayChess:
+    build:
+      targets:
+        ReplayChess: all
+        ReplayChessTests: [test]
+        ReplayChessUITests: [test]
+    run:
+      config: Debug
+      storeKitConfiguration: Config/ReplayChess.storekit
+      commandLineArguments:
+        "-RCFixtures member-default": false
+        "-RCRoute /train/bank": false
+        "-RCServer local": false
+    test:
+      config: Debug
+      gatherCoverageData: false
+      targets:
+        - ReplayChessTests
+        - name: ReplayChessUITests
+          parallelizable: false
+    profile:
+      config: Release
+    analyze:
+      config: Debug
+    archive:
+      config: Release
+  # The same build against the server on this Mac: scripts/native/dev-server.sh, http://localhost:3100.
+  ReplayChess Local:
+    build:
+      targets:
+        ReplayChess: all
+    run:
+      config: Debug
+      storeKitConfiguration: Config/ReplayChess.storekit
+      commandLineArguments:
+        "-RCServer local": true
+  # The dev backend in an optimised build, for TestFlight.
+  ReplayChess Staging:
+    build:
+      targets:
+        ReplayChess: all
+    run:
+      config: Staging
+    archive:
+      config: Staging

@@ -1,0 +1,38 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "v": 1,
+   "ref": "cmj0b0wut6xw0u7v20rgm3fes",
+   "header": {
+    "eyebrow": "Review · vs quiet_move_ana · 1–0",
+    "opponentName": "quiet_move_ana",
+    "resultLabel": "1–0"
+   },
+   "accuracy": 97,
+   "moments": [],
+   "found": 0,
+   "reviewed": 0,
+   "isClean": true,
+   "bestDecision": "Your best decision: 17.Rxd5, the only move that held.",
+   "brilliant": 0,
+   "standouts": [
+    {
+     "ply": 32,
+     "moveLabel": "17.",
+     "fenAfter": "r1b1r1k1/pp2qp1p/6pb/2pRP3/5P2/5N2/PP2Q1PP/RNB3K1 b - - 0 17",
+     "san": "Rxd5",
+     "judgement": "great",
+     "caption": "17.Rxd5 was the only good move."
+    }
+   ],
+   "bestThisMonth": false,
+   "partial": false,
+   "shareEnabled": true,
+   "added": 0,
+   "nextDueAt": null,
+   "nextDueLabel": null,
+   "drillHref": null
+  }
+ }
+}

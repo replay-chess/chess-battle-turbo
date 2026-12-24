@@ -1,0 +1,13 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "ref": null,
+   "status": "none",
+   "requestedAt": null,
+   "readyAt": null,
+   "expiresAt": null,
+   "nextAllowedAt": null
+  }
+ }
+}

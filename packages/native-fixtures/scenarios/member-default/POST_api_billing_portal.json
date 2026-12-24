@@ -1,0 +1,8 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "url": "https://billing.example.com/portal/fixture"
+  }
+ }
+}

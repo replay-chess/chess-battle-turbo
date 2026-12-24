@@ -1,0 +1,135 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "v": 1,
+   "ref": "cmm0bb003j6os7ttwppuwlooi",
+   "status": "queued",
+   "game": {
+    "mode": "online",
+    "source": "replay",
+    "startFen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+    "startPly": 0,
+    "tc": {
+     "label": "Rapid 10+5",
+     "timeClass": "rapid",
+     "initialSec": 600,
+     "incSec": 5
+    },
+    "result": "0-1",
+    "endLabel": "0–1 abandoned",
+    "playedAt": "2026-12-24T18:30:00.000Z",
+    "playedAtLabel": "Dec 24",
+    "opening": {
+     "eco": "C50",
+     "name": "Italian Game: Rousseau Gambit"
+    },
+    "legend": null
+   },
+   "players": {
+    "w": {
+     "name": "martin_k",
+     "rating": 1198,
+     "initials": "MA",
+     "kind": "member",
+     "isYou": false
+    },
+    "b": {
+     "name": "knightowl_88",
+     "rating": 1195,
+     "initials": "KN",
+     "kind": "member",
+     "isYou": true
+    }
+   },
+   "you": "b",
+   "moves": "e2e4 e7e5 g1f3 b8c6 f1c4 f7f5 d2d3 f5e4 f3g5 d7d5 c4b3 a7a5 d3e4 c6d4 b3d5 d8f6 g5f7 f8c5 f7h8 d4b3 d1f3 f6f3",
+   "san": "e4 e5 Nf3 Nc6 Bc4 f5 d3 fxe4 Ng5 d5 Bb3 a5 dxe4 Nd4 Bxd5 Qf6 Nf7 Bc5 Nxh8 Nb3 Qf3 Qxf3",
+   "clocks": [
+    600000,
+    600000,
+    599075,
+    599075,
+    598150,
+    598150,
+    597225,
+    597225,
+    596300,
+    596300,
+    595375,
+    595375,
+    594450,
+    594450,
+    593525,
+    593525,
+    592600,
+    592600,
+    591675,
+    591675,
+    590750,
+    593710
+   ],
+   "analysis": {
+    "version": 1,
+    "engineLabel": "Stockfish 18",
+    "depthLabel": "depth 18",
+    "gradedPlies": 0,
+    "totalPlies": 22,
+    "evals": [],
+    "best": "",
+    "j": "",
+    "accuracy": {
+     "w": null,
+     "b": null
+    },
+    "phaseAccuracy": {
+     "w": [],
+     "b": []
+    },
+    "phases": {
+     "middlegamePly": null,
+     "endgamePly": null
+    },
+    "counts": {
+     "w": [
+      11,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "b": [
+      11,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ]
+    },
+    "failure": null,
+    "queue": {
+     "position": 2,
+     "etaSec": 95
+    }
+   },
+   "review": null,
+   "share": null
+  }
+ }
+}

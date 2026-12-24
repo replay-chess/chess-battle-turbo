@@ -1,0 +1,33 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "v": 1,
+   "analysis": {
+    "status": "done",
+    "gradedPlies": 39,
+    "totalPlies": 39,
+    "failedAtPly": null,
+    "retryable": false,
+    "retryAt": null,
+    "code": null,
+    "etaSec": null
+   },
+   "review": {
+    "ready": true,
+    "accuracy": 71,
+    "momentsCount": 1,
+    "isClean": false,
+    "coachLine": "The game turned on move 13, when Bh5 lost a bishop.",
+    "coachLineVerified": false
+   },
+   "comparison": null,
+   "bank": {
+    "count": 1,
+    "plies": [
+     24
+    ]
+   }
+  }
+ }
+}

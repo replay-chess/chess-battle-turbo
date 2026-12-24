@@ -1,0 +1,34 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "card": {
+    "slug": "alexander-alekhine",
+    "ref": "cmlcrscv3xgxdo6d5fm9r01sd",
+    "name": "Alexander Alekhine",
+    "initials": "AA",
+    "years": "1892–1946",
+    "living": false,
+    "eraKey": "classical",
+    "style": "Attacking",
+    "portrait": {
+     "url96": "fixture://images/legend-alexander-alekhine",
+     "url256": "fixture://images/legend-alexander-alekhine",
+     "credit": "Public domain"
+    },
+    "positionsCount": 0,
+    "lessonsCount": 0,
+    "playSlug": null
+   },
+   "short": "Alekhine",
+   "birthPlace": "Moscow",
+   "bio": "World Champion from 1927 to 1935 and from 1937 to 1946, known for deep combinations that grow out of quiet positions.",
+   "themes": [
+    "Attack"
+   ],
+   "lessons": [],
+   "positions": [],
+   "articles": []
+  }
+ }
+}

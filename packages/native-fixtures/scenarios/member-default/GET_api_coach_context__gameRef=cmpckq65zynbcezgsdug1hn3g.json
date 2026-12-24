@@ -1,0 +1,96 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "scope": "game",
+   "thread": null,
+   "messages": [],
+   "nextCursor": null,
+   "game": {
+    "ref": "cmpckq65zynbcezgsdug1hn3g",
+    "opponentName": "Engine 1200",
+    "userName": "knightowl_88",
+    "userRating": null,
+    "opponentRating": 1200,
+    "opponentRatingLabel": "1200",
+    "userColor": "b",
+    "result": "0-1",
+    "openingName": "Bishop's Opening"
+   },
+   "analysis": {
+    "status": "done",
+    "gradedPlies": 56,
+    "totalPlies": 56
+   },
+   "quota": {
+    "state": "ok",
+    "scope": null,
+    "period": "month",
+    "remainingToday": 26,
+    "remainingPeriod": 113,
+    "resetsAt": "2026-12-25T00:00:00.000Z",
+    "label": "ENGINE-CHECKED ANSWERS"
+   },
+   "limits": {
+    "questionMaxChars": 500
+   },
+   "plyView": {
+    "ply": 9,
+    "position": {
+     "fen": "r1bqkb1r/ppp2ppp/2np1n2/4pP2/2B1P3/3P4/PPP3PP/RNBQK1NR b KQkq - 0 5",
+     "sideToMove": "b",
+     "orient": "b",
+     "lastMove": {
+      "from": "f4",
+      "to": "f5",
+      "san": "f5"
+     },
+     "label": "After 5.f5 · Black to move"
+    },
+    "explain": null,
+    "starter": {
+     "sentences": [
+      "I’ve been through your game against Engine 1200. This is the moment that mattered: after 5.f5 you played 5…Bd7, and the review marked it a mistake.",
+      "Ask me why, pick a question, or play a move on the board to ask “what if”. Every answer is checked against the engine before you see it."
+     ]
+    },
+    "suggestions": [
+     {
+      "key": "why_marked",
+      "label": "Why was 5…Bd7 a mistake?"
+     },
+     {
+      "key": "plan",
+      "label": "What’s the plan here?"
+     },
+     {
+      "key": "what_if",
+      "label": "What if Bxf5?"
+     }
+    ],
+    "engineLine": {
+     "fen": "r1bqkb1r/ppp2ppp/2np1n2/4pP2/2B1P3/3P4/PPP3PP/RNBQK1NR b KQkq - 0 5",
+     "moveNo": 5,
+     "sideToMove": "b",
+     "san": [
+      "d5",
+      "exd5",
+      "Nxd5",
+      "Nf3",
+      "Bxf5",
+      "O-O"
+     ],
+     "uci": [
+      "d6d5",
+      "e4d5",
+      "f6d5",
+      "g1f3",
+      "c8f5",
+      "e1g1"
+     ],
+     "evalText": "−0.9"
+    }
+   }
+  }
+ }
+}

@@ -1,0 +1,97 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "scope": "game",
+   "thread": null,
+   "messages": [],
+   "nextCursor": null,
+   "game": {
+    "ref": "cmss7ke0cyza1g96j13djaba9",
+    "opponentName": "st_george_dragon",
+    "userName": "knightowl_88",
+    "userRating": 1039,
+    "opponentRating": 1051,
+    "userRatingLabel": "1039",
+    "opponentRatingLabel": "1051",
+    "userColor": "b",
+    "result": "1-0",
+    "openingName": "French Defense: St. George Defense"
+   },
+   "analysis": {
+    "status": "done",
+    "gradedPlies": 63,
+    "totalPlies": 63
+   },
+   "quota": {
+    "state": "ok",
+    "scope": null,
+    "period": "month",
+    "remainingToday": 26,
+    "remainingPeriod": 113,
+    "resetsAt": "2026-12-25T00:00:00.000Z",
+    "label": "ENGINE-CHECKED ANSWERS"
+   },
+   "limits": {
+    "questionMaxChars": 500
+   },
+   "plyView": {
+    "ply": 23,
+    "position": {
+     "fen": "r2qk2r/1ppbbpp1/p2pp2p/4P3/3P2n1/1PN2N2/PBP1QPPP/2K1R2R b kq - 2 12",
+     "sideToMove": "b",
+     "orient": "b",
+     "lastMove": {
+      "from": "d3",
+      "to": "e2",
+      "san": "Qe2"
+     },
+     "label": "After 12.Qe2 · Black to move"
+    },
+    "explain": null,
+    "starter": {
+     "sentences": [
+      "I’ve been through your game against st_george_dragon. This is the moment that mattered: after 12.Qe2 you played 12…d5, and the review marked it a mistake.",
+      "Ask me why, pick a question, or play a move on the board to ask “what if”. Every answer is checked against the engine before you see it."
+     ]
+    },
+    "suggestions": [
+     {
+      "key": "why_marked",
+      "label": "Why was 12…d5 a mistake?"
+     },
+     {
+      "key": "plan",
+      "label": "What’s the plan here?"
+     },
+     {
+      "key": "what_if",
+      "label": "What if Nxf2?"
+     }
+    ],
+    "engineLine": {
+     "fen": "r2qk2r/1ppbbpp1/p2pp2p/4P3/3P2n1/1PN2N2/PBP1QPPP/2K1R2R b kq - 2 12",
+     "moveNo": 12,
+     "sideToMove": "b",
+     "san": [
+      "dxe5",
+      "dxe5",
+      "h5",
+      "Rd1",
+      "Qc8",
+      "Ne4"
+     ],
+     "uci": [
+      "d6e5",
+      "d4e5",
+      "h6h5",
+      "e1d1",
+      "d8c8",
+      "c3e4"
+     ],
+     "evalText": "+1.4"
+    }
+   }
+  }
+ }
+}

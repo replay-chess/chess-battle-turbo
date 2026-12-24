@@ -1,0 +1,60 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "card": {
+    "slug": "bobby-fischer",
+    "ref": "cmwurw0de85kk403w93e7l2h7",
+    "name": "Bobby Fischer",
+    "initials": "BF",
+    "years": "1943–2008",
+    "living": false,
+    "eraKey": "modern",
+    "style": "Precise",
+    "portrait": {
+     "url96": "fixture://images/legend-bobby-fischer",
+     "url256": "fixture://images/legend-bobby-fischer",
+     "credit": "Public domain"
+    },
+    "positionsCount": 1,
+    "lessonsCount": 0,
+    "playSlug": "byrne-fischer-1956"
+   },
+   "short": "Fischer",
+   "birthPlace": "Chicago",
+   "bio": "The 11th World Champion (1972–1975). He was 13 when he gave up his queen against Donald Byrne in the Game of the Century.",
+   "themes": [
+    "Sacrifice",
+    "Opening"
+   ],
+   "lessons": [],
+   "positions": [
+    {
+     "position": {
+      "slug": "byrne-fischer-1956",
+      "title": "The Game of the Century",
+      "white": "Donald Byrne",
+      "black": "Bobby Fischer",
+      "event": "Rosenwald Memorial, New York",
+      "year": 1956,
+      "fen": "r3r1k1/pp3pbp/1qp3p1/2B5/2BP2b1/Q1n2N2/P4PPP/3R1K1R b - - 3 17",
+      "sideToMove": "b",
+      "heroSide": "b",
+      "themes": [
+       "sacrifice"
+      ],
+      "blurb": "White attacks the queen. A 13-year-old found something better than saving it.",
+      "tc": {
+       "initialSeconds": 300,
+       "incrementSeconds": 3
+      },
+      "label": "The Game of the Century, move 17. Black to move.",
+      "availableFrom": null
+     },
+     "title": "The Game of the Century"
+    }
+   ],
+   "articles": []
+  }
+ }
+}

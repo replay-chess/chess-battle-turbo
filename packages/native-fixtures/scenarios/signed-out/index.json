@@ -1,0 +1,663 @@
+{
+ "v": 1,
+ "scenario": "signed-out",
+ "extends": "member-default",
+ "title": "No account: legends, openings, lessons, tournaments, shared links and help",
+ "now": "2026-12-24T18:30:00.000Z",
+ "timeZone": "Europe/London",
+ "session": {
+  "signedIn": false,
+  "userRef": null,
+  "username": null,
+  "email": null,
+  "planSkipped": false
+ },
+ "routes": [
+  {
+   "method": "DELETE",
+   "path": "/api/me",
+   "file": "401.json"
+  },
+  {
+   "method": "DELETE",
+   "path": "/api/me/push-devices",
+   "file": "401.json"
+  },
+  {
+   "method": "DELETE",
+   "path": "/api/subscription/change-plan",
+   "file": "401.json"
+  },
+  {
+   "method": "DELETE",
+   "path": "/api/accounts/{provider}",
+   "file": "401.json"
+  },
+  {
+   "method": "DELETE",
+   "path": "/api/challenges/{code}",
+   "file": "401.json"
+  },
+  {
+   "method": "DELETE",
+   "path": "/api/share/{code}",
+   "file": "401.json"
+  },
+  {
+   "method": "DELETE",
+   "path": "/api/shared-positions/{code}",
+   "file": "401.json"
+  },
+  {
+   "method": "DELETE",
+   "path": "/api/me/blocks/{username}",
+   "file": "401.json"
+  },
+  {
+   "method": "DELETE",
+   "path": "/api/me/push-subscriptions/{id}",
+   "file": "401.json"
+  },
+  {
+   "method": "DELETE",
+   "path": "/api/train/cards/{ref}",
+   "file": "401.json"
+  },
+  {
+   "method": "DELETE",
+   "path": "/api/tournaments/{slug}/participants/me",
+   "file": "401.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/accounts",
+   "file": "401.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/consent",
+   "file": "GET_api_consent.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/customer-portal",
+   "file": "401.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/home",
+   "file": "401.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me",
+   "file": "401.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/socket-token",
+   "file": "401.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/subscription",
+   "file": "401.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/billing/activation",
+   "file": "401.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/billing/details",
+   "file": "401.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/billing/membership",
+   "file": "401.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/coach/context",
+   "file": "401.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/coach/suggestions",
+   "file": "401.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/import/status",
+   "file": "401.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/learn/progress",
+   "file": "401.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/badges",
+   "file": "401.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/blocks",
+   "file": "401.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/deletion-preview",
+   "file": "401.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/export",
+   "file": "401.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/games",
+   "file": "401.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/milestones",
+   "file": "401.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/preferences",
+   "file": "401.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/profile",
+   "file": "401.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/push-subscriptions",
+   "file": "401.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/rating-history",
+   "file": "401.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/search",
+   "file": "401.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/stats",
+   "file": "401.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/tournaments",
+   "file": "401.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/play/hub",
+   "file": "401.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/practice/context",
+   "file": "401.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/train/bank",
+   "file": "401.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/train/prefs",
+   "file": "401.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/train/themes",
+   "file": "401.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/train/today",
+   "file": "401.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/train/weakness",
+   "file": "401.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/usernames/availability",
+   "file": "401.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/games/{ref}",
+   "file": "401.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/{ref}",
+   "file": "401.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/export/download",
+   "file": "401.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/games/export.pgn",
+   "file": "401.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/players/search",
+   "file": "401.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/profile/overview",
+   "file": "401.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/billing/invoices/{paymentId}",
+   "file": "401.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/coach/messages/{ref}",
+   "file": "401.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/learn/lessons/{slug}",
+   "file": "401.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/train/sessions/{ref}",
+   "file": "401.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/accounts/{provider}/preview",
+   "file": "401.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/games/{ref}/pgn",
+   "file": "401.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/players/{username}/me",
+   "file": "401.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/{ref}/complete",
+   "file": "401.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/{ref}/legend",
+   "file": "401.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/{ref}/pgn",
+   "file": "401.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/{ref}/status",
+   "file": "401.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/tournaments/{slug}/me",
+   "file": "401.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/coach/threads/{ref}/messages",
+   "file": "401.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/play/legend/{slug}/resume",
+   "file": "401.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/tournaments/{slug}/results/me",
+   "file": "401.json"
+  },
+  {
+   "method": "PATCH",
+   "path": "/api/me/onboarding",
+   "file": "401.json"
+  },
+  {
+   "method": "PATCH",
+   "path": "/api/me/preferences",
+   "file": "401.json"
+  },
+  {
+   "method": "PATCH",
+   "path": "/api/me/profile",
+   "file": "401.json"
+  },
+  {
+   "method": "PATCH",
+   "path": "/api/me/username",
+   "file": "401.json"
+  },
+  {
+   "method": "PATCH",
+   "path": "/api/train/prefs",
+   "file": "401.json"
+  },
+  {
+   "method": "PATCH",
+   "path": "/api/accounts/{provider}",
+   "file": "401.json"
+  },
+  {
+   "method": "PATCH",
+   "path": "/api/share/{code}",
+   "file": "401.json"
+  },
+  {
+   "method": "PATCH",
+   "path": "/api/review/{ref}/progress",
+   "file": "401.json"
+  },
+  {
+   "method": "PATCH",
+   "path": "/api/review/{ref}/moments/{ply}",
+   "file": "401.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/challenges",
+   "file": "401.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/checkout",
+   "file": "401.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/games",
+   "file": "401.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/reports",
+   "file": "401.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/shared-positions",
+   "file": "401.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/accounts/chesscom",
+   "file": "401.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/billing/portal",
+   "file": "401.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/billing/refresh",
+   "file": "401.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/coach/hint",
+   "file": "401.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/coach/messages",
+   "file": "401.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/me/blocks",
+   "file": "401.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/me/export",
+   "file": "401.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/me/push-devices",
+   "file": "401.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/me/push-subscriptions",
+   "file": "401.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/subscription/cancel",
+   "file": "401.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/subscription/change-plan",
+   "file": "401.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/subscription/pause",
+   "file": "401.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/subscription/payment-method",
+   "file": "401.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/subscription/resume",
+   "file": "401.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/train/attempts",
+   "file": "401.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/train/sessions",
+   "file": "401.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/accounts/chesscom/lookup",
+   "file": "401.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/accounts/lichess/exchange",
+   "file": "401.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/billing/iap/apple",
+   "file": "401.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/billing/iap/google",
+   "file": "401.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/me/avatar/upload-url",
+   "file": "401.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/me/games/review-batch",
+   "file": "401.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/subscription/change-plan/preview",
+   "file": "401.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/train/weakness/recompute",
+   "file": "401.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/train/weakness/seen",
+   "file": "401.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/accounts/{provider}/sync",
+   "file": "401.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/challenges/{code}/accept",
+   "file": "401.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/challenges/{code}/decline",
+   "file": "401.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/games/{ref}/checkpoint",
+   "file": "401.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/games/{ref}/complete",
+   "file": "401.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/import/{ref}/retry",
+   "file": "401.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/review/{ref}/analyse",
+   "file": "401.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/review/{ref}/complete",
+   "file": "401.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/review/{ref}/retry",
+   "file": "401.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/review/{ref}/share",
+   "file": "401.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/tournaments/{slug}/end",
+   "file": "401.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/tournaments/{slug}/participants",
+   "file": "401.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/tournaments/{slug}/start",
+   "file": "401.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/coach/messages/{ref}/feedback",
+   "file": "401.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/coach/messages/{ref}/retry",
+   "file": "401.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/coach/messages/{ref}/stop",
+   "file": "401.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/learn/lessons/{slug}/progress",
+   "file": "401.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/learn/openings/{slug}/drill",
+   "file": "401.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/me/push-subscriptions/{id}/test",
+   "file": "401.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/train/cards/{ref}/skip",
+   "file": "401.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/train/sessions/{ref}/end",
+   "file": "401.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/train/sessions/{ref}/extend",
+   "file": "401.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/review/{ref}/legend/compute",
+   "file": "401.json"
+  }
+ ],
+ "sockets": []
+}

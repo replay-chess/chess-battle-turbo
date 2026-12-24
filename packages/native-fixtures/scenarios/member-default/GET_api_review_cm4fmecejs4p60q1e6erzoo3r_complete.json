@@ -1,0 +1,41 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "v": 1,
+   "ref": "cm4fmecejs4p60q1e6erzoo3r",
+   "header": {
+    "eyebrow": "Review · vs pawnstorm22 · 1–0",
+    "opponentName": "pawnstorm22",
+    "resultLabel": "1–0"
+   },
+   "accuracy": 95,
+   "moments": [
+    {
+     "ply": 8,
+     "moveLabel": "14.",
+     "fenAfter": "r3k2r/p2n1ppp/5n2/1B2p1B1/1b2P3/2P5/PP3PPP/3RK2R b Kkq - 2 14",
+     "playedSan": "Rd1",
+     "bestSan": "cxb4",
+     "judgement": "inaccuracy",
+     "why0": "cxb4 wins the bishop on b4.",
+     "result": "found",
+     "inBank": true
+    }
+   ],
+   "found": 1,
+   "reviewed": 1,
+   "isClean": false,
+   "bestDecision": "Your best decision: 10.Nxb5, the only move that held.",
+   "brilliant": 0,
+   "standouts": [],
+   "bestThisMonth": false,
+   "partial": false,
+   "shareEnabled": true,
+   "added": 1,
+   "nextDueAt": "2026-12-23T08:00:00.000Z",
+   "nextDueLabel": "today",
+   "drillHref": "/train/bank/session?game=cm4fmecejs4p60q1e6erzoo3r"
+  }
+ }
+}

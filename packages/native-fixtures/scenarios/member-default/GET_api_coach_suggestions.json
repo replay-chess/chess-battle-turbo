@@ -1,0 +1,21 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "suggestions": [
+    {
+     "key": "lost_last",
+     "label": "Why did I lose my last game?"
+    },
+    {
+     "key": "study_week",
+     "label": "What should I study this week?"
+    },
+    {
+     "key": "explain_opening",
+     "label": "Explain the Italian Game"
+    }
+   ]
+  }
+ }
+}

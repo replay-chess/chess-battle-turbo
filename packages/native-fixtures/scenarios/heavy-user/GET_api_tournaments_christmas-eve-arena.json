@@ -1,0 +1,168 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "tournament": {
+    "ref": "cmdnyjigw59u7kqhzp821eic1",
+    "slug": "christmas-eve-arena",
+    "name": "The Seventeenth International Christmas Eve Arena of the Extraordinarily Patient Endgame Players",
+    "description": "Sixty minutes with five hundred players, every game from the Opera Game or the Game of the Century. Win twice in a row and your points double until you stop winning. Draws count one point. You can join until ten minutes before the end, and leave whenever dinner is ready.",
+    "clock": {
+     "initialSeconds": 180,
+     "incrementSeconds": 2,
+     "label": "Blitz 3+2",
+     "pool": "blitz"
+    },
+    "durationMinutes": 60,
+    "source": {
+     "order": 0,
+     "label": "The Opera Game, Paris Opera 1858",
+     "fen": "rn2kb1r/p3qppp/2p2n2/1p2p1B1/2B1P3/1QN5/PPP2PPP/R3K2R w KQkq - 0 10",
+     "sideToMove": "w",
+     "note": "Morphy’s position after 9…b5."
+    },
+    "positionsCount": 5,
+    "players": 500,
+    "cap": 500,
+    "liveGames": 231,
+    "phase": "live",
+    "startsAt": "2026-12-24T18:06:00.000Z",
+    "lobbyOpensAt": "2026-12-24T17:06:00.000Z",
+    "endsAt": "2026-12-24T19:06:00.000Z",
+    "lateJoinUntil": "2026-12-24T18:56:00.000Z",
+    "finishedAt": null,
+    "scoring": {
+     "win": 2,
+     "draw": 1,
+     "fire": true
+    },
+    "topAvatars": [
+     {
+      "ref": "cmnbdmfzzx7gs3hnu3ji97jh8",
+      "username": "MinorityAttack_W1040",
+      "displayName": "MinorityAttack_W1040",
+      "initials": "MI",
+      "avatarUrl": null,
+      "rating": 2480
+     },
+     {
+      "ref": "cmoa5whnhxp1gpnl8vekzgwqa",
+      "username": "Fianchetto_Fan_W1150",
+      "displayName": "Fianchetto_Fan_W1150",
+      "initials": "FI",
+      "avatarUrl": null,
+      "rating": 2350
+     },
+     {
+      "ref": "cml4wi6d0np91p04axc71hwaz",
+      "username": "Fianchetto_Fan_W1252",
+      "displayName": "Fianchetto_Fan_W1252",
+      "initials": "FI",
+      "avatarUrl": null,
+      "rating": 2644
+     },
+     {
+      "ref": "cmbryx6k3krkledujvlhfxo8q",
+      "username": "NimzoIndianNed_W1323",
+      "displayName": "NimzoIndianNed_W1323",
+      "initials": "NI",
+      "avatarUrl": null,
+      "rating": 2681
+     },
+     {
+      "ref": "cm4qzsdp8rbj59uevp49jc992",
+      "username": "Overprotector_WW1369",
+      "displayName": "Overprotector_WW1369",
+      "initials": "OV",
+      "avatarUrl": null,
+      "rating": 2143
+     }
+    ],
+    "visibility": "public",
+    "host": null,
+    "positions": [
+     {
+      "order": 0,
+      "label": "The Opera Game, Paris Opera 1858",
+      "fen": "rn2kb1r/p3qppp/2p2n2/1p2p1B1/2B1P3/1QN5/PPP2PPP/R3K2R w KQkq - 0 10",
+      "sideToMove": "w",
+      "note": "Morphy’s position after 9…b5."
+     },
+     {
+      "order": 1,
+      "label": "The Game of the Century, Rosenwald Memorial, New York 1956",
+      "fen": "r3r1k1/pp3pbp/1qp3p1/2B5/2BP2b1/Q1n2N2/P4PPP/3R1K1R b - - 3 17",
+      "sideToMove": "b",
+      "note": "Fischer’s position after 17.Kf1."
+     },
+     {
+      "order": 2,
+      "label": "Kasparov’s Immortal, Wijk aan Zee 1999",
+      "fen": "b2r3r/k4p1p/p2q1np1/NppP4/3p1Q2/P4PPB/1PP4P/1K1RR3 w - - 1 24",
+      "sideToMove": "w",
+      "note": "Kasparov’s position after 23…Qd6."
+     },
+     {
+      "order": 3,
+      "label": "The Immortal Game, London 1851",
+      "fen": "rnb1k1nr/p2p1ppp/8/1pbN1N1P/4PBP1/3P1Q2/PqP5/R4KR1 w kq - 0 18",
+      "sideToMove": "w",
+      "note": "Anderssen’s position after 17…Qxb2."
+     },
+     {
+      "order": 4,
+      "label": "Shirov’s Bishop, Linares 1998",
+      "fen": "8/8/4kpp1/3p1b2/p6P/2B5/6P1/6K1 b - - 0 47",
+      "sideToMove": "b",
+      "note": "Shirov’s position before 47…Bh3."
+     }
+    ],
+    "startedAt": "2026-12-24T18:06:00.000Z",
+    "cancelledReason": null
+   },
+   "standingsVersion": 1992,
+   "topBoardHint": {
+    "gameRef": "cm3l4jnf0ue6bxkqfb4v0dlnp",
+    "moveNo": 14,
+    "fen": "4kb1r/p2rqppp/5n2/1B2p1B1/4P3/1Q6/PPP2PPP/2KR4 b k - 1 14",
+    "lastMove": [
+     "h1",
+     "d1"
+    ],
+    "clocks": {
+     "w": 144000,
+     "b": 119000,
+     "run": "b",
+     "at": 1798136996000
+    },
+    "white": {
+     "ref": "cmnbdmfzzx7gs3hnu3ji97jh8",
+     "username": "MinorityAttack_W1040",
+     "displayName": "MinorityAttack_W1040",
+     "initials": "MI",
+     "avatarUrl": null,
+     "rating": 2480,
+     "rank": 1,
+     "score": 32,
+     "fire": true
+    },
+    "black": {
+     "ref": "cmoa5whnhxp1gpnl8vekzgwqa",
+     "username": "Fianchetto_Fan_W1150",
+     "displayName": "Fianchetto_Fan_W1150",
+     "initials": "FI",
+     "avatarUrl": null,
+     "rating": 2350,
+     "rank": 2,
+     "score": 32,
+     "fire": true
+    },
+    "gamesPlayed": {
+     "w": 9,
+     "b": 9
+    }
+   },
+   "serverNow": 1798137000000
+  }
+ }
+}

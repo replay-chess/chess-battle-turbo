@@ -1,0 +1,201 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "id": "licenses",
+   "audience": "app",
+   "title": "Third-Party Licences",
+   "description": "The chess engine, open data, software, fonts and media ReplayChess uses, and their licences.",
+   "updated": null,
+   "effective": null,
+   "sections": [
+    {
+     "id": "chess-engine",
+     "title": "Chess engine",
+     "blocks": [
+      {
+       "kind": "paragraph",
+       "runs": [
+        {
+         "text": "The bots, hints and practice in the apps run on a modified version of Chal 2.0.0, a chess engine by Naman Thanki: "
+        },
+        {
+         "text": "https://www.example.com/",
+         "href": "https://www.example.com/"
+        },
+        {
+         "text": "."
+        }
+       ]
+      },
+      {
+       "kind": "paragraph",
+       "runs": [
+        {
+         "text": "MIT License. Copyright (c) 2026 Naman Thanki."
+        }
+       ]
+      },
+      {
+       "kind": "paragraph",
+       "runs": [
+        {
+         "text": "Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the \"Software\"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:"
+        }
+       ]
+      },
+      {
+       "kind": "paragraph",
+       "runs": [
+        {
+         "text": "The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software."
+        }
+       ]
+      },
+      {
+       "kind": "paragraph",
+       "runs": [
+        {
+         "text": "THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE."
+        }
+       ]
+      },
+      {
+       "kind": "paragraph",
+       "runs": [
+        {
+         "text": "Reviews are analysed on our servers with Stockfish 18, which is not part of the apps."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "open-data",
+     "title": "Open data",
+     "blocks": [
+      {
+       "kind": "list",
+       "items": [
+        [
+         {
+          "text": "Puzzles from the "
+         },
+         {
+          "text": "Lichess open database",
+          "href": "https://www.example.com/"
+         },
+         {
+          "text": " (CC0)."
+         }
+        ],
+        [
+         {
+          "text": "Opening names and lines from the Lichess "
+         },
+         {
+          "text": "chess-openings",
+          "href": "https://www.example.com/"
+         },
+         {
+          "text": " dataset (CC0)."
+         }
+        ],
+        [
+         {
+          "text": "Lichess game data used to check our analysis (CC0)."
+         }
+        ]
+       ]
+      },
+      {
+       "kind": "paragraph",
+       "runs": [
+        {
+         "text": "CC0 needs no credit; we give it anyway, with thanks to Lichess."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "fonts",
+     "title": "Fonts",
+     "blocks": [
+      {
+       "kind": "list",
+       "items": [
+        [
+         {
+          "text": "Geist and Geist Mono, SIL Open Font License 1.1."
+         }
+        ],
+        [
+         {
+          "text": "Instrument Serif, SIL Open Font License 1.1."
+         }
+        ]
+       ]
+      }
+     ]
+    },
+    {
+     "id": "icons",
+     "title": "Icons",
+     "blocks": [
+      {
+       "kind": "paragraph",
+       "runs": [
+        {
+         "text": "Icons from "
+        },
+        {
+         "text": "Lucide",
+         "href": "https://www.example.com/"
+        },
+        {
+         "text": ", ISC License."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "sounds-and-pieces",
+     "title": "Sounds and pieces",
+     "blocks": [
+      {
+       "kind": "paragraph",
+       "runs": [
+        {
+         "text": "The sounds and the move-quality icons on the board are our own work."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "contact",
+     "title": "Contact",
+     "blocks": [
+      {
+       "kind": "paragraph",
+       "runs": [
+        {
+         "text": "Licence questions or a request for source code: "
+        },
+        {
+         "text": "help@example.com",
+         "href": "mailto:help@example.com"
+        },
+        {
+         "text": "."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ }
+}

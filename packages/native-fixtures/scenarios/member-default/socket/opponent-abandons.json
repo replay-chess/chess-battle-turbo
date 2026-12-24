@@ -1,0 +1,277 @@
+{
+ "v": 1,
+ "name": "opponent-abandons",
+ "title": "The opponent loses the connection and does not come back: a win after the grace time",
+ "start": "command",
+ "open": "/game/cmm0bb003j6os7ttwppuwlooi",
+ "hello": {
+  "bootId": "fixtureBoot1",
+  "useq": 40,
+  "serverNow": 1798137000000
+ },
+ "always": {
+  "clock:ping": {
+   "ok": true,
+   "c": "$c",
+   "s": "$now"
+  },
+  "session:refresh_token": {
+   "ok": true,
+   "ent": 1799173800
+  },
+  "presence:watch": {
+   "ok": true,
+   "states": []
+  },
+  "presence:unwatch": {
+   "ok": true
+  },
+  "game:leave": {
+   "ok": true
+  },
+  "queue:leave": {
+   "ok": true
+  },
+  "tournament:unwatch": {
+   "ok": true
+  },
+  "tournament:cancel_search": {
+   "ok": true
+  },
+  "live:list": {
+   "ok": true,
+   "games": []
+  }
+ },
+ "steps": [
+  {
+   "do": "wait",
+   "t": 0,
+   "command": "game:join",
+   "payload": {
+    "ref": "cmm0bb003j6os7ttwppuwlooi"
+   }
+  },
+  {
+   "do": "ack",
+   "t": 40,
+   "afterMs": 40,
+   "payload": {
+    "ok": true,
+    "role": "player",
+    "color": "b",
+    "state": {
+     "v": 2,
+     "ref": "cmm0bb003j6os7ttwppuwlooi",
+     "seq": 26,
+     "serverNow": 1798137000000,
+     "mode": "ONLINE",
+     "rated": true,
+     "timeClass": "rapid",
+     "tc": {
+      "initialMs": 600000,
+      "incrementMs": 5000,
+      "label": "10+5"
+     },
+     "header": {
+      "left": "",
+      "right": "Rapid 10+5 · rated"
+     },
+     "position": null,
+     "startFen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+     "startPly": 0,
+     "prefix": {
+      "sans": "",
+      "startMoveNo": 1,
+      "startsBlack": false
+     },
+     "moves": "e2e4 e7e5 g1f3 b8c6 f1c4 f7f5 d2d3 f5e4 f3g5 d7d5 c4b3 a7a5 d3e4 c6d4 b3d5 d8f6 g5f7 f8c5 f7h8 d4b3 d1f3",
+     "clocksMs": [
+      600000,
+      600000,
+      599075,
+      599075,
+      598150,
+      598150,
+      597225,
+      597225,
+      596300,
+      596300,
+      595375,
+      595375,
+      594450,
+      594450,
+      593525,
+      593525,
+      592600,
+      592600,
+      591675,
+      591675,
+      590750
+     ],
+     "fen": "r1b1k1nN/1pp3pp/5q2/p1bBp3/4P3/1n3Q2/PPP2PPP/RNB1K2R b KQq - 2 11",
+     "turn": "b",
+     "inCheck": false,
+     "phase": "playing",
+     "study": null,
+     "firstMove": null,
+     "clocks": {
+      "w": 590750,
+      "b": 591675,
+      "run": "b",
+      "at": 1798137000000
+     },
+     "frozen": null,
+     "players": {
+      "w": {
+       "ref": "cmy16c2xz38prrtqwdx3w8u93",
+       "displayName": "martin_k",
+       "initials": "MK",
+       "avatarUrl": null,
+       "rating": 1198,
+       "isBot": false,
+       "online": true,
+       "graceEndsAt": null
+      },
+      "b": {
+       "ref": "cmuujys5j8ilp39q05a1srrg1",
+       "displayName": "knightowl_88",
+       "initials": "KN",
+       "avatarUrl": "fixture://images/avatar-knightowl",
+       "rating": 1195,
+       "isBot": false,
+       "online": true,
+       "graceEndsAt": null
+      }
+     },
+     "you": {
+      "role": "player",
+      "color": "b"
+     },
+     "drawOffer": null,
+     "canOfferAtPly": {
+      "w": 0,
+      "b": 0
+     },
+     "rematch": null,
+     "spectators": 0,
+     "result": null
+    }
+   }
+  },
+  {
+   "do": "wait",
+   "t": 3040,
+   "command": "game:move",
+   "payload": {
+    "ref": "cmm0bb003j6os7ttwppuwlooi",
+    "ply": 21,
+    "uci": "f6f3"
+   }
+  },
+  {
+   "do": "emit",
+   "t": 3040,
+   "afterMs": 0,
+   "event": "move:applied",
+   "payload": {
+    "ref": "cmm0bb003j6os7ttwppuwlooi",
+    "ply": 22,
+    "uci": "f6f3",
+    "san": "Qxf3",
+    "by": "b",
+    "clocks": {
+     "w": 590750,
+     "b": 593710,
+     "run": "w",
+     "at": 1798137003040
+    },
+    "seq": 27
+   }
+  },
+  {
+   "do": "ack",
+   "t": 3045,
+   "afterMs": 5,
+   "payload": {
+    "ok": true,
+    "seq": 27,
+    "ply": 22,
+    "san": "Qxf3",
+    "clocks": {
+     "w": 590750,
+     "b": 593710,
+     "run": "w",
+     "at": 1798137003040
+    },
+    "clientMoveId": "$clientMoveId"
+   }
+  },
+  {
+   "do": "emit",
+   "t": 5045,
+   "afterMs": 2000,
+   "event": "presence:update",
+   "payload": {
+    "ref": "cmm0bb003j6os7ttwppuwlooi",
+    "side": "w",
+    "online": false,
+    "graceEndsAt": 1798137035045,
+    "seq": 28
+   }
+  },
+  {
+   "do": "emit",
+   "t": 35045,
+   "afterMs": 30000,
+   "event": "game:ended",
+   "payload": {
+    "ref": "cmm0bb003j6os7ttwppuwlooi",
+    "winner": "b",
+    "method": "abandoned",
+    "ply": 22,
+    "endedAt": 1798137035045,
+    "finalFen": "r1b1k1nN/1pp3pp/8/p1bBp3/4P3/1n3q2/PPP2PPP/RNB1K2R w KQq - 0 12",
+    "clocks": {
+     "w": 558745,
+     "b": 593710,
+     "run": null,
+     "at": 1798137035045
+    },
+    "rated": true,
+    "seq": 29
+   }
+  },
+  {
+   "do": "emit",
+   "t": 35305,
+   "afterMs": 260,
+   "event": "game:result",
+   "payload": {
+    "seq": 30,
+    "ref": "cmm0bb003j6os7ttwppuwlooi",
+    "ratings": {
+     "w": {
+      "pool": "rapid",
+      "before": 1198,
+      "after": 1176,
+      "delta": -22,
+      "provisional": false
+     },
+     "b": {
+      "pool": "rapid",
+      "before": 1195,
+      "after": 1210,
+      "delta": 15,
+      "provisional": false
+     }
+    },
+    "tournament": null,
+    "review": {
+     "status": "queued",
+     "etaSec": 25
+    }
+   }
+  }
+ ]
+}

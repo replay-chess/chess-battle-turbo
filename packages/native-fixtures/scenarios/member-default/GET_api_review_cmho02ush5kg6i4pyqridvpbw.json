@@ -1,0 +1,336 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "v": 1,
+   "ref": "cmho02ush5kg6i4pyqridvpbw",
+   "status": "done",
+   "game": {
+    "mode": "tournament",
+    "source": "replay",
+    "startFen": "rn2kb1r/p3qppp/2p2n2/1p2p1B1/2B1P3/1QN5/PPP2PPP/R3K2R w KQkq - 0 10",
+    "startPly": 18,
+    "tc": {
+     "label": "Blitz 3+2",
+     "timeClass": "blitz",
+     "initialSec": 180,
+     "incSec": 2
+    },
+    "result": "1-0",
+    "endLabel": "1–0 checkmate",
+    "playedAt": "2026-12-22T19:38:00.000Z",
+    "playedAtLabel": "Dec 22",
+    "opening": {
+     "eco": "C41",
+     "name": "Philidor Defense"
+    },
+    "legend": null
+   },
+   "players": {
+    "w": {
+     "name": "lucena_now",
+     "rating": 1386,
+     "initials": "LU",
+     "kind": "member",
+     "isYou": false
+    },
+    "b": {
+     "name": "knightowl_88",
+     "rating": 1098,
+     "initials": "KN",
+     "kind": "member",
+     "isYou": true
+    }
+   },
+   "you": "b",
+   "moves": "c3b5 c6b5 c4b5 e8d8 e1c1 d8c7 b3c4 c7b6 c4b3 e7e6 b5c4 b6c7 c4e6 f7e6 b3e6 f8c5 e6e5 c7c6 e5f5 b8a6 e4e5 f6d5 f5e4 a8c8 d1d5 a6b4 e5e6 c6b7 d5c5 c8c6 e4b4 b7a8 b4e4 h8c8 c5c6 c8b8 c6c7 b8b7 a2a3 a7a5 f2f3 h7h5 g2g3 a8b8 e4b7",
+   "san": "Nxb5 cxb5 Bxb5+ Kd8 O-O-O+ Kc7 Qc4+ Kb6 Qb3 Qe6 Bc4+ Kc7 Bxe6 fxe6 Qxe6 Bc5 Qxe5+ Kc6 Qf5 Na6 e5 Nd5 Qe4 Rac8 Rxd5 Nb4 e6 Kb7 Rxc5+ Rc6 Qxb4+ Ka8 Qe4 Rc8 Rxc6 Rb8 Rc7+ Rb7 a3 a5 f3 h5 g3 Kb8 Qxb7#",
+   "clocks": [
+    178894,
+    180975,
+    171950,
+    176112,
+    169168,
+    175411,
+    160548,
+    168872,
+    156090,
+    166495,
+    155794,
+    158280,
+    149660,
+    154227,
+    147688,
+    154336,
+    139878,
+    148607,
+    136230,
+    147040,
+    136744,
+    139635,
+    131420,
+    136392,
+    130258,
+    137311,
+    123258,
+    132392,
+    120420,
+    131635,
+    111744,
+    125040,
+    107230,
+    122607,
+    106878,
+    114336,
+    100688,
+    110227,
+    98660,
+    110280,
+    90794,
+    104495,
+    87090,
+    102872,
+    87548
+   ],
+   "analysis": {
+    "version": 1,
+    "engineLabel": "Stockfish 18",
+    "depthLabel": "depth 18",
+    "gradedPlies": 45,
+    "totalPlies": 45,
+    "evals": [
+     320,
+     307,
+     423,
+     494,
+     478,
+     511,
+     511,
+     272,
+     362,
+     66,
+     612,
+     620,
+     635,
+     646,
+     655,
+     670,
+     679,
+     641,
+     740,
+     658,
+     710,
+     711,
+     973,
+     705,
+     798,
+     819,
+     29987,
+     805,
+     1342,
+     29993,
+     29994,
+     29995,
+     29996,
+     29996,
+     29996,
+     29997,
+     29999,
+     29999,
+     29999,
+     29999,
+     29999,
+     29999,
+     29999,
+     29999,
+     29999,
+     30000
+    ],
+    "best": "c3b5 b8a6 c4b5 b8d7 e1c1 d8c7 d1d3 e7c5 d1d7 e7b4 b5c4 b6c7 c4e6 f7e6 b3e6 b8c6 g5f6 c7b6 g5f6 h8f8 e4e5 a6b4 d1d5 h8d8 d1d5 c6b6 d5c5 b4d5 d5d7 b4c6 e4b4 c6b6 c5c6 a7a6 c5c6 a8b7 c6c8 b8b7 e4b7 a7a6 e4b7 a5a4 e4b7 a5a4 e4b7",
+    "j": "GIGEbbMIXXbbbbbEEgEEbggEbMMgEEbEEEbEEFEEEEEEb",
+    "accuracy": {
+     "w": 84,
+     "b": 78
+    },
+    "phaseAccuracy": {
+     "w": [
+      -1,
+      81,
+      100
+     ],
+     "b": [
+      -1,
+      68,
+      100
+     ]
+    },
+    "phases": {
+     "middlegamePly": 0,
+     "endgamePly": 31
+    },
+    "counts": {
+     "w": [
+      0,
+      0,
+      2,
+      9,
+      8,
+      1,
+      0,
+      0,
+      0,
+      0,
+      2,
+      0,
+      1
+     ],
+     "b": [
+      0,
+      0,
+      0,
+      3,
+      11,
+      3,
+      0,
+      1,
+      0,
+      2,
+      1,
+      0,
+      1
+     ]
+    },
+    "failure": null,
+    "queue": null
+   },
+   "review": {
+    "textStatus": "ready",
+    "textJobQueued": false,
+    "summary": [
+     {
+      "t": "You played at 78 accuracy; your opponent at 84.",
+      "v": false
+     },
+     {
+      "t": "Your endgame was the strongest part (100).",
+      "v": false
+     },
+     {
+      "t": "The game turned on move 14, when Qe6 missed Qb4.",
+      "v": false
+     },
+     {
+      "t": "2 moments are worth a second look.",
+      "v": false
+     }
+    ],
+    "coachLine": {
+     "t": "The game turned on move 14, when Qe6 missed Qb4.",
+     "v": false
+    },
+    "phaseLine": "Opening not reached · middlegame slipped · endgame solid",
+    "headline": "Blunder · move 14",
+    "isClean": false,
+    "bestPly": 3,
+    "bestDecision": "Your best decision: 11…Kd8.",
+    "moments": [
+     {
+      "ply": 1,
+      "moveLabel": "10…",
+      "judgement": "inaccuracy",
+      "playedUci": "c6b5",
+      "playedSan": "cxb5",
+      "bestUci": "e7b4",
+      "bestSan": "Qb4+",
+      "accept": [
+       "e7b4"
+      ],
+      "line": "e7b4 b3b4 f8b4",
+      "lineSan": "Qb4+ Qxb4 Bxb4+",
+      "winBefore": 24.4,
+      "winAfter": 17.4,
+      "intent": "attack",
+      "ask": "Move 10. White just played Nxb5. Something was available here. What would you play?",
+      "why": [
+       {
+        "t": "Qb4+ gives check.",
+        "v": false
+       },
+       {
+        "t": "After cxb5, Bxb5+ gives a check.",
+        "v": false
+       },
+       {
+        "t": "You lose about 7 win% points, so this is an inaccuracy, not a disaster.",
+        "v": false
+       }
+      ],
+      "plan": {
+       "attack": "Right instinct. Qb4+ gives check.",
+       "defend": "You were thinking: defend. The engine’s idea here was to attack: Qb4+ gives check.",
+       "trade": "You were thinking: trade. The engine’s idea here was to attack: Qb4+ gives check.",
+       "improve": "You were thinking: improve a piece. The engine’s idea here was to attack: Qb4+ gives check.",
+       "unsure": "The engine’s idea here was to attack: Qb4+."
+      },
+      "inBank": false,
+      "card": null,
+      "result": "found_retry",
+      "attempts": 2
+     },
+     {
+      "ply": 9,
+      "moveLabel": "14…",
+      "judgement": "blunder",
+      "playedUci": "e7e6",
+      "playedSan": "Qe6",
+      "bestUci": "e7b4",
+      "bestSan": "Qb4",
+      "accept": [
+       "e7b4"
+      ],
+      "line": "e7b4 b3f7 b4b5",
+      "lineSan": "Qb4 Qxf7 Qxb5",
+      "winBefore": 44,
+      "winAfter": 9.5,
+      "intent": "improve",
+      "ask": "Move 14. White just played Qb3. Something was available here. What would you play?",
+      "why": [
+       {
+        "t": "Qb4 challenges the queen on b3.",
+        "v": false
+       },
+       {
+        "t": "After Qe6, Bc4+ gives a check.",
+        "v": false
+       },
+       {
+        "t": "You lose about 34 win% points, so this is the move that decided the game.",
+        "v": false
+       }
+      ],
+      "plan": {
+       "attack": "You were thinking: attack. The engine’s idea here was to improve a piece: Qb4 challenges the queen on b3.",
+       "defend": "You were thinking: defend. The engine’s idea here was to improve a piece: Qb4 challenges the queen on b3.",
+       "trade": "You were thinking: trade. The engine’s idea here was to improve a piece: Qb4 challenges the queen on b3.",
+       "improve": "Right instinct. Qb4 challenges the queen on b3.",
+       "unsure": "The engine’s idea here was to improve a piece: Qb4."
+      },
+      "inBank": true,
+      "card": {
+       "ref": "m_QR5Sz7mAcAVAv7",
+       "dueLabel": "Today"
+      },
+      "result": "revealed",
+      "attempts": 2
+     }
+    ],
+    "progress": {
+     "momentIndex": 2,
+     "startedAt": "2026-12-22T19:50:00.000Z",
+     "completedAt": "2026-12-22T19:57:00.000Z"
+    }
+   },
+   "share": null
+  }
+ }
+}

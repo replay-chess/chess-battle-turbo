@@ -1,0 +1,8 @@
+{
+ "status": 200,
+ "headers": {
+  "content-type": "application/x-chess-pgn; charset=utf-8",
+  "content-disposition": "attachment; filename=\"replaychess-2026-11-24-borg_attacks.pgn\""
+ },
+ "body": "[Event \"Casual game\"]\n[Site \"ReplayChess\"]\n[Date \"2026.11.24\"]\n[White \"knightowl_88\"]\n[Black \"borg_attacks\"]\n[Result \"0-1\"]\n[ECO \"B00\"]\n[Opening \"Borg Defense\"]\n\n1. e4 g5 2. Qg4 d5 3. Qxg5 dxe4 4. Qe5 Nf6 5. Nc3 Rg8 6. Nxe4 Ng4 7. Qb5+ c6 8. Qb3 Qd4 9. Qf3 Ne5 10. Qe3 Qb6 11. Qxb6 axb6 12. d4 Ng4 13. h3 Nh6 14. Bxh6 Bxh6 15. Bc4 b5 16. Bb3 Na6 17. a3 b4 18. axb4 b5 19. Kf1 Bf5 20. Nc5 Nc7 21. Nf3 Rxa1+ 22. Ne1 Nd5 23. Bxd5 cxd5 24. g4 Be4 25. Nxe4 dxe4 26. Kg2 Bd2 27. f3 e3 0-1\n"
+}

@@ -1,0 +1,63 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "v": 1,
+   "ref": "cmf9ozhud0tguvgh4v20m5f8c",
+   "header": {
+    "eyebrow": "Review · vs slav_sasha · 1–0",
+    "opponentName": "slav_sasha",
+    "resultLabel": "1–0"
+   },
+   "accuracy": 72,
+   "moments": [
+    {
+     "ply": 15,
+     "moveLabel": "8…",
+     "fenAfter": "rn2k2r/pp3ppp/2p1pn2/3q4/1bNP2b1/4PN2/PP2BPPP/R1BQ1RK1 w kq - 1 9",
+     "playedSan": "Qd5",
+     "bestSan": "Be7",
+     "judgement": "mistake",
+     "why0": "Be7 brings the bishop to e7.",
+     "result": "found",
+     "inBank": true
+    },
+    {
+     "ply": 25,
+     "moveLabel": "13…",
+     "fenAfter": "r3k2r/pp1n1ppp/2pqpn2/8/3P4/BP2PB2/5PPP/R2Q1RK1 w kq - 3 14",
+     "playedSan": "Nbd7",
+     "bestSan": "Qc7",
+     "judgement": "blunder",
+     "why0": "Qc7 aims the queen at the king.",
+     "result": "found_retry",
+     "inBank": true
+    },
+    {
+     "ply": 31,
+     "moveLabel": "16…",
+     "fenAfter": "2kr3r/p1qn1ppp/1pp1pn2/8/3P4/BP2PB2/1Q3PPP/2R2RK1 w - - 2 17",
+     "playedSan": "O-O-O",
+     "bestSan": "Nd5",
+     "judgement": "blunder",
+     "why0": "Nd5 brings the knight to d5.",
+     "result": "revealed",
+     "inBank": false
+    }
+   ],
+   "found": 2,
+   "reviewed": 3,
+   "isClean": false,
+   "bestDecision": "Your best decision: 10…Qxc4, the only move that held.",
+   "brilliant": 0,
+   "standouts": [],
+   "bestThisMonth": false,
+   "partial": false,
+   "shareEnabled": true,
+   "added": 2,
+   "nextDueAt": "2027-01-13T08:00:00.000Z",
+   "nextDueLabel": "Jan 13",
+   "drillHref": "/train/bank/session?game=cmf9ozhud0tguvgh4v20m5f8c"
+  }
+ }
+}

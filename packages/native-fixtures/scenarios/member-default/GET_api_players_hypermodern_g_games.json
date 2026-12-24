@@ -1,0 +1,40 @@
+{
+ "status": 200,
+ "body": {
+  "data": [
+   {
+    "ref": "cmmz91twhkzcnpmq8f8pm73i4",
+    "color": "b",
+    "result": "win",
+    "opponent": {
+     "name": "knightowl_88",
+     "rating": 1100,
+     "kind": "member"
+    },
+    "headline": null,
+    "opening": {
+     "eco": "D31",
+     "name": "Queen's Gambit Declined: Queen's Knight Variation"
+    },
+    "positionTitle": null,
+    "tc": {
+     "label": "Blitz 5+3",
+     "timeClass": "blitz"
+    },
+    "playedAt": "2026-12-21T18:32:00.000Z",
+    "playedAtLabel": "Dec 21",
+    "ratingDelta": 13,
+    "source": "replay",
+    "finalFen": "r3k3/1b3pBQ/p3p2p/1p4p1/1qpP4/8/3K1PnP/R5R1 w q - 6 23",
+    "analysisStatus": "none",
+    "momentsCount": 0,
+    "accuracy": null,
+    "hasComparison": false
+   }
+  ],
+  "meta": {
+   "nextCursor": null,
+   "total": 1
+  }
+ }
+}

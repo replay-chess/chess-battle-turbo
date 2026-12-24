@@ -1,0 +1,39 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "rows": [
+    [
+     "queens-gambit",
+     "D06",
+     "Queen's Gambit",
+     "cm2qgi59rrtwfeqf8bh7amtea"
+    ],
+    [
+     "queens-gambit-declined",
+     "D30",
+     "Queen's Gambit Declined",
+     "cm8vgm4g8z6i7agrwl5kame1m"
+    ],
+    [
+     "slav-defense",
+     "D10",
+     "Slav Defense",
+     "cmn0t4rsiaxkqnf0qxiv902tz"
+    ],
+    [
+     "grunfeld-defense",
+     "D80",
+     "Grünfeld Defense",
+     "cmc5sru4qify6dyoa8e34c0a3"
+    ],
+    [
+     "london-system",
+     "D02",
+     "London System",
+     "cm2wiego2irrnpg5dkdpvl7a0"
+    ]
+   ]
+  }
+ }
+}

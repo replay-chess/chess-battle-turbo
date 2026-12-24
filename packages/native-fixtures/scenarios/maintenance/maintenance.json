@@ -1,0 +1,29 @@
+{
+ "status": 503,
+ "headers": {
+  "retry-after": "1800"
+ },
+ "body": {
+  "error": {
+   "code": "maintenance",
+   "message": "ReplayChess is down for maintenance. Try again shortly.",
+   "details": {
+    "retryAt": "2026-12-24T19:00:00.000Z",
+    "notice": {
+     "v": 1,
+     "id": "2026-12-24-database",
+     "mode": "active",
+     "startsAt": "2026-12-24T18:15:00.000Z",
+     "endsAt": "2026-12-24T19:00:00.000Z",
+     "message": "We are updating the database. Your games and reviews are safe. We expect to be back at 19:00 London time.",
+     "affects": [
+      "all"
+     ],
+     "statusUrl": "https://status.example.com"
+    }
+   },
+   "retryAfterSec": 1800,
+   "requestId": "fixture"
+  }
+ }
+}

@@ -1,0 +1,63 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "v": 1,
+   "ref": "cm0hdumnudvhhanl56x8eifnq",
+   "header": {
+    "eyebrow": "Review · vs london_larry · 1–0",
+    "opponentName": "london_larry",
+    "resultLabel": "1–0"
+   },
+   "accuracy": 77,
+   "moments": [
+    {
+     "ply": 20,
+     "moveLabel": "11.",
+     "fenAfter": "r1bqk2r/1p3ppp/p3pn2/3p4/1b5P/2NQPN2/PPPB1PP1/2KR3R b kq - 0 11",
+     "playedSan": "h4",
+     "bestSan": "g4",
+     "judgement": "inaccuracy",
+     "why0": "g4 brings the pawn to g4.",
+     "result": null,
+     "inBank": true
+    },
+    {
+     "ply": 26,
+     "moveLabel": "14.",
+     "fenAfter": "r1bqk2r/1p3pBp/p3p3/3p4/7P/Q3PN2/PPP2nP1/2KR3R b kq - 1 14",
+     "playedSan": "Qa3",
+     "bestSan": "Qd2",
+     "judgement": "blunder",
+     "why0": "Qd2 takes the queen on d3 out of danger.",
+     "result": null,
+     "inBank": true
+    },
+    {
+     "ply": 32,
+     "moveLabel": "17.",
+     "fenAfter": "r2qk1r1/1p1b1p1p/p3p2B/3p2N1/7P/Q3P3/PPP3P1/2K4R b q - 2 17",
+     "playedSan": "Ng5",
+     "bestSan": "e4",
+     "judgement": "blunder",
+     "why0": "e4 brings the pawn to e4.",
+     "result": null,
+     "inBank": true
+    }
+   ],
+   "found": 0,
+   "reviewed": 0,
+   "isClean": false,
+   "bestDecision": "Your best decision: 13.Bxg7.",
+   "brilliant": 0,
+   "standouts": [],
+   "bestThisMonth": false,
+   "partial": true,
+   "shareEnabled": true,
+   "added": 3,
+   "nextDueAt": "2027-01-01T08:00:00.000Z",
+   "nextDueLabel": "Jan 1",
+   "drillHref": "/train/bank/session?game=cm0hdumnudvhhanl56x8eifnq"
+  }
+ }
+}

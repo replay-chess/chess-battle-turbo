@@ -1,0 +1,51 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "serverNow": "2026-12-24T18:30:00.000Z",
+   "state": "new_user",
+   "greeting": {
+    "part": "evening",
+    "name": "knightowl_88"
+   },
+   "stats": {
+    "gamesThisWeek": 0,
+    "ratingLabel": null
+   },
+   "continue": null,
+   "startHere": {
+    "href": "/play/legend/opera-game?entry=home",
+    "fen": "rn2kb1r/p3qppp/2p2n2/1p2p1B1/2B1P3/1QN5/PPP2PPP/R3K2R w KQkq - 0 10",
+    "orient": "w",
+    "title": "Play Your First Legend Position",
+    "blurb": "Paris, 1858. Morphy is White and two pieces ahead in development. Study it for 30 seconds, then play it out against someone at your level.",
+    "ariaLabel": "Morphy's Opera Game, move 10. White to move."
+   },
+   "bank": {
+    "due": 0,
+    "total": 0,
+    "estMin": 0,
+    "topTheme": null,
+    "thumbs": [],
+    "nextBatch": null
+   },
+   "week": {
+    "days": [
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false
+    ],
+    "games": 0,
+    "puzzles": 0,
+    "aria": "No games yet this week"
+   },
+   "recent": [],
+   "import": null,
+   "hasLinkedAccount": false
+  }
+ }
+}

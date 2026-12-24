@@ -1,0 +1,97 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "scope": "game",
+   "thread": null,
+   "messages": [],
+   "nextCursor": null,
+   "game": {
+    "ref": "cm9od8qvol359s1na8cgumsl2",
+    "opponentName": "martin_k",
+    "userName": "knightowl_88",
+    "userRating": 1092,
+    "opponentRating": 1140,
+    "userRatingLabel": "1092",
+    "opponentRatingLabel": "1140",
+    "userColor": "b",
+    "result": "1-0",
+    "openingName": "Philidor Defense"
+   },
+   "analysis": {
+    "status": "done",
+    "gradedPlies": 31,
+    "totalPlies": 31
+   },
+   "quota": {
+    "state": "ok",
+    "scope": null,
+    "period": "month",
+    "remainingToday": 26,
+    "remainingPeriod": 113,
+    "resetsAt": "2026-12-25T00:00:00.000Z",
+    "label": "ENGINE-CHECKED ANSWERS"
+   },
+   "limits": {
+    "questionMaxChars": 500
+   },
+   "plyView": {
+    "ply": 1,
+    "position": {
+     "fen": "rn2kb1r/p3qppp/2p2n2/1p2p1B1/4P3/1QNB4/PPP2PPP/R3K2R b KQkq - 1 10",
+     "sideToMove": "b",
+     "orient": "b",
+     "lastMove": {
+      "from": "c4",
+      "to": "d3",
+      "san": "Bd3"
+     },
+     "label": "After 10.Bd3 · Black to move"
+    },
+    "explain": null,
+    "starter": {
+     "sentences": [
+      "I’ve been through your game against martin_k. This is the moment that mattered: after 10.Bd3 you played 10…Qd6, and the review marked it a blunder.",
+      "Ask me why, pick a question, or play a move on the board to ask “what if”. Every answer is checked against the engine before you see it."
+     ]
+    },
+    "suggestions": [
+     {
+      "key": "why_marked",
+      "label": "Why was 10…Qd6 a blunder?"
+     },
+     {
+      "key": "plan",
+      "label": "What’s the plan here?"
+     },
+     {
+      "key": "what_if",
+      "label": "What if Nxe4?"
+     }
+    ],
+    "engineLine": {
+     "fen": "rn2kb1r/p3qppp/2p2n2/1p2p1B1/4P3/1QNB4/PPP2PPP/R3K2R b KQkq - 1 10",
+     "moveNo": 10,
+     "sideToMove": "b",
+     "san": [
+      "Nbd7",
+      "Ne2",
+      "Nc5",
+      "Qc3",
+      "Qd6",
+      "O-O-O"
+     ],
+     "uci": [
+      "b8d7",
+      "c3e2",
+      "d7c5",
+      "b3c3",
+      "e7d6",
+      "e1c1"
+     ],
+     "evalText": "+0.3"
+    }
+   }
+  }
+ }
+}

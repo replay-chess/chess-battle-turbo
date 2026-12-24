@@ -1,0 +1,217 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "serverNow": "2026-12-24T18:30:00.000Z",
+   "state": "default",
+   "counts": {
+    "due": 10,
+    "dueRaw": 18,
+    "all": 81,
+    "capRemaining": 10,
+    "cap": 10
+   },
+   "rows": [
+    {
+     "cardRef": "m_oztBeKGl9qcQ5",
+     "fen": "r2r2k1/p1q2pp1/2p2n1p/5b2/8/1PNNP1bP/P1P1B1P1/R2Q1RK1 w - - 1 19",
+     "orient": "w",
+     "lastMove": [
+      "d6",
+      "g3"
+     ],
+     "theme": {
+      "key": "hangingPiece",
+      "label": "Loose piece"
+     },
+     "judgement": "miss",
+     "playedSan": "Qd2",
+     "moveNo": 19,
+     "opponent": "tal_fan_77",
+     "playedAtLabel": "today",
+     "phase": "middlegame",
+     "source": "missed",
+     "mastery": 0,
+     "isDue": false,
+     "nextLabel": "Tomorrow",
+     "skippedToday": false,
+     "occurrences": 1,
+     "gameRef": "cmuiis3aktoq8d299j90i4r67",
+     "gamePly": 36
+    },
+    {
+     "cardRef": "m_W7sTZQT0NmqOy2",
+     "fen": "r1bqkb1r/1p2np2/p1pp2pp/8/B2PN3/5N2/PPQ2PPP/R1B1K2R w KQkq - 2 11",
+     "orient": "w",
+     "lastMove": [
+      "g8",
+      "e7"
+     ],
+     "theme": {
+      "key": "mateIn1",
+      "label": "Mate in 1"
+     },
+     "judgement": "miss",
+     "playedSan": "Bf4",
+     "moveNo": 11,
+     "opponent": "pirc_pirate",
+     "playedAtLabel": "Nov 27",
+     "phase": "opening",
+     "source": "missed",
+     "mastery": 4,
+     "isDue": false,
+     "nextLabel": "Jan 27",
+     "skippedToday": false,
+     "occurrences": 1,
+     "gameRef": "cm85z53857lpsk0cnka4i9k72",
+     "gamePly": 20
+    }
+   ],
+   "facets": {
+    "theme": [
+     {
+      "key": "middlegame",
+      "label": "Middlegame",
+      "n": 29
+     },
+     {
+      "key": "opening",
+      "label": "Opening",
+      "n": 15
+     },
+     {
+      "key": "rc:missedThreat",
+      "label": "Missed threat",
+      "n": 8
+     },
+     {
+      "key": "hangingPiece",
+      "label": "Loose piece",
+      "n": 4
+     },
+     {
+      "key": "rc:kingSafety",
+      "label": "King safety",
+      "n": 4
+     },
+     {
+      "key": "rc:recapture",
+      "label": "Recapture first",
+      "n": 4
+     },
+     {
+      "key": "endgame",
+      "label": "Endgame",
+      "n": 3
+     },
+     {
+      "key": "pin",
+      "label": "Pin",
+      "n": 3
+     },
+     {
+      "key": "rc:defendedTarget",
+      "label": "Defended pawn",
+      "n": 3
+     },
+     {
+      "key": "rc:development",
+      "label": "Development",
+      "n": 3
+     },
+     {
+      "key": "castling",
+      "label": "Castling",
+      "n": 2
+     },
+     {
+      "key": "bishopEndgame",
+      "label": "Bishop endgame",
+      "n": 1
+     },
+     {
+      "key": "kingsideAttack",
+      "label": "Kingside attack",
+      "n": 1
+     },
+     {
+      "key": "mateIn1",
+      "label": "Mate in 1",
+      "n": 1
+     }
+    ],
+    "phase": [
+     {
+      "key": "opening",
+      "label": "Opening",
+      "n": 29
+     },
+     {
+      "key": "middlegame",
+      "label": "Middlegame",
+      "n": 47
+     },
+     {
+      "key": "endgame",
+      "label": "Endgame",
+      "n": 5
+     }
+    ],
+    "source": [
+     {
+      "key": "own",
+      "label": "My mistakes",
+      "n": 79
+     },
+     {
+      "key": "missed",
+      "label": "Missed chances",
+      "n": 2
+     }
+    ]
+   },
+   "upcoming": [
+    {
+     "label": "Tomorrow",
+     "n": 9
+    },
+    {
+     "label": "Saturday",
+     "n": 10
+    },
+    {
+     "label": "Sunday",
+     "n": 5
+    },
+    {
+     "label": "Monday",
+     "n": 1
+    }
+   ],
+   "nextBatch": {
+    "at": "2026-12-25T04:00:00.000Z",
+    "atLabel": "04:00",
+    "count": 9,
+    "whenLabel": "tomorrow at 04:00",
+    "dayStartHour": 4,
+    "dayKey": "2026-12-25",
+    "todayKey": "2026-12-24",
+    "todayEndsAt": "2026-12-25T04:00:00.000Z"
+   },
+   "focusTheme": {
+    "key": "fork",
+    "label": "Forks"
+   },
+   "emptyCtas": null,
+   "lesson": null,
+   "start": {
+    "kind": "new",
+    "n": 10
+   }
+  },
+  "meta": {
+   "nextCursor": null,
+   "complete": true
+  }
+ }
+}

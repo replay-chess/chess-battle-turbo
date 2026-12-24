@@ -1,0 +1,8 @@
+{
+ "status": 200,
+ "headers": {
+  "content-type": "application/x-chess-pgn; charset=utf-8",
+  "content-disposition": "attachment; filename=\"replaychess-2026-11-28-london_larry.pgn\""
+ },
+ "body": "[Event \"Casual game\"]\n[Site \"ReplayChess\"]\n[Date \"2026.11.28\"]\n[White \"knightowl_88\"]\n[Black \"london_larry\"]\n[Result \"1-0\"]\n[ECO \"D00\"]\n[Opening \"Queen's Pawn Game\"]\n\n1. d4 d5 2. e3 e6 3. Bd3 Nf6 4. Bd2 c6 5. Nc3 Nbd7 6. Nf3 a6 7. Qe2 c5 8. dxc5 Nxc5 9. O-O-O Nxd3+ 10. Qxd3 Bb4 11. h4 Bxc3 12. Bxc3 Ne4 13. Bxg7 Nxf2 14. Qa3 Rg8 15. Bh6 Nxh1 16. Rxh1 Bd7 17. Ng5 Rg6 18. Qf8# 1-0\n"
+}

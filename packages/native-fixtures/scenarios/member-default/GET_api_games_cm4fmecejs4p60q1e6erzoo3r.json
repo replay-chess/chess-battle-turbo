@@ -1,0 +1,177 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "snapshot": {
+    "v": 2,
+    "ref": "cm4fmecejs4p60q1e6erzoo3r",
+    "seq": 0,
+    "serverNow": 1798137000000,
+    "mode": "TOURNAMENT",
+    "rated": true,
+    "timeClass": "blitz",
+    "tc": {
+     "initialMs": 180000,
+     "incrementMs": 2000,
+     "label": "3+2"
+    },
+    "header": {
+     "left": "Paul Morphy vs Duke Karl of Brunswick and Count Isouard 1858",
+     "right": "Blitz 3+2 · unrated"
+    },
+    "position": null,
+    "startFen": "rn2kb1r/p3qppp/2p2n2/1p2p1B1/2B1P3/1QN5/PPP2PPP/R3K2R w KQkq - 0 10",
+    "startPly": 18,
+    "prefix": {
+     "sans": "",
+     "startMoveNo": 1,
+     "startsBlack": false
+    },
+    "moves": "c3b5 e7b4 b3b4 f8b4 c2c3 c6b5 c4b5 b8d7 a1d1 b4a5 g5f6 g7f6 b5d7 e8e7 d7a4 a8d8 a4b3 h8g8 d1d8 g8g2 d8d1 g2g4 f2f3 g4h4 h2h3 a5b6 d1d2 b6a5 e1d1 a5c7 h1e1 h7h5 b3c4 a7a5 d1e2 c7d8 c4a6 e7e6 e1h1 d8b6 a6b5 e6e7 d2d7 e7e8 d7c7 e8d8 c7f7 a5a4 b5a4 d8c8 f7h7 f6f5 a4d7 c8b7 d7a4 b7b8 a4c6 b6a7 c6d5 f5e4 d5e4 b8c8 h1d1 a7g1 e4f5 c8b8 d1d8",
+    "clocksMs": [
+     173081,
+     175162,
+     170324,
+     174486,
+     161729,
+     167972,
+     157296,
+     165620,
+     157025,
+     157430,
+     150916,
+     153402,
+     148969,
+     153536,
+     141184,
+     147832,
+     137561,
+     146290,
+     138100,
+     138910,
+     132801,
+     135692,
+     131664,
+     136636,
+     124689,
+     131742,
+     121876,
+     131010,
+     113225,
+     124440,
+     108736,
+     122032,
+     108409,
+     113786,
+     102244,
+     109702,
+     100241,
+     109780,
+     92400,
+     104020,
+     88721,
+     102422,
+     89204,
+     94986,
+     83849,
+     91712,
+     82656,
+     92600,
+     75625,
+     87650,
+     72756,
+     86862,
+     64049,
+     80236,
+     59504,
+     77772,
+     59121,
+     69470,
+     52900,
+     65330,
+     50841,
+     65352,
+     42944,
+     59536,
+     39209,
+     57882,
+     40816
+    ],
+    "fen": "1k1R4/7R/8/4pB1p/7r/2P2P1P/PP2K3/6b1 b - - 6 43",
+    "turn": "b",
+    "inCheck": true,
+    "phase": "ended",
+    "study": null,
+    "firstMove": null,
+    "clocks": {
+     "w": 40816,
+     "b": 57882,
+     "run": null,
+     "at": 1797969120000
+    },
+    "frozen": null,
+    "players": {
+     "w": {
+      "ref": "cmuujys5j8ilp39q05a1srrg1",
+      "displayName": "knightowl_88",
+      "initials": "KN",
+      "avatarUrl": "fixture://images/avatar-knightowl",
+      "rating": 1093,
+      "isBot": false,
+      "online": false,
+      "graceEndsAt": null
+     },
+     "b": {
+      "ref": "cm3buai2lsntjk6xnp2zc1ood",
+      "displayName": "pawnstorm22",
+      "initials": "PA",
+      "avatarUrl": null,
+      "rating": 1081,
+      "isBot": false,
+      "online": false,
+      "graceEndsAt": null
+     }
+    },
+    "you": {
+     "role": "player",
+     "color": "w"
+    },
+    "drawOffer": null,
+    "canOfferAtPly": {
+     "w": 0,
+     "b": 0
+    },
+    "rematch": null,
+    "spectators": 0,
+    "result": {
+     "winner": "w",
+     "method": "checkmate",
+     "ply": 85,
+     "endedAt": 1797969120000
+    },
+    "status": "COMPLETED",
+    "watchable": true,
+    "updatedAt": 1797969120000,
+    "rev": 0
+   },
+   "ratings": {
+    "w": {
+     "pool": "blitz",
+     "before": 1093,
+     "after": 1107,
+     "delta": 14,
+     "provisional": false
+    },
+    "b": {
+     "pool": "blitz",
+     "before": 1081,
+     "after": 1060,
+     "delta": -21,
+     "provisional": false
+    }
+   },
+   "pairCapped": false,
+   "positionSlug": null
+  }
+ }
+}

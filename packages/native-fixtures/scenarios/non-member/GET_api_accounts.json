@@ -1,0 +1,65 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "items": [
+    {
+     "provider": "chesscom",
+     "username": "knightowl_88",
+     "displayName": "knightowl_88",
+     "avatarUrl": null,
+     "title": null,
+     "ratings": {
+      "bullet": {
+       "rating": 951,
+       "best": 992,
+       "games": 96
+      },
+      "blitz": {
+       "rating": 1088,
+       "best": 1145,
+       "games": 214
+      },
+      "rapid": {
+       "rating": 1179,
+       "best": 1201,
+       "games": 131
+      }
+     },
+     "headline": {
+      "timeClass": "rapid",
+      "rating": 1179
+     },
+     "totalRatedGames": 441,
+     "verified": false,
+     "status": "waiting_for_membership",
+     "autoImport": true,
+     "lastSyncAt": null,
+     "lastSyncOkAt": null,
+     "nextAllowedSyncAt": null,
+     "nextAutoSyncAt": null,
+     "importedCount": 0,
+     "skippedCount": 0,
+     "lastError": null,
+     "run": {
+      "ref": "cme2fxg3xk2blx5f8w6h3ng4z",
+      "provider": "chesscom",
+      "trigger": "initial",
+      "status": "waiting_for_membership",
+      "phase": null,
+      "seen": 0,
+      "total": null,
+      "imported": 0,
+      "skipped": 0,
+      "analysisQueued": 0,
+      "analysed": 0,
+      "error": null,
+      "startedAt": null,
+      "finishedAt": null,
+      "updatedAt": "2026-12-24T18:30:00.000Z"
+     }
+    }
+   ]
+  }
+ }
+}

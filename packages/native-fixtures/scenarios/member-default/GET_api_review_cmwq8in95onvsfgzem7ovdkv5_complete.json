@@ -1,0 +1,63 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "v": 1,
+   "ref": "cmwq8in95onvsfgzem7ovdkv5",
+   "header": {
+    "eyebrow": "Review · vs philidor_phil · 0–1",
+    "opponentName": "philidor_phil",
+    "resultLabel": "0–1"
+   },
+   "accuracy": 73,
+   "moments": [
+    {
+     "ply": 13,
+     "moveLabel": "7…",
+     "fenAfter": "r3kbnr/ppp2ppp/2n5/4p1q1/2B1P1b1/2N2N2/PPP2PPP/R2QK2R w KQkq - 0 8",
+     "playedSan": "Qxg5",
+     "bestSan": "Qg6",
+     "judgement": "blunder",
+     "why0": "Qg6 takes the queen on f6 out of danger.",
+     "result": "found",
+     "inBank": true
+    },
+    {
+     "ply": 17,
+     "moveLabel": "9…",
+     "fenAfter": "r3k1nr/ppp2ppp/2nb4/4p1N1/2B1P3/2N5/PPP2PPP/3RK2R w Kkq - 1 10",
+     "playedSan": "Bd6",
+     "bestSan": "Nh6",
+     "judgement": "blunder",
+     "why0": "Nh6 protects the pawn on f7.",
+     "result": "found_retry",
+     "inBank": true
+    },
+    {
+     "ply": 43,
+     "moveLabel": "22…",
+     "fenAfter": "2k1B3/ppp3pp/8/4p3/2P3R1/8/PP1br1PP/6K1 w - - 1 23",
+     "playedSan": "Re2",
+     "bestSan": "Be3",
+     "judgement": "blunder",
+     "why0": "Be3 protects the rook on f2.",
+     "result": "revealed",
+     "inBank": true
+    }
+   ],
+   "found": 2,
+   "reviewed": 3,
+   "isClean": false,
+   "bestDecision": "Your best decision: 24…e3, the only move that held.",
+   "brilliant": 0,
+   "standouts": [],
+   "bestThisMonth": false,
+   "partial": false,
+   "shareEnabled": true,
+   "added": 3,
+   "nextDueAt": "2026-12-24T08:00:00.000Z",
+   "nextDueLabel": "today",
+   "drillHref": "/train/bank/session?game=cmwq8in95onvsfgzem7ovdkv5"
+  }
+ }
+}

@@ -1,0 +1,63 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "v": 1,
+   "ref": "cm1e6x3849urjy8wo1l2qtji2",
+   "header": {
+    "eyebrow": "Review · vs Engine 1400 · 1–0",
+    "opponentName": "Engine 1400",
+    "resultLabel": "1–0"
+   },
+   "accuracy": 73,
+   "moments": [
+    {
+     "ply": 23,
+     "moveLabel": "12…",
+     "fenAfter": "r1bq1rk1/ppp2pp1/3p1n1p/8/2BNP3/3P4/PPP1QPPP/R3K2R w KQ - 0 13",
+     "playedSan": "d6",
+     "bestSan": "d5",
+     "judgement": "blunder",
+     "why0": "d5 challenges the bishop on c4.",
+     "result": "revealed",
+     "inBank": true
+    },
+    {
+     "ply": 27,
+     "moveLabel": "14…",
+     "fenAfter": "r2q1rk1/ppp2pp1/3pbn1p/8/2BNP3/3P1P2/PPP1Q1PP/R4RK1 w - - 1 15",
+     "playedSan": "Be6",
+     "bestSan": "Bd7",
+     "judgement": "mistake",
+     "why0": "Bd7 takes the bishop on g4 out of danger.",
+     "result": "found",
+     "inBank": true
+    },
+    {
+     "ply": 43,
+     "moveLabel": "22…",
+     "fenAfter": "5rk1/Qp4p1/5n1p/3p4/3q4/1P1P1P2/P1P3PP/4RRK1 w - - 1 23",
+     "playedSan": "Qd4+",
+     "bestSan": "d4",
+     "judgement": "mistake",
+     "why0": "d4 brings the pawn to d4.",
+     "result": "found_retry",
+     "inBank": false
+    }
+   ],
+   "found": 2,
+   "reviewed": 3,
+   "isClean": false,
+   "bestDecision": "Your best decision: 10…exd4, the only move that held.",
+   "brilliant": 0,
+   "standouts": [],
+   "bestThisMonth": false,
+   "partial": false,
+   "shareEnabled": true,
+   "added": 2,
+   "nextDueAt": "2026-12-27T08:00:00.000Z",
+   "nextDueLabel": "Sunday",
+   "drillHref": "/train/bank/session?game=cm1e6x3849urjy8wo1l2qtji2"
+  }
+ }
+}

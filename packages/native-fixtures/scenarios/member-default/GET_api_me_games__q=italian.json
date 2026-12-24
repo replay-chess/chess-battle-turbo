@@ -1,0 +1,281 @@
+{
+ "status": 200,
+ "body": {
+  "data": [
+   {
+    "ref": "cmuiis3aktoq8d299j90i4r67",
+    "color": "w",
+    "result": "loss",
+    "opponent": {
+     "name": "tal_fan_77",
+     "rating": 1220,
+     "kind": "member",
+     "provisional": false
+    },
+    "headline": "Dropped a bishop · move 21",
+    "opening": {
+     "eco": "C59",
+     "name": "Italian Game: Two Knights Defense, Polerio Defense, Suhle Defense"
+    },
+    "positionTitle": null,
+    "tc": {
+     "label": "Rapid 10+0",
+     "timeClass": "rapid"
+    },
+    "playedAt": "2026-12-24T16:12:00.000Z",
+    "playedAtLabel": "Dec 24",
+    "ratingDelta": -15,
+    "source": "replay",
+    "finalFen": "3rr2k/p4ppb/3q3p/3N4/2P5/1P2P2P/P5P1/3RQ1K1 w - - 1 28",
+    "analysisStatus": "done",
+    "momentsCount": 3,
+    "accuracy": 77,
+    "hasComparison": false
+   },
+   {
+    "ref": "cmvhevzu8q99ebvoyg9ts8oyg",
+    "color": "w",
+    "result": "loss",
+    "opponent": {
+     "name": "hedgehog_hal",
+     "rating": 1197,
+     "kind": "external"
+    },
+    "headline": null,
+    "opening": {
+     "eco": "C56",
+     "name": "Italian Game: Two Knights Defense, Perreux Variation"
+    },
+    "positionTitle": null,
+    "tc": {
+     "label": "Rapid 15+0",
+     "timeClass": "rapid"
+    },
+    "playedAt": "2026-12-24T14:20:00.000Z",
+    "playedAtLabel": "Dec 24",
+    "ratingDelta": null,
+    "source": "chesscom",
+    "finalFen": "4r1k1/p4ppp/2p2n2/8/3p1Q2/7K/PPP4P/RNq5 b - - 3 21",
+    "analysisStatus": "queued",
+    "momentsCount": 0,
+    "accuracy": null,
+    "hasComparison": false
+   },
+   {
+    "ref": "cmb75equvu8lxbz5dg0yyph6c",
+    "color": "b",
+    "result": "win",
+    "opponent": {
+     "name": "vera_b",
+     "rating": 1278,
+     "kind": "member",
+     "provisional": false
+    },
+    "headline": "Opponent’s Kg1 decided it · move 15",
+    "opening": {
+     "eco": "C50",
+     "name": "Italian Game: Rousseau Gambit"
+    },
+    "positionTitle": null,
+    "tc": {
+     "label": "Rapid 10+5",
+     "timeClass": "rapid"
+    },
+    "playedAt": "2026-12-23T20:41:00.000Z",
+    "playedAtLabel": "Dec 23",
+    "ratingDelta": null,
+    "source": "replay",
+    "finalFen": "r3k1BN/1pp3pp/8/p1b1p3/4P3/5P1b/PP1NnP1P/2B3KR w q - 6 17",
+    "analysisStatus": "done",
+    "momentsCount": 2,
+    "accuracy": 81,
+    "hasComparison": false
+   },
+   {
+    "ref": "cmbpcvql6iphp26wice0hclrf",
+    "color": "w",
+    "result": "loss",
+    "opponent": {
+     "name": "fried_liver_fan",
+     "rating": 1190,
+     "kind": "external"
+    },
+    "headline": "Blunder · move 21",
+    "opening": {
+     "eco": "C57",
+     "name": "Italian Game: Two Knights Defense, Knight Attack"
+    },
+    "positionTitle": null,
+    "tc": {
+     "label": "Rapid 10+0",
+     "timeClass": "rapid"
+    },
+    "playedAt": "2026-12-20T14:12:00.000Z",
+    "playedAtLabel": "Dec 20",
+    "ratingDelta": null,
+    "source": "chesscom",
+    "finalFen": "2k2r2/ppp4p/3pb2b/4p3/P2qPP1P/1P1P4/2P3P1/2R2K1R w - - 0 26",
+    "analysisStatus": "done",
+    "momentsCount": 3,
+    "accuracy": 73,
+    "hasComparison": false
+   },
+   {
+    "ref": "cmdco5op79r1lewpl10ntuope",
+    "color": "b",
+    "result": "win",
+    "opponent": {
+     "name": "rook_lift_lu",
+     "rating": 1173,
+     "kind": "member",
+     "provisional": false
+    },
+    "headline": "Opponent’s Rxc7 decided it · move 31",
+    "opening": {
+     "eco": "C47",
+     "name": "Four Knights Game: Italian Variation"
+    },
+    "positionTitle": null,
+    "tc": {
+     "label": "Rapid 10+0",
+     "timeClass": "rapid"
+    },
+    "playedAt": "2026-12-14T17:20:00.000Z",
+    "playedAtLabel": "Dec 14",
+    "ratingDelta": 16,
+    "source": "replay",
+    "finalFen": "6k1/p1r5/1p4Np/8/P5P1/7P/1b3PK1/8 w - - 0 32",
+    "analysisStatus": "done",
+    "momentsCount": 3,
+    "accuracy": 85,
+    "hasComparison": false
+   },
+   {
+    "ref": "cm8yhzmd650imt4amw0dupdku",
+    "color": "b",
+    "result": "loss",
+    "opponent": {
+     "name": "evans_eva",
+     "rating": 1417,
+     "kind": "external"
+    },
+    "headline": "Lost the exchange · move 13",
+    "opening": {
+     "eco": "C53",
+     "name": "Italian Game: Classical Variation, La Bourdonnais Variation"
+    },
+    "positionTitle": null,
+    "tc": {
+     "label": "Blitz 5+3",
+     "timeClass": "blitz"
+    },
+    "playedAt": "2026-12-10T22:07:00.000Z",
+    "playedAtLabel": "Dec 10",
+    "ratingDelta": null,
+    "source": "lichess",
+    "finalFen": "r1b4k/pp2Q1pp/1b1p1n2/6N1/3P4/8/PP3PPP/RNB3K1 b - - 0 16",
+    "analysisStatus": "done",
+    "momentsCount": 2,
+    "accuracy": 62,
+    "hasComparison": false
+   },
+   {
+    "ref": "cmh7tkomc6h768yo7e5ih7mgy",
+    "color": "b",
+    "result": "win",
+    "opponent": {
+     "name": "giuoco_gio",
+     "rating": 1160,
+     "kind": "external"
+    },
+    "headline": "Opponent’s Be3 decided it · move 16",
+    "opening": {
+     "eco": "C50",
+     "name": "Italian Game: Giuoco Piano"
+    },
+    "positionTitle": null,
+    "tc": {
+     "label": "Rapid 10+5",
+     "timeClass": "rapid"
+    },
+    "playedAt": "2026-12-07T15:41:00.000Z",
+    "playedAtLabel": "Dec 7",
+    "ratingDelta": null,
+    "source": "chesscom",
+    "finalFen": "1k5r/pppq1pp1/3p2b1/3Bp1r1/1P1nPP2/P2P4/2P4K/1R1Q1R2 w - - 1 22",
+    "analysisStatus": "done",
+    "momentsCount": 2,
+    "accuracy": 88,
+    "hasComparison": false
+   },
+   {
+    "ref": "cm1e6x3849urjy8wo1l2qtji2",
+    "color": "b",
+    "result": "loss",
+    "opponent": {
+     "name": "Engine 1400",
+     "rating": 1400,
+     "kind": "bot"
+    },
+    "headline": "Mistake · move 14",
+    "opening": {
+     "eco": "C50",
+     "name": "Italian Game: Giuoco Pianissimo, Italian Four Knights Variation"
+    },
+    "positionTitle": null,
+    "tc": {
+     "label": "Untimed",
+     "timeClass": "untimed"
+    },
+    "playedAt": "2026-12-01T22:10:00.000Z",
+    "playedAtLabel": "Dec 1",
+    "ratingDelta": null,
+    "source": "replay",
+    "finalFen": "5rk1/1p4p1/5n1p/3p4/3Q4/1P1P1P2/P1P3PP/4RRK1 b - - 0 23",
+    "analysisStatus": "done",
+    "momentsCount": 3,
+    "accuracy": 73,
+    "hasComparison": false
+   },
+   {
+    "ref": "cm6k2i7s5mq9crvk7bhvk2a4f",
+    "color": "w",
+    "result": "loss",
+    "opponent": {
+     "name": "two_knights_tom",
+     "rating": 1186,
+     "kind": "external"
+    },
+    "headline": "2 inaccuracies",
+    "opening": {
+     "eco": "C56",
+     "name": "Italian Game: Two Knights Defense, Perreux Variation"
+    },
+    "positionTitle": null,
+    "tc": {
+     "label": "Rapid 15+0",
+     "timeClass": "rapid"
+    },
+    "playedAt": "2026-11-29T17:15:00.000Z",
+    "playedAtLabel": "Nov 29",
+    "ratingDelta": null,
+    "source": "chesscom",
+    "finalFen": "4r1k1/p4ppp/2p2n2/8/3p1Q2/7K/PPP4P/RNq5 b - - 3 21",
+    "analysisStatus": "done",
+    "momentsCount": 3,
+    "accuracy": 86,
+    "hasComparison": false
+   }
+  ],
+  "meta": {
+   "nextCursor": null,
+   "filteredTotal": 9,
+   "counts": {
+    "all": 52,
+    "replay": 23,
+    "chesscom": 21,
+    "lichess": 8
+   }
+  }
+ }
+}

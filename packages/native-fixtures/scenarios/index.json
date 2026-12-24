@@ -1,0 +1,161 @@
+{
+ "v": 1,
+ "aliases": {
+  "member": "member-default",
+  "nonmember": "non-member",
+  "onboarding": "new-user",
+  "signedout": "signed-out"
+ },
+ "scenarios": [
+  {
+   "name": "member-default",
+   "extends": null,
+   "title": "A member with four weeks of games, reviews, training and an arena tonight"
+  },
+  {
+   "name": "screenshots",
+   "extends": "member-default",
+   "title": "The store pictures: one clear review, twelve cards, five patterns, no imported game"
+  },
+  {
+   "name": "empty",
+   "extends": "member-default",
+   "title": "A member on day three: no game, no import, no card yet"
+  },
+  {
+   "name": "new-user",
+   "extends": "empty",
+   "title": "Just signed up: onboarding at the first step, no membership"
+  },
+  {
+   "name": "non-member",
+   "extends": "new-user",
+   "title": "Signed in, tapped Not Now on the plan step: bot games on the phone, Learn, profile, paywall cards"
+  },
+  {
+   "name": "trial",
+   "extends": "member-default",
+   "title": "In the free trial until 29 December"
+  },
+  {
+   "name": "trial-ended",
+   "extends": "member-default",
+   "title": "The trial ended a week ago and was never paid"
+  },
+  {
+   "name": "lapsed",
+   "extends": "member-default",
+   "title": "Membership ended on 19 December: history is kept, member screens show the paywall"
+  },
+  {
+   "name": "paused",
+   "extends": "member-default",
+   "title": "Membership paused until 20 January"
+  },
+  {
+   "name": "payment-problem",
+   "extends": "member-default",
+   "title": "The renewal failed: a banner, and full access until 27 December"
+  },
+  {
+   "name": "payment-failed",
+   "extends": "member-default",
+   "title": "The renewal failed and the days of grace are over: no access until the card is updated"
+  },
+  {
+   "name": "store-member-ios",
+   "extends": "member-default",
+   "title": "Yearly membership bought in the App Store"
+  },
+  {
+   "name": "store-member-android",
+   "extends": "member-default",
+   "title": "Monthly membership bought on Google Play"
+  },
+  {
+   "name": "signed-out",
+   "extends": "member-default",
+   "title": "No account: legends, openings, lessons, tournaments, shared links and help"
+  },
+  {
+   "name": "heavy-user",
+   "extends": "member-default",
+   "title": "Long lists, long names, big numbers"
+  },
+  {
+   "name": "errors",
+   "extends": "member-default",
+   "title": "Every screen gets the error it can really get; asking again gives the next one"
+  },
+  {
+   "name": "errors-401",
+   "extends": "member-default",
+   "title": "The session ends while the app is open: everything that needs an account answers 401"
+  },
+  {
+   "name": "errors-402",
+   "extends": "member-default",
+   "title": "Members' screens answer 402 while the app still thinks you are a member; asking again gives the next reason"
+  },
+  {
+   "name": "errors-403",
+   "extends": "member-default",
+   "title": "Everything answers 403"
+  },
+  {
+   "name": "errors-404",
+   "extends": "member-default",
+   "title": "Everything answers 404 in the envelope"
+  },
+  {
+   "name": "errors-409",
+   "extends": "member-default",
+   "title": "Everything answers 409"
+  },
+  {
+   "name": "errors-422",
+   "extends": "member-default",
+   "title": "Everything answers 422"
+  },
+  {
+   "name": "errors-429",
+   "extends": "member-default",
+   "title": "Everything answers 429 with 30 seconds to wait"
+  },
+  {
+   "name": "errors-500",
+   "extends": "member-default",
+   "title": "Everything answers 500"
+  },
+  {
+   "name": "errors-502",
+   "extends": "member-default",
+   "title": "Everything answers 502"
+  },
+  {
+   "name": "errors-html",
+   "extends": "member-default",
+   "title": "Everything answers a web page with status 404 instead of JSON"
+  },
+  {
+   "name": "maintenance",
+   "extends": "member-default",
+   "title": "Maintenance is running until 19:00: every call answers 503"
+  },
+  {
+   "name": "maintenance-soon",
+   "extends": "member-default",
+   "title": "A notice about maintenance tonight; everything still works"
+  },
+  {
+   "name": "update-required",
+   "extends": "member-default",
+   "title": "This version of the app is too old: every call answers 426"
+  },
+  {
+   "name": "update-available",
+   "extends": "member-default",
+   "title": "A newer version is in the store; this one still works"
+  }
+ ]
+}

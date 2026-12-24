@@ -1,0 +1,8 @@
+{
+ "status": 200,
+ "headers": {
+  "content-type": "application/x-chess-pgn; charset=utf-8",
+  "content-disposition": "attachment; filename=\"replaychess-2026-12-22-lucena_now.pgn\""
+ },
+ "body": "[Event \"Arena\"]\n[Site \"ReplayChess\"]\n[Date \"2026.12.22\"]\n[White \"lucena_now\"]\n[Black \"knightowl_88\"]\n[Result \"1-0\"]\n[ECO \"C41\"]\n[Opening \"Philidor Defense\"]\n[SetUp \"1\"]\n[FEN \"rn2kb1r/p3qppp/2p2n2/1p2p1B1/2B1P3/1QN5/PPP2PPP/R3K2R w KQkq - 0 10\"]\n\n10. Nxb5 cxb5 11. Bxb5+ Kd8 12. O-O-O+ Kc7 13. Qc4+ Kb6 14. Qb3 Qe6 15. Bc4+ Kc7 16. Bxe6 fxe6 17. Qxe6 Bc5 18. Qxe5+ Kc6 19. Qf5 Na6 20. e5 Nd5 21. Qe4 Rac8 22. Rxd5 Nb4 23. e6 Kb7 24. Rxc5+ Rc6 25. Qxb4+ Ka8 26. Qe4 Rc8 27. Rxc6 Rb8 28. Rc7+ Rb7 29. a3 a5 30. f3 h5 31. g3 Kb8 32. Qxb7# 1-0\n"
+}

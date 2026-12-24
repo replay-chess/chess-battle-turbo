@@ -1,0 +1,128 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "snapshot": {
+    "v": 2,
+    "ref": "cmxopp6oyndbhw9hw7k7o764c",
+    "seq": 0,
+    "serverNow": 1798137000000,
+    "mode": "ONLINE",
+    "rated": false,
+    "timeClass": "blitz",
+    "tc": {
+     "initialMs": 180000,
+     "incrementMs": 2000,
+     "label": "3+2"
+    },
+    "header": {
+     "left": "",
+     "right": "Blitz 3+2 · unrated"
+    },
+    "position": null,
+    "startFen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+    "startPly": 0,
+    "prefix": {
+     "sans": "",
+     "startMoveNo": 1,
+     "startsBlack": false
+    },
+    "moves": "e2e4 e7e5 g1f3 d7d6 d2d4 e5d4 f3d4 b8c6 f1c4 g7g6 c1e3 f8g7 b1c3 g8e7 d1d2 e8g8 e1c1 c6d4 e3d4 e7c6 d4g7 g8g7 h2h4 c8e6 c4e6 f7e6 h4h5 d8f6 h5g6 h7g6 d2h6 g7f7 f2f4",
+    "clocksMs": [
+     180000,
+     180000,
+     181000,
+     182000,
+     181000,
+     183000,
+     183000,
+     183000,
+     180000,
+     184000,
+     168000,
+     185000,
+     168000,
+     186000,
+     166000,
+     186000,
+     167000,
+     168000,
+     168000,
+     164000,
+     168000,
+     165000,
+     169000,
+     166000,
+     169000,
+     166000,
+     170000,
+     160000,
+     171000,
+     160000,
+     171000,
+     159000,
+     147000
+    ],
+    "fen": "r4r2/ppp2k2/2nppqpQ/8/4PP2/2N5/PPP3P1/2KR3R b - - 0 17",
+    "turn": "b",
+    "inCheck": false,
+    "phase": "ended",
+    "study": null,
+    "firstMove": null,
+    "clocks": {
+     "w": 147000,
+     "b": 159000,
+     "run": null,
+     "at": 1794869700000
+    },
+    "frozen": null,
+    "players": {
+     "w": {
+      "ref": null,
+      "displayName": "exchange_ed",
+      "initials": "EE",
+      "avatarUrl": null,
+      "rating": null,
+      "isBot": false,
+      "online": false,
+      "graceEndsAt": null
+     },
+     "b": {
+      "ref": "cmuujys5j8ilp39q05a1srrg1",
+      "displayName": "knightowl_88",
+      "initials": "KN",
+      "avatarUrl": "fixture://images/avatar-knightowl",
+      "rating": 1376,
+      "isBot": false,
+      "online": false,
+      "graceEndsAt": null
+     }
+    },
+    "you": {
+     "role": "player",
+     "color": "b"
+    },
+    "drawOffer": null,
+    "canOfferAtPly": {
+     "w": 0,
+     "b": 0
+    },
+    "rematch": null,
+    "spectators": 0,
+    "result": {
+     "winner": "b",
+     "method": "resignation",
+     "ply": 33,
+     "endedAt": 1794869700000
+    },
+    "status": "COMPLETED",
+    "watchable": true,
+    "updatedAt": 1794869700000,
+    "rev": 0
+   },
+   "ratings": null,
+   "pairCapped": false,
+   "positionSlug": null
+  }
+ }
+}

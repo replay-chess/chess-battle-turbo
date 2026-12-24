@@ -1,0 +1,10 @@
+{
+ "status": 202,
+ "body": {
+  "data": {
+   "status": "queued",
+   "resumeFromPly": 0,
+   "etaSec": 45
+  }
+ }
+}

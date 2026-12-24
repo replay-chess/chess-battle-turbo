@@ -1,0 +1,376 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "serverNow": "2026-12-24T18:30:00.000Z",
+   "state": "default",
+   "counts": {
+    "due": 10,
+    "dueRaw": 18,
+    "all": 81,
+    "capRemaining": 10,
+    "cap": 10
+   },
+   "rows": [
+    {
+     "cardRef": "m_eNkY126Vu3HFG",
+     "fen": "1r6/3k2p1/2p1pn1p/4p3/1b2P1PP/2R5/r1PBKPB1/6R1 w - - 4 27",
+     "orient": "w",
+     "lastMove": [
+      "d6",
+      "b4"
+     ],
+     "theme": {
+      "key": "rc:missedThreat",
+      "label": "Missed threat"
+     },
+     "judgement": "blunder",
+     "playedSan": "Rb1",
+     "moveNo": 27,
+     "opponent": "e4_enjoyer",
+     "playedAtLabel": "Dec 22",
+     "phase": "middlegame",
+     "source": "own",
+     "mastery": 0,
+     "isDue": true,
+     "nextLabel": null,
+     "skippedToday": false,
+     "occurrences": 1,
+     "gameRef": "cme0l2f8b0fzglp80ino0eyy6",
+     "gamePly": 34
+    },
+    {
+     "cardRef": "m_wFsrjPJfrE0Ecn",
+     "fen": "rn2kb1r/p3qppp/2p2n2/1p2p1B1/2B1P3/1QN5/PPP2PPP/R3K2R w KQkq - 0 10",
+     "orient": "w",
+     "lastMove": null,
+     "theme": {
+      "key": "rc:missedThreat",
+      "label": "Missed threat"
+     },
+     "judgement": "blunder",
+     "playedSan": "Bxb5",
+     "moveNo": 10,
+     "opponent": "e4_enjoyer",
+     "playedAtLabel": "Dec 22",
+     "phase": "middlegame",
+     "source": "own",
+     "mastery": 0,
+     "isDue": true,
+     "nextLabel": null,
+     "skippedToday": false,
+     "occurrences": 1,
+     "gameRef": "cme0l2f8b0fzglp80ino0eyy6",
+     "gamePly": 0
+    },
+    {
+     "cardRef": "m_n0L1Z3EqpOGEFx",
+     "fen": "r3k2r/pbp2ppp/1p1b4/1Np1n3/8/5PP1/PPP3BP/2KR2NR w kq - 2 14",
+     "orient": "w",
+     "lastMove": [
+      "f8",
+      "d6"
+     ],
+     "theme": {
+      "key": "rc:missedThreat",
+      "label": "Missed threat"
+     },
+     "judgement": "mistake",
+     "playedSan": "Nxd6+",
+     "moveNo": 14,
+     "opponent": "caro_kann_carl",
+     "playedAtLabel": "Dec 22",
+     "phase": "middlegame",
+     "source": "own",
+     "mastery": 0,
+     "isDue": true,
+     "nextLabel": null,
+     "skippedToday": false,
+     "occurrences": 1,
+     "gameRef": "cm20bs6mk9l4gu3udrm73l87m",
+     "gamePly": 26
+    },
+    {
+     "cardRef": "m_6XneT4Ngn47BQf",
+     "fen": "2k1rb2/pppb3p/2qp1Q2/4p3/P3P2P/2NP1P2/1PP3P1/2R1K2R w K - 3 19",
+     "orient": "w",
+     "lastMove": [
+      "d8",
+      "e8"
+     ],
+     "theme": {
+      "key": "rc:missedThreat",
+      "label": "Missed threat"
+     },
+     "judgement": "blunder",
+     "playedSan": "b3",
+     "moveNo": 19,
+     "opponent": "fried_liver_fan",
+     "playedAtLabel": "Dec 20",
+     "phase": "middlegame",
+     "source": "own",
+     "mastery": 2,
+     "isDue": false,
+     "nextLabel": "Jan 2",
+     "skippedToday": false,
+     "occurrences": 1,
+     "gameRef": "cmbpcvql6iphp26wice0hclrf",
+     "gamePly": 36
+    },
+    {
+     "cardRef": "m_eVmP5Yb6VAvUdF",
+     "fen": "rn2k2r/pp3ppp/2pqpn2/8/3P4/BP2PB2/5PPP/R2Q1RK1 b kq - 2 13",
+     "orient": "b",
+     "lastMove": [
+      "c1",
+      "a3"
+     ],
+     "theme": {
+      "key": "rc:missedThreat",
+      "label": "Missed threat"
+     },
+     "judgement": "blunder",
+     "playedSan": "Nbd7",
+     "moveNo": 13,
+     "opponent": "slav_sasha",
+     "playedAtLabel": "Nov 14",
+     "phase": "middlegame",
+     "source": "own",
+     "mastery": 4,
+     "isDue": false,
+     "nextLabel": "Jan 13",
+     "skippedToday": false,
+     "occurrences": 1,
+     "gameRef": "cmf9ozhud0tguvgh4v20m5f8c",
+     "gamePly": 25
+    },
+    {
+     "cardRef": "m_MTvGzgnuGuoo",
+     "fen": "r1bqr1kb/pp3p1p/2n1pnpB/2pp4/2P1P2N/2NP4/PP2BPPP/R2Q1RK1 w - - 0 13",
+     "orient": "w",
+     "lastMove": [
+      "d7",
+      "d5"
+     ],
+     "theme": {
+      "key": "rc:missedThreat",
+      "label": "Missed threat"
+     },
+     "judgement": "blunder",
+     "playedSan": "Bh5",
+     "moveNo": 13,
+     "opponent": "cochrane_kit",
+     "playedAtLabel": "Nov 18",
+     "phase": "opening",
+     "source": "own",
+     "mastery": 4,
+     "isDue": false,
+     "nextLabel": "Jan 27",
+     "skippedToday": false,
+     "occurrences": 1,
+     "gameRef": "cm11wrru3yo61iz1dd6fbqqdt",
+     "gamePly": 24
+    },
+    {
+     "cardRef": "m_pstPOcwkMFfREa",
+     "fen": "r3k1r1/2n1pp1p/2p4b/1pN2b2/1P1P4/1B5P/1PP2PP1/R4KNR w q - 4 21",
+     "orient": "w",
+     "lastMove": [
+      "a6",
+      "c7"
+     ],
+     "theme": {
+      "key": "rc:missedThreat",
+      "label": "Missed threat"
+     },
+     "judgement": "blunder",
+     "playedSan": "Nf3",
+     "moveNo": 21,
+     "opponent": "borg_attacks",
+     "playedAtLabel": "Nov 24",
+     "phase": "middlegame",
+     "source": "own",
+     "mastery": 4,
+     "isDue": false,
+     "nextLabel": "Jan 29",
+     "skippedToday": false,
+     "occurrences": 1,
+     "gameRef": "cm8nd95byysebuppco459wkkm",
+     "gamePly": 40
+    },
+    {
+     "cardRef": "m_wF7bXGCfrQPwPv",
+     "fen": "r2q1rk1/2p3pp/p1pbb3/3p4/6n1/P1N1PN1P/1PPB1PP1/R2QR1K1 b - - 0 13",
+     "orient": "b",
+     "lastMove": [
+      "h2",
+      "h3"
+     ],
+     "theme": {
+      "key": "rc:missedThreat",
+      "label": "Missed threat"
+     },
+     "judgement": "blunder",
+     "playedSan": "Qg5",
+     "moveNo": 13,
+     "opponent": "bullet_betty",
+     "playedAtLabel": "Nov 3",
+     "phase": "middlegame",
+     "source": "own",
+     "mastery": 4,
+     "isDue": false,
+     "nextLabel": "Feb 26",
+     "skippedToday": false,
+     "occurrences": 1,
+     "gameRef": "cm30x8d81j406hu6xie0ede9h",
+     "gamePly": 25
+    }
+   ],
+   "facets": {
+    "theme": [
+     {
+      "key": "middlegame",
+      "label": "Middlegame",
+      "n": 29
+     },
+     {
+      "key": "opening",
+      "label": "Opening",
+      "n": 15
+     },
+     {
+      "key": "rc:missedThreat",
+      "label": "Missed threat",
+      "n": 8
+     },
+     {
+      "key": "hangingPiece",
+      "label": "Loose piece",
+      "n": 4
+     },
+     {
+      "key": "rc:kingSafety",
+      "label": "King safety",
+      "n": 4
+     },
+     {
+      "key": "rc:recapture",
+      "label": "Recapture first",
+      "n": 4
+     },
+     {
+      "key": "endgame",
+      "label": "Endgame",
+      "n": 3
+     },
+     {
+      "key": "pin",
+      "label": "Pin",
+      "n": 3
+     },
+     {
+      "key": "rc:defendedTarget",
+      "label": "Defended pawn",
+      "n": 3
+     },
+     {
+      "key": "rc:development",
+      "label": "Development",
+      "n": 3
+     },
+     {
+      "key": "castling",
+      "label": "Castling",
+      "n": 2
+     },
+     {
+      "key": "bishopEndgame",
+      "label": "Bishop endgame",
+      "n": 1
+     },
+     {
+      "key": "kingsideAttack",
+      "label": "Kingside attack",
+      "n": 1
+     },
+     {
+      "key": "mateIn1",
+      "label": "Mate in 1",
+      "n": 1
+     }
+    ],
+    "phase": [
+     {
+      "key": "opening",
+      "label": "Opening",
+      "n": 29
+     },
+     {
+      "key": "middlegame",
+      "label": "Middlegame",
+      "n": 47
+     },
+     {
+      "key": "endgame",
+      "label": "Endgame",
+      "n": 5
+     }
+    ],
+    "source": [
+     {
+      "key": "own",
+      "label": "My mistakes",
+      "n": 79
+     },
+     {
+      "key": "missed",
+      "label": "Missed chances",
+      "n": 2
+     }
+    ]
+   },
+   "upcoming": [
+    {
+     "label": "Tomorrow",
+     "n": 9
+    },
+    {
+     "label": "Saturday",
+     "n": 10
+    },
+    {
+     "label": "Sunday",
+     "n": 5
+    },
+    {
+     "label": "Monday",
+     "n": 1
+    }
+   ],
+   "nextBatch": {
+    "at": "2026-12-25T04:00:00.000Z",
+    "atLabel": "04:00",
+    "count": 9,
+    "whenLabel": "tomorrow at 04:00",
+    "dayStartHour": 4,
+    "dayKey": "2026-12-25",
+    "todayKey": "2026-12-24",
+    "todayEndsAt": "2026-12-25T04:00:00.000Z"
+   },
+   "focusTheme": {
+    "key": "fork",
+    "label": "Forks"
+   },
+   "emptyCtas": null,
+   "lesson": null,
+   "start": {
+    "kind": "new",
+    "n": 10
+   }
+  },
+  "meta": {
+   "nextCursor": null,
+   "complete": true
+  }
+ }
+}

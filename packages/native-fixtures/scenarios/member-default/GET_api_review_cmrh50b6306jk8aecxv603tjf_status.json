@@ -1,0 +1,76 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "v": 1,
+   "analysis": {
+    "status": "done",
+    "gradedPlies": 15,
+    "totalPlies": 15,
+    "failedAtPly": null,
+    "retryable": false,
+    "retryAt": null,
+    "code": null,
+    "etaSec": null
+   },
+   "review": {
+    "ready": true,
+    "accuracy": 72,
+    "momentsCount": 1,
+    "isClean": false,
+    "coachLine": "17.Rd8# finished it the way Morphy did in 1858.",
+    "coachLineVerified": false
+   },
+   "comparison": {
+    "status": "ready",
+    "compareHref": "/review/cmrh50b6306jk8aecxv603tjf/legend",
+    "legendName": "Morphy",
+    "legendResult": "white_won",
+    "matched": 8,
+    "compared": 8,
+    "divergence": null,
+    "rows": [
+     {
+      "n": "12.",
+      "yours": "O-O-O",
+      "legend": "O-O-O",
+      "mark": "match"
+     },
+     {
+      "n": "13.",
+      "yours": "Rxd7",
+      "legend": "Rxd7",
+      "mark": "match"
+     },
+     {
+      "n": "14.",
+      "yours": "Rd1",
+      "legend": "Rd1",
+      "mark": "match"
+     },
+     {
+      "n": "15.",
+      "yours": "Bxd7+",
+      "legend": "Bxd7+",
+      "mark": "match"
+     },
+     {
+      "n": "16.",
+      "yours": "Qb8+",
+      "legend": "Qb8+",
+      "mark": "match"
+     },
+     {
+      "n": "17.",
+      "yours": "Rd8#",
+      "legend": "Rd8#",
+      "mark": "match"
+     }
+    ],
+    "outcomeLine": "Morphy won this; you won.",
+    "replayHref": null
+   },
+   "bank": null
+  }
+ }
+}

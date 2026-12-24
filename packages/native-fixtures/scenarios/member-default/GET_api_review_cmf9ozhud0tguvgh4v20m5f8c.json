@@ -1,0 +1,373 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "v": 1,
+   "ref": "cmf9ozhud0tguvgh4v20m5f8c",
+   "status": "done",
+   "game": {
+    "mode": "imported",
+    "source": "chesscom",
+    "startFen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+    "startPly": 0,
+    "tc": {
+     "label": "Rapid 10+0",
+     "timeClass": "rapid",
+     "initialSec": 600,
+     "incSec": 0
+    },
+    "result": "1-0",
+    "endLabel": "1–0 resigned",
+    "playedAt": "2026-11-14T20:44:00.000Z",
+    "playedAtLabel": "Nov 14",
+    "opening": {
+     "eco": "D11",
+     "name": "Slav Defense: Quiet Variation, Pin Defense"
+    },
+    "legend": null
+   },
+   "players": {
+    "w": {
+     "name": "slav_sasha",
+     "rating": 1174,
+     "initials": "SL",
+     "kind": "external",
+     "isYou": false
+    },
+    "b": {
+     "name": "knightowl_88",
+     "rating": 1163,
+     "initials": "KN",
+     "kind": "member",
+     "isYou": true
+    }
+   },
+   "you": "b",
+   "moves": "d2d4 c7c6 g1f3 d7d5 e2e3 g8f6 c2c4 c8g4 b1d2 e7e6 f1e2 f8b4 e1g1 d5c4 d2c4 d8d5 a2a3 g4f3 e2f3 d5c4 a3b4 c4b4 b2b3 b4d6 c1a3 b8d7 d1c2 d6c7 a1c1 b7b6 c2b2 e8c8 c1c6 c7c6 f3c6 f6d5 f1c1 c8b8 a3d6 b8c8 c6d5",
+   "san": "d4 c6 Nf3 d5 e3 Nf6 c4 Bg4 Nbd2 e6 Be2 Bb4 O-O dxc4 Nxc4 Qd5 a3 Bxf3 Bxf3 Qxc4 axb4 Qxb4 b3 Qd6 Ba3 Nbd7 Qc2 Qc7 Rac1 b6 Qb2 O-O-O Rxc6 Qxc6 Bxc6 Nd5 Rc1 Kb8 Bd6+ Kc8 Bxd5+",
+   "clocks": [
+    600000,
+    600000,
+    598000,
+    599000,
+    596000,
+    598000,
+    590000,
+    595000,
+    584000,
+    592000,
+    576000,
+    589000,
+    565000,
+    588000,
+    562000,
+    570000,
+    559000,
+    567000,
+    558000,
+    566000,
+    557000,
+    564000,
+    554000,
+    555000,
+    551000,
+    537000,
+    538000,
+    530000,
+    534000,
+    528000,
+    530000,
+    518000,
+    527000,
+    513000,
+    526000,
+    507000,
+    521000,
+    504000,
+    518000,
+    495000,
+    516000
+   ],
+   "analysis": {
+    "version": 1,
+    "engineLabel": "Stockfish 18",
+    "depthLabel": "depth 18",
+    "gradedPlies": 41,
+    "totalPlies": 41,
+    "evals": [
+     30,
+     29,
+     41,
+     32,
+     36,
+     13,
+     15,
+     18,
+     29,
+     12,
+     30,
+     -13,
+     15,
+     14,
+     72,
+     66,
+     209,
+     78,
+     110,
+     66,
+     71,
+     72,
+     76,
+     77,
+     135,
+     140,
+     582,
+     142,
+     149,
+     123,
+     380,
+     221,
+     557,
+     551,
+     523,
+     543,
+     608,
+     647,
+     770,
+     814,
+     985,
+     1042
+    ],
+    "best": "e2e4 g8f6 e2e4 g8f6 c2c4 c8f5 c2c4 c8f5 c4d5 e7e6 h2h3 b8d7 h2h3 d8e7 d2c4 b4e7 d1b3 b4e7 g2f3 d5c4 f3e2 e8g8 c1d2 a7a5 c1a3 d6d7 a3d6 d6c7 f1c1 d7b6 f3c6 f6d5 c1c6 c7c6 f3c6 f6e8 f1c1 d7f6 a3d6 d5c7 c6d5",
+    "j": "kkkkgEbEEbggEIbMMggGEEEIbXXbgXMXbbbgbgbgb",
+    "accuracy": {
+     "w": 80,
+     "b": 72
+    },
+    "phaseAccuracy": {
+     "w": [
+      85,
+      65,
+      -1
+     ],
+     "b": [
+      82,
+      56,
+      -1
+     ]
+    },
+    "phases": {
+     "middlegamePly": 21,
+     "endgamePly": null
+    },
+    "counts": {
+     "w": [
+      0,
+      0,
+      0,
+      8,
+      4,
+      4,
+      2,
+      0,
+      0,
+      0,
+      2,
+      0,
+      1
+     ],
+     "b": [
+      0,
+      0,
+      1,
+      3,
+      3,
+      5,
+      2,
+      0,
+      0,
+      2,
+      1,
+      0,
+      3
+     ]
+    },
+    "failure": null,
+    "queue": null
+   },
+   "review": {
+    "textStatus": "ready",
+    "textJobQueued": false,
+    "summary": [
+     {
+      "t": "You played at 72 accuracy; your opponent at 80.",
+      "v": false
+     },
+     {
+      "t": "Your opening was the strongest part (82).",
+      "v": false
+     },
+     {
+      "t": "The game turned on move 16, when O-O-O lost a pawn.",
+      "v": false
+     },
+     {
+      "t": "3 moments are worth a second look.",
+      "v": false
+     }
+    ],
+    "coachLine": {
+     "t": "The game turned on move 16, when O-O-O lost a pawn.",
+     "v": false
+    },
+    "phaseLine": "Opening equal · middlegame lost the thread · endgame not reached",
+    "headline": "Dropped a pawn · move 16",
+    "isClean": false,
+    "bestPly": 19,
+    "bestDecision": "Your best decision: 10…Qxc4, the only move that held.",
+    "moments": [
+     {
+      "ply": 15,
+      "moveLabel": "8…",
+      "judgement": "mistake",
+      "playedUci": "d8d5",
+      "playedSan": "Qd5",
+      "bestUci": "b4e7",
+      "bestSan": "Be7",
+      "accept": [
+       "b4e7",
+       "a7a5"
+      ],
+      "line": "b4e7 h2h3 g4f5 c1d2 e8g8 d1b3 d8c7 d2b4",
+      "lineSan": "Be7 h3 Bf5 Bd2 O-O Qb3 Qc7 Bb4",
+      "winBefore": 44,
+      "winAfter": 31.7,
+      "intent": "improve",
+      "ask": "Move 8. The position is still close. What would you play?",
+      "why": [
+       {
+        "t": "Be7 brings the bishop to e7.",
+        "v": false
+       },
+       {
+        "t": "You lose about 12 win% points, so this is a mistake.",
+        "v": false
+       }
+      ],
+      "plan": {
+       "attack": "You were thinking: attack. The engine’s idea here was to improve a piece: Be7 brings the bishop to e7.",
+       "defend": "You were thinking: defend. The engine’s idea here was to improve a piece: Be7 brings the bishop to e7.",
+       "trade": "You were thinking: trade. The engine’s idea here was to improve a piece: Be7 brings the bishop to e7.",
+       "improve": "Right instinct. Be7 brings the bishop to e7.",
+       "unsure": "The engine’s idea here was to improve a piece: Be7."
+      },
+      "inBank": true,
+      "card": {
+       "ref": "m_G5by9tNUYHDl9M",
+       "dueLabel": "Feb 8"
+      },
+      "result": "found",
+      "attempts": 1
+     },
+     {
+      "ply": 25,
+      "moveLabel": "13…",
+      "judgement": "blunder",
+      "playedUci": "b8d7",
+      "playedSan": "Nbd7",
+      "bestUci": "d6c7",
+      "bestSan": "Qc7",
+      "accept": [
+       "d6c7",
+       "d6d7"
+      ],
+      "line": "d6c7",
+      "lineSan": "Qc7",
+      "winBefore": 37.4,
+      "winAfter": 10.5,
+      "intent": "attack",
+      "ask": "Move 13. White’s bishop on a3 is eyeing your queen on d6. What would you play?",
+      "why": [
+       {
+        "t": "Qc7 aims the queen at the king.",
+        "v": false
+       },
+       {
+        "t": "After Nbd7, Bxd6 wins material.",
+        "v": false
+       },
+       {
+        "t": "You lose about 27 win% points, so this is a blunder.",
+        "v": false
+       }
+      ],
+      "plan": {
+       "attack": "Right instinct. Qc7 aims the queen at the king.",
+       "defend": "You were thinking: defend. The engine’s idea here was to attack: Qc7 aims the queen at the king.",
+       "trade": "You were thinking: trade. The engine’s idea here was to attack: Qc7 aims the queen at the king.",
+       "improve": "You were thinking: improve a piece. The engine’s idea here was to attack: Qc7 aims the queen at the king.",
+       "unsure": "The engine’s idea here was to attack: Qc7."
+      },
+      "inBank": true,
+      "card": {
+       "ref": "m_eVmP5Yb6VAvUdF",
+       "dueLabel": "Jan 13"
+      },
+      "result": "found_retry",
+      "attempts": 2
+     },
+     {
+      "ply": 31,
+      "moveLabel": "16…",
+      "judgement": "blunder",
+      "playedUci": "e8c8",
+      "playedSan": "O-O-O",
+      "bestUci": "f6d5",
+      "bestSan": "Nd5",
+      "accept": [
+       "f6d5",
+       "d7b8"
+      ],
+      "line": "f6d5 e3e4 d5f4 e4e5 f4d5 a3d6 c7b7 f3d5",
+      "lineSan": "Nd5 e4 Nf4 e5 Nd5 Bd6 Qb7 Bxd5",
+      "winBefore": 30.7,
+      "winAfter": 11.4,
+      "intent": "improve",
+      "ask": "Move 16. You are under pressure. What would you play?",
+      "why": [
+       {
+        "t": "Nd5 brings the knight to d5.",
+        "v": false
+       },
+       {
+        "t": "After O-O-O, Rxc6 wins material.",
+        "v": false
+       },
+       {
+        "t": "You lose about 19 win% points, so this is the move that decided the game.",
+        "v": false
+       }
+      ],
+      "plan": {
+       "attack": "You were thinking: attack. The engine’s idea here was to improve a piece: Nd5 brings the knight to d5.",
+       "defend": "You were thinking: defend. The engine’s idea here was to improve a piece: Nd5 brings the knight to d5.",
+       "trade": "You were thinking: trade. The engine’s idea here was to improve a piece: Nd5 brings the knight to d5.",
+       "improve": "Right instinct. Nd5 brings the knight to d5.",
+       "unsure": "The engine’s idea here was to improve a piece: Nd5."
+      },
+      "inBank": false,
+      "card": null,
+      "result": "revealed",
+      "attempts": 2
+     }
+    ],
+    "progress": {
+     "momentIndex": 3,
+     "startedAt": "2026-11-14T20:56:00.000Z",
+     "completedAt": "2026-11-14T21:03:00.000Z"
+    }
+   },
+   "share": null
+  }
+ }
+}

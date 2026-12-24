@@ -1,0 +1,82 @@
+{
+ "status": 200,
+ "headers": {
+  "content-type": "text/event-stream"
+ },
+ "events": [
+  {
+   "afterMs": 180,
+   "id": "0",
+   "event": "meta",
+   "data": {
+    "threadRef": "cm3ekb078sasg1xhekwd7hu77",
+    "userMessageRef": "cmqgsyi0utjvvabb7r2r8r5ka",
+    "coachMessageRef": "cms77td9r7z2qoapw99ormo20",
+    "model": "llm",
+    "replay": false
+   }
+  },
+  {
+   "afterMs": 60,
+   "id": "1",
+   "event": "status",
+   "data": {
+    "phase": "thinking"
+   }
+  },
+  {
+   "afterMs": 60,
+   "id": "2",
+   "event": "status",
+   "data": {
+    "phase": "writing"
+   }
+  },
+  {
+   "afterMs": 620,
+   "id": "3",
+   "event": "sentence",
+   "data": {
+    "i": 0,
+    "text": "Qd2 doesn’t lose anything by itself, but it lets Rxf5 pass.",
+    "verified": true,
+    "checks": [
+     {
+      "san": "Qd2",
+      "source": "game"
+     },
+     {
+      "san": "Rxf5",
+      "source": "engine"
+     }
+    ]
+   }
+  },
+  {
+   "afterMs": 620,
+   "id": "4",
+   "event": "sentence",
+   "data": {
+    "i": 1,
+    "text": "After Bg3 nothing of Black’s defends the bishop on f5.",
+    "verified": true,
+    "checks": [
+     {
+      "san": "Bg3",
+      "source": "game"
+     }
+    ]
+   }
+  },
+  {
+   "afterMs": 800,
+   "id": "5",
+   "event": "error",
+   "data": {
+    "code": "upstream_timeout",
+    "retryable": true
+   }
+  }
+ ],
+ "end": "close"
+}

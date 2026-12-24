@@ -1,0 +1,172 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "snapshot": {
+    "v": 2,
+    "ref": "cmdco5op79r1lewpl10ntuope",
+    "seq": 0,
+    "serverNow": 1798137000000,
+    "mode": "ONLINE",
+    "rated": true,
+    "timeClass": "rapid",
+    "tc": {
+     "initialMs": 600000,
+     "incrementMs": 0,
+     "label": "10+0"
+    },
+    "header": {
+     "left": "",
+     "right": "Rapid 10+0 · rated"
+    },
+    "position": null,
+    "startFen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+    "startPly": 0,
+    "prefix": {
+     "sans": "",
+     "startMoveNo": 1,
+     "startsBlack": false
+    },
+    "moves": "e2e4 e7e5 g1f3 b8c6 f1c4 g8f6 b1c3 g7g6 h2h3 f8g7 e1g1 e8g8 d2d3 f8e8 c1g5 d7d5 e4d5 h7h6 g5f6 d8f6 d5c6 f6c6 a2a3 e5e4 c4b5 c6e6 b5e8 e6e8 d3e4 b7b6 c3d5 e8e4 f1e1 e4f5 e1e8 g8h7 g2g4 f5d7 e8e7 d7c6 e7f7 c8b7 f3e5 c6d5 d1d5 b7d5 a1d1 d5f7 e5f7 g7b2 a3a4 a8e8 g1g2 e8e2 d1d7 e2c2 f7e5 h7h8 e5g6 h8g8 d7c7 c2c7",
+    "clocksMs": [
+     600000,
+     600000,
+     598000,
+     598000,
+     595000,
+     584000,
+     591000,
+     568000,
+     585000,
+     567000,
+     583000,
+     566000,
+     576000,
+     564000,
+     562000,
+     546000,
+     555000,
+     524000,
+     541000,
+     519000,
+     538000,
+     513000,
+     519000,
+     503000,
+     516000,
+     469000,
+     514000,
+     468000,
+     510000,
+     460000,
+     488000,
+     449000,
+     465000,
+     429000,
+     442000,
+     419000,
+     410000,
+     386000,
+     391000,
+     357000,
+     368000,
+     344000,
+     342000,
+     327000,
+     328000,
+     327000,
+     315000,
+     316000,
+     313000,
+     304000,
+     303000,
+     285000,
+     284000,
+     275000,
+     266000,
+     252000,
+     250000,
+     245000,
+     244000,
+     241000,
+     230000,
+     234000
+    ],
+    "fen": "6k1/p1r5/1p4Np/8/P5P1/7P/1b3PK1/8 w - - 0 32",
+    "turn": "w",
+    "inCheck": false,
+    "phase": "ended",
+    "study": null,
+    "firstMove": null,
+    "clocks": {
+     "w": 230000,
+     "b": 234000,
+     "run": null,
+     "at": 1797268800000
+    },
+    "frozen": null,
+    "players": {
+     "w": {
+      "ref": "cmigqcivxdywgnpbx1cz8479h",
+      "displayName": "rook_lift_lu",
+      "initials": "RL",
+      "avatarUrl": null,
+      "rating": 1173,
+      "isBot": false,
+      "online": false,
+      "graceEndsAt": null
+     },
+     "b": {
+      "ref": "cmuujys5j8ilp39q05a1srrg1",
+      "displayName": "knightowl_88",
+      "initials": "KN",
+      "avatarUrl": "fixture://images/avatar-knightowl",
+      "rating": 1176,
+      "isBot": false,
+      "online": false,
+      "graceEndsAt": null
+     }
+    },
+    "you": {
+     "role": "player",
+     "color": "b"
+    },
+    "drawOffer": null,
+    "canOfferAtPly": {
+     "w": 0,
+     "b": 0
+    },
+    "rematch": null,
+    "spectators": 0,
+    "result": {
+     "winner": "b",
+     "method": "resignation",
+     "ply": 62,
+     "endedAt": 1797268800000
+    },
+    "status": "COMPLETED",
+    "watchable": true,
+    "updatedAt": 1797268800000,
+    "rev": 0
+   },
+   "ratings": {
+    "w": {
+     "pool": "rapid",
+     "before": 1173,
+     "after": 1152,
+     "delta": -21,
+     "provisional": false
+    },
+    "b": {
+     "pool": "rapid",
+     "before": 1176,
+     "after": 1192,
+     "delta": 16,
+     "provisional": false
+    }
+   },
+   "pairCapped": false,
+   "positionSlug": null
+  }
+ }
+}

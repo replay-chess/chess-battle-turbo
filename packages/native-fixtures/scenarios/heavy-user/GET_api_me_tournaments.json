@@ -1,0 +1,1521 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "items": [
+    {
+     "slug": "christmas-eve-arena",
+     "phase": "live",
+     "rank": 477,
+     "score": 0,
+     "card": {
+      "ref": "cmdnyjigw59u7kqhzp821eic1",
+      "slug": "christmas-eve-arena",
+      "name": "The Seventeenth International Christmas Eve Arena of the Extraordinarily Patient Endgame Players",
+      "description": "Sixty minutes with five hundred players, every game from the Opera Game or the Game of the Century. Win twice in a row and your points double until you stop winning. Draws count one point. You can join until ten minutes before the end, and leave whenever dinner is ready.",
+      "clock": {
+       "initialSeconds": 180,
+       "incrementSeconds": 2,
+       "label": "Blitz 3+2",
+       "pool": "blitz"
+      },
+      "durationMinutes": 60,
+      "source": {
+       "order": 0,
+       "label": "The Opera Game, Paris Opera 1858",
+       "fen": "rn2kb1r/p3qppp/2p2n2/1p2p1B1/2B1P3/1QN5/PPP2PPP/R3K2R w KQkq - 0 10",
+       "sideToMove": "w",
+       "note": "Morphy’s position after 9…b5."
+      },
+      "positionsCount": 5,
+      "players": 500,
+      "cap": 500,
+      "liveGames": 231,
+      "phase": "live",
+      "startsAt": "2026-12-24T18:06:00.000Z",
+      "lobbyOpensAt": "2026-12-24T17:06:00.000Z",
+      "endsAt": "2026-12-24T19:06:00.000Z",
+      "lateJoinUntil": "2026-12-24T18:56:00.000Z",
+      "finishedAt": null,
+      "scoring": {
+       "win": 2,
+       "draw": 1,
+       "fire": true
+      },
+      "topAvatars": [
+       {
+        "ref": "cmnbdmfzzx7gs3hnu3ji97jh8",
+        "username": "MinorityAttack_W1040",
+        "displayName": "MinorityAttack_W1040",
+        "initials": "MI",
+        "avatarUrl": null,
+        "rating": 2480
+       },
+       {
+        "ref": "cmoa5whnhxp1gpnl8vekzgwqa",
+        "username": "Fianchetto_Fan_W1150",
+        "displayName": "Fianchetto_Fan_W1150",
+        "initials": "FI",
+        "avatarUrl": null,
+        "rating": 2350
+       },
+       {
+        "ref": "cml4wi6d0np91p04axc71hwaz",
+        "username": "Fianchetto_Fan_W1252",
+        "displayName": "Fianchetto_Fan_W1252",
+        "initials": "FI",
+        "avatarUrl": null,
+        "rating": 2644
+       },
+       {
+        "ref": "cmbryx6k3krkledujvlhfxo8q",
+        "username": "NimzoIndianNed_W1323",
+        "displayName": "NimzoIndianNed_W1323",
+        "initials": "NI",
+        "avatarUrl": null,
+        "rating": 2681
+       },
+       {
+        "ref": "cm4qzsdp8rbj59uevp49jc992",
+        "username": "Overprotector_WW1369",
+        "displayName": "Overprotector_WW1369",
+        "initials": "OV",
+        "avatarUrl": null,
+        "rating": 2143
+       }
+      ],
+      "visibility": "public"
+     }
+    },
+    {
+     "slug": "weekly-arena-1",
+     "phase": "upcoming",
+     "rank": null,
+     "score": 0,
+     "card": {
+      "ref": "cmfgocig3b56fj1kbfanpgglt",
+      "slug": "weekly-arena-1",
+      "name": "Weekly Marathon Arena for Players Who Never Resign, Round 1",
+      "description": "Four hours, five positions, no mercy.",
+      "clock": {
+       "initialSeconds": 300,
+       "incrementSeconds": 3,
+       "label": "Blitz 5+3",
+       "pool": "blitz"
+      },
+      "durationMinutes": 240,
+      "source": {
+       "order": 0,
+       "label": "The Opera Game, Paris Opera 1858",
+       "fen": "rn2kb1r/p3qppp/2p2n2/1p2p1B1/2B1P3/1QN5/PPP2PPP/R3K2R w KQkq - 0 10",
+       "sideToMove": "w",
+       "note": "Morphy’s position after 9…b5."
+      },
+      "positionsCount": 2,
+      "players": 41,
+      "cap": null,
+      "liveGames": 0,
+      "phase": "upcoming",
+      "startsAt": "2026-12-25T18:30:00.000Z",
+      "lobbyOpensAt": "2026-12-25T17:30:00.000Z",
+      "endsAt": null,
+      "lateJoinUntil": null,
+      "finishedAt": null,
+      "scoring": {
+       "win": 2,
+       "draw": 1,
+       "fire": true
+      },
+      "topAvatars": [
+       {
+        "ref": "cml7lmhd26sh1pqvqqepj67t3",
+        "username": "Fianchetto_Fan_W1000",
+        "displayName": "Fianchetto_Fan_W1000",
+        "initials": "FI",
+        "avatarUrl": null,
+        "rating": 2700
+       },
+       {
+        "ref": "cmtqjhffr0abvwedzw3rlxic7",
+        "username": "Fianchetto_Fan_W1036",
+        "displayName": "Fianchetto_Fan_W1036",
+        "initials": "FI",
+        "avatarUrl": null,
+        "rating": 2692
+       },
+       {
+        "ref": "cm8h150apqjunk8qsxx8fpohb",
+        "username": "KingsideStorm_WW1001",
+        "displayName": "KingsideStorm_WW1001",
+        "initials": "KI",
+        "avatarUrl": null,
+        "rating": 2647
+       },
+       {
+        "ref": "cmv7evsti91g52v9wv29uknp3",
+        "username": "KingsideStorm_WW1037",
+        "displayName": "KingsideStorm_WW1037",
+        "initials": "KI",
+        "avatarUrl": null,
+        "rating": 2639
+       },
+       {
+        "ref": "cmoiblpmpbhtp5n0txl9khja9",
+        "username": "Zwischenzuger_WW1002",
+        "displayName": "Zwischenzuger_WW1002",
+        "initials": "ZW",
+        "avatarUrl": null,
+        "rating": 2594
+       }
+      ],
+      "visibility": "public"
+     }
+    },
+    {
+     "slug": "boxing-day-blitz",
+     "phase": "upcoming",
+     "rank": null,
+     "score": 0,
+     "card": {
+      "ref": "cm44giagii5l18g7pv7zpu0jh",
+      "slug": "boxing-day-blitz",
+      "name": "Boxing Day Blitz",
+      "description": "Five legend positions, one hour, 5+3.",
+      "clock": {
+       "initialSeconds": 300,
+       "incrementSeconds": 3,
+       "label": "Blitz 5+3",
+       "pool": "blitz"
+      },
+      "durationMinutes": 60,
+      "source": {
+       "order": 0,
+       "label": "The Opera Game, Paris Opera 1858",
+       "fen": "rn2kb1r/p3qppp/2p2n2/1p2p1B1/2B1P3/1QN5/PPP2PPP/R3K2R w KQkq - 0 10",
+       "sideToMove": "w",
+       "note": "Morphy’s position after 9…b5."
+      },
+      "positionsCount": 5,
+      "players": 17,
+      "cap": 128,
+      "liveGames": 0,
+      "phase": "upcoming",
+      "startsAt": "2026-12-26T16:00:00.000Z",
+      "lobbyOpensAt": "2026-12-26T15:00:00.000Z",
+      "endsAt": null,
+      "lateJoinUntil": null,
+      "finishedAt": null,
+      "scoring": {
+       "win": 2,
+       "draw": 1,
+       "fire": true
+      },
+      "topAvatars": [
+       {
+        "ref": "cmumm2u7g84y0nkmbttx65tqz",
+        "username": "pinned_pete",
+        "displayName": "pinned_pete",
+        "initials": "PI",
+        "avatarUrl": null,
+        "rating": 1421
+       },
+       {
+        "ref": "cmiz4aamsghb9xamxm6kyt1jp",
+        "username": "hanging_pawn7",
+        "displayName": "hanging_pawn7",
+        "initials": "HA",
+        "avatarUrl": null,
+        "rating": 1412
+       },
+       {
+        "ref": "cmlt9ekwr7pjhphm6wf908mqr",
+        "username": "king_walk_ken",
+        "displayName": "king_walk_ken",
+        "initials": "KI",
+        "avatarUrl": null,
+        "rating": 1403
+       },
+       {
+        "ref": "cmob37lis22jkt6c78yvs0zyb",
+        "username": "en_passant_eve",
+        "displayName": "en_passant_eve",
+        "initials": "EN",
+        "avatarUrl": null,
+        "rating": 1394
+       },
+       {
+        "ref": "cm1c2h3ifs656e48h3txyagma",
+        "username": "lucena_now",
+        "displayName": "lucena_now",
+        "initials": "LU",
+        "avatarUrl": "fixture://images/avatar-lucena",
+        "rating": 1391
+       }
+      ],
+      "visibility": "public"
+     }
+    },
+    {
+     "slug": "weekly-arena-3",
+     "phase": "upcoming",
+     "rank": null,
+     "score": 0,
+     "card": {
+      "ref": "cmfresduk2khp2pqsbnlteq82",
+      "slug": "weekly-arena-3",
+      "name": "Weekly Marathon Arena for Players Who Never Resign, Round 3",
+      "description": "Four hours, five positions, no mercy.",
+      "clock": {
+       "initialSeconds": 300,
+       "incrementSeconds": 3,
+       "label": "Blitz 5+3",
+       "pool": "blitz"
+      },
+      "durationMinutes": 240,
+      "source": {
+       "order": 0,
+       "label": "The Opera Game, Paris Opera 1858",
+       "fen": "rn2kb1r/p3qppp/2p2n2/1p2p1B1/2B1P3/1QN5/PPP2PPP/R3K2R w KQkq - 0 10",
+       "sideToMove": "w",
+       "note": "Morphy’s position after 9…b5."
+      },
+      "positionsCount": 2,
+      "players": 41,
+      "cap": null,
+      "liveGames": 0,
+      "phase": "upcoming",
+      "startsAt": "2026-12-27T18:30:00.000Z",
+      "lobbyOpensAt": "2026-12-27T17:30:00.000Z",
+      "endsAt": null,
+      "lateJoinUntil": null,
+      "finishedAt": null,
+      "scoring": {
+       "win": 2,
+       "draw": 1,
+       "fire": true
+      },
+      "topAvatars": [
+       {
+        "ref": "cmtqjhffr0abvwedzw3rlxic7",
+        "username": "Fianchetto_Fan_W1036",
+        "displayName": "Fianchetto_Fan_W1036",
+        "initials": "FI",
+        "avatarUrl": null,
+        "rating": 2692
+       },
+       {
+        "ref": "cmv7evsti91g52v9wv29uknp3",
+        "username": "KingsideStorm_WW1037",
+        "displayName": "KingsideStorm_WW1037",
+        "initials": "KI",
+        "avatarUrl": null,
+        "rating": 2639
+       },
+       {
+        "ref": "cmoiblpmpbhtp5n0txl9khja9",
+        "username": "Zwischenzuger_WW1002",
+        "displayName": "Zwischenzuger_WW1002",
+        "initials": "ZW",
+        "avatarUrl": null,
+        "rating": 2594
+       },
+       {
+        "ref": "cm61pmssgu4ij577nsqin51gq",
+        "username": "Zwischenzuger_WW1038",
+        "displayName": "Zwischenzuger_WW1038",
+        "initials": "ZW",
+        "avatarUrl": null,
+        "rating": 2586
+       },
+       {
+        "ref": "cm1t6fv4koooqp617yhuccozs",
+        "username": "Overprotector_WW1003",
+        "displayName": "Overprotector_WW1003",
+        "initials": "OV",
+        "avatarUrl": null,
+        "rating": 2541
+       }
+      ],
+      "visibility": "public"
+     }
+    },
+    {
+     "slug": "owls-and-friends",
+     "phase": "upcoming",
+     "rank": null,
+     "score": 0,
+     "card": {
+      "ref": "cmhfc9gny9sr32ruxnfl7qkam",
+      "slug": "owls-and-friends",
+      "name": "Owls and Friends",
+      "description": "A private arena for the Thursday group. Bring snacks.",
+      "clock": {
+       "initialSeconds": 180,
+       "incrementSeconds": 2,
+       "label": "Blitz 3+2",
+       "pool": "blitz"
+      },
+      "durationMinutes": 45,
+      "source": {
+       "order": 0,
+       "label": "The Opera Game, Paris Opera 1858",
+       "fen": "rn2kb1r/p3qppp/2p2n2/1p2p1B1/2B1P3/1QN5/PPP2PPP/R3K2R w KQkq - 0 10",
+       "sideToMove": "w",
+       "note": "Morphy’s position after 9…b5."
+      },
+      "positionsCount": 2,
+      "players": 5,
+      "cap": 16,
+      "liveGames": 0,
+      "phase": "upcoming",
+      "startsAt": "2026-12-27T19:30:00.000Z",
+      "lobbyOpensAt": "2026-12-27T18:30:00.000Z",
+      "endsAt": null,
+      "lateJoinUntil": null,
+      "finishedAt": null,
+      "scoring": {
+       "win": 2,
+       "draw": 1,
+       "fire": true
+      },
+      "topAvatars": [
+       {
+        "ref": "cmutdz7gmsmxzspe8tqyfouze",
+        "username": "vera_b",
+        "displayName": "vera_b",
+        "initials": "VE",
+        "avatarUrl": "fixture://images/avatar-vera",
+        "rating": 1206
+       },
+       {
+        "ref": "cmm8abhykopbx9zk6mpdjptex",
+        "username": "tal_fan_77",
+        "displayName": "tal_fan_77",
+        "initials": "TA",
+        "avatarUrl": "fixture://images/avatar-tal",
+        "rating": 1174
+       },
+       {
+        "ref": "cmf1y8ef9k6pmxfj9c1fm063h",
+        "username": "quiet_move_ana",
+        "displayName": "quiet_move_ana",
+        "initials": "QU",
+        "avatarUrl": null,
+        "rating": 1161
+       },
+       {
+        "ref": "cmy16c2xz38prrtqwdx3w8u93",
+        "username": "martin_k",
+        "displayName": "martin_k",
+        "initials": "MA",
+        "avatarUrl": null,
+        "rating": 1142
+       },
+       {
+        "ref": "cmuujys5j8ilp39q05a1srrg1",
+        "username": "knightowl_88",
+        "displayName": "knightowl_88",
+        "initials": "KN",
+        "avatarUrl": "fixture://images/avatar-knightowl",
+        "rating": 1118
+       }
+      ],
+      "visibility": "invite"
+     }
+    },
+    {
+     "slug": "weekly-arena-5",
+     "phase": "upcoming",
+     "rank": null,
+     "score": 0,
+     "card": {
+      "ref": "cmc7iecpw6e60nawf6xz67wet",
+      "slug": "weekly-arena-5",
+      "name": "Weekly Marathon Arena for Players Who Never Resign, Round 5",
+      "description": "Four hours, five positions, no mercy.",
+      "clock": {
+       "initialSeconds": 300,
+       "incrementSeconds": 3,
+       "label": "Blitz 5+3",
+       "pool": "blitz"
+      },
+      "durationMinutes": 240,
+      "source": {
+       "order": 0,
+       "label": "The Opera Game, Paris Opera 1858",
+       "fen": "rn2kb1r/p3qppp/2p2n2/1p2p1B1/2B1P3/1QN5/PPP2PPP/R3K2R w KQkq - 0 10",
+       "sideToMove": "w",
+       "note": "Morphy’s position after 9…b5."
+      },
+      "positionsCount": 2,
+      "players": 41,
+      "cap": null,
+      "liveGames": 0,
+      "phase": "upcoming",
+      "startsAt": "2026-12-29T18:30:00.000Z",
+      "lobbyOpensAt": "2026-12-29T17:30:00.000Z",
+      "endsAt": null,
+      "lateJoinUntil": null,
+      "finishedAt": null,
+      "scoring": {
+       "win": 2,
+       "draw": 1,
+       "fire": true
+      },
+      "topAvatars": [
+       {
+        "ref": "cmtqjhffr0abvwedzw3rlxic7",
+        "username": "Fianchetto_Fan_W1036",
+        "displayName": "Fianchetto_Fan_W1036",
+        "initials": "FI",
+        "avatarUrl": null,
+        "rating": 2692
+       },
+       {
+        "ref": "cmv7evsti91g52v9wv29uknp3",
+        "username": "KingsideStorm_WW1037",
+        "displayName": "KingsideStorm_WW1037",
+        "initials": "KI",
+        "avatarUrl": null,
+        "rating": 2639
+       },
+       {
+        "ref": "cm61pmssgu4ij577nsqin51gq",
+        "username": "Zwischenzuger_WW1038",
+        "displayName": "Zwischenzuger_WW1038",
+        "initials": "ZW",
+        "avatarUrl": null,
+        "rating": 2586
+       },
+       {
+        "ref": "cmsr2igo09mg93panlujiinv9",
+        "username": "Overprotector_WW1039",
+        "displayName": "Overprotector_WW1039",
+        "initials": "OV",
+        "avatarUrl": null,
+        "rating": 2533
+       },
+       {
+        "ref": "cmq08fsgyv59yaetgw9lvfbet",
+        "username": "MinorityAttack_W1004",
+        "displayName": "MinorityAttack_W1004",
+        "initials": "MI",
+        "avatarUrl": null,
+        "rating": 2488
+       }
+      ],
+      "visibility": "public"
+     }
+    },
+    {
+     "slug": "weekly-arena-7",
+     "phase": "upcoming",
+     "rank": null,
+     "score": 0,
+     "card": {
+      "ref": "cm2upvz8q4od0qfonfa6njrap",
+      "slug": "weekly-arena-7",
+      "name": "Weekly Marathon Arena for Players Who Never Resign, Round 7",
+      "description": "Four hours, five positions, no mercy.",
+      "clock": {
+       "initialSeconds": 300,
+       "incrementSeconds": 3,
+       "label": "Blitz 5+3",
+       "pool": "blitz"
+      },
+      "durationMinutes": 240,
+      "source": {
+       "order": 0,
+       "label": "The Opera Game, Paris Opera 1858",
+       "fen": "rn2kb1r/p3qppp/2p2n2/1p2p1B1/2B1P3/1QN5/PPP2PPP/R3K2R w KQkq - 0 10",
+       "sideToMove": "w",
+       "note": "Morphy’s position after 9…b5."
+      },
+      "positionsCount": 2,
+      "players": 41,
+      "cap": null,
+      "liveGames": 0,
+      "phase": "upcoming",
+      "startsAt": "2026-12-31T18:30:00.000Z",
+      "lobbyOpensAt": "2026-12-31T17:30:00.000Z",
+      "endsAt": null,
+      "lateJoinUntil": null,
+      "finishedAt": null,
+      "scoring": {
+       "win": 2,
+       "draw": 1,
+       "fire": true
+      },
+      "topAvatars": [
+       {
+        "ref": "cmtqjhffr0abvwedzw3rlxic7",
+        "username": "Fianchetto_Fan_W1036",
+        "displayName": "Fianchetto_Fan_W1036",
+        "initials": "FI",
+        "avatarUrl": null,
+        "rating": 2692
+       },
+       {
+        "ref": "cmv7evsti91g52v9wv29uknp3",
+        "username": "KingsideStorm_WW1037",
+        "displayName": "KingsideStorm_WW1037",
+        "initials": "KI",
+        "avatarUrl": null,
+        "rating": 2639
+       },
+       {
+        "ref": "cm61pmssgu4ij577nsqin51gq",
+        "username": "Zwischenzuger_WW1038",
+        "displayName": "Zwischenzuger_WW1038",
+        "initials": "ZW",
+        "avatarUrl": null,
+        "rating": 2586
+       },
+       {
+        "ref": "cmsr2igo09mg93panlujiinv9",
+        "username": "Overprotector_WW1039",
+        "displayName": "Overprotector_WW1039",
+        "initials": "OV",
+        "avatarUrl": null,
+        "rating": 2533
+       },
+       {
+        "ref": "cmnbdmfzzx7gs3hnu3ji97jh8",
+        "username": "MinorityAttack_W1040",
+        "displayName": "MinorityAttack_W1040",
+        "initials": "MI",
+        "avatarUrl": null,
+        "rating": 2480
+       }
+      ],
+      "visibility": "public"
+     }
+    },
+    {
+     "slug": "weekly-arena-9",
+     "phase": "upcoming",
+     "rank": null,
+     "score": 0,
+     "card": {
+      "ref": "cmtoqasez8y9igru9ug4egihd",
+      "slug": "weekly-arena-9",
+      "name": "Weekly Marathon Arena for Players Who Never Resign, Round 9",
+      "description": "Four hours, five positions, no mercy.",
+      "clock": {
+       "initialSeconds": 300,
+       "incrementSeconds": 3,
+       "label": "Blitz 5+3",
+       "pool": "blitz"
+      },
+      "durationMinutes": 240,
+      "source": {
+       "order": 0,
+       "label": "The Opera Game, Paris Opera 1858",
+       "fen": "rn2kb1r/p3qppp/2p2n2/1p2p1B1/2B1P3/1QN5/PPP2PPP/R3K2R w KQkq - 0 10",
+       "sideToMove": "w",
+       "note": "Morphy’s position after 9…b5."
+      },
+      "positionsCount": 2,
+      "players": 41,
+      "cap": null,
+      "liveGames": 0,
+      "phase": "upcoming",
+      "startsAt": "2027-01-02T18:30:00.000Z",
+      "lobbyOpensAt": "2027-01-02T17:30:00.000Z",
+      "endsAt": null,
+      "lateJoinUntil": null,
+      "finishedAt": null,
+      "scoring": {
+       "win": 2,
+       "draw": 1,
+       "fire": true
+      },
+      "topAvatars": [
+       {
+        "ref": "cmtqjhffr0abvwedzw3rlxic7",
+        "username": "Fianchetto_Fan_W1036",
+        "displayName": "Fianchetto_Fan_W1036",
+        "initials": "FI",
+        "avatarUrl": null,
+        "rating": 2692
+       },
+       {
+        "ref": "cmv7evsti91g52v9wv29uknp3",
+        "username": "KingsideStorm_WW1037",
+        "displayName": "KingsideStorm_WW1037",
+        "initials": "KI",
+        "avatarUrl": null,
+        "rating": 2639
+       },
+       {
+        "ref": "cm61pmssgu4ij577nsqin51gq",
+        "username": "Zwischenzuger_WW1038",
+        "displayName": "Zwischenzuger_WW1038",
+        "initials": "ZW",
+        "avatarUrl": null,
+        "rating": 2586
+       },
+       {
+        "ref": "cmsr2igo09mg93panlujiinv9",
+        "username": "Overprotector_WW1039",
+        "displayName": "Overprotector_WW1039",
+        "initials": "OV",
+        "avatarUrl": null,
+        "rating": 2533
+       },
+       {
+        "ref": "cmnbdmfzzx7gs3hnu3ji97jh8",
+        "username": "MinorityAttack_W1040",
+        "displayName": "MinorityAttack_W1040",
+        "initials": "MI",
+        "avatarUrl": null,
+        "rating": 2480
+       }
+      ],
+      "visibility": "public"
+     }
+    },
+    {
+     "slug": "weekly-arena-11",
+     "phase": "upcoming",
+     "rank": null,
+     "score": 0,
+     "card": {
+      "ref": "cmh8undz18ylpzo9z88mdjis1",
+      "slug": "weekly-arena-11",
+      "name": "Weekly Marathon Arena for Players Who Never Resign, Round 11",
+      "description": "Four hours, five positions, no mercy.",
+      "clock": {
+       "initialSeconds": 300,
+       "incrementSeconds": 3,
+       "label": "Blitz 5+3",
+       "pool": "blitz"
+      },
+      "durationMinutes": 240,
+      "source": {
+       "order": 0,
+       "label": "The Opera Game, Paris Opera 1858",
+       "fen": "rn2kb1r/p3qppp/2p2n2/1p2p1B1/2B1P3/1QN5/PPP2PPP/R3K2R w KQkq - 0 10",
+       "sideToMove": "w",
+       "note": "Morphy’s position after 9…b5."
+      },
+      "positionsCount": 2,
+      "players": 41,
+      "cap": null,
+      "liveGames": 0,
+      "phase": "upcoming",
+      "startsAt": "2027-01-04T18:30:00.000Z",
+      "lobbyOpensAt": "2027-01-04T17:30:00.000Z",
+      "endsAt": null,
+      "lateJoinUntil": null,
+      "finishedAt": null,
+      "scoring": {
+       "win": 2,
+       "draw": 1,
+       "fire": true
+      },
+      "topAvatars": [
+       {
+        "ref": "cmtqjhffr0abvwedzw3rlxic7",
+        "username": "Fianchetto_Fan_W1036",
+        "displayName": "Fianchetto_Fan_W1036",
+        "initials": "FI",
+        "avatarUrl": null,
+        "rating": 2692
+       },
+       {
+        "ref": "cmv7evsti91g52v9wv29uknp3",
+        "username": "KingsideStorm_WW1037",
+        "displayName": "KingsideStorm_WW1037",
+        "initials": "KI",
+        "avatarUrl": null,
+        "rating": 2639
+       },
+       {
+        "ref": "cm61pmssgu4ij577nsqin51gq",
+        "username": "Zwischenzuger_WW1038",
+        "displayName": "Zwischenzuger_WW1038",
+        "initials": "ZW",
+        "avatarUrl": null,
+        "rating": 2586
+       },
+       {
+        "ref": "cmsr2igo09mg93panlujiinv9",
+        "username": "Overprotector_WW1039",
+        "displayName": "Overprotector_WW1039",
+        "initials": "OV",
+        "avatarUrl": null,
+        "rating": 2533
+       },
+       {
+        "ref": "cmnbdmfzzx7gs3hnu3ji97jh8",
+        "username": "MinorityAttack_W1040",
+        "displayName": "MinorityAttack_W1040",
+        "initials": "MI",
+        "avatarUrl": null,
+        "rating": 2480
+       }
+      ],
+      "visibility": "public"
+     }
+    },
+    {
+     "slug": "weekly-arena-13",
+     "phase": "upcoming",
+     "rank": null,
+     "score": 0,
+     "card": {
+      "ref": "cmq6hmkccj5l9ogs3hk8xcykw",
+      "slug": "weekly-arena-13",
+      "name": "Weekly Marathon Arena for Players Who Never Resign, Round 13",
+      "description": "Four hours, five positions, no mercy.",
+      "clock": {
+       "initialSeconds": 300,
+       "incrementSeconds": 3,
+       "label": "Blitz 5+3",
+       "pool": "blitz"
+      },
+      "durationMinutes": 240,
+      "source": {
+       "order": 0,
+       "label": "The Opera Game, Paris Opera 1858",
+       "fen": "rn2kb1r/p3qppp/2p2n2/1p2p1B1/2B1P3/1QN5/PPP2PPP/R3K2R w KQkq - 0 10",
+       "sideToMove": "w",
+       "note": "Morphy’s position after 9…b5."
+      },
+      "positionsCount": 2,
+      "players": 41,
+      "cap": null,
+      "liveGames": 0,
+      "phase": "upcoming",
+      "startsAt": "2027-01-06T18:30:00.000Z",
+      "lobbyOpensAt": "2027-01-06T17:30:00.000Z",
+      "endsAt": null,
+      "lateJoinUntil": null,
+      "finishedAt": null,
+      "scoring": {
+       "win": 2,
+       "draw": 1,
+       "fire": true
+      },
+      "topAvatars": [
+       {
+        "ref": "cmtqjhffr0abvwedzw3rlxic7",
+        "username": "Fianchetto_Fan_W1036",
+        "displayName": "Fianchetto_Fan_W1036",
+        "initials": "FI",
+        "avatarUrl": null,
+        "rating": 2692
+       },
+       {
+        "ref": "cmv7evsti91g52v9wv29uknp3",
+        "username": "KingsideStorm_WW1037",
+        "displayName": "KingsideStorm_WW1037",
+        "initials": "KI",
+        "avatarUrl": null,
+        "rating": 2639
+       },
+       {
+        "ref": "cm61pmssgu4ij577nsqin51gq",
+        "username": "Zwischenzuger_WW1038",
+        "displayName": "Zwischenzuger_WW1038",
+        "initials": "ZW",
+        "avatarUrl": null,
+        "rating": 2586
+       },
+       {
+        "ref": "cmsr2igo09mg93panlujiinv9",
+        "username": "Overprotector_WW1039",
+        "displayName": "Overprotector_WW1039",
+        "initials": "OV",
+        "avatarUrl": null,
+        "rating": 2533
+       },
+       {
+        "ref": "cmnbdmfzzx7gs3hnu3ji97jh8",
+        "username": "MinorityAttack_W1040",
+        "displayName": "MinorityAttack_W1040",
+        "initials": "MI",
+        "avatarUrl": null,
+        "rating": 2480
+       }
+      ],
+      "visibility": "public"
+     }
+    },
+    {
+     "slug": "weekly-arena-15",
+     "phase": "upcoming",
+     "rank": null,
+     "score": 0,
+     "card": {
+      "ref": "cm2p3awmv9hdwb4d1pgjoqoqt",
+      "slug": "weekly-arena-15",
+      "name": "Weekly Marathon Arena for Players Who Never Resign, Round 15",
+      "description": "Four hours, five positions, no mercy.",
+      "clock": {
+       "initialSeconds": 300,
+       "incrementSeconds": 3,
+       "label": "Blitz 5+3",
+       "pool": "blitz"
+      },
+      "durationMinutes": 240,
+      "source": {
+       "order": 0,
+       "label": "The Opera Game, Paris Opera 1858",
+       "fen": "rn2kb1r/p3qppp/2p2n2/1p2p1B1/2B1P3/1QN5/PPP2PPP/R3K2R w KQkq - 0 10",
+       "sideToMove": "w",
+       "note": "Morphy’s position after 9…b5."
+      },
+      "positionsCount": 2,
+      "players": 41,
+      "cap": null,
+      "liveGames": 0,
+      "phase": "upcoming",
+      "startsAt": "2027-01-08T18:30:00.000Z",
+      "lobbyOpensAt": "2027-01-08T17:30:00.000Z",
+      "endsAt": null,
+      "lateJoinUntil": null,
+      "finishedAt": null,
+      "scoring": {
+       "win": 2,
+       "draw": 1,
+       "fire": true
+      },
+      "topAvatars": [
+       {
+        "ref": "cmtqjhffr0abvwedzw3rlxic7",
+        "username": "Fianchetto_Fan_W1036",
+        "displayName": "Fianchetto_Fan_W1036",
+        "initials": "FI",
+        "avatarUrl": null,
+        "rating": 2692
+       },
+       {
+        "ref": "cmv7evsti91g52v9wv29uknp3",
+        "username": "KingsideStorm_WW1037",
+        "displayName": "KingsideStorm_WW1037",
+        "initials": "KI",
+        "avatarUrl": null,
+        "rating": 2639
+       },
+       {
+        "ref": "cm61pmssgu4ij577nsqin51gq",
+        "username": "Zwischenzuger_WW1038",
+        "displayName": "Zwischenzuger_WW1038",
+        "initials": "ZW",
+        "avatarUrl": null,
+        "rating": 2586
+       },
+       {
+        "ref": "cmsr2igo09mg93panlujiinv9",
+        "username": "Overprotector_WW1039",
+        "displayName": "Overprotector_WW1039",
+        "initials": "OV",
+        "avatarUrl": null,
+        "rating": 2533
+       },
+       {
+        "ref": "cmnbdmfzzx7gs3hnu3ji97jh8",
+        "username": "MinorityAttack_W1040",
+        "displayName": "MinorityAttack_W1040",
+        "initials": "MI",
+        "avatarUrl": null,
+        "rating": 2480
+       }
+      ],
+      "visibility": "public"
+     }
+    },
+    {
+     "slug": "weekly-arena-17",
+     "phase": "upcoming",
+     "rank": null,
+     "score": 0,
+     "card": {
+      "ref": "cmtpq5lswxq674rqyv05370pn",
+      "slug": "weekly-arena-17",
+      "name": "Weekly Marathon Arena for Players Who Never Resign, Round 17",
+      "description": "Four hours, five positions, no mercy.",
+      "clock": {
+       "initialSeconds": 300,
+       "incrementSeconds": 3,
+       "label": "Blitz 5+3",
+       "pool": "blitz"
+      },
+      "durationMinutes": 240,
+      "source": {
+       "order": 0,
+       "label": "The Opera Game, Paris Opera 1858",
+       "fen": "rn2kb1r/p3qppp/2p2n2/1p2p1B1/2B1P3/1QN5/PPP2PPP/R3K2R w KQkq - 0 10",
+       "sideToMove": "w",
+       "note": "Morphy’s position after 9…b5."
+      },
+      "positionsCount": 2,
+      "players": 41,
+      "cap": null,
+      "liveGames": 0,
+      "phase": "upcoming",
+      "startsAt": "2027-01-10T18:30:00.000Z",
+      "lobbyOpensAt": "2027-01-10T17:30:00.000Z",
+      "endsAt": null,
+      "lateJoinUntil": null,
+      "finishedAt": null,
+      "scoring": {
+       "win": 2,
+       "draw": 1,
+       "fire": true
+      },
+      "topAvatars": [
+       {
+        "ref": "cmtqjhffr0abvwedzw3rlxic7",
+        "username": "Fianchetto_Fan_W1036",
+        "displayName": "Fianchetto_Fan_W1036",
+        "initials": "FI",
+        "avatarUrl": null,
+        "rating": 2692
+       },
+       {
+        "ref": "cmv7evsti91g52v9wv29uknp3",
+        "username": "KingsideStorm_WW1037",
+        "displayName": "KingsideStorm_WW1037",
+        "initials": "KI",
+        "avatarUrl": null,
+        "rating": 2639
+       },
+       {
+        "ref": "cm61pmssgu4ij577nsqin51gq",
+        "username": "Zwischenzuger_WW1038",
+        "displayName": "Zwischenzuger_WW1038",
+        "initials": "ZW",
+        "avatarUrl": null,
+        "rating": 2586
+       },
+       {
+        "ref": "cmsr2igo09mg93panlujiinv9",
+        "username": "Overprotector_WW1039",
+        "displayName": "Overprotector_WW1039",
+        "initials": "OV",
+        "avatarUrl": null,
+        "rating": 2533
+       },
+       {
+        "ref": "cmnbdmfzzx7gs3hnu3ji97jh8",
+        "username": "MinorityAttack_W1040",
+        "displayName": "MinorityAttack_W1040",
+        "initials": "MI",
+        "avatarUrl": null,
+        "rating": 2480
+       }
+      ],
+      "visibility": "public"
+     }
+    },
+    {
+     "slug": "weekly-arena-19",
+     "phase": "upcoming",
+     "rank": null,
+     "score": 0,
+     "card": {
+      "ref": "cmeohelrisxbbf0brh1ldwvy8",
+      "slug": "weekly-arena-19",
+      "name": "Weekly Marathon Arena for Players Who Never Resign, Round 19",
+      "description": "Four hours, five positions, no mercy.",
+      "clock": {
+       "initialSeconds": 300,
+       "incrementSeconds": 3,
+       "label": "Blitz 5+3",
+       "pool": "blitz"
+      },
+      "durationMinutes": 240,
+      "source": {
+       "order": 0,
+       "label": "The Opera Game, Paris Opera 1858",
+       "fen": "rn2kb1r/p3qppp/2p2n2/1p2p1B1/2B1P3/1QN5/PPP2PPP/R3K2R w KQkq - 0 10",
+       "sideToMove": "w",
+       "note": "Morphy’s position after 9…b5."
+      },
+      "positionsCount": 2,
+      "players": 41,
+      "cap": null,
+      "liveGames": 0,
+      "phase": "upcoming",
+      "startsAt": "2027-01-12T18:30:00.000Z",
+      "lobbyOpensAt": "2027-01-12T17:30:00.000Z",
+      "endsAt": null,
+      "lateJoinUntil": null,
+      "finishedAt": null,
+      "scoring": {
+       "win": 2,
+       "draw": 1,
+       "fire": true
+      },
+      "topAvatars": [
+       {
+        "ref": "cmtqjhffr0abvwedzw3rlxic7",
+        "username": "Fianchetto_Fan_W1036",
+        "displayName": "Fianchetto_Fan_W1036",
+        "initials": "FI",
+        "avatarUrl": null,
+        "rating": 2692
+       },
+       {
+        "ref": "cmv7evsti91g52v9wv29uknp3",
+        "username": "KingsideStorm_WW1037",
+        "displayName": "KingsideStorm_WW1037",
+        "initials": "KI",
+        "avatarUrl": null,
+        "rating": 2639
+       },
+       {
+        "ref": "cm61pmssgu4ij577nsqin51gq",
+        "username": "Zwischenzuger_WW1038",
+        "displayName": "Zwischenzuger_WW1038",
+        "initials": "ZW",
+        "avatarUrl": null,
+        "rating": 2586
+       },
+       {
+        "ref": "cmsr2igo09mg93panlujiinv9",
+        "username": "Overprotector_WW1039",
+        "displayName": "Overprotector_WW1039",
+        "initials": "OV",
+        "avatarUrl": null,
+        "rating": 2533
+       },
+       {
+        "ref": "cmnbdmfzzx7gs3hnu3ji97jh8",
+        "username": "MinorityAttack_W1040",
+        "displayName": "MinorityAttack_W1040",
+        "initials": "MI",
+        "avatarUrl": null,
+        "rating": 2480
+       }
+      ],
+      "visibility": "public"
+     }
+    },
+    {
+     "slug": "weekly-arena-21",
+     "phase": "upcoming",
+     "rank": null,
+     "score": 0,
+     "card": {
+      "ref": "cmfnd2ug9xrhdu187tl7sf0p4",
+      "slug": "weekly-arena-21",
+      "name": "Weekly Marathon Arena for Players Who Never Resign, Round 21",
+      "description": "Four hours, five positions, no mercy.",
+      "clock": {
+       "initialSeconds": 300,
+       "incrementSeconds": 3,
+       "label": "Blitz 5+3",
+       "pool": "blitz"
+      },
+      "durationMinutes": 240,
+      "source": {
+       "order": 0,
+       "label": "The Opera Game, Paris Opera 1858",
+       "fen": "rn2kb1r/p3qppp/2p2n2/1p2p1B1/2B1P3/1QN5/PPP2PPP/R3K2R w KQkq - 0 10",
+       "sideToMove": "w",
+       "note": "Morphy’s position after 9…b5."
+      },
+      "positionsCount": 2,
+      "players": 41,
+      "cap": null,
+      "liveGames": 0,
+      "phase": "upcoming",
+      "startsAt": "2027-01-14T18:30:00.000Z",
+      "lobbyOpensAt": "2027-01-14T17:30:00.000Z",
+      "endsAt": null,
+      "lateJoinUntil": null,
+      "finishedAt": null,
+      "scoring": {
+       "win": 2,
+       "draw": 1,
+       "fire": true
+      },
+      "topAvatars": [
+       {
+        "ref": "cmtqjhffr0abvwedzw3rlxic7",
+        "username": "Fianchetto_Fan_W1036",
+        "displayName": "Fianchetto_Fan_W1036",
+        "initials": "FI",
+        "avatarUrl": null,
+        "rating": 2692
+       },
+       {
+        "ref": "cmv7evsti91g52v9wv29uknp3",
+        "username": "KingsideStorm_WW1037",
+        "displayName": "KingsideStorm_WW1037",
+        "initials": "KI",
+        "avatarUrl": null,
+        "rating": 2639
+       },
+       {
+        "ref": "cm61pmssgu4ij577nsqin51gq",
+        "username": "Zwischenzuger_WW1038",
+        "displayName": "Zwischenzuger_WW1038",
+        "initials": "ZW",
+        "avatarUrl": null,
+        "rating": 2586
+       },
+       {
+        "ref": "cmsr2igo09mg93panlujiinv9",
+        "username": "Overprotector_WW1039",
+        "displayName": "Overprotector_WW1039",
+        "initials": "OV",
+        "avatarUrl": null,
+        "rating": 2533
+       },
+       {
+        "ref": "cmnbdmfzzx7gs3hnu3ji97jh8",
+        "username": "MinorityAttack_W1040",
+        "displayName": "MinorityAttack_W1040",
+        "initials": "MI",
+        "avatarUrl": null,
+        "rating": 2480
+       }
+      ],
+      "visibility": "public"
+     }
+    },
+    {
+     "slug": "weekly-arena-23",
+     "phase": "upcoming",
+     "rank": null,
+     "score": 0,
+     "card": {
+      "ref": "cmbv0tjz2wbdie5q41kfi3u61",
+      "slug": "weekly-arena-23",
+      "name": "Weekly Marathon Arena for Players Who Never Resign, Round 23",
+      "description": "Four hours, five positions, no mercy.",
+      "clock": {
+       "initialSeconds": 300,
+       "incrementSeconds": 3,
+       "label": "Blitz 5+3",
+       "pool": "blitz"
+      },
+      "durationMinutes": 240,
+      "source": {
+       "order": 0,
+       "label": "The Opera Game, Paris Opera 1858",
+       "fen": "rn2kb1r/p3qppp/2p2n2/1p2p1B1/2B1P3/1QN5/PPP2PPP/R3K2R w KQkq - 0 10",
+       "sideToMove": "w",
+       "note": "Morphy’s position after 9…b5."
+      },
+      "positionsCount": 2,
+      "players": 41,
+      "cap": null,
+      "liveGames": 0,
+      "phase": "upcoming",
+      "startsAt": "2027-01-16T18:30:00.000Z",
+      "lobbyOpensAt": "2027-01-16T17:30:00.000Z",
+      "endsAt": null,
+      "lateJoinUntil": null,
+      "finishedAt": null,
+      "scoring": {
+       "win": 2,
+       "draw": 1,
+       "fire": true
+      },
+      "topAvatars": [
+       {
+        "ref": "cmtqjhffr0abvwedzw3rlxic7",
+        "username": "Fianchetto_Fan_W1036",
+        "displayName": "Fianchetto_Fan_W1036",
+        "initials": "FI",
+        "avatarUrl": null,
+        "rating": 2692
+       },
+       {
+        "ref": "cmv7evsti91g52v9wv29uknp3",
+        "username": "KingsideStorm_WW1037",
+        "displayName": "KingsideStorm_WW1037",
+        "initials": "KI",
+        "avatarUrl": null,
+        "rating": 2639
+       },
+       {
+        "ref": "cm61pmssgu4ij577nsqin51gq",
+        "username": "Zwischenzuger_WW1038",
+        "displayName": "Zwischenzuger_WW1038",
+        "initials": "ZW",
+        "avatarUrl": null,
+        "rating": 2586
+       },
+       {
+        "ref": "cmsr2igo09mg93panlujiinv9",
+        "username": "Overprotector_WW1039",
+        "displayName": "Overprotector_WW1039",
+        "initials": "OV",
+        "avatarUrl": null,
+        "rating": 2533
+       },
+       {
+        "ref": "cmnbdmfzzx7gs3hnu3ji97jh8",
+        "username": "MinorityAttack_W1040",
+        "displayName": "MinorityAttack_W1040",
+        "initials": "MI",
+        "avatarUrl": null,
+        "rating": 2480
+       }
+      ],
+      "visibility": "public"
+     }
+    },
+    {
+     "slug": "midwinter-opera-arena",
+     "phase": "finished",
+     "rank": 13,
+     "score": 4,
+     "card": {
+      "ref": "cmo1t1jjykox6rec7ov1aw8t7",
+      "slug": "midwinter-opera-arena",
+      "name": "Midwinter Opera Arena",
+      "description": "An hour of 3+2 from the Opera Game.",
+      "clock": {
+       "initialSeconds": 180,
+       "incrementSeconds": 2,
+       "label": "Blitz 3+2",
+       "pool": "blitz"
+      },
+      "durationMinutes": 60,
+      "source": {
+       "order": 0,
+       "label": "The Opera Game, Paris Opera 1858",
+       "fen": "rn2kb1r/p3qppp/2p2n2/1p2p1B1/2B1P3/1QN5/PPP2PPP/R3K2R w KQkq - 0 10",
+       "sideToMove": "w",
+       "note": "Morphy’s position after 9…b5."
+      },
+      "positionsCount": 1,
+      "players": 20,
+      "cap": 64,
+      "liveGames": 0,
+      "phase": "finished",
+      "startsAt": "2026-12-22T19:00:00.000Z",
+      "lobbyOpensAt": "2026-12-22T18:00:00.000Z",
+      "endsAt": "2026-12-22T20:00:00.000Z",
+      "lateJoinUntil": "2026-12-22T19:50:00.000Z",
+      "finishedAt": "2026-12-22T20:04:00.000Z",
+      "scoring": {
+       "win": 2,
+       "draw": 1,
+       "fire": true
+      },
+      "topAvatars": [
+       {
+        "ref": "cmiz4aamsghb9xamxm6kyt1jp",
+        "username": "hanging_pawn7",
+        "displayName": "hanging_pawn7",
+        "initials": "HA",
+        "avatarUrl": null,
+        "rating": 1412
+       },
+       {
+        "ref": "cmumm2u7g84y0nkmbttx65tqz",
+        "username": "pinned_pete",
+        "displayName": "pinned_pete",
+        "initials": "PI",
+        "avatarUrl": null,
+        "rating": 1421
+       },
+       {
+        "ref": "cm5wkvt9nox3qi91wgv1m7yta",
+        "username": "bishop_pair_bob",
+        "displayName": "bishop_pair_bob",
+        "initials": "BI",
+        "avatarUrl": "fixture://images/avatar-bishop",
+        "rating": 1277
+       },
+       {
+        "ref": "cmm8abhykopbx9zk6mpdjptex",
+        "username": "tal_fan_77",
+        "displayName": "tal_fan_77",
+        "initials": "TA",
+        "avatarUrl": "fixture://images/avatar-tal",
+        "rating": 1174
+       },
+       {
+        "ref": "cm96fnepcpt3vrv0s1lip4lwu",
+        "username": "luft_lars",
+        "displayName": "luft_lars",
+        "initials": "LU",
+        "avatarUrl": null,
+        "rating": 1275
+       }
+      ],
+      "visibility": "public"
+     }
+    },
+    {
+     "slug": "kasparov-night",
+     "phase": "finished",
+     "rank": 16,
+     "score": 2,
+     "card": {
+      "ref": "cmw0h2hmwhr89od7k0ky7m2c4",
+      "slug": "kasparov-night",
+      "name": "Kasparov Night",
+      "description": "Kasparov’s Immortal, seventy-five minutes.",
+      "clock": {
+       "initialSeconds": 180,
+       "incrementSeconds": 2,
+       "label": "Blitz 3+2",
+       "pool": "blitz"
+      },
+      "durationMinutes": 75,
+      "source": {
+       "order": 0,
+       "label": "Kasparov’s Immortal, Wijk aan Zee 1999",
+       "fen": "b2r3r/k4p1p/p2q1np1/NppP4/3p1Q2/P4PPB/1PP4P/1K1RR3 w - - 1 24",
+       "sideToMove": "w",
+       "note": "Kasparov’s position after 23…Qd6."
+      },
+      "positionsCount": 1,
+      "players": 19,
+      "cap": 64,
+      "liveGames": 0,
+      "phase": "finished",
+      "startsAt": "2026-12-15T19:30:00.000Z",
+      "lobbyOpensAt": "2026-12-15T18:30:00.000Z",
+      "endsAt": "2026-12-15T20:45:00.000Z",
+      "lateJoinUntil": "2026-12-15T20:35:00.000Z",
+      "finishedAt": "2026-12-15T20:49:00.000Z",
+      "scoring": {
+       "win": 2,
+       "draw": 1,
+       "fire": true
+      },
+      "topAvatars": [
+       {
+        "ref": "cmwljq17gydaasco03qo018ob",
+        "username": "smothered_sid",
+        "displayName": "smothered_sid",
+        "initials": "SM",
+        "avatarUrl": null,
+        "rating": 1257
+       },
+       {
+        "ref": "cmob37lis22jkt6c78yvs0zyb",
+        "username": "en_passant_eve",
+        "displayName": "en_passant_eve",
+        "initials": "EN",
+        "avatarUrl": null,
+        "rating": 1394
+       },
+       {
+        "ref": "cmutdz7gmsmxzspe8tqyfouze",
+        "username": "vera_b",
+        "displayName": "vera_b",
+        "initials": "VE",
+        "avatarUrl": "fixture://images/avatar-vera",
+        "rating": 1206
+       },
+       {
+        "ref": "cmpalcq0g8bsmz3wq2h1mgi2y",
+        "username": "outpost_olga",
+        "displayName": "outpost_olga",
+        "initials": "OU",
+        "avatarUrl": null,
+        "rating": 1284
+       },
+       {
+        "ref": "cmiz4aamsghb9xamxm6kyt1jp",
+        "username": "hanging_pawn7",
+        "displayName": "hanging_pawn7",
+        "initials": "HA",
+        "avatarUrl": null,
+        "rating": 1412
+       }
+      ],
+      "visibility": "public"
+     }
+    },
+    {
+     "slug": "game-of-the-century-cup",
+     "phase": "finished",
+     "rank": 19,
+     "score": 0,
+     "card": {
+      "ref": "cm79ayfpzef1piq3lw1e3geb5",
+      "slug": "game-of-the-century-cup",
+      "name": "Game of the Century Cup",
+      "description": "Black to move, and a queen to give away.",
+      "clock": {
+       "initialSeconds": 180,
+       "incrementSeconds": 2,
+       "label": "Blitz 3+2",
+       "pool": "blitz"
+      },
+      "durationMinutes": 60,
+      "source": {
+       "order": 0,
+       "label": "The Game of the Century, Rosenwald Memorial, New York 1956",
+       "fen": "r3r1k1/pp3pbp/1qp3p1/2B5/2BP2b1/Q1n2N2/P4PPP/3R1K1R b - - 3 17",
+       "sideToMove": "b",
+       "note": "Fischer’s position after 17.Kf1."
+      },
+      "positionsCount": 1,
+      "players": 19,
+      "cap": 64,
+      "liveGames": 0,
+      "phase": "finished",
+      "startsAt": "2026-12-06T19:45:00.000Z",
+      "lobbyOpensAt": "2026-12-06T18:45:00.000Z",
+      "endsAt": "2026-12-06T20:45:00.000Z",
+      "lateJoinUntil": "2026-12-06T20:35:00.000Z",
+      "finishedAt": "2026-12-06T20:49:00.000Z",
+      "scoring": {
+       "win": 2,
+       "draw": 1,
+       "fire": true
+      },
+      "topAvatars": [
+       {
+        "ref": "cmf0bzaw9uwxzm9fa7pqs6c3x",
+        "username": "isolani_ida",
+        "displayName": "isolani_ida",
+        "initials": "IS",
+        "avatarUrl": null,
+        "rating": 1385
+       },
+       {
+        "ref": "cmlt9ekwr7pjhphm6wf908mqr",
+        "username": "king_walk_ken",
+        "displayName": "king_walk_ken",
+        "initials": "KI",
+        "avatarUrl": null,
+        "rating": 1403
+       },
+       {
+        "ref": "cm8zyjy3guvsqm7td9n1dtqfs",
+        "username": "zugzwang_zoe",
+        "displayName": "zugzwang_zoe",
+        "initials": "ZU",
+        "avatarUrl": "fixture://images/avatar-zoe",
+        "rating": 1240
+       },
+       {
+        "ref": "cm5wkvt9nox3qi91wgv1m7yta",
+        "username": "bishop_pair_bob",
+        "displayName": "bishop_pair_bob",
+        "initials": "BI",
+        "avatarUrl": "fixture://images/avatar-bishop",
+        "rating": 1277
+       },
+       {
+        "ref": "cmob37lis22jkt6c78yvs0zyb",
+        "username": "en_passant_eve",
+        "displayName": "en_passant_eve",
+        "initials": "EN",
+        "avatarUrl": null,
+        "rating": 1394
+       }
+      ],
+      "visibility": "public"
+     }
+    }
+   ]
+  }
+ }
+}

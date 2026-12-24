@@ -1,0 +1,18 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "onboarding": {
+    "step": "welcome",
+    "done": false,
+    "ratingBand": null,
+    "ratingBandSource": null,
+    "initialRating": null,
+    "goals": [],
+    "dailyMinutes": null,
+    "onboardedAt": null
+   },
+   "timeZone": "Europe/London"
+  }
+ }
+}

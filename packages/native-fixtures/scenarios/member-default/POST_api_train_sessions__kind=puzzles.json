@@ -1,0 +1,1069 @@
+{
+ "status": 201,
+ "body": {
+  "data": {
+   "ref": "cmutfp8kr93yec2zr277uvbqb",
+   "kind": "puzzles",
+   "status": "active",
+   "theme": null,
+   "items": [
+    {
+     "itemId": "p1",
+     "kind": "puzzle",
+     "pass": 1,
+     "cardRef": null,
+     "puzzleId": "l6q6L",
+     "fen": "2r1k2r/pp2bpp1/1qn1pn1p/1N1p1b2/5B2/4PN2/PPPQBPPP/R4RK1 w k - 4 13",
+     "setup": [
+      "b5d6"
+     ],
+     "lastMove": null,
+     "solution": [
+      "e7d6",
+      "f4d6",
+      "f6e4",
+      "d2c1",
+      "e4d6"
+     ],
+     "accept": [],
+     "orient": "b",
+     "theme": {
+      "key": "fork",
+      "label": "Fork"
+     },
+     "rating": 1353,
+     "sourceLabel": "Lichess puzzle · matched to your rating",
+     "context": null,
+     "text": {
+      "hint": "Look at your bishop on e7. What can it see?",
+      "stepHints": [
+       "Look at your bishop on e7. What can it see?",
+       "Look for one square where your knight attacks two things.",
+       "Look at your knight on e4. What can it see?"
+      ],
+      "look": "Look for one square where a piece attacks two things.",
+      "correct": "Bxd6 sets up Ne4, which forks the queen on d2 and the bishop on d6.",
+      "wrongGameMove": null,
+      "verified": true
+     },
+     "preview": {
+      "again": {
+       "label": "< 10 min",
+       "due": "2026-12-24T18:40:00.000Z",
+       "days": 0.0069
+      },
+      "hard": {
+       "label": "2 days",
+       "due": "2026-12-26T08:00:00.000Z",
+       "days": 2
+      },
+      "good": {
+       "label": "4 days",
+       "due": "2026-12-28T08:00:00.000Z",
+       "days": 4
+      },
+      "easy": {
+       "label": "9 days",
+       "due": "2027-01-02T08:00:00.000Z",
+       "days": 9
+      }
+     },
+     "previewAfterAgain": {
+      "again": {
+       "label": "< 10 min",
+       "due": "2026-12-24T18:50:00.000Z",
+       "days": 0.0069
+      },
+      "hard": {
+       "label": "1 day",
+       "due": "2026-12-25T08:00:00.000Z",
+       "days": 1
+      },
+      "good": {
+       "label": "2 days",
+       "due": "2026-12-26T08:00:00.000Z",
+       "days": 2
+      },
+      "easy": {
+       "label": "3 days",
+       "due": "2026-12-27T08:00:00.000Z",
+       "days": 3
+      }
+     },
+     "cardReps": null,
+     "mastery": null
+    },
+    {
+     "itemId": "p2",
+     "kind": "puzzle",
+     "pass": 1,
+     "cardRef": null,
+     "puzzleId": "pldo8",
+     "fen": "r6r/p4pp1/4bk1p/1Bbp4/8/P1N2P2/1P4PP/2KR3R b - - 1 18",
+     "setup": [
+      "d5d4"
+     ],
+     "lastMove": null,
+     "solution": [
+      "c3e4",
+      "f6e7",
+      "e4c5",
+      "h8c8",
+      "b2b4"
+     ],
+     "accept": [],
+     "orient": "w",
+     "theme": {
+      "key": "fork",
+      "label": "Fork"
+     },
+     "rating": 1414,
+     "sourceLabel": "Lichess puzzle · matched to your rating",
+     "context": null,
+     "text": {
+      "hint": "Your knight can give check from two squares. One of them also hits the bishop.",
+      "stepHints": [
+       "Your knight can give check from two squares. One of them also hits the bishop.",
+       "Look at your knight on e4. What can it see?",
+       "Look at your pawn on b2. What can it see?"
+      ],
+      "look": "Look for one square where a piece attacks two things.",
+      "correct": "Ne4+ hits the king and the bishop at once. After the king moves, Nxc5 wins the bishop.",
+      "wrongGameMove": null,
+      "verified": true
+     },
+     "preview": {
+      "again": {
+       "label": "< 10 min",
+       "due": "2026-12-24T18:40:00.000Z",
+       "days": 0.0069
+      },
+      "hard": {
+       "label": "2 days",
+       "due": "2026-12-26T08:00:00.000Z",
+       "days": 2
+      },
+      "good": {
+       "label": "3 days",
+       "due": "2026-12-27T08:00:00.000Z",
+       "days": 3
+      },
+      "easy": {
+       "label": "7 days",
+       "due": "2026-12-31T08:00:00.000Z",
+       "days": 7
+      }
+     },
+     "previewAfterAgain": {
+      "again": {
+       "label": "< 10 min",
+       "due": "2026-12-24T18:50:00.000Z",
+       "days": 0.0069
+      },
+      "hard": {
+       "label": "1 day",
+       "due": "2026-12-25T08:00:00.000Z",
+       "days": 1
+      },
+      "good": {
+       "label": "2 days",
+       "due": "2026-12-26T08:00:00.000Z",
+       "days": 2
+      },
+      "easy": {
+       "label": "3 days",
+       "due": "2026-12-27T08:00:00.000Z",
+       "days": 3
+      }
+     },
+     "cardReps": null,
+     "mastery": null
+    },
+    {
+     "itemId": "p3",
+     "kind": "puzzle",
+     "pass": 1,
+     "cardRef": null,
+     "puzzleId": "V02Uz",
+     "fen": "3k4/p4p2/1p5p/QB5b/4q2P/1P3NP1/PB3PK1/3r4 w - - 0 31",
+     "setup": [
+      "a5c3"
+     ],
+     "lastMove": null,
+     "solution": [
+      "h5f3",
+      "c3f3",
+      "d1g1",
+      "g2g1",
+      "e4f3"
+     ],
+     "accept": [],
+     "orient": "b",
+     "theme": {
+      "key": "pin",
+      "label": "Pin"
+     },
+     "rating": 1414,
+     "sourceLabel": "Lichess puzzle · matched to your rating",
+     "context": null,
+     "text": {
+      "hint": "Look at your bishop on h5. What can it see?",
+      "stepHints": [
+       "Look at your bishop on h5. What can it see?",
+       "Look at your rook on d1. What can it see?",
+       "Look at your queen on e4. What can it see?"
+      ],
+      "look": "Look for a piece that cannot move without exposing a bigger one behind it.",
+      "correct": "Bxf3+ wins a queen and a knight for a rook and a bishop.",
+      "wrongGameMove": null,
+      "verified": true
+     },
+     "preview": {
+      "again": {
+       "label": "< 10 min",
+       "due": "2026-12-24T18:40:00.000Z",
+       "days": 0.0069
+      },
+      "hard": {
+       "label": "2 days",
+       "due": "2026-12-26T08:00:00.000Z",
+       "days": 2
+      },
+      "good": {
+       "label": "4 days",
+       "due": "2026-12-28T08:00:00.000Z",
+       "days": 4
+      },
+      "easy": {
+       "label": "9 days",
+       "due": "2027-01-02T08:00:00.000Z",
+       "days": 9
+      }
+     },
+     "previewAfterAgain": {
+      "again": {
+       "label": "< 10 min",
+       "due": "2026-12-24T18:50:00.000Z",
+       "days": 0.0069
+      },
+      "hard": {
+       "label": "1 day",
+       "due": "2026-12-25T08:00:00.000Z",
+       "days": 1
+      },
+      "good": {
+       "label": "2 days",
+       "due": "2026-12-26T08:00:00.000Z",
+       "days": 2
+      },
+      "easy": {
+       "label": "3 days",
+       "due": "2026-12-27T08:00:00.000Z",
+       "days": 3
+      }
+     },
+     "cardReps": null,
+     "mastery": null
+    },
+    {
+     "itemId": "p4",
+     "kind": "puzzle",
+     "pass": 1,
+     "cardRef": null,
+     "puzzleId": "OJ2h6",
+     "fen": "1r4k1/6bp/R3p1p1/4q3/2QnB3/4BP1P/6P1/6K1 b - - 2 33",
+     "setup": [
+      "e5g3"
+     ],
+     "lastMove": null,
+     "solution": [
+      "e3d4",
+      "g7d4",
+      "c4d4"
+     ],
+     "accept": [],
+     "orient": "w",
+     "theme": {
+      "key": "pin",
+      "label": "Pin"
+     },
+     "rating": 1442,
+     "sourceLabel": "Lichess puzzle · matched to your rating",
+     "context": null,
+     "text": {
+      "hint": "Look at your bishop on e3. What can it see?",
+      "stepHints": [
+       "Look at your bishop on e3. What can it see?",
+       "Look at your queen on c4. What can it see?"
+      ],
+      "look": "Look for a piece that cannot move without exposing a bigger one behind it.",
+      "correct": "Bxd4 wins the knight.",
+      "wrongGameMove": null,
+      "verified": true
+     },
+     "preview": {
+      "again": {
+       "label": "< 10 min",
+       "due": "2026-12-24T18:40:00.000Z",
+       "days": 0.0069
+      },
+      "hard": {
+       "label": "2 days",
+       "due": "2026-12-26T08:00:00.000Z",
+       "days": 2
+      },
+      "good": {
+       "label": "3 days",
+       "due": "2026-12-27T08:00:00.000Z",
+       "days": 3
+      },
+      "easy": {
+       "label": "8 days",
+       "due": "2027-01-01T08:00:00.000Z",
+       "days": 8
+      }
+     },
+     "previewAfterAgain": {
+      "again": {
+       "label": "< 10 min",
+       "due": "2026-12-24T18:50:00.000Z",
+       "days": 0.0069
+      },
+      "hard": {
+       "label": "1 day",
+       "due": "2026-12-25T08:00:00.000Z",
+       "days": 1
+      },
+      "good": {
+       "label": "2 days",
+       "due": "2026-12-26T08:00:00.000Z",
+       "days": 2
+      },
+      "easy": {
+       "label": "3 days",
+       "due": "2026-12-27T08:00:00.000Z",
+       "days": 3
+      }
+     },
+     "cardReps": null,
+     "mastery": null
+    },
+    {
+     "itemId": "p5",
+     "kind": "puzzle",
+     "pass": 1,
+     "cardRef": null,
+     "puzzleId": "efwYB",
+     "fen": "r5kn/3b1p1p/p2p1bpP/1p1P4/2n1RPP1/5N1K/PP3q2/R1BQ1B2 w - - 1 25",
+     "setup": [
+      "f1c4"
+     ],
+     "lastMove": null,
+     "solution": [
+      "d7g4",
+      "h3g4",
+      "f2g2"
+     ],
+     "accept": [],
+     "orient": "b",
+     "theme": {
+      "key": "mateIn2",
+      "label": "Mate in 2"
+     },
+     "rating": 1284,
+     "sourceLabel": "Lichess puzzle · matched to your rating",
+     "context": null,
+     "text": {
+      "hint": "Look for a check that leaves the king no square.",
+      "stepHints": [
+       "Look for a check that leaves the king no square.",
+       "Look for a check that leaves the king no square."
+      ],
+      "look": "Look for forcing checks that end in mate.",
+      "correct": "Bxg4+ forces mate in 2.",
+      "wrongGameMove": null,
+      "verified": true
+     },
+     "preview": {
+      "again": {
+       "label": "< 10 min",
+       "due": "2026-12-24T18:40:00.000Z",
+       "days": 0.0069
+      },
+      "hard": {
+       "label": "2 days",
+       "due": "2026-12-26T08:00:00.000Z",
+       "days": 2
+      },
+      "good": {
+       "label": "5 days",
+       "due": "2026-12-29T08:00:00.000Z",
+       "days": 5
+      },
+      "easy": {
+       "label": "10 days",
+       "due": "2027-01-03T08:00:00.000Z",
+       "days": 10
+      }
+     },
+     "previewAfterAgain": {
+      "again": {
+       "label": "< 10 min",
+       "due": "2026-12-24T18:50:00.000Z",
+       "days": 0.0069
+      },
+      "hard": {
+       "label": "1 day",
+       "due": "2026-12-25T08:00:00.000Z",
+       "days": 1
+      },
+      "good": {
+       "label": "2 days",
+       "due": "2026-12-26T08:00:00.000Z",
+       "days": 2
+      },
+      "easy": {
+       "label": "3 days",
+       "due": "2026-12-27T08:00:00.000Z",
+       "days": 3
+      }
+     },
+     "cardReps": null,
+     "mastery": null
+    },
+    {
+     "itemId": "p6",
+     "kind": "puzzle",
+     "pass": 1,
+     "cardRef": null,
+     "puzzleId": "rHv8A",
+     "fen": "8/5Q1p/p5pk/1p6/5Rb1/P1P5/1P1q1K2/4R3 w - - 4 46",
+     "setup": [
+      "f2f1"
+     ],
+     "lastMove": null,
+     "solution": [
+      "g4h3",
+      "f1g1",
+      "d2g2"
+     ],
+     "accept": [],
+     "orient": "b",
+     "theme": {
+      "key": "mateIn2",
+      "label": "Mate in 2"
+     },
+     "rating": 1369,
+     "sourceLabel": "Lichess puzzle · matched to your rating",
+     "context": null,
+     "text": {
+      "hint": "Look for a check that leaves the king no square.",
+      "stepHints": [
+       "Look for a check that leaves the king no square.",
+       "Look for a check that leaves the king no square."
+      ],
+      "look": "Look for forcing checks that end in mate.",
+      "correct": "Bh3+ forces mate in 2.",
+      "wrongGameMove": null,
+      "verified": true
+     },
+     "preview": {
+      "again": {
+       "label": "< 10 min",
+       "due": "2026-12-24T18:40:00.000Z",
+       "days": 0.0069
+      },
+      "hard": {
+       "label": "2 days",
+       "due": "2026-12-26T08:00:00.000Z",
+       "days": 2
+      },
+      "good": {
+       "label": "3 days",
+       "due": "2026-12-27T08:00:00.000Z",
+       "days": 3
+      },
+      "easy": {
+       "label": "7 days",
+       "due": "2026-12-31T08:00:00.000Z",
+       "days": 7
+      }
+     },
+     "previewAfterAgain": {
+      "again": {
+       "label": "< 10 min",
+       "due": "2026-12-24T18:50:00.000Z",
+       "days": 0.0069
+      },
+      "hard": {
+       "label": "1 day",
+       "due": "2026-12-25T08:00:00.000Z",
+       "days": 1
+      },
+      "good": {
+       "label": "2 days",
+       "due": "2026-12-26T08:00:00.000Z",
+       "days": 2
+      },
+      "easy": {
+       "label": "3 days",
+       "due": "2026-12-27T08:00:00.000Z",
+       "days": 3
+      }
+     },
+     "cardReps": null,
+     "mastery": null
+    },
+    {
+     "itemId": "p7",
+     "kind": "puzzle",
+     "pass": 1,
+     "cardRef": null,
+     "puzzleId": "Ae1qM",
+     "fen": "r4rk1/2p2ppp/pbnpbq2/1p2p3/4P3/1BPP1N1P/PP2QPP1/R1B2NK1 b - - 6 15",
+     "setup": [
+      "c6e7"
+     ],
+     "lastMove": null,
+     "solution": [
+      "c1g5",
+      "f6g6",
+      "g5e7"
+     ],
+     "accept": [],
+     "orient": "w",
+     "theme": {
+      "key": "skewer",
+      "label": "Skewer"
+     },
+     "rating": 1288,
+     "sourceLabel": "Lichess puzzle · matched to your rating",
+     "context": null,
+     "text": {
+      "hint": "Look at your bishop on c1. What can it see?",
+      "stepHints": [
+       "Look at your bishop on c1. What can it see?",
+       "Look at your bishop on g5. What can it see?"
+      ],
+      "look": "Look for a line with a valuable piece standing in front of another.",
+      "correct": "Bg5 skewers the queen; the knight behind it falls next.",
+      "wrongGameMove": null,
+      "verified": true
+     },
+     "preview": {
+      "again": {
+       "label": "< 10 min",
+       "due": "2026-12-24T18:40:00.000Z",
+       "days": 0.0069
+      },
+      "hard": {
+       "label": "2 days",
+       "due": "2026-12-26T08:00:00.000Z",
+       "days": 2
+      },
+      "good": {
+       "label": "3 days",
+       "due": "2026-12-27T08:00:00.000Z",
+       "days": 3
+      },
+      "easy": {
+       "label": "7 days",
+       "due": "2026-12-31T08:00:00.000Z",
+       "days": 7
+      }
+     },
+     "previewAfterAgain": {
+      "again": {
+       "label": "< 10 min",
+       "due": "2026-12-24T18:50:00.000Z",
+       "days": 0.0069
+      },
+      "hard": {
+       "label": "1 day",
+       "due": "2026-12-25T08:00:00.000Z",
+       "days": 1
+      },
+      "good": {
+       "label": "2 days",
+       "due": "2026-12-26T08:00:00.000Z",
+       "days": 2
+      },
+      "easy": {
+       "label": "3 days",
+       "due": "2026-12-27T08:00:00.000Z",
+       "days": 3
+      }
+     },
+     "cardReps": null,
+     "mastery": null
+    },
+    {
+     "itemId": "p8",
+     "kind": "puzzle",
+     "pass": 1,
+     "cardRef": null,
+     "puzzleId": "ypzDR",
+     "fen": "1r6/r4p1k/4p2p/3p4/1p1RP2P/1P3P2/1PP5/1K3R2 w - - 1 28",
+     "setup": [
+      "e4d5"
+     ],
+     "lastMove": null,
+     "solution": [
+      "b8a8",
+      "b1c1",
+      "a7a1",
+      "c1d2",
+      "a1f1"
+     ],
+     "accept": [],
+     "orient": "b",
+     "theme": {
+      "key": "skewer",
+      "label": "Skewer"
+     },
+     "rating": 1446,
+     "sourceLabel": "Lichess puzzle · matched to your rating",
+     "context": null,
+     "text": {
+      "hint": "Look at your rook on b8. What can it see?",
+      "stepHints": [
+       "Look at your rook on b8. What can it see?",
+       "Look at your rook on a7. What can it see along the open a-file?",
+       "Look at your rook on a1. What can it see?"
+      ],
+      "look": "Look for a line with a valuable piece standing in front of another.",
+      "correct": "Rba8 goes after the rook on f1. Nothing of White’s defends f1.",
+      "wrongGameMove": null,
+      "verified": true
+     },
+     "preview": {
+      "again": {
+       "label": "< 10 min",
+       "due": "2026-12-24T18:40:00.000Z",
+       "days": 0.0069
+      },
+      "hard": {
+       "label": "2 days",
+       "due": "2026-12-26T08:00:00.000Z",
+       "days": 2
+      },
+      "good": {
+       "label": "3 days",
+       "due": "2026-12-27T08:00:00.000Z",
+       "days": 3
+      },
+      "easy": {
+       "label": "8 days",
+       "due": "2027-01-01T08:00:00.000Z",
+       "days": 8
+      }
+     },
+     "previewAfterAgain": {
+      "again": {
+       "label": "< 10 min",
+       "due": "2026-12-24T18:50:00.000Z",
+       "days": 0.0069
+      },
+      "hard": {
+       "label": "1 day",
+       "due": "2026-12-25T08:00:00.000Z",
+       "days": 1
+      },
+      "good": {
+       "label": "2 days",
+       "due": "2026-12-26T08:00:00.000Z",
+       "days": 2
+      },
+      "easy": {
+       "label": "3 days",
+       "due": "2026-12-27T08:00:00.000Z",
+       "days": 3
+      }
+     },
+     "cardReps": null,
+     "mastery": null
+    },
+    {
+     "itemId": "p9",
+     "kind": "puzzle",
+     "pass": 1,
+     "cardRef": null,
+     "puzzleId": "rjeD4",
+     "fen": "6k1/B4pp1/7p/3rbQ2/6nq/7P/PPP2PP1/R4RK1 w - - 1 28",
+     "setup": [
+      "a1e1"
+     ],
+     "lastMove": null,
+     "solution": [
+      "e5h2",
+      "g1h1",
+      "d5f5"
+     ],
+     "accept": [],
+     "orient": "b",
+     "theme": {
+      "key": "discoveredAttack",
+      "label": "Discovered attack"
+     },
+     "rating": 1340,
+     "sourceLabel": "Lichess puzzle · matched to your rating",
+     "context": null,
+     "text": {
+      "hint": "Look at your bishop on e5. What can it see?",
+      "stepHints": [
+       "Look at your bishop on e5. What can it see?",
+       "Look at your rook on d5. What can it see?"
+      ],
+      "look": "Look for a piece that can step out of the way of another.",
+      "correct": "Bh2+ uncovers your rook's attack on the queen.",
+      "wrongGameMove": null,
+      "verified": true
+     },
+     "preview": {
+      "again": {
+       "label": "< 10 min",
+       "due": "2026-12-24T18:40:00.000Z",
+       "days": 0.0069
+      },
+      "hard": {
+       "label": "2 days",
+       "due": "2026-12-26T08:00:00.000Z",
+       "days": 2
+      },
+      "good": {
+       "label": "5 days",
+       "due": "2026-12-29T08:00:00.000Z",
+       "days": 5
+      },
+      "easy": {
+       "label": "11 days",
+       "due": "2027-01-04T08:00:00.000Z",
+       "days": 11
+      }
+     },
+     "previewAfterAgain": {
+      "again": {
+       "label": "< 10 min",
+       "due": "2026-12-24T18:50:00.000Z",
+       "days": 0.0069
+      },
+      "hard": {
+       "label": "1 day",
+       "due": "2026-12-25T08:00:00.000Z",
+       "days": 1
+      },
+      "good": {
+       "label": "2 days",
+       "due": "2026-12-26T08:00:00.000Z",
+       "days": 2
+      },
+      "easy": {
+       "label": "3 days",
+       "due": "2026-12-27T08:00:00.000Z",
+       "days": 3
+      }
+     },
+     "cardReps": null,
+     "mastery": null
+    },
+    {
+     "itemId": "p10",
+     "kind": "puzzle",
+     "pass": 1,
+     "cardRef": null,
+     "puzzleId": "OWZZK",
+     "fen": "6Q1/2p2Bp1/3r1k1p/1pq2p2/p7/2N1P1P1/PP2KPP1/8 w - - 6 31",
+     "setup": [
+      "g8f8"
+     ],
+     "lastMove": null,
+     "solution": [
+      "d6d2",
+      "e2d2",
+      "c5f8"
+     ],
+     "accept": [],
+     "orient": "b",
+     "theme": {
+      "key": "discoveredAttack",
+      "label": "Discovered attack"
+     },
+     "rating": 1356,
+     "sourceLabel": "Lichess puzzle · matched to your rating",
+     "context": null,
+     "text": {
+      "hint": "Look at your rook on d6. What can it see along the open d-file?",
+      "stepHints": [
+       "Look at your rook on d6. What can it see along the open d-file?",
+       "Look at your queen on c5. What can it see?"
+      ],
+      "look": "Look for a piece that can step out of the way of another.",
+      "correct": "Rd2+ uncovers your queen's attack on the queen.",
+      "wrongGameMove": null,
+      "verified": true
+     },
+     "preview": {
+      "again": {
+       "label": "< 10 min",
+       "due": "2026-12-24T18:40:00.000Z",
+       "days": 0.0069
+      },
+      "hard": {
+       "label": "2 days",
+       "due": "2026-12-26T08:00:00.000Z",
+       "days": 2
+      },
+      "good": {
+       "label": "4 days",
+       "due": "2026-12-28T08:00:00.000Z",
+       "days": 4
+      },
+      "easy": {
+       "label": "9 days",
+       "due": "2027-01-02T08:00:00.000Z",
+       "days": 9
+      }
+     },
+     "previewAfterAgain": {
+      "again": {
+       "label": "< 10 min",
+       "due": "2026-12-24T18:50:00.000Z",
+       "days": 0.0069
+      },
+      "hard": {
+       "label": "1 day",
+       "due": "2026-12-25T08:00:00.000Z",
+       "days": 1
+      },
+      "good": {
+       "label": "2 days",
+       "due": "2026-12-26T08:00:00.000Z",
+       "days": 2
+      },
+      "easy": {
+       "label": "3 days",
+       "due": "2026-12-27T08:00:00.000Z",
+       "days": 3
+      }
+     },
+     "cardReps": null,
+     "mastery": null
+    }
+   ],
+   "resumeIndex": 0,
+   "queueLabels": [
+    {
+     "itemId": "p1",
+     "label": "Puzzle 1353 · Fork"
+    },
+    {
+     "itemId": "p2",
+     "label": "Puzzle 1414 · Fork"
+    },
+    {
+     "itemId": "p3",
+     "label": "Puzzle 1414 · Pin"
+    },
+    {
+     "itemId": "p4",
+     "label": "Puzzle 1442 · Pin"
+    },
+    {
+     "itemId": "p5",
+     "label": "Puzzle 1284 · Mate in 2"
+    },
+    {
+     "itemId": "p6",
+     "label": "Puzzle 1369 · Mate in 2"
+    },
+    {
+     "itemId": "p7",
+     "label": "Puzzle 1288 · Skewer"
+    },
+    {
+     "itemId": "p8",
+     "label": "Puzzle 1446 · Skewer"
+    },
+    {
+     "itemId": "p9",
+     "label": "Puzzle 1340 · Discovered attack"
+    },
+    {
+     "itemId": "p10",
+     "label": "Puzzle 1356 · Discovered attack"
+    }
+   ],
+   "header": {
+    "title": "Puzzles",
+    "solveStreak": 4,
+    "rating": {
+     "value": 1366.493168347558,
+     "rd": 61.079811965149894,
+     "vol": 0.06000796841952967,
+     "provisional": false
+    }
+   },
+   "capRemaining": null,
+   "countsTowardCap": false,
+   "stream": true,
+   "targetCount": null,
+   "themes": [
+    {
+     "key": "fork",
+     "label": "Forks",
+     "group": "recommended",
+     "pct": 24,
+     "attempts": 21,
+     "available": 412,
+     "recommended": true
+    },
+    {
+     "key": "pin",
+     "label": "Pins",
+     "group": "tactics",
+     "pct": 74,
+     "attempts": 28,
+     "available": 401,
+     "recommended": false
+    },
+    {
+     "key": "hangingPiece",
+     "label": "Loose pieces",
+     "group": "material",
+     "pct": 68,
+     "attempts": 22,
+     "available": 390,
+     "recommended": false
+    },
+    {
+     "key": "backRankMate",
+     "label": "Back rank",
+     "group": "mates",
+     "pct": 53,
+     "attempts": 18,
+     "available": 379,
+     "recommended": false
+    },
+    {
+     "key": "mateIn2",
+     "label": "Mate in 2",
+     "group": "mates",
+     "pct": 47,
+     "attempts": 18,
+     "available": 368,
+     "recommended": false
+    },
+    {
+     "key": "discoveredAttack",
+     "label": "Discovered attack",
+     "group": "tactics",
+     "pct": 53,
+     "attempts": 18,
+     "available": 357,
+     "recommended": false
+    },
+    {
+     "key": "skewer",
+     "label": "Skewers",
+     "group": "tactics",
+     "pct": 57,
+     "attempts": 18,
+     "available": 346,
+     "recommended": false
+    },
+    {
+     "key": "capturingDefender",
+     "label": "Remove the defender",
+     "group": "tactics",
+     "pct": null,
+     "attempts": 0,
+     "available": 335,
+     "recommended": false
+    },
+    {
+     "key": "trappedPiece",
+     "label": "Trapped piece",
+     "group": "material",
+     "pct": null,
+     "attempts": 0,
+     "available": 324,
+     "recommended": false
+    },
+    {
+     "key": "sacrifice",
+     "label": "Sacrifice",
+     "group": "tactics",
+     "pct": null,
+     "attempts": 0,
+     "available": 313,
+     "recommended": false
+    },
+    {
+     "key": "deflection",
+     "label": "Deflection",
+     "group": "tactics",
+     "pct": null,
+     "attempts": 0,
+     "available": 302,
+     "recommended": false
+    },
+    {
+     "key": "attraction",
+     "label": "Attraction",
+     "group": "tactics",
+     "pct": null,
+     "attempts": 0,
+     "available": 291,
+     "recommended": false
+    },
+    {
+     "key": "mateIn1",
+     "label": "Mate in 1",
+     "group": "mates",
+     "pct": null,
+     "attempts": 2,
+     "available": 280,
+     "recommended": false
+    },
+    {
+     "key": "mateIn3",
+     "label": "Mate in 3",
+     "group": "mates",
+     "pct": null,
+     "attempts": 0,
+     "available": 269,
+     "recommended": false
+    },
+    {
+     "key": "defensiveMove",
+     "label": "Defend the threat",
+     "group": "defence",
+     "pct": null,
+     "attempts": 0,
+     "available": 258,
+     "recommended": false
+    },
+    {
+     "key": "rookEndgame",
+     "label": "Rook endgame",
+     "group": "endgames",
+     "pct": null,
+     "attempts": 0,
+     "available": 247,
+     "recommended": false
+    },
+    {
+     "key": "pawnEndgame",
+     "label": "Pawn endgame",
+     "group": "endgames",
+     "pct": null,
+     "attempts": 0,
+     "available": 236,
+     "recommended": false
+    }
+   ],
+   "widened": null,
+   "empty": null
+  }
+ }
+}

@@ -1,0 +1,8 @@
+{
+ "status": 200,
+ "headers": {
+  "content-type": "application/x-chess-pgn; charset=utf-8",
+  "content-disposition": "attachment; filename=\"replaychess-2026-12-16-blunderwagon.pgn\""
+ },
+ "body": "[Event \"Casual game\"]\n[Site \"ReplayChess\"]\n[Date \"2026.12.16\"]\n[White \"knightowl_88\"]\n[Black \"blunderwagon\"]\n[Result \"0-1\"]\n[ECO \"C48\"]\n[Opening \"Four Knights Game: Spanish Variation\"]\n\n1. e4 e5 2. Nf3 Nc6 3. Nc3 Nf6 4. Bb5 d6 5. Bxc6+ bxc6 6. O-O Bg4 7. d3 d5 8. exd5 cxd5 9. Ne2 Bxf3 10. gxf3 Be7 11. Ng3 g6 12. Bg5 O-O 13. c3 Nd7 14. Bxe7 Qxe7 15. Re1 Qg5 16. d4 f5 17. dxe5 f4 18. Qd2 Nxe5 19. Kh1 Nxf3 20. Qe2 Nxe1 21. Rxe1 fxg3 22. hxg3 Qh5+ 23. Kg2 Qxe2 24. Rxe2 Rae8 25. Rxe8 Rxe8 0-1\n"
+}

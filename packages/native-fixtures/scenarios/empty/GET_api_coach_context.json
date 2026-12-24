@@ -1,0 +1,30 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "scope": "general",
+   "thread": null,
+   "messages": [],
+   "nextCursor": null,
+   "game": null,
+   "latestGame": null,
+   "analysis": {
+    "status": "none",
+    "gradedPlies": 0,
+    "totalPlies": 0
+   },
+   "quota": {
+    "state": "ok",
+    "scope": null,
+    "period": "month",
+    "remainingToday": 26,
+    "remainingPeriod": 113,
+    "resetsAt": "2026-12-25T00:00:00.000Z",
+    "label": "ENGINE-CHECKED ANSWERS"
+   },
+   "limits": {
+    "questionMaxChars": 500
+   }
+  }
+ }
+}

@@ -1,0 +1,61 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "pool": "rapid",
+   "window": "90d",
+   "games": 17,
+   "wins": 9,
+   "draws": 0,
+   "losses": 8,
+   "statLine": "You are strongest in the endgame (90 vs 80 for similar players).",
+   "phases": {
+    "opening": {
+     "you": 79.1,
+     "band": 75,
+     "analysed": 16
+    },
+    "middlegame": {
+     "you": 76.1,
+     "band": 67,
+     "analysed": 16
+    },
+    "endgame": {
+     "you": 90.1,
+     "band": 80,
+     "analysed": 7
+    }
+   },
+   "band": {
+    "lo": 1100,
+    "hi": 1300,
+    "label": "players rated 1100–1300"
+   },
+   "pendingAnalysis": 1,
+   "highlights": {
+    "highest": {
+     "rating": 1210,
+     "at": "2026-12-18T20:03:00.000Z"
+    },
+    "bestWin": {
+     "opponent": "vera_b",
+     "rating": 1278,
+     "gameRef": "cmb75equvu8lxbz5dg0yyph6c",
+     "title": "Italian Game…",
+     "at": "2026-12-23T20:41:00.000Z"
+    },
+    "bestStreak": {
+     "n": 4,
+     "from": "2026-12-13T16:54:00.000Z",
+     "to": "2026-12-18T20:03:00.000Z"
+    },
+    "avgOpponent": 1202
+   },
+   "byColour": {
+    "whiteScorePct": 38,
+    "blackScorePct": 67
+   },
+   "enough": true
+  }
+ }
+}

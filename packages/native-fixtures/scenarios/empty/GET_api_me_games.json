@@ -1,0 +1,16 @@
+{
+ "status": 200,
+ "body": {
+  "data": [],
+  "meta": {
+   "nextCursor": null,
+   "filteredTotal": 0,
+   "counts": {
+    "all": 0,
+    "replay": 0,
+    "chesscom": 0,
+    "lichess": 0
+   }
+  }
+ }
+}

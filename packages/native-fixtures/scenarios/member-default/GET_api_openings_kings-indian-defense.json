@@ -1,0 +1,46 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "slug": "kings-indian-defense",
+   "ref": "cmarzh180w3y69l3iczdzx5pg",
+   "eco": "E60",
+   "name": "King's Indian Defense",
+   "family": "e",
+   "line": "1.d4 Nf6 2.c4 g6",
+   "fen": "rnbqkb1r/pppppp1p/5np1/8/2PP4/8/PP2PPPP/RNBQKBNR w KQkq - 0 3",
+   "plies": {
+    "san": [
+     "d4",
+     "Nf6",
+     "c4",
+     "g6"
+    ],
+    "uci": [
+     "d2d4",
+     "g8f6",
+     "c2c4",
+     "g7g6"
+    ],
+    "fens": [
+     "rnbqkbnr/pppppppp/8/8/3P4/8/PPP1PPPP/RNBQKBNR b KQkq - 0 1",
+     "rnbqkb1r/pppppppp/5n2/8/3P4/8/PPP1PPPP/RNBQKBNR w KQkq - 1 2",
+     "rnbqkb1r/pppppppp/5n2/8/2PP4/8/PP2PPPP/RNBQKBNR b KQkq - 0 2",
+     "rnbqkb1r/pppppp1p/5np1/8/2PP4/8/PP2PPPP/RNBQKBNR w KQkq - 0 3"
+    ]
+   },
+   "ideas": [
+    "Takes the centre.",
+    "Controls e4.",
+    "Takes more space.",
+    "Prepares the bishop on g7."
+   ],
+   "userColor": "b",
+   "explanationUrl": null,
+   "legends": [],
+   "prose": [
+    "Black lets White build a centre and then attacks it with e5 or c5."
+   ]
+  }
+ }
+}

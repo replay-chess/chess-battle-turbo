@@ -1,0 +1,403 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "v": 1,
+   "ref": "cmss7ke0cyza1g96j13djaba9",
+   "status": "done",
+   "game": {
+    "mode": "imported",
+    "source": "chesscom",
+    "startFen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+    "startPly": 0,
+    "tc": {
+     "label": "Blitz 5+0",
+     "timeClass": "blitz",
+     "initialSec": 300,
+     "incSec": 0
+    },
+    "result": "1-0",
+    "endLabel": "1–0 resigned",
+    "playedAt": "2026-12-04T20:55:00.000Z",
+    "playedAtLabel": "Dec 4",
+    "opening": {
+     "eco": "C00",
+     "name": "French Defense: St. George Defense"
+    },
+    "legend": null
+   },
+   "players": {
+    "w": {
+     "name": "st_george_dragon",
+     "rating": 1051,
+     "initials": "ST",
+     "kind": "external",
+     "isYou": false
+    },
+    "b": {
+     "name": "knightowl_88",
+     "rating": 1039,
+     "initials": "KN",
+     "kind": "member",
+     "isYou": true
+    }
+   },
+   "you": "b",
+   "moves": "e2e4 e7e6 d2d4 a7a6 b1c3 h7h6 g1f3 g8f6 f1d3 b8c6 b2b3 c6b4 c1b2 b4d3 d1d3 d7d6 e1c1 f8e7 d1e1 c8d7 e4e5 f6g4 d3e2 d6d5 h2h3 e7g5 c1b1 g4f2 e2f2 b7b5 h3h4 g5e7 f2g3 h8g8 a2a3 b5b4 a3b4 e7b4 e1d1 d8e7 g3f2 e8c8 c3a4 b4a3 b2a3 e7a3 a4c5 c8b8 f2e2 d7b5 e2d2 b8a7 d1c1 c7c6 h1e1 a7b8 e1e3 b8c7 c2c4 d5c4 b3c4 b5a4 e3a3",
+   "san": "e4 e6 d4 a6 Nc3 h6 Nf3 Nf6 Bd3 Nc6 b3 Nb4 Bb2 Nxd3+ Qxd3 d6 O-O-O Be7 Rde1 Bd7 e5 Ng4 Qe2 d5 h3 Bg5+ Kb1 Nxf2 Qxf2 b5 h4 Be7 Qg3 Rg8 a3 b4 axb4 Bxb4 Rd1 Qe7 Qf2 O-O-O Na4 Ba3 Bxa3 Qxa3 Nc5 Kb8 Qe2 Bb5 Qd2 Ka7 Rc1 c6 Rhe1 Kb8 Re3 Kc7 c4 dxc4 bxc4 Ba4 Rxa3",
+   "clocks": [
+    300000,
+    300000,
+    299000,
+    299000,
+    293000,
+    296000,
+    290000,
+    294000,
+    287000,
+    293000,
+    285000,
+    292000,
+    282000,
+    289000,
+    281000,
+    286000,
+    277000,
+    284000,
+    274000,
+    283000,
+    272000,
+    270000,
+    260000,
+    261000,
+    254000,
+    249000,
+    249000,
+    235000,
+    248000,
+    225000,
+    238000,
+    218000,
+    235000,
+    214000,
+    228000,
+    212000,
+    227000,
+    211000,
+    216000,
+    209000,
+    201000,
+    202000,
+    188000,
+    197000,
+    184000,
+    195000,
+    173000,
+    171000,
+    159000,
+    169000,
+    139000,
+    156000,
+    124000,
+    154000,
+    112000,
+    149000,
+    111000,
+    147000,
+    107000,
+    145000,
+    106000,
+    125000,
+    103000
+   ],
+   "analysis": {
+    "version": 1,
+    "engineLabel": "Stockfish 18",
+    "depthLabel": "depth 18",
+    "gradedPlies": 63,
+    "totalPlies": 63,
+    "evals": [
+     27,
+     25,
+     49,
+     26,
+     58,
+     58,
+     98,
+     72,
+     95,
+     88,
+     96,
+     53,
+     60,
+     43,
+     50,
+     46,
+     53,
+     41,
+     56,
+     25,
+     72,
+     53,
+     142,
+     144,
+     279,
+     243,
+     383,
+     303,
+     292,
+     305,
+     401,
+     322,
+     302,
+     320,
+     323,
+     298,
+     278,
+     306,
+     301,
+     269,
+     329,
+     280,
+     376,
+     287,
+     464,
+     427,
+     446,
+     453,
+     455,
+     441,
+     452,
+     458,
+     449,
+     387,
+     442,
+     415,
+     462,
+     436,
+     515,
+     491,
+     517,
+     513,
+     29997,
+     1058
+    ],
+    "best": "d2d4 e7e5 d2d4 d7d5 b1c3 d7d5 f1d3 b7b5 f1d3 b8c6 e4e5 f8b4 e1g1 d7d5 d1d3 d7d5 e1g1 f8e7 c1b1 b7b5 c1b1 f6d5 d3e2 d6e5 h2h3 g4f2 f3g5 g4f2 e2f2 g5e7 f3g5 g5e7 f2g3 h8g8 c3e2 b5b4 a3b4 e7b4 e1f1 d8b8 f3e1 a6a5 f3e1 d7a4 b2a3 e7a3 a4c5 g7g5 f2e3 d7b5 e2e3 b8a7 d2c1 d8b8 c2c3 g7g5 c2c3 b8a7 b3b4 d5c4 b3c4 a3c5 d2a5",
+    "j": "kkkkbgggbbgEEEbEEbggEIbMGIIbGIgbbbEbbbgggIIMbbbEEbEbggEgEgEbbXI",
+    "accuracy": {
+     "w": 93,
+     "b": 85
+    },
+    "phaseAccuracy": {
+     "w": [
+      93,
+      93,
+      -1
+     ],
+     "b": [
+      92,
+      82,
+      -1
+     ]
+    },
+    "phases": {
+     "middlegamePly": 15,
+     "endgamePly": null
+    },
+    "counts": {
+     "w": [
+      0,
+      0,
+      2,
+      9,
+      9,
+      7,
+      2,
+      0,
+      0,
+      3,
+      0,
+      0,
+      0
+     ],
+     "b": [
+      0,
+      0,
+      0,
+      11,
+      4,
+      7,
+      2,
+      0,
+      0,
+      4,
+      2,
+      0,
+      1
+     ]
+    },
+    "failure": null,
+    "queue": null
+   },
+   "review": {
+    "textStatus": "ready",
+    "textJobQueued": false,
+    "summary": [
+     {
+      "t": "You played at 85 accuracy; your opponent at 93.",
+      "v": false
+     },
+     {
+      "t": "The game turned on move 12, when d5 missed dxe5.",
+      "v": false
+     },
+     {
+      "t": "3 moments are worth a second look.",
+      "v": false
+     }
+    ],
+    "coachLine": {
+     "t": "The game turned on move 12, when d5 missed dxe5.",
+     "v": false
+    },
+    "phaseLine": "Opening solid · middlegame lost the thread · endgame not reached",
+    "headline": "Mistake · move 12",
+    "isClean": false,
+    "bestPly": 35,
+    "bestDecision": "Your best decision: 18…b4.",
+    "moments": [
+     {
+      "ply": 23,
+      "moveLabel": "12…",
+      "judgement": "mistake",
+      "playedUci": "d6d5",
+      "playedSan": "d5",
+      "bestUci": "d6e5",
+      "bestSan": "dxe5",
+      "accept": [
+       "d6e5"
+      ],
+      "line": "d6e5 d4e5 h6h5",
+      "lineSan": "dxe5 dxe5 h5",
+      "winBefore": 37,
+      "winAfter": 26.4,
+      "intent": "trade",
+      "ask": "Move 12. You are under pressure. What would you play?",
+      "why": [
+       {
+        "t": "dxe5 trades on e5.",
+        "v": false
+       },
+       {
+        "t": "You lose about 11 win% points, so this is a mistake.",
+        "v": false
+       }
+      ],
+      "plan": {
+       "attack": "You were thinking: attack. The engine’s idea here was to trade: dxe5 trades on e5.",
+       "defend": "You were thinking: defend. The engine’s idea here was to trade: dxe5 trades on e5.",
+       "trade": "Right instinct. dxe5 trades on e5.",
+       "improve": "You were thinking: improve a piece. The engine’s idea here was to trade: dxe5 trades on e5.",
+       "unsure": "The engine’s idea here was to trade: dxe5."
+      },
+      "inBank": true,
+      "card": {
+       "ref": "m_WdtBF3l0NuHPhL",
+       "dueLabel": "Feb 28"
+      },
+      "result": null,
+      "attempts": 0
+     },
+     {
+      "ply": 43,
+      "moveLabel": "22…",
+      "judgement": "mistake",
+      "playedUci": "b4a3",
+      "playedSan": "Ba3",
+      "bestUci": "d7a4",
+      "bestSan": "Bxa4",
+      "accept": [
+       "d7a4"
+      ],
+      "line": "d7a4 b3a4 e7d7",
+      "lineSan": "Bxa4 bxa4 Qd7",
+      "winBefore": 25.8,
+      "winAfter": 15.3,
+      "intent": "trade",
+      "ask": "Move 22. You are under pressure. What would you play?",
+      "why": [
+       {
+        "t": "Bxa4 trades on a4.",
+        "v": false
+       },
+       {
+        "t": "You lose about 10 win% points, so this is a mistake.",
+        "v": false
+       }
+      ],
+      "plan": {
+       "attack": "You were thinking: attack. The engine’s idea here was to trade: Bxa4 trades on a4.",
+       "defend": "You were thinking: defend. The engine’s idea here was to trade: Bxa4 trades on a4.",
+       "trade": "Right instinct. Bxa4 trades on a4.",
+       "improve": "You were thinking: improve a piece. The engine’s idea here was to trade: Bxa4 trades on a4.",
+       "unsure": "The engine’s idea here was to trade: Bxa4."
+      },
+      "inBank": false,
+      "card": null,
+      "result": null,
+      "attempts": 0
+     },
+     {
+      "ply": 61,
+      "moveLabel": "31…",
+      "judgement": "blunder",
+      "playedUci": "b5a4",
+      "playedSan": "Ba4",
+      "bestUci": "a3c5",
+      "bestSan": "Qxc5",
+      "accept": [
+       "a3c5"
+      ],
+      "line": "a3c5 d4c5 d8d2 f3d2",
+      "lineSan": "Qxc5 dxc5 Rxd2 Nxd2",
+      "winBefore": 13.1,
+      "winAfter": 2.5,
+      "intent": "defend",
+      "ask": "Move 31. White’s pawn on c4 is eyeing your bishop on b5. What would you play?",
+      "why": [
+       {
+        "t": "Qxc5 takes the queen on a3 out of danger.",
+        "v": false
+       },
+       {
+        "t": "After Ba4, Qa5+ gives a check.",
+        "v": false
+       },
+       {
+        "t": "You lose about 11 win% points, so this is a blunder.",
+        "v": false
+       }
+      ],
+      "plan": {
+       "attack": "You were thinking: attack. The engine’s idea here was to defend: Qxc5 takes the queen on a3 out of danger.",
+       "defend": "Right instinct. Qxc5 takes the queen on a3 out of danger.",
+       "trade": "You were thinking: trade. The engine’s idea here was to defend: Qxc5 takes the queen on a3 out of danger.",
+       "improve": "You were thinking: improve a piece. The engine’s idea here was to defend: Qxc5 takes the queen on a3 out of danger.",
+       "unsure": "The engine’s idea here was to defend: Qxc5."
+      },
+      "inBank": false,
+      "card": null,
+      "result": null,
+      "attempts": 0
+     }
+    ],
+    "progress": {
+     "momentIndex": 0,
+     "startedAt": null,
+     "completedAt": null
+    }
+   },
+   "share": null
+  }
+ }
+}

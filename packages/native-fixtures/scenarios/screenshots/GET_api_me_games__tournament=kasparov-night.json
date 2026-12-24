@@ -1,0 +1,47 @@
+{
+ "status": 200,
+ "body": {
+  "data": [
+   {
+    "ref": "cmos00oyf2jyxdoahkv50s9j1",
+    "color": "w",
+    "result": "win",
+    "opponent": {
+     "name": "knightrider_ro",
+     "rating": 1214,
+     "kind": "member",
+     "provisional": false
+    },
+    "headline": "Opponent’s Ka7 decided it · move 46",
+    "opening": {
+     "eco": "B07",
+     "name": "Pirc Defense"
+    },
+    "positionTitle": null,
+    "tc": {
+     "label": "Blitz 3+2",
+     "timeClass": "blitz"
+    },
+    "playedAt": "2026-12-15T20:27:00.000Z",
+    "playedAtLabel": "Dec 15",
+    "ratingDelta": 22,
+    "source": "replay",
+    "finalFen": "k1R5/1R6/6p1/ppN2p1p/1P2rP2/2n3P1/2P4P/K7 b - - 0 49",
+    "analysisStatus": "done",
+    "momentsCount": 3,
+    "accuracy": 79,
+    "hasComparison": false
+   }
+  ],
+  "meta": {
+   "nextCursor": null,
+   "filteredTotal": 1,
+   "counts": {
+    "all": 21,
+    "replay": 21,
+    "chesscom": 0,
+    "lichess": 0
+   }
+  }
+ }
+}

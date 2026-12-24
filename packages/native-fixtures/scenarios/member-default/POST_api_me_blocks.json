@@ -1,0 +1,9 @@
+{
+ "status": 201,
+ "body": {
+  "data": {
+   "username": "salty_sven",
+   "blockedAt": "2026-12-24T18:30:00.000Z"
+  }
+ }
+}

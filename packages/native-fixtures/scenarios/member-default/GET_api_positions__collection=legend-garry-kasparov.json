@@ -1,0 +1,37 @@
+{
+ "status": 200,
+ "body": {
+  "data": [
+   {
+    "slug": "kasparov-topalov-1999",
+    "title": "Kasparov’s Immortal",
+    "white": "Garry Kasparov",
+    "black": "Veselin Topalov",
+    "event": "Wijk aan Zee",
+    "year": 1999,
+    "fen": "b2r3r/k4p1p/p2q1np1/NppP4/3p1Q2/P4PPB/1PP4P/1K1RR3 w - - 1 24",
+    "sideToMove": "w",
+    "heroSide": "w",
+    "themes": [
+     "sacrifice"
+    ],
+    "blurb": "The black king stands on a7. One rook move starts the longest king hunt of modern chess.",
+    "tc": {
+     "initialSeconds": 300,
+     "incrementSeconds": 3
+    },
+    "label": "Kasparov’s Immortal, move 24. White to move.",
+    "availableFrom": null
+   }
+  ],
+  "meta": {
+   "nextCursor": null,
+   "themes": [
+    {
+     "key": "sacrifice",
+     "count": 1
+    }
+   ]
+  }
+ }
+}

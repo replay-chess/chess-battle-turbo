@@ -1,0 +1,39 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "status": "found",
+   "profile": {
+    "username": "knightowl_88",
+    "displayUsername": "knightowl_88",
+    "name": null,
+    "avatarUrl": null,
+    "countryCode": "GB",
+    "joinedAt": "2023-02-11T10:00:00.000Z",
+    "title": null
+   },
+   "ratings": {
+    "bullet": {
+     "rating": 951,
+     "best": 992,
+     "games": 96
+    },
+    "blitz": {
+     "rating": 1088,
+     "best": 1145,
+     "games": 214
+    },
+    "rapid": {
+     "rating": 1179,
+     "best": 1201,
+     "games": 131
+    }
+   },
+   "headline": {
+    "timeClass": "rapid",
+    "rating": 1179
+   },
+   "totalRatedGames": 441
+  }
+ }
+}

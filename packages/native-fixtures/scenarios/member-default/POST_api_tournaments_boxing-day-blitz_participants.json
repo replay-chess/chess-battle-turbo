@@ -1,0 +1,21 @@
+{
+ "status": 201,
+ "body": {
+  "data": {
+   "me": {
+    "participant": true,
+    "isHost": false,
+    "canLeave": true,
+    "seed": 17,
+    "of": 17,
+    "row": null,
+    "state": "idle",
+    "currentGameRef": null,
+    "inviteUrl": "https://replaychess.example.com/join-tournament/ZDZ218E2?i=kn8.4T7QHW",
+    "accessCode": null,
+    "entitled": true
+   },
+   "lobbyUrl": "/tournaments/boxing-day-blitz"
+  }
+ }
+}

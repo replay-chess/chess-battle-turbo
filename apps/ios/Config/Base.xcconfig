@@ -1,0 +1,20 @@
+// Shared by every configuration. No secret belongs in this folder: everything here ships inside the app.
+// Values of your own (team, DSN, a local backend) go into Config/Local.xcconfig, which git ignores.
+
+// The bundle id, in this one place (ARCHITECTURE R2). The owner may change it until the first store upload; then also
+// change the product ids in ReplayChess.storekit, which start with it (a unit test compares them).
+RC_BUNDLE_ID = tech.playchess.app
+PRODUCT_BUNDLE_IDENTIFIER = $(RC_BUNDLE_ID)
+RC_URL_SCHEME = replaychess
+
+MARKETING_VERSION = 1.0.0
+CURRENT_PROJECT_VERSION = 1
+
+// NO hides every price and every buy button (ARCHITECTURE R11).
+RC_STORE_PURCHASES = YES
+
+// Error reports and analytics stay off while these are empty. Set them in Local.xcconfig or in the build machine's
+// environment. On the web they are called NEXT_PUBLIC_SENTRY_DSN, NEXT_PUBLIC_POSTHOG_KEY and NEXT_PUBLIC_POSTHOG_HOST.
+RC_SENTRY_DSN =
+RC_POSTHOG_KEY =
+RC_POSTHOG_HOST =

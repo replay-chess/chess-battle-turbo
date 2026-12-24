@@ -1,0 +1,87 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "scope": "game",
+   "thread": null,
+   "messages": [],
+   "nextCursor": null,
+   "game": {
+    "ref": "cmj0b0wut6xw0u7v20rgm3fes",
+    "opponentName": "quiet_move_ana",
+    "userName": "knightowl_88",
+    "userRating": 1192,
+    "opponentRating": 1259,
+    "userRatingLabel": "1192",
+    "opponentRatingLabel": "1259",
+    "userColor": "w",
+    "result": "1-0",
+    "openingName": "Indian Defense"
+   },
+   "analysis": {
+    "status": "done",
+    "gradedPlies": 41,
+    "totalPlies": 41
+   },
+   "quota": {
+    "state": "ok",
+    "scope": null,
+    "period": "month",
+    "remainingToday": 26,
+    "remainingPeriod": 113,
+    "resetsAt": "2026-12-25T00:00:00.000Z",
+    "label": "ENGINE-CHECKED ANSWERS"
+   },
+   "limits": {
+    "questionMaxChars": 500
+   },
+   "plyView": {
+    "ply": 32,
+    "position": {
+     "fen": "r1b1r1k1/pp2qp1p/6pb/2pnP3/5P2/5N2/PP2Q1PP/RNBR2K1 w - - 0 17",
+     "sideToMove": "w",
+     "orient": "w",
+     "lastMove": {
+      "from": "b6",
+      "to": "d5",
+      "san": "Nxd5"
+     },
+     "label": "After 16…Nxd5 · White to move"
+    },
+    "explain": null,
+    "starter": {
+     "sentences": [
+      "I’ve been through your game against quiet_move_ana. No mistakes went into your Mistake Bank. Your best decision: 17.Rxd5.",
+      "Pick a question, or play a move on the board to ask “what if”. Every answer is checked against the engine before you see it."
+     ]
+    },
+    "suggestions": [
+     {
+      "key": "why_good",
+      "label": "Why was 17.Rxd5 a great move?"
+     },
+     {
+      "key": "plan",
+      "label": "What’s the plan here?"
+     },
+     {
+      "key": "what_if",
+      "label": "What if Rd4?"
+     }
+    ],
+    "engineLine": {
+     "fen": "r1b1r1k1/pp2qp1p/6pb/2pnP3/5P2/5N2/PP2Q1PP/RNBR2K1 w - - 0 17",
+     "moveNo": 17,
+     "sideToMove": "w",
+     "san": [
+      "Rxd5"
+     ],
+     "uci": [
+      "d1d5"
+     ],
+     "evalText": "+4.1"
+    }
+   }
+  }
+ }
+}

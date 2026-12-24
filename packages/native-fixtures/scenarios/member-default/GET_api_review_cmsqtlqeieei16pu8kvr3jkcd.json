@@ -1,0 +1,278 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "v": 1,
+   "ref": "cmsqtlqeieei16pu8kvr3jkcd",
+   "status": "done",
+   "game": {
+    "mode": "legend_bot",
+    "source": "replay",
+    "startFen": "8/8/4kpp1/3p1b2/p6P/2B5/6P1/6K1 b - - 0 47",
+    "startPly": 93,
+    "tc": {
+     "label": "Blitz 3+2",
+     "timeClass": "blitz",
+     "initialSec": 180,
+     "incSec": 2
+    },
+    "result": "0-1",
+    "endLabel": "0–1 checkmate",
+    "playedAt": "2026-12-05T21:40:00.000Z",
+    "playedAtLabel": "Dec 5",
+    "opening": {
+     "eco": "D85",
+     "name": "Grünfeld Defense"
+    },
+    "legend": {
+     "name": "Shirov",
+     "compareHref": "/review/cmsqtlqeieei16pu8kvr3jkcd/legend"
+    }
+   },
+   "players": {
+    "w": {
+     "name": "Veselin Topalov",
+     "rating": 1400,
+     "initials": "VE",
+     "kind": "bot",
+     "isYou": false
+    },
+    "b": {
+     "name": "knightowl_88",
+     "rating": 1052,
+     "initials": "KN",
+     "kind": "member",
+     "isYou": true
+    }
+   },
+   "you": "b",
+   "moves": "a4a3 g2g3 f5e4 g1f1 e4b1 f1f2 e6f5 f2e3 b1e4 c3d4 e4h1 d4c5 f5g4 c5d4 f6f5 e3f2 h1f3 d4g7 f5f4 g3f4 g4f4 f2e1 f4e4 e1d2 d5d4 g7h6 a3a2 h6f8 f3h5 d2e1 a2a1q e1f2 a1b2 f2g1 h5f3 f8a3 b2d2 a3b2 d2g2",
+   "san": "a3 g3 Be4 Kf1 Bb1 Kf2 Kf5 Ke3 Be4 Bd4 Bh1 Bc5 Kg4 Bd4 f5 Kf2 Bf3 Bg7 f4 gxf4 Kxf4 Ke1 Ke4 Kd2 d4 Bh6 a2 Bf8 Bh5 Ke1 a1=Q+ Kf2 Qb2+ Kg1 Bf3 Ba3 Qd2 Bb2 Qg2#",
+   "clocks": [
+    174707,
+    176788,
+    173576,
+    177738,
+    166607,
+    172850,
+    163800,
+    172124,
+    155155,
+    165560,
+    150672,
+    163158,
+    150351,
+    154918,
+    144192,
+    150840,
+    142195,
+    150924,
+    134360,
+    145170,
+    130687,
+    143578,
+    131176,
+    136148,
+    125827,
+    132880,
+    124640,
+    133774,
+    117615,
+    128830,
+    114752,
+    128048,
+    106051,
+    121428,
+    101512,
+    118970,
+    101135,
+    110674,
+    94920
+   ],
+   "analysis": {
+    "version": 1,
+    "engineLabel": "Stockfish 18",
+    "depthLabel": "depth 18",
+    "gradedPlies": 39,
+    "totalPlies": 39,
+    "evals": [
+     -220,
+     -244,
+     -256,
+     -160,
+     -146,
+     -112,
+     -138,
+     -103,
+     -115,
+     -92,
+     -91,
+     -83,
+     -309,
+     -238,
+     -427,
+     -486,
+     -509,
+     -511,
+     -591,
+     -597,
+     -615,
+     -594,
+     -699,
+     -668,
+     -709,
+     -707,
+     -848,
+     -950,
+     -29996,
+     -1513,
+     -29995,
+     -29996,
+     -29996,
+     -29997,
+     -29998,
+     -29998,
+     -29999,
+     -29998,
+     -29999,
+     -30000
+    ],
+    "best": "f5d3 g1f1 f5e4 c3b4 e6f5 f1e2 e6f5 f2f3 b1c2 e3d2 f5g4 d4a1 f5g4 e3f2 f6f5 e3f2 h1f3 d4e5 f5f4 g7e5 g4f4 g7h6 f4e3 e1d2 d5d4 d2c2 a3a2 h4h5 a2a1q d2c2 a2a1q e1f2 a1a2 f2g3 e4f3 g1f1 b2g2 g1f1 d2g2",
+    "j": "EEIEggbEgEEXIMGbbgbEbgEbbgbMIIbbEEEEEEb",
+    "accuracy": {
+     "w": 82,
+     "b": 93
+    },
+    "phaseAccuracy": {
+     "w": [
+      -1,
+      -1,
+      82
+     ],
+     "b": [
+      -1,
+      -1,
+      93
+     ]
+    },
+    "phases": {
+     "middlegamePly": null,
+     "endgamePly": 0
+    },
+    "counts": {
+     "w": [
+      0,
+      0,
+      0,
+      3,
+      8,
+      4,
+      0,
+      0,
+      0,
+      1,
+      2,
+      0,
+      1
+     ],
+     "b": [
+      0,
+      0,
+      1,
+      8,
+      6,
+      2,
+      0,
+      0,
+      0,
+      3,
+      0,
+      0,
+      0
+     ]
+    },
+    "failure": null,
+    "queue": null
+   },
+   "review": {
+    "textStatus": "ready",
+    "textJobQueued": false,
+    "summary": [
+     {
+      "t": "You played at 93 accuracy; your opponent at 82.",
+      "v": false
+     },
+     {
+      "t": "The game was decided on move 53 by your opponent’s Bc5.",
+      "v": false
+     },
+     {
+      "t": "1 moment is worth a second look.",
+      "v": false
+     }
+    ],
+    "coachLine": {
+     "t": "The game was decided on move 53 by your opponent’s Bc5.",
+     "v": false
+    },
+    "phaseLine": "Opening not reached · middlegame not reached · endgame won it",
+    "headline": "Opponent’s Bc5 decided it · move 53",
+    "isClean": false,
+    "bestPly": 14,
+    "bestDecision": "Your best decision: 54…f5, the only move that held.",
+    "moments": [
+     {
+      "ply": 2,
+      "moveLabel": "48…",
+      "judgement": "inaccuracy",
+      "playedUci": "f5e4",
+      "playedSan": "Be4",
+      "bestUci": "f5g4",
+      "bestSan": "Bg4",
+      "accept": [
+       "f5g4",
+       "f5b1",
+       "f5c2"
+      ],
+      "line": "f5g4 g1f2 e6f5 f2e3 g4d1 c3a1 f5g4 a1f6",
+      "lineSan": "Bg4 Kf2 Kf5 Ke3 Bd1 Ba1 Kg4 Bxf6",
+      "winBefore": 72,
+      "winAfter": 64.3,
+      "intent": "improve",
+      "ask": "Move 48. You are better here. What would you play?",
+      "why": [
+       {
+        "t": "Bg4 brings the bishop to g4.",
+        "v": false
+       },
+       {
+        "t": "You lose about 8 win% points, so this is an inaccuracy, not a disaster.",
+        "v": false
+       }
+      ],
+      "plan": {
+       "attack": "You were thinking: attack. The engine’s idea here was to improve a piece: Bg4 brings the bishop to g4.",
+       "defend": "You were thinking: defend. The engine’s idea here was to improve a piece: Bg4 brings the bishop to g4.",
+       "trade": "You were thinking: trade. The engine’s idea here was to improve a piece: Bg4 brings the bishop to g4.",
+       "improve": "Right instinct. Bg4 brings the bishop to g4.",
+       "unsure": "The engine’s idea here was to improve a piece: Bg4."
+      },
+      "inBank": true,
+      "card": {
+       "ref": "m_HZSglxUVrKX54b",
+       "dueLabel": "Jan 3"
+      },
+      "result": "found",
+      "attempts": 1
+     }
+    ],
+    "progress": {
+     "momentIndex": 1,
+     "startedAt": "2026-12-05T21:52:00.000Z",
+     "completedAt": "2026-12-05T21:59:00.000Z"
+    }
+   },
+   "share": null
+  }
+ }
+}

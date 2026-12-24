@@ -1,0 +1,39 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "change": "upgrade",
+   "estimate": {
+    "amountCents": 5000,
+    "currency": "USD",
+    "effectiveAt": "2027-01-05T10:04:00.000Z"
+   },
+   "preview": {
+    "immediateChargeCents": 0,
+    "currency": "USD",
+    "taxCents": 0,
+    "customerCreditsCents": 0,
+    "effectiveAt": "2027-01-05T10:04:00.000Z",
+    "lineItems": [
+     {
+      "type": "subscription",
+      "name": "Coaching, yearly",
+      "description": null,
+      "quantity": 1,
+      "unitPriceCents": 5000,
+      "prorationFactor": 1,
+      "taxCents": 0
+     }
+    ],
+    "newPlan": {
+     "productId": "prod_yearly",
+     "planKey": "yearly",
+     "interval": "year",
+     "priceCents": 5000,
+     "nextBillingDate": "2027-01-05T10:04:00.000Z",
+     "status": "active"
+    }
+   }
+  }
+ }
+}

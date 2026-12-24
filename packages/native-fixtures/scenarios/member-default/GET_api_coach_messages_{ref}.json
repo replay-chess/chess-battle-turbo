@@ -1,0 +1,98 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "ref": "cmpweqol7thprenigf6esayfd",
+   "role": "coach",
+   "kind": "chip",
+   "status": "complete",
+   "ply": 36,
+   "fallback": null,
+   "text": null,
+   "sentences": [
+    {
+     "t": "Qd2 doesn’t lose anything by itself, but it lets Rxf5 pass.",
+     "v": true,
+     "c": [
+      {
+       "san": "Qd2",
+       "source": "game"
+      },
+      {
+       "san": "Rxf5",
+       "source": "engine"
+      }
+     ]
+    },
+    {
+     "t": "After Bg3 nothing of Black’s defends the bishop on f5.",
+     "v": true,
+     "c": [
+      {
+       "san": "Bg3",
+       "source": "game"
+      }
+     ]
+    },
+    {
+     "t": "Your rook on f1 sees it down the open f-file, so Rxf5 wins a whole piece.",
+     "v": true,
+     "c": [
+      {
+       "san": "Rxf5",
+       "source": "engine"
+      }
+     ]
+    },
+    {
+     "t": "The engine rates Rxf5 about +2.7 and Qd2 about −0.6.",
+     "v": true,
+     "c": [
+      {
+       "san": "Rxf5",
+       "source": "engine"
+      },
+      {
+       "san": "Qd2",
+       "source": "game"
+      }
+     ]
+    }
+   ],
+   "verified": true,
+   "annotations": {
+    "arrows": [
+     {
+      "from": "f1",
+      "to": "f5",
+      "tone": "pv-1"
+     }
+    ],
+    "squares": [
+     "f5"
+    ],
+    "line": {
+     "fen": "r2r2k1/p1q2pp1/2p2n1p/5b2/8/1PNNP1bP/P1P1B1P1/R2Q1RK1 w - - 1 19",
+     "san": [
+      "Rxf5",
+      "Re8",
+      "Rf3",
+      "Nh5",
+      "Nf4",
+      "Bxf4"
+     ],
+     "uci": [
+      "f1f5",
+      "d8e8",
+      "f5f3",
+      "f6h5",
+      "d3f4",
+      "g3f4"
+     ]
+    }
+   },
+   "rating": null,
+   "createdAt": "2026-12-24T18:29:54.000Z"
+  }
+ }
+}

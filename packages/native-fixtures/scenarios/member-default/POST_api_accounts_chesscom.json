@@ -1,0 +1,93 @@
+{
+ "status": 201,
+ "body": {
+  "data": {
+   "account": {
+    "provider": "chesscom",
+    "username": "knightowl_88",
+    "displayName": "knightowl_88",
+    "avatarUrl": null,
+    "title": null,
+    "ratings": {
+     "bullet": {
+      "rating": 951,
+      "best": 992,
+      "games": 96
+     },
+     "blitz": {
+      "rating": 1088,
+      "best": 1145,
+      "games": 214
+     },
+     "rapid": {
+      "rating": 1179,
+      "best": 1201,
+      "games": 131
+     }
+    },
+    "headline": {
+     "timeClass": "rapid",
+     "rating": 1179
+    },
+    "totalRatedGames": 441,
+    "verified": false,
+    "status": "linked",
+    "autoImport": true,
+    "lastSyncAt": null,
+    "lastSyncOkAt": null,
+    "nextAllowedSyncAt": null,
+    "nextAutoSyncAt": "2026-12-25T06:00:00.000Z",
+    "importedCount": 0,
+    "skippedCount": 0,
+    "lastError": null,
+    "run": {
+     "ref": "cmphv2cpvhzaqnefavl43zd2l",
+     "provider": "chesscom",
+     "trigger": "manual",
+     "status": "queued",
+     "phase": null,
+     "seen": 20,
+     "total": 20,
+     "imported": 12,
+     "skipped": 0,
+     "analysisQueued": 12,
+     "analysed": 6,
+     "error": null,
+     "startedAt": null,
+     "finishedAt": null,
+     "updatedAt": "2026-12-24T18:30:00.000Z"
+    }
+   },
+   "run": {
+    "ref": "cmphv2cpvhzaqnefavl43zd2l",
+    "provider": "chesscom",
+    "trigger": "manual",
+    "status": "queued",
+    "phase": null,
+    "seen": 20,
+    "total": 20,
+    "imported": 12,
+    "skipped": 0,
+    "analysisQueued": 12,
+    "analysed": 6,
+    "error": null,
+    "startedAt": null,
+    "finishedAt": null,
+    "updatedAt": "2026-12-24T18:30:00.000Z"
+   },
+   "onboarding": {
+    "step": "done",
+    "done": true,
+    "ratingBand": "r800_1200",
+    "ratingBandSource": "chesscom:rapid",
+    "initialRating": 1179,
+    "goals": [
+     "stop_blundering",
+     "study_legends"
+    ],
+    "dailyMinutes": 20,
+    "onboardedAt": "2026-11-28T10:06:00.000Z"
+   }
+  }
+ }
+}

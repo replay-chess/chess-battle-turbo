@@ -1,0 +1,5479 @@
+{
+ "v": 1,
+ "scenario": "member-default",
+ "extends": null,
+ "title": "A member with four weeks of games, reviews, training and an arena tonight",
+ "now": "2026-12-24T18:30:00.000Z",
+ "timeZone": "Europe/London",
+ "session": {
+  "signedIn": true,
+  "userRef": "cmuujys5j8ilp39q05a1srrg1",
+  "username": "knightowl_88",
+  "email": "knightowl_88@example.com",
+  "planSkipped": false
+ },
+ "routes": [
+  {
+   "method": "DELETE",
+   "path": "/api/me",
+   "file": "DELETE_api_me.json"
+  },
+  {
+   "method": "DELETE",
+   "path": "/api/accounts/chesscom",
+   "query": {
+    "deleteGames": "1"
+   },
+   "file": "DELETE_api_accounts_chesscom__deleteGames=1.json"
+  },
+  {
+   "method": "DELETE",
+   "path": "/api/accounts/chesscom",
+   "file": "DELETE_api_accounts_chesscom.json"
+  },
+  {
+   "method": "DELETE",
+   "path": "/api/accounts/lichess",
+   "query": {
+    "deleteGames": "1"
+   },
+   "file": "DELETE_api_accounts_lichess__deleteGames=1.json"
+  },
+  {
+   "method": "DELETE",
+   "path": "/api/accounts/lichess",
+   "file": "DELETE_api_accounts_lichess.json"
+  },
+  {
+   "method": "DELETE",
+   "path": "/api/me/push-devices",
+   "file": "DELETE_api_me_push-devices.json"
+  },
+  {
+   "method": "DELETE",
+   "path": "/api/subscription/change-plan",
+   "file": "DELETE_api_subscription_change-plan.json"
+  },
+  {
+   "method": "DELETE",
+   "path": "/api/challenges/{code}",
+   "file": "DELETE_api_challenges_{code}.json"
+  },
+  {
+   "method": "DELETE",
+   "path": "/api/share/{code}",
+   "file": "DELETE_api_share_{code}.json"
+  },
+  {
+   "method": "DELETE",
+   "path": "/api/shared-positions/{code}",
+   "file": "DELETE_api_shared-positions_{code}.json"
+  },
+  {
+   "method": "DELETE",
+   "path": "/api/me/blocks/{username}",
+   "file": "DELETE_api_me_blocks_{username}.json"
+  },
+  {
+   "method": "DELETE",
+   "path": "/api/me/push-subscriptions/{id}",
+   "file": "DELETE_api_me_push-subscriptions_{id}.json"
+  },
+  {
+   "method": "DELETE",
+   "path": "/api/train/cards/{ref}",
+   "file": "DELETE_api_train_cards_{ref}.json"
+  },
+  {
+   "method": "DELETE",
+   "path": "/api/tournaments/{slug}/participants/me",
+   "file": "DELETE_api_tournaments_{slug}_participants_me.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/accounts",
+   "file": "GET_api_accounts.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/consent",
+   "file": "GET_api_consent.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/health",
+   "file": "GET_api_health.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/help",
+   "query": {
+    "platform": "android"
+   },
+   "file": "GET_api_help__platform=android.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/help",
+   "query": {
+    "platform": "ios"
+   },
+   "file": "GET_api_help__platform=ios.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/help",
+   "query": {
+    "platform": "web"
+   },
+   "file": "GET_api_help__platform=web.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/help",
+   "file": "GET_api_help.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/home",
+   "file": "GET_api_home.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/legends",
+   "file": "GET_api_legends.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me",
+   "file": "GET_api_me.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/openings",
+   "query": {
+    "family": "a"
+   },
+   "file": "GET_api_openings__family=a.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/openings",
+   "query": {
+    "family": "b"
+   },
+   "file": "GET_api_openings__family=b.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/openings",
+   "query": {
+    "family": "c"
+   },
+   "file": "GET_api_openings__family=c.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/openings",
+   "query": {
+    "family": "d"
+   },
+   "file": "GET_api_openings__family=d.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/openings",
+   "query": {
+    "family": "e"
+   },
+   "file": "GET_api_openings__family=e.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/openings",
+   "query": {
+    "q": "gambit"
+   },
+   "file": "GET_api_openings__q=gambit.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/openings",
+   "query": {
+    "q": "italian"
+   },
+   "file": "GET_api_openings__q=italian.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/openings",
+   "query": {
+    "q": "queen"
+   },
+   "file": "GET_api_openings__q=queen.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/openings",
+   "query": {
+    "q": "sicilian"
+   },
+   "file": "GET_api_openings__q=sicilian.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/openings",
+   "query": {
+    "q": "*"
+   },
+   "file": "GET_api_openings__q=any.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/openings",
+   "file": "GET_api_openings.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/positions",
+   "query": {
+    "collection": "legend-practice",
+    "theme": "attack"
+   },
+   "file": "GET_api_positions__collection=legend-practice__theme=attack.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/positions",
+   "query": {
+    "collection": "legend-practice",
+    "theme": "endgame"
+   },
+   "file": "GET_api_positions__collection=legend-practice__theme=endgame.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/positions",
+   "query": {
+    "collection": "legend-practice",
+    "theme": "sacrifice"
+   },
+   "file": "GET_api_positions__collection=legend-practice__theme=sacrifice.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/positions",
+   "query": {
+    "collection": "featured"
+   },
+   "file": "GET_api_positions__collection=featured.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/positions",
+   "query": {
+    "collection": "legend-practice"
+   },
+   "file": "GET_api_positions__collection=legend-practice.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/positions",
+   "query": {
+    "collection": "legend:adolf-anderssen"
+   },
+   "file": "GET_api_positions__collection=legend-adolf-anderssen.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/positions",
+   "query": {
+    "collection": "legend:alexander-alekhine"
+   },
+   "file": "GET_api_positions__collection=legend-alexander-alekhine.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/positions",
+   "query": {
+    "collection": "legend:alexei-shirov"
+   },
+   "file": "GET_api_positions__collection=legend-alexei-shirov.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/positions",
+   "query": {
+    "collection": "legend:bobby-fischer"
+   },
+   "file": "GET_api_positions__collection=legend-bobby-fischer.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/positions",
+   "query": {
+    "collection": "legend:emanuel-lasker"
+   },
+   "file": "GET_api_positions__collection=legend-emanuel-lasker.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/positions",
+   "query": {
+    "collection": "legend:garry-kasparov"
+   },
+   "file": "GET_api_positions__collection=legend-garry-kasparov.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/positions",
+   "query": {
+    "collection": "legend:jose-raul-capablanca"
+   },
+   "file": "GET_api_positions__collection=legend-jose-raul-capablanca.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/positions",
+   "query": {
+    "collection": "legend:mikhail-botvinnik"
+   },
+   "file": "GET_api_positions__collection=legend-mikhail-botvinnik.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/positions",
+   "query": {
+    "collection": "legend:mikhail-tal"
+   },
+   "file": "GET_api_positions__collection=legend-mikhail-tal.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/positions",
+   "query": {
+    "collection": "legend:paul-morphy"
+   },
+   "file": "GET_api_positions__collection=legend-paul-morphy.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/positions",
+   "query": {
+    "collection": "legend:veselin-topalov"
+   },
+   "file": "GET_api_positions__collection=legend-veselin-topalov.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/positions",
+   "query": {
+    "collection": "legend:wilhelm-steinitz"
+   },
+   "file": "GET_api_positions__collection=legend-wilhelm-steinitz.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/return-target",
+   "query": {
+    "path": "/legends/paul-morphy"
+   },
+   "file": "GET_api_return-target__path=-legends-paul-morphy.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/return-target",
+   "query": {
+    "path": "/play/legends/opera-game"
+   },
+   "file": "GET_api_return-target__path=-play-legends-opera-game.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/return-target",
+   "file": "GET_api_return-target.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/search",
+   "query": {
+    "q": "cancel"
+   },
+   "file": "GET_api_search__q=cancel.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/search",
+   "query": {
+    "q": "fischer"
+   },
+   "file": "GET_api_search__q=fischer.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/search",
+   "query": {
+    "q": "morphy"
+   },
+   "file": "GET_api_search__q=morphy.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/search",
+   "query": {
+    "q": "opera"
+   },
+   "file": "GET_api_search__q=opera.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/search",
+   "query": {
+    "q": "sicilian"
+   },
+   "file": "GET_api_search__q=sicilian.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/search",
+   "query": {
+    "q": "*"
+   },
+   "file": "GET_api_search__q=any.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/socket-token",
+   "file": "GET_api_socket-token.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/subscription",
+   "file": "GET_api_subscription.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/tournaments",
+   "query": {
+    "tab": "finished"
+   },
+   "file": "GET_api_tournaments__tab=finished.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/tournaments",
+   "query": {
+    "tab": "live"
+   },
+   "file": "GET_api_tournaments__tab=live.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/tournaments",
+   "query": {
+    "tab": "upcoming"
+   },
+   "file": "GET_api_tournaments__tab=upcoming.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/billing/activation",
+   "file": "GET_api_billing_activation.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/billing/details",
+   "file": "GET_api_billing_details.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/billing/membership",
+   "file": "GET_api_billing_membership.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/catalog/lessons",
+   "file": "GET_api_catalog_lessons.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/challenges/BRRXJXTV",
+   "file": "GET_api_challenges_BRRXJXTV.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/challenges/DDHKHT7K",
+   "file": "GET_api_challenges_DDHKHT7K.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/challenges/DH43FVR9",
+   "file": "GET_api_challenges_DH43FVR9.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/challenges/FD04YWPM",
+   "file": "GET_api_challenges_FD04YWPM.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/challenges/FM1FFVW7",
+   "file": "GET_api_challenges_FM1FFVW7.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/challenges/NJANX1WT",
+   "file": "GET_api_challenges_NJANX1WT.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/challenges/QA8Q7538",
+   "file": "GET_api_challenges_QA8Q7538.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/coach/context",
+   "query": {
+    "gameRef": "cmuiis3aktoq8d299j90i4r67",
+    "ply": "32",
+    "explain": "1"
+   },
+   "file": "GET_api_coach_context__gameRef=cmuiis3aktoq8d299j90i4r67__ply=32__explain=1.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/coach/context",
+   "query": {
+    "gameRef": "cmuiis3aktoq8d299j90i4r67",
+    "ply": "36",
+    "explain": "1"
+   },
+   "file": "GET_api_coach_context__gameRef=cmuiis3aktoq8d299j90i4r67__ply=36__explain=1.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/coach/context",
+   "query": {
+    "gameRef": "cmuiis3aktoq8d299j90i4r67",
+    "ply": "40",
+    "explain": "1"
+   },
+   "file": "GET_api_coach_context__gameRef=cmuiis3aktoq8d299j90i4r67__ply=40__explain=1.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/coach/context",
+   "query": {
+    "gameRef": "cmuiis3aktoq8d299j90i4r67",
+    "ply": "32"
+   },
+   "file": "GET_api_coach_context__gameRef=cmuiis3aktoq8d299j90i4r67__ply=32.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/coach/context",
+   "query": {
+    "gameRef": "cmuiis3aktoq8d299j90i4r67",
+    "ply": "36"
+   },
+   "file": "GET_api_coach_context__gameRef=cmuiis3aktoq8d299j90i4r67__ply=36.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/coach/context",
+   "query": {
+    "gameRef": "cmuiis3aktoq8d299j90i4r67",
+    "ply": "40"
+   },
+   "file": "GET_api_coach_context__gameRef=cmuiis3aktoq8d299j90i4r67__ply=40.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/coach/context",
+   "query": {
+    "gameRef": "cm0hdumnudvhhanl56x8eifnq"
+   },
+   "file": "GET_api_coach_context__gameRef=cm0hdumnudvhhanl56x8eifnq.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/coach/context",
+   "query": {
+    "gameRef": "cm11wrru3yo61iz1dd6fbqqdt"
+   },
+   "file": "GET_api_coach_context__gameRef=cm11wrru3yo61iz1dd6fbqqdt.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/coach/context",
+   "query": {
+    "gameRef": "cm1e6x3849urjy8wo1l2qtji2"
+   },
+   "file": "GET_api_coach_context__gameRef=cm1e6x3849urjy8wo1l2qtji2.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/coach/context",
+   "query": {
+    "gameRef": "cm20bs6mk9l4gu3udrm73l87m"
+   },
+   "file": "GET_api_coach_context__gameRef=cm20bs6mk9l4gu3udrm73l87m.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/coach/context",
+   "query": {
+    "gameRef": "cm30x8d81j406hu6xie0ede9h"
+   },
+   "file": "GET_api_coach_context__gameRef=cm30x8d81j406hu6xie0ede9h.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/coach/context",
+   "query": {
+    "gameRef": "cm41fhx4kfs6fdjer6zc1go71"
+   },
+   "file": "GET_api_coach_context__gameRef=cm41fhx4kfs6fdjer6zc1go71.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/coach/context",
+   "query": {
+    "gameRef": "cm4fmecejs4p60q1e6erzoo3r"
+   },
+   "file": "GET_api_coach_context__gameRef=cm4fmecejs4p60q1e6erzoo3r.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/coach/context",
+   "query": {
+    "gameRef": "cm4wq2dmd6od676ku7emirzfq"
+   },
+   "file": "GET_api_coach_context__gameRef=cm4wq2dmd6od676ku7emirzfq.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/coach/context",
+   "query": {
+    "gameRef": "cm6k2i7s5mq9crvk7bhvk2a4f"
+   },
+   "file": "GET_api_coach_context__gameRef=cm6k2i7s5mq9crvk7bhvk2a4f.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/coach/context",
+   "query": {
+    "gameRef": "cm6sh3rssoonjhv89l85va9br"
+   },
+   "file": "GET_api_coach_context__gameRef=cm6sh3rssoonjhv89l85va9br.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/coach/context",
+   "query": {
+    "gameRef": "cm6svdzdjemjdje8dre8bcqy4"
+   },
+   "file": "GET_api_coach_context__gameRef=cm6svdzdjemjdje8dre8bcqy4.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/coach/context",
+   "query": {
+    "gameRef": "cm7aosgb6mtp6n4m9x2vykzpc"
+   },
+   "file": "GET_api_coach_context__gameRef=cm7aosgb6mtp6n4m9x2vykzpc.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/coach/context",
+   "query": {
+    "gameRef": "cm7gujeif91m2431aaa6xa80o"
+   },
+   "file": "GET_api_coach_context__gameRef=cm7gujeif91m2431aaa6xa80o.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/coach/context",
+   "query": {
+    "gameRef": "cm7u2e48a5s5p494tgrurgp2r"
+   },
+   "file": "GET_api_coach_context__gameRef=cm7u2e48a5s5p494tgrurgp2r.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/coach/context",
+   "query": {
+    "gameRef": "cm85z53857lpsk0cnka4i9k72"
+   },
+   "file": "GET_api_coach_context__gameRef=cm85z53857lpsk0cnka4i9k72.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/coach/context",
+   "query": {
+    "gameRef": "cm8g4xcz6r4dohn18cc37nzrm"
+   },
+   "file": "GET_api_coach_context__gameRef=cm8g4xcz6r4dohn18cc37nzrm.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/coach/context",
+   "query": {
+    "gameRef": "cm8nd95byysebuppco459wkkm"
+   },
+   "file": "GET_api_coach_context__gameRef=cm8nd95byysebuppco459wkkm.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/coach/context",
+   "query": {
+    "gameRef": "cm8yhzmd650imt4amw0dupdku"
+   },
+   "file": "GET_api_coach_context__gameRef=cm8yhzmd650imt4amw0dupdku.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/coach/context",
+   "query": {
+    "gameRef": "cm9d9m9aaa3wrnxf9phi42a2j"
+   },
+   "file": "GET_api_coach_context__gameRef=cm9d9m9aaa3wrnxf9phi42a2j.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/coach/context",
+   "query": {
+    "gameRef": "cm9od8qvol359s1na8cgumsl2"
+   },
+   "file": "GET_api_coach_context__gameRef=cm9od8qvol359s1na8cgumsl2.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/coach/context",
+   "query": {
+    "gameRef": "cmardno9b34bxzyejz7zp3w9x"
+   },
+   "file": "GET_api_coach_context__gameRef=cmardno9b34bxzyejz7zp3w9x.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/coach/context",
+   "query": {
+    "gameRef": "cmb75equvu8lxbz5dg0yyph6c"
+   },
+   "file": "GET_api_coach_context__gameRef=cmb75equvu8lxbz5dg0yyph6c.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/coach/context",
+   "query": {
+    "gameRef": "cmbpcvql6iphp26wice0hclrf"
+   },
+   "file": "GET_api_coach_context__gameRef=cmbpcvql6iphp26wice0hclrf.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/coach/context",
+   "query": {
+    "gameRef": "cmbqbm4fgt127rw3kg0p28ov1"
+   },
+   "file": "GET_api_coach_context__gameRef=cmbqbm4fgt127rw3kg0p28ov1.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/coach/context",
+   "query": {
+    "gameRef": "cmdco5op79r1lewpl10ntuope"
+   },
+   "file": "GET_api_coach_context__gameRef=cmdco5op79r1lewpl10ntuope.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/coach/context",
+   "query": {
+    "gameRef": "cmdnk5hnq6zxd3ybns8ju1u76"
+   },
+   "file": "GET_api_coach_context__gameRef=cmdnk5hnq6zxd3ybns8ju1u76.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/coach/context",
+   "query": {
+    "gameRef": "cmdql8jnmu8dfwdm6xjfuki0p"
+   },
+   "file": "GET_api_coach_context__gameRef=cmdql8jnmu8dfwdm6xjfuki0p.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/coach/context",
+   "query": {
+    "gameRef": "cmdyzu0sv31dvcrgj54c14zk5"
+   },
+   "file": "GET_api_coach_context__gameRef=cmdyzu0sv31dvcrgj54c14zk5.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/coach/context",
+   "query": {
+    "gameRef": "cme0l2f8b0fzglp80ino0eyy6"
+   },
+   "file": "GET_api_coach_context__gameRef=cme0l2f8b0fzglp80ino0eyy6.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/coach/context",
+   "query": {
+    "gameRef": "cmf9ozhud0tguvgh4v20m5f8c"
+   },
+   "file": "GET_api_coach_context__gameRef=cmf9ozhud0tguvgh4v20m5f8c.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/coach/context",
+   "query": {
+    "gameRef": "cmfps8e7j22dsxxz5ns9erx64"
+   },
+   "file": "GET_api_coach_context__gameRef=cmfps8e7j22dsxxz5ns9erx64.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/coach/context",
+   "query": {
+    "gameRef": "cmgav74ko7dk15pjr5xv87mls"
+   },
+   "file": "GET_api_coach_context__gameRef=cmgav74ko7dk15pjr5xv87mls.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/coach/context",
+   "query": {
+    "gameRef": "cmgkxkl0827j208gf9bet3i7u"
+   },
+   "file": "GET_api_coach_context__gameRef=cmgkxkl0827j208gf9bet3i7u.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/coach/context",
+   "query": {
+    "gameRef": "cmh7tkomc6h768yo7e5ih7mgy"
+   },
+   "file": "GET_api_coach_context__gameRef=cmh7tkomc6h768yo7e5ih7mgy.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/coach/context",
+   "query": {
+    "gameRef": "cmhbvab1yml06iuhb0ift89x9"
+   },
+   "file": "GET_api_coach_context__gameRef=cmhbvab1yml06iuhb0ift89x9.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/coach/context",
+   "query": {
+    "gameRef": "cmho02ush5kg6i4pyqridvpbw"
+   },
+   "file": "GET_api_coach_context__gameRef=cmho02ush5kg6i4pyqridvpbw.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/coach/context",
+   "query": {
+    "gameRef": "cmi6ipt30kl9ywgstp9ku3fh6"
+   },
+   "file": "GET_api_coach_context__gameRef=cmi6ipt30kl9ywgstp9ku3fh6.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/coach/context",
+   "query": {
+    "gameRef": "cmj0b0wut6xw0u7v20rgm3fes"
+   },
+   "file": "GET_api_coach_context__gameRef=cmj0b0wut6xw0u7v20rgm3fes.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/coach/context",
+   "query": {
+    "gameRef": "cmkxd08fzpyrc2x4ns1fh84m8"
+   },
+   "file": "GET_api_coach_context__gameRef=cmkxd08fzpyrc2x4ns1fh84m8.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/coach/context",
+   "query": {
+    "gameRef": "cmm0bb003j6os7ttwppuwlooi"
+   },
+   "file": "GET_api_coach_context__gameRef=cmm0bb003j6os7ttwppuwlooi.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/coach/context",
+   "query": {
+    "gameRef": "cmmz91twhkzcnpmq8f8pm73i4"
+   },
+   "file": "GET_api_coach_context__gameRef=cmmz91twhkzcnpmq8f8pm73i4.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/coach/context",
+   "query": {
+    "gameRef": "cmos00oyf2jyxdoahkv50s9j1"
+   },
+   "file": "GET_api_coach_context__gameRef=cmos00oyf2jyxdoahkv50s9j1.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/coach/context",
+   "query": {
+    "gameRef": "cmpcdr8uxkhmhlgg91cjiy6jf"
+   },
+   "file": "GET_api_coach_context__gameRef=cmpcdr8uxkhmhlgg91cjiy6jf.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/coach/context",
+   "query": {
+    "gameRef": "cmpckq65zynbcezgsdug1hn3g"
+   },
+   "file": "GET_api_coach_context__gameRef=cmpckq65zynbcezgsdug1hn3g.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/coach/context",
+   "query": {
+    "gameRef": "cmqh8zjsvlnuyq7f24owu3g4i"
+   },
+   "file": "GET_api_coach_context__gameRef=cmqh8zjsvlnuyq7f24owu3g4i.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/coach/context",
+   "query": {
+    "gameRef": "cmrh50b6306jk8aecxv603tjf"
+   },
+   "file": "GET_api_coach_context__gameRef=cmrh50b6306jk8aecxv603tjf.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/coach/context",
+   "query": {
+    "gameRef": "cmsqtlqeieei16pu8kvr3jkcd"
+   },
+   "file": "GET_api_coach_context__gameRef=cmsqtlqeieei16pu8kvr3jkcd.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/coach/context",
+   "query": {
+    "gameRef": "cmss7ke0cyza1g96j13djaba9"
+   },
+   "file": "GET_api_coach_context__gameRef=cmss7ke0cyza1g96j13djaba9.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/coach/context",
+   "query": {
+    "gameRef": "cmt4oupo6mkyev37mimi4zi90"
+   },
+   "file": "GET_api_coach_context__gameRef=cmt4oupo6mkyev37mimi4zi90.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/coach/context",
+   "query": {
+    "gameRef": "cmuiis3aktoq8d299j90i4r67"
+   },
+   "file": "GET_api_coach_context__gameRef=cmuiis3aktoq8d299j90i4r67.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/coach/context",
+   "query": {
+    "gameRef": "cmvhevzu8q99ebvoyg9ts8oyg"
+   },
+   "file": "GET_api_coach_context__gameRef=cmvhevzu8q99ebvoyg9ts8oyg.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/coach/context",
+   "query": {
+    "gameRef": "cmwq8in95onvsfgzem7ovdkv5"
+   },
+   "file": "GET_api_coach_context__gameRef=cmwq8in95onvsfgzem7ovdkv5.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/coach/context",
+   "query": {
+    "gameRef": "cmxf814kvxykm9wdry95a7m5q"
+   },
+   "file": "GET_api_coach_context__gameRef=cmxf814kvxykm9wdry95a7m5q.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/coach/context",
+   "query": {
+    "gameRef": "cmxopp6oyndbhw9hw7k7o764c"
+   },
+   "file": "GET_api_coach_context__gameRef=cmxopp6oyndbhw9hw7k7o764c.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/coach/context",
+   "query": {
+    "gameRef": "cmy5zdy7xl5f7lgyaj7a71j4l"
+   },
+   "file": "GET_api_coach_context__gameRef=cmy5zdy7xl5f7lgyaj7a71j4l.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/coach/context",
+   "query": {
+    "gameRef": "cmzwltlt61g31kjd1t89541z3"
+   },
+   "file": "GET_api_coach_context__gameRef=cmzwltlt61g31kjd1t89541z3.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/coach/context",
+   "query": {
+    "scope": "general"
+   },
+   "file": "GET_api_coach_context__scope=general.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/coach/context",
+   "file": "GET_api_coach_context.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/coach/suggestions",
+   "file": "GET_api_coach_suggestions.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/games/cm0hdumnudvhhanl56x8eifnq",
+   "file": "GET_api_games_cm0hdumnudvhhanl56x8eifnq.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/games/cm11wrru3yo61iz1dd6fbqqdt",
+   "file": "GET_api_games_cm11wrru3yo61iz1dd6fbqqdt.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/games/cm1e6x3849urjy8wo1l2qtji2",
+   "file": "GET_api_games_cm1e6x3849urjy8wo1l2qtji2.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/games/cm20bs6mk9l4gu3udrm73l87m",
+   "file": "GET_api_games_cm20bs6mk9l4gu3udrm73l87m.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/games/cm30x8d81j406hu6xie0ede9h",
+   "file": "GET_api_games_cm30x8d81j406hu6xie0ede9h.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/games/cm41fhx4kfs6fdjer6zc1go71",
+   "file": "GET_api_games_cm41fhx4kfs6fdjer6zc1go71.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/games/cm4fmecejs4p60q1e6erzoo3r",
+   "file": "GET_api_games_cm4fmecejs4p60q1e6erzoo3r.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/games/cm4wq2dmd6od676ku7emirzfq",
+   "file": "GET_api_games_cm4wq2dmd6od676ku7emirzfq.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/games/cm6k2i7s5mq9crvk7bhvk2a4f",
+   "file": "GET_api_games_cm6k2i7s5mq9crvk7bhvk2a4f.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/games/cm6sh3rssoonjhv89l85va9br",
+   "file": "GET_api_games_cm6sh3rssoonjhv89l85va9br.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/games/cm6svdzdjemjdje8dre8bcqy4",
+   "file": "GET_api_games_cm6svdzdjemjdje8dre8bcqy4.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/games/cm7aosgb6mtp6n4m9x2vykzpc",
+   "file": "GET_api_games_cm7aosgb6mtp6n4m9x2vykzpc.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/games/cm7gujeif91m2431aaa6xa80o",
+   "file": "GET_api_games_cm7gujeif91m2431aaa6xa80o.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/games/cm7u2e48a5s5p494tgrurgp2r",
+   "file": "GET_api_games_cm7u2e48a5s5p494tgrurgp2r.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/games/cm85z53857lpsk0cnka4i9k72",
+   "file": "GET_api_games_cm85z53857lpsk0cnka4i9k72.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/games/cm8g4xcz6r4dohn18cc37nzrm",
+   "file": "GET_api_games_cm8g4xcz6r4dohn18cc37nzrm.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/games/cm8nd95byysebuppco459wkkm",
+   "file": "GET_api_games_cm8nd95byysebuppco459wkkm.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/games/cm8yhzmd650imt4amw0dupdku",
+   "file": "GET_api_games_cm8yhzmd650imt4amw0dupdku.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/games/cm9d9m9aaa3wrnxf9phi42a2j",
+   "file": "GET_api_games_cm9d9m9aaa3wrnxf9phi42a2j.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/games/cm9od8qvol359s1na8cgumsl2",
+   "file": "GET_api_games_cm9od8qvol359s1na8cgumsl2.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/games/cmardno9b34bxzyejz7zp3w9x",
+   "file": "GET_api_games_cmardno9b34bxzyejz7zp3w9x.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/games/cmb75equvu8lxbz5dg0yyph6c",
+   "file": "GET_api_games_cmb75equvu8lxbz5dg0yyph6c.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/games/cmbpcvql6iphp26wice0hclrf",
+   "file": "GET_api_games_cmbpcvql6iphp26wice0hclrf.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/games/cmbqbm4fgt127rw3kg0p28ov1",
+   "file": "GET_api_games_cmbqbm4fgt127rw3kg0p28ov1.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/games/cmd2o9kwbldd38x6wwozhl8ak",
+   "file": "GET_api_games_cmd2o9kwbldd38x6wwozhl8ak.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/games/cmdco5op79r1lewpl10ntuope",
+   "file": "GET_api_games_cmdco5op79r1lewpl10ntuope.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/games/cmdnk5hnq6zxd3ybns8ju1u76",
+   "file": "GET_api_games_cmdnk5hnq6zxd3ybns8ju1u76.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/games/cmdql8jnmu8dfwdm6xjfuki0p",
+   "file": "GET_api_games_cmdql8jnmu8dfwdm6xjfuki0p.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/games/cmdyzu0sv31dvcrgj54c14zk5",
+   "file": "GET_api_games_cmdyzu0sv31dvcrgj54c14zk5.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/games/cme0l2f8b0fzglp80ino0eyy6",
+   "file": "GET_api_games_cme0l2f8b0fzglp80ino0eyy6.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/games/cmf8klfshmvb3n26ffkbl678w",
+   "file": "GET_api_games_cmf8klfshmvb3n26ffkbl678w.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/games/cmf9ozhud0tguvgh4v20m5f8c",
+   "file": "GET_api_games_cmf9ozhud0tguvgh4v20m5f8c.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/games/cmfps8e7j22dsxxz5ns9erx64",
+   "file": "GET_api_games_cmfps8e7j22dsxxz5ns9erx64.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/games/cmgav74ko7dk15pjr5xv87mls",
+   "file": "GET_api_games_cmgav74ko7dk15pjr5xv87mls.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/games/cmgkxkl0827j208gf9bet3i7u",
+   "file": "GET_api_games_cmgkxkl0827j208gf9bet3i7u.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/games/cmh7tkomc6h768yo7e5ih7mgy",
+   "file": "GET_api_games_cmh7tkomc6h768yo7e5ih7mgy.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/games/cmhbvab1yml06iuhb0ift89x9",
+   "file": "GET_api_games_cmhbvab1yml06iuhb0ift89x9.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/games/cmhhzd6ogh2vyuyd4dyi8mrq9",
+   "file": "GET_api_games_cmhhzd6ogh2vyuyd4dyi8mrq9.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/games/cmho02ush5kg6i4pyqridvpbw",
+   "file": "GET_api_games_cmho02ush5kg6i4pyqridvpbw.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/games/cmi6ipt30kl9ywgstp9ku3fh6",
+   "file": "GET_api_games_cmi6ipt30kl9ywgstp9ku3fh6.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/games/cmj0b0wut6xw0u7v20rgm3fes",
+   "file": "GET_api_games_cmj0b0wut6xw0u7v20rgm3fes.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/games/cmkxd08fzpyrc2x4ns1fh84m8",
+   "file": "GET_api_games_cmkxd08fzpyrc2x4ns1fh84m8.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/games/cmm0bb003j6os7ttwppuwlooi",
+   "file": "GET_api_games_cmm0bb003j6os7ttwppuwlooi.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/games/cmmz91twhkzcnpmq8f8pm73i4",
+   "file": "GET_api_games_cmmz91twhkzcnpmq8f8pm73i4.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/games/cmos00oyf2jyxdoahkv50s9j1",
+   "file": "GET_api_games_cmos00oyf2jyxdoahkv50s9j1.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/games/cmp16ilxj7afsp2i6jwpytdlp",
+   "file": "GET_api_games_cmp16ilxj7afsp2i6jwpytdlp.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/games/cmpcdr8uxkhmhlgg91cjiy6jf",
+   "file": "GET_api_games_cmpcdr8uxkhmhlgg91cjiy6jf.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/games/cmpckq65zynbcezgsdug1hn3g",
+   "file": "GET_api_games_cmpckq65zynbcezgsdug1hn3g.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/games/cmqh8zjsvlnuyq7f24owu3g4i",
+   "file": "GET_api_games_cmqh8zjsvlnuyq7f24owu3g4i.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/games/cmrh50b6306jk8aecxv603tjf",
+   "file": "GET_api_games_cmrh50b6306jk8aecxv603tjf.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/games/cmsqtlqeieei16pu8kvr3jkcd",
+   "file": "GET_api_games_cmsqtlqeieei16pu8kvr3jkcd.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/games/cmss7ke0cyza1g96j13djaba9",
+   "file": "GET_api_games_cmss7ke0cyza1g96j13djaba9.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/games/cmt4oupo6mkyev37mimi4zi90",
+   "file": "GET_api_games_cmt4oupo6mkyev37mimi4zi90.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/games/cmtbait8rmurmdru1jnnrkb5e",
+   "file": "GET_api_games_cmtbait8rmurmdru1jnnrkb5e.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/games/cmu1ix2khecgj8w30l5k3b116",
+   "file": "GET_api_games_cmu1ix2khecgj8w30l5k3b116.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/games/cmuiis3aktoq8d299j90i4r67",
+   "file": "GET_api_games_cmuiis3aktoq8d299j90i4r67.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/games/cmvhevzu8q99ebvoyg9ts8oyg",
+   "file": "GET_api_games_cmvhevzu8q99ebvoyg9ts8oyg.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/games/cmwq8in95onvsfgzem7ovdkv5",
+   "file": "GET_api_games_cmwq8in95onvsfgzem7ovdkv5.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/games/cmwz9m19nmogxpplk37mmamum",
+   "file": "GET_api_games_cmwz9m19nmogxpplk37mmamum.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/games/cmxf814kvxykm9wdry95a7m5q",
+   "file": "GET_api_games_cmxf814kvxykm9wdry95a7m5q.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/games/cmxopp6oyndbhw9hw7k7o764c",
+   "file": "GET_api_games_cmxopp6oyndbhw9hw7k7o764c.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/games/cmy5zdy7xl5f7lgyaj7a71j4l",
+   "file": "GET_api_games_cmy5zdy7xl5f7lgyaj7a71j4l.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/games/cmzwltlt61g31kjd1t89541z3",
+   "file": "GET_api_games_cmzwltlt61g31kjd1t89541z3.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/import/status",
+   "file": "GET_api_import_status.json",
+   "then": [
+    "GET_api_import_status.2.json",
+    "GET_api_import_status.3.json"
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/learn/progress",
+   "query": {
+    "legend": "adolf-anderssen"
+   },
+   "file": "GET_api_learn_progress__legend=adolf-anderssen.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/learn/progress",
+   "query": {
+    "legend": "alexei-shirov"
+   },
+   "file": "GET_api_learn_progress__legend=alexei-shirov.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/learn/progress",
+   "query": {
+    "legend": "paul-morphy"
+   },
+   "file": "GET_api_learn_progress__legend=paul-morphy.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/learn/progress",
+   "query": {
+    "scope": "all"
+   },
+   "file": "GET_api_learn_progress__scope=all.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/learn/progress",
+   "file": "GET_api_learn_progress.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/badges",
+   "file": "GET_api_me_badges.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/blocks",
+   "file": "GET_api_me_blocks.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/deletion-preview",
+   "file": "GET_api_me_deletion-preview.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/export",
+   "file": "GET_api_me_export.json",
+   "then": [
+    "GET_api_me_export.2.json",
+    "GET_api_me_export.3.json"
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/games",
+   "query": {
+    "moments": "1",
+    "cursor": "p2"
+   },
+   "file": "GET_api_me_games__moments=1__cursor=p2.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/games",
+   "query": {
+    "moments": "true",
+    "cursor": "p2"
+   },
+   "file": "GET_api_me_games__moments=true__cursor=p2.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/games",
+   "query": {
+    "cursor": "p2"
+   },
+   "file": "GET_api_me_games__cursor=p2.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/games",
+   "query": {
+    "legend": "1"
+   },
+   "file": "GET_api_me_games__legend=1.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/games",
+   "query": {
+    "legend": "true"
+   },
+   "file": "GET_api_me_games__legend=true.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/games",
+   "query": {
+    "limit": "0"
+   },
+   "file": "GET_api_me_games__limit=0.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/games",
+   "query": {
+    "moments": "1"
+   },
+   "file": "GET_api_me_games__moments=1.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/games",
+   "query": {
+    "moments": "true"
+   },
+   "file": "GET_api_me_games__moments=true.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/games",
+   "query": {
+    "q": "italian"
+   },
+   "file": "GET_api_me_games__q=italian.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/games",
+   "query": {
+    "q": "tal"
+   },
+   "file": "GET_api_me_games__q=tal.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/games",
+   "query": {
+    "result": "draw"
+   },
+   "file": "GET_api_me_games__result=draw.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/games",
+   "query": {
+    "result": "loss"
+   },
+   "file": "GET_api_me_games__result=loss.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/games",
+   "query": {
+    "result": "win"
+   },
+   "file": "GET_api_me_games__result=win.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/games",
+   "query": {
+    "source": "chesscom"
+   },
+   "file": "GET_api_me_games__source=chesscom.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/games",
+   "query": {
+    "source": "lichess"
+   },
+   "file": "GET_api_me_games__source=lichess.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/games",
+   "query": {
+    "source": "replay"
+   },
+   "file": "GET_api_me_games__source=replay.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/games",
+   "query": {
+    "src": "chesscom"
+   },
+   "file": "GET_api_me_games__src=chesscom.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/games",
+   "query": {
+    "src": "lichess"
+   },
+   "file": "GET_api_me_games__src=lichess.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/games",
+   "query": {
+    "src": "replay"
+   },
+   "file": "GET_api_me_games__src=replay.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/games",
+   "query": {
+    "tc": "blitz"
+   },
+   "file": "GET_api_me_games__tc=blitz.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/games",
+   "query": {
+    "tc": "bullet"
+   },
+   "file": "GET_api_me_games__tc=bullet.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/games",
+   "query": {
+    "tc": "classical"
+   },
+   "file": "GET_api_me_games__tc=classical.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/games",
+   "query": {
+    "tc": "rapid"
+   },
+   "file": "GET_api_me_games__tc=rapid.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/games",
+   "query": {
+    "tournament": "game-of-the-century-cup"
+   },
+   "file": "GET_api_me_games__tournament=game-of-the-century-cup.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/games",
+   "query": {
+    "tournament": "kasparov-night"
+   },
+   "file": "GET_api_me_games__tournament=kasparov-night.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/games",
+   "query": {
+    "tournament": "midwinter-opera-arena"
+   },
+   "file": "GET_api_me_games__tournament=midwinter-opera-arena.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/games",
+   "query": {
+    "q": "*"
+   },
+   "file": "GET_api_me_games__q=any.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/games",
+   "file": "GET_api_me_games.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/milestones",
+   "file": "GET_api_me_milestones.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/preferences",
+   "file": "GET_api_me_preferences.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/profile",
+   "file": "GET_api_me_profile.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/push-subscriptions",
+   "file": "GET_api_me_push-subscriptions.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/rating-history",
+   "query": {
+    "pool": "blitz"
+   },
+   "file": "GET_api_me_rating-history__pool=blitz.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/rating-history",
+   "query": {
+    "pool": "bullet"
+   },
+   "file": "GET_api_me_rating-history__pool=bullet.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/rating-history",
+   "query": {
+    "pool": "rapid"
+   },
+   "file": "GET_api_me_rating-history__pool=rapid.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/rating-history",
+   "file": "GET_api_me_rating-history.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/search",
+   "query": {
+    "q": "cancel"
+   },
+   "file": "GET_api_me_search__q=cancel.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/search",
+   "query": {
+    "q": "fischer"
+   },
+   "file": "GET_api_me_search__q=fischer.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/search",
+   "query": {
+    "q": "morphy"
+   },
+   "file": "GET_api_me_search__q=morphy.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/search",
+   "query": {
+    "q": "opera"
+   },
+   "file": "GET_api_me_search__q=opera.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/search",
+   "query": {
+    "q": "sicilian"
+   },
+   "file": "GET_api_me_search__q=sicilian.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/search",
+   "query": {
+    "q": "tal"
+   },
+   "file": "GET_api_me_search__q=tal.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/search",
+   "query": {
+    "q": "vera"
+   },
+   "file": "GET_api_me_search__q=vera.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/search",
+   "query": {
+    "q": "*"
+   },
+   "file": "GET_api_me_search__q=any.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/stats",
+   "query": {
+    "pool": "blitz"
+   },
+   "file": "GET_api_me_stats__pool=blitz.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/stats",
+   "query": {
+    "pool": "bullet"
+   },
+   "file": "GET_api_me_stats__pool=bullet.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/stats",
+   "query": {
+    "pool": "rapid"
+   },
+   "file": "GET_api_me_stats__pool=rapid.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/stats",
+   "file": "GET_api_me_stats.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/tournaments",
+   "file": "GET_api_me_tournaments.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/openings/caro-kann-defense",
+   "file": "GET_api_openings_caro-kann-defense.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/openings/english-opening",
+   "file": "GET_api_openings_english-opening.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/openings/french-defense",
+   "file": "GET_api_openings_french-defense.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/openings/grunfeld-defense",
+   "file": "GET_api_openings_grunfeld-defense.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/openings/index",
+   "query": {
+    "family": "a"
+   },
+   "file": "GET_api_openings_index__family=a.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/openings/index",
+   "query": {
+    "family": "b"
+   },
+   "file": "GET_api_openings_index__family=b.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/openings/index",
+   "query": {
+    "family": "c"
+   },
+   "file": "GET_api_openings_index__family=c.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/openings/index",
+   "query": {
+    "family": "d"
+   },
+   "file": "GET_api_openings_index__family=d.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/openings/index",
+   "query": {
+    "family": "e"
+   },
+   "file": "GET_api_openings_index__family=e.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/openings/italian-game",
+   "file": "GET_api_openings_italian-game.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/openings/kings-gambit",
+   "file": "GET_api_openings_kings-gambit.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/openings/kings-indian-defense",
+   "file": "GET_api_openings_kings-indian-defense.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/openings/london-system",
+   "file": "GET_api_openings_london-system.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/openings/nimzo-indian-defense",
+   "file": "GET_api_openings_nimzo-indian-defense.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/openings/philidor-defense",
+   "file": "GET_api_openings_philidor-defense.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/openings/queens-gambit",
+   "file": "GET_api_openings_queens-gambit.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/openings/queens-gambit-declined",
+   "file": "GET_api_openings_queens-gambit-declined.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/openings/ruy-lopez",
+   "file": "GET_api_openings_ruy-lopez.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/openings/scandinavian-defense",
+   "file": "GET_api_openings_scandinavian-defense.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/openings/scotch-game",
+   "file": "GET_api_openings_scotch-game.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/openings/sicilian-defense",
+   "file": "GET_api_openings_sicilian-defense.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/openings/slav-defense",
+   "file": "GET_api_openings_slav-defense.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/openings/vienna-game",
+   "file": "GET_api_openings_vienna-game.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/play/hub",
+   "file": "GET_api_play_hub.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/players/bishop_pair_bob",
+   "file": "GET_api_players_bishop_pair_bob.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/players/e4_enjoyer",
+   "file": "GET_api_players_e4_enjoyer.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/players/gm_wannabe",
+   "file": "GET_api_players_gm_wannabe.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/players/hypermodern_g",
+   "file": "GET_api_players_hypermodern_g.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/players/knightowl_88",
+   "file": "GET_api_players_knightowl_88.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/players/knightrider_ro",
+   "file": "GET_api_players_knightrider_ro.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/players/lucena_now",
+   "file": "GET_api_players_lucena_now.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/players/martin_k",
+   "file": "GET_api_players_martin_k.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/players/opposite_sq",
+   "file": "GET_api_players_opposite_sq.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/players/pawnstorm22",
+   "file": "GET_api_players_pawnstorm22.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/players/quiet_move_ana",
+   "file": "GET_api_players_quiet_move_ana.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/players/rook_lift_lu",
+   "file": "GET_api_players_rook_lift_lu.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/players/search",
+   "query": {
+    "q": "knight"
+   },
+   "file": "GET_api_players_search__q=knight.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/players/search",
+   "query": {
+    "q": "tal"
+   },
+   "file": "GET_api_players_search__q=tal.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/players/search",
+   "query": {
+    "q": "vera"
+   },
+   "file": "GET_api_players_search__q=vera.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/players/search",
+   "query": {
+    "q": "zug"
+   },
+   "file": "GET_api_players_search__q=zug.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/players/search",
+   "file": "GET_api_players_search.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/players/tal_fan_77",
+   "file": "GET_api_players_tal_fan_77.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/players/vera_b",
+   "file": "GET_api_players_vera_b.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/players/zugzwang_zoe",
+   "file": "GET_api_players_zugzwang_zoe.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/positions/anderssen-kieseritzky-1851",
+   "file": "GET_api_positions_anderssen-kieseritzky-1851.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/positions/byrne-fischer-1956",
+   "file": "GET_api_positions_byrne-fischer-1956.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/positions/kasparov-topalov-1999",
+   "file": "GET_api_positions_kasparov-topalov-1999.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/positions/opera-game",
+   "file": "GET_api_positions_opera-game.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/positions/topalov-shirov-1998",
+   "file": "GET_api_positions_topalov-shirov-1998.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/practice/context",
+   "query": {
+    "game": "cmuiis3aktoq8d299j90i4r67",
+    "ply": "32"
+   },
+   "file": "GET_api_practice_context__game=cmuiis3aktoq8d299j90i4r67__ply=32.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/practice/context",
+   "query": {
+    "game": "cmuiis3aktoq8d299j90i4r67",
+    "ply": "36"
+   },
+   "file": "GET_api_practice_context__game=cmuiis3aktoq8d299j90i4r67__ply=36.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/practice/context",
+   "query": {
+    "game": "cmuiis3aktoq8d299j90i4r67",
+    "ply": "40"
+   },
+   "file": "GET_api_practice_context__game=cmuiis3aktoq8d299j90i4r67__ply=40.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/practice/context",
+   "query": {
+    "position": "cm9hj7moglfpa595wwk4jd0sm"
+   },
+   "file": "GET_api_practice_context__position=cm9hj7moglfpa595wwk4jd0sm.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/practice/context",
+   "query": {
+    "position": "cmdqpos9vn64psw3mc47yptft"
+   },
+   "file": "GET_api_practice_context__position=cmdqpos9vn64psw3mc47yptft.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/practice/context",
+   "query": {
+    "position": "cmmeqxoy8ssvnrrgc9fx3oaka"
+   },
+   "file": "GET_api_practice_context__position=cmmeqxoy8ssvnrrgc9fx3oaka.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/practice/context",
+   "query": {
+    "position": "cmsidv4dxu73xdgg6vvvo0q1z"
+   },
+   "file": "GET_api_practice_context__position=cmsidv4dxu73xdgg6vvvo0q1z.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/practice/context",
+   "query": {
+    "position": "cmva6jwmvmu4lk9y03g5pi87e"
+   },
+   "file": "GET_api_practice_context__position=cmva6jwmvmu4lk9y03g5pi87e.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/practice/context",
+   "query": {
+    "fen": "*"
+   },
+   "file": "GET_api_practice_context__fen=any.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/practice/context",
+   "query": {
+    "game": "*"
+   },
+   "file": "GET_api_practice_context__game=any.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/practice/context",
+   "query": {
+    "position": "*"
+   },
+   "file": "GET_api_practice_context__position=any.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cm0hdumnudvhhanl56x8eifnq",
+   "file": "GET_api_review_cm0hdumnudvhhanl56x8eifnq.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cm11wrru3yo61iz1dd6fbqqdt",
+   "file": "GET_api_review_cm11wrru3yo61iz1dd6fbqqdt.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cm1e6x3849urjy8wo1l2qtji2",
+   "file": "GET_api_review_cm1e6x3849urjy8wo1l2qtji2.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cm20bs6mk9l4gu3udrm73l87m",
+   "file": "GET_api_review_cm20bs6mk9l4gu3udrm73l87m.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cm30x8d81j406hu6xie0ede9h",
+   "file": "GET_api_review_cm30x8d81j406hu6xie0ede9h.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cm41fhx4kfs6fdjer6zc1go71",
+   "file": "GET_api_review_cm41fhx4kfs6fdjer6zc1go71.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cm4fmecejs4p60q1e6erzoo3r",
+   "file": "GET_api_review_cm4fmecejs4p60q1e6erzoo3r.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cm4wq2dmd6od676ku7emirzfq",
+   "file": "GET_api_review_cm4wq2dmd6od676ku7emirzfq.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cm6k2i7s5mq9crvk7bhvk2a4f",
+   "file": "GET_api_review_cm6k2i7s5mq9crvk7bhvk2a4f.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cm6sh3rssoonjhv89l85va9br",
+   "file": "GET_api_review_cm6sh3rssoonjhv89l85va9br.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cm6svdzdjemjdje8dre8bcqy4",
+   "file": "GET_api_review_cm6svdzdjemjdje8dre8bcqy4.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cm7aosgb6mtp6n4m9x2vykzpc",
+   "file": "GET_api_review_cm7aosgb6mtp6n4m9x2vykzpc.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cm7gujeif91m2431aaa6xa80o",
+   "file": "GET_api_review_cm7gujeif91m2431aaa6xa80o.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cm7u2e48a5s5p494tgrurgp2r",
+   "file": "GET_api_review_cm7u2e48a5s5p494tgrurgp2r.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cm85z53857lpsk0cnka4i9k72",
+   "file": "GET_api_review_cm85z53857lpsk0cnka4i9k72.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cm8g4xcz6r4dohn18cc37nzrm",
+   "file": "GET_api_review_cm8g4xcz6r4dohn18cc37nzrm.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cm8nd95byysebuppco459wkkm",
+   "file": "GET_api_review_cm8nd95byysebuppco459wkkm.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cm8yhzmd650imt4amw0dupdku",
+   "file": "GET_api_review_cm8yhzmd650imt4amw0dupdku.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cm9d9m9aaa3wrnxf9phi42a2j",
+   "file": "GET_api_review_cm9d9m9aaa3wrnxf9phi42a2j.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cm9od8qvol359s1na8cgumsl2",
+   "file": "GET_api_review_cm9od8qvol359s1na8cgumsl2.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cmardno9b34bxzyejz7zp3w9x",
+   "file": "GET_api_review_cmardno9b34bxzyejz7zp3w9x.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cmb75equvu8lxbz5dg0yyph6c",
+   "file": "GET_api_review_cmb75equvu8lxbz5dg0yyph6c.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cmbpcvql6iphp26wice0hclrf",
+   "file": "GET_api_review_cmbpcvql6iphp26wice0hclrf.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cmbqbm4fgt127rw3kg0p28ov1",
+   "file": "GET_api_review_cmbqbm4fgt127rw3kg0p28ov1.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cmd2o9kwbldd38x6wwozhl8ak",
+   "file": "GET_api_review_cmd2o9kwbldd38x6wwozhl8ak.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cmdco5op79r1lewpl10ntuope",
+   "file": "GET_api_review_cmdco5op79r1lewpl10ntuope.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cmdnk5hnq6zxd3ybns8ju1u76",
+   "file": "GET_api_review_cmdnk5hnq6zxd3ybns8ju1u76.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cmdql8jnmu8dfwdm6xjfuki0p",
+   "file": "GET_api_review_cmdql8jnmu8dfwdm6xjfuki0p.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cmdyzu0sv31dvcrgj54c14zk5",
+   "file": "GET_api_review_cmdyzu0sv31dvcrgj54c14zk5.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cme0l2f8b0fzglp80ino0eyy6",
+   "file": "GET_api_review_cme0l2f8b0fzglp80ino0eyy6.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cmf9ozhud0tguvgh4v20m5f8c",
+   "file": "GET_api_review_cmf9ozhud0tguvgh4v20m5f8c.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cmfps8e7j22dsxxz5ns9erx64",
+   "file": "GET_api_review_cmfps8e7j22dsxxz5ns9erx64.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cmgav74ko7dk15pjr5xv87mls",
+   "file": "GET_api_review_cmgav74ko7dk15pjr5xv87mls.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cmgkxkl0827j208gf9bet3i7u",
+   "file": "GET_api_review_cmgkxkl0827j208gf9bet3i7u.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cmh7tkomc6h768yo7e5ih7mgy",
+   "file": "GET_api_review_cmh7tkomc6h768yo7e5ih7mgy.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cmhbvab1yml06iuhb0ift89x9",
+   "file": "GET_api_review_cmhbvab1yml06iuhb0ift89x9.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cmho02ush5kg6i4pyqridvpbw",
+   "file": "GET_api_review_cmho02ush5kg6i4pyqridvpbw.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cmi6ipt30kl9ywgstp9ku3fh6",
+   "file": "GET_api_review_cmi6ipt30kl9ywgstp9ku3fh6.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cmj0b0wut6xw0u7v20rgm3fes",
+   "file": "GET_api_review_cmj0b0wut6xw0u7v20rgm3fes.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cmkxd08fzpyrc2x4ns1fh84m8",
+   "file": "GET_api_review_cmkxd08fzpyrc2x4ns1fh84m8.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cmm0bb003j6os7ttwppuwlooi",
+   "file": "GET_api_review_cmm0bb003j6os7ttwppuwlooi.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cmmz91twhkzcnpmq8f8pm73i4",
+   "file": "GET_api_review_cmmz91twhkzcnpmq8f8pm73i4.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cmos00oyf2jyxdoahkv50s9j1",
+   "file": "GET_api_review_cmos00oyf2jyxdoahkv50s9j1.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cmp16ilxj7afsp2i6jwpytdlp",
+   "file": "GET_api_review_cmp16ilxj7afsp2i6jwpytdlp.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cmpcdr8uxkhmhlgg91cjiy6jf",
+   "file": "GET_api_review_cmpcdr8uxkhmhlgg91cjiy6jf.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cmpckq65zynbcezgsdug1hn3g",
+   "file": "GET_api_review_cmpckq65zynbcezgsdug1hn3g.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cmqh8zjsvlnuyq7f24owu3g4i",
+   "file": "GET_api_review_cmqh8zjsvlnuyq7f24owu3g4i.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cmrh50b6306jk8aecxv603tjf",
+   "file": "GET_api_review_cmrh50b6306jk8aecxv603tjf.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cmsqtlqeieei16pu8kvr3jkcd",
+   "file": "GET_api_review_cmsqtlqeieei16pu8kvr3jkcd.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cmss7ke0cyza1g96j13djaba9",
+   "file": "GET_api_review_cmss7ke0cyza1g96j13djaba9.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cmt4oupo6mkyev37mimi4zi90",
+   "file": "GET_api_review_cmt4oupo6mkyev37mimi4zi90.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cmuiis3aktoq8d299j90i4r67",
+   "file": "GET_api_review_cmuiis3aktoq8d299j90i4r67.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cmvhevzu8q99ebvoyg9ts8oyg",
+   "file": "GET_api_review_cmvhevzu8q99ebvoyg9ts8oyg.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cmwq8in95onvsfgzem7ovdkv5",
+   "file": "GET_api_review_cmwq8in95onvsfgzem7ovdkv5.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cmwz9m19nmogxpplk37mmamum",
+   "file": "GET_api_review_cmwz9m19nmogxpplk37mmamum.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cmxf814kvxykm9wdry95a7m5q",
+   "file": "GET_api_review_cmxf814kvxykm9wdry95a7m5q.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cmxopp6oyndbhw9hw7k7o764c",
+   "file": "GET_api_review_cmxopp6oyndbhw9hw7k7o764c.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cmy5zdy7xl5f7lgyaj7a71j4l",
+   "file": "GET_api_review_cmy5zdy7xl5f7lgyaj7a71j4l.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cmzwltlt61g31kjd1t89541z3",
+   "file": "GET_api_review_cmzwltlt61g31kjd1t89541z3.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/share/xyz2qr72",
+   "file": "GET_api_share_xyz2qr72.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/shared-positions/nt3q5sa2",
+   "file": "GET_api_shared-positions_nt3q5sa2.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/system/notice",
+   "file": "GET_api_system_notice.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/tournament-invites/0QCFGXHW",
+   "file": "GET_api_tournament-invites_0QCFGXHW.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/tournament-invites/53RJVAQ2",
+   "file": "GET_api_tournament-invites_53RJVAQ2.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/tournament-invites/5JGK9C0J",
+   "file": "GET_api_tournament-invites_5JGK9C0J.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/tournament-invites/6AS7939B",
+   "file": "GET_api_tournament-invites_6AS7939B.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/tournament-invites/GBGG9CJ4",
+   "file": "GET_api_tournament-invites_GBGG9CJ4.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/tournament-invites/JB9N6C1V",
+   "file": "GET_api_tournament-invites_JB9N6C1V.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/tournament-invites/QBEZ3MQD",
+   "file": "GET_api_tournament-invites_QBEZ3MQD.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/tournament-invites/RQ834YQT",
+   "file": "GET_api_tournament-invites_RQ834YQT.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/tournament-invites/T7JTVR6D",
+   "file": "GET_api_tournament-invites_T7JTVR6D.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/tournament-invites/WESAEJ5Y",
+   "file": "GET_api_tournament-invites_WESAEJ5Y.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/tournament-invites/ZDZ218E2",
+   "file": "GET_api_tournament-invites_ZDZ218E2.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/tournaments/boxing-day-blitz",
+   "file": "GET_api_tournaments_boxing-day-blitz.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/tournaments/bullet-before-dinner",
+   "file": "GET_api_tournaments_bullet-before-dinner.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/tournaments/christmas-eve-arena",
+   "file": "GET_api_tournaments_christmas-eve-arena.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/tournaments/endgame-evening",
+   "file": "GET_api_tournaments_endgame-evening.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/tournaments/fischer-friday",
+   "file": "GET_api_tournaments_fischer-friday.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/tournaments/game-of-the-century-cup",
+   "file": "GET_api_tournaments_game-of-the-century-cup.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/tournaments/immortal-game-night",
+   "file": "GET_api_tournaments_immortal-game-night.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/tournaments/kasparov-night",
+   "file": "GET_api_tournaments_kasparov-night.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/tournaments/midwinter-opera-arena",
+   "file": "GET_api_tournaments_midwinter-opera-arena.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/tournaments/new-year-morphy-cup",
+   "file": "GET_api_tournaments_new-year-morphy-cup.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/tournaments/owls-and-friends",
+   "file": "GET_api_tournaments_owls-and-friends.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/train/bank",
+   "query": {
+    "phase": "endgame"
+   },
+   "file": "GET_api_train_bank__phase=endgame.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/train/bank",
+   "query": {
+    "phase": "middlegame"
+   },
+   "file": "GET_api_train_bank__phase=middlegame.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/train/bank",
+   "query": {
+    "phase": "opening"
+   },
+   "file": "GET_api_train_bank__phase=opening.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/train/bank",
+   "query": {
+    "source": "missed"
+   },
+   "file": "GET_api_train_bank__source=missed.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/train/bank",
+   "query": {
+    "source": "own"
+   },
+   "file": "GET_api_train_bank__source=own.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/train/bank",
+   "query": {
+    "theme": "hangingPiece"
+   },
+   "file": "GET_api_train_bank__theme=hangingPiece.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/train/bank",
+   "query": {
+    "theme": "middlegame"
+   },
+   "file": "GET_api_train_bank__theme=middlegame.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/train/bank",
+   "query": {
+    "theme": "opening"
+   },
+   "file": "GET_api_train_bank__theme=opening.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/train/bank",
+   "query": {
+    "theme": "rc:kingSafety"
+   },
+   "file": "GET_api_train_bank__theme=rc-kingSafety.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/train/bank",
+   "query": {
+    "theme": "rc:missedThreat"
+   },
+   "file": "GET_api_train_bank__theme=rc-missedThreat.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/train/bank",
+   "query": {
+    "theme": "rc:recapture"
+   },
+   "file": "GET_api_train_bank__theme=rc-recapture.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/train/bank",
+   "file": "GET_api_train_bank.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/train/prefs",
+   "file": "GET_api_train_prefs.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/train/themes",
+   "file": "GET_api_train_themes.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/train/today",
+   "file": "GET_api_train_today.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/train/weakness",
+   "file": "GET_api_train_weakness.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/usernames/availability",
+   "query": {
+    "u": "admin"
+   },
+   "file": "GET_api_usernames_availability__u=admin.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/usernames/availability",
+   "query": {
+    "u": "vera_b"
+   },
+   "file": "GET_api_usernames_availability__u=vera-b.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/usernames/availability",
+   "file": "GET_api_usernames_availability.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/challenges/{code}",
+   "file": "GET_api_challenges_{code}.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/share/{code}",
+   "file": "GET_api_share_{code}.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/shared-positions/{code}",
+   "file": "GET_api_shared-positions_{code}.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/accounts/chesscom/preview",
+   "file": "GET_api_accounts_chesscom_preview.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/accounts/lichess/preview",
+   "file": "GET_api_accounts_lichess_preview.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/catalog/legends/adolf-anderssen",
+   "file": "GET_api_catalog_legends_adolf-anderssen.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/catalog/legends/alexander-alekhine",
+   "file": "GET_api_catalog_legends_alexander-alekhine.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/catalog/legends/alexei-shirov",
+   "file": "GET_api_catalog_legends_alexei-shirov.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/catalog/legends/bobby-fischer",
+   "file": "GET_api_catalog_legends_bobby-fischer.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/catalog/legends/emanuel-lasker",
+   "file": "GET_api_catalog_legends_emanuel-lasker.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/catalog/legends/garry-kasparov",
+   "file": "GET_api_catalog_legends_garry-kasparov.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/catalog/legends/jose-raul-capablanca",
+   "file": "GET_api_catalog_legends_jose-raul-capablanca.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/catalog/legends/mikhail-botvinnik",
+   "file": "GET_api_catalog_legends_mikhail-botvinnik.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/catalog/legends/mikhail-tal",
+   "file": "GET_api_catalog_legends_mikhail-tal.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/catalog/legends/paul-morphy",
+   "file": "GET_api_catalog_legends_paul-morphy.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/catalog/legends/veselin-topalov",
+   "file": "GET_api_catalog_legends_veselin-topalov.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/catalog/legends/wilhelm-steinitz",
+   "file": "GET_api_catalog_legends_wilhelm-steinitz.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/content/legal/cookies",
+   "query": {
+    "platform": "android"
+   },
+   "file": "GET_api_content_legal_cookies__platform=android.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/content/legal/cookies",
+   "file": "GET_api_content_legal_cookies.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/content/legal/delete-account",
+   "query": {
+    "platform": "android"
+   },
+   "file": "GET_api_content_legal_delete-account__platform=android.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/content/legal/delete-account",
+   "file": "GET_api_content_legal_delete-account.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/content/legal/licenses",
+   "query": {
+    "platform": "android"
+   },
+   "file": "GET_api_content_legal_licenses__platform=android.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/content/legal/licenses",
+   "file": "GET_api_content_legal_licenses.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/content/legal/privacy",
+   "query": {
+    "platform": "android"
+   },
+   "file": "GET_api_content_legal_privacy__platform=android.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/content/legal/privacy",
+   "file": "GET_api_content_legal_privacy.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/content/legal/terms",
+   "query": {
+    "platform": "android"
+   },
+   "file": "GET_api_content_legal_terms__platform=android.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/content/legal/terms",
+   "file": "GET_api_content_legal_terms.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/games/cm0hdumnudvhhanl56x8eifnq/pgn",
+   "file": "GET_api_games_cm0hdumnudvhhanl56x8eifnq_pgn.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/games/cm11wrru3yo61iz1dd6fbqqdt/pgn",
+   "file": "GET_api_games_cm11wrru3yo61iz1dd6fbqqdt_pgn.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/games/cm1e6x3849urjy8wo1l2qtji2/pgn",
+   "file": "GET_api_games_cm1e6x3849urjy8wo1l2qtji2_pgn.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/games/cm20bs6mk9l4gu3udrm73l87m/pgn",
+   "file": "GET_api_games_cm20bs6mk9l4gu3udrm73l87m_pgn.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/games/cm30x8d81j406hu6xie0ede9h/pgn",
+   "file": "GET_api_games_cm30x8d81j406hu6xie0ede9h_pgn.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/games/cm41fhx4kfs6fdjer6zc1go71/pgn",
+   "file": "GET_api_games_cm41fhx4kfs6fdjer6zc1go71_pgn.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/games/cm4fmecejs4p60q1e6erzoo3r/pgn",
+   "file": "GET_api_games_cm4fmecejs4p60q1e6erzoo3r_pgn.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/games/cm6k2i7s5mq9crvk7bhvk2a4f/pgn",
+   "file": "GET_api_games_cm6k2i7s5mq9crvk7bhvk2a4f_pgn.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/games/cm6sh3rssoonjhv89l85va9br/pgn",
+   "file": "GET_api_games_cm6sh3rssoonjhv89l85va9br_pgn.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/games/cm6svdzdjemjdje8dre8bcqy4/pgn",
+   "file": "GET_api_games_cm6svdzdjemjdje8dre8bcqy4_pgn.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/games/cm7aosgb6mtp6n4m9x2vykzpc/pgn",
+   "file": "GET_api_games_cm7aosgb6mtp6n4m9x2vykzpc_pgn.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/games/cm7gujeif91m2431aaa6xa80o/pgn",
+   "file": "GET_api_games_cm7gujeif91m2431aaa6xa80o_pgn.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/games/cm7u2e48a5s5p494tgrurgp2r/pgn",
+   "file": "GET_api_games_cm7u2e48a5s5p494tgrurgp2r_pgn.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/games/cm85z53857lpsk0cnka4i9k72/pgn",
+   "file": "GET_api_games_cm85z53857lpsk0cnka4i9k72_pgn.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/games/cm8g4xcz6r4dohn18cc37nzrm/pgn",
+   "file": "GET_api_games_cm8g4xcz6r4dohn18cc37nzrm_pgn.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/games/cm8nd95byysebuppco459wkkm/pgn",
+   "file": "GET_api_games_cm8nd95byysebuppco459wkkm_pgn.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/games/cm8yhzmd650imt4amw0dupdku/pgn",
+   "file": "GET_api_games_cm8yhzmd650imt4amw0dupdku_pgn.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/games/cm9d9m9aaa3wrnxf9phi42a2j/pgn",
+   "file": "GET_api_games_cm9d9m9aaa3wrnxf9phi42a2j_pgn.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/games/cm9od8qvol359s1na8cgumsl2/pgn",
+   "file": "GET_api_games_cm9od8qvol359s1na8cgumsl2_pgn.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/games/cmardno9b34bxzyejz7zp3w9x/pgn",
+   "file": "GET_api_games_cmardno9b34bxzyejz7zp3w9x_pgn.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/games/cmb75equvu8lxbz5dg0yyph6c/pgn",
+   "file": "GET_api_games_cmb75equvu8lxbz5dg0yyph6c_pgn.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/games/cmbpcvql6iphp26wice0hclrf/pgn",
+   "file": "GET_api_games_cmbpcvql6iphp26wice0hclrf_pgn.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/games/cmbqbm4fgt127rw3kg0p28ov1/pgn",
+   "file": "GET_api_games_cmbqbm4fgt127rw3kg0p28ov1_pgn.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/games/cmdco5op79r1lewpl10ntuope/pgn",
+   "file": "GET_api_games_cmdco5op79r1lewpl10ntuope_pgn.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/games/cmdnk5hnq6zxd3ybns8ju1u76/pgn",
+   "file": "GET_api_games_cmdnk5hnq6zxd3ybns8ju1u76_pgn.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/games/cmdql8jnmu8dfwdm6xjfuki0p/pgn",
+   "file": "GET_api_games_cmdql8jnmu8dfwdm6xjfuki0p_pgn.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/games/cmdyzu0sv31dvcrgj54c14zk5/pgn",
+   "file": "GET_api_games_cmdyzu0sv31dvcrgj54c14zk5_pgn.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/games/cme0l2f8b0fzglp80ino0eyy6/pgn",
+   "file": "GET_api_games_cme0l2f8b0fzglp80ino0eyy6_pgn.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/games/cmf9ozhud0tguvgh4v20m5f8c/pgn",
+   "file": "GET_api_games_cmf9ozhud0tguvgh4v20m5f8c_pgn.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/games/cmfps8e7j22dsxxz5ns9erx64/pgn",
+   "file": "GET_api_games_cmfps8e7j22dsxxz5ns9erx64_pgn.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/games/cmgav74ko7dk15pjr5xv87mls/pgn",
+   "file": "GET_api_games_cmgav74ko7dk15pjr5xv87mls_pgn.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/games/cmgkxkl0827j208gf9bet3i7u/pgn",
+   "file": "GET_api_games_cmgkxkl0827j208gf9bet3i7u_pgn.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/games/cmh7tkomc6h768yo7e5ih7mgy/pgn",
+   "file": "GET_api_games_cmh7tkomc6h768yo7e5ih7mgy_pgn.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/games/cmhbvab1yml06iuhb0ift89x9/pgn",
+   "file": "GET_api_games_cmhbvab1yml06iuhb0ift89x9_pgn.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/games/cmho02ush5kg6i4pyqridvpbw/pgn",
+   "file": "GET_api_games_cmho02ush5kg6i4pyqridvpbw_pgn.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/games/cmi6ipt30kl9ywgstp9ku3fh6/pgn",
+   "file": "GET_api_games_cmi6ipt30kl9ywgstp9ku3fh6_pgn.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/games/cmj0b0wut6xw0u7v20rgm3fes/pgn",
+   "file": "GET_api_games_cmj0b0wut6xw0u7v20rgm3fes_pgn.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/games/cmkxd08fzpyrc2x4ns1fh84m8/pgn",
+   "file": "GET_api_games_cmkxd08fzpyrc2x4ns1fh84m8_pgn.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/games/cmmz91twhkzcnpmq8f8pm73i4/pgn",
+   "file": "GET_api_games_cmmz91twhkzcnpmq8f8pm73i4_pgn.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/games/cmos00oyf2jyxdoahkv50s9j1/pgn",
+   "file": "GET_api_games_cmos00oyf2jyxdoahkv50s9j1_pgn.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/games/cmpcdr8uxkhmhlgg91cjiy6jf/pgn",
+   "file": "GET_api_games_cmpcdr8uxkhmhlgg91cjiy6jf_pgn.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/games/cmpckq65zynbcezgsdug1hn3g/pgn",
+   "file": "GET_api_games_cmpckq65zynbcezgsdug1hn3g_pgn.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/games/cmqh8zjsvlnuyq7f24owu3g4i/pgn",
+   "file": "GET_api_games_cmqh8zjsvlnuyq7f24owu3g4i_pgn.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/games/cmrh50b6306jk8aecxv603tjf/pgn",
+   "file": "GET_api_games_cmrh50b6306jk8aecxv603tjf_pgn.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/games/cmsqtlqeieei16pu8kvr3jkcd/pgn",
+   "file": "GET_api_games_cmsqtlqeieei16pu8kvr3jkcd_pgn.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/games/cmss7ke0cyza1g96j13djaba9/pgn",
+   "file": "GET_api_games_cmss7ke0cyza1g96j13djaba9_pgn.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/games/cmuiis3aktoq8d299j90i4r67/pgn",
+   "file": "GET_api_games_cmuiis3aktoq8d299j90i4r67_pgn.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/games/cmwq8in95onvsfgzem7ovdkv5/pgn",
+   "file": "GET_api_games_cmwq8in95onvsfgzem7ovdkv5_pgn.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/games/cmxopp6oyndbhw9hw7k7o764c/pgn",
+   "file": "GET_api_games_cmxopp6oyndbhw9hw7k7o764c_pgn.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/games/cmy5zdy7xl5f7lgyaj7a71j4l/pgn",
+   "file": "GET_api_games_cmy5zdy7xl5f7lgyaj7a71j4l_pgn.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/games/cmzwltlt61g31kjd1t89541z3/pgn",
+   "file": "GET_api_games_cmzwltlt61g31kjd1t89541z3_pgn.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/learn/lessons/anderssen-immortal-game",
+   "file": "GET_api_learn_lessons_anderssen-immortal-game.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/learn/lessons/morphy-opera-game",
+   "file": "GET_api_learn_lessons_morphy-opera-game.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/learn/lessons/shirov-bishop-h3",
+   "file": "GET_api_learn_lessons_shirov-bishop-h3.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/export/download",
+   "file": "GET_api_me_export_download.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/games/export.pgn",
+   "file": "GET_api_me_games_export.pgn.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/players/search",
+   "query": {
+    "q": "knight"
+   },
+   "file": "GET_api_me_players_search__q=knight.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/players/search",
+   "query": {
+    "q": "tal"
+   },
+   "file": "GET_api_me_players_search__q=tal.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/players/search",
+   "query": {
+    "q": "vera"
+   },
+   "file": "GET_api_me_players_search__q=vera.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/players/search",
+   "query": {
+    "q": "zug"
+   },
+   "file": "GET_api_me_players_search__q=zug.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/players/search",
+   "file": "GET_api_me_players_search.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/profile/overview",
+   "file": "GET_api_me_profile_overview.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/players/bishop_pair_bob/games",
+   "file": "GET_api_players_bishop_pair_bob_games.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/players/bishop_pair_bob/me",
+   "file": "GET_api_players_bishop_pair_bob_me.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/players/e4_enjoyer/games",
+   "file": "GET_api_players_e4_enjoyer_games.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/players/e4_enjoyer/me",
+   "file": "GET_api_players_e4_enjoyer_me.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/players/gm_wannabe/games",
+   "file": "GET_api_players_gm_wannabe_games.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/players/gm_wannabe/me",
+   "file": "GET_api_players_gm_wannabe_me.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/players/hypermodern_g/games",
+   "file": "GET_api_players_hypermodern_g_games.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/players/hypermodern_g/me",
+   "file": "GET_api_players_hypermodern_g_me.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/players/knightowl_88/games",
+   "file": "GET_api_players_knightowl_88_games.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/players/knightowl_88/me",
+   "file": "GET_api_players_knightowl_88_me.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/players/knightowl_88/milestones",
+   "file": "GET_api_players_knightowl_88_milestones.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/players/knightowl_88/stats",
+   "query": {
+    "pool": "blitz"
+   },
+   "file": "GET_api_players_knightowl_88_stats__pool=blitz.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/players/knightowl_88/stats",
+   "query": {
+    "pool": "bullet"
+   },
+   "file": "GET_api_players_knightowl_88_stats__pool=bullet.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/players/knightowl_88/stats",
+   "query": {
+    "pool": "rapid"
+   },
+   "file": "GET_api_players_knightowl_88_stats__pool=rapid.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/players/knightowl_88/stats",
+   "file": "GET_api_players_knightowl_88_stats.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/players/knightrider_ro/games",
+   "file": "GET_api_players_knightrider_ro_games.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/players/knightrider_ro/me",
+   "file": "GET_api_players_knightrider_ro_me.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/players/lucena_now/games",
+   "file": "GET_api_players_lucena_now_games.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/players/lucena_now/me",
+   "file": "GET_api_players_lucena_now_me.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/players/martin_k/games",
+   "file": "GET_api_players_martin_k_games.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/players/martin_k/me",
+   "file": "GET_api_players_martin_k_me.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/players/opposite_sq/games",
+   "file": "GET_api_players_opposite_sq_games.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/players/opposite_sq/me",
+   "file": "GET_api_players_opposite_sq_me.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/players/pawnstorm22/games",
+   "file": "GET_api_players_pawnstorm22_games.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/players/pawnstorm22/me",
+   "file": "GET_api_players_pawnstorm22_me.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/players/quiet_move_ana/games",
+   "file": "GET_api_players_quiet_move_ana_games.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/players/quiet_move_ana/me",
+   "file": "GET_api_players_quiet_move_ana_me.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/players/rook_lift_lu/games",
+   "file": "GET_api_players_rook_lift_lu_games.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/players/rook_lift_lu/me",
+   "file": "GET_api_players_rook_lift_lu_me.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/players/tal_fan_77/games",
+   "file": "GET_api_players_tal_fan_77_games.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/players/tal_fan_77/me",
+   "file": "GET_api_players_tal_fan_77_me.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/players/vera_b/games",
+   "file": "GET_api_players_vera_b_games.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/players/vera_b/me",
+   "file": "GET_api_players_vera_b_me.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/players/zugzwang_zoe/games",
+   "file": "GET_api_players_zugzwang_zoe_games.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/players/zugzwang_zoe/me",
+   "file": "GET_api_players_zugzwang_zoe_me.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cm0hdumnudvhhanl56x8eifnq/complete",
+   "file": "GET_api_review_cm0hdumnudvhhanl56x8eifnq_complete.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cm0hdumnudvhhanl56x8eifnq/pgn",
+   "file": "GET_api_review_cm0hdumnudvhhanl56x8eifnq_pgn.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cm0hdumnudvhhanl56x8eifnq/status",
+   "file": "GET_api_review_cm0hdumnudvhhanl56x8eifnq_status.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cm11wrru3yo61iz1dd6fbqqdt/complete",
+   "file": "GET_api_review_cm11wrru3yo61iz1dd6fbqqdt_complete.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cm11wrru3yo61iz1dd6fbqqdt/pgn",
+   "file": "GET_api_review_cm11wrru3yo61iz1dd6fbqqdt_pgn.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cm11wrru3yo61iz1dd6fbqqdt/status",
+   "file": "GET_api_review_cm11wrru3yo61iz1dd6fbqqdt_status.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cm1e6x3849urjy8wo1l2qtji2/complete",
+   "file": "GET_api_review_cm1e6x3849urjy8wo1l2qtji2_complete.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cm1e6x3849urjy8wo1l2qtji2/pgn",
+   "file": "GET_api_review_cm1e6x3849urjy8wo1l2qtji2_pgn.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cm1e6x3849urjy8wo1l2qtji2/status",
+   "file": "GET_api_review_cm1e6x3849urjy8wo1l2qtji2_status.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cm20bs6mk9l4gu3udrm73l87m/complete",
+   "file": "GET_api_review_cm20bs6mk9l4gu3udrm73l87m_complete.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cm20bs6mk9l4gu3udrm73l87m/pgn",
+   "file": "GET_api_review_cm20bs6mk9l4gu3udrm73l87m_pgn.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cm20bs6mk9l4gu3udrm73l87m/status",
+   "file": "GET_api_review_cm20bs6mk9l4gu3udrm73l87m_status.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cm30x8d81j406hu6xie0ede9h/complete",
+   "file": "GET_api_review_cm30x8d81j406hu6xie0ede9h_complete.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cm30x8d81j406hu6xie0ede9h/pgn",
+   "file": "GET_api_review_cm30x8d81j406hu6xie0ede9h_pgn.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cm30x8d81j406hu6xie0ede9h/status",
+   "file": "GET_api_review_cm30x8d81j406hu6xie0ede9h_status.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cm41fhx4kfs6fdjer6zc1go71/complete",
+   "file": "GET_api_review_cm41fhx4kfs6fdjer6zc1go71_complete.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cm41fhx4kfs6fdjer6zc1go71/pgn",
+   "file": "GET_api_review_cm41fhx4kfs6fdjer6zc1go71_pgn.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cm41fhx4kfs6fdjer6zc1go71/status",
+   "file": "GET_api_review_cm41fhx4kfs6fdjer6zc1go71_status.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cm4fmecejs4p60q1e6erzoo3r/complete",
+   "file": "GET_api_review_cm4fmecejs4p60q1e6erzoo3r_complete.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cm4fmecejs4p60q1e6erzoo3r/pgn",
+   "file": "GET_api_review_cm4fmecejs4p60q1e6erzoo3r_pgn.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cm4fmecejs4p60q1e6erzoo3r/status",
+   "file": "GET_api_review_cm4fmecejs4p60q1e6erzoo3r_status.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cm4wq2dmd6od676ku7emirzfq/status",
+   "file": "GET_api_review_cm4wq2dmd6od676ku7emirzfq_status.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cm6k2i7s5mq9crvk7bhvk2a4f/complete",
+   "file": "GET_api_review_cm6k2i7s5mq9crvk7bhvk2a4f_complete.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cm6k2i7s5mq9crvk7bhvk2a4f/pgn",
+   "file": "GET_api_review_cm6k2i7s5mq9crvk7bhvk2a4f_pgn.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cm6k2i7s5mq9crvk7bhvk2a4f/status",
+   "file": "GET_api_review_cm6k2i7s5mq9crvk7bhvk2a4f_status.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cm6sh3rssoonjhv89l85va9br/complete",
+   "file": "GET_api_review_cm6sh3rssoonjhv89l85va9br_complete.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cm6sh3rssoonjhv89l85va9br/pgn",
+   "file": "GET_api_review_cm6sh3rssoonjhv89l85va9br_pgn.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cm6sh3rssoonjhv89l85va9br/status",
+   "file": "GET_api_review_cm6sh3rssoonjhv89l85va9br_status.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cm6svdzdjemjdje8dre8bcqy4/complete",
+   "file": "GET_api_review_cm6svdzdjemjdje8dre8bcqy4_complete.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cm6svdzdjemjdje8dre8bcqy4/pgn",
+   "file": "GET_api_review_cm6svdzdjemjdje8dre8bcqy4_pgn.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cm6svdzdjemjdje8dre8bcqy4/status",
+   "file": "GET_api_review_cm6svdzdjemjdje8dre8bcqy4_status.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cm7aosgb6mtp6n4m9x2vykzpc/complete",
+   "file": "GET_api_review_cm7aosgb6mtp6n4m9x2vykzpc_complete.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cm7aosgb6mtp6n4m9x2vykzpc/pgn",
+   "file": "GET_api_review_cm7aosgb6mtp6n4m9x2vykzpc_pgn.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cm7aosgb6mtp6n4m9x2vykzpc/status",
+   "file": "GET_api_review_cm7aosgb6mtp6n4m9x2vykzpc_status.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cm7gujeif91m2431aaa6xa80o/complete",
+   "file": "GET_api_review_cm7gujeif91m2431aaa6xa80o_complete.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cm7gujeif91m2431aaa6xa80o/pgn",
+   "file": "GET_api_review_cm7gujeif91m2431aaa6xa80o_pgn.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cm7gujeif91m2431aaa6xa80o/status",
+   "file": "GET_api_review_cm7gujeif91m2431aaa6xa80o_status.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cm7u2e48a5s5p494tgrurgp2r/complete",
+   "file": "GET_api_review_cm7u2e48a5s5p494tgrurgp2r_complete.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cm7u2e48a5s5p494tgrurgp2r/pgn",
+   "file": "GET_api_review_cm7u2e48a5s5p494tgrurgp2r_pgn.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cm7u2e48a5s5p494tgrurgp2r/status",
+   "file": "GET_api_review_cm7u2e48a5s5p494tgrurgp2r_status.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cm85z53857lpsk0cnka4i9k72/complete",
+   "file": "GET_api_review_cm85z53857lpsk0cnka4i9k72_complete.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cm85z53857lpsk0cnka4i9k72/pgn",
+   "file": "GET_api_review_cm85z53857lpsk0cnka4i9k72_pgn.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cm85z53857lpsk0cnka4i9k72/status",
+   "file": "GET_api_review_cm85z53857lpsk0cnka4i9k72_status.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cm8g4xcz6r4dohn18cc37nzrm/complete",
+   "file": "GET_api_review_cm8g4xcz6r4dohn18cc37nzrm_complete.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cm8g4xcz6r4dohn18cc37nzrm/pgn",
+   "file": "GET_api_review_cm8g4xcz6r4dohn18cc37nzrm_pgn.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cm8g4xcz6r4dohn18cc37nzrm/status",
+   "file": "GET_api_review_cm8g4xcz6r4dohn18cc37nzrm_status.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cm8nd95byysebuppco459wkkm/complete",
+   "file": "GET_api_review_cm8nd95byysebuppco459wkkm_complete.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cm8nd95byysebuppco459wkkm/pgn",
+   "file": "GET_api_review_cm8nd95byysebuppco459wkkm_pgn.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cm8nd95byysebuppco459wkkm/status",
+   "file": "GET_api_review_cm8nd95byysebuppco459wkkm_status.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cm8yhzmd650imt4amw0dupdku/complete",
+   "file": "GET_api_review_cm8yhzmd650imt4amw0dupdku_complete.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cm8yhzmd650imt4amw0dupdku/pgn",
+   "file": "GET_api_review_cm8yhzmd650imt4amw0dupdku_pgn.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cm8yhzmd650imt4amw0dupdku/status",
+   "file": "GET_api_review_cm8yhzmd650imt4amw0dupdku_status.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cm9d9m9aaa3wrnxf9phi42a2j/complete",
+   "file": "GET_api_review_cm9d9m9aaa3wrnxf9phi42a2j_complete.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cm9d9m9aaa3wrnxf9phi42a2j/pgn",
+   "file": "GET_api_review_cm9d9m9aaa3wrnxf9phi42a2j_pgn.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cm9d9m9aaa3wrnxf9phi42a2j/status",
+   "file": "GET_api_review_cm9d9m9aaa3wrnxf9phi42a2j_status.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cm9od8qvol359s1na8cgumsl2/complete",
+   "file": "GET_api_review_cm9od8qvol359s1na8cgumsl2_complete.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cm9od8qvol359s1na8cgumsl2/pgn",
+   "file": "GET_api_review_cm9od8qvol359s1na8cgumsl2_pgn.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cm9od8qvol359s1na8cgumsl2/status",
+   "file": "GET_api_review_cm9od8qvol359s1na8cgumsl2_status.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cmardno9b34bxzyejz7zp3w9x/complete",
+   "file": "GET_api_review_cmardno9b34bxzyejz7zp3w9x_complete.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cmardno9b34bxzyejz7zp3w9x/pgn",
+   "file": "GET_api_review_cmardno9b34bxzyejz7zp3w9x_pgn.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cmardno9b34bxzyejz7zp3w9x/status",
+   "file": "GET_api_review_cmardno9b34bxzyejz7zp3w9x_status.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cmb75equvu8lxbz5dg0yyph6c/complete",
+   "file": "GET_api_review_cmb75equvu8lxbz5dg0yyph6c_complete.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cmb75equvu8lxbz5dg0yyph6c/pgn",
+   "file": "GET_api_review_cmb75equvu8lxbz5dg0yyph6c_pgn.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cmb75equvu8lxbz5dg0yyph6c/status",
+   "file": "GET_api_review_cmb75equvu8lxbz5dg0yyph6c_status.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cmbpcvql6iphp26wice0hclrf/complete",
+   "file": "GET_api_review_cmbpcvql6iphp26wice0hclrf_complete.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cmbpcvql6iphp26wice0hclrf/pgn",
+   "file": "GET_api_review_cmbpcvql6iphp26wice0hclrf_pgn.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cmbpcvql6iphp26wice0hclrf/status",
+   "file": "GET_api_review_cmbpcvql6iphp26wice0hclrf_status.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cmbqbm4fgt127rw3kg0p28ov1/complete",
+   "file": "GET_api_review_cmbqbm4fgt127rw3kg0p28ov1_complete.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cmbqbm4fgt127rw3kg0p28ov1/pgn",
+   "file": "GET_api_review_cmbqbm4fgt127rw3kg0p28ov1_pgn.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cmbqbm4fgt127rw3kg0p28ov1/status",
+   "file": "GET_api_review_cmbqbm4fgt127rw3kg0p28ov1_status.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cmd2o9kwbldd38x6wwozhl8ak/status",
+   "file": "GET_api_review_cmd2o9kwbldd38x6wwozhl8ak_status.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cmdco5op79r1lewpl10ntuope/complete",
+   "file": "GET_api_review_cmdco5op79r1lewpl10ntuope_complete.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cmdco5op79r1lewpl10ntuope/pgn",
+   "file": "GET_api_review_cmdco5op79r1lewpl10ntuope_pgn.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cmdco5op79r1lewpl10ntuope/status",
+   "file": "GET_api_review_cmdco5op79r1lewpl10ntuope_status.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cmdnk5hnq6zxd3ybns8ju1u76/complete",
+   "file": "GET_api_review_cmdnk5hnq6zxd3ybns8ju1u76_complete.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cmdnk5hnq6zxd3ybns8ju1u76/legend",
+   "file": "GET_api_review_cmdnk5hnq6zxd3ybns8ju1u76_legend.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cmdnk5hnq6zxd3ybns8ju1u76/pgn",
+   "file": "GET_api_review_cmdnk5hnq6zxd3ybns8ju1u76_pgn.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cmdnk5hnq6zxd3ybns8ju1u76/status",
+   "file": "GET_api_review_cmdnk5hnq6zxd3ybns8ju1u76_status.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cmdql8jnmu8dfwdm6xjfuki0p/complete",
+   "file": "GET_api_review_cmdql8jnmu8dfwdm6xjfuki0p_complete.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cmdql8jnmu8dfwdm6xjfuki0p/pgn",
+   "file": "GET_api_review_cmdql8jnmu8dfwdm6xjfuki0p_pgn.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cmdql8jnmu8dfwdm6xjfuki0p/status",
+   "file": "GET_api_review_cmdql8jnmu8dfwdm6xjfuki0p_status.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cmdyzu0sv31dvcrgj54c14zk5/complete",
+   "file": "GET_api_review_cmdyzu0sv31dvcrgj54c14zk5_complete.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cmdyzu0sv31dvcrgj54c14zk5/pgn",
+   "file": "GET_api_review_cmdyzu0sv31dvcrgj54c14zk5_pgn.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cmdyzu0sv31dvcrgj54c14zk5/status",
+   "file": "GET_api_review_cmdyzu0sv31dvcrgj54c14zk5_status.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cme0l2f8b0fzglp80ino0eyy6/complete",
+   "file": "GET_api_review_cme0l2f8b0fzglp80ino0eyy6_complete.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cme0l2f8b0fzglp80ino0eyy6/pgn",
+   "file": "GET_api_review_cme0l2f8b0fzglp80ino0eyy6_pgn.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cme0l2f8b0fzglp80ino0eyy6/status",
+   "file": "GET_api_review_cme0l2f8b0fzglp80ino0eyy6_status.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cmf9ozhud0tguvgh4v20m5f8c/complete",
+   "file": "GET_api_review_cmf9ozhud0tguvgh4v20m5f8c_complete.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cmf9ozhud0tguvgh4v20m5f8c/pgn",
+   "file": "GET_api_review_cmf9ozhud0tguvgh4v20m5f8c_pgn.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cmf9ozhud0tguvgh4v20m5f8c/status",
+   "file": "GET_api_review_cmf9ozhud0tguvgh4v20m5f8c_status.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cmfps8e7j22dsxxz5ns9erx64/complete",
+   "file": "GET_api_review_cmfps8e7j22dsxxz5ns9erx64_complete.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cmfps8e7j22dsxxz5ns9erx64/pgn",
+   "file": "GET_api_review_cmfps8e7j22dsxxz5ns9erx64_pgn.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cmfps8e7j22dsxxz5ns9erx64/status",
+   "file": "GET_api_review_cmfps8e7j22dsxxz5ns9erx64_status.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cmgav74ko7dk15pjr5xv87mls/complete",
+   "file": "GET_api_review_cmgav74ko7dk15pjr5xv87mls_complete.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cmgav74ko7dk15pjr5xv87mls/pgn",
+   "file": "GET_api_review_cmgav74ko7dk15pjr5xv87mls_pgn.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cmgav74ko7dk15pjr5xv87mls/status",
+   "file": "GET_api_review_cmgav74ko7dk15pjr5xv87mls_status.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cmgkxkl0827j208gf9bet3i7u/complete",
+   "file": "GET_api_review_cmgkxkl0827j208gf9bet3i7u_complete.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cmgkxkl0827j208gf9bet3i7u/pgn",
+   "file": "GET_api_review_cmgkxkl0827j208gf9bet3i7u_pgn.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cmgkxkl0827j208gf9bet3i7u/status",
+   "file": "GET_api_review_cmgkxkl0827j208gf9bet3i7u_status.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cmh7tkomc6h768yo7e5ih7mgy/complete",
+   "file": "GET_api_review_cmh7tkomc6h768yo7e5ih7mgy_complete.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cmh7tkomc6h768yo7e5ih7mgy/pgn",
+   "file": "GET_api_review_cmh7tkomc6h768yo7e5ih7mgy_pgn.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cmh7tkomc6h768yo7e5ih7mgy/status",
+   "file": "GET_api_review_cmh7tkomc6h768yo7e5ih7mgy_status.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cmhbvab1yml06iuhb0ift89x9/complete",
+   "file": "GET_api_review_cmhbvab1yml06iuhb0ift89x9_complete.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cmhbvab1yml06iuhb0ift89x9/pgn",
+   "file": "GET_api_review_cmhbvab1yml06iuhb0ift89x9_pgn.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cmhbvab1yml06iuhb0ift89x9/status",
+   "file": "GET_api_review_cmhbvab1yml06iuhb0ift89x9_status.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cmho02ush5kg6i4pyqridvpbw/complete",
+   "file": "GET_api_review_cmho02ush5kg6i4pyqridvpbw_complete.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cmho02ush5kg6i4pyqridvpbw/pgn",
+   "file": "GET_api_review_cmho02ush5kg6i4pyqridvpbw_pgn.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cmho02ush5kg6i4pyqridvpbw/status",
+   "file": "GET_api_review_cmho02ush5kg6i4pyqridvpbw_status.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cmi6ipt30kl9ywgstp9ku3fh6/complete",
+   "file": "GET_api_review_cmi6ipt30kl9ywgstp9ku3fh6_complete.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cmi6ipt30kl9ywgstp9ku3fh6/pgn",
+   "file": "GET_api_review_cmi6ipt30kl9ywgstp9ku3fh6_pgn.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cmi6ipt30kl9ywgstp9ku3fh6/status",
+   "file": "GET_api_review_cmi6ipt30kl9ywgstp9ku3fh6_status.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cmj0b0wut6xw0u7v20rgm3fes/complete",
+   "file": "GET_api_review_cmj0b0wut6xw0u7v20rgm3fes_complete.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cmj0b0wut6xw0u7v20rgm3fes/pgn",
+   "file": "GET_api_review_cmj0b0wut6xw0u7v20rgm3fes_pgn.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cmj0b0wut6xw0u7v20rgm3fes/status",
+   "file": "GET_api_review_cmj0b0wut6xw0u7v20rgm3fes_status.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cmkxd08fzpyrc2x4ns1fh84m8/complete",
+   "file": "GET_api_review_cmkxd08fzpyrc2x4ns1fh84m8_complete.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cmkxd08fzpyrc2x4ns1fh84m8/pgn",
+   "file": "GET_api_review_cmkxd08fzpyrc2x4ns1fh84m8_pgn.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cmkxd08fzpyrc2x4ns1fh84m8/status",
+   "file": "GET_api_review_cmkxd08fzpyrc2x4ns1fh84m8_status.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cmm0bb003j6os7ttwppuwlooi/status",
+   "file": "GET_api_review_cmm0bb003j6os7ttwppuwlooi_status.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cmmz91twhkzcnpmq8f8pm73i4/complete",
+   "file": "GET_api_review_cmmz91twhkzcnpmq8f8pm73i4_complete.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cmmz91twhkzcnpmq8f8pm73i4/pgn",
+   "file": "GET_api_review_cmmz91twhkzcnpmq8f8pm73i4_pgn.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cmmz91twhkzcnpmq8f8pm73i4/status",
+   "file": "GET_api_review_cmmz91twhkzcnpmq8f8pm73i4_status.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cmos00oyf2jyxdoahkv50s9j1/complete",
+   "file": "GET_api_review_cmos00oyf2jyxdoahkv50s9j1_complete.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cmos00oyf2jyxdoahkv50s9j1/pgn",
+   "file": "GET_api_review_cmos00oyf2jyxdoahkv50s9j1_pgn.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cmos00oyf2jyxdoahkv50s9j1/status",
+   "file": "GET_api_review_cmos00oyf2jyxdoahkv50s9j1_status.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cmp16ilxj7afsp2i6jwpytdlp/status",
+   "file": "GET_api_review_cmp16ilxj7afsp2i6jwpytdlp_status.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cmpcdr8uxkhmhlgg91cjiy6jf/complete",
+   "file": "GET_api_review_cmpcdr8uxkhmhlgg91cjiy6jf_complete.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cmpcdr8uxkhmhlgg91cjiy6jf/pgn",
+   "file": "GET_api_review_cmpcdr8uxkhmhlgg91cjiy6jf_pgn.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cmpcdr8uxkhmhlgg91cjiy6jf/status",
+   "file": "GET_api_review_cmpcdr8uxkhmhlgg91cjiy6jf_status.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cmpckq65zynbcezgsdug1hn3g/complete",
+   "file": "GET_api_review_cmpckq65zynbcezgsdug1hn3g_complete.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cmpckq65zynbcezgsdug1hn3g/pgn",
+   "file": "GET_api_review_cmpckq65zynbcezgsdug1hn3g_pgn.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cmpckq65zynbcezgsdug1hn3g/status",
+   "file": "GET_api_review_cmpckq65zynbcezgsdug1hn3g_status.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cmqh8zjsvlnuyq7f24owu3g4i/complete",
+   "file": "GET_api_review_cmqh8zjsvlnuyq7f24owu3g4i_complete.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cmqh8zjsvlnuyq7f24owu3g4i/pgn",
+   "file": "GET_api_review_cmqh8zjsvlnuyq7f24owu3g4i_pgn.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cmqh8zjsvlnuyq7f24owu3g4i/status",
+   "file": "GET_api_review_cmqh8zjsvlnuyq7f24owu3g4i_status.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cmrh50b6306jk8aecxv603tjf/complete",
+   "file": "GET_api_review_cmrh50b6306jk8aecxv603tjf_complete.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cmrh50b6306jk8aecxv603tjf/legend",
+   "file": "GET_api_review_cmrh50b6306jk8aecxv603tjf_legend.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cmrh50b6306jk8aecxv603tjf/pgn",
+   "file": "GET_api_review_cmrh50b6306jk8aecxv603tjf_pgn.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cmrh50b6306jk8aecxv603tjf/status",
+   "file": "GET_api_review_cmrh50b6306jk8aecxv603tjf_status.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cmsqtlqeieei16pu8kvr3jkcd/complete",
+   "file": "GET_api_review_cmsqtlqeieei16pu8kvr3jkcd_complete.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cmsqtlqeieei16pu8kvr3jkcd/legend",
+   "file": "GET_api_review_cmsqtlqeieei16pu8kvr3jkcd_legend.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cmsqtlqeieei16pu8kvr3jkcd/pgn",
+   "file": "GET_api_review_cmsqtlqeieei16pu8kvr3jkcd_pgn.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cmsqtlqeieei16pu8kvr3jkcd/status",
+   "file": "GET_api_review_cmsqtlqeieei16pu8kvr3jkcd_status.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cmss7ke0cyza1g96j13djaba9/complete",
+   "file": "GET_api_review_cmss7ke0cyza1g96j13djaba9_complete.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cmss7ke0cyza1g96j13djaba9/pgn",
+   "file": "GET_api_review_cmss7ke0cyza1g96j13djaba9_pgn.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cmss7ke0cyza1g96j13djaba9/status",
+   "file": "GET_api_review_cmss7ke0cyza1g96j13djaba9_status.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cmt4oupo6mkyev37mimi4zi90/status",
+   "file": "GET_api_review_cmt4oupo6mkyev37mimi4zi90_status.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cmuiis3aktoq8d299j90i4r67/complete",
+   "file": "GET_api_review_cmuiis3aktoq8d299j90i4r67_complete.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cmuiis3aktoq8d299j90i4r67/pgn",
+   "file": "GET_api_review_cmuiis3aktoq8d299j90i4r67_pgn.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cmuiis3aktoq8d299j90i4r67/status",
+   "file": "GET_api_review_cmuiis3aktoq8d299j90i4r67_status.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cmvhevzu8q99ebvoyg9ts8oyg/status",
+   "file": "GET_api_review_cmvhevzu8q99ebvoyg9ts8oyg_status.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cmwq8in95onvsfgzem7ovdkv5/complete",
+   "file": "GET_api_review_cmwq8in95onvsfgzem7ovdkv5_complete.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cmwq8in95onvsfgzem7ovdkv5/pgn",
+   "file": "GET_api_review_cmwq8in95onvsfgzem7ovdkv5_pgn.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cmwq8in95onvsfgzem7ovdkv5/status",
+   "file": "GET_api_review_cmwq8in95onvsfgzem7ovdkv5_status.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cmwz9m19nmogxpplk37mmamum/status",
+   "file": "GET_api_review_cmwz9m19nmogxpplk37mmamum_status.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cmxf814kvxykm9wdry95a7m5q/status",
+   "file": "GET_api_review_cmxf814kvxykm9wdry95a7m5q_status.json",
+   "then": [
+    "GET_api_review_cmxf814kvxykm9wdry95a7m5q_status.2.json",
+    "GET_api_review_cmxf814kvxykm9wdry95a7m5q_status.3.json"
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cmxopp6oyndbhw9hw7k7o764c/complete",
+   "file": "GET_api_review_cmxopp6oyndbhw9hw7k7o764c_complete.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cmxopp6oyndbhw9hw7k7o764c/pgn",
+   "file": "GET_api_review_cmxopp6oyndbhw9hw7k7o764c_pgn.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cmxopp6oyndbhw9hw7k7o764c/status",
+   "file": "GET_api_review_cmxopp6oyndbhw9hw7k7o764c_status.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cmy5zdy7xl5f7lgyaj7a71j4l/complete",
+   "file": "GET_api_review_cmy5zdy7xl5f7lgyaj7a71j4l_complete.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cmy5zdy7xl5f7lgyaj7a71j4l/legend",
+   "file": "GET_api_review_cmy5zdy7xl5f7lgyaj7a71j4l_legend.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cmy5zdy7xl5f7lgyaj7a71j4l/pgn",
+   "file": "GET_api_review_cmy5zdy7xl5f7lgyaj7a71j4l_pgn.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cmy5zdy7xl5f7lgyaj7a71j4l/status",
+   "file": "GET_api_review_cmy5zdy7xl5f7lgyaj7a71j4l_status.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cmzwltlt61g31kjd1t89541z3/complete",
+   "file": "GET_api_review_cmzwltlt61g31kjd1t89541z3_complete.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cmzwltlt61g31kjd1t89541z3/legend",
+   "file": "GET_api_review_cmzwltlt61g31kjd1t89541z3_legend.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cmzwltlt61g31kjd1t89541z3/pgn",
+   "file": "GET_api_review_cmzwltlt61g31kjd1t89541z3_pgn.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/cmzwltlt61g31kjd1t89541z3/status",
+   "file": "GET_api_review_cmzwltlt61g31kjd1t89541z3_status.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/tournaments/boxing-day-blitz/me",
+   "file": "GET_api_tournaments_boxing-day-blitz_me.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/tournaments/boxing-day-blitz/participants",
+   "file": "GET_api_tournaments_boxing-day-blitz_participants.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/tournaments/boxing-day-blitz/results",
+   "file": "GET_api_tournaments_boxing-day-blitz_results.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/tournaments/boxing-day-blitz/standings",
+   "file": "GET_api_tournaments_boxing-day-blitz_standings.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/tournaments/bullet-before-dinner/me",
+   "file": "GET_api_tournaments_bullet-before-dinner_me.json",
+   "then": [
+    "GET_api_tournaments_bullet-before-dinner_me.2.json",
+    "GET_api_tournaments_bullet-before-dinner_me.3.json"
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/tournaments/bullet-before-dinner/participants",
+   "file": "GET_api_tournaments_bullet-before-dinner_participants.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/tournaments/bullet-before-dinner/results",
+   "file": "GET_api_tournaments_bullet-before-dinner_results.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/tournaments/bullet-before-dinner/standings",
+   "file": "GET_api_tournaments_bullet-before-dinner_standings.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/tournaments/christmas-eve-arena/me",
+   "file": "GET_api_tournaments_christmas-eve-arena_me.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/tournaments/christmas-eve-arena/participants",
+   "file": "GET_api_tournaments_christmas-eve-arena_participants.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/tournaments/christmas-eve-arena/results",
+   "file": "GET_api_tournaments_christmas-eve-arena_results.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/tournaments/christmas-eve-arena/standings",
+   "file": "GET_api_tournaments_christmas-eve-arena_standings.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/tournaments/endgame-evening/me",
+   "file": "GET_api_tournaments_endgame-evening_me.json",
+   "then": [
+    "GET_api_tournaments_endgame-evening_me.2.json",
+    "GET_api_tournaments_endgame-evening_me.3.json"
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/tournaments/endgame-evening/participants",
+   "file": "GET_api_tournaments_endgame-evening_participants.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/tournaments/endgame-evening/results",
+   "file": "GET_api_tournaments_endgame-evening_results.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/tournaments/endgame-evening/standings",
+   "file": "GET_api_tournaments_endgame-evening_standings.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/tournaments/fischer-friday/me",
+   "file": "GET_api_tournaments_fischer-friday_me.json",
+   "then": [
+    "GET_api_tournaments_fischer-friday_me.2.json",
+    "GET_api_tournaments_fischer-friday_me.3.json"
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/tournaments/fischer-friday/participants",
+   "file": "GET_api_tournaments_fischer-friday_participants.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/tournaments/fischer-friday/results",
+   "file": "GET_api_tournaments_fischer-friday_results.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/tournaments/fischer-friday/standings",
+   "file": "GET_api_tournaments_fischer-friday_standings.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/tournaments/game-of-the-century-cup/me",
+   "file": "GET_api_tournaments_game-of-the-century-cup_me.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/tournaments/game-of-the-century-cup/participants",
+   "file": "GET_api_tournaments_game-of-the-century-cup_participants.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/tournaments/game-of-the-century-cup/results",
+   "file": "GET_api_tournaments_game-of-the-century-cup_results.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/tournaments/game-of-the-century-cup/standings",
+   "file": "GET_api_tournaments_game-of-the-century-cup_standings.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/tournaments/immortal-game-night/me",
+   "file": "GET_api_tournaments_immortal-game-night_me.json",
+   "then": [
+    "GET_api_tournaments_immortal-game-night_me.2.json",
+    "GET_api_tournaments_immortal-game-night_me.3.json"
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/tournaments/immortal-game-night/participants",
+   "file": "GET_api_tournaments_immortal-game-night_participants.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/tournaments/immortal-game-night/results",
+   "file": "GET_api_tournaments_immortal-game-night_results.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/tournaments/immortal-game-night/standings",
+   "file": "GET_api_tournaments_immortal-game-night_standings.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/tournaments/kasparov-night/me",
+   "file": "GET_api_tournaments_kasparov-night_me.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/tournaments/kasparov-night/participants",
+   "file": "GET_api_tournaments_kasparov-night_participants.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/tournaments/kasparov-night/results",
+   "file": "GET_api_tournaments_kasparov-night_results.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/tournaments/kasparov-night/standings",
+   "file": "GET_api_tournaments_kasparov-night_standings.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/tournaments/midwinter-opera-arena/me",
+   "file": "GET_api_tournaments_midwinter-opera-arena_me.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/tournaments/midwinter-opera-arena/participants",
+   "file": "GET_api_tournaments_midwinter-opera-arena_participants.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/tournaments/midwinter-opera-arena/results",
+   "file": "GET_api_tournaments_midwinter-opera-arena_results.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/tournaments/midwinter-opera-arena/standings",
+   "file": "GET_api_tournaments_midwinter-opera-arena_standings.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/tournaments/new-year-morphy-cup/me",
+   "file": "GET_api_tournaments_new-year-morphy-cup_me.json",
+   "then": [
+    "GET_api_tournaments_new-year-morphy-cup_me.2.json",
+    "GET_api_tournaments_new-year-morphy-cup_me.3.json"
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/tournaments/new-year-morphy-cup/participants",
+   "file": "GET_api_tournaments_new-year-morphy-cup_participants.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/tournaments/new-year-morphy-cup/results",
+   "file": "GET_api_tournaments_new-year-morphy-cup_results.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/tournaments/new-year-morphy-cup/standings",
+   "file": "GET_api_tournaments_new-year-morphy-cup_standings.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/tournaments/owls-and-friends/me",
+   "file": "GET_api_tournaments_owls-and-friends_me.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/tournaments/owls-and-friends/participants",
+   "file": "GET_api_tournaments_owls-and-friends_participants.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/tournaments/owls-and-friends/results",
+   "file": "GET_api_tournaments_owls-and-friends_results.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/tournaments/owls-and-friends/standings",
+   "file": "GET_api_tournaments_owls-and-friends_standings.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/train/sessions/cm76xmk8132a3dt002xld38bs",
+   "file": "GET_api_train_sessions_cm76xmk8132a3dt002xld38bs.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/train/sessions/cmtxawnadjx2wln01aa73zyjq",
+   "file": "GET_api_train_sessions_cmtxawnadjx2wln01aa73zyjq.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/train/sessions/cmutfp8kr93yec2zr277uvbqb",
+   "file": "GET_api_train_sessions_cmutfp8kr93yec2zr277uvbqb.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/train/sessions/cmx9o8hic3hwzf2d9qd7fxj5b",
+   "file": "GET_api_train_sessions_cmx9o8hic3hwzf2d9qd7fxj5b.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/billing/invoices/{paymentId}",
+   "file": "GET_api_billing_invoices_{paymentId}.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/coach/messages/{ref}",
+   "file": "GET_api_coach_messages_{ref}.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/players/{username}/milestones",
+   "file": "GET_api_players_{username}_milestones.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/players/{username}/rating-history",
+   "query": {
+    "pool": "blitz"
+   },
+   "file": "GET_api_players_{username}_rating-history__pool=blitz.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/players/{username}/rating-history",
+   "query": {
+    "pool": "bullet"
+   },
+   "file": "GET_api_players_{username}_rating-history__pool=bullet.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/players/{username}/rating-history",
+   "query": {
+    "pool": "rapid"
+   },
+   "file": "GET_api_players_{username}_rating-history__pool=rapid.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/players/{username}/rating-history",
+   "file": "GET_api_players_{username}_rating-history.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/players/{username}/stats",
+   "query": {
+    "pool": "blitz"
+   },
+   "file": "GET_api_players_{username}_stats__pool=blitz.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/players/{username}/stats",
+   "query": {
+    "pool": "bullet"
+   },
+   "file": "GET_api_players_{username}_stats__pool=bullet.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/players/{username}/stats",
+   "query": {
+    "pool": "rapid"
+   },
+   "file": "GET_api_players_{username}_stats__pool=rapid.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/players/{username}/stats",
+   "file": "GET_api_players_{username}_stats.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/coach/threads/cmt1qhmyev0z6tbmjrsnim738/messages",
+   "file": "GET_api_coach_threads_cmt1qhmyev0z6tbmjrsnim738_messages.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/play/legend/opera-game/resume",
+   "file": "GET_api_play_legend_opera-game_resume.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/tournaments/fischer-friday/results/me",
+   "file": "GET_api_tournaments_fischer-friday_results_me.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/tournaments/game-of-the-century-cup/results/me",
+   "file": "GET_api_tournaments_game-of-the-century-cup_results_me.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/tournaments/kasparov-night/results/me",
+   "file": "GET_api_tournaments_kasparov-night_results_me.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/tournaments/midwinter-opera-arena/results/me",
+   "file": "GET_api_tournaments_midwinter-opera-arena_results_me.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/coach/threads/{ref}/messages",
+   "file": "GET_api_coach_threads_{ref}_messages.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/play/legend/{slug}/resume",
+   "file": "GET_api_play_legend_{slug}_resume.json"
+  },
+  {
+   "method": "PATCH",
+   "path": "/api/accounts/chesscom",
+   "file": "PATCH_api_accounts_chesscom.json",
+   "echo": [
+    {
+     "op": "merge",
+     "from": "",
+     "into": "data"
+    }
+   ]
+  },
+  {
+   "method": "PATCH",
+   "path": "/api/accounts/lichess",
+   "file": "PATCH_api_accounts_lichess.json",
+   "echo": [
+    {
+     "op": "merge",
+     "from": "",
+     "into": "data"
+    }
+   ]
+  },
+  {
+   "method": "PATCH",
+   "path": "/api/me/onboarding",
+   "file": "PATCH_api_me_onboarding.json"
+  },
+  {
+   "method": "PATCH",
+   "path": "/api/me/preferences",
+   "file": "PATCH_api_me_preferences.json",
+   "echo": [
+    {
+     "op": "merge",
+     "from": "patch",
+     "into": "data.prefs"
+    }
+   ]
+  },
+  {
+   "method": "PATCH",
+   "path": "/api/me/profile",
+   "file": "PATCH_api_me_profile.json",
+   "echo": [
+    {
+     "op": "merge",
+     "from": "",
+     "into": "data"
+    }
+   ]
+  },
+  {
+   "method": "PATCH",
+   "path": "/api/me/username",
+   "file": "PATCH_api_me_username.json",
+   "echo": [
+    {
+     "op": "merge",
+     "from": "",
+     "into": "data"
+    }
+   ]
+  },
+  {
+   "method": "PATCH",
+   "path": "/api/train/prefs",
+   "file": "PATCH_api_train_prefs.json",
+   "echo": [
+    {
+     "op": "merge",
+     "from": "",
+     "into": "data"
+    }
+   ]
+  },
+  {
+   "method": "PATCH",
+   "path": "/api/share/{code}",
+   "file": "PATCH_api_share_{code}.json",
+   "echo": [
+    {
+     "op": "merge",
+     "from": "",
+     "into": "data"
+    }
+   ]
+  },
+  {
+   "method": "PATCH",
+   "path": "/api/review/{ref}/progress",
+   "file": "PATCH_api_review_{ref}_progress.json"
+  },
+  {
+   "method": "PATCH",
+   "path": "/api/review/cmuiis3aktoq8d299j90i4r67/moments/32",
+   "file": "PATCH_api_review_cmuiis3aktoq8d299j90i4r67_moments_32.json"
+  },
+  {
+   "method": "PATCH",
+   "path": "/api/review/cmuiis3aktoq8d299j90i4r67/moments/36",
+   "file": "PATCH_api_review_cmuiis3aktoq8d299j90i4r67_moments_36.json"
+  },
+  {
+   "method": "PATCH",
+   "path": "/api/review/cmuiis3aktoq8d299j90i4r67/moments/40",
+   "file": "PATCH_api_review_cmuiis3aktoq8d299j90i4r67_moments_40.json"
+  },
+  {
+   "method": "PATCH",
+   "path": "/api/review/{ref}/moments/{ply}",
+   "file": "PATCH_api_review_{ref}_moments_{ply}.json",
+   "echo": [
+    {
+     "op": "merge",
+     "from": "",
+     "into": "data"
+    }
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/challenges",
+   "body": {
+    "startFrom": "legend"
+   },
+   "file": "POST_api_challenges__startFrom=legend.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/challenges",
+   "file": "POST_api_challenges.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/checkout",
+   "file": "POST_api_checkout.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/contact",
+   "file": "POST_api_contact.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/feedback",
+   "file": "POST_api_feedback.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/games",
+   "body": {
+    "mode": "LEGEND_BOT"
+   },
+   "file": "POST_api_games__mode=LEGEND-BOT.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/games",
+   "file": "POST_api_games.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/reports",
+   "file": "POST_api_reports.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/shared-positions",
+   "file": "POST_api_shared-positions.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/accounts/chesscom",
+   "file": "POST_api_accounts_chesscom.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/billing/portal",
+   "file": "POST_api_billing_portal.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/billing/refresh",
+   "file": "POST_api_billing_refresh.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/coach/hint",
+   "file": "POST_api_coach_hint.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/coach/messages",
+   "body": {
+    "chipKey": "legend_style"
+   },
+   "file": "sse/coach-legend.json",
+   "kind": "sse"
+  },
+  {
+   "method": "POST",
+   "path": "/api/coach/messages",
+   "body": {
+    "kind": "whatif"
+   },
+   "file": "sse/coach-what-if.json",
+   "kind": "sse"
+  },
+  {
+   "method": "POST",
+   "path": "/api/coach/messages",
+   "body": {
+    "question": "test cut"
+   },
+   "file": "sse/coach-cut.json",
+   "kind": "sse"
+  },
+  {
+   "method": "POST",
+   "path": "/api/coach/messages",
+   "body": {
+    "question": "test error"
+   },
+   "file": "sse/coach-error.json",
+   "kind": "sse"
+  },
+  {
+   "method": "POST",
+   "path": "/api/coach/messages",
+   "body": {
+    "question": "test fallback"
+   },
+   "file": "sse/coach-fallback.json",
+   "kind": "sse"
+  },
+  {
+   "method": "POST",
+   "path": "/api/coach/messages",
+   "body": {
+    "question": "test last-answer"
+   },
+   "file": "sse/coach-last-answer.json",
+   "kind": "sse"
+  },
+  {
+   "method": "POST",
+   "path": "/api/coach/messages",
+   "body": {
+    "question": "test retraction"
+   },
+   "file": "sse/coach-retraction.json",
+   "kind": "sse"
+  },
+  {
+   "method": "POST",
+   "path": "/api/coach/messages",
+   "file": "sse/coach-answer.json",
+   "then": [
+    "sse/coach-plan.json"
+   ],
+   "kind": "sse"
+  },
+  {
+   "method": "POST",
+   "path": "/api/me/blocks",
+   "file": "POST_api_me_blocks.json",
+   "echo": [
+    {
+     "op": "merge",
+     "from": "",
+     "into": "data"
+    }
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/me/export",
+   "file": "POST_api_me_export.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/me/push-devices",
+   "file": "POST_api_me_push-devices.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/me/push-subscriptions",
+   "file": "POST_api_me_push-subscriptions.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/push/clicked",
+   "file": "POST_api_push_clicked.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/session/clear",
+   "file": "POST_api_session_clear.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/subscription/cancel",
+   "file": "POST_api_subscription_cancel.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/subscription/change-plan",
+   "file": "POST_api_subscription_change-plan.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/subscription/pause",
+   "file": "POST_api_subscription_pause.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/subscription/payment-method",
+   "file": "POST_api_subscription_payment-method.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/subscription/resume",
+   "file": "POST_api_subscription_resume.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/train/attempts",
+   "file": "POST_api_train_attempts.json",
+   "echo": [
+    {
+     "op": "each",
+     "from": "attempts",
+     "into": "data.results",
+     "copy": [
+      "clientAttemptId"
+     ]
+    }
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/train/sessions",
+   "body": {
+    "kind": "puzzles"
+   },
+   "file": "POST_api_train_sessions__kind=puzzles.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/train/sessions",
+   "body": {
+    "kind": "weakness"
+   },
+   "file": "POST_api_train_sessions__kind=weakness.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/train/sessions",
+   "file": "POST_api_train_sessions.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/accounts/chesscom/lookup",
+   "file": "POST_api_accounts_chesscom_lookup.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/accounts/chesscom/sync",
+   "file": "POST_api_accounts_chesscom_sync.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/accounts/lichess/exchange",
+   "file": "POST_api_accounts_lichess_exchange.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/accounts/lichess/sync",
+   "file": "POST_api_accounts_lichess_sync.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/billing/iap/apple",
+   "file": "POST_api_billing_iap_apple.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/billing/iap/google",
+   "file": "POST_api_billing_iap_google.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/games/cmhhzd6ogh2vyuyd4dyi8mrq9/complete",
+   "file": "POST_api_games_cmhhzd6ogh2vyuyd4dyi8mrq9_complete.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/me/avatar/upload-url",
+   "file": "POST_api_me_avatar_upload-url.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/me/games/review-batch",
+   "file": "POST_api_me_games_review-batch.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/review/cm0hdumnudvhhanl56x8eifnq/complete",
+   "file": "POST_api_review_cm0hdumnudvhhanl56x8eifnq_complete.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/review/cm11wrru3yo61iz1dd6fbqqdt/complete",
+   "file": "POST_api_review_cm11wrru3yo61iz1dd6fbqqdt_complete.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/review/cm1e6x3849urjy8wo1l2qtji2/complete",
+   "file": "POST_api_review_cm1e6x3849urjy8wo1l2qtji2_complete.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/review/cm20bs6mk9l4gu3udrm73l87m/complete",
+   "file": "POST_api_review_cm20bs6mk9l4gu3udrm73l87m_complete.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/review/cm30x8d81j406hu6xie0ede9h/complete",
+   "file": "POST_api_review_cm30x8d81j406hu6xie0ede9h_complete.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/review/cm41fhx4kfs6fdjer6zc1go71/complete",
+   "file": "POST_api_review_cm41fhx4kfs6fdjer6zc1go71_complete.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/review/cm4fmecejs4p60q1e6erzoo3r/complete",
+   "file": "POST_api_review_cm4fmecejs4p60q1e6erzoo3r_complete.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/review/cm6k2i7s5mq9crvk7bhvk2a4f/complete",
+   "file": "POST_api_review_cm6k2i7s5mq9crvk7bhvk2a4f_complete.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/review/cm6sh3rssoonjhv89l85va9br/complete",
+   "file": "POST_api_review_cm6sh3rssoonjhv89l85va9br_complete.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/review/cm6svdzdjemjdje8dre8bcqy4/complete",
+   "file": "POST_api_review_cm6svdzdjemjdje8dre8bcqy4_complete.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/review/cm7aosgb6mtp6n4m9x2vykzpc/complete",
+   "file": "POST_api_review_cm7aosgb6mtp6n4m9x2vykzpc_complete.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/review/cm7gujeif91m2431aaa6xa80o/complete",
+   "file": "POST_api_review_cm7gujeif91m2431aaa6xa80o_complete.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/review/cm7u2e48a5s5p494tgrurgp2r/complete",
+   "file": "POST_api_review_cm7u2e48a5s5p494tgrurgp2r_complete.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/review/cm85z53857lpsk0cnka4i9k72/complete",
+   "file": "POST_api_review_cm85z53857lpsk0cnka4i9k72_complete.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/review/cm8g4xcz6r4dohn18cc37nzrm/complete",
+   "file": "POST_api_review_cm8g4xcz6r4dohn18cc37nzrm_complete.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/review/cm8nd95byysebuppco459wkkm/complete",
+   "file": "POST_api_review_cm8nd95byysebuppco459wkkm_complete.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/review/cm8yhzmd650imt4amw0dupdku/complete",
+   "file": "POST_api_review_cm8yhzmd650imt4amw0dupdku_complete.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/review/cm9d9m9aaa3wrnxf9phi42a2j/complete",
+   "file": "POST_api_review_cm9d9m9aaa3wrnxf9phi42a2j_complete.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/review/cm9od8qvol359s1na8cgumsl2/complete",
+   "file": "POST_api_review_cm9od8qvol359s1na8cgumsl2_complete.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/review/cmardno9b34bxzyejz7zp3w9x/complete",
+   "file": "POST_api_review_cmardno9b34bxzyejz7zp3w9x_complete.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/review/cmb75equvu8lxbz5dg0yyph6c/complete",
+   "file": "POST_api_review_cmb75equvu8lxbz5dg0yyph6c_complete.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/review/cmbpcvql6iphp26wice0hclrf/complete",
+   "file": "POST_api_review_cmbpcvql6iphp26wice0hclrf_complete.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/review/cmbqbm4fgt127rw3kg0p28ov1/complete",
+   "file": "POST_api_review_cmbqbm4fgt127rw3kg0p28ov1_complete.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/review/cmdco5op79r1lewpl10ntuope/complete",
+   "file": "POST_api_review_cmdco5op79r1lewpl10ntuope_complete.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/review/cmdnk5hnq6zxd3ybns8ju1u76/complete",
+   "file": "POST_api_review_cmdnk5hnq6zxd3ybns8ju1u76_complete.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/review/cmdql8jnmu8dfwdm6xjfuki0p/complete",
+   "file": "POST_api_review_cmdql8jnmu8dfwdm6xjfuki0p_complete.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/review/cmdyzu0sv31dvcrgj54c14zk5/complete",
+   "file": "POST_api_review_cmdyzu0sv31dvcrgj54c14zk5_complete.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/review/cme0l2f8b0fzglp80ino0eyy6/complete",
+   "file": "POST_api_review_cme0l2f8b0fzglp80ino0eyy6_complete.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/review/cmf9ozhud0tguvgh4v20m5f8c/complete",
+   "file": "POST_api_review_cmf9ozhud0tguvgh4v20m5f8c_complete.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/review/cmfps8e7j22dsxxz5ns9erx64/complete",
+   "file": "POST_api_review_cmfps8e7j22dsxxz5ns9erx64_complete.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/review/cmgav74ko7dk15pjr5xv87mls/complete",
+   "file": "POST_api_review_cmgav74ko7dk15pjr5xv87mls_complete.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/review/cmgkxkl0827j208gf9bet3i7u/complete",
+   "file": "POST_api_review_cmgkxkl0827j208gf9bet3i7u_complete.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/review/cmh7tkomc6h768yo7e5ih7mgy/complete",
+   "file": "POST_api_review_cmh7tkomc6h768yo7e5ih7mgy_complete.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/review/cmhbvab1yml06iuhb0ift89x9/complete",
+   "file": "POST_api_review_cmhbvab1yml06iuhb0ift89x9_complete.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/review/cmho02ush5kg6i4pyqridvpbw/complete",
+   "file": "POST_api_review_cmho02ush5kg6i4pyqridvpbw_complete.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/review/cmi6ipt30kl9ywgstp9ku3fh6/complete",
+   "file": "POST_api_review_cmi6ipt30kl9ywgstp9ku3fh6_complete.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/review/cmj0b0wut6xw0u7v20rgm3fes/complete",
+   "file": "POST_api_review_cmj0b0wut6xw0u7v20rgm3fes_complete.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/review/cmkxd08fzpyrc2x4ns1fh84m8/complete",
+   "file": "POST_api_review_cmkxd08fzpyrc2x4ns1fh84m8_complete.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/review/cmmz91twhkzcnpmq8f8pm73i4/complete",
+   "file": "POST_api_review_cmmz91twhkzcnpmq8f8pm73i4_complete.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/review/cmos00oyf2jyxdoahkv50s9j1/complete",
+   "file": "POST_api_review_cmos00oyf2jyxdoahkv50s9j1_complete.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/review/cmpcdr8uxkhmhlgg91cjiy6jf/complete",
+   "file": "POST_api_review_cmpcdr8uxkhmhlgg91cjiy6jf_complete.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/review/cmpckq65zynbcezgsdug1hn3g/complete",
+   "file": "POST_api_review_cmpckq65zynbcezgsdug1hn3g_complete.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/review/cmqh8zjsvlnuyq7f24owu3g4i/complete",
+   "file": "POST_api_review_cmqh8zjsvlnuyq7f24owu3g4i_complete.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/review/cmrh50b6306jk8aecxv603tjf/complete",
+   "file": "POST_api_review_cmrh50b6306jk8aecxv603tjf_complete.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/review/cmsqtlqeieei16pu8kvr3jkcd/complete",
+   "file": "POST_api_review_cmsqtlqeieei16pu8kvr3jkcd_complete.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/review/cmss7ke0cyza1g96j13djaba9/complete",
+   "file": "POST_api_review_cmss7ke0cyza1g96j13djaba9_complete.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/review/cmuiis3aktoq8d299j90i4r67/complete",
+   "file": "POST_api_review_cmuiis3aktoq8d299j90i4r67_complete.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/review/cmwq8in95onvsfgzem7ovdkv5/complete",
+   "file": "POST_api_review_cmwq8in95onvsfgzem7ovdkv5_complete.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/review/cmxopp6oyndbhw9hw7k7o764c/complete",
+   "file": "POST_api_review_cmxopp6oyndbhw9hw7k7o764c_complete.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/review/cmy5zdy7xl5f7lgyaj7a71j4l/complete",
+   "file": "POST_api_review_cmy5zdy7xl5f7lgyaj7a71j4l_complete.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/review/cmzwltlt61g31kjd1t89541z3/complete",
+   "file": "POST_api_review_cmzwltlt61g31kjd1t89541z3_complete.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/subscription/change-plan/preview",
+   "file": "POST_api_subscription_change-plan_preview.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/tournaments/boxing-day-blitz/participants",
+   "file": "POST_api_tournaments_boxing-day-blitz_participants.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/tournaments/bullet-before-dinner/participants",
+   "file": "POST_api_tournaments_bullet-before-dinner_participants.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/tournaments/christmas-eve-arena/participants",
+   "file": "POST_api_tournaments_christmas-eve-arena_participants.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/tournaments/endgame-evening/participants",
+   "file": "POST_api_tournaments_endgame-evening_participants.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/tournaments/immortal-game-night/participants",
+   "file": "POST_api_tournaments_immortal-game-night_participants.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/tournaments/new-year-morphy-cup/participants",
+   "file": "POST_api_tournaments_new-year-morphy-cup_participants.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/tournaments/owls-and-friends/participants",
+   "file": "POST_api_tournaments_owls-and-friends_participants.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/train/weakness/recompute",
+   "file": "POST_api_train_weakness_recompute.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/train/weakness/seen",
+   "file": "POST_api_train_weakness_seen.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/challenges/{code}/accept",
+   "file": "POST_api_challenges_{code}_accept.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/challenges/{code}/decline",
+   "file": "POST_api_challenges_{code}_decline.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/games/{ref}/checkpoint",
+   "file": "POST_api_games_{ref}_checkpoint.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/games/{ref}/complete",
+   "file": "POST_api_games_{ref}_complete.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/import/{ref}/retry",
+   "file": "POST_api_import_{ref}_retry.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/review/{ref}/analyse",
+   "file": "POST_api_review_{ref}_analyse.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/review/{ref}/retry",
+   "file": "POST_api_review_{ref}_retry.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/review/{ref}/share",
+   "file": "POST_api_review_{ref}_share.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/tournaments/{slug}/end",
+   "file": "POST_api_tournaments_{slug}_end.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/tournaments/{slug}/start",
+   "file": "POST_api_tournaments_{slug}_start.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/train/sessions/cmutfp8kr93yec2zr277uvbqb/end",
+   "file": "POST_api_train_sessions_cmutfp8kr93yec2zr277uvbqb_end.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/coach/messages/{ref}/feedback",
+   "file": "POST_api_coach_messages_{ref}_feedback.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/coach/messages/{ref}/retry",
+   "file": "sse/coach-answer.json",
+   "kind": "sse"
+  },
+  {
+   "method": "POST",
+   "path": "/api/coach/messages/{ref}/stop",
+   "file": "POST_api_coach_messages_{ref}_stop.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/learn/lessons/{slug}/progress",
+   "file": "POST_api_learn_lessons_{slug}_progress.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/learn/openings/{slug}/drill",
+   "file": "POST_api_learn_openings_{slug}_drill.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/me/push-subscriptions/{id}/test",
+   "file": "POST_api_me_push-subscriptions_{id}_test.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/train/cards/{ref}/skip",
+   "file": "POST_api_train_cards_{ref}_skip.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/train/sessions/{ref}/end",
+   "file": "POST_api_train_sessions_{ref}_end.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/train/sessions/{ref}/extend",
+   "file": "POST_api_train_sessions_{ref}_extend.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/review/{ref}/legend/compute",
+   "file": "POST_api_review_{ref}_legend_compute.json"
+  },
+  {
+   "method": "PUT",
+   "path": "/avatar",
+   "file": "PUT_avatar.json"
+  },
+  {
+   "method": "PUT",
+   "path": "/api/consent",
+   "file": "PUT_api_consent.json",
+   "echo": [
+    {
+     "op": "merge",
+     "from": "",
+     "into": "data.consent"
+    }
+   ]
+  }
+ ],
+ "sockets": [
+  {
+   "name": "friend-game-checkmate",
+   "title": "A friend game from the Opera Game position: study, 15 moves, checkmate, and the review as it is written",
+   "file": "socket/friend-game-checkmate.json"
+  },
+  {
+   "name": "queue-match-found",
+   "title": "Online search 5+3 from the position of the day: matched after 6 seconds, the opponent resigns after 13 moves",
+   "file": "socket/queue-match-found.json"
+  },
+  {
+   "name": "queue-no-opponent",
+   "title": "Online search 1+0: the range widens after 20 seconds, nobody comes within a minute",
+   "file": "socket/queue-no-opponent.json"
+  },
+  {
+   "name": "opponent-disconnects-returns",
+   "title": "The opponent loses the connection for 9 seconds, comes back, and loses",
+   "file": "socket/opponent-disconnects-returns.json"
+  },
+  {
+   "name": "opponent-abandons",
+   "title": "The opponent loses the connection and does not come back: a win after the grace time",
+   "file": "socket/opponent-abandons.json"
+  },
+  {
+   "name": "draw-offer",
+   "title": "You offer a draw and it is declined; ten plies later the opponent offers and you accept",
+   "file": "socket/draw-offer.json"
+  },
+  {
+   "name": "rematch",
+   "title": "You mate with the last move, vera_b offers a rematch, you accept and play on with the other colour",
+   "file": "socket/rematch.json"
+  },
+  {
+   "name": "arena-pairing",
+   "title": "The Christmas Eve Arena: find a match, paired after 7 seconds, win from the Game of the Century, back with 2 points",
+   "file": "socket/arena-pairing.json"
+  },
+  {
+   "name": "review-progress",
+   "title": "The review of a game that is being analysed: queued, eight plies at a time, writing, done, new cards",
+   "file": "socket/review-progress.json"
+  },
+  {
+   "name": "live-middlegame",
+   "title": "A rapid game against vera_b after 12 moves, you to move; the script stops there",
+   "file": "socket/live-middlegame.json"
+  }
+ ]
+}

@@ -1,0 +1,14 @@
+{
+ "status": 403,
+ "body": {
+  "error": {
+   "code": "forbidden",
+   "message": "You can change your username again in 12 days.",
+   "details": {
+    "reason": "cooldown",
+    "nextChangeAt": "2027-01-05T18:30:00.000Z"
+   },
+   "requestId": "fixture"
+  }
+ }
+}

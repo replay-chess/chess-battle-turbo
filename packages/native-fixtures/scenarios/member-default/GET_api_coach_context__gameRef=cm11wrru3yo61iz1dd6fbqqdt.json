@@ -1,0 +1,97 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "scope": "game",
+   "thread": null,
+   "messages": [],
+   "nextCursor": null,
+   "game": {
+    "ref": "cm11wrru3yo61iz1dd6fbqqdt",
+    "opponentName": "cochrane_kit",
+    "userName": "knightowl_88",
+    "userRating": 856,
+    "opponentRating": 842,
+    "userRatingLabel": "856",
+    "opponentRatingLabel": "842",
+    "userColor": "w",
+    "result": "1-0",
+    "openingName": "Sicilian Defense: Staunton-Cochrane Variation"
+   },
+   "analysis": {
+    "status": "done",
+    "gradedPlies": 39,
+    "totalPlies": 39
+   },
+   "quota": {
+    "state": "ok",
+    "scope": null,
+    "period": "month",
+    "remainingToday": 26,
+    "remainingPeriod": 113,
+    "resetsAt": "2026-12-25T00:00:00.000Z",
+    "label": "ENGINE-CHECKED ANSWERS"
+   },
+   "limits": {
+    "questionMaxChars": 500
+   },
+   "plyView": {
+    "ply": 24,
+    "position": {
+     "fen": "r1bqr1kb/pp3p1p/2n1pnpB/2pp4/2P1P2N/2NP4/PP2BPPP/R2Q1RK1 w - - 0 13",
+     "sideToMove": "w",
+     "orient": "w",
+     "lastMove": {
+      "from": "d7",
+      "to": "d5",
+      "san": "d5"
+     },
+     "label": "After 12…d5 · White to move"
+    },
+    "explain": null,
+    "starter": {
+     "sentences": [
+      "I’ve been through your game against cochrane_kit. This is the moment that mattered: after 12…d5 you played 13.Bh5, and the review marked it a blunder.",
+      "Ask me why, pick a question, or play a move on the board to ask “what if”. Every answer is checked against the engine before you see it."
+     ]
+    },
+    "suggestions": [
+     {
+      "key": "why_marked",
+      "label": "Why was 13.Bh5 a blunder?"
+     },
+     {
+      "key": "plan",
+      "label": "What’s the plan here?"
+     },
+     {
+      "key": "what_if",
+      "label": "What if Nxd5?"
+     }
+    ],
+    "engineLine": {
+     "fen": "r1bqr1kb/pp3p1p/2n1pnpB/2pp4/2P1P2N/2NP4/PP2BPPP/R2Q1RK1 w - - 0 13",
+     "moveNo": 13,
+     "sideToMove": "w",
+     "san": [
+      "f4",
+      "d4",
+      "Na4",
+      "Nd7",
+      "Qe1",
+      "b6"
+     ],
+     "uci": [
+      "f2f4",
+      "d5d4",
+      "c3a4",
+      "f6d7",
+      "d1e1",
+      "b7b6"
+     ],
+     "evalText": "+0.2"
+    }
+   }
+  }
+ }
+}

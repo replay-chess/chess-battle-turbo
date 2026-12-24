@@ -1,0 +1,109 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "entitlement": {
+    "state": "trial",
+    "member": true,
+    "entitled": true,
+    "paywall": true,
+    "planKey": "monthly",
+    "interval": "month",
+    "priceCents": 500,
+    "status": "active",
+    "currentPeriodEnd": "2026-12-29T09:12:00.000Z",
+    "cancelAtPeriodEnd": false,
+    "trial": {
+     "active": true,
+     "used": true,
+     "endsAt": "2026-12-29T09:12:00.000Z",
+     "daysLeft": 5,
+     "eligible": false
+    },
+    "paymentIssue": null,
+    "hasBillingPortal": true
+   },
+   "refreshed": true,
+   "scheduledChange": null,
+   "legacy": {
+    "entitled": true,
+    "plan": "player",
+    "planKey": "monthly",
+    "interval": "month",
+    "priceCents": 500,
+    "status": "active",
+    "subscriptionId": "sub_fixture",
+    "currentPeriodEnd": "2026-12-29T09:12:00.000Z",
+    "cancelAtPeriodEnd": false,
+    "trial": {
+     "active": true,
+     "used": true,
+     "endsAt": "2026-12-29T09:12:00.000Z",
+     "daysLeft": 5
+    },
+    "customerId": "cus_fixture",
+    "paywall": true,
+    "trialEligible": false,
+    "subscription": {
+     "id": "sub_fixture",
+     "status": "active",
+     "productId": "prod_monthly",
+     "nextBillingDate": "2026-12-29T09:12:00.000Z",
+     "planKey": "monthly",
+     "interval": "month",
+     "priceCents": 500
+    }
+   },
+   "membership": {
+    "state": "trial",
+    "plan": {
+     "key": "monthly",
+     "name": "Coaching",
+     "priceCents": 500,
+     "currency": "USD",
+     "interval": "month"
+    },
+    "periodEnd": "2026-12-29T09:12:00.000Z",
+    "cancelAtPeriodEnd": false,
+    "cancelledAt": null,
+    "trial": {
+     "active": true,
+     "used": true,
+     "startedAt": "2026-12-22T09:12:00.000Z",
+     "endsAt": "2026-12-29T09:12:00.000Z",
+     "day": 3,
+     "daysLeft": 5
+    },
+    "scheduledChange": null,
+    "pause": null,
+    "payment": {
+     "lastFailedAt": null,
+     "reason": null,
+     "nextRetryAt": null
+    },
+    "actions": {
+     "switchTo": [
+      "yearly"
+     ],
+     "cancel": true,
+     "resume": false,
+     "keepYearly": false,
+     "pause": false,
+     "cancelPause": false,
+     "resumeNow": false,
+     "updatePayment": false,
+     "portal": true,
+     "renew": false,
+     "startTrial": false
+    },
+    "managedBy": "web",
+    "notes": [],
+    "freshness": {
+     "source": "db",
+     "subscriptionUpdatedAt": "2026-12-22T09:12:00.000Z"
+    },
+    "summary": "Coaching · trial"
+   }
+  }
+ }
+}

@@ -1,0 +1,101 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "snapshot": {
+    "v": 2,
+    "ref": "cmzwltlt61g31kjd1t89541z3",
+    "seq": 0,
+    "serverNow": 1798137000000,
+    "mode": "BOT",
+    "rated": false,
+    "timeClass": "untimed",
+    "tc": null,
+    "header": {
+     "left": "Donald Byrne vs Bobby Fischer 1956",
+     "right": "vs Engine 1600 · unrated"
+    },
+    "position": {
+     "name": "The Game of the Century",
+     "event": "Rosenwald Memorial, New York",
+     "year": 1956,
+     "afterLabel": "after 17.Kf1",
+     "legendSide": "b",
+     "sideToMove": "b"
+    },
+    "startFen": "r3r1k1/pp3pbp/1qp3p1/2B5/2BP2b1/Q1n2N2/P4PPP/3R1K1R b - - 3 17",
+    "startPly": 33,
+    "prefix": {
+     "sans": "Nf3 Nf6 c4 g6 Nc3 Bg7 d4 O-O Bf4 d5 Qb3 dxc4 Qxc4 c6 e4 Nbd7 Rd1 Nb6 Qc5 Bg4 Bg5 Na4 Qa3 Nxc3 bxc3 Nxe4 Bxe7 Qb6 Bc4 Nxc3 Bc5 Rfe8+ Kf1",
+     "startMoveNo": 1,
+     "startsBlack": false
+    },
+    "moves": "g4e6 c4e6 b6b5 f1g1 c3e2 g1f1 e2g3 f1g1 b5f1 d1f1 g3e2",
+    "clocksMs": [],
+    "fen": "r3r1k1/pp3pbp/2p1B1p1/2B5/3P4/Q4N2/P3nPPP/5RKR w - - 1 23",
+    "turn": "w",
+    "inCheck": true,
+    "phase": "ended",
+    "study": null,
+    "firstMove": null,
+    "clocks": {
+     "w": 0,
+     "b": 0,
+     "run": null,
+     "at": 1797887100000
+    },
+    "frozen": null,
+    "players": {
+     "w": {
+      "ref": null,
+      "displayName": "Engine 1600",
+      "initials": "EN",
+      "avatarUrl": null,
+      "rating": 1600,
+      "isBot": true,
+      "online": true,
+      "graceEndsAt": null
+     },
+     "b": {
+      "ref": "cmuujys5j8ilp39q05a1srrg1",
+      "displayName": "knightowl_88",
+      "initials": "KN",
+      "avatarUrl": "fixture://images/avatar-knightowl",
+      "rating": null,
+      "isBot": false,
+      "online": false,
+      "graceEndsAt": null
+     }
+    },
+    "you": {
+     "role": "player",
+     "color": "b"
+    },
+    "drawOffer": null,
+    "canOfferAtPly": {
+     "w": 0,
+     "b": 0
+    },
+    "rematch": null,
+    "spectators": 0,
+    "result": {
+     "winner": "b",
+     "method": "checkmate",
+     "ply": 44,
+     "endedAt": 1797887100000
+    },
+    "status": "COMPLETED",
+    "watchable": false,
+    "updatedAt": 1797887100000,
+    "rev": 0,
+    "bot": {
+     "elo": 1600,
+     "name": "Engine 1600"
+    }
+   },
+   "ratings": null,
+   "pairCapped": false,
+   "positionSlug": "byrne-fischer-1956"
+  }
+ }
+}

@@ -1,0 +1,128 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "tournament": {
+    "ref": "cm44giagii5l18g7pv7zpu0jh",
+    "slug": "boxing-day-blitz",
+    "name": "Boxing Day Blitz",
+    "description": "Five legend positions, one hour, 5+3.",
+    "clock": {
+     "initialSeconds": 300,
+     "incrementSeconds": 3,
+     "label": "Blitz 5+3",
+     "pool": "blitz"
+    },
+    "durationMinutes": 60,
+    "source": {
+     "order": 0,
+     "label": "The Opera Game, Paris Opera 1858",
+     "fen": "rn2kb1r/p3qppp/2p2n2/1p2p1B1/2B1P3/1QN5/PPP2PPP/R3K2R w KQkq - 0 10",
+     "sideToMove": "w",
+     "note": "Morphy’s position after 9…b5."
+    },
+    "positionsCount": 5,
+    "players": 17,
+    "cap": 128,
+    "liveGames": 0,
+    "phase": "upcoming",
+    "startsAt": "2026-12-26T16:00:00.000Z",
+    "lobbyOpensAt": "2026-12-26T15:00:00.000Z",
+    "endsAt": null,
+    "lateJoinUntil": null,
+    "finishedAt": null,
+    "scoring": {
+     "win": 2,
+     "draw": 1,
+     "fire": true
+    },
+    "topAvatars": [
+     {
+      "ref": "cmumm2u7g84y0nkmbttx65tqz",
+      "username": "pinned_pete",
+      "displayName": "pinned_pete",
+      "initials": "PI",
+      "avatarUrl": null,
+      "rating": 1421
+     },
+     {
+      "ref": "cmiz4aamsghb9xamxm6kyt1jp",
+      "username": "hanging_pawn7",
+      "displayName": "hanging_pawn7",
+      "initials": "HA",
+      "avatarUrl": null,
+      "rating": 1412
+     },
+     {
+      "ref": "cmlt9ekwr7pjhphm6wf908mqr",
+      "username": "king_walk_ken",
+      "displayName": "king_walk_ken",
+      "initials": "KI",
+      "avatarUrl": null,
+      "rating": 1403
+     },
+     {
+      "ref": "cmob37lis22jkt6c78yvs0zyb",
+      "username": "en_passant_eve",
+      "displayName": "en_passant_eve",
+      "initials": "EN",
+      "avatarUrl": null,
+      "rating": 1394
+     },
+     {
+      "ref": "cm1c2h3ifs656e48h3txyagma",
+      "username": "lucena_now",
+      "displayName": "lucena_now",
+      "initials": "LU",
+      "avatarUrl": "fixture://images/avatar-lucena",
+      "rating": 1391
+     }
+    ],
+    "visibility": "public",
+    "host": null,
+    "positions": [
+     {
+      "order": 0,
+      "label": "The Opera Game, Paris Opera 1858",
+      "fen": "rn2kb1r/p3qppp/2p2n2/1p2p1B1/2B1P3/1QN5/PPP2PPP/R3K2R w KQkq - 0 10",
+      "sideToMove": "w",
+      "note": "Morphy’s position after 9…b5."
+     },
+     {
+      "order": 1,
+      "label": "The Game of the Century, Rosenwald Memorial, New York 1956",
+      "fen": "r3r1k1/pp3pbp/1qp3p1/2B5/2BP2b1/Q1n2N2/P4PPP/3R1K1R b - - 3 17",
+      "sideToMove": "b",
+      "note": "Fischer’s position after 17.Kf1."
+     },
+     {
+      "order": 2,
+      "label": "Kasparov’s Immortal, Wijk aan Zee 1999",
+      "fen": "b2r3r/k4p1p/p2q1np1/NppP4/3p1Q2/P4PPB/1PP4P/1K1RR3 w - - 1 24",
+      "sideToMove": "w",
+      "note": "Kasparov’s position after 23…Qd6."
+     },
+     {
+      "order": 3,
+      "label": "The Immortal Game, London 1851",
+      "fen": "rnb1k1nr/p2p1ppp/8/1pbN1N1P/4PBP1/3P1Q2/PqP5/R4KR1 w kq - 0 18",
+      "sideToMove": "w",
+      "note": "Anderssen’s position after 17…Qxb2."
+     },
+     {
+      "order": 4,
+      "label": "Shirov’s Bishop, Linares 1998",
+      "fen": "8/8/4kpp1/3p1b2/p6P/2B5/6P1/6K1 b - - 0 47",
+      "sideToMove": "b",
+      "note": "Shirov’s position before 47…Bh3."
+     }
+    ],
+    "startedAt": null,
+    "cancelledReason": null
+   },
+   "standingsVersion": 0,
+   "topBoardHint": null,
+   "serverNow": 1798137000000
+  }
+ }
+}

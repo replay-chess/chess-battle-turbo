@@ -1,0 +1,82 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "v": 1,
+   "analysis": {
+    "status": "done",
+    "gradedPlies": 11,
+    "totalPlies": 11,
+    "failedAtPly": null,
+    "retryable": false,
+    "retryAt": null,
+    "code": null,
+    "etaSec": null
+   },
+   "review": {
+    "ready": true,
+    "accuracy": 99,
+    "momentsCount": 0,
+    "isClean": true,
+    "coachLine": "The game was decided on move 18 by your opponent’s Bxe6.",
+    "coachLineVerified": false
+   },
+   "comparison": {
+    "status": "ready",
+    "compareHref": "/review/cmzwltlt61g31kjd1t89541z3/legend",
+    "legendName": "Fischer",
+    "legendResult": "black_won",
+    "matched": 1,
+    "compared": 1,
+    "divergence": {
+     "ply": 1,
+     "moveLabel": "18.",
+     "userSan": "Bxe6",
+     "legendSan": "Bxb6",
+     "by": "opponent"
+    },
+    "rows": [
+     {
+      "n": "17…",
+      "yours": "Be6",
+      "legend": "Be6",
+      "mark": "match"
+     },
+     {
+      "n": "18…",
+      "yours": "Qb5+",
+      "legend": "",
+      "mark": "none"
+     },
+     {
+      "n": "19…",
+      "yours": "Ne2+",
+      "legend": "",
+      "mark": "none"
+     },
+     {
+      "n": "20…",
+      "yours": "Ng3+",
+      "legend": "",
+      "mark": "none"
+     },
+     {
+      "n": "21…",
+      "yours": "Qf1+",
+      "legend": "",
+      "mark": "none"
+     },
+     {
+      "n": "22…",
+      "yours": "Ne2#",
+      "legend": "",
+      "mark": "none"
+     }
+    ],
+    "outcomeLine": "Fischer won this; you won.",
+    "replayHref": null
+   },
+   "bank": null
+  }
+ }
+}

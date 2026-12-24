@@ -1,0 +1,145 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "snapshot": {
+    "v": 2,
+    "ref": "cmt4oupo6mkyev37mimi4zi90",
+    "seq": 0,
+    "serverNow": 1798137000000,
+    "mode": "ONLINE",
+    "rated": true,
+    "timeClass": "bullet",
+    "tc": {
+     "initialMs": 60000,
+     "incrementMs": 0,
+     "label": "1+0"
+    },
+    "header": {
+     "left": "",
+     "right": "Bullet 1+0 · rated"
+    },
+    "position": null,
+    "startFen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+    "startPly": 0,
+    "prefix": {
+     "sans": "",
+     "startMoveNo": 1,
+     "startsBlack": false
+    },
+    "moves": "d2d4 d7d5 g1f3 e7e5 d4e5 b8c6 b1c3 f7f6 e5f6 g8f6 e2e3 c8e6 f1b5 a7a6 b5c6 b7c6 c1d2 f8b4 e1g1 e8g8 a2a3 b4d6 f1e1 f6g4 h2h3 d8g5 f3g5 g4f2 d1e2 f2h3 g2h3 e6d7 e2d3 d6e7 d3h7",
+    "clocksMs": [
+     60000,
+     60000,
+     57000,
+     59000,
+     56000,
+     58000,
+     55000,
+     57000,
+     54000,
+     56000,
+     53000,
+     55000,
+     51000,
+     52000,
+     51000,
+     51000,
+     50000,
+     51000,
+     49000,
+     50000,
+     48000,
+     48000,
+     44000,
+     47000,
+     42000,
+     43000,
+     38000,
+     38000,
+     33000,
+     36000,
+     32000,
+     34000,
+     28000,
+     30000,
+     28000
+    ],
+    "fen": "r4rk1/2pbb1pQ/p1p5/3p2N1/8/P1N1P2P/1PPB4/R3R1K1 b - - 0 18",
+    "turn": "b",
+    "inCheck": true,
+    "phase": "ended",
+    "study": null,
+    "firstMove": null,
+    "clocks": {
+     "w": 28000,
+     "b": 30000,
+     "run": null,
+     "at": 1798064040000
+    },
+    "frozen": null,
+    "players": {
+     "w": {
+      "ref": "cmi66w3xfey4yio8ualnxv8u1",
+      "displayName": "knightrider_ro",
+      "initials": "KR",
+      "avatarUrl": null,
+      "rating": 1139,
+      "isBot": false,
+      "online": false,
+      "graceEndsAt": null
+     },
+     "b": {
+      "ref": "cmuujys5j8ilp39q05a1srrg1",
+      "displayName": "knightowl_88",
+      "initials": "KN",
+      "avatarUrl": "fixture://images/avatar-knightowl",
+      "rating": 890,
+      "isBot": false,
+      "online": false,
+      "graceEndsAt": null
+     }
+    },
+    "you": {
+     "role": "player",
+     "color": "b"
+    },
+    "drawOffer": null,
+    "canOfferAtPly": {
+     "w": 0,
+     "b": 0
+    },
+    "rematch": null,
+    "spectators": 0,
+    "result": {
+     "winner": "w",
+     "method": "checkmate",
+     "ply": 35,
+     "endedAt": 1798064040000
+    },
+    "status": "COMPLETED",
+    "watchable": true,
+    "updatedAt": 1798064040000,
+    "rev": 0
+   },
+   "ratings": {
+    "w": {
+     "pool": "bullet",
+     "before": 1139,
+     "after": 1148,
+     "delta": 9,
+     "provisional": false
+    },
+    "b": {
+     "pool": "bullet",
+     "before": 890,
+     "after": 883,
+     "delta": -7,
+     "provisional": false
+    }
+   },
+   "pairCapped": false,
+   "positionSlug": null
+  }
+ }
+}

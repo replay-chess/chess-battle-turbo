@@ -1,0 +1,34 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "v": 1,
+   "analysis": {
+    "status": "done",
+    "gradedPlies": 35,
+    "totalPlies": 35,
+    "failedAtPly": null,
+    "retryable": false,
+    "retryAt": null,
+    "code": null,
+    "etaSec": null
+   },
+   "review": {
+    "ready": true,
+    "accuracy": 60,
+    "momentsCount": 3,
+    "isClean": false,
+    "coachLine": "The game turned on move 13, when Qg5 lost the queen.",
+    "coachLineVerified": false
+   },
+   "comparison": null,
+   "bank": {
+    "count": 2,
+    "plies": [
+     7,
+     25
+    ]
+   }
+  }
+ }
+}

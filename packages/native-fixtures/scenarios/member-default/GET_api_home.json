@@ -1,0 +1,172 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "serverNow": "2026-12-24T18:30:00.000Z",
+   "state": "populated",
+   "greeting": {
+    "part": "evening",
+    "name": "knightowl_88"
+   },
+   "stats": {
+    "gamesThisWeek": 13,
+    "ratingLabel": {
+     "headline": "Rapid 1195",
+     "week": "Rapid 1210 → 1195 since Monday"
+    }
+   },
+   "continue": {
+    "kind": "moments",
+    "gameRef": "cmuiis3aktoq8d299j90i4r67",
+    "fen": "r2r2k1/p1q2pp1/2pb1n1p/5b2/2n5/2NNB2P/PPP1BPP1/R2Q1RK1 w - - 7 17",
+    "orient": "w",
+    "lastMove": [
+     "a5",
+     "c4"
+    ],
+    "opponent": "tal_fan_77",
+    "opponentRating": 1220,
+    "result": "loss",
+    "endMove": 27,
+    "openingName": "Italian Game: Two Knights Defense, Polerio Defense, Suhle Defense",
+    "whenLabel": "today",
+    "keyMomentCount": 3,
+    "accuracy": 77,
+    "analysis": {
+     "status": "done",
+     "done": 54,
+     "total": 54
+    }
+   },
+   "startHere": null,
+   "bank": {
+    "due": 10,
+    "total": 81,
+    "estMin": 8,
+    "topTheme": {
+     "label": "Missed threats",
+     "n": 10,
+     "source": "weakness"
+    },
+    "thumbs": [
+     {
+      "cardRef": "m_MTuhJzynU3lBWd",
+      "fen": "r2q3k/2p1br1n/p1n1p2B/4p3/p3P2P/3P1N2/PPP1Q3/2K3RR w - - 3 19",
+      "orient": "w",
+      "label": "Due: recapture first vs kings_gambit_kim, move 19"
+     },
+     {
+      "cardRef": "m_T4EC4jY1jujAP4",
+      "fen": "r2qkb1r/ppp1pppp/2n1bn2/8/3P4/2NQ1N2/PP2PPPP/R1B1KB1R b KQkq - 6 7",
+      "orient": "b",
+      "label": "Due: opening vs opposite_sq, move 7"
+     },
+     {
+      "cardRef": "m_DzE3E69P13YeXO",
+      "fen": "r1bqr1k1/ppp2pbp/2n2np1/3Pp1B1/2B5/2NP1N1P/PPP2PP1/R2Q1RK1 b - - 0 9",
+      "orient": "b",
+      "label": "Due: king safety vs rook_lift_lu, move 9"
+     },
+     {
+      "cardRef": "m_cYqpFhpuQQLqST",
+      "fen": "7r/4Rp1p/pk1r1np1/1p1b4/1P6/1N1p1PPB/2P4P/1K1R4 w - - 0 29",
+      "orient": "w",
+      "label": "Due: middlegame vs knightrider_ro, move 29"
+     }
+    ],
+    "nextBatch": {
+     "at": "2026-12-25T04:00:00.000Z",
+     "atLabel": "04:00",
+     "count": 9,
+     "whenLabel": "tomorrow at 04:00",
+     "dayStartHour": 4,
+     "dayKey": "2026-12-25",
+     "todayKey": "2026-12-24",
+     "todayEndsAt": "2026-12-25T04:00:00.000Z"
+    }
+   },
+   "week": {
+    "days": [
+     true,
+     true,
+     true,
+     true,
+     false,
+     false,
+     false
+    ],
+    "games": 13,
+    "puzzles": 18,
+    "aria": "Played Monday to Thursday this week"
+   },
+   "recent": [
+    {
+     "gameRef": "cmuiis3aktoq8d299j90i4r67",
+     "result": "loss",
+     "opponent": "tal_fan_77",
+     "opponentRating": 1220,
+     "chip": "Dropped a bishop · move 21",
+     "dateLabel": "today"
+    },
+    {
+     "gameRef": "cmxf814kvxykm9wdry95a7m5q",
+     "result": "win",
+     "opponent": "endgame_ellie",
+     "opponentRating": 1038,
+     "chip": null,
+     "dateLabel": "today"
+    },
+    {
+     "gameRef": "cmvhevzu8q99ebvoyg9ts8oyg",
+     "result": "loss",
+     "opponent": "hedgehog_hal",
+     "opponentRating": 1197,
+     "chip": null,
+     "dateLabel": "today"
+    },
+    {
+     "gameRef": "cmt4oupo6mkyev37mimi4zi90",
+     "result": "loss",
+     "opponent": "knightrider_ro",
+     "opponentRating": 1139,
+     "chip": null,
+     "dateLabel": "yesterday"
+    },
+    {
+     "gameRef": "cmb75equvu8lxbz5dg0yyph6c",
+     "result": "win",
+     "opponent": "vera_b",
+     "opponentRating": 1278,
+     "chip": "Opponent’s Kg1 decided it · move 15",
+     "dateLabel": "yesterday"
+    },
+    {
+     "gameRef": "cmdnk5hnq6zxd3ybns8ju1u76",
+     "result": "win",
+     "opponent": "Duke Karl of Brunswick and Count Isouard",
+     "opponentRating": 1400,
+     "chip": "Opponent’s Nxd7 decided it · move 15",
+     "dateLabel": "yesterday"
+    },
+    {
+     "gameRef": "cm4fmecejs4p60q1e6erzoo3r",
+     "result": "win",
+     "opponent": "pawnstorm22",
+     "opponentRating": 1081,
+     "chip": "Opponent’s Ba5 decided it · move 14",
+     "dateLabel": "Dec 22"
+    },
+    {
+     "gameRef": "cmho02ush5kg6i4pyqridvpbw",
+     "result": "loss",
+     "opponent": "lucena_now",
+     "opponentRating": 1386,
+     "chip": "Blunder · move 14",
+     "dateLabel": "Dec 22"
+    }
+   ],
+   "import": null,
+   "hasLinkedAccount": true
+  }
+ }
+}

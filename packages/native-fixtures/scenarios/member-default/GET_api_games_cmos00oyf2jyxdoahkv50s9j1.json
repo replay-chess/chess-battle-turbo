@@ -1,0 +1,161 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "snapshot": {
+    "v": 2,
+    "ref": "cmos00oyf2jyxdoahkv50s9j1",
+    "seq": 0,
+    "serverNow": 1798137000000,
+    "mode": "TOURNAMENT",
+    "rated": true,
+    "timeClass": "blitz",
+    "tc": {
+     "initialMs": 180000,
+     "incrementMs": 2000,
+     "label": "3+2"
+    },
+    "header": {
+     "left": "Garry Kasparov vs Veselin Topalov 1999",
+     "right": "Blitz 3+2 · unrated"
+    },
+    "position": null,
+    "startFen": "b2r3r/k4p1p/p2q1np1/NppP4/3p1Q2/P4PPB/1PP4P/1K1RR3 w - - 1 24",
+    "startPly": 46,
+    "prefix": {
+     "sans": "",
+     "startMoveNo": 1,
+     "startsBlack": false
+    },
+    "moves": "f4d6 d8d6 b2b4 c5b4 e1e7 a7b6 a5b3 d4d3 a3b4 a8d5 b3c1 h8d8 d1d3 h7h5 f3f4 f6e8 d3d2 d5e4 c1d3 f7f5 h3g2 e4g2 d2g2 e8f6 b1c1 f6d5 e7e5 d5c3 e5e7 d8c8 e7e5 c8c4 c1b2 c3d1 b2b1 d6c6 g2d2 d1c3 b1a1 a6a5 e5e8 c4e4 e8b8 b6a6 d3c5 a6a7 b8b7 a7a8 d2d8 c6c8 d8c8",
+    "clocksMs": [
+     179436,
+     171517,
+     173034,
+     167196,
+     170794,
+     167037,
+     162716,
+     161040,
+     158800,
+     159205,
+     159046,
+     151532,
+     153454,
+     148021,
+     152024,
+     148672,
+     144756,
+     143485,
+     141650,
+     142460,
+     132706,
+     135597,
+     127924,
+     132896,
+     127304,
+     124357,
+     120846,
+     119980,
+     118550,
+     119765,
+     110416,
+     113712,
+     106444,
+     111821,
+     106634,
+     104092,
+     100986,
+     100525,
+     99500,
+     101120,
+     92176,
+     95877,
+     89014,
+     94796,
+     90014,
+     87877,
+     85176,
+     85120,
+     84500,
+     76525,
+     77986
+    ],
+    "fen": "k1R5/1R6/6p1/ppN2p1p/1P2rP2/2n3P1/2P4P/K7 b - - 0 49",
+    "turn": "b",
+    "inCheck": true,
+    "phase": "ended",
+    "study": null,
+    "firstMove": null,
+    "clocks": {
+     "w": 77986,
+     "b": 76525,
+     "run": null,
+     "at": 1797366420000
+    },
+    "frozen": null,
+    "players": {
+     "w": {
+      "ref": "cmuujys5j8ilp39q05a1srrg1",
+      "displayName": "knightowl_88",
+      "initials": "KN",
+      "avatarUrl": "fixture://images/avatar-knightowl",
+      "rating": 1062,
+      "isBot": false,
+      "online": false,
+      "graceEndsAt": null
+     },
+     "b": {
+      "ref": "cmi66w3xfey4yio8ualnxv8u1",
+      "displayName": "knightrider_ro",
+      "initials": "KR",
+      "avatarUrl": null,
+      "rating": 1214,
+      "isBot": false,
+      "online": false,
+      "graceEndsAt": null
+     }
+    },
+    "you": {
+     "role": "player",
+     "color": "w"
+    },
+    "drawOffer": null,
+    "canOfferAtPly": {
+     "w": 0,
+     "b": 0
+    },
+    "rematch": null,
+    "spectators": 0,
+    "result": {
+     "winner": "w",
+     "method": "checkmate",
+     "ply": 97,
+     "endedAt": 1797366420000
+    },
+    "status": "COMPLETED",
+    "watchable": true,
+    "updatedAt": 1797366420000,
+    "rev": 0
+   },
+   "ratings": {
+    "w": {
+     "pool": "blitz",
+     "before": 1062,
+     "after": 1084,
+     "delta": 22,
+     "provisional": false
+    },
+    "b": {
+     "pool": "blitz",
+     "before": 1214,
+     "after": 1183,
+     "delta": -31,
+     "provisional": false
+    }
+   },
+   "pairCapped": false,
+   "positionSlug": null
+  }
+ }
+}

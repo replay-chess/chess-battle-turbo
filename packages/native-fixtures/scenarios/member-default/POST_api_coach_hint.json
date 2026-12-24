@@ -1,0 +1,12 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "text": "One of Black’s pieces has no defender. Look along the f-file.",
+   "verified": true,
+   "highlight": [
+    "f5"
+   ]
+  }
+ }
+}

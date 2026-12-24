@@ -1,0 +1,52 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "v": 1,
+   "ref": "cm7gujeif91m2431aaa6xa80o",
+   "header": {
+    "eyebrow": "Review · vs smith_morra_maya · 0–1",
+    "opponentName": "smith_morra_maya",
+    "resultLabel": "0–1"
+   },
+   "accuracy": 76,
+   "moments": [
+    {
+     "ply": 33,
+     "moveLabel": "17…",
+     "fenAfter": "r4rk1/1b1qbp2/p2ppn1Q/1p2n3/4P3/P1N2N1P/BP3PP1/2R2RK1 w - - 3 18",
+     "playedSan": "Qd7",
+     "bestSan": "Nh7",
+     "judgement": "blunder",
+     "why0": "Nh7 protects the rook on f8.",
+     "result": "found",
+     "inBank": true
+    },
+    {
+     "ply": 41,
+     "moveLabel": "21…",
+     "fenAfter": "r4rk1/1b1qbp2/p3p1nQ/1p2p3/8/P1R2N1P/BP3PP1/5RK1 w - - 0 22",
+     "playedSan": "dxe5",
+     "bestSan": "Rfd8",
+     "judgement": "blunder",
+     "why0": "Rfd8 brings the rook to d8.",
+     "result": "found_retry",
+     "inBank": true
+    }
+   ],
+   "found": 2,
+   "reviewed": 2,
+   "isClean": false,
+   "bestDecision": "Your best decision: 15…gxh6, the only move that held.",
+   "brilliant": 0,
+   "standouts": [],
+   "bestThisMonth": false,
+   "partial": false,
+   "shareEnabled": true,
+   "added": 2,
+   "nextDueAt": "2026-12-25T08:00:00.000Z",
+   "nextDueLabel": "tomorrow",
+   "drillHref": "/train/bank/session?game=cm7gujeif91m2431aaa6xa80o"
+  }
+ }
+}

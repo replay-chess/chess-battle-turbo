@@ -1,0 +1,97 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "scope": "game",
+   "thread": null,
+   "messages": [],
+   "nextCursor": null,
+   "game": {
+    "ref": "cmgkxkl0827j208gf9bet3i7u",
+    "opponentName": "caro_cara",
+    "userName": "knightowl_88",
+    "userRating": 1383,
+    "opponentRating": 1372,
+    "userRatingLabel": "1383",
+    "opponentRatingLabel": "1372",
+    "userColor": "w",
+    "result": "1-0",
+    "openingName": "Caro-Kann Defense"
+   },
+   "analysis": {
+    "status": "done",
+    "gradedPlies": 55,
+    "totalPlies": 55
+   },
+   "quota": {
+    "state": "ok",
+    "scope": null,
+    "period": "month",
+    "remainingToday": 26,
+    "remainingPeriod": 113,
+    "resetsAt": "2026-12-25T00:00:00.000Z",
+    "label": "ENGINE-CHECKED ANSWERS"
+   },
+   "limits": {
+    "questionMaxChars": 500
+   },
+   "plyView": {
+    "ply": 26,
+    "position": {
+     "fen": "r3k1r1/pp2bp1p/2n1pp2/3p4/B2q4/2N2Q1P/PPP2PP1/R3R1K1 w q - 2 14",
+     "sideToMove": "w",
+     "orient": "w",
+     "lastMove": {
+      "from": "h8",
+      "to": "g8",
+      "san": "Rg8"
+     },
+     "label": "After 13…Rg8 · White to move"
+    },
+    "explain": null,
+    "starter": {
+     "sentences": [
+      "I’ve been through your game against caro_cara. This is the moment that mattered: after 13…Rg8 you played 14.Bb3, and the review marked it a mistake.",
+      "Ask me why, pick a question, or play a move on the board to ask “what if”. Every answer is checked against the engine before you see it."
+     ]
+    },
+    "suggestions": [
+     {
+      "key": "why_marked",
+      "label": "Why was 14.Bb3 a mistake?"
+     },
+     {
+      "key": "plan",
+      "label": "What’s the plan here?"
+     },
+     {
+      "key": "what_if",
+      "label": "What if Qxf6?"
+     }
+    ],
+    "engineLine": {
+     "fen": "r3k1r1/pp2bp1p/2n1pp2/3p4/B2q4/2N2Q1P/PPP2PP1/R3R1K1 w q - 2 14",
+     "moveNo": 14,
+     "sideToMove": "w",
+     "san": [
+      "Rad1",
+      "Qh4",
+      "Nxd5",
+      "exd5",
+      "Qb3",
+      "Rd8"
+     ],
+     "uci": [
+      "a1d1",
+      "d4h4",
+      "c3d5",
+      "e6d5",
+      "f3b3",
+      "a8d8"
+     ],
+     "evalText": "−0.4"
+    }
+   }
+  }
+ }
+}

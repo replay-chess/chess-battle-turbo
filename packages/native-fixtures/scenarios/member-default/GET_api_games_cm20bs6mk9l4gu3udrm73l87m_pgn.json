@@ -1,0 +1,8 @@
+{
+ "status": 200,
+ "headers": {
+  "content-type": "application/x-chess-pgn; charset=utf-8",
+  "content-disposition": "attachment; filename=\"replaychess-2026-12-22-caro_kann_carl.pgn\""
+ },
+ "body": "[Event \"Casual game\"]\n[Site \"ReplayChess\"]\n[Date \"2026.12.22\"]\n[White \"knightowl_88\"]\n[Black \"caro_kann_carl\"]\n[Result \"1-0\"]\n[ECO \"C20\"]\n[Opening \"Center Game\"]\n\n1. e4 e5 2. d4 Qh4 3. Qd3 Nf6 4. g3 Qxe4+ 5. Qxe4 Nxe4 6. dxe5 b6 7. Bg2 Bb7 8. f3 Nc5 9. Be3 d6 10. Bxc5 dxc5 11. Nc3 Nd7 12. O-O-O Nxe5 13. Nb5 Bd6 14. Nxd6+ cxd6 15. Rxd6 O-O 16. Nh3 Nxf3 17. Rf1 Rfe8 18. Bxf3 Bxf3 19. Rxf3 Re1+ 20. Kd2 Rae8 21. Kc3 h6 22. Rf2 g5 23. Rxh6 Kg7 24. Rd6 f6 25. Rd7+ Kg6 26. Rxa7 g4 27. Nf4+ 1-0\n"
+}

@@ -1,0 +1,140 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "tournament": {
+    "ref": "cm2fnmcomdnnz2uduatdls5ij",
+    "slug": "bullet-before-dinner",
+    "name": "Bullet Before Dinner",
+    "description": "Thirty minutes of 2+1 from Kasparov’s Immortal.",
+    "clock": {
+     "initialSeconds": 120,
+     "incrementSeconds": 1,
+     "label": "Bullet 2+1",
+     "pool": "bullet"
+    },
+    "durationMinutes": 30,
+    "source": {
+     "order": 0,
+     "label": "Kasparov’s Immortal, Wijk aan Zee 1999",
+     "fen": "b2r3r/k4p1p/p2q1np1/NppP4/3p1Q2/P4PPB/1PP4P/1K1RR3 w - - 1 24",
+     "sideToMove": "w",
+     "note": "Kasparov’s position after 23…Qd6."
+    },
+    "positionsCount": 1,
+    "players": 12,
+    "cap": 32,
+    "liveGames": 5,
+    "phase": "live",
+    "startsAt": "2026-12-24T18:15:00.000Z",
+    "lobbyOpensAt": "2026-12-24T17:15:00.000Z",
+    "endsAt": "2026-12-24T18:45:00.000Z",
+    "lateJoinUntil": "2026-12-24T18:35:00.000Z",
+    "finishedAt": null,
+    "scoring": {
+     "win": 2,
+     "draw": 1,
+     "fire": true
+    },
+    "topAvatars": [
+     {
+      "ref": "cmf0bzaw9uwxzm9fa7pqs6c3x",
+      "username": "isolani_ida",
+      "displayName": "isolani_ida",
+      "initials": "IS",
+      "avatarUrl": null,
+      "rating": 1385
+     },
+     {
+      "ref": "cmwljq17gydaasco03qo018ob",
+      "username": "smothered_sid",
+      "displayName": "smothered_sid",
+      "initials": "SM",
+      "avatarUrl": null,
+      "rating": 1257
+     },
+     {
+      "ref": "cmio19lcdsumt76ty0zu7skks",
+      "username": "minority_max",
+      "displayName": "minority_max",
+      "initials": "MI",
+      "avatarUrl": null,
+      "rating": 1248
+     },
+     {
+      "ref": "cmohedp5ct6tzd2c98eedxlnn",
+      "username": "gm_wannabe",
+      "displayName": "gm_wannabe",
+      "initials": "GM",
+      "avatarUrl": null,
+      "rating": 1330
+     },
+     {
+      "ref": "cm98ram2zvs08a1wquuohlexs",
+      "username": "tempo_tilda",
+      "displayName": "tempo_tilda",
+      "initials": "TE",
+      "avatarUrl": null,
+      "rating": 1102
+     }
+    ],
+    "visibility": "public",
+    "host": null,
+    "positions": [
+     {
+      "order": 0,
+      "label": "Kasparov’s Immortal, Wijk aan Zee 1999",
+      "fen": "b2r3r/k4p1p/p2q1np1/NppP4/3p1Q2/P4PPB/1PP4P/1K1RR3 w - - 1 24",
+      "sideToMove": "w",
+      "note": "Kasparov’s position after 23…Qd6."
+     }
+    ],
+    "startedAt": "2026-12-24T18:15:00.000Z",
+    "cancelledReason": null
+   },
+   "standingsVersion": 21,
+   "topBoardHint": {
+    "gameRef": "cm73cq5uubmiwt8bopeu2fwdi",
+    "moveNo": 14,
+    "fen": "4kb1r/p2rqppp/5n2/1B2p1B1/4P3/1Q6/PPP2PPP/2KR4 b k - 1 14",
+    "lastMove": [
+     "h1",
+     "d1"
+    ],
+    "clocks": {
+     "w": 144000,
+     "b": 119000,
+     "run": "b",
+     "at": 1798136996000
+    },
+    "white": {
+     "ref": "cmf0bzaw9uwxzm9fa7pqs6c3x",
+     "username": "isolani_ida",
+     "displayName": "isolani_ida",
+     "initials": "IS",
+     "avatarUrl": null,
+     "rating": 1385,
+     "rank": 1,
+     "score": 12,
+     "fire": true
+    },
+    "black": {
+     "ref": "cmwljq17gydaasco03qo018ob",
+     "username": "smothered_sid",
+     "displayName": "smothered_sid",
+     "initials": "SM",
+     "avatarUrl": null,
+     "rating": 1257,
+     "rank": 2,
+     "score": 8,
+     "fire": true
+    },
+    "gamesPlayed": {
+     "w": 4,
+     "b": 4
+    }
+   },
+   "serverNow": 1798137000000
+  }
+ }
+}

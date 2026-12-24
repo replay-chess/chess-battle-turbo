@@ -1,0 +1,44 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "state": "not_found",
+   "reason": null,
+   "resumeUrl": null,
+   "entitlement": {
+    "state": "lapsed",
+    "member": false,
+    "entitled": false,
+    "paywall": true,
+    "planKey": "monthly",
+    "interval": "month",
+    "priceCents": 500,
+    "status": "expired",
+    "currentPeriodEnd": "2026-12-19T10:04:00.000Z",
+    "cancelAtPeriodEnd": false,
+    "trial": {
+     "active": false,
+     "used": true,
+     "endsAt": "2026-12-05T10:04:00.000Z",
+     "daysLeft": null,
+     "eligible": false
+    },
+    "paymentIssue": null,
+    "hasBillingPortal": true
+   },
+   "trial": {
+    "active": false,
+    "endsAt": "2026-12-05T10:04:00.000Z",
+    "chargeDate": null
+   },
+   "plan": {
+    "interval": "month",
+    "priceCents": 500,
+    "lifetime": false
+   },
+   "emailMasked": "k•••••••••••@example.com",
+   "reference": "sub_fix…88",
+   "waitedMs": 0
+  }
+ }
+}

@@ -1,0 +1,63 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "v": 1,
+   "ref": "cmi6ipt30kl9ywgstp9ku3fh6",
+   "header": {
+    "eyebrow": "Review · vs blunderwagon · 0–1",
+    "opponentName": "blunderwagon",
+    "resultLabel": "0–1"
+   },
+   "accuracy": 72,
+   "moments": [
+    {
+     "ply": 16,
+     "moveLabel": "9.",
+     "fenAfter": "r2qkb1r/p1p2ppp/5n2/3pp3/6b1/3P1N2/PPP1NPPP/R1BQ1RK1 b kq - 1 9",
+     "playedSan": "Ne2",
+     "bestSan": "Re1",
+     "judgement": "mistake",
+     "why0": "Re1 brings the rook to e1.",
+     "result": null,
+     "inBank": true
+    },
+    {
+     "ply": 22,
+     "moveLabel": "12.",
+     "fenAfter": "r2qk2r/p1p1bp1p/5np1/3pp1B1/8/3P1PN1/PPP2P1P/R2Q1RK1 b kq - 1 12",
+     "playedSan": "Bg5",
+     "bestSan": "d4",
+     "judgement": "mistake",
+     "why0": "d4 brings the pawn to d4.",
+     "result": null,
+     "inBank": true
+    },
+    {
+     "ply": 34,
+     "moveLabel": "18.",
+     "fenAfter": "r4rk1/p1pn3p/6p1/3pP1q1/5p2/2P2PN1/PP1Q1P1P/R3R1K1 b - - 1 18",
+     "playedSan": "Qd2",
+     "bestSan": "Qxd5+",
+     "judgement": "blunder",
+     "why0": "Qxd5+ wins the pawn on d5.",
+     "result": null,
+     "inBank": true
+    }
+   ],
+   "found": 0,
+   "reviewed": 0,
+   "isClean": false,
+   "bestDecision": "Your best decision: 10.gxf3, the only move that held.",
+   "brilliant": 0,
+   "standouts": [],
+   "bestThisMonth": false,
+   "partial": true,
+   "shareEnabled": true,
+   "added": 3,
+   "nextDueAt": "2026-12-24T08:00:00.000Z",
+   "nextDueLabel": "today",
+   "drillHref": "/train/bank/session?game=cmi6ipt30kl9ywgstp9ku3fh6"
+  }
+ }
+}

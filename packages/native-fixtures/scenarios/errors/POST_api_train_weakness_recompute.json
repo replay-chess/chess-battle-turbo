@@ -1,0 +1,14 @@
+{
+ "status": 429,
+ "headers": {
+  "retry-after": "540"
+ },
+ "body": {
+  "error": {
+   "code": "rate_limited",
+   "message": "Too many requests. Try again shortly.",
+   "retryAfterSec": 540,
+   "requestId": "fixture"
+  }
+ }
+}

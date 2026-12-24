@@ -1,0 +1,113 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "code": "xyz2qr72",
+   "url": "https://replaychess.example.com/r/xyz2qr72",
+   "imageUrl": "fixture://images/share-card",
+   "expiresAt": "2027-01-22T18:30:00.000Z",
+   "review": {
+    "v": 1,
+    "kind": "review",
+    "players": {
+     "w": {
+      "name": "knightowl_88",
+      "rating": 1210,
+      "isYou": true
+     },
+     "b": {
+      "name": "tal_fan_77",
+      "rating": 1220,
+      "isYou": false
+     }
+    },
+    "result": "0-1",
+    "endLabel": "0–1 resigned",
+    "tcLabel": "Rapid 10+0",
+    "playedOn": "2026-12-24",
+    "startFen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+    "moves": "e2e4 e7e5 g1f3 b8c6 f1c4 g8f6 f3g5 d7d5 e4d5 c6a5 c4b5 c7c6 d5c6 b7c6 b5e2 h7h6 g5f3 e5e4 f3e5 f8d6 d2d4 e4d3 e5d3 d8c7 h2h3 e8g8 e1g1 f8d8 b1c3 c8f5 c1e3 a5c4 b2b3 c4e3 f2e3 d6g3 d1d2 f5h7 e2f3 d8e8 f3c6 c7c6 a1d1 c6b6 f1f6 b6f6 c3d5 f6d6 d3e1 g3e1 d2e1 a8d8 c2c4 g8h8",
+    "san": "e4 e5 Nf3 Nc6 Bc4 Nf6 Ng5 d5 exd5 Na5 Bb5+ c6 dxc6 bxc6 Be2 h6 Nf3 e4 Ne5 Bd6 d4 exd3 Nxd3 Qc7 h3 O-O O-O Rd8 Nc3 Bf5 Be3 Nc4 b3 Nxe3 fxe3 Bg3 Qd2 Bh7 Bf3 Re8 Bxc6 Qxc6 Rad1 Qb6 Rxf6 Qxf6 Nd5 Qd6 Ne1 Bxe1 Qxe1 Rad8 c4 Kh8",
+    "j": "kkkkkkkkkkkkkkkkkkkkkbGbEbggggEbIbGXSbEEXGgggbbbEEbEbE",
+    "evals": [
+     32,
+     32,
+     31,
+     36,
+     48,
+     24,
+     24,
+     7,
+     16,
+     20,
+     3,
+     0,
+     22,
+     19,
+     26,
+     -10,
+     -6,
+     -25,
+     -22,
+     -18,
+     11,
+     4,
+     -3,
+     1,
+     8,
+     -5,
+     5,
+     -19,
+     8,
+     -30,
+     -8,
+     -29,
+     -24,
+     -120,
+     -137,
+     -127,
+     284,
+     -74,
+     -71,
+     -62,
+     -56,
+     -397,
+     -386,
+     -450,
+     -383,
+     -433,
+     -428,
+     -433,
+     -432,
+     -454,
+     -452,
+     -475,
+     -436,
+     -453,
+     -431
+    ],
+    "accuracy": {
+     "you": 77,
+     "opp": 85
+    },
+    "moment": {
+     "ply": 36,
+     "playedSan": "Qd2",
+     "bestSan": "Rxf5",
+     "judgement": 9,
+     "caption": "Bg3 left the bishop on f5 without a defender. Rxf5 wins it.",
+     "arrow": [
+      "f1",
+      "f5"
+     ]
+    },
+    "summary": [
+     "A sharp Italian Game, level until move 19.",
+     "White missed Rxf5, which wins a bishop.",
+     "Two moves later Bxc6 gave a piece for a pawn."
+    ],
+    "gradingVersion": 1
+   }
+  }
+ }
+}

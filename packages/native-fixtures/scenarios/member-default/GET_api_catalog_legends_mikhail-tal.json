@@ -1,0 +1,35 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "card": {
+    "slug": "mikhail-tal",
+    "ref": "cmbiyxyis9ok9b8mm4f599l3h",
+    "name": "Mikhail Tal",
+    "initials": "MT",
+    "years": "1936–1992",
+    "living": false,
+    "eraKey": "soviet",
+    "style": "Sacrificial",
+    "portrait": {
+     "url96": "fixture://images/legend-mikhail-tal",
+     "url256": "fixture://images/legend-mikhail-tal",
+     "credit": "Public domain"
+    },
+    "positionsCount": 0,
+    "lessonsCount": 0,
+    "playSlug": null
+   },
+   "short": "Tal",
+   "birthPlace": "Riga",
+   "bio": "World Champion at 23. The Magician from Riga took his opponents into positions where nobody could count every line.",
+   "themes": [
+    "Sacrifice",
+    "Attack"
+   ],
+   "lessons": [],
+   "positions": [],
+   "articles": []
+  }
+ }
+}

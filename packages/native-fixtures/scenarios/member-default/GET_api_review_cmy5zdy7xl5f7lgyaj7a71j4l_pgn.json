@@ -1,0 +1,8 @@
+{
+ "status": 200,
+ "headers": {
+  "content-type": "application/x-chess-pgn; charset=utf-8",
+  "content-disposition": "attachment; filename=\"replaychess-2026-12-24-e4_enjoyer.pgn\""
+ },
+ "body": "[Event \"Donald Byrne vs Bobby Fischer\"]\n[Site \"ReplayChess\"]\n[Date \"2026.12.24\"]\n[White \"e4_enjoyer\"]\n[Black \"knightowl_88\"]\n[Result \"0-1\"]\n[ECO \"D92\"]\n[Opening \"Grünfeld Defense\"]\n[SetUp \"1\"]\n[FEN \"r3r1k1/pp3pbp/1qp3p1/2B5/2BP2b1/Q1n2N2/P4PPP/3R1K1R b - - 3 17\"]\n\n17... Be6 18. Bxe6 Qb5+ 19. Kg1 Ne2+ 20. Kf1 Ng3+ 21. Kg1 Qf1+ 22. Rxf1 Ne2# 0-1\n"
+}

@@ -1,0 +1,87 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "v": 1,
+   "analysis": {
+    "status": "done",
+    "gradedPlies": 39,
+    "totalPlies": 39,
+    "failedAtPly": null,
+    "retryable": false,
+    "retryAt": null,
+    "code": null,
+    "etaSec": null
+   },
+   "review": {
+    "ready": true,
+    "accuracy": 93,
+    "momentsCount": 1,
+    "isClean": false,
+    "coachLine": "The game was decided on move 53 by your opponent’s Bc5.",
+    "coachLineVerified": false
+   },
+   "comparison": {
+    "status": "ready",
+    "compareHref": "/review/cmsqtlqeieei16pu8kvr3jkcd/legend",
+    "legendName": "Shirov",
+    "legendResult": "black_won",
+    "matched": 0,
+    "compared": 1,
+    "divergence": {
+     "ply": 0,
+     "moveLabel": "47…",
+     "userSan": "a3",
+     "legendSan": "Bh3",
+     "by": "user"
+    },
+    "rows": [
+     {
+      "n": "47…",
+      "yours": "a3",
+      "legend": "Bh3",
+      "mark": "split"
+     },
+     {
+      "n": "48…",
+      "yours": "Be4",
+      "legend": "",
+      "mark": "none"
+     },
+     {
+      "n": "49…",
+      "yours": "Bb1",
+      "legend": "",
+      "mark": "none"
+     },
+     {
+      "n": "50…",
+      "yours": "Kf5",
+      "legend": "",
+      "mark": "none"
+     },
+     {
+      "n": "51…",
+      "yours": "Be4",
+      "legend": "",
+      "mark": "none"
+     },
+     {
+      "n": "52…",
+      "yours": "Bh1",
+      "legend": "",
+      "mark": "none"
+     }
+    ],
+    "outcomeLine": "Shirov won this; you won.",
+    "replayHref": "/practice?game=cmsqtlqeieei16pu8kvr3jkcd&ply=0"
+   },
+   "bank": {
+    "count": 1,
+    "plies": [
+     2
+    ]
+   }
+  }
+ }
+}

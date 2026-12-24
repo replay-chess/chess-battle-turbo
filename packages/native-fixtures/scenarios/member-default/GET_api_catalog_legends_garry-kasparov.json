@@ -1,0 +1,56 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "card": {
+    "slug": "garry-kasparov",
+    "ref": "cmakjv1bsfm8x1u4tfg0vvs1n",
+    "name": "Garry Kasparov",
+    "initials": "GK",
+    "years": "b. 1963",
+    "living": true,
+    "eraKey": "modern",
+    "style": "Dynamic",
+    "portrait": null,
+    "positionsCount": 1,
+    "lessonsCount": 0,
+    "playSlug": "kasparov-topalov-1999"
+   },
+   "short": "Kasparov",
+   "birthPlace": "Baku",
+   "bio": "The 13th World Champion (1985–2000) and world number one for most of two decades. His game against Topalov in 1999 is his immortal.",
+   "themes": [
+    "Sacrifice",
+    "Attack"
+   ],
+   "lessons": [],
+   "positions": [
+    {
+     "position": {
+      "slug": "kasparov-topalov-1999",
+      "title": "Kasparov’s Immortal",
+      "white": "Garry Kasparov",
+      "black": "Veselin Topalov",
+      "event": "Wijk aan Zee",
+      "year": 1999,
+      "fen": "b2r3r/k4p1p/p2q1np1/NppP4/3p1Q2/P4PPB/1PP4P/1K1RR3 w - - 1 24",
+      "sideToMove": "w",
+      "heroSide": "w",
+      "themes": [
+       "sacrifice"
+      ],
+      "blurb": "The black king stands on a7. One rook move starts the longest king hunt of modern chess.",
+      "tc": {
+       "initialSeconds": 300,
+       "incrementSeconds": 3
+      },
+      "label": "Kasparov’s Immortal, move 24. White to move.",
+      "availableFrom": null
+     },
+     "title": "Kasparov’s Immortal"
+    }
+   ],
+   "articles": []
+  }
+ }
+}

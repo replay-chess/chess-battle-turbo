@@ -1,0 +1,165 @@
+{
+ "v": 1,
+ "name": "live-middlegame",
+ "title": "A rapid game against vera_b after 12 moves, you to move; the script stops there",
+ "start": "command",
+ "open": "/game/cmtbait8rmurmdru1jnnrkb5e",
+ "hello": {
+  "bootId": "fixtureBoot1",
+  "useq": 40,
+  "serverNow": 1798137000000
+ },
+ "always": {
+  "clock:ping": {
+   "ok": true,
+   "c": "$c",
+   "s": "$now"
+  },
+  "session:refresh_token": {
+   "ok": true,
+   "ent": 1799173800
+  },
+  "presence:watch": {
+   "ok": true,
+   "states": []
+  },
+  "presence:unwatch": {
+   "ok": true
+  },
+  "game:leave": {
+   "ok": true
+  },
+  "queue:leave": {
+   "ok": true
+  },
+  "tournament:unwatch": {
+   "ok": true
+  },
+  "tournament:cancel_search": {
+   "ok": true
+  },
+  "live:list": {
+   "ok": true,
+   "games": []
+  }
+ },
+ "steps": [
+  {
+   "do": "wait",
+   "t": 0,
+   "command": "game:join",
+   "payload": {
+    "ref": "cmtbait8rmurmdru1jnnrkb5e"
+   }
+  },
+  {
+   "do": "ack",
+   "t": 40,
+   "afterMs": 40,
+   "payload": {
+    "ok": true,
+    "role": "player",
+    "color": "b",
+    "state": {
+     "v": 2,
+     "ref": "cmtbait8rmurmdru1jnnrkb5e",
+     "seq": 28,
+     "serverNow": 1798137000000,
+     "mode": "ONLINE",
+     "rated": true,
+     "timeClass": "rapid",
+     "tc": {
+      "initialMs": 600000,
+      "incrementMs": 5000,
+      "label": "10+5"
+     },
+     "header": {
+      "left": "",
+      "right": "Rapid 10+5 · rated"
+     },
+     "position": null,
+     "startFen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+     "startPly": 0,
+     "prefix": {
+      "sans": "",
+      "startMoveNo": 1,
+      "startsBlack": false
+     },
+     "moves": "e2e4 e7e5 g1f3 b8c6 f1c4 f7f5 d2d3 f5e4 f3g5 d7d5 c4b3 a7a5 d3e4 c6d4 b3d5 d8f6 g5f7 f8c5 f7h8 d4b3 d1f3 f6f3 g2f3",
+     "clocksMs": [
+      600000,
+      600000,
+      596075,
+      596075,
+      592150,
+      592150,
+      588225,
+      588225,
+      584300,
+      584300,
+      580375,
+      580375,
+      576450,
+      576450,
+      572525,
+      572525,
+      568600,
+      568600,
+      564675,
+      564675,
+      560750,
+      560750,
+      556825
+     ],
+     "fen": "r1b1k1nN/1pp3pp/8/p1bBp3/4P3/1n3P2/PPP2P1P/RNB1K2R b KQq - 0 12",
+     "turn": "b",
+     "inCheck": false,
+     "phase": "playing",
+     "study": null,
+     "firstMove": null,
+     "clocks": {
+      "w": 556825,
+      "b": 560750,
+      "run": "b",
+      "at": 1798137000000
+     },
+     "frozen": null,
+     "players": {
+      "w": {
+       "ref": "cmutdz7gmsmxzspe8tqyfouze",
+       "displayName": "vera_b",
+       "initials": "VB",
+       "avatarUrl": "fixture://images/avatar-vera",
+       "rating": 1287,
+       "isBot": false,
+       "online": true,
+       "graceEndsAt": null
+      },
+      "b": {
+       "ref": "cmuujys5j8ilp39q05a1srrg1",
+       "displayName": "knightowl_88",
+       "initials": "KN",
+       "avatarUrl": "fixture://images/avatar-knightowl",
+       "rating": 1195,
+       "isBot": false,
+       "online": true,
+       "graceEndsAt": null
+      }
+     },
+     "you": {
+      "role": "player",
+      "color": "b"
+     },
+     "drawOffer": null,
+     "canOfferAtPly": {
+      "w": 0,
+      "b": 0
+     },
+     "rematch": null,
+     "spectators": 0,
+     "result": null
+    }
+   }
+  }
+ ]
+}

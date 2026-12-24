@@ -1,0 +1,14 @@
+{
+  "extends": "../../typescript-config/base.json",
+  "compilerOptions": {
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "declaration": false,
+    "declarationMap": false,
+    "noEmit": true,
+    "allowJs": true,
+    "types": ["node"],
+    "typeRoots": ["../../game-core/node_modules/@types"]
+  },
+  "include": ["*.ts"]
+}

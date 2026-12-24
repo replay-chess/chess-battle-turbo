@@ -1,0 +1,145 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "player": {
+    "username": "quiet_move_ana",
+    "displayName": "quiet_move_ana",
+    "initials": "QU",
+    "avatarUrl": null,
+    "headline": {
+     "label": "Rapid",
+     "rating": 1255
+    },
+    "bio": null,
+    "countryCode": null,
+    "joinedAt": "2026-09-14T08:00:00.000Z",
+    "visibility": "public",
+    "ratings": {
+     "bullet": {
+      "rating": 1044,
+      "peak": 1080,
+      "games": 40,
+      "provisional": false
+     },
+     "blitz": {
+      "rating": 1161,
+      "peak": 1213,
+      "games": 118,
+      "provisional": false
+     },
+     "rapid": {
+      "rating": 1255,
+      "peak": 1283,
+      "games": 74,
+      "provisional": false
+     }
+    },
+    "gamesTotal": 232,
+    "gamesImported": 0,
+    "linked": [],
+    "ref": "cmf1y8ef9k6pmxfj9c1fm063h"
+   },
+   "access": "full",
+   "overview": {
+    "defaultPool": "rapid",
+    "ratingHistory": {
+     "pool": "rapid",
+     "points": [
+      [
+       1791916200,
+       1193
+      ],
+      [
+       1793125800,
+       1207
+      ],
+      [
+       1794335400,
+       1198
+      ],
+      [
+       1795285800,
+       1219
+      ],
+      [
+       1796322600,
+       1231
+      ],
+      [
+       1797100200,
+       1223
+      ],
+      [
+       1797705000,
+       1244
+      ],
+      [
+       1798050600,
+       1255
+      ]
+     ],
+     "first": 1193,
+     "last": 1255,
+     "peak": 1255,
+     "peakAt": "2026-12-23T18:30:00.000Z",
+     "delta": 62,
+     "aria": "rapid rating over 90 days, from 1193 to 1255, peak 1255"
+    },
+    "recentGames": [
+     {
+      "ref": "cmj0b0wut6xw0u7v20rgm3fes",
+      "color": "b",
+      "result": "loss",
+      "opponent": {
+       "name": "knightowl_88",
+       "rating": 1192,
+       "kind": "member"
+      },
+      "headline": null,
+      "opening": {
+       "eco": "A45",
+       "name": "Indian Defense"
+      },
+      "positionTitle": null,
+      "tc": {
+       "label": "Rapid 10+0",
+       "timeClass": "rapid"
+      },
+      "playedAt": "2026-12-18T20:03:00.000Z",
+      "playedAtLabel": "Dec 18",
+      "ratingDelta": -26,
+      "source": "replay",
+      "finalFen": "3rr1k1/pp1q1p1p/5Npb/2p1Pb2/5P2/5N2/PP2Q1PP/R1BR2K1 b - - 8 21",
+      "analysisStatus": "none",
+      "momentsCount": 0,
+      "accuracy": null,
+      "hasComparison": false
+     }
+    ],
+    "strengths": null,
+    "strengthsProgress": {
+     "analysed": 0,
+     "needed": 20
+    },
+    "milestones": [
+     {
+      "kind": "RATING_PEAK",
+      "key": "rapid",
+      "title": "New rapid peak 1255",
+      "detail": null,
+      "fen": null,
+      "href": null,
+      "progress": 1,
+      "target": 1,
+      "achievedAt": "2026-12-23T18:30:00.000Z"
+     }
+    ]
+   },
+   "states": {
+    "newUser": false,
+    "notLinked": true
+   }
+  }
+ }
+}

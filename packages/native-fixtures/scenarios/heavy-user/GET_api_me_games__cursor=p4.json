@@ -1,0 +1,888 @@
+{
+ "status": 200,
+ "body": {
+  "data": [
+   {
+    "ref": "cmzg7mwn1199t03pdn9hg2qmq",
+    "color": "b",
+    "result": "loss",
+    "opponent": {
+     "name": "Hypercautious_Fianchetto_1630",
+     "rating": 2830,
+     "kind": "bot"
+    },
+    "headline": "Mistake · move 14",
+    "opening": {
+     "eco": "C50",
+     "name": "Italian Game: Giuoco Pianissimo, Italian Four Knights Variation"
+    },
+    "positionTitle": null,
+    "tc": {
+     "label": "Untimed",
+     "timeClass": "untimed"
+    },
+    "playedAt": "2026-12-13T11:30:00.000Z",
+    "playedAtLabel": "Dec 13",
+    "ratingDelta": null,
+    "source": "replay",
+    "finalFen": "5rk1/1p4p1/5n1p/3p4/3Q4/1P1P1P2/P1P3PP/4RRK1 b - - 0 23",
+    "analysisStatus": "done",
+    "momentsCount": 3,
+    "accuracy": 73,
+    "hasComparison": false
+   },
+   {
+    "ref": "cmct7uawf37fih9vt3o57n5so",
+    "color": "w",
+    "result": "loss",
+    "opponent": {
+     "name": "two_knights_tom",
+     "rating": 2307,
+     "kind": "external"
+    },
+    "headline": "2 inaccuracies",
+    "opening": {
+     "eco": "C56",
+     "name": "Italian Game: Two Knights Defense, Perreux Variation"
+    },
+    "positionTitle": null,
+    "tc": {
+     "label": "Rapid 15+0",
+     "timeClass": "rapid"
+    },
+    "playedAt": "2026-12-13T08:30:00.000Z",
+    "playedAtLabel": "Dec 13",
+    "ratingDelta": null,
+    "source": "chesscom",
+    "finalFen": "4r1k1/p4ppp/2p2n2/8/3p1Q2/7K/PPP4P/RNq5 b - - 3 21",
+    "analysisStatus": "done",
+    "momentsCount": 3,
+    "accuracy": 86,
+    "hasComparison": false
+   },
+   {
+    "ref": "cmud3o3g72mwam6wjjk4e61ja",
+    "color": "w",
+    "result": "win",
+    "opponent": {
+     "name": "london_larry",
+     "rating": 2344,
+     "kind": "external"
+    },
+    "headline": "Opponent’s Rg6 decided it · move 17",
+    "opening": {
+     "eco": "D00",
+     "name": "Queen's Pawn Game"
+    },
+    "positionTitle": null,
+    "tc": {
+     "label": "Blitz 3+0",
+     "timeClass": "blitz"
+    },
+    "playedAt": "2026-12-13T05:30:00.000Z",
+    "playedAtLabel": "Dec 13",
+    "ratingDelta": null,
+    "source": "lichess",
+    "finalFen": "r2qkQ2/1p1b1p1p/p3p1rB/3p2N1/7P/4P3/PPP3P1/2K4R b q - 4 18",
+    "analysisStatus": "done",
+    "momentsCount": 3,
+    "accuracy": 77,
+    "hasComparison": false
+   },
+   {
+    "ref": "cm7ogbik2ui4xwzylom0lnrz7",
+    "color": "w",
+    "result": "win",
+    "opponent": {
+     "name": "Unstoppable_Overprotector_1651",
+     "rating": 2381,
+     "kind": "external"
+    },
+    "headline": "Opponent’s Nxc2+ decided it · move 6",
+    "opening": {
+     "eco": "B00",
+     "name": "Pirc Defense"
+    },
+    "positionTitle": null,
+    "tc": {
+     "label": "Rapid 10+0",
+     "timeClass": "rapid"
+    },
+    "playedAt": "2026-12-13T02:30:00.000Z",
+    "playedAtLabel": "Dec 13",
+    "ratingDelta": null,
+    "source": "chesscom",
+    "finalFen": "2k2R2/4R3/p5pp/1p3p2/3P1B2/8/PP3PPP/6K1 b - - 5 36",
+    "analysisStatus": "done",
+    "momentsCount": 2,
+    "accuracy": 91,
+    "hasComparison": false
+   },
+   {
+    "ref": "cm9bot6p880zrmqlcv2yq4iba",
+    "color": "w",
+    "result": "loss",
+    "opponent": {
+     "name": "borg_attacks",
+     "rating": 2418,
+     "kind": "external"
+    },
+    "headline": "Dropped a rook · move 21",
+    "opening": {
+     "eco": "B00",
+     "name": "Borg Defense"
+    },
+    "positionTitle": null,
+    "tc": {
+     "label": "Blitz 5+0",
+     "timeClass": "blitz"
+    },
+    "playedAt": "2026-12-12T23:30:00.000Z",
+    "playedAtLabel": "Dec 12",
+    "ratingDelta": null,
+    "source": "chesscom",
+    "finalFen": "4k1r1/4pp1p/8/1p6/1P1P2P1/4pP1P/1PPb2K1/r3N2R w - - 0 28",
+    "analysisStatus": "done",
+    "momentsCount": 3,
+    "accuracy": 65,
+    "hasComparison": false
+   },
+   {
+    "ref": "cmmogv7rf9xgt698f9yt0kpu5",
+    "color": "w",
+    "result": "win",
+    "opponent": {
+     "name": "caro_cara",
+     "rating": 2455,
+     "kind": "external"
+    },
+    "headline": "Dropped a pawn · move 21",
+    "opening": {
+     "eco": "B10",
+     "name": "Caro-Kann Defense"
+    },
+    "positionTitle": null,
+    "tc": {
+     "label": "Blitz 3+0",
+     "timeClass": "blitz"
+    },
+    "playedAt": "2026-12-12T20:30:00.000Z",
+    "playedAtLabel": "Dec 12",
+    "ratingDelta": null,
+    "source": "lichess",
+    "finalFen": "3r2r1/pp3k1p/4Rp2/8/PP6/7P/5QPK/8 b - - 0 28",
+    "analysisStatus": "done",
+    "momentsCount": 3,
+    "accuracy": 76,
+    "hasComparison": false
+   },
+   {
+    "ref": "cmrrshxxsphy842bako82nucy",
+    "color": "b",
+    "result": "win",
+    "opponent": {
+     "name": "Grandfatherly_Fianchetto_1672",
+     "rating": 2492,
+     "kind": "external"
+    },
+    "headline": "Opponent’s Ng5 decided it · move 22",
+    "opening": {
+     "eco": "B21",
+     "name": "Sicilian Defense: Smith-Morra Gambit Accepted"
+    },
+    "positionTitle": null,
+    "tc": {
+     "label": "Rapid 10+0",
+     "timeClass": "rapid"
+    },
+    "playedAt": "2026-12-12T17:30:00.000Z",
+    "playedAtLabel": "Dec 12",
+    "ratingDelta": null,
+    "source": "chesscom",
+    "finalFen": "8/8/4p1p1/pp5k/5P1P/P5K1/8/8 w - - 0 38",
+    "analysisStatus": "done",
+    "momentsCount": 2,
+    "accuracy": 76,
+    "hasComparison": false
+   },
+   {
+    "ref": "cm1pip2i25k734hwjym5c3o21",
+    "color": "w",
+    "result": "win",
+    "opponent": {
+     "name": "cochrane_kit",
+     "rating": 2529,
+     "kind": "external"
+    },
+    "headline": "Dropped a bishop · move 13",
+    "opening": {
+     "eco": "B20",
+     "name": "Sicilian Defense: Staunton-Cochrane Variation"
+    },
+    "positionTitle": null,
+    "tc": {
+     "label": "Bullet 1+0",
+     "timeClass": "bullet"
+    },
+    "playedAt": "2026-12-12T14:30:00.000Z",
+    "playedAtLabel": "Dec 12",
+    "ratingDelta": null,
+    "source": "chesscom",
+    "finalFen": "r2qr1kb/pp3p2/2n4B/2p2p1Q/8/2Np4/PP4PP/5RK1 b - - 1 20",
+    "analysisStatus": "done",
+    "momentsCount": 1,
+    "accuracy": 71,
+    "hasComparison": false
+   },
+   {
+    "ref": "cmndp4pq1v0lewq3nmxgyg7jm",
+    "color": "b",
+    "result": "win",
+    "opponent": {
+     "name": "exchange_ed",
+     "rating": 2566,
+     "kind": "external"
+    },
+    "headline": "1 inaccuracy",
+    "opening": {
+     "eco": "C41",
+     "name": "Philidor Defense: Exchange Variation"
+    },
+    "positionTitle": null,
+    "tc": {
+     "label": "Blitz 3+2",
+     "timeClass": "blitz"
+    },
+    "playedAt": "2026-12-12T11:30:00.000Z",
+    "playedAtLabel": "Dec 12",
+    "ratingDelta": null,
+    "source": "lichess",
+    "finalFen": "r4r2/ppp2k2/2nppqpQ/8/4PP2/2N5/PPP3P1/2KR3R b - - 0 17",
+    "analysisStatus": "done",
+    "momentsCount": 1,
+    "accuracy": 89,
+    "hasComparison": false
+   },
+   {
+    "ref": "cm74qi1ib0t81ul21o83xnspq",
+    "color": "b",
+    "result": "loss",
+    "opponent": {
+     "name": "Sleepless_Overprotector_1693",
+     "rating": 2603,
+     "kind": "external"
+    },
+    "headline": "Dropped a pawn · move 16",
+    "opening": {
+     "eco": "D11",
+     "name": "Slav Defense: Quiet Variation, Pin Defense"
+    },
+    "positionTitle": null,
+    "tc": {
+     "label": "Rapid 10+0",
+     "timeClass": "rapid"
+    },
+    "playedAt": "2026-12-12T08:30:00.000Z",
+    "playedAtLabel": "Dec 12",
+    "ratingDelta": null,
+    "source": "chesscom",
+    "finalFen": "2kr3r/p2n1ppp/1p1Bp3/3B4/3P4/1P2P3/1Q3PPP/2R3K1 b - - 0 21",
+    "analysisStatus": "done",
+    "momentsCount": 3,
+    "accuracy": 72,
+    "hasComparison": false
+   },
+   {
+    "ref": "cmv8yai27c6cpdr2owcbk3n1x",
+    "color": "w",
+    "result": "loss",
+    "opponent": {
+     "name": "a3_andrea",
+     "rating": 2640,
+     "kind": "external"
+    },
+    "headline": null,
+    "opening": {
+     "eco": "A00",
+     "name": "Anderssen's Opening"
+    },
+    "positionTitle": null,
+    "tc": {
+     "label": "Blitz 5+0",
+     "timeClass": "blitz"
+    },
+    "playedAt": "2026-12-12T05:30:00.000Z",
+    "playedAtLabel": "Dec 12",
+    "ratingDelta": null,
+    "source": "chesscom",
+    "finalFen": "1r4k1/p1p2ppp/3b4/2N1p3/1P2P1P1/Pb1P3P/1Brn4/RK5R w - - 8 26",
+    "analysisStatus": "none",
+    "momentsCount": 0,
+    "accuracy": null,
+    "hasComparison": false
+   },
+   {
+    "ref": "cm3hw2e8ug8q2v6gh8vf5ws1e",
+    "color": "w",
+    "result": "win",
+    "opponent": {
+     "name": "apocalypse_abe",
+     "rating": 2677,
+     "kind": "external"
+    },
+    "headline": "Opponent’s Bc5 decided it · move 21",
+    "opening": {
+     "eco": "B10",
+     "name": "Caro-Kann Defense: Apocalypse Attack"
+    },
+    "positionTitle": null,
+    "tc": {
+     "label": "Blitz 3+2",
+     "timeClass": "blitz"
+    },
+    "playedAt": "2026-12-12T02:30:00.000Z",
+    "playedAtLabel": "Dec 12",
+    "ratingDelta": null,
+    "source": "lichess",
+    "finalFen": "1k6/1p3ppp/pQ2p3/8/8/8/PPR2PPP/3r1RK1 b - - 0 27",
+    "analysisStatus": "done",
+    "momentsCount": 2,
+    "accuracy": 87,
+    "hasComparison": false
+   },
+   {
+    "ref": "cmklkrd6o8580dyqmtt0d6csq",
+    "color": "b",
+    "result": "loss",
+    "opponent": {
+     "name": "Extraordinary_Fianchetto_1714",
+     "rating": 2714,
+     "kind": "external"
+    },
+    "headline": "Inaccuracy · move 6",
+    "opening": {
+     "eco": "D02",
+     "name": "Queen's Pawn Game: Zukertort Variation"
+    },
+    "positionTitle": null,
+    "tc": {
+     "label": "Rapid 10+0",
+     "timeClass": "rapid"
+    },
+    "playedAt": "2026-12-11T23:30:00.000Z",
+    "playedAtLabel": "Dec 11",
+    "ratingDelta": null,
+    "source": "chesscom",
+    "finalFen": "4k2r/2p1q2p/5np1/5p2/3Q4/3NP3/PP3PPP/R3KB1R b KQk - 0 18",
+    "analysisStatus": "done",
+    "momentsCount": 2,
+    "accuracy": 84,
+    "hasComparison": false
+   },
+   {
+    "ref": "cmu0sacphtct9ptm558mqakkh",
+    "color": "b",
+    "result": "loss",
+    "opponent": {
+     "name": "bullet_betty",
+     "rating": 2751,
+     "kind": "external"
+    },
+    "headline": "Dropped a queen · move 13",
+    "opening": {
+     "eco": "D02",
+     "name": "Queen's Pawn Game: Zukertort Variation"
+    },
+    "positionTitle": null,
+    "tc": {
+     "label": "Bullet 1+0",
+     "timeClass": "bullet"
+    },
+    "playedAt": "2026-12-11T20:30:00.000Z",
+    "playedAtLabel": "Dec 11",
+    "ratingDelta": null,
+    "source": "chesscom",
+    "finalFen": "r4rk1/2pbb1pQ/p1p5/3p2N1/8/P1N1P2P/1PPB4/R3R1K1 b - - 0 18",
+    "analysisStatus": "done",
+    "momentsCount": 3,
+    "accuracy": 60,
+    "hasComparison": false
+   },
+   {
+    "ref": "cm4ojhtplmlchcj6ir6zrk6zq",
+    "color": "w",
+    "result": "loss",
+    "opponent": {
+     "name": "tal_fan_77",
+     "rating": 2788,
+     "kind": "member",
+     "provisional": false
+    },
+    "headline": "Dropped a bishop · move 21",
+    "opening": {
+     "eco": "C59",
+     "name": "Italian Game: Two Knights Defense, Polerio Defense, Suhle Defense"
+    },
+    "positionTitle": null,
+    "tc": {
+     "label": "Rapid 10+0",
+     "timeClass": "rapid"
+    },
+    "playedAt": "2026-12-11T17:30:00.000Z",
+    "playedAtLabel": "Dec 11",
+    "ratingDelta": -15,
+    "source": "replay",
+    "finalFen": "3rr2k/p4ppb/3q3p/3N4/2P5/1P2P2P/P5P1/3RQ1K1 w - - 1 28",
+    "analysisStatus": "done",
+    "momentsCount": 3,
+    "accuracy": 77,
+    "hasComparison": false
+   },
+   {
+    "ref": "cmzo4fb4fzqbwjddm8fwv4jy0",
+    "color": "b",
+    "result": "win",
+    "opponent": {
+     "name": "Brilliant_Overprotector_1735",
+     "rating": 2825,
+     "kind": "external"
+    },
+    "headline": null,
+    "opening": {
+     "eco": "C41",
+     "name": "Philidor Defense: Exchange Variation"
+    },
+    "positionTitle": null,
+    "tc": {
+     "label": "Blitz 3+2",
+     "timeClass": "blitz"
+    },
+    "playedAt": "2026-12-11T14:30:00.000Z",
+    "playedAtLabel": "Dec 11",
+    "ratingDelta": null,
+    "source": "chesscom",
+    "finalFen": "r4r2/ppp2k2/2nppqpQ/8/4PP2/2N5/PPP3P1/2KR3R b - - 0 17",
+    "analysisStatus": "running",
+    "momentsCount": 0,
+    "accuracy": null,
+    "hasComparison": false
+   },
+   {
+    "ref": "cmqlql0208ckadbyptg631hmw",
+    "color": "w",
+    "result": "loss",
+    "opponent": {
+     "name": "hedgehog_hal",
+     "rating": 2302,
+     "kind": "external"
+    },
+    "headline": null,
+    "opening": {
+     "eco": "C56",
+     "name": "Italian Game: Two Knights Defense, Perreux Variation"
+    },
+    "positionTitle": null,
+    "tc": {
+     "label": "Rapid 15+0",
+     "timeClass": "rapid"
+    },
+    "playedAt": "2026-12-11T11:30:00.000Z",
+    "playedAtLabel": "Dec 11",
+    "ratingDelta": null,
+    "source": "chesscom",
+    "finalFen": "4r1k1/p4ppp/2p2n2/8/3p1Q2/7K/PPP4P/RNq5 b - - 3 21",
+    "analysisStatus": "queued",
+    "momentsCount": 0,
+    "accuracy": null,
+    "hasComparison": false
+   },
+   {
+    "ref": "cmcgainnpmsf7yuylthb0xsmj",
+    "color": "b",
+    "result": "loss",
+    "opponent": {
+     "name": "knightrider_ro",
+     "rating": 2339,
+     "kind": "member",
+     "provisional": false
+    },
+    "headline": null,
+    "opening": {
+     "eco": "D02",
+     "name": "Queen's Pawn Game: Zukertort Variation"
+    },
+    "positionTitle": null,
+    "tc": {
+     "label": "Bullet 1+0",
+     "timeClass": "bullet"
+    },
+    "playedAt": "2026-12-11T08:30:00.000Z",
+    "playedAtLabel": "Dec 11",
+    "ratingDelta": -7,
+    "source": "replay",
+    "finalFen": "r4rk1/2pbb1pQ/p1p5/3p2N1/8/P1N1P2P/1PPB4/R3R1K1 b - - 0 18",
+    "analysisStatus": "failed",
+    "momentsCount": 0,
+    "accuracy": null,
+    "hasComparison": false
+   },
+   {
+    "ref": "cmgye2qth5ttz4dkmk72ky5s8",
+    "color": "b",
+    "result": "win",
+    "opponent": {
+     "name": "Methodical_Fianchetto_1756",
+     "rating": 2376,
+     "kind": "member",
+     "provisional": false
+    },
+    "headline": "Opponent’s Kg1 decided it · move 15",
+    "opening": {
+     "eco": "C50",
+     "name": "Italian Game: Rousseau Gambit"
+    },
+    "positionTitle": null,
+    "tc": {
+     "label": "Rapid 10+5",
+     "timeClass": "rapid"
+    },
+    "playedAt": "2026-12-11T05:30:00.000Z",
+    "playedAtLabel": "Dec 11",
+    "ratingDelta": null,
+    "source": "replay",
+    "finalFen": "r3k1BN/1pp3pp/8/p1b1p3/4P3/5P1b/PP1NnP1P/2B3KR w q - 6 17",
+    "analysisStatus": "done",
+    "momentsCount": 2,
+    "accuracy": 81,
+    "hasComparison": false
+   },
+   {
+    "ref": "cmar3o9wo8xt4699mndji7nka",
+    "color": "w",
+    "result": "win",
+    "opponent": {
+     "name": "Duke Karl of Brunswick and Count Isouard",
+     "rating": 2413,
+     "kind": "bot"
+    },
+    "headline": "Opponent’s Nxd7 decided it · move 15",
+    "opening": {
+     "eco": "C41",
+     "name": "Philidor Defense"
+    },
+    "positionTitle": "Paul Morphy vs Duke Karl of Brunswick and Count Isouard",
+    "tc": {
+     "label": "Untimed",
+     "timeClass": "untimed"
+    },
+    "playedAt": "2026-12-11T02:30:00.000Z",
+    "playedAtLabel": "Dec 11",
+    "ratingDelta": null,
+    "source": "replay",
+    "finalFen": "1n1Rkb1r/p4ppp/4q3/4p1B1/4P3/8/PPP2PPP/2K5 b k - 1 17",
+    "analysisStatus": "done",
+    "momentsCount": 1,
+    "accuracy": 72,
+    "hasComparison": true
+   },
+   {
+    "ref": "cmm5avyg4iorf5ktmw31igrte",
+    "color": "w",
+    "result": "win",
+    "opponent": {
+     "name": "pawnstorm22",
+     "rating": 2450,
+     "kind": "member",
+     "provisional": false
+    },
+    "headline": "Opponent’s Ba5 decided it · move 14",
+    "opening": {
+     "eco": "C41",
+     "name": "Philidor Defense"
+    },
+    "positionTitle": null,
+    "tc": {
+     "label": "Blitz 3+2",
+     "timeClass": "blitz"
+    },
+    "playedAt": "2026-12-10T23:30:00.000Z",
+    "playedAtLabel": "Dec 10",
+    "ratingDelta": 14,
+    "source": "replay",
+    "finalFen": "1k1R4/7R/8/4pB1p/7r/2P2P1P/PP2K3/6b1 b - - 6 43",
+    "analysisStatus": "done",
+    "momentsCount": 1,
+    "accuracy": 95,
+    "hasComparison": false
+   },
+   {
+    "ref": "cmv74brmrodyxxylu35uavi1d",
+    "color": "b",
+    "result": "loss",
+    "opponent": {
+     "name": "Hypercautious_Overprotector_1777",
+     "rating": 2487,
+     "kind": "member",
+     "provisional": false
+    },
+    "headline": "Blunder · move 14",
+    "opening": {
+     "eco": "C41",
+     "name": "Philidor Defense"
+    },
+    "positionTitle": null,
+    "tc": {
+     "label": "Blitz 3+2",
+     "timeClass": "blitz"
+    },
+    "playedAt": "2026-12-10T20:30:00.000Z",
+    "playedAtLabel": "Dec 10",
+    "ratingDelta": -5,
+    "source": "replay",
+    "finalFen": "1k6/1QR3p1/4P3/p5Bp/8/P4PP1/1PP4P/2K4R b - - 0 32",
+    "analysisStatus": "done",
+    "momentsCount": 2,
+    "accuracy": 78,
+    "hasComparison": false
+   },
+   {
+    "ref": "cmaips407s44uvjuzwkhf7u6z",
+    "color": "w",
+    "result": "win",
+    "opponent": {
+     "name": "e4_enjoyer",
+     "rating": 2524,
+     "kind": "member",
+     "provisional": false
+    },
+    "headline": "Opponent’s Rxc2 decided it · move 28",
+    "opening": {
+     "eco": "C41",
+     "name": "Philidor Defense"
+    },
+    "positionTitle": null,
+    "tc": {
+     "label": "Blitz 3+2",
+     "timeClass": "blitz"
+    },
+    "playedAt": "2026-12-10T17:30:00.000Z",
+    "playedAtLabel": "Dec 10",
+    "ratingDelta": 19,
+    "source": "replay",
+    "finalFen": "k6R/1R6/2B1p3/4p3/4P2K/5P2/8/2B5 b - - 0 68",
+    "analysisStatus": "done",
+    "momentsCount": 3,
+    "accuracy": 84,
+    "hasComparison": false
+   },
+   {
+    "ref": "cm4o5fmt261kk0dau6bcsug6n",
+    "color": "b",
+    "result": "loss",
+    "opponent": {
+     "name": "martin_k",
+     "rating": 2561,
+     "kind": "member",
+     "provisional": false
+    },
+    "headline": "Blunder · move 18",
+    "opening": {
+     "eco": "C41",
+     "name": "Philidor Defense"
+    },
+    "positionTitle": null,
+    "tc": {
+     "label": "Blitz 3+2",
+     "timeClass": "blitz"
+    },
+    "playedAt": "2026-12-10T14:30:00.000Z",
+    "playedAtLabel": "Dec 10",
+    "ratingDelta": -13,
+    "source": "replay",
+    "finalFen": "rn1k3r/p1Q1Rpp1/8/1B5p/4P3/8/PPP2qPP/2K5 b - - 8 25",
+    "analysisStatus": "done",
+    "momentsCount": 3,
+    "accuracy": 71,
+    "hasComparison": false
+   },
+   {
+    "ref": "cm5a1tuai41uwd9ajuo5wyelm",
+    "color": "w",
+    "result": "win",
+    "opponent": {
+     "name": "Unstoppable_Fianchetto_1798",
+     "rating": 2598,
+     "kind": "external"
+    },
+    "headline": "Opponent’s Rfe8 decided it · move 17",
+    "opening": {
+     "eco": "C20",
+     "name": "Center Game"
+    },
+    "positionTitle": null,
+    "tc": {
+     "label": "Rapid 10+0",
+     "timeClass": "rapid"
+    },
+    "playedAt": "2026-12-10T11:30:00.000Z",
+    "playedAtLabel": "Dec 10",
+    "ratingDelta": null,
+    "source": "chesscom",
+    "finalFen": "4r3/R7/1p3pk1/2p5/5Np1/2K3P1/PPP2R1P/4r3 b - - 1 27",
+    "analysisStatus": "done",
+    "momentsCount": 3,
+    "accuracy": 81,
+    "hasComparison": false
+   },
+   {
+    "ref": "cmpavdgqjcfxg3uxowccuqwpm",
+    "color": "b",
+    "result": "win",
+    "opponent": {
+     "name": "Donald Byrne",
+     "rating": 2635,
+     "kind": "bot"
+    },
+    "headline": "Clean game",
+    "opening": {
+     "eco": "D92",
+     "name": "Grünfeld Defense"
+    },
+    "positionTitle": "Donald Byrne vs Bobby Fischer",
+    "tc": {
+     "label": "Untimed",
+     "timeClass": "untimed"
+    },
+    "playedAt": "2026-12-10T08:30:00.000Z",
+    "playedAtLabel": "Dec 10",
+    "ratingDelta": null,
+    "source": "replay",
+    "finalFen": "r3r1k1/pp3pbp/2p1B1p1/2B5/3P4/Q4N2/P3nPPP/5RKR w - - 1 23",
+    "analysisStatus": "done",
+    "momentsCount": 0,
+    "accuracy": 99,
+    "hasComparison": true
+   },
+   {
+    "ref": "cme3ga4ig7akx7k6aj342nbwf",
+    "color": "w",
+    "result": "loss",
+    "opponent": {
+     "name": "hypermodern_g",
+     "rating": 2672,
+     "kind": "member",
+     "provisional": false
+    },
+    "headline": "Turning point · move 17",
+    "opening": {
+     "eco": "D31",
+     "name": "Queen's Gambit Declined: Queen's Knight Variation"
+    },
+    "positionTitle": null,
+    "tc": {
+     "label": "Blitz 5+3",
+     "timeClass": "blitz"
+    },
+    "playedAt": "2026-12-10T05:30:00.000Z",
+    "playedAtLabel": "Dec 10",
+    "ratingDelta": -8,
+    "source": "replay",
+    "finalFen": "r3k3/1b3pBQ/p3p2p/1p4p1/1qpP4/8/3K1PnP/R5R1 w q - 6 23",
+    "analysisStatus": "done",
+    "momentsCount": 2,
+    "accuracy": 68,
+    "hasComparison": false
+   },
+   {
+    "ref": "cmchlvxtkaeaxqgfsj3z9ma2k",
+    "color": "w",
+    "result": "loss",
+    "opponent": {
+     "name": "Grandfatherly_Overprotector_1819",
+     "rating": 2709,
+     "kind": "external"
+    },
+    "headline": "Blunder · move 21",
+    "opening": {
+     "eco": "C57",
+     "name": "Italian Game: Two Knights Defense, Knight Attack"
+    },
+    "positionTitle": null,
+    "tc": {
+     "label": "Rapid 10+0",
+     "timeClass": "rapid"
+    },
+    "playedAt": "2026-12-10T02:30:00.000Z",
+    "playedAtLabel": "Dec 10",
+    "ratingDelta": null,
+    "source": "chesscom",
+    "finalFen": "2k2r2/ppp4p/3pb2b/4p3/P2qPP1P/1P1P4/2P3P1/2R2K1R w - - 0 26",
+    "analysisStatus": "done",
+    "momentsCount": 3,
+    "accuracy": 73,
+    "hasComparison": false
+   },
+   {
+    "ref": "cmov0rljur0h0a7hln515r1rw",
+    "color": "w",
+    "result": "draw",
+    "opponent": {
+     "name": "Duke Karl of Brunswick and Count Isouard",
+     "rating": 2746,
+     "kind": "bot"
+    },
+    "headline": null,
+    "opening": {
+     "eco": "C41",
+     "name": "Philidor Defense"
+    },
+    "positionTitle": "Paul Morphy vs Duke Karl of Brunswick and Count Isouard",
+    "tc": {
+     "label": "Untimed",
+     "timeClass": "untimed"
+    },
+    "playedAt": "2026-12-09T23:30:00.000Z",
+    "playedAtLabel": "Dec 9",
+    "ratingDelta": null,
+    "source": "replay",
+    "finalFen": "r3kb1r/p2nqppp/5n2/1B2p1B1/4P3/1Q6/PPP2PPP/R3K2R w KQk - 13 18",
+    "analysisStatus": "none",
+    "momentsCount": 0,
+    "accuracy": null,
+    "hasComparison": false
+   },
+   {
+    "ref": "cmjj7u8bgrj8v4ovs8a9uphek",
+    "color": "w",
+    "result": "win",
+    "opponent": {
+     "name": "kings_gambit_kim",
+     "rating": 2783,
+     "kind": "external"
+    },
+    "headline": "Opponent’s Qe7 decided it · move 20",
+    "opening": {
+     "eco": "C30",
+     "name": "King's Gambit Declined: Queen's Knight Defense"
+    },
+    "positionTitle": null,
+    "tc": {
+     "label": "Blitz 3+2",
+     "timeClass": "blitz"
+    },
+    "playedAt": "2026-12-09T20:30:00.000Z",
+    "playedAtLabel": "Dec 9",
+    "ratingDelta": null,
+    "source": "lichess",
+    "finalFen": "6Qk/2p1qr1n/p3pb1B/4p3/p2nP2P/3P1N2/PPP5/2K3R1 b - - 0 23",
+    "analysisStatus": "done",
+    "momentsCount": 1,
+    "accuracy": 86,
+    "hasComparison": false
+   }
+  ],
+  "meta": {
+   "nextCursor": "p5"
+  }
+ }
+}

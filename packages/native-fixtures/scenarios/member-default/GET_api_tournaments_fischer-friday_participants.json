@@ -1,0 +1,244 @@
+{
+ "status": 200,
+ "body": {
+  "data": [
+   {
+    "player": {
+     "ref": "cmiz4aamsghb9xamxm6kyt1jp",
+     "username": "hanging_pawn7",
+     "displayName": "hanging_pawn7",
+     "initials": "HA",
+     "avatarUrl": null,
+     "rating": 1412
+    },
+    "seed": 1,
+    "joinedAt": "2026-12-18T19:09:00.000Z",
+    "tags": []
+   },
+   {
+    "player": {
+     "ref": "cmlt9ekwr7pjhphm6wf908mqr",
+     "username": "king_walk_ken",
+     "displayName": "king_walk_ken",
+     "initials": "KI",
+     "avatarUrl": null,
+     "rating": 1403
+    },
+    "seed": 2,
+    "joinedAt": "2026-12-18T19:12:00.000Z",
+    "tags": []
+   },
+   {
+    "player": {
+     "ref": "cmob37lis22jkt6c78yvs0zyb",
+     "username": "en_passant_eve",
+     "displayName": "en_passant_eve",
+     "initials": "EN",
+     "avatarUrl": null,
+     "rating": 1394
+    },
+    "seed": 3,
+    "joinedAt": "2026-12-18T19:15:00.000Z",
+    "tags": []
+   },
+   {
+    "player": {
+     "ref": "cm1c2h3ifs656e48h3txyagma",
+     "username": "lucena_now",
+     "displayName": "lucena_now",
+     "initials": "LU",
+     "avatarUrl": "fixture://images/avatar-lucena",
+     "rating": 1391
+    },
+    "seed": 4,
+    "joinedAt": "2026-12-18T19:06:00.000Z",
+    "tags": []
+   },
+   {
+    "player": {
+     "ref": "cmf0bzaw9uwxzm9fa7pqs6c3x",
+     "username": "isolani_ida",
+     "displayName": "isolani_ida",
+     "initials": "IS",
+     "avatarUrl": null,
+     "rating": 1385
+    },
+    "seed": 5,
+    "joinedAt": "2026-12-18T19:18:00.000Z",
+    "tags": []
+   },
+   {
+    "player": {
+     "ref": "cmwweeyhag92e2flo2rnk9t8p",
+     "username": "quiet_queen_q",
+     "displayName": "quiet_queen_q",
+     "initials": "QU",
+     "avatarUrl": null,
+     "rating": 1376
+    },
+    "seed": 6,
+    "joinedAt": "2026-12-18T19:21:00.000Z",
+    "tags": []
+   },
+   {
+    "player": {
+     "ref": "cmohedp5ct6tzd2c98eedxlnn",
+     "username": "gm_wannabe",
+     "displayName": "gm_wannabe",
+     "initials": "GM",
+     "avatarUrl": null,
+     "rating": 1330
+    },
+    "seed": 7,
+    "joinedAt": "2026-12-18T19:05:00.000Z",
+    "tags": []
+   },
+   {
+    "player": {
+     "ref": "cmnpilx0vvsi2j8du76s0vuwh",
+     "username": "berlin_wall_b",
+     "displayName": "berlin_wall_b",
+     "initials": "BE",
+     "avatarUrl": null,
+     "rating": 1266
+    },
+    "seed": 8,
+    "joinedAt": "2026-12-18T19:11:00.000Z",
+    "tags": []
+   },
+   {
+    "player": {
+     "ref": "cmtpy27f776l8224o7f2oqsv1",
+     "username": "hypermodern_g",
+     "displayName": "hypermodern_g",
+     "initials": "HY",
+     "avatarUrl": null,
+     "rating": 1258
+    },
+    "seed": 9,
+    "joinedAt": "2026-12-18T19:07:00.000Z",
+    "tags": []
+   },
+   {
+    "player": {
+     "ref": "cmwljq17gydaasco03qo018ob",
+     "username": "smothered_sid",
+     "displayName": "smothered_sid",
+     "initials": "SM",
+     "avatarUrl": null,
+     "rating": 1257
+    },
+    "seed": 10,
+    "joinedAt": "2026-12-18T19:14:00.000Z",
+    "tags": []
+   },
+   {
+    "player": {
+     "ref": "cmio19lcdsumt76ty0zu7skks",
+     "username": "minority_max",
+     "displayName": "minority_max",
+     "initials": "MI",
+     "avatarUrl": null,
+     "rating": 1248
+    },
+    "seed": 11,
+    "joinedAt": "2026-12-18T19:17:00.000Z",
+    "tags": []
+   },
+   {
+    "player": {
+     "ref": "cm19wxq2dcthnqv9dblro3g61",
+     "username": "castle_long_cy",
+     "displayName": "castle_long_cy",
+     "initials": "CA",
+     "avatarUrl": null,
+     "rating": 1239
+    },
+    "seed": 12,
+    "joinedAt": "2026-12-18T19:20:00.000Z",
+    "tags": []
+   },
+   {
+    "player": {
+     "ref": "cmutdz7gmsmxzspe8tqyfouze",
+     "username": "vera_b",
+     "displayName": "vera_b",
+     "initials": "VE",
+     "avatarUrl": "fixture://images/avatar-vera",
+     "rating": 1206
+    },
+    "seed": 13,
+    "joinedAt": "2026-12-18T19:08:00.000Z",
+    "tags": []
+   },
+   {
+    "player": {
+     "ref": "cmw53z8rzbub1b6grjhraw0x8",
+     "username": "sicilian_sue",
+     "displayName": "sicilian_sue",
+     "initials": "SI",
+     "avatarUrl": null,
+     "rating": 1129
+    },
+    "seed": 14,
+    "joinedAt": "2026-12-18T19:10:00.000Z",
+    "tags": []
+   },
+   {
+    "player": {
+     "ref": "cmm011x6pzay6y3cocl937tpz",
+     "username": "open_file_ola",
+     "displayName": "open_file_ola",
+     "initials": "OP",
+     "avatarUrl": null,
+     "rating": 1120
+    },
+    "seed": 15,
+    "joinedAt": "2026-12-18T19:13:00.000Z",
+    "tags": []
+   },
+   {
+    "player": {
+     "ref": "cmm2e2aho798666j3zksddg3b",
+     "username": "x_ray_xavi",
+     "displayName": "x_ray_xavi",
+     "initials": "XR",
+     "avatarUrl": null,
+     "rating": 1111
+    },
+    "seed": 16,
+    "joinedAt": "2026-12-18T19:16:00.000Z",
+    "tags": []
+   },
+   {
+    "player": {
+     "ref": "cm98ram2zvs08a1wquuohlexs",
+     "username": "tempo_tilda",
+     "displayName": "tempo_tilda",
+     "initials": "TE",
+     "avatarUrl": null,
+     "rating": 1102
+    },
+    "seed": 17,
+    "joinedAt": "2026-12-18T19:19:00.000Z",
+    "tags": []
+   },
+   {
+    "player": {
+     "ref": "cm97ks24kbxyfhijb9u54gw1v",
+     "username": "back_rank_ben",
+     "displayName": "back_rank_ben",
+     "initials": "BA",
+     "avatarUrl": null,
+     "rating": 1093
+    },
+    "seed": 18,
+    "joinedAt": "2026-12-18T19:22:00.000Z",
+    "tags": []
+   }
+  ],
+  "meta": {
+   "nextCursor": null
+  }
+ }
+}

@@ -1,0 +1,8 @@
+{
+ "status": 200,
+ "headers": {
+  "content-type": "application/x-chess-pgn; charset=utf-8",
+  "content-disposition": "attachment; filename=\"replaychess-2026-12-11-taimanov_tina.pgn\""
+ },
+ "body": "[Event \"Casual game\"]\n[Site \"ReplayChess\"]\n[Date \"2026.12.11\"]\n[White \"taimanov_tina\"]\n[Black \"knightowl_88\"]\n[Result \"0-1\"]\n[ECO \"B44\"]\n[Opening \"Sicilian Defense: Taimanov Variation\"]\n\n1. e4 c5 2. Nf3 Nc6 3. d4 cxd4 4. Nxd4 e6 5. Nxc6 bxc6 6. Nc3 d5 7. exd5 cxd5 8. Bf4 Nf6 9. Bb5+ Bd7 10. Bxd7+ Qxd7 11. O-O Bd6 12. Bxd6 Qxd6 13. Re1 O-O 14. Nb5 Qc6 15. Nc3 Rfd8 16. Ne2 Rac8 17. Ng3 Qxc2 18. Qf3 Qxb2 19. Nh5 Rc2 20. Nxf6+ gxf6 21. Qg4+ Kf8 22. Qh5 Rxf2 23. Qh6+ Ke7 24. Qg7 Rc8 25. Qg3 Rcc2 26. Rab1 Rxg2+ 27. Qxg2 Rxg2+ 28. Kf1 Qf2# 0-1\n"
+}

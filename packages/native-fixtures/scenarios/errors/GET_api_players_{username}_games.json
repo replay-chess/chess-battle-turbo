@@ -1,0 +1,13 @@
+{
+ "status": 403,
+ "body": {
+  "error": {
+   "code": "forbidden",
+   "message": "This profile is private.",
+   "details": {
+    "reason": "profile_private"
+   },
+   "requestId": "fixture"
+  }
+ }
+}

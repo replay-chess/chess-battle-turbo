@@ -1,0 +1,154 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "snapshot": {
+    "v": 2,
+    "ref": "cmmz91twhkzcnpmq8f8pm73i4",
+    "seq": 0,
+    "serverNow": 1798137000000,
+    "mode": "ONLINE",
+    "rated": true,
+    "timeClass": "blitz",
+    "tc": {
+     "initialMs": 300000,
+     "incrementMs": 3000,
+     "label": "5+3"
+    },
+    "header": {
+     "left": "",
+     "right": "Blitz 5+3 · rated"
+    },
+    "position": null,
+    "startFen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+    "startPly": 0,
+    "prefix": {
+     "sans": "",
+     "startMoveNo": 1,
+     "startsBlack": false
+    },
+    "moves": "d2d4 d7d5 c2c4 e7e6 b1c3 f8b4 g1f3 b4c3 b2c3 d5c4 e2e4 b7b5 a2a4 c7c6 a4b5 c6b5 c1f4 b8c6 d1b1 a7a6 f1e2 g8f6 f4g5 h7h6 g5h4 g7g5 h4g3 f6e4 f3e5 c6e5 g3e5 e4c3 b1c2 c3e2 e5h8 e2f4 c2h7 f4g2 e1d2 d8e7 h8g7 c8b7 h1g1 e7b4",
+    "clocksMs": [
+     300000,
+     300000,
+     301000,
+     302000,
+     303000,
+     302000,
+     303000,
+     300000,
+     304000,
+     298000,
+     305000,
+     299000,
+     302000,
+     300000,
+     294000,
+     302000,
+     295000,
+     294000,
+     293000,
+     292000,
+     288000,
+     293000,
+     288000,
+     292000,
+     290000,
+     294000,
+     292000,
+     295000,
+     286000,
+     265000,
+     287000,
+     263000,
+     285000,
+     219000,
+     277000,
+     207000,
+     265000,
+     191000,
+     254000,
+     169000,
+     220000,
+     158000,
+     207000,
+     152000
+    ],
+    "fen": "r3k3/1b3pBQ/p3p2p/1p4p1/1qpP4/8/3K1PnP/R5R1 w q - 6 23",
+    "turn": "w",
+    "inCheck": true,
+    "phase": "ended",
+    "study": null,
+    "firstMove": null,
+    "clocks": {
+     "w": 207000,
+     "b": 152000,
+     "run": null,
+     "at": 1797877920000
+    },
+    "frozen": null,
+    "players": {
+     "w": {
+      "ref": "cmuujys5j8ilp39q05a1srrg1",
+      "displayName": "knightowl_88",
+      "initials": "KN",
+      "avatarUrl": "fixture://images/avatar-knightowl",
+      "rating": 1100,
+      "isBot": false,
+      "online": false,
+      "graceEndsAt": null
+     },
+     "b": {
+      "ref": "cmtpy27f776l8224o7f2oqsv1",
+      "displayName": "hypermodern_g",
+      "initials": "HG",
+      "avatarUrl": null,
+      "rating": 1260,
+      "isBot": false,
+      "online": false,
+      "graceEndsAt": null
+     }
+    },
+    "you": {
+     "role": "player",
+     "color": "w"
+    },
+    "drawOffer": null,
+    "canOfferAtPly": {
+     "w": 0,
+     "b": 0
+    },
+    "rematch": null,
+    "spectators": 0,
+    "result": {
+     "winner": "b",
+     "method": "resignation",
+     "ply": 44,
+     "endedAt": 1797877920000
+    },
+    "status": "COMPLETED",
+    "watchable": true,
+    "updatedAt": 1797877920000,
+    "rev": 0
+   },
+   "ratings": {
+    "w": {
+     "pool": "blitz",
+     "before": 1100,
+     "after": 1092,
+     "delta": -8,
+     "provisional": false
+    },
+    "b": {
+     "pool": "blitz",
+     "before": 1260,
+     "after": 1273,
+     "delta": 13,
+     "provisional": false
+    }
+   },
+   "pairCapped": false,
+   "positionSlug": null
+  }
+ }
+}

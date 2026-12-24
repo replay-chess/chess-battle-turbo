@@ -1,0 +1,336 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "v": 1,
+   "ref": "cm9od8qvol359s1na8cgumsl2",
+   "status": "done",
+   "game": {
+    "mode": "tournament",
+    "source": "replay",
+    "startFen": "rn2kb1r/p3qppp/2p2n2/1p2p1B1/2B1P3/1QN5/PPP2PPP/R3K2R w KQkq - 0 10",
+    "startPly": 18,
+    "tc": {
+     "label": "Blitz 3+2",
+     "timeClass": "blitz",
+     "initialSec": 180,
+     "incSec": 2
+    },
+    "result": "1-0",
+    "endLabel": "1–0 checkmate",
+    "playedAt": "2026-12-22T19:06:00.000Z",
+    "playedAtLabel": "Dec 22",
+    "opening": {
+     "eco": "C41",
+     "name": "Philidor Defense"
+    },
+    "legend": null
+   },
+   "players": {
+    "w": {
+     "name": "martin_k",
+     "rating": 1140,
+     "initials": "MA",
+     "kind": "member",
+     "isYou": false
+    },
+    "b": {
+     "name": "knightowl_88",
+     "rating": 1092,
+     "initials": "KN",
+     "kind": "member",
+     "isYou": true
+    }
+   },
+   "you": "b",
+   "moves": "c4d3 e7d6 e1c1 d6b4 c3b5 b4a5 g5d2 a5b6 d2e3 f8c5 e3c5 b6c5 d1d2 c6b5 d3b5 e8e7 h1d1 h7h5 d2d5 f6d5 d1d5 c5f2 d5e5 e7d8 b3d5 d8c7 e5e7 c7c8 d5b7 c8d8 b7c7",
+   "san": "Bd3 Qd6 O-O-O Qb4 Nxb5 Qa5 Bd2 Qb6 Be3 Bc5 Bxc5 Qxc5 Rd2 cxb5 Bxb5+ Ke7 Rhd1 h5 Rd5 Nxd5 Rxd5 Qxf2 Rxe5+ Kd8 Qd5+ Kc7 Re7+ Kc8 Qb7+ Kd8 Qc7#",
+   "clocks": [
+    178352,
+    180433,
+    170866,
+    175028,
+    167542,
+    173785,
+    168380,
+    166704,
+    163380,
+    163785,
+    162542,
+    155028,
+    155866,
+    150433,
+    153352,
+    150000,
+    145000,
+    143729,
+    140810,
+    141620,
+    140782,
+    133673,
+    134916,
+    129888,
+    133212,
+    130265,
+    125670,
+    124804,
+    122290,
+    123505,
+    123072
+   ],
+   "analysis": {
+    "version": 1,
+    "engineLabel": "Stockfish 18",
+    "depthLabel": "depth 18",
+    "gradedPlies": 31,
+    "totalPlies": 31,
+    "evals": [
+     329,
+     27,
+     241,
+     233,
+     247,
+     290,
+     516,
+     477,
+     502,
+     462,
+     526,
+     475,
+     486,
+     47,
+     71,
+     13,
+     39,
+     159,
+     452,
+     516,
+     543,
+     544,
+     29991,
+     591,
+     29993,
+     29994,
+     29995,
+     29996,
+     29998,
+     29999,
+     29999,
+     30000
+    ],
+    "best": "c3b5 b8d7 c3b5 d6e6 c3b5 b4b3 d3c4 a5b6 d2e3 c6c5 b5d6 b6c5 b5c7 c6b5 d3b5 e8e7 h1d1 b8c6 d2d5 f6d5 d1d5 c5c7 b3b4 e7f6 b3d5 d8c8 e5e7 b8d7 d5b7 c8d8 b7c7",
+    "j": "XXEEGMEbbggbXGIbbXbbGXXXbEbEbFb",
+    "accuracy": {
+     "w": 73,
+     "b": 71
+    },
+    "phaseAccuracy": {
+     "w": [
+      -1,
+      73,
+      -1
+     ],
+     "b": [
+      -1,
+      71,
+      -1
+     ]
+    },
+    "phases": {
+     "middlegamePly": 0,
+     "endgamePly": null
+    },
+    "counts": {
+     "w": [
+      0,
+      0,
+      2,
+      7,
+      2,
+      1,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      3
+     ],
+     "b": [
+      0,
+      0,
+      1,
+      4,
+      3,
+      1,
+      0,
+      1,
+      0,
+      0,
+      1,
+      0,
+      4
+     ]
+    },
+    "failure": null,
+    "queue": null
+   },
+   "review": {
+    "textStatus": "ready",
+    "textJobQueued": false,
+    "summary": [
+     {
+      "t": "You played at 71 accuracy; your opponent at 73.",
+      "v": false
+     },
+     {
+      "t": "The game turned on move 18, when h5 missed Nc6.",
+      "v": false
+     },
+     {
+      "t": "3 moments are worth a second look.",
+      "v": false
+     }
+    ],
+    "coachLine": {
+     "t": "The game turned on move 18, when h5 missed Nc6.",
+     "v": false
+    },
+    "phaseLine": "Opening not reached · middlegame slipped · endgame not reached",
+    "headline": "Blunder · move 18",
+    "isClean": false,
+    "bestPly": 13,
+    "bestDecision": "Your best decision: 16…cxb5, the only move that held.",
+    "moments": [
+     {
+      "ply": 1,
+      "moveLabel": "10…",
+      "judgement": "blunder",
+      "playedUci": "e7d6",
+      "playedSan": "Qd6",
+      "bestUci": "b8d7",
+      "bestSan": "Nbd7",
+      "accept": [
+       "b8d7"
+      ],
+      "line": "b8d7 c3e2 d7c5 b3c3 e7d6 e1c1 d6e6 e2g3",
+      "lineSan": "Nbd7 Ne2 Nc5 Qc3 Qd6 O-O-O Qe6 Ng3",
+      "winBefore": 47.5,
+      "winAfter": 29.2,
+      "intent": "defend",
+      "ask": "Move 10. White’s bishop on d3 is eyeing your pawn on b5. What would you play?",
+      "why": [
+       {
+        "t": "Nbd7 protects the knight on f6.",
+        "v": false
+       },
+       {
+        "t": "You lose about 18 win% points, so this is a blunder.",
+        "v": false
+       }
+      ],
+      "plan": {
+       "attack": "You were thinking: attack. The engine’s idea here was to defend: Nbd7 protects the knight on f6.",
+       "defend": "Right instinct. Nbd7 protects the knight on f6.",
+       "trade": "You were thinking: trade. The engine’s idea here was to defend: Nbd7 protects the knight on f6.",
+       "improve": "You were thinking: improve a piece. The engine’s idea here was to defend: Nbd7 protects the knight on f6.",
+       "unsure": "The engine’s idea here was to defend: Nbd7."
+      },
+      "inBank": true,
+      "card": {
+       "ref": "m_qTnUvEp3FCrLM4",
+       "dueLabel": "Today"
+      },
+      "result": "found",
+      "attempts": 1
+     },
+     {
+      "ply": 5,
+      "moveLabel": "12…",
+      "judgement": "mistake",
+      "playedUci": "b4a5",
+      "playedSan": "Qa5",
+      "bestUci": "b4b3",
+      "bestSan": "Qxb3",
+      "accept": [
+       "b4b3",
+       "b8a6"
+      ],
+      "line": "b4b3 a2b3 c6b5 d3b5",
+      "lineSan": "Qxb3 axb3 cxb5 Bxb5+",
+      "winBefore": 25.6,
+      "winAfter": 13,
+      "intent": "attack",
+      "ask": "Move 12. White just played Nxb5. Something was available here. What would you play?",
+      "why": [
+       {
+        "t": "Qxb3 aims the queen at the king.",
+        "v": false
+       },
+       {
+        "t": "You lose about 13 win% points, so this is a mistake.",
+        "v": false
+       }
+      ],
+      "plan": {
+       "attack": "Right instinct. Qxb3 aims the queen at the king.",
+       "defend": "You were thinking: defend. The engine’s idea here was to attack: Qxb3 aims the queen at the king.",
+       "trade": "You were thinking: trade. The engine’s idea here was to attack: Qxb3 aims the queen at the king.",
+       "improve": "You were thinking: improve a piece. The engine’s idea here was to attack: Qxb3 aims the queen at the king.",
+       "unsure": "The engine’s idea here was to attack: Qxb3."
+      },
+      "inBank": false,
+      "card": null,
+      "result": "found_retry",
+      "attempts": 2
+     },
+     {
+      "ply": 17,
+      "moveLabel": "18…",
+      "judgement": "blunder",
+      "playedUci": "h7h5",
+      "playedSan": "h5",
+      "bestUci": "b8c6",
+      "bestSan": "Nc6",
+      "accept": [
+       "b8c6"
+      ],
+      "line": "b8c6 b5c6 c5c6",
+      "lineSan": "Nc6 Bxc6 Qxc6",
+      "winBefore": 35.8,
+      "winAfter": 15.9,
+      "intent": "improve",
+      "ask": "Move 18. White just played Rhd1. Something was available here. What would you play?",
+      "why": [
+       {
+        "t": "Nc6 brings the knight to c6.",
+        "v": false
+       },
+       {
+        "t": "You lose about 20 win% points, so this is the move that decided the game.",
+        "v": false
+       }
+      ],
+      "plan": {
+       "attack": "You were thinking: attack. The engine’s idea here was to improve a piece: Nc6 brings the knight to c6.",
+       "defend": "You were thinking: defend. The engine’s idea here was to improve a piece: Nc6 brings the knight to c6.",
+       "trade": "You were thinking: trade. The engine’s idea here was to improve a piece: Nc6 brings the knight to c6.",
+       "improve": "Right instinct. Nc6 brings the knight to c6.",
+       "unsure": "The engine’s idea here was to improve a piece: Nc6."
+      },
+      "inBank": false,
+      "card": null,
+      "result": "revealed",
+      "attempts": 2
+     }
+    ],
+    "progress": {
+     "momentIndex": 3,
+     "startedAt": "2026-12-22T19:18:00.000Z",
+     "completedAt": "2026-12-22T19:25:00.000Z"
+    }
+   },
+   "share": null
+  }
+ }
+}

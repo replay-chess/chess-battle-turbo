@@ -1,0 +1,16 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "username": "knightowl_88",
+   "displayName": "knightowl_88",
+   "initials": "KN",
+   "bio": null,
+   "countryCode": null,
+   "visibility": "public",
+   "avatarUrl": "fixture://images/avatar-knightowl",
+   "headlineRating": null,
+   "usernameChangeableAt": null
+  }
+ }
+}

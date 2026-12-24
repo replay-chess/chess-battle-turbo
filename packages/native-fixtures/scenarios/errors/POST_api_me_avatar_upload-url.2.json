@@ -1,0 +1,10 @@
+{
+ "status": 413,
+ "body": {
+  "error": {
+   "code": "payload_too_large",
+   "message": "The request is too large.",
+   "requestId": "fixture"
+  }
+ }
+}

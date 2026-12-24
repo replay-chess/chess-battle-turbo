@@ -1,0 +1,774 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "id": "cookies",
+   "audience": "app",
+   "title": "Cookie Policy",
+   "description": "The cookies and browser storage ReplayChess uses, which ones need your consent, and how to change your choice.",
+   "updated": null,
+   "effective": null,
+   "sections": [
+    {
+     "id": "what-cookies-are",
+     "title": "What cookies are",
+     "blocks": [
+      {
+       "kind": "paragraph",
+       "runs": [
+        {
+         "text": "This page is about our website, replaychess.example.com. In the apps you allow or stop analytics in Settings · Privacy."
+        }
+       ]
+      },
+      {
+       "kind": "paragraph",
+       "runs": [
+        {
+         "text": "Cookies are small files a website stores in your browser. Local and session storage do the same job inside the browser. This page lists every one ReplayChess uses."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "cookies-we-use",
+     "title": "Cookies we use",
+     "blocks": [
+      {
+       "kind": "paragraph",
+       "runs": [
+        {
+         "text": "These are needed for the site to work (signing in, remembering your choices) and are always on:"
+        }
+       ]
+      },
+      {
+       "kind": "table",
+       "caption": "Essential cookies and storage",
+       "head": [
+        "Name",
+        "Type",
+        "Set by",
+        "Purpose",
+        "Kept for"
+       ],
+       "rows": [
+        [
+         [
+          {
+           "text": "__session"
+          }
+         ],
+         [
+          {
+           "text": "Cookie"
+          }
+         ],
+         [
+          {
+           "text": "Clerk"
+          }
+         ],
+         [
+          {
+           "text": "Keeps you signed in (a short-lived session token)."
+          }
+         ],
+         [
+          {
+           "text": "60 seconds, renewed while you use the site"
+          }
+         ]
+        ],
+        [
+         [
+          {
+           "text": "__session_*"
+          }
+         ],
+         [
+          {
+           "text": "Cookie"
+          }
+         ],
+         [
+          {
+           "text": "Clerk"
+          }
+         ],
+         [
+          {
+           "text": "The same session token, per site instance."
+          }
+         ],
+         [
+          {
+           "text": "60 seconds, renewed"
+          }
+         ]
+        ],
+        [
+         [
+          {
+           "text": "__client_uat"
+          }
+         ],
+         [
+          {
+           "text": "Cookie"
+          }
+         ],
+         [
+          {
+           "text": "Clerk"
+          }
+         ],
+         [
+          {
+           "text": "Tells the site whether you are signed in."
+          }
+         ],
+         [
+          {
+           "text": "1 year"
+          }
+         ]
+        ],
+        [
+         [
+          {
+           "text": "__client_uat_*"
+          }
+         ],
+         [
+          {
+           "text": "Cookie"
+          }
+         ],
+         [
+          {
+           "text": "Clerk"
+          }
+         ],
+         [
+          {
+           "text": "The same flag, per site instance."
+          }
+         ],
+         [
+          {
+           "text": "1 year"
+          }
+         ]
+        ],
+        [
+         [
+          {
+           "text": "__clerk_db_jwt*"
+          }
+         ],
+         [
+          {
+           "text": "Cookie"
+          }
+         ],
+         [
+          {
+           "text": "Clerk"
+          }
+         ],
+         [
+          {
+           "text": "Sign-in on development and preview sites only."
+          }
+         ],
+         [
+          {
+           "text": "1 year"
+          }
+         ]
+        ],
+        [
+         [
+          {
+           "text": "rc_consent"
+          }
+         ],
+         [
+          {
+           "text": "Cookie"
+          }
+         ],
+         [
+          {
+           "text": "ReplayChess"
+          }
+         ],
+         [
+          {
+           "text": "Remembers your cookie choices."
+          }
+         ],
+         [
+          {
+           "text": "1 year"
+          }
+         ]
+        ],
+        [
+         [
+          {
+           "text": "rc_onb"
+          }
+         ],
+         [
+          {
+           "text": "Cookie"
+          }
+         ],
+         [
+          {
+           "text": "ReplayChess"
+          }
+         ],
+         [
+          {
+           "text": "Lets you into the app right after you finish setting up, before your sign-in refreshes."
+          }
+         ],
+         [
+          {
+           "text": "2 minutes"
+          }
+         ]
+        ],
+        [
+         [
+          {
+           "text": "rc_onb_next"
+          }
+         ],
+         [
+          {
+           "text": "Cookie"
+          }
+         ],
+         [
+          {
+           "text": "ReplayChess"
+          }
+         ],
+         [
+          {
+           "text": "Where to continue after setup."
+          }
+         ],
+         [
+          {
+           "text": "Until setup ends"
+          }
+         ]
+        ],
+        [
+         [
+          {
+           "text": "rc_act"
+          }
+         ],
+         [
+          {
+           "text": "Cookie"
+          }
+         ],
+         [
+          {
+           "text": "ReplayChess"
+          }
+         ],
+         [
+          {
+           "text": "Lets you into the app right after you start a membership, before your sign-in refreshes."
+          }
+         ],
+         [
+          {
+           "text": "2 minutes"
+          }
+         ]
+        ],
+        [
+         [
+          {
+           "text": "rc_lichess_pkce"
+          }
+         ],
+         [
+          {
+           "text": "Cookie"
+          }
+         ],
+         [
+          {
+           "text": "ReplayChess"
+          }
+         ],
+         [
+          {
+           "text": "Protects the Lichess connection step."
+          }
+         ],
+         [
+          {
+           "text": "10 minutes"
+          }
+         ]
+        ],
+        [
+         [
+          {
+           "text": "rc_pv"
+          }
+         ],
+         [
+          {
+           "text": "Cookie"
+          }
+         ],
+         [
+          {
+           "text": "ReplayChess"
+          }
+         ],
+         [
+          {
+           "text": "Which version of your synced settings this browser already holds, so pages load them without a flash."
+          }
+         ],
+         [
+          {
+           "text": "1 year"
+          }
+         ]
+        ],
+        [
+         [
+          {
+           "text": "theme"
+          }
+         ],
+         [
+          {
+           "text": "Local storage"
+          }
+         ],
+         [
+          {
+           "text": "ReplayChess"
+          }
+         ],
+         [
+          {
+           "text": "Your light or dark theme."
+          }
+         ],
+         [
+          {
+           "text": "Until you clear it"
+          }
+         ]
+        ],
+        [
+         [
+          {
+           "text": "rc-*"
+          }
+         ],
+         [
+          {
+           "text": "Local storage"
+          }
+         ],
+         [
+          {
+           "text": "ReplayChess"
+          }
+         ],
+         [
+          {
+           "text": "Your app preferences and unsent work (board settings, shortcuts, banners you closed, training answers waiting to sync)."
+          }
+         ],
+         [
+          {
+           "text": "Until you clear it"
+          }
+         ]
+        ],
+        [
+         [
+          {
+           "text": "rc:*"
+          }
+         ],
+         [
+          {
+           "text": "Local storage"
+          }
+         ],
+         [
+          {
+           "text": "ReplayChess"
+          }
+         ],
+         [
+          {
+           "text": "Sound and narration settings, and when to remind you about installing the app."
+          }
+         ],
+         [
+          {
+           "text": "Until you clear it"
+          }
+         ]
+        ],
+        [
+         [
+          {
+           "text": "rc.*"
+          }
+         ],
+         [
+          {
+           "text": "Local storage"
+          }
+         ],
+         [
+          {
+           "text": "ReplayChess"
+          }
+         ],
+         [
+          {
+           "text": "Whether you have finished a game on this device (the install reminder waits for it)."
+          }
+         ],
+         [
+          {
+           "text": "Until you clear it"
+          }
+         ]
+        ],
+        [
+         [
+          {
+           "text": "rc:*"
+          }
+         ],
+         [
+          {
+           "text": "Session storage"
+          }
+         ],
+         [
+          {
+           "text": "ReplayChess"
+          }
+         ],
+         [
+          {
+           "text": "Whether this visit was counted for the install reminder, and the share link made for a game in this tab."
+          }
+         ],
+         [
+          {
+           "text": "Until you close the tab"
+          }
+         ]
+        ],
+        [
+         [
+          {
+           "text": "rc.*"
+          }
+         ],
+         [
+          {
+           "text": "Session storage"
+          }
+         ],
+         [
+          {
+           "text": "ReplayChess"
+          }
+         ],
+         [
+          {
+           "text": "Short-lived state for this tab: unsent form drafts, update and error-recovery reloads, and a sign-out in progress."
+          }
+         ],
+         [
+          {
+           "text": "Until you close the tab"
+          }
+         ]
+        ],
+        [
+         [
+          {
+           "text": "chess-*"
+          }
+         ],
+         [
+          {
+           "text": "Local storage"
+          }
+         ],
+         [
+          {
+           "text": "ReplayChess"
+          }
+         ],
+         [
+          {
+           "text": "The game you are playing, so a reload does not lose it."
+          }
+         ],
+         [
+          {
+           "text": "Until the game ends"
+          }
+         ]
+        ]
+       ]
+      }
+     ]
+    },
+    {
+     "id": "analytics",
+     "title": "Analytics",
+     "blocks": [
+      {
+       "kind": "paragraph",
+       "runs": [
+        {
+         "text": "These measure how the site is used. Nothing in them holds your name or email; your browser's settings can block them."
+        }
+       ]
+      },
+      {
+       "kind": "table",
+       "caption": "Analytics cookies and storage",
+       "head": [
+        "Name",
+        "Type",
+        "Set by",
+        "Purpose",
+        "Kept for"
+       ],
+       "rows": [
+        [
+         [
+          {
+           "text": "ph_*"
+          }
+         ],
+         [
+          {
+           "text": "Cookie"
+          }
+         ],
+         [
+          {
+           "text": "PostHog"
+          }
+         ],
+         [
+          {
+           "text": "Counts visits and which pages are used, without your name or email."
+          }
+         ],
+         [
+          {
+           "text": "1 year"
+          }
+         ]
+        ],
+        [
+         [
+          {
+           "text": "ph_*"
+          }
+         ],
+         [
+          {
+           "text": "Local storage"
+          }
+         ],
+         [
+          {
+           "text": "PostHog"
+          }
+         ],
+         [
+          {
+           "text": "The same, kept in the browser."
+          }
+         ],
+         [
+          {
+           "text": "Until you switch analytics off"
+          }
+         ]
+        ],
+        [
+         [
+          {
+           "text": "ph_*"
+          }
+         ],
+         [
+          {
+           "text": "Session storage"
+          }
+         ],
+         [
+          {
+           "text": "PostHog"
+          }
+         ],
+         [
+          {
+           "text": "The current visit."
+          }
+         ],
+         [
+          {
+           "text": "Until you close the tab"
+          }
+         ]
+        ],
+        [
+         [
+          {
+           "text": "__ph_opt_in_out_*"
+          }
+         ],
+         [
+          {
+           "text": "Local storage"
+          }
+         ],
+         [
+          {
+           "text": "PostHog"
+          }
+         ],
+         [
+          {
+           "text": "Whether analytics may record."
+          }
+         ],
+         [
+          {
+           "text": "Until you switch analytics off"
+          }
+         ]
+        ],
+        [
+         [
+          {
+           "text": "rc_ft"
+          }
+         ],
+         [
+          {
+           "text": "Cookie"
+          }
+         ],
+         [
+          {
+           "text": "ReplayChess"
+          }
+         ],
+         [
+          {
+           "text": "Which campaign link brought you here (first visit only)."
+          }
+         ],
+         [
+          {
+           "text": "30 days"
+          }
+         ]
+        ],
+        [
+         [
+          {
+           "text": "sentryReplaySession"
+          }
+         ],
+         [
+          {
+           "text": "Session storage"
+          }
+         ],
+         [
+          {
+           "text": "Sentry"
+          }
+         ],
+         [
+          {
+           "text": "Records the page when something breaks, without what you type."
+          }
+         ],
+         [
+          {
+           "text": "Until you close the tab"
+          }
+         ]
+        ]
+       ]
+      }
+     ]
+    },
+    {
+     "id": "your-choices",
+     "title": "Your choices",
+     "blocks": [
+      {
+       "kind": "paragraph",
+       "runs": [
+        {
+         "text": "You can delete or block cookies in your browser's settings."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "contact",
+     "title": "Contact",
+     "blocks": [
+      {
+       "kind": "paragraph",
+       "runs": [
+        {
+         "text": "Questions about cookies: "
+        },
+        {
+         "text": "help@example.com",
+         "href": "mailto:help@example.com"
+        },
+        {
+         "text": "."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ }
+}

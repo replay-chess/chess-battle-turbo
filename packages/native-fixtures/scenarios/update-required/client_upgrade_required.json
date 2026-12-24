@@ -1,0 +1,14 @@
+{
+ "status": 426,
+ "body": {
+  "error": {
+   "code": "client_upgrade_required",
+   "message": "Update the app to continue.",
+   "details": {
+    "minVersion": "9.0.0",
+    "storeUrl": "https://apps.example.com/replaychess"
+   },
+   "requestId": "fixture"
+  }
+ }
+}

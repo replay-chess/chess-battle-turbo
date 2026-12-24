@@ -1,0 +1,83 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "entitlement": {
+    "state": "member",
+    "member": true,
+    "entitled": true,
+    "paywall": true,
+    "planKey": "yearly",
+    "interval": "year",
+    "priceCents": null,
+    "status": "active",
+    "currentPeriodEnd": "2027-12-05T10:04:00.000Z",
+    "cancelAtPeriodEnd": false,
+    "trial": {
+     "active": false,
+     "used": true,
+     "endsAt": "2026-12-05T10:04:00.000Z",
+     "daysLeft": null,
+     "eligible": false
+    },
+    "paymentIssue": null,
+    "hasBillingPortal": false,
+    "managedBy": "app_store"
+   },
+   "membership": {
+    "state": "active_yearly",
+    "plan": {
+     "key": "yearly",
+     "name": "Coaching",
+     "priceCents": null,
+     "currency": "USD",
+     "interval": "year"
+    },
+    "periodEnd": "2027-12-05T10:04:00.000Z",
+    "cancelAtPeriodEnd": false,
+    "cancelledAt": null,
+    "trial": {
+     "active": false,
+     "used": true,
+     "startedAt": "2026-11-28T10:04:00.000Z",
+     "endsAt": "2026-12-05T10:04:00.000Z",
+     "day": null,
+     "daysLeft": 0
+    },
+    "scheduledChange": null,
+    "pause": null,
+    "payment": {
+     "lastFailedAt": null,
+     "reason": null,
+     "nextRetryAt": null
+    },
+    "actions": {
+     "switchTo": [],
+     "cancel": false,
+     "resume": false,
+     "keepYearly": false,
+     "pause": false,
+     "cancelPause": false,
+     "resumeNow": false,
+     "updatePayment": false,
+     "portal": false,
+     "renew": false,
+     "startTrial": false
+    },
+    "managedBy": "app_store",
+    "notes": [],
+    "freshness": {
+     "source": "db",
+     "subscriptionUpdatedAt": "2026-12-05T10:04:00.000Z"
+    },
+    "summary": "Coaching · yearly · active"
+   },
+   "purchase": {
+    "store": "app_store",
+    "plan": "yearly",
+    "status": "active",
+    "result": "applied"
+   }
+  }
+ }
+}

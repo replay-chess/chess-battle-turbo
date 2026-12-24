@@ -1,0 +1,44 @@
+{
+  "about": "Names read from the files with fontTools. iOS needs the PostScript name (Font.custom); Android needs the resource name. Static files, not the variable ones: they give the same named faces on both platforms. Nothing is subset.",
+  "families": {
+    "sans": {
+      "family": "Geist",
+      "source": "https://github.com/vercel/geist-font/tree/v1.10.0/fonts/Geist/ttf",
+      "licenceFile": "OFL-Geist.txt",
+      "faces": [
+        { "file": "Geist-Regular.ttf", "postScript": "Geist-Regular", "fullName": "Geist Regular", "weight": 400, "android": "geist_regular" },
+        { "file": "Geist-Medium.ttf", "postScript": "Geist-Medium", "fullName": "Geist Medium", "weight": 500, "android": "geist_medium" },
+        { "file": "Geist-SemiBold.ttf", "postScript": "Geist-SemiBold", "fullName": "Geist SemiBold", "weight": 600, "android": "geist_semibold" }
+      ]
+    },
+    "mono": {
+      "family": "Geist Mono",
+      "source": "https://github.com/vercel/geist-font/tree/v1.10.0/fonts/GeistMono/ttf",
+      "licenceFile": "OFL-Geist.txt",
+      "faces": [
+        { "file": "GeistMono-Regular.ttf", "postScript": "GeistMono-Regular", "fullName": "Geist Mono Regular", "weight": 400, "android": "geist_mono_regular" },
+        { "file": "GeistMono-Medium.ttf", "postScript": "GeistMono-Medium", "fullName": "Geist Mono Medium", "weight": 500, "android": "geist_mono_medium" },
+        { "file": "GeistMono-Bold.ttf", "postScript": "GeistMono-Bold", "fullName": "Geist Mono Bold", "weight": 700, "android": "geist_mono_bold" }
+      ]
+    },
+    "serif": {
+      "family": "Instrument Serif",
+      "source": "https://github.com/Instrument/instrument-serif/tree/65c0ef225f386a3c7e87570a4aa9cc0262c2fd81/fonts/ttf",
+      "licenceFile": "OFL-InstrumentSerif.txt",
+      "faces": [
+        { "file": "InstrumentSerif-Regular.ttf", "postScript": "InstrumentSerif-Regular", "fullName": "Instrument Serif Regular", "weight": 400, "android": "instrument_serif_regular" },
+        { "file": "InstrumentSerif-Italic.ttf", "postScript": "InstrumentSerif-Italic", "fullName": "Instrument Serif Italic", "weight": 400, "italic": true, "android": "instrument_serif_italic" }
+      ]
+    }
+  },
+  "sha256": {
+    "Geist-Regular.ttf": "85a1c6b18a6b0a06dfe9fd4f6d6a5d4979f74ec861eaef4bc7868b5492b8a117",
+    "Geist-Medium.ttf": "3a3b36f0d0b981f4857f7f00eeef4a5ee123605575d362ab31ee7c19e3d11f2f",
+    "Geist-SemiBold.ttf": "b9f52322d6d20a7ff1e7fe1310ff12ec851aebb83d24f8b4f1d4149298f489b2",
+    "GeistMono-Regular.ttf": "5a0de4b3d54ab272f76a1d8c84b7fb24c67bbec6591d5300e61c7bc10094b6c8",
+    "GeistMono-Medium.ttf": "6fa6a795c17a11bcbef410f52a853e8503f8e25d92762d202d907c54f5c0c0fb",
+    "GeistMono-Bold.ttf": "325de0913317e63c9b0084d3f571c6d1c9279e776e9260c62be19e1c12d1be3c",
+    "InstrumentSerif-Regular.ttf": "498efd461f6ddfcb7a111bf9a565709d2085d48201d501ead960d93e84ffbb88",
+    "InstrumentSerif-Italic.ttf": "08939b8bdf534afec24ae0ef5e03f948940cd9a8fe08e7fecbad040e62327385"
+  }
+}

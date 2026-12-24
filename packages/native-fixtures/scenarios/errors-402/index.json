@@ -1,0 +1,634 @@
+{
+ "v": 1,
+ "scenario": "errors-402",
+ "extends": "member-default",
+ "title": "Members' screens answer 402 while the app still thinks you are a member; asking again gives the next reason",
+ "now": "2026-12-24T18:30:00.000Z",
+ "timeZone": "Europe/London",
+ "session": {
+  "signedIn": true,
+  "userRef": "cmuujys5j8ilp39q05a1srrg1",
+  "username": "knightowl_88",
+  "email": "knightowl_88@example.com",
+  "planSkipped": false
+ },
+ "routes": [
+  {
+   "method": "DELETE",
+   "path": "/api/train/cards/{ref}",
+   "file": "402_trial_available.json",
+   "then": [
+    "402_trial_used.json",
+    "402_expired.json",
+    "402_payment_failed.json",
+    "402_paused.json"
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/home",
+   "file": "402_trial_available.json",
+   "then": [
+    "402_trial_used.json",
+    "402_expired.json",
+    "402_payment_failed.json",
+    "402_paused.json"
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/coach/context",
+   "file": "402_trial_available.json",
+   "then": [
+    "402_trial_used.json",
+    "402_expired.json",
+    "402_payment_failed.json",
+    "402_paused.json"
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/coach/suggestions",
+   "file": "402_trial_available.json",
+   "then": [
+    "402_trial_used.json",
+    "402_expired.json",
+    "402_payment_failed.json",
+    "402_paused.json"
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/learn/progress",
+   "file": "402_trial_available.json",
+   "then": [
+    "402_trial_used.json",
+    "402_expired.json",
+    "402_payment_failed.json",
+    "402_paused.json"
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/badges",
+   "file": "402_trial_available.json",
+   "then": [
+    "402_trial_used.json",
+    "402_expired.json",
+    "402_payment_failed.json",
+    "402_paused.json"
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/games",
+   "file": "402_trial_available.json",
+   "then": [
+    "402_trial_used.json",
+    "402_expired.json",
+    "402_payment_failed.json",
+    "402_paused.json"
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/play/hub",
+   "file": "402_trial_available.json",
+   "then": [
+    "402_trial_used.json",
+    "402_expired.json",
+    "402_payment_failed.json",
+    "402_paused.json"
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/practice/context",
+   "file": "402_trial_available.json",
+   "then": [
+    "402_trial_used.json",
+    "402_expired.json",
+    "402_payment_failed.json",
+    "402_paused.json"
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/train/bank",
+   "file": "402_trial_available.json",
+   "then": [
+    "402_trial_used.json",
+    "402_expired.json",
+    "402_payment_failed.json",
+    "402_paused.json"
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/train/prefs",
+   "file": "402_trial_available.json",
+   "then": [
+    "402_trial_used.json",
+    "402_expired.json",
+    "402_payment_failed.json",
+    "402_paused.json"
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/train/themes",
+   "file": "402_trial_available.json",
+   "then": [
+    "402_trial_used.json",
+    "402_expired.json",
+    "402_payment_failed.json",
+    "402_paused.json"
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/train/today",
+   "file": "402_trial_available.json",
+   "then": [
+    "402_trial_used.json",
+    "402_expired.json",
+    "402_payment_failed.json",
+    "402_paused.json"
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/train/weakness",
+   "file": "402_trial_available.json",
+   "then": [
+    "402_trial_used.json",
+    "402_expired.json",
+    "402_payment_failed.json",
+    "402_paused.json"
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/games/{ref}",
+   "file": "402_trial_available.json",
+   "then": [
+    "402_trial_used.json",
+    "402_expired.json",
+    "402_payment_failed.json",
+    "402_paused.json"
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/{ref}",
+   "file": "402_trial_available.json",
+   "then": [
+    "402_trial_used.json",
+    "402_expired.json",
+    "402_payment_failed.json",
+    "402_paused.json"
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/games/export.pgn",
+   "file": "402_trial_available.json",
+   "then": [
+    "402_trial_used.json",
+    "402_expired.json",
+    "402_payment_failed.json",
+    "402_paused.json"
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/coach/messages/{ref}",
+   "file": "402_trial_available.json",
+   "then": [
+    "402_trial_used.json",
+    "402_expired.json",
+    "402_payment_failed.json",
+    "402_paused.json"
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/learn/lessons/{slug}",
+   "file": "402_trial_available.json",
+   "then": [
+    "402_trial_used.json",
+    "402_expired.json",
+    "402_payment_failed.json",
+    "402_paused.json"
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/train/sessions/{ref}",
+   "file": "402_trial_available.json",
+   "then": [
+    "402_trial_used.json",
+    "402_expired.json",
+    "402_payment_failed.json",
+    "402_paused.json"
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/games/{ref}/pgn",
+   "file": "402_trial_available.json",
+   "then": [
+    "402_trial_used.json",
+    "402_expired.json",
+    "402_payment_failed.json",
+    "402_paused.json"
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/{ref}/complete",
+   "file": "402_trial_available.json",
+   "then": [
+    "402_trial_used.json",
+    "402_expired.json",
+    "402_payment_failed.json",
+    "402_paused.json"
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/{ref}/legend",
+   "file": "402_trial_available.json",
+   "then": [
+    "402_trial_used.json",
+    "402_expired.json",
+    "402_payment_failed.json",
+    "402_paused.json"
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/{ref}/pgn",
+   "file": "402_trial_available.json",
+   "then": [
+    "402_trial_used.json",
+    "402_expired.json",
+    "402_payment_failed.json",
+    "402_paused.json"
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/{ref}/status",
+   "file": "402_trial_available.json",
+   "then": [
+    "402_trial_used.json",
+    "402_expired.json",
+    "402_payment_failed.json",
+    "402_paused.json"
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/coach/threads/{ref}/messages",
+   "file": "402_trial_available.json",
+   "then": [
+    "402_trial_used.json",
+    "402_expired.json",
+    "402_payment_failed.json",
+    "402_paused.json"
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/play/legend/{slug}/resume",
+   "file": "402_trial_available.json",
+   "then": [
+    "402_trial_used.json",
+    "402_expired.json",
+    "402_payment_failed.json",
+    "402_paused.json"
+   ]
+  },
+  {
+   "method": "PATCH",
+   "path": "/api/train/prefs",
+   "file": "402_trial_available.json",
+   "then": [
+    "402_trial_used.json",
+    "402_expired.json",
+    "402_payment_failed.json",
+    "402_paused.json"
+   ]
+  },
+  {
+   "method": "PATCH",
+   "path": "/api/review/{ref}/progress",
+   "file": "402_trial_available.json",
+   "then": [
+    "402_trial_used.json",
+    "402_expired.json",
+    "402_payment_failed.json",
+    "402_paused.json"
+   ]
+  },
+  {
+   "method": "PATCH",
+   "path": "/api/review/{ref}/moments/{ply}",
+   "file": "402_trial_available.json",
+   "then": [
+    "402_trial_used.json",
+    "402_expired.json",
+    "402_payment_failed.json",
+    "402_paused.json"
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/challenges",
+   "file": "402_trial_available.json",
+   "then": [
+    "402_trial_used.json",
+    "402_expired.json",
+    "402_payment_failed.json",
+    "402_paused.json"
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/games",
+   "file": "402_trial_available.json",
+   "then": [
+    "402_trial_used.json",
+    "402_expired.json",
+    "402_payment_failed.json",
+    "402_paused.json"
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/shared-positions",
+   "file": "402_trial_available.json",
+   "then": [
+    "402_trial_used.json",
+    "402_expired.json",
+    "402_payment_failed.json",
+    "402_paused.json"
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/coach/hint",
+   "file": "402_trial_available.json",
+   "then": [
+    "402_trial_used.json",
+    "402_expired.json",
+    "402_payment_failed.json",
+    "402_paused.json"
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/coach/messages",
+   "file": "402_trial_available.json",
+   "then": [
+    "402_trial_used.json",
+    "402_expired.json",
+    "402_payment_failed.json",
+    "402_paused.json"
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/train/attempts",
+   "file": "402_trial_available.json",
+   "then": [
+    "402_trial_used.json",
+    "402_expired.json",
+    "402_payment_failed.json",
+    "402_paused.json"
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/train/sessions",
+   "file": "402_trial_available.json",
+   "then": [
+    "402_trial_used.json",
+    "402_expired.json",
+    "402_payment_failed.json",
+    "402_paused.json"
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/me/games/review-batch",
+   "file": "402_trial_available.json",
+   "then": [
+    "402_trial_used.json",
+    "402_expired.json",
+    "402_payment_failed.json",
+    "402_paused.json"
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/train/weakness/recompute",
+   "file": "402_trial_available.json",
+   "then": [
+    "402_trial_used.json",
+    "402_expired.json",
+    "402_payment_failed.json",
+    "402_paused.json"
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/train/weakness/seen",
+   "file": "402_trial_available.json",
+   "then": [
+    "402_trial_used.json",
+    "402_expired.json",
+    "402_payment_failed.json",
+    "402_paused.json"
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/accounts/{provider}/sync",
+   "file": "402_trial_available.json",
+   "then": [
+    "402_trial_used.json",
+    "402_expired.json",
+    "402_payment_failed.json",
+    "402_paused.json"
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/challenges/{code}/accept",
+   "file": "402_trial_available.json",
+   "then": [
+    "402_trial_used.json",
+    "402_expired.json",
+    "402_payment_failed.json",
+    "402_paused.json"
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/import/{ref}/retry",
+   "file": "402_trial_available.json",
+   "then": [
+    "402_trial_used.json",
+    "402_expired.json",
+    "402_payment_failed.json",
+    "402_paused.json"
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/review/{ref}/analyse",
+   "file": "402_trial_available.json",
+   "then": [
+    "402_trial_used.json",
+    "402_expired.json",
+    "402_payment_failed.json",
+    "402_paused.json"
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/review/{ref}/complete",
+   "file": "402_trial_available.json",
+   "then": [
+    "402_trial_used.json",
+    "402_expired.json",
+    "402_payment_failed.json",
+    "402_paused.json"
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/review/{ref}/retry",
+   "file": "402_trial_available.json",
+   "then": [
+    "402_trial_used.json",
+    "402_expired.json",
+    "402_payment_failed.json",
+    "402_paused.json"
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/review/{ref}/share",
+   "file": "402_trial_available.json",
+   "then": [
+    "402_trial_used.json",
+    "402_expired.json",
+    "402_payment_failed.json",
+    "402_paused.json"
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/tournaments/{slug}/participants",
+   "file": "402_trial_available.json",
+   "then": [
+    "402_trial_used.json",
+    "402_expired.json",
+    "402_payment_failed.json",
+    "402_paused.json"
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/coach/messages/{ref}/feedback",
+   "file": "402_trial_available.json",
+   "then": [
+    "402_trial_used.json",
+    "402_expired.json",
+    "402_payment_failed.json",
+    "402_paused.json"
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/coach/messages/{ref}/retry",
+   "file": "402_trial_available.json",
+   "then": [
+    "402_trial_used.json",
+    "402_expired.json",
+    "402_payment_failed.json",
+    "402_paused.json"
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/learn/lessons/{slug}/progress",
+   "file": "402_trial_available.json",
+   "then": [
+    "402_trial_used.json",
+    "402_expired.json",
+    "402_payment_failed.json",
+    "402_paused.json"
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/learn/openings/{slug}/drill",
+   "file": "402_trial_available.json",
+   "then": [
+    "402_trial_used.json",
+    "402_expired.json",
+    "402_payment_failed.json",
+    "402_paused.json"
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/train/cards/{ref}/skip",
+   "file": "402_trial_available.json",
+   "then": [
+    "402_trial_used.json",
+    "402_expired.json",
+    "402_payment_failed.json",
+    "402_paused.json"
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/train/sessions/{ref}/end",
+   "file": "402_trial_available.json",
+   "then": [
+    "402_trial_used.json",
+    "402_expired.json",
+    "402_payment_failed.json",
+    "402_paused.json"
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/train/sessions/{ref}/extend",
+   "file": "402_trial_available.json",
+   "then": [
+    "402_trial_used.json",
+    "402_expired.json",
+    "402_payment_failed.json",
+    "402_paused.json"
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/review/{ref}/legend/compute",
+   "file": "402_trial_available.json",
+   "then": [
+    "402_trial_used.json",
+    "402_expired.json",
+    "402_payment_failed.json",
+    "402_paused.json"
+   ]
+  }
+ ],
+ "sockets": []
+}

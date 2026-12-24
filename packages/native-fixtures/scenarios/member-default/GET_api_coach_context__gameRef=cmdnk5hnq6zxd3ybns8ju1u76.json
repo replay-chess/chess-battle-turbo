@@ -1,0 +1,100 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "scope": "game",
+   "thread": null,
+   "messages": [],
+   "nextCursor": null,
+   "game": {
+    "ref": "cmdnk5hnq6zxd3ybns8ju1u76",
+    "opponentName": "Duke Karl of Brunswick and Count Isouard",
+    "userName": "knightowl_88",
+    "userRating": null,
+    "opponentRating": 1400,
+    "opponentRatingLabel": "1400",
+    "userColor": "w",
+    "result": "1-0",
+    "openingName": "Philidor Defense"
+   },
+   "analysis": {
+    "status": "done",
+    "gradedPlies": 15,
+    "totalPlies": 15
+   },
+   "quota": {
+    "state": "ok",
+    "scope": null,
+    "period": "month",
+    "remainingToday": 26,
+    "remainingPeriod": 113,
+    "resetsAt": "2026-12-25T00:00:00.000Z",
+    "label": "ENGINE-CHECKED ANSWERS"
+   },
+   "limits": {
+    "questionMaxChars": 500
+   },
+   "plyView": {
+    "ply": 10,
+    "position": {
+     "fen": "4kb1r/p2r1ppp/4qn2/1B2p1B1/4P3/1Q6/PPP2PPP/2KR4 w k - 2 15",
+     "sideToMove": "w",
+     "orient": "w",
+     "lastMove": {
+      "from": "e7",
+      "to": "e6",
+      "san": "Qe6"
+     },
+     "label": "After 14…Qe6 · White to move"
+    },
+    "explain": null,
+    "starter": {
+     "sentences": [
+      "I’ve been through your game against Duke Karl of Brunswick and Count Isouard. This is the moment that mattered: after 14…Qe6 you played 15.Bxd7+, and the review marked it a blunder.",
+      "Ask me why, pick a question, or play a move on the board to ask “what if”. Every answer is checked against the engine before you see it."
+     ]
+    },
+    "suggestions": [
+     {
+      "key": "why_marked",
+      "label": "Why was 15.Bxd7+ a blunder?"
+     },
+     {
+      "key": "plan",
+      "label": "What’s the plan here?"
+     },
+     {
+      "key": "threat",
+      "label": "What is Black threatening?"
+     },
+     {
+      "key": "what_if",
+      "label": "What if Qd5?"
+     }
+    ],
+    "engineLine": {
+     "fen": "4kb1r/p2r1ppp/4qn2/1B2p1B1/4P3/1Q6/PPP2PPP/2KR4 w k - 2 15",
+     "moveNo": 15,
+     "sideToMove": "w",
+     "san": [
+      "Bxd7+",
+      "Qxd7",
+      "Qb8+",
+      "Ke7",
+      "Qxe5+",
+      "Kd8"
+     ],
+     "uci": [
+      "b5d7",
+      "e6d7",
+      "b3b8",
+      "e8e7",
+      "b8e5",
+      "e7d8"
+     ],
+     "evalText": "+5.8"
+    }
+   }
+  }
+ }
+}

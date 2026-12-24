@@ -1,0 +1,13 @@
+{
+ "status": 410,
+ "body": {
+  "error": {
+   "code": "gone",
+   "message": "This archive has expired.",
+   "details": {
+    "reason": "expired"
+   },
+   "requestId": "fixture"
+  }
+ }
+}

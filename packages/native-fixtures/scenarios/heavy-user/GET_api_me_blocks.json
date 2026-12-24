@@ -1,0 +1,150 @@
+{
+ "status": 200,
+ "body": {
+  "data": [
+   {
+    "username": "blocked_player_100",
+    "displayName": "Brilliant_Fianchetto_1000",
+    "avatarUrl": null,
+    "initials": "BR",
+    "blockedAt": "2026-12-23T18:30:00.000Z"
+   },
+   {
+    "username": "blocked_player_101",
+    "displayName": "Sleepless_Counterattacker_1007",
+    "avatarUrl": null,
+    "initials": "SL",
+    "blockedAt": "2026-12-22T18:30:00.000Z"
+   },
+   {
+    "username": "blocked_player_102",
+    "displayName": "Unstoppable_Zwischenzug_1014",
+    "avatarUrl": null,
+    "initials": "UN",
+    "blockedAt": "2026-12-21T18:30:00.000Z"
+   },
+   {
+    "username": "blocked_player_103",
+    "displayName": "Methodical_Overprotector_1021",
+    "avatarUrl": null,
+    "initials": "ME",
+    "blockedAt": "2026-12-20T18:30:00.000Z"
+   },
+   {
+    "username": "blocked_player_104",
+    "displayName": "Extraordinary_Kingside_Stormer_1028",
+    "avatarUrl": null,
+    "initials": "EX",
+    "blockedAt": "2026-12-19T18:30:00.000Z"
+   },
+   {
+    "username": "blocked_player_105",
+    "displayName": "Grandfatherly_Nimzo_Indian_1035",
+    "avatarUrl": null,
+    "initials": "GR",
+    "blockedAt": "2026-12-18T18:30:00.000Z"
+   },
+   {
+    "username": "blocked_player_106",
+    "displayName": "Hypercautious_Fianchetto_1042",
+    "avatarUrl": null,
+    "initials": "HY",
+    "blockedAt": "2026-12-17T18:30:00.000Z"
+   },
+   {
+    "username": "blocked_player_107",
+    "displayName": "Brilliant_Counterattacker_1049",
+    "avatarUrl": null,
+    "initials": "BR",
+    "blockedAt": "2026-12-16T18:30:00.000Z"
+   },
+   {
+    "username": "blocked_player_108",
+    "displayName": "Sleepless_Zwischenzug_1056",
+    "avatarUrl": null,
+    "initials": "SL",
+    "blockedAt": "2026-12-15T18:30:00.000Z"
+   },
+   {
+    "username": "blocked_player_109",
+    "displayName": "Unstoppable_Overprotector_1063",
+    "avatarUrl": null,
+    "initials": "UN",
+    "blockedAt": "2026-12-14T18:30:00.000Z"
+   },
+   {
+    "username": "blocked_player_110",
+    "displayName": "Methodical_Kingside_Stormer_1070",
+    "avatarUrl": null,
+    "initials": "ME",
+    "blockedAt": "2026-12-13T18:30:00.000Z"
+   },
+   {
+    "username": "blocked_player_111",
+    "displayName": "Extraordinary_Nimzo_Indian_1077",
+    "avatarUrl": null,
+    "initials": "EX",
+    "blockedAt": "2026-12-12T18:30:00.000Z"
+   },
+   {
+    "username": "blocked_player_112",
+    "displayName": "Grandfatherly_Fianchetto_1084",
+    "avatarUrl": null,
+    "initials": "GR",
+    "blockedAt": "2026-12-11T18:30:00.000Z"
+   },
+   {
+    "username": "blocked_player_113",
+    "displayName": "Hypercautious_Counterattacker_1091",
+    "avatarUrl": null,
+    "initials": "HY",
+    "blockedAt": "2026-12-10T18:30:00.000Z"
+   },
+   {
+    "username": "blocked_player_114",
+    "displayName": "Brilliant_Zwischenzug_1098",
+    "avatarUrl": null,
+    "initials": "BR",
+    "blockedAt": "2026-12-09T18:30:00.000Z"
+   },
+   {
+    "username": "blocked_player_115",
+    "displayName": "Sleepless_Overprotector_1105",
+    "avatarUrl": null,
+    "initials": "SL",
+    "blockedAt": "2026-12-08T18:30:00.000Z"
+   },
+   {
+    "username": "blocked_player_116",
+    "displayName": "Unstoppable_Kingside_Stormer_1112",
+    "avatarUrl": null,
+    "initials": "UN",
+    "blockedAt": "2026-12-07T18:30:00.000Z"
+   },
+   {
+    "username": "blocked_player_117",
+    "displayName": "Methodical_Nimzo_Indian_1119",
+    "avatarUrl": null,
+    "initials": "ME",
+    "blockedAt": "2026-12-06T18:30:00.000Z"
+   },
+   {
+    "username": "blocked_player_118",
+    "displayName": "Extraordinary_Fianchetto_1126",
+    "avatarUrl": null,
+    "initials": "EX",
+    "blockedAt": "2026-12-05T18:30:00.000Z"
+   },
+   {
+    "username": "blocked_player_119",
+    "displayName": "Grandfatherly_Counterattacker_1133",
+    "avatarUrl": null,
+    "initials": "GR",
+    "blockedAt": "2026-12-04T18:30:00.000Z"
+   }
+  ],
+  "meta": {
+   "nextCursor": "p2"
+  }
+ }
+}

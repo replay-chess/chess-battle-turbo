@@ -1,0 +1,14 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "card": {
+    "ref": "o_italian1",
+    "due": "2026-12-28T08:00:00.000Z",
+    "dueLabel": "in 4 days",
+    "created": true,
+    "rescheduled": false
+   }
+  }
+ }
+}

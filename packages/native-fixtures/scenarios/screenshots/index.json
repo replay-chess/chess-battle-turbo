@@ -1,0 +1,440 @@
+{
+ "v": 1,
+ "scenario": "screenshots",
+ "extends": "member-default",
+ "title": "The store pictures: one clear review, twelve cards, five patterns, no imported game",
+ "now": "2026-12-24T18:30:00.000Z",
+ "timeZone": "Europe/London",
+ "session": {
+  "signedIn": true,
+  "userRef": "cmuujys5j8ilp39q05a1srrg1",
+  "username": "knightowl_88",
+  "email": "knightowl_88@example.com",
+  "planSkipped": false
+ },
+ "routes": [
+  {
+   "method": "DELETE",
+   "path": "/api/train/cards/{ref}",
+   "file": "DELETE_api_train_cards_{ref}.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/home",
+   "file": "GET_api_home.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/legends",
+   "file": "GET_api_legends.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me",
+   "file": "GET_api_me.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/positions",
+   "query": {
+    "collection": "featured"
+   },
+   "file": "GET_api_positions__collection=featured.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/positions",
+   "query": {
+    "collection": "legend-practice"
+   },
+   "file": "GET_api_positions__collection=legend-practice.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/badges",
+   "file": "GET_api_me_badges.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/games",
+   "query": {
+    "legend": "1"
+   },
+   "file": "GET_api_me_games__legend=1.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/games",
+   "query": {
+    "legend": "true"
+   },
+   "file": "GET_api_me_games__legend=true.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/games",
+   "query": {
+    "limit": "0"
+   },
+   "file": "GET_api_me_games__limit=0.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/games",
+   "query": {
+    "moments": "1"
+   },
+   "file": "GET_api_me_games__moments=1.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/games",
+   "query": {
+    "moments": "true"
+   },
+   "file": "GET_api_me_games__moments=true.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/games",
+   "query": {
+    "q": "italian"
+   },
+   "file": "GET_api_me_games__q=italian.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/games",
+   "query": {
+    "q": "tal"
+   },
+   "file": "GET_api_me_games__q=tal.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/games",
+   "query": {
+    "result": "draw"
+   },
+   "file": "GET_api_me_games__result=draw.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/games",
+   "query": {
+    "result": "loss"
+   },
+   "file": "GET_api_me_games__result=loss.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/games",
+   "query": {
+    "result": "win"
+   },
+   "file": "GET_api_me_games__result=win.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/games",
+   "query": {
+    "source": "chesscom"
+   },
+   "file": "GET_api_me_games__source=chesscom.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/games",
+   "query": {
+    "source": "lichess"
+   },
+   "file": "GET_api_me_games__source=lichess.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/games",
+   "query": {
+    "source": "replay"
+   },
+   "file": "GET_api_me_games__source=replay.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/games",
+   "query": {
+    "src": "chesscom"
+   },
+   "file": "GET_api_me_games__src=chesscom.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/games",
+   "query": {
+    "src": "lichess"
+   },
+   "file": "GET_api_me_games__src=lichess.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/games",
+   "query": {
+    "src": "replay"
+   },
+   "file": "GET_api_me_games__src=replay.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/games",
+   "query": {
+    "tc": "blitz"
+   },
+   "file": "GET_api_me_games__tc=blitz.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/games",
+   "query": {
+    "tc": "bullet"
+   },
+   "file": "GET_api_me_games__tc=bullet.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/games",
+   "query": {
+    "tc": "classical"
+   },
+   "file": "GET_api_me_games__tc=classical.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/games",
+   "query": {
+    "tc": "rapid"
+   },
+   "file": "GET_api_me_games__tc=rapid.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/games",
+   "query": {
+    "tournament": "game-of-the-century-cup"
+   },
+   "file": "GET_api_me_games__tournament=game-of-the-century-cup.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/games",
+   "query": {
+    "tournament": "kasparov-night"
+   },
+   "file": "GET_api_me_games__tournament=kasparov-night.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/games",
+   "query": {
+    "tournament": "midwinter-opera-arena"
+   },
+   "file": "GET_api_me_games__tournament=midwinter-opera-arena.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/games",
+   "query": {
+    "q": "*"
+   },
+   "file": "GET_api_me_games__q=any.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/games",
+   "file": "GET_api_me_games.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/play/hub",
+   "file": "GET_api_play_hub.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/train/bank",
+   "query": {
+    "phase": "endgame"
+   },
+   "file": "GET_api_train_bank__phase=endgame.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/train/bank",
+   "query": {
+    "phase": "middlegame"
+   },
+   "file": "GET_api_train_bank__phase=middlegame.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/train/bank",
+   "query": {
+    "phase": "opening"
+   },
+   "file": "GET_api_train_bank__phase=opening.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/train/bank",
+   "query": {
+    "source": "missed"
+   },
+   "file": "GET_api_train_bank__source=missed.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/train/bank",
+   "query": {
+    "source": "own"
+   },
+   "file": "GET_api_train_bank__source=own.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/train/bank",
+   "query": {
+    "theme": "hangingPiece"
+   },
+   "file": "GET_api_train_bank__theme=hangingPiece.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/train/bank",
+   "query": {
+    "theme": "middlegame"
+   },
+   "file": "GET_api_train_bank__theme=middlegame.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/train/bank",
+   "query": {
+    "theme": "rc:defendedTarget"
+   },
+   "file": "GET_api_train_bank__theme=rc-defendedTarget.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/train/bank",
+   "query": {
+    "theme": "rc:development"
+   },
+   "file": "GET_api_train_bank__theme=rc-development.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/train/bank",
+   "query": {
+    "theme": "rc:kingSafety"
+   },
+   "file": "GET_api_train_bank__theme=rc-kingSafety.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/train/bank",
+   "query": {
+    "theme": "rc:recapture"
+   },
+   "file": "GET_api_train_bank__theme=rc-recapture.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/train/bank",
+   "file": "GET_api_train_bank.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/train/today",
+   "file": "GET_api_train_today.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/train/weakness",
+   "file": "GET_api_train_weakness.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/train/sessions/cm76xmk8132a3dt002xld38bs",
+   "file": "GET_api_train_sessions_cm76xmk8132a3dt002xld38bs.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/train/sessions/cmtxawnadjx2wln01aa73zyjq",
+   "file": "GET_api_train_sessions_cmtxawnadjx2wln01aa73zyjq.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/train/sessions/cmutfp8kr93yec2zr277uvbqb",
+   "file": "GET_api_train_sessions_cmutfp8kr93yec2zr277uvbqb.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/train/sessions/cmx9o8hic3hwzf2d9qd7fxj5b",
+   "file": "GET_api_train_sessions_cmx9o8hic3hwzf2d9qd7fxj5b.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/train/attempts",
+   "file": "POST_api_train_attempts.json",
+   "echo": [
+    {
+     "op": "each",
+     "from": "attempts",
+     "into": "data.results",
+     "copy": [
+      "clientAttemptId"
+     ]
+    }
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/train/sessions",
+   "body": {
+    "kind": "puzzles"
+   },
+   "file": "POST_api_train_sessions__kind=puzzles.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/train/sessions",
+   "body": {
+    "kind": "weakness"
+   },
+   "file": "POST_api_train_sessions__kind=weakness.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/train/sessions",
+   "file": "POST_api_train_sessions.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/train/sessions/cmutfp8kr93yec2zr277uvbqb/end",
+   "file": "POST_api_train_sessions_cmutfp8kr93yec2zr277uvbqb_end.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/train/cards/{ref}/skip",
+   "file": "POST_api_train_cards_{ref}_skip.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/train/sessions/{ref}/end",
+   "file": "POST_api_train_sessions_{ref}_end.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/train/sessions/{ref}/extend",
+   "file": "POST_api_train_sessions_{ref}_extend.json"
+  }
+ ],
+ "sockets": []
+}

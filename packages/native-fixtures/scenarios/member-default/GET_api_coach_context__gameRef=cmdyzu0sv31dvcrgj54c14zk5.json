@@ -1,0 +1,97 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "scope": "game",
+   "thread": null,
+   "messages": [],
+   "nextCursor": null,
+   "game": {
+    "ref": "cmdyzu0sv31dvcrgj54c14zk5",
+    "opponentName": "zukertort_zed",
+    "userName": "knightowl_88",
+    "userRating": 1171,
+    "opponentRating": 1192,
+    "userRatingLabel": "1171",
+    "opponentRatingLabel": "1192",
+    "userColor": "b",
+    "result": "1-0",
+    "openingName": "Queen's Pawn Game: Zukertort Variation"
+   },
+   "analysis": {
+    "status": "done",
+    "gradedPlies": 35,
+    "totalPlies": 35
+   },
+   "quota": {
+    "state": "ok",
+    "scope": null,
+    "period": "month",
+    "remainingToday": 26,
+    "remainingPeriod": 113,
+    "resetsAt": "2026-12-25T00:00:00.000Z",
+    "label": "ENGINE-CHECKED ANSWERS"
+   },
+   "limits": {
+    "questionMaxChars": 500
+   },
+   "plyView": {
+    "ply": 9,
+    "position": {
+     "fen": "rnbqk1nr/ppp2pbp/4p1p1/3p4/2PP1B2/2N2N2/PP2PPPP/R2QKB1R b KQkq - 3 5",
+     "sideToMove": "b",
+     "orient": "b",
+     "lastMove": {
+      "from": "c1",
+      "to": "f4",
+      "san": "Bf4"
+     },
+     "label": "After 5.Bf4 · Black to move"
+    },
+    "explain": null,
+    "starter": {
+     "sentences": [
+      "I’ve been through your game against zukertort_zed. This is the moment that mattered: after 5.Bf4 you played 5…Nc6, and the review marked it an inaccuracy.",
+      "Ask me why, pick a question, or play a move on the board to ask “what if”. Every answer is checked against the engine before you see it."
+     ]
+    },
+    "suggestions": [
+     {
+      "key": "why_marked",
+      "label": "Why was 5…Nc6 an inaccuracy?"
+     },
+     {
+      "key": "plan",
+      "label": "What’s the plan here?"
+     },
+     {
+      "key": "what_if",
+      "label": "What if Bxd4?"
+     }
+    ],
+    "engineLine": {
+     "fen": "rnbqk1nr/ppp2pbp/4p1p1/3p4/2PP1B2/2N2N2/PP2PPPP/R2QKB1R b KQkq - 3 5",
+     "moveNo": 5,
+     "sideToMove": "b",
+     "san": [
+      "Nf6",
+      "e3",
+      "O-O",
+      "Rc1",
+      "b6",
+      "cxd5"
+     ],
+     "uci": [
+      "g8f6",
+      "e2e3",
+      "e8g8",
+      "a1c1",
+      "b7b6",
+      "c4d5"
+     ],
+     "evalText": "+0.7"
+    }
+   }
+  }
+ }
+}

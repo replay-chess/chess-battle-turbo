@@ -1,0 +1,34 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "card": {
+    "slug": "jose-raul-capablanca",
+    "ref": "cmjtbj7rprxajrqztpsxtuioi",
+    "name": "José Raúl Capablanca",
+    "initials": "JR",
+    "years": "1888–1942",
+    "living": false,
+    "eraKey": "classical",
+    "style": "Endgame",
+    "portrait": {
+     "url96": "fixture://images/legend-jose-raul-capablanca",
+     "url256": "fixture://images/legend-jose-raul-capablanca",
+     "credit": "Public domain"
+    },
+    "positionsCount": 0,
+    "lessonsCount": 0,
+    "playSlug": null
+   },
+   "short": "Capablanca",
+   "birthPlace": "Havana",
+   "bio": "World Champion from 1921 to 1927. His endgames look simple: every piece improves until the opponent has no good move left.",
+   "themes": [
+    "Endgame"
+   ],
+   "lessons": [],
+   "positions": [],
+   "articles": []
+  }
+ }
+}

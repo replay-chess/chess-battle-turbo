@@ -1,0 +1,52 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "v": 1,
+   "ref": "cmh7tkomc6h768yo7e5ih7mgy",
+   "header": {
+    "eyebrow": "Review · vs giuoco_gio · 0–1",
+    "opponentName": "giuoco_gio",
+    "resultLabel": "0–1"
+   },
+   "accuracy": 88,
+   "moments": [
+    {
+     "ply": 11,
+     "moveLabel": "6…",
+     "fenAfter": "r2qk2r/ppp1nppp/2np4/2b1p3/2B1P1b1/P1N2N2/1PPP1PPP/R1BQ1RK1 w kq - 1 7",
+     "playedSan": "Bg4",
+     "bestSan": "O-O",
+     "judgement": "mistake",
+     "why0": "O-O protects the pawn on f7.",
+     "result": null,
+     "inBank": true
+    },
+    {
+     "ply": 25,
+     "moveLabel": "13…",
+     "fenAfter": "2k2r1r/pppq1pp1/2np2b1/2bBp1Np/4P1P1/P2P1Q1P/1PP2P2/R1B2RK1 w - - 4 14",
+     "playedSan": "Rdf8",
+     "bestSan": "Nd4",
+     "judgement": "mistake",
+     "why0": "Nd4 challenges the queen on f3.",
+     "result": null,
+     "inBank": true
+    }
+   ],
+   "found": 0,
+   "reviewed": 0,
+   "isClean": false,
+   "bestDecision": "Your best decision: 17…Rh4, the only move that held.",
+   "brilliant": 0,
+   "standouts": [],
+   "bestThisMonth": false,
+   "partial": true,
+   "shareEnabled": true,
+   "added": 2,
+   "nextDueAt": "2027-01-10T08:00:00.000Z",
+   "nextDueLabel": "Jan 10",
+   "drillHref": "/train/bank/session?game=cmh7tkomc6h768yo7e5ih7mgy"
+  }
+ }
+}

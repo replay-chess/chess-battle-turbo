@@ -1,0 +1,41 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "v": 1,
+   "ref": "cm11wrru3yo61iz1dd6fbqqdt",
+   "header": {
+    "eyebrow": "Review · vs cochrane_kit · 1–0",
+    "opponentName": "cochrane_kit",
+    "resultLabel": "1–0"
+   },
+   "accuracy": 71,
+   "moments": [
+    {
+     "ply": 24,
+     "moveLabel": "13.",
+     "fenAfter": "r1bqr1kb/pp3p1p/2n1pnpB/2pp3B/2P1P2N/2NP4/PP3PPP/R2Q1RK1 b - - 1 13",
+     "playedSan": "Bh5",
+     "bestSan": "f4",
+     "judgement": "blunder",
+     "why0": "f4 brings the pawn to f4.",
+     "result": "found",
+     "inBank": true
+    }
+   ],
+   "found": 1,
+   "reviewed": 1,
+   "isClean": false,
+   "bestDecision": "Your best decision: 18.Rxf5.",
+   "brilliant": 0,
+   "standouts": [],
+   "bestThisMonth": false,
+   "partial": false,
+   "shareEnabled": true,
+   "added": 1,
+   "nextDueAt": "2027-01-27T08:00:00.000Z",
+   "nextDueLabel": "Jan 27",
+   "drillHref": "/train/bank/session?game=cm11wrru3yo61iz1dd6fbqqdt"
+  }
+ }
+}

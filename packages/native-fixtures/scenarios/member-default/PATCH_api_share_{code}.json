@@ -1,0 +1,12 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "code": "xyz2qr72",
+   "url": "https://replaychess.example.com/r/xyz2qr72",
+   "imageUrl": "fixture://images/share-card",
+   "expiresAt": "2027-01-22T18:30:00.000Z",
+   "showUsername": true
+  }
+ }
+}

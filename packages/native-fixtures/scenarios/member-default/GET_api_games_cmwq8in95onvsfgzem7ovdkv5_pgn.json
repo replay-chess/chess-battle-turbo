@@ -1,0 +1,8 @@
+{
+ "status": 200,
+ "headers": {
+  "content-type": "application/x-chess-pgn; charset=utf-8",
+  "content-disposition": "attachment; filename=\"replaychess-2026-12-17-philidor_phil.pgn\""
+ },
+ "body": "[Event \"Casual game\"]\n[Site \"ReplayChess\"]\n[Date \"2026.12.17\"]\n[White \"philidor_phil\"]\n[Black \"knightowl_88\"]\n[Result \"0-1\"]\n[ECO \"C41\"]\n[Opening \"Philidor Defense\"]\n\n1. e4 e5 2. Nf3 d6 3. d4 Nc6 4. Bc4 Bg4 5. Nc3 Qf6 6. dxe5 dxe5 7. Bg5 Qxg5 8. Nxg5 Bxd1 9. Rxd1 Bd6 10. Nxf7 Nf6 11. Nxh8 O-O-O 12. Nf7 Rf8 13. Nb5 Nxe4 14. O-O Nd4 15. Rfe1 Nf6 16. c3 Nxb5 17. Bxb5 Rxf7 18. c4 Ng4 19. Rd2 Bb4 20. Be8 Bxd2 21. Re4 Rxf2 22. Rxg4 Re2 23. Rxg7 e4 24. Rg3 e3 25. Bh5 Re1# 0-1\n"
+}

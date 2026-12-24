@@ -1,0 +1,121 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "ref": "cmtxawnadjx2wln01aa73zyjq",
+   "kind": "bank",
+   "status": "active",
+   "theme": null,
+   "items": [
+    {
+     "itemId": "a1",
+     "kind": "review_position",
+     "pass": 1,
+     "cardRef": "m_MTuhJzynU3lBWd",
+     "puzzleId": null,
+     "fen": "r2q3k/2p1br1n/p1n1p2B/4p3/p3P2P/3P1N2/PPP1Q3/2K3RR w - - 3 19",
+     "setup": [],
+     "lastMove": [
+      "g8",
+      "h8"
+     ],
+     "solution": [
+      "f3g5"
+     ],
+     "accept": [],
+     "orient": "w",
+     "theme": {
+      "key": "rc:recapture",
+      "label": "Recapture first"
+     },
+     "rating": null,
+     "sourceLabel": "vs kings_gambit_kim · Dec 19 · move 19",
+     "context": {
+      "gameRef": "cm7aosgb6mtp6n4m9x2vykzpc",
+      "gamePly": 36,
+      "gameLabel": "Your game vs kings_gambit_kim · Dec 19 · move 19",
+      "playedUci": "g1g4",
+      "playedSan": "Rg4",
+      "judgement": "blunder",
+      "costText": "Ng5 was the move here, about +3.9 for you. Rg4 let it go."
+     },
+     "text": {
+      "hint": "Look at your knight on f3. What can it see?",
+      "stepHints": [
+       "Look at your knight on f3. What can it see?"
+      ],
+      "look": null,
+      "correct": "Ng5 is the engine's choice here, about +3.9 for you.",
+      "wrongGameMove": "Rg4 is what you played. Not the move: Look at your knight on f3. What can it see?",
+      "verified": false
+     },
+     "preview": {
+      "again": {
+       "label": "< 10 min",
+       "due": "2026-12-24T18:40:00.000Z",
+       "days": 0.0069
+      },
+      "hard": {
+       "label": "4 days",
+       "due": "2026-12-28T08:00:00.000Z",
+       "days": 4
+      },
+      "good": {
+       "label": "7 days",
+       "due": "2026-12-31T08:00:00.000Z",
+       "days": 7
+      },
+      "easy": {
+       "label": "2 weeks",
+       "due": "2027-01-07T08:00:00.000Z",
+       "days": 14
+      }
+     },
+     "previewAfterAgain": {
+      "again": {
+       "label": "< 10 min",
+       "due": "2026-12-24T18:50:00.000Z",
+       "days": 0.0069
+      },
+      "hard": {
+       "label": "1 day",
+       "due": "2026-12-25T08:00:00.000Z",
+       "days": 1
+      },
+      "good": {
+       "label": "2 days",
+       "due": "2026-12-26T08:00:00.000Z",
+       "days": 2
+      },
+      "easy": {
+       "label": "3 days",
+       "due": "2026-12-27T08:00:00.000Z",
+       "days": 3
+      }
+     },
+     "cardReps": 1,
+     "mastery": 1
+    }
+   ],
+   "resumeIndex": 0,
+   "queueLabels": [
+    {
+     "itemId": "a1",
+     "label": "kings_gambit_kim · move 19 · Recapture first"
+    }
+   ],
+   "header": {
+    "title": "Mistake Bank",
+    "solveStreak": 0,
+    "rating": null
+   },
+   "capRemaining": 10,
+   "countsTowardCap": true,
+   "stream": false,
+   "targetCount": 1,
+   "themes": null,
+   "widened": null,
+   "empty": null
+  }
+ }
+}

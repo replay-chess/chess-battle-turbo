@@ -1,0 +1,8 @@
+{
+ "status": 200,
+ "headers": {
+  "content-type": "application/x-chess-pgn; charset=utf-8",
+  "content-disposition": "attachment; filename=\"replaychess-2026-12-15-knightrider_ro.pgn\""
+ },
+ "body": "[Event \"Arena\"]\n[Site \"ReplayChess\"]\n[Date \"2026.12.15\"]\n[White \"knightowl_88\"]\n[Black \"knightrider_ro\"]\n[Result \"1-0\"]\n[ECO \"B07\"]\n[Opening \"Pirc Defense\"]\n[SetUp \"1\"]\n[FEN \"b2r3r/k4p1p/p2q1np1/NppP4/3p1Q2/P4PPB/1PP4P/1K1RR3 w - - 1 24\"]\n\n24. Qxd6 Rxd6 25. b4 cxb4 26. Re7+ Kb6 27. Nb3 d3 28. axb4 Bxd5 29. Nc1 Rhd8 30. Rxd3 h5 31. f4 Ne8 32. Rd2 Be4 33. Nd3 f5 34. Bg2 Bxg2 35. Rxg2 Nf6 36. Kc1 Nd5 37. Re5 Nc3 38. Re7 Rc8 39. Re5 Rc4 40. Kb2 Nd1+ 41. Kb1 Rdc6 42. Rd2 Nc3+ 43. Ka1 a5 44. Re8 Re4 45. Rb8+ Ka6 46. Nc5+ Ka7 47. Rb7+ Ka8 48. Rd8+ Rc8 49. Rxc8# 1-0\n"
+}

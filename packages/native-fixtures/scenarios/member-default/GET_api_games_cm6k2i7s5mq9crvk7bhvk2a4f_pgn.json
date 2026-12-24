@@ -1,0 +1,8 @@
+{
+ "status": 200,
+ "headers": {
+  "content-type": "application/x-chess-pgn; charset=utf-8",
+  "content-disposition": "attachment; filename=\"replaychess-2026-11-29-two_knights_tom.pgn\""
+ },
+ "body": "[Event \"Casual game\"]\n[Site \"ReplayChess\"]\n[Date \"2026.11.29\"]\n[White \"knightowl_88\"]\n[Black \"two_knights_tom\"]\n[Result \"0-1\"]\n[ECO \"C56\"]\n[Opening \"Italian Game: Two Knights Defense, Perreux Variation\"]\n\n1. e4 e5 2. Nf3 Nc6 3. d4 exd4 4. Bc4 Nf6 5. Ng5 d5 6. Bb5 dxe4 7. Bxc6+ bxc6 8. O-O Bg4 9. f3 exf3 10. Nxf3 Qd5 11. Re1+ Be7 12. Qe2 O-O 13. Qxe7 Rae8 14. Qxc7 Bxf3 15. Rxe8 Rxe8 16. gxf3 Qxf3 17. Qg3 Qd1+ 18. Kg2 Re2+ 19. Kh3 Qxc1 20. Qb8+ Re8 21. Qf4 0-1\n"
+}

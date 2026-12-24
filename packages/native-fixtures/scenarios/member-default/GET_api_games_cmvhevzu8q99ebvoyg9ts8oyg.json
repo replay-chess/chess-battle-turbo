@@ -1,0 +1,136 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "snapshot": {
+    "v": 2,
+    "ref": "cmvhevzu8q99ebvoyg9ts8oyg",
+    "seq": 0,
+    "serverNow": 1798137000000,
+    "mode": "ONLINE",
+    "rated": false,
+    "timeClass": "rapid",
+    "tc": {
+     "initialMs": 900000,
+     "incrementMs": 0,
+     "label": "15+0"
+    },
+    "header": {
+     "left": "",
+     "right": "Rapid 15+0 · unrated"
+    },
+    "position": null,
+    "startFen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+    "startPly": 0,
+    "prefix": {
+     "sans": "",
+     "startMoveNo": 1,
+     "startsBlack": false
+    },
+    "moves": "e2e4 e7e5 g1f3 b8c6 d2d4 e5d4 f1c4 g8f6 f3g5 d7d5 c4b5 d5e4 b5c6 b7c6 e1g1 c8g4 f2f3 e4f3 g5f3 d8d5 f1e1 f8e7 d1e2 e8g8 e2e7 a8e8 e7c7 g4f3 e1e8 f8e8 g2f3 d5f3 c7g3 f3d1 g1g2 e8e2 g2h3 d1c1 g3b8 e2e8 b8f4",
+    "clocksMs": [
+     900000,
+     900000,
+     898000,
+     898000,
+     897000,
+     895000,
+     895000,
+     890000,
+     883000,
+     886000,
+     880000,
+     875000,
+     871000,
+     873000,
+     863000,
+     858000,
+     850000,
+     855000,
+     845000,
+     846000,
+     835000,
+     837000,
+     816000,
+     832000,
+     786000,
+     829000,
+     773000,
+     828000,
+     769000,
+     816000,
+     764000,
+     795000,
+     761000,
+     775000,
+     749000,
+     772000,
+     746000,
+     750000,
+     724000,
+     748000,
+     685000
+    ],
+    "fen": "4r1k1/p4ppp/2p2n2/8/3p1Q2/7K/PPP4P/RNq5 b - - 3 21",
+    "turn": "b",
+    "inCheck": false,
+    "phase": "ended",
+    "study": null,
+    "firstMove": null,
+    "clocks": {
+     "w": 685000,
+     "b": 748000,
+     "run": null,
+     "at": 1798122000000
+    },
+    "frozen": null,
+    "players": {
+     "w": {
+      "ref": "cmuujys5j8ilp39q05a1srrg1",
+      "displayName": "knightowl_88",
+      "initials": "KN",
+      "avatarUrl": "fixture://images/avatar-knightowl",
+      "rating": 1184,
+      "isBot": false,
+      "online": false,
+      "graceEndsAt": null
+     },
+     "b": {
+      "ref": null,
+      "displayName": "hedgehog_hal",
+      "initials": "HH",
+      "avatarUrl": null,
+      "rating": null,
+      "isBot": false,
+      "online": false,
+      "graceEndsAt": null
+     }
+    },
+    "you": {
+     "role": "player",
+     "color": "w"
+    },
+    "drawOffer": null,
+    "canOfferAtPly": {
+     "w": 0,
+     "b": 0
+    },
+    "rematch": null,
+    "spectators": 0,
+    "result": {
+     "winner": "b",
+     "method": "resignation",
+     "ply": 41,
+     "endedAt": 1798122000000
+    },
+    "status": "COMPLETED",
+    "watchable": true,
+    "updatedAt": 1798122000000,
+    "rev": 0
+   },
+   "ratings": null,
+   "pairCapped": false,
+   "positionSlug": null
+  }
+ }
+}

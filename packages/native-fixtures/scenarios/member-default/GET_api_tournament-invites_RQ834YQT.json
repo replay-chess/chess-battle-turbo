@@ -1,0 +1,96 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "tournament": {
+    "ref": "cmnpby33wq0dbxh88faa3o8em",
+    "slug": "immortal-game-night",
+    "name": "Immortal Game Night",
+    "description": "Sacrifice first, count later. Every game starts from Anderssen’s position in the Immortal Game.",
+    "clock": {
+     "initialSeconds": 300,
+     "incrementSeconds": 3,
+     "label": "Blitz 5+3",
+     "pool": "blitz"
+    },
+    "durationMinutes": 75,
+    "source": {
+     "order": 0,
+     "label": "The Immortal Game, London 1851",
+     "fen": "rnb1k1nr/p2p1ppp/8/1pbN1N1P/4PBP1/3P1Q2/PqP5/R4KR1 w kq - 0 18",
+     "sideToMove": "w",
+     "note": "Anderssen’s position after 17…Qxb2."
+    },
+    "positionsCount": 1,
+    "players": 7,
+    "cap": 32,
+    "liveGames": 0,
+    "phase": "lobby",
+    "startsAt": "2026-12-24T19:00:00.000Z",
+    "lobbyOpensAt": "2026-12-24T18:00:00.000Z",
+    "endsAt": null,
+    "lateJoinUntil": null,
+    "finishedAt": null,
+    "scoring": {
+     "win": 2,
+     "draw": 1,
+     "fire": true
+    },
+    "topAvatars": [
+     {
+      "ref": "cm8zyjy3guvsqm7td9n1dtqfs",
+      "username": "zugzwang_zoe",
+      "displayName": "zugzwang_zoe",
+      "initials": "ZU",
+      "avatarUrl": "fixture://images/avatar-zoe",
+      "rating": 1240
+     },
+     {
+      "ref": "cmwajxy1gvwzrvnep7qidl73g",
+      "username": "e4_enjoyer",
+      "displayName": "e4_enjoyer",
+      "initials": "E4",
+      "avatarUrl": null,
+      "rating": 1185
+     },
+     {
+      "ref": "cmf1y8ef9k6pmxfj9c1fm063h",
+      "username": "quiet_move_ana",
+      "displayName": "quiet_move_ana",
+      "initials": "QU",
+      "avatarUrl": null,
+      "rating": 1161
+     },
+     {
+      "ref": "cmy16c2xz38prrtqwdx3w8u93",
+      "username": "martin_k",
+      "displayName": "martin_k",
+      "initials": "MA",
+      "avatarUrl": null,
+      "rating": 1142
+     },
+     {
+      "ref": "cmigqcivxdywgnpbx1cz8479h",
+      "username": "rook_lift_lu",
+      "displayName": "rook_lift_lu",
+      "initials": "RO",
+      "avatarUrl": null,
+      "rating": 1124
+     }
+    ],
+    "visibility": "public"
+   },
+   "format": "arena",
+   "inviter": {
+    "ref": "cmutdz7gmsmxzspe8tqyfouze",
+    "username": "vera_b",
+    "displayName": "vera_b",
+    "initials": "VE",
+    "avatarUrl": "fixture://images/avatar-vera",
+    "rating": 1206
+   },
+   "joinState": "starting_soon",
+   "serverNow": 1798137000000
+  }
+ }
+}

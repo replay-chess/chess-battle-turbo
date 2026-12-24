@@ -1,0 +1,177 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "v": 1,
+   "ref": "cmy5zdy7xl5f7lgyaj7a71j4l",
+   "status": "done",
+   "game": {
+    "mode": "tournament",
+    "source": "replay",
+    "startFen": "r3r1k1/pp3pbp/1qp3p1/2B5/2BP2b1/Q1n2N2/P4PPP/3R1K1R b - - 3 17",
+    "startPly": 33,
+    "tc": {
+     "label": "Blitz 3+2",
+     "timeClass": "blitz",
+     "initialSec": 180,
+     "incSec": 2
+    },
+    "result": "0-1",
+    "endLabel": "0–1 checkmate",
+    "playedAt": "2026-12-24T18:30:00.000Z",
+    "playedAtLabel": "Dec 24",
+    "opening": {
+     "eco": "D92",
+     "name": "Grünfeld Defense"
+    },
+    "legend": {
+     "name": "Fischer",
+     "compareHref": "/review/cmy5zdy7xl5f7lgyaj7a71j4l/legend"
+    }
+   },
+   "players": {
+    "w": {
+     "name": "e4_enjoyer",
+     "rating": 1185,
+     "initials": "E4",
+     "kind": "member",
+     "isYou": false
+    },
+    "b": {
+     "name": "knightowl_88",
+     "rating": 1107,
+     "initials": "KN",
+     "kind": "member",
+     "isYou": true
+    }
+   },
+   "you": "b",
+   "moves": "g4e6 c4e6 b6b5 f1g1 c3e2 g1f1 e2g3 f1g1 b5f1 d1f1 g3e2",
+   "san": "Be6 Bxe6 Qb5+ Kg1 Ne2+ Kf1 Ng3+ Kg1 Qf1+ Rxf1 Ne2#",
+   "clocks": [
+    180000,
+    180000,
+    177975,
+    179270,
+    177050,
+    179140,
+    175025,
+    178410,
+    174100,
+    178280,
+    172075
+   ],
+   "analysis": {
+    "version": 1,
+    "engineLabel": "Stockfish 18",
+    "depthLabel": "depth 18",
+    "gradedPlies": 11,
+    "totalPlies": 11,
+    "evals": [
+     -225,
+     -207,
+     -29994,
+     -29995,
+     -29996,
+     -29997,
+     -29997,
+     -29998,
+     -29998,
+     -29999,
+     -29999,
+     -30000
+    ],
+    "best": "g4e6 a3c3 b6b5 e6c4 c3e2 g1f1 e2g3 f1g1 b5f1 d1f1 g3e2",
+    "j": "BXbEbFbbBFb",
+    "accuracy": {
+     "w": 51,
+     "b": 99
+    },
+    "phaseAccuracy": {
+     "w": [
+      -1,
+      51,
+      -1
+     ],
+     "b": [
+      -1,
+      99,
+      -1
+     ]
+    },
+    "phases": {
+     "middlegamePly": 0,
+     "endgamePly": null
+    },
+    "counts": {
+     "w": [
+      0,
+      0,
+      0,
+      1,
+      1,
+      0,
+      0,
+      2,
+      0,
+      0,
+      0,
+      0,
+      1
+     ],
+     "b": [
+      0,
+      2,
+      0,
+      4,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ]
+    },
+    "failure": null,
+    "queue": null
+   },
+   "review": {
+    "textStatus": "ready",
+    "textJobQueued": false,
+    "summary": [
+     {
+      "t": "You played at 99 accuracy; your opponent at 51.",
+      "v": false
+     },
+     {
+      "t": "The game was decided on move 18 by your opponent’s Bxe6.",
+      "v": false
+     },
+     {
+      "t": "Nothing big to fix in this one.",
+      "v": false
+     }
+    ],
+    "coachLine": {
+     "t": "The game was decided on move 18 by your opponent’s Bxe6.",
+     "v": false
+    },
+    "phaseLine": "Opening not reached · middlegame won it · endgame not reached",
+    "headline": "Clean game",
+    "isClean": true,
+    "bestPly": 0,
+    "bestDecision": "Your best decision: 17…Be6, a sound sacrifice.",
+    "moments": [],
+    "progress": {
+     "momentIndex": 0,
+     "startedAt": null,
+     "completedAt": null
+    }
+   },
+   "share": null
+  }
+ }
+}

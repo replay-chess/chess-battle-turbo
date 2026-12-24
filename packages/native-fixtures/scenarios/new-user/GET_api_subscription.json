@@ -1,0 +1,22 @@
+{
+ "status": 200,
+ "body": {
+  "entitled": false,
+  "plan": null,
+  "planKey": null,
+  "interval": null,
+  "priceCents": null,
+  "status": null,
+  "subscriptionId": null,
+  "currentPeriodEnd": null,
+  "cancelAtPeriodEnd": false,
+  "trial": {
+   "active": false,
+   "used": false,
+   "endsAt": null,
+   "daysLeft": 0
+  },
+  "paywall": true,
+  "trialEligible": true
+ }
+}

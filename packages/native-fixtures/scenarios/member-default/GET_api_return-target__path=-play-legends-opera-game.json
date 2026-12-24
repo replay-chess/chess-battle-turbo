@@ -1,0 +1,13 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "kind": "legend_position",
+   "label": "The Opera Game",
+   "detail": "Paris 1858",
+   "verb": "play",
+   "fen": "rn2kb1r/p3qppp/2p2n2/1p2p1B1/2B1P3/1QN5/PPP2PPP/R3K2R w KQkq - 0 10",
+   "orientation": "white"
+  }
+ }
+}

@@ -1,0 +1,186 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "snapshot": {
+    "v": 2,
+    "ref": "cmdql8jnmu8dfwdm6xjfuki0p",
+    "seq": 0,
+    "serverNow": 1798137000000,
+    "mode": "TOURNAMENT",
+    "rated": true,
+    "timeClass": "blitz",
+    "tc": {
+     "initialMs": 180000,
+     "incrementMs": 2000,
+     "label": "3+2"
+    },
+    "header": {
+     "left": "Donald Byrne vs Bobby Fischer 1956",
+     "right": "Blitz 3+2 · unrated"
+    },
+    "position": null,
+    "startFen": "r3r1k1/pp3pbp/1qp3p1/2B5/2BP2b1/Q1n2N2/P4PPP/3R1K1R b - - 3 17",
+    "startPly": 33,
+    "prefix": {
+     "sans": "",
+     "startMoveNo": 1,
+     "startsBlack": false
+    },
+    "moves": "c3b5 c4f7 g8f7 a3b3 g4e6 f3g5 f7g8 g5e6 b6a5 e6g5 e8e6 b3e6 g8h8 g2g3 b5c7 e6c4 h7h6 g5f7 h8h7 f7e5 a5b5 c4b5 c6b5 h2h4 a8c8 h4h5 b7b6 c5d6 g7e5 d4e5 c7e6 d6b4 c8c2 h5g6 h7g8 b4e7 g8g7 d1d6 e6d4 h1h6 c2f2 f1f2 d4e6 h6h7 g7g6 d6e6 g6h7 f2f3 b5b4 e7b4 h7g7 e6c6 b6b5 f3g4 a7a6 c6c7 g7g6 a2a3 a6a5 b4d2 a5a4 d2c3 g6h6 c3b4 h6g6 e5e6 g6f6 e6e7 f6f7 c7c6 f7e8 c6c8 e8f7 e7e8q f7f6 b4c3",
+    "clocksMs": [
+     174165,
+     176246,
+     172492,
+     176654,
+     164981,
+     171224,
+     161632,
+     169956,
+     162445,
+     162850,
+     157420,
+     159906,
+     156557,
+     151124,
+     149856,
+     146504,
+     147317,
+     146046,
+     138940,
+     139750,
+     134725,
+     137616,
+     134672,
+     129644,
+     128781,
+     125834,
+     127052,
+     126186,
+     119485,
+     120700,
+     116080,
+     119376,
+     116837,
+     112214,
+     111756,
+     109214,
+     110837,
+     100376,
+     104080,
+     95700,
+     101485,
+     95186,
+     93052,
+     88834,
+     88781,
+     86644,
+     88672,
+     78616,
+     82725,
+     74750,
+     80940,
+     75046,
+     73317,
+     69504,
+     69856,
+     68124,
+     70557,
+     60906,
+     65420,
+     57850,
+     64445,
+     48956,
+     57632,
+     44224,
+     54981,
+     43654,
+     46492,
+     37246,
+     42165,
+     38185,
+     42000,
+     37664,
+     35997,
+     38183,
+     37037,
+     39743
+    ],
+    "fen": "2R1Q3/8/5k2/1p6/p5K1/P1B3P1/8/8 b - - 2 55",
+    "turn": "b",
+    "inCheck": true,
+    "phase": "ended",
+    "study": null,
+    "firstMove": null,
+    "clocks": {
+     "w": 39743,
+     "b": 37037,
+     "run": null,
+     "at": 1796588040000
+    },
+    "frozen": null,
+    "players": {
+     "w": {
+      "ref": "cm5wkvt9nox3qi91wgv1m7yta",
+      "displayName": "bishop_pair_bob",
+      "initials": "BP",
+      "avatarUrl": "fixture://images/avatar-bishop",
+      "rating": 1283,
+      "isBot": false,
+      "online": false,
+      "graceEndsAt": null
+     },
+     "b": {
+      "ref": "cmuujys5j8ilp39q05a1srrg1",
+      "displayName": "knightowl_88",
+      "initials": "KN",
+      "avatarUrl": "fixture://images/avatar-knightowl",
+      "rating": 1052,
+      "isBot": false,
+      "online": false,
+      "graceEndsAt": null
+     }
+    },
+    "you": {
+     "role": "player",
+     "color": "b"
+    },
+    "drawOffer": null,
+    "canOfferAtPly": {
+     "w": 0,
+     "b": 0
+    },
+    "rematch": null,
+    "spectators": 0,
+    "result": {
+     "winner": "w",
+     "method": "checkmate",
+     "ply": 109,
+     "endedAt": 1796588040000
+    },
+    "status": "COMPLETED",
+    "watchable": true,
+    "updatedAt": 1796588040000,
+    "rev": 0
+   },
+   "ratings": {
+    "w": {
+     "pool": "blitz",
+     "before": 1283,
+     "after": 1292,
+     "delta": 9,
+     "provisional": false
+    },
+    "b": {
+     "pool": "blitz",
+     "before": 1052,
+     "after": 1045,
+     "delta": -7,
+     "provisional": false
+    }
+   },
+   "pairCapped": false,
+   "positionSlug": null
+  }
+ }
+}

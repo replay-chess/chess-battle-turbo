@@ -1,0 +1,422 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "tournament": {
+    "slug": "fischer-friday",
+    "name": "Fischer Friday",
+    "finishedAt": "2026-12-18T20:49:00.000Z",
+    "clock": {
+     "initialSeconds": 180,
+     "incrementSeconds": 0,
+     "label": "Blitz 3+0",
+     "pool": "blitz"
+    },
+    "players": 18
+   },
+   "podium": [
+    {
+     "rank": 1,
+     "prevRank": null,
+     "player": {
+      "ref": "cm1c2h3ifs656e48h3txyagma",
+      "username": "lucena_now",
+      "displayName": "lucena_now",
+      "initials": "LU",
+      "avatarUrl": "fixture://images/avatar-lucena",
+      "rating": 1391
+     },
+     "games": 8,
+     "score": 20,
+     "w": 6,
+     "d": 0,
+     "l": 2,
+     "streak": 6,
+     "fire": true
+    },
+    {
+     "rank": 2,
+     "prevRank": null,
+     "player": {
+      "ref": "cmutdz7gmsmxzspe8tqyfouze",
+      "username": "vera_b",
+      "displayName": "vera_b",
+      "initials": "VE",
+      "avatarUrl": "fixture://images/avatar-vera",
+      "rating": 1206
+     },
+     "games": 7,
+     "score": 18,
+     "w": 6,
+     "d": 0,
+     "l": 1,
+     "streak": 1,
+     "fire": false
+    },
+    {
+     "rank": 3,
+     "prevRank": null,
+     "player": {
+      "ref": "cmohedp5ct6tzd2c98eedxlnn",
+      "username": "gm_wannabe",
+      "displayName": "gm_wannabe",
+      "initials": "GM",
+      "avatarUrl": null,
+      "rating": 1330
+     },
+     "games": 8,
+     "score": 18,
+     "w": 6,
+     "d": 0,
+     "l": 2,
+     "streak": 1,
+     "fire": false
+    }
+   ],
+   "standings": [
+    {
+     "rank": 1,
+     "prevRank": null,
+     "player": {
+      "ref": "cm1c2h3ifs656e48h3txyagma",
+      "username": "lucena_now",
+      "displayName": "lucena_now",
+      "initials": "LU",
+      "avatarUrl": "fixture://images/avatar-lucena",
+      "rating": 1391
+     },
+     "games": 8,
+     "score": 20,
+     "w": 6,
+     "d": 0,
+     "l": 2,
+     "streak": 6,
+     "fire": true
+    },
+    {
+     "rank": 2,
+     "prevRank": null,
+     "player": {
+      "ref": "cmutdz7gmsmxzspe8tqyfouze",
+      "username": "vera_b",
+      "displayName": "vera_b",
+      "initials": "VE",
+      "avatarUrl": "fixture://images/avatar-vera",
+      "rating": 1206
+     },
+     "games": 7,
+     "score": 18,
+     "w": 6,
+     "d": 0,
+     "l": 1,
+     "streak": 1,
+     "fire": false
+    },
+    {
+     "rank": 3,
+     "prevRank": null,
+     "player": {
+      "ref": "cmohedp5ct6tzd2c98eedxlnn",
+      "username": "gm_wannabe",
+      "displayName": "gm_wannabe",
+      "initials": "GM",
+      "avatarUrl": null,
+      "rating": 1330
+     },
+     "games": 8,
+     "score": 18,
+     "w": 6,
+     "d": 0,
+     "l": 2,
+     "streak": 1,
+     "fire": false
+    },
+    {
+     "rank": 4,
+     "prevRank": null,
+     "player": {
+      "ref": "cmio19lcdsumt76ty0zu7skks",
+      "username": "minority_max",
+      "displayName": "minority_max",
+      "initials": "MI",
+      "avatarUrl": null,
+      "rating": 1248
+     },
+     "games": 6,
+     "score": 16,
+     "w": 5,
+     "d": 0,
+     "l": 1,
+     "streak": 0,
+     "fire": false
+    },
+    {
+     "rank": 5,
+     "prevRank": null,
+     "player": {
+      "ref": "cmlt9ekwr7pjhphm6wf908mqr",
+      "username": "king_walk_ken",
+      "displayName": "king_walk_ken",
+      "initials": "KI",
+      "avatarUrl": null,
+      "rating": 1403
+     },
+     "games": 8,
+     "score": 16,
+     "w": 5,
+     "d": 0,
+     "l": 3,
+     "streak": 5,
+     "fire": true
+    },
+    {
+     "rank": 6,
+     "prevRank": null,
+     "player": {
+      "ref": "cm19wxq2dcthnqv9dblro3g61",
+      "username": "castle_long_cy",
+      "displayName": "castle_long_cy",
+      "initials": "CA",
+      "avatarUrl": null,
+      "rating": 1239
+     },
+     "games": 7,
+     "score": 12,
+     "w": 4,
+     "d": 0,
+     "l": 3,
+     "streak": 0,
+     "fire": false
+    },
+    {
+     "rank": 7,
+     "prevRank": null,
+     "player": {
+      "ref": "cmwljq17gydaasco03qo018ob",
+      "username": "smothered_sid",
+      "displayName": "smothered_sid",
+      "initials": "SM",
+      "avatarUrl": null,
+      "rating": 1257
+     },
+     "games": 8,
+     "score": 12,
+     "w": 5,
+     "d": 0,
+     "l": 3,
+     "streak": 3,
+     "fire": true
+    },
+    {
+     "rank": 8,
+     "prevRank": null,
+     "player": {
+      "ref": "cmiz4aamsghb9xamxm6kyt1jp",
+      "username": "hanging_pawn7",
+      "displayName": "hanging_pawn7",
+      "initials": "HA",
+      "avatarUrl": null,
+      "rating": 1412
+     },
+     "games": 6,
+     "score": 10,
+     "w": 4,
+     "d": 0,
+     "l": 2,
+     "streak": 3,
+     "fire": true
+    },
+    {
+     "rank": 9,
+     "prevRank": null,
+     "player": {
+      "ref": "cmnpilx0vvsi2j8du76s0vuwh",
+      "username": "berlin_wall_b",
+      "displayName": "berlin_wall_b",
+      "initials": "BE",
+      "avatarUrl": null,
+      "rating": 1266
+     },
+     "games": 8,
+     "score": 9,
+     "w": 4,
+     "d": 1,
+     "l": 3,
+     "streak": 0,
+     "fire": false
+    },
+    {
+     "rank": 10,
+     "prevRank": null,
+     "player": {
+      "ref": "cmob37lis22jkt6c78yvs0zyb",
+      "username": "en_passant_eve",
+      "displayName": "en_passant_eve",
+      "initials": "EN",
+      "avatarUrl": null,
+      "rating": 1394
+     },
+     "games": 7,
+     "score": 8,
+     "w": 4,
+     "d": 0,
+     "l": 3,
+     "streak": 2,
+     "fire": true
+    },
+    {
+     "rank": 11,
+     "prevRank": null,
+     "player": {
+      "ref": "cmf0bzaw9uwxzm9fa7pqs6c3x",
+      "username": "isolani_ida",
+      "displayName": "isolani_ida",
+      "initials": "IS",
+      "avatarUrl": null,
+      "rating": 1385
+     },
+     "games": 7,
+     "score": 8,
+     "w": 4,
+     "d": 0,
+     "l": 3,
+     "streak": 2,
+     "fire": true
+    },
+    {
+     "rank": 12,
+     "prevRank": null,
+     "player": {
+      "ref": "cmtpy27f776l8224o7f2oqsv1",
+      "username": "hypermodern_g",
+      "displayName": "hypermodern_g",
+      "initials": "HY",
+      "avatarUrl": null,
+      "rating": 1258
+     },
+     "games": 8,
+     "score": 7,
+     "w": 3,
+     "d": 1,
+     "l": 4,
+     "streak": 0,
+     "fire": false
+    },
+    {
+     "rank": 13,
+     "prevRank": null,
+     "player": {
+      "ref": "cmwweeyhag92e2flo2rnk9t8p",
+      "username": "quiet_queen_q",
+      "displayName": "quiet_queen_q",
+      "initials": "QU",
+      "avatarUrl": null,
+      "rating": 1376
+     },
+     "games": 6,
+     "score": 6,
+     "w": 3,
+     "d": 0,
+     "l": 3,
+     "streak": 1,
+     "fire": false
+    },
+    {
+     "rank": 14,
+     "prevRank": null,
+     "player": {
+      "ref": "cmm011x6pzay6y3cocl937tpz",
+      "username": "open_file_ola",
+      "displayName": "open_file_ola",
+      "initials": "OP",
+      "avatarUrl": null,
+      "rating": 1120
+     },
+     "games": 8,
+     "score": 6,
+     "w": 3,
+     "d": 0,
+     "l": 5,
+     "streak": 0,
+     "fire": false
+    },
+    {
+     "rank": 15,
+     "prevRank": null,
+     "player": {
+      "ref": "cmm2e2aho798666j3zksddg3b",
+      "username": "x_ray_xavi",
+      "displayName": "x_ray_xavi",
+      "initials": "XR",
+      "avatarUrl": null,
+      "rating": 1111
+     },
+     "games": 8,
+     "score": 2,
+     "w": 1,
+     "d": 0,
+     "l": 7,
+     "streak": 0,
+     "fire": false
+    },
+    {
+     "rank": 16,
+     "prevRank": null,
+     "player": {
+      "ref": "cm98ram2zvs08a1wquuohlexs",
+      "username": "tempo_tilda",
+      "displayName": "tempo_tilda",
+      "initials": "TE",
+      "avatarUrl": null,
+      "rating": 1102
+     },
+     "games": 8,
+     "score": 2,
+     "w": 1,
+     "d": 0,
+     "l": 7,
+     "streak": 0,
+     "fire": false
+    },
+    {
+     "rank": 17,
+     "prevRank": null,
+     "player": {
+      "ref": "cm97ks24kbxyfhijb9u54gw1v",
+      "username": "back_rank_ben",
+      "displayName": "back_rank_ben",
+      "initials": "BA",
+      "avatarUrl": null,
+      "rating": 1093
+     },
+     "games": 8,
+     "score": 2,
+     "w": 1,
+     "d": 0,
+     "l": 7,
+     "streak": 0,
+     "fire": false
+    },
+    {
+     "rank": 18,
+     "prevRank": null,
+     "player": {
+      "ref": "cmw53z8rzbub1b6grjhraw0x8",
+      "username": "sicilian_sue",
+      "displayName": "sicilian_sue",
+      "initials": "SI",
+      "avatarUrl": null,
+      "rating": 1129
+     },
+     "games": 6,
+     "score": 0,
+     "w": 0,
+     "d": 0,
+     "l": 6,
+     "streak": 0,
+     "fire": false
+    }
+   ]
+  }
+ }
+}

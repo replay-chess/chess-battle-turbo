@@ -1,0 +1,145 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "player": {
+    "username": "rook_lift_lu",
+    "displayName": "rook_lift_lu",
+    "initials": "RO",
+    "avatarUrl": null,
+    "headline": {
+     "label": "Rapid",
+     "rating": 1183
+    },
+    "bio": null,
+    "countryCode": null,
+    "joinedAt": "2026-09-14T08:00:00.000Z",
+    "visibility": "public",
+    "ratings": {
+     "bullet": {
+      "rating": 1031,
+      "peak": 1067,
+      "games": 40,
+      "provisional": false
+     },
+     "blitz": {
+      "rating": 1124,
+      "peak": 1176,
+      "games": 118,
+      "provisional": false
+     },
+     "rapid": {
+      "rating": 1183,
+      "peak": 1211,
+      "games": 74,
+      "provisional": false
+     }
+    },
+    "gamesTotal": 232,
+    "gamesImported": 0,
+    "linked": [],
+    "ref": "cmigqcivxdywgnpbx1cz8479h"
+   },
+   "access": "full",
+   "overview": {
+    "defaultPool": "rapid",
+    "ratingHistory": {
+     "pool": "rapid",
+     "points": [
+      [
+       1791916200,
+       1121
+      ],
+      [
+       1793125800,
+       1135
+      ],
+      [
+       1794335400,
+       1126
+      ],
+      [
+       1795285800,
+       1147
+      ],
+      [
+       1796322600,
+       1159
+      ],
+      [
+       1797100200,
+       1151
+      ],
+      [
+       1797705000,
+       1172
+      ],
+      [
+       1798050600,
+       1183
+      ]
+     ],
+     "first": 1121,
+     "last": 1183,
+     "peak": 1183,
+     "peakAt": "2026-12-23T18:30:00.000Z",
+     "delta": 62,
+     "aria": "rapid rating over 90 days, from 1121 to 1183, peak 1183"
+    },
+    "recentGames": [
+     {
+      "ref": "cmdco5op79r1lewpl10ntuope",
+      "color": "w",
+      "result": "loss",
+      "opponent": {
+       "name": "knightowl_88",
+       "rating": 1176,
+       "kind": "member"
+      },
+      "headline": null,
+      "opening": {
+       "eco": "C47",
+       "name": "Four Knights Game: Italian Variation"
+      },
+      "positionTitle": null,
+      "tc": {
+       "label": "Rapid 10+0",
+       "timeClass": "rapid"
+      },
+      "playedAt": "2026-12-14T17:20:00.000Z",
+      "playedAtLabel": "Dec 14",
+      "ratingDelta": -21,
+      "source": "replay",
+      "finalFen": "6k1/p1r5/1p4Np/8/P5P1/7P/1b3PK1/8 w - - 0 32",
+      "analysisStatus": "none",
+      "momentsCount": 0,
+      "accuracy": null,
+      "hasComparison": false
+     }
+    ],
+    "strengths": null,
+    "strengthsProgress": {
+     "analysed": 0,
+     "needed": 20
+    },
+    "milestones": [
+     {
+      "kind": "RATING_PEAK",
+      "key": "rapid",
+      "title": "New rapid peak 1183",
+      "detail": null,
+      "fen": null,
+      "href": null,
+      "progress": 1,
+      "target": 1,
+      "achievedAt": "2026-12-23T18:30:00.000Z"
+     }
+    ]
+   },
+   "states": {
+    "newUser": false,
+    "notLinked": true
+   }
+  }
+ }
+}

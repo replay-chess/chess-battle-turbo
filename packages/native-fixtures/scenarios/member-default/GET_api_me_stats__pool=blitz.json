@@ -1,0 +1,61 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "pool": "blitz",
+   "window": "90d",
+   "games": 25,
+   "wins": 14,
+   "draws": 1,
+   "losses": 10,
+   "statLine": "You are strongest in the endgame (91 vs 78 for similar players).",
+   "phases": {
+    "opening": {
+     "you": 82.9,
+     "band": 74,
+     "analysed": 15
+    },
+    "middlegame": {
+     "you": 70.9,
+     "band": 66,
+     "analysed": 20
+    },
+    "endgame": {
+     "you": 90.6,
+     "band": 78,
+     "analysed": 10
+    }
+   },
+   "band": {
+    "lo": 1000,
+    "hi": 1200,
+    "label": "players rated 1000–1200"
+   },
+   "pendingAnalysis": 1,
+   "highlights": {
+    "highest": {
+     "rating": 1107,
+     "at": "2026-12-22T19:52:00.000Z"
+    },
+    "bestWin": {
+     "opponent": "london_larry",
+     "rating": 1399,
+     "gameRef": "cm0hdumnudvhhanl56x8eifnq",
+     "title": "Queen's Pawn Game",
+     "at": "2026-11-28T22:39:00.000Z"
+    },
+    "bestStreak": {
+     "n": 2,
+     "from": "2026-12-22T19:52:00.000Z",
+     "to": "2026-12-24T14:52:00.000Z"
+    },
+    "avgOpponent": 1233
+   },
+   "byColour": {
+    "whiteScorePct": 64,
+    "blackScorePct": 50
+   },
+   "enough": true
+  }
+ }
+}

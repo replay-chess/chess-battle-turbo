@@ -1,0 +1,660 @@
+{
+ "status": 200,
+ "body": {
+  "data": [
+   {
+    "player": {
+     "ref": "cmh31y5675450zlcuotfm3v3q",
+     "username": "Zwischenzuger_WW1086",
+     "displayName": "Zwischenzuger_WW1086",
+     "initials": "ZW",
+     "avatarUrl": null,
+     "rating": 1942
+    },
+    "seed": 201,
+    "joinedAt": "2026-12-23T18:33:00.000Z",
+    "tags": []
+   },
+   {
+    "player": {
+     "ref": "cmwvrc0i8s02pgm8zrrim7a6x",
+     "username": "KingsideStorm_WW1337",
+     "displayName": "KingsideStorm_WW1337",
+     "initials": "KI",
+     "avatarUrl": null,
+     "rating": 1939
+    },
+    "seed": 202,
+    "joinedAt": "2026-12-23T18:26:00.000Z",
+    "tags": []
+   },
+   {
+    "player": {
+     "ref": "cmem5tspnnyufev7siqdk7rg9",
+     "username": "Zwischenzuger_WW1122",
+     "displayName": "Zwischenzuger_WW1122",
+     "initials": "ZW",
+     "avatarUrl": null,
+     "rating": 1934
+    },
+    "seed": 203,
+    "joinedAt": "2026-12-23T18:19:00.000Z",
+    "tags": []
+   },
+   {
+    "player": {
+     "ref": "cmanxz3bylw8cwvvkqkzjuzzm",
+     "username": "KingsideStorm_WW1373",
+     "displayName": "KingsideStorm_WW1373",
+     "initials": "KI",
+     "avatarUrl": null,
+     "rating": 1931
+    },
+    "seed": 204,
+    "joinedAt": "2026-12-23T18:12:00.000Z",
+    "tags": []
+   },
+   {
+    "player": {
+     "ref": "cmw2eck24z13zbfv2gq84xr0x",
+     "username": "Zwischenzuger_WW1158",
+     "displayName": "Zwischenzuger_WW1158",
+     "initials": "ZW",
+     "avatarUrl": null,
+     "rating": 1926
+    },
+    "seed": 205,
+    "joinedAt": "2026-12-23T18:05:00.000Z",
+    "tags": []
+   },
+   {
+    "player": {
+     "ref": "cmjfts95f5hvtb45kgrt9vpzn",
+     "username": "KingsideStorm_WW1409",
+     "displayName": "KingsideStorm_WW1409",
+     "initials": "KI",
+     "avatarUrl": null,
+     "rating": 1923
+    },
+    "seed": 206,
+    "joinedAt": "2026-12-23T17:58:00.000Z",
+    "tags": []
+   },
+   {
+    "player": {
+     "ref": "cmd7hdiycc8avfo3fvc0r00h9",
+     "username": "Zwischenzuger_WW1194",
+     "displayName": "Zwischenzuger_WW1194",
+     "initials": "ZW",
+     "avatarUrl": null,
+     "rating": 1918
+    },
+    "seed": 207,
+    "joinedAt": "2026-12-23T17:51:00.000Z",
+    "tags": []
+   },
+   {
+    "player": {
+     "ref": "cmx6gvalv9d0e5qf5s0mthbve",
+     "username": "KingsideStorm_WW1445",
+     "displayName": "KingsideStorm_WW1445",
+     "initials": "KI",
+     "avatarUrl": null,
+     "rating": 1915
+    },
+    "seed": 208,
+    "joinedAt": "2026-12-23T17:44:00.000Z",
+    "tags": []
+   },
+   {
+    "player": {
+     "ref": "cmx2eto10wg0elka7dyi0smgh",
+     "username": "Zwischenzuger_WW1230",
+     "displayName": "Zwischenzuger_WW1230",
+     "initials": "ZW",
+     "avatarUrl": null,
+     "rating": 1910
+    },
+    "seed": 209,
+    "joinedAt": "2026-12-23T17:37:00.000Z",
+    "tags": []
+   },
+   {
+    "player": {
+     "ref": "cmt5twlfch5yw612mmjg64klh",
+     "username": "KingsideStorm_WW1481",
+     "displayName": "KingsideStorm_WW1481",
+     "initials": "KI",
+     "avatarUrl": null,
+     "rating": 1907
+    },
+    "seed": 210,
+    "joinedAt": "2026-12-23T17:30:00.000Z",
+    "tags": []
+   },
+   {
+    "player": {
+     "ref": "cm5l65zafm4osn8tup1w9w7fr",
+     "username": "Overprotector_WW1015",
+     "displayName": "Overprotector_WW1015",
+     "initials": "OV",
+     "avatarUrl": null,
+     "rating": 1905
+    },
+    "seed": 211,
+    "joinedAt": "2026-12-24T17:26:00.000Z",
+    "tags": []
+   },
+   {
+    "player": {
+     "ref": "cmgg7ljnh42u2rk1khezzlvzi",
+     "username": "Zwischenzuger_WW1266",
+     "displayName": "Zwischenzuger_WW1266",
+     "initials": "ZW",
+     "avatarUrl": null,
+     "rating": 1902
+    },
+    "seed": 212,
+    "joinedAt": "2026-12-23T17:16:00.000Z",
+    "tags": []
+   },
+   {
+    "player": {
+     "ref": "cm06mfjqiuk7erzx33nr5bs0e",
+     "username": "Overprotector_WW1051",
+     "displayName": "Overprotector_WW1051",
+     "initials": "OV",
+     "avatarUrl": null,
+     "rating": 1897
+    },
+    "seed": 213,
+    "joinedAt": "2026-12-24T18:02:00.000Z",
+    "tags": []
+   },
+   {
+    "player": {
+     "ref": "cm961hj4820l4atdsp1vvp10c",
+     "username": "Zwischenzuger_WW1302",
+     "displayName": "Zwischenzuger_WW1302",
+     "initials": "ZW",
+     "avatarUrl": null,
+     "rating": 1894
+    },
+    "seed": 214,
+    "joinedAt": "2026-12-23T17:02:00.000Z",
+    "tags": []
+   },
+   {
+    "player": {
+     "ref": "cmj5x3slkmhcjob8gd4rizfpe",
+     "username": "Overprotector_WW1087",
+     "displayName": "Overprotector_WW1087",
+     "initials": "OV",
+     "avatarUrl": null,
+     "rating": 1889
+    },
+    "seed": 215,
+    "joinedAt": "2026-12-23T16:55:00.000Z",
+    "tags": []
+   },
+   {
+    "player": {
+     "ref": "cm0dxcrcviux5tr1lsctdummv",
+     "username": "Zwischenzuger_WW1338",
+     "displayName": "Zwischenzuger_WW1338",
+     "initials": "ZW",
+     "avatarUrl": null,
+     "rating": 1886
+    },
+    "seed": 216,
+    "joinedAt": "2026-12-23T16:48:00.000Z",
+    "tags": []
+   },
+   {
+    "player": {
+     "ref": "cmfwthgt0g9nc6vj5ylkiuqai",
+     "username": "Overprotector_WW1123",
+     "displayName": "Overprotector_WW1123",
+     "initials": "OV",
+     "avatarUrl": null,
+     "rating": 1881
+    },
+    "seed": 217,
+    "joinedAt": "2026-12-23T16:41:00.000Z",
+    "tags": []
+   },
+   {
+    "player": {
+     "ref": "cmllm76cw5rczu7u6tppj0xdf",
+     "username": "Zwischenzuger_WW1374",
+     "displayName": "Zwischenzuger_WW1374",
+     "initials": "ZW",
+     "avatarUrl": null,
+     "rating": 1878
+    },
+    "seed": 218,
+    "joinedAt": "2026-12-23T16:34:00.000Z",
+    "tags": []
+   },
+   {
+    "player": {
+     "ref": "cmyf5yny64p852jvf4cqlqroc",
+     "username": "Overprotector_WW1159",
+     "displayName": "Overprotector_WW1159",
+     "initials": "OV",
+     "avatarUrl": null,
+     "rating": 1873
+    },
+    "seed": 219,
+    "joinedAt": "2026-12-23T16:27:00.000Z",
+    "tags": []
+   },
+   {
+    "player": {
+     "ref": "cmaa4o1hrealoxfjgeec8qe8n",
+     "username": "Zwischenzuger_WW1410",
+     "displayName": "Zwischenzuger_WW1410",
+     "initials": "ZW",
+     "avatarUrl": null,
+     "rating": 1870
+    },
+    "seed": 220,
+    "joinedAt": "2026-12-23T16:20:00.000Z",
+    "tags": []
+   },
+   {
+    "player": {
+     "ref": "cmk7ycqg4ib7um8sa7wy8lvbg",
+     "username": "Overprotector_WW1195",
+     "displayName": "Overprotector_WW1195",
+     "initials": "OV",
+     "avatarUrl": null,
+     "rating": 1865
+    },
+    "seed": 221,
+    "joinedAt": "2026-12-23T16:13:00.000Z",
+    "tags": []
+   },
+   {
+    "player": {
+     "ref": "cmefubeyyk5nijzgpyk6s3tb4",
+     "username": "Zwischenzuger_WW1446",
+     "displayName": "Zwischenzuger_WW1446",
+     "initials": "ZW",
+     "avatarUrl": null,
+     "rating": 1862
+    },
+    "seed": 222,
+    "joinedAt": "2026-12-23T16:06:00.000Z",
+    "tags": []
+   },
+   {
+    "player": {
+     "ref": "cmyk99nlllf49sazod7v8o220",
+     "username": "Overprotector_WW1231",
+     "displayName": "Overprotector_WW1231",
+     "initials": "OV",
+     "avatarUrl": null,
+     "rating": 1857
+    },
+    "seed": 223,
+    "joinedAt": "2026-12-23T15:59:00.000Z",
+    "tags": []
+   },
+   {
+    "player": {
+     "ref": "cmos5y1t57ohcbj1eb1ohwmy6",
+     "username": "Zwischenzuger_WW1482",
+     "displayName": "Zwischenzuger_WW1482",
+     "initials": "ZW",
+     "avatarUrl": null,
+     "rating": 1854
+    },
+    "seed": 224,
+    "joinedAt": "2026-12-23T15:52:00.000Z",
+    "tags": []
+   },
+   {
+    "player": {
+     "ref": "cmsxcovr0id01r86xzazrj191",
+     "username": "MinorityAttack_W1016",
+     "displayName": "MinorityAttack_W1016",
+     "initials": "MI",
+     "avatarUrl": null,
+     "rating": 1852
+    },
+    "seed": 225,
+    "joinedAt": "2026-12-24T17:27:00.000Z",
+    "tags": []
+   },
+   {
+    "player": {
+     "ref": "cm3da7a0z9akl29n7u59scq6k",
+     "username": "Overprotector_WW1267",
+     "displayName": "Overprotector_WW1267",
+     "initials": "OV",
+     "avatarUrl": null,
+     "rating": 1849
+    },
+    "seed": 226,
+    "joinedAt": "2026-12-23T15:38:00.000Z",
+    "tags": []
+   },
+   {
+    "player": {
+     "ref": "cmmxif1v2snyaq0tzt17gygyx",
+     "username": "MinorityAttack_W1052",
+     "displayName": "MinorityAttack_W1052",
+     "initials": "MI",
+     "avatarUrl": null,
+     "rating": 1844
+    },
+    "seed": 227,
+    "joinedAt": "2026-12-24T18:03:00.000Z",
+    "tags": []
+   },
+   {
+    "player": {
+     "ref": "cmvco252jyhohmttu24tmiauk",
+     "username": "Overprotector_WW1303",
+     "displayName": "Overprotector_WW1303",
+     "initials": "OV",
+     "avatarUrl": null,
+     "rating": 1841
+    },
+    "seed": 228,
+    "joinedAt": "2026-12-23T15:24:00.000Z",
+    "tags": []
+   },
+   {
+    "player": {
+     "ref": "cmko9dh0ri8hwvoxdsxftammt",
+     "username": "MinorityAttack_W1088",
+     "displayName": "MinorityAttack_W1088",
+     "initials": "MI",
+     "avatarUrl": null,
+     "rating": 1836
+    },
+    "seed": 229,
+    "joinedAt": "2026-12-23T15:17:00.000Z",
+    "tags": []
+   },
+   {
+    "player": {
+     "ref": "cmuzvhvl7t32dwyxyvkhzhbcg",
+     "username": "Overprotector_WW1339",
+     "displayName": "Overprotector_WW1339",
+     "initials": "OV",
+     "avatarUrl": null,
+     "rating": 1833
+    },
+    "seed": 230,
+    "joinedAt": "2026-12-23T15:10:00.000Z",
+    "tags": []
+   },
+   {
+    "player": {
+     "ref": "cmyru40xdt0qdc06ws25tjxth",
+     "username": "MinorityAttack_W1124",
+     "displayName": "MinorityAttack_W1124",
+     "initials": "MI",
+     "avatarUrl": null,
+     "rating": 1828
+    },
+    "seed": 231,
+    "joinedAt": "2026-12-23T15:03:00.000Z",
+    "tags": []
+   },
+   {
+    "player": {
+     "ref": "cm41mq7hb7pb48m96faqb7o7f",
+     "username": "Overprotector_WW1375",
+     "displayName": "Overprotector_WW1375",
+     "initials": "OV",
+     "avatarUrl": null,
+     "rating": 1825
+    },
+    "seed": 232,
+    "joinedAt": "2026-12-23T14:56:00.000Z",
+    "tags": []
+   },
+   {
+    "player": {
+     "ref": "cm6oka2g6gcpucjwanclzx0ku",
+     "username": "MinorityAttack_W1160",
+     "displayName": "MinorityAttack_W1160",
+     "initials": "MI",
+     "avatarUrl": null,
+     "rating": 1820
+    },
+    "seed": 233,
+    "joinedAt": "2026-12-23T14:49:00.000Z",
+    "tags": []
+   },
+   {
+    "player": {
+     "ref": "cm8gh1rnvvfklcba6kb7bwlqj",
+     "username": "Overprotector_WW1411",
+     "displayName": "Overprotector_WW1411",
+     "initials": "OV",
+     "avatarUrl": null,
+     "rating": 1817
+    },
+    "seed": 234,
+    "joinedAt": "2026-12-23T14:42:00.000Z",
+    "tags": []
+   },
+   {
+    "player": {
+     "ref": "cmcmk726lifjzdzmkyj65aut2",
+     "username": "MinorityAttack_W1196",
+     "displayName": "MinorityAttack_W1196",
+     "initials": "MI",
+     "avatarUrl": null,
+     "rating": 1812
+    },
+    "seed": 235,
+    "joinedAt": "2026-12-23T14:35:00.000Z",
+    "tags": []
+   },
+   {
+    "player": {
+     "ref": "cmdswpnvhe0cy2g2oywcsayok",
+     "username": "Overprotector_WW1447",
+     "displayName": "Overprotector_WW1447",
+     "initials": "OV",
+     "avatarUrl": null,
+     "rating": 1809
+    },
+    "seed": 236,
+    "joinedAt": "2026-12-23T14:28:00.000Z",
+    "tags": []
+   },
+   {
+    "player": {
+     "ref": "cmbs2cj7u1kgtvq0ue08bc0nr",
+     "username": "MinorityAttack_W1232",
+     "displayName": "MinorityAttack_W1232",
+     "initials": "MI",
+     "avatarUrl": null,
+     "rating": 1804
+    },
+    "seed": 237,
+    "joinedAt": "2026-12-23T14:21:00.000Z",
+    "tags": []
+   },
+   {
+    "player": {
+     "ref": "cmlm169y08pavki825hwexjxr",
+     "username": "Overprotector_WW1483",
+     "displayName": "Overprotector_WW1483",
+     "initials": "OV",
+     "avatarUrl": null,
+     "rating": 1801
+    },
+    "seed": 238,
+    "joinedAt": "2026-12-23T14:14:00.000Z",
+    "tags": []
+   },
+   {
+    "player": {
+     "ref": "cmt88fx8lwk4pq54yxya26hrx",
+     "username": "NimzoIndianNed_W1017",
+     "displayName": "NimzoIndianNed_W1017",
+     "initials": "NI",
+     "avatarUrl": null,
+     "rating": 1799
+    },
+    "seed": 239,
+    "joinedAt": "2026-12-24T17:28:00.000Z",
+    "tags": []
+   },
+   {
+    "player": {
+     "ref": "cmaab7z028jlszt9h8snjjff1",
+     "username": "MinorityAttack_W1268",
+     "displayName": "MinorityAttack_W1268",
+     "initials": "MI",
+     "avatarUrl": null,
+     "rating": 1796
+    },
+    "seed": 240,
+    "joinedAt": "2026-12-23T14:00:00.000Z",
+    "tags": []
+   },
+   {
+    "player": {
+     "ref": "cmuben7eutftpcqgvb1q0j14a",
+     "username": "NimzoIndianNed_W1053",
+     "displayName": "NimzoIndianNed_W1053",
+     "initials": "NI",
+     "avatarUrl": null,
+     "rating": 1791
+    },
+    "seed": 241,
+    "joinedAt": "2026-12-24T18:04:00.000Z",
+    "tags": []
+   },
+   {
+    "player": {
+     "ref": "cm7g2hy99am372tt8ox5z7ump",
+     "username": "MinorityAttack_W1304",
+     "displayName": "MinorityAttack_W1304",
+     "initials": "MI",
+     "avatarUrl": null,
+     "rating": 1788
+    },
+    "seed": 242,
+    "joinedAt": "2026-12-23T13:46:00.000Z",
+    "tags": []
+   },
+   {
+    "player": {
+     "ref": "cm97sixxxsrgjlfc5gxvti3ho",
+     "username": "NimzoIndianNed_W1089",
+     "displayName": "NimzoIndianNed_W1089",
+     "initials": "NI",
+     "avatarUrl": null,
+     "rating": 1783
+    },
+    "seed": 243,
+    "joinedAt": "2026-12-23T13:39:00.000Z",
+    "tags": []
+   },
+   {
+    "player": {
+     "ref": "cmzuek9m6fohlx226hpx47ggq",
+     "username": "MinorityAttack_W1340",
+     "displayName": "MinorityAttack_W1340",
+     "initials": "MI",
+     "avatarUrl": null,
+     "rating": 1780
+    },
+    "seed": 244,
+    "joinedAt": "2026-12-23T13:32:00.000Z",
+    "tags": []
+   },
+   {
+    "player": {
+     "ref": "cmso8k20t1jecqmdt11reyu8f",
+     "username": "NimzoIndianNed_W1125",
+     "displayName": "NimzoIndianNed_W1125",
+     "initials": "NI",
+     "avatarUrl": null,
+     "rating": 1775
+    },
+    "seed": 245,
+    "joinedAt": "2026-12-23T13:25:00.000Z",
+    "tags": []
+   },
+   {
+    "player": {
+     "ref": "cmx4nmqh4luompjiv2lqwe6zr",
+     "username": "MinorityAttack_W1376",
+     "displayName": "MinorityAttack_W1376",
+     "initials": "MI",
+     "avatarUrl": null,
+     "rating": 1772
+    },
+    "seed": 246,
+    "joinedAt": "2026-12-23T13:18:00.000Z",
+    "tags": []
+   },
+   {
+    "player": {
+     "ref": "cmqlfcwj6j78zmb4gcovmskvc",
+     "username": "NimzoIndianNed_W1161",
+     "displayName": "NimzoIndianNed_W1161",
+     "initials": "NI",
+     "avatarUrl": null,
+     "rating": 1767
+    },
+    "seed": 247,
+    "joinedAt": "2026-12-23T13:11:00.000Z",
+    "tags": []
+   },
+   {
+    "player": {
+     "ref": "cm0ss8khpucdcgbq6h1fepjk2",
+     "username": "MinorityAttack_W1412",
+     "displayName": "MinorityAttack_W1412",
+     "initials": "MI",
+     "avatarUrl": null,
+     "rating": 1764
+    },
+    "seed": 248,
+    "joinedAt": "2026-12-23T13:04:00.000Z",
+    "tags": []
+   },
+   {
+    "player": {
+     "ref": "cmv2cebg5skmr8jiez6yav9lk",
+     "username": "NimzoIndianNed_W1197",
+     "displayName": "NimzoIndianNed_W1197",
+     "initials": "NI",
+     "avatarUrl": null,
+     "rating": 1759
+    },
+    "seed": 249,
+    "joinedAt": "2026-12-23T12:57:00.000Z",
+    "tags": []
+   },
+   {
+    "player": {
+     "ref": "cm7cyu2snz39w7632ec2doh6r",
+     "username": "MinorityAttack_W1448",
+     "displayName": "MinorityAttack_W1448",
+     "initials": "MI",
+     "avatarUrl": null,
+     "rating": 1756
+    },
+    "seed": 250,
+    "joinedAt": "2026-12-23T12:50:00.000Z",
+    "tags": []
+   }
+  ],
+  "meta": {
+   "nextCursor": "p6"
+  }
+ }
+}

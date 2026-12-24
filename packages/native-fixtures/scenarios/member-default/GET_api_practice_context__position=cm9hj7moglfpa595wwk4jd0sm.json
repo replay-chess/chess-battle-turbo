@@ -1,0 +1,17 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "source": "position",
+   "fen": "b2r3r/k4p1p/p2q1np1/NppP4/3p1Q2/P4PPB/1PP4P/1K1RR3 w - - 1 24",
+   "sideToMove": "w",
+   "humanColor": "w",
+   "title": "Kasparov’s Immortal",
+   "fromLabel": "Garry Kasparov vs Veselin Topalov, 1999",
+   "botElo": 1200,
+   "backHref": "/legends/kasparov-topalov-1999",
+   "compareHref": null,
+   "planLine": "The black king stands on a7. One rook move starts the longest king hunt of modern chess."
+  }
+ }
+}

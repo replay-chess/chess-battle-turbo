@@ -1,0 +1,15 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "status": "COMPLETED",
+   "outcome": "WHITE",
+   "method": "checkmate",
+   "analysis": {
+    "status": "queued",
+    "etaSec": 40
+   },
+   "comparison": null
+  }
+ }
+}

@@ -1,0 +1,8 @@
+{
+ "status": 200,
+ "headers": {
+  "content-type": "application/x-chess-pgn; charset=utf-8",
+  "content-disposition": "attachment; filename=\"replaychess-2026-11-27-pirc_pirate.pgn\""
+ },
+ "body": "[Event \"Casual game\"]\n[Site \"ReplayChess\"]\n[Date \"2026.11.27\"]\n[White \"knightowl_88\"]\n[Black \"pirc_pirate\"]\n[Result \"1-0\"]\n[ECO \"B00\"]\n[Opening \"Pirc Defense\"]\n\n1. e4 d6 2. Nc3 h6 3. Nf3 Na6 4. d4 Nb4 5. Bb5+ c6 6. Ba4 Nxc2+ 7. Qxc2 g6 8. e5 a6 9. exd6 exd6 10. Ne4 Ne7 11. Bf4 f6 12. Nxd6+ Kd7 13. Nf7 Qa5+ 14. Nd2 f5 15. O-O Ra7 16. Nxh8 Qxa4 17. Qxa4 b6 18. Rac1 Ke8 19. Qxc6+ Bd7 20. Qc8+ Nxc8 21. Rfe1+ Kd8 22. Nc4 Be6 23. Ne5 Bd7 24. Nhf7+ Ke8 25. Nxd7+ Kxd7 26. Ne5+ Kd8 27. Nc6+ Kd7 28. Nxa7 Nxa7 29. Rc7+ Kd8 30. Rxa7 Kc8 31. Ra8+ Kd7 32. Rxf8 Kc6 33. Re5 b5 34. Rf6+ Kc7 35. Re7+ Kc8 36. Rf8# 1-0\n"
+}

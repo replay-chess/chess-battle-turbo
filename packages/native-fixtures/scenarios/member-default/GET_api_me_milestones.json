@@ -1,0 +1,99 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "achieved": [
+    {
+     "kind": "MATE_LIKE_LEGEND",
+     "key": "opera-game",
+     "title": "Mate like Morphy",
+     "detail": "Opera Game position, move 17",
+     "fen": "1n1Rkb1r/p4ppp/4q3/4p1B1/4P3/8/PPP2PPP/2K5 b k - 1 17",
+     "href": "/review/cmdnk5hnq6zxd3ybns8ju1u76",
+     "progress": 1,
+     "target": 1,
+     "achievedAt": "2026-12-23T08:20:00.000Z"
+    },
+    {
+     "kind": "RATING_PEAK",
+     "key": "rapid",
+     "title": "New rapid peak 1210",
+     "detail": null,
+     "fen": null,
+     "href": "/profile",
+     "progress": 1,
+     "target": 1,
+     "achievedAt": "2026-12-18T20:03:00.000Z"
+    },
+    {
+     "kind": "STREAK_7",
+     "key": "",
+     "title": "7-day training streak",
+     "detail": null,
+     "fen": null,
+     "href": null,
+     "progress": 7,
+     "target": 7,
+     "achievedAt": "2026-12-05T19:06:00.000Z"
+    },
+    {
+     "kind": "REVIEWS_10",
+     "key": "",
+     "title": "10 reviewed games",
+     "detail": null,
+     "fen": null,
+     "href": null,
+     "progress": 10,
+     "target": 10,
+     "achievedAt": "2026-12-02T20:12:00.000Z"
+    },
+    {
+     "kind": "FIRST_REVIEW",
+     "key": "",
+     "title": "First review",
+     "detail": null,
+     "fen": null,
+     "href": null,
+     "progress": 1,
+     "target": 1,
+     "achievedAt": "2026-11-28T10:21:00.000Z"
+    }
+   ],
+   "next": [
+    {
+     "kind": "REVIEWS_50",
+     "key": "",
+     "title": "50 reviewed games",
+     "detail": null,
+     "fen": null,
+     "href": null,
+     "progress": 27,
+     "target": 50,
+     "achievedAt": null
+    },
+    {
+     "kind": "BANK_FIXED_25",
+     "key": "",
+     "title": "25 mistakes fixed",
+     "detail": null,
+     "fen": null,
+     "href": null,
+     "progress": 1,
+     "target": 25,
+     "achievedAt": null
+    },
+    {
+     "kind": "STREAK_30",
+     "key": "",
+     "title": "30-day training streak",
+     "detail": null,
+     "fen": null,
+     "href": null,
+     "progress": 5,
+     "target": 30,
+     "achievedAt": null
+    }
+   ]
+  }
+ }
+}

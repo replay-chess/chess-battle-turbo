@@ -1,0 +1,17 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "source": "position",
+   "fen": "r3r1k1/pp3pbp/1qp3p1/2B5/2BP2b1/Q1n2N2/P4PPP/3R1K1R b - - 3 17",
+   "sideToMove": "b",
+   "humanColor": "b",
+   "title": "The Game of the Century",
+   "fromLabel": "Donald Byrne vs Bobby Fischer, 1956",
+   "botElo": 1200,
+   "backHref": "/legends/byrne-fischer-1956",
+   "compareHref": null,
+   "planLine": "White attacks the queen. A 13-year-old found something better than saving it."
+  }
+ }
+}

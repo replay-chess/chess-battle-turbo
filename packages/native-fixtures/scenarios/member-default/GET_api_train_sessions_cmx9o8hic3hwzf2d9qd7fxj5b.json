@@ -1,0 +1,696 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "ref": "cmx9o8hic3hwzf2d9qd7fxj5b",
+   "kind": "weakness",
+   "status": "active",
+   "theme": {
+    "key": "rc:missedThreat",
+    "label": "Missed threats"
+   },
+   "items": [
+    {
+     "itemId": "w1",
+     "kind": "review_position",
+     "pass": 1,
+     "cardRef": "m_MTvGzgnuGuoo",
+     "puzzleId": null,
+     "fen": "r1bqr1kb/pp3p1p/2n1pnpB/2pp4/2P1P2N/2NP4/PP2BPPP/R2Q1RK1 w - - 0 13",
+     "setup": [],
+     "lastMove": [
+      "d7",
+      "d5"
+     ],
+     "solution": [
+      "f2f4"
+     ],
+     "accept": [],
+     "orient": "w",
+     "theme": {
+      "key": "rc:missedThreat",
+      "label": "Missed threat"
+     },
+     "rating": null,
+     "sourceLabel": "vs cochrane_kit · Nov 18 · move 13",
+     "context": {
+      "gameRef": "cm11wrru3yo61iz1dd6fbqqdt",
+      "gamePly": 24,
+      "gameLabel": "Your game vs cochrane_kit · Nov 18 · move 13",
+      "playedUci": "e2h5",
+      "playedSan": "Bh5",
+      "judgement": "blunder",
+      "costText": "f4 was the move here, about +0.2 for you. Bh5 let it go."
+     },
+     "text": {
+      "hint": "Look at your pawn on f2. What can it see?",
+      "stepHints": [
+       "Look at your pawn on f2. What can it see?"
+      ],
+      "look": null,
+      "correct": "f4 is the engine's choice here, about +0.2 for you.",
+      "wrongGameMove": "Bh5 is what you played. After Nxh5 Black wins your bishop.",
+      "verified": true
+     },
+     "preview": null,
+     "previewAfterAgain": null,
+     "cardReps": 3,
+     "mastery": 4
+    },
+    {
+     "itemId": "w2",
+     "kind": "review_position",
+     "pass": 1,
+     "cardRef": "m_eVmP5Yb6VAvUdF",
+     "puzzleId": null,
+     "fen": "rn2k2r/pp3ppp/2pqpn2/8/3P4/BP2PB2/5PPP/R2Q1RK1 b kq - 2 13",
+     "setup": [],
+     "lastMove": [
+      "c1",
+      "a3"
+     ],
+     "solution": [
+      "d6c7"
+     ],
+     "accept": [
+      "d6d7"
+     ],
+     "orient": "b",
+     "theme": {
+      "key": "rc:missedThreat",
+      "label": "Missed threat"
+     },
+     "rating": null,
+     "sourceLabel": "vs slav_sasha · Nov 14 · move 13",
+     "context": {
+      "gameRef": "cmf9ozhud0tguvgh4v20m5f8c",
+      "gamePly": 25,
+      "gameLabel": "Your game vs slav_sasha · Nov 14 · move 13",
+      "playedUci": "b8d7",
+      "playedSan": "Nbd7",
+      "judgement": "blunder",
+      "costText": "Qc7 was the move here, about -1.4 for you. Nbd7 let it go."
+     },
+     "text": {
+      "hint": "Look at your queen on d6. What can it see?",
+      "stepHints": [
+       "Look at your queen on d6. What can it see?"
+      ],
+      "look": null,
+      "correct": "Qc7 is the engine's choice here, about -1.4 for you.",
+      "wrongGameMove": "Nbd7 is what you played. After Bxd6 White wins your queen.",
+      "verified": true
+     },
+     "preview": null,
+     "previewAfterAgain": null,
+     "cardReps": 2,
+     "mastery": 4
+    },
+    {
+     "itemId": "w3",
+     "kind": "review_position",
+     "pass": 1,
+     "cardRef": "m_pstPOcwkMFfREa",
+     "puzzleId": null,
+     "fen": "r3k1r1/2n1pp1p/2p4b/1pN2b2/1P1P4/1B5P/1PP2PP1/R4KNR w q - 4 21",
+     "setup": [],
+     "lastMove": [
+      "a6",
+      "c7"
+     ],
+     "solution": [
+      "a1a8"
+     ],
+     "accept": [],
+     "orient": "w",
+     "theme": {
+      "key": "rc:missedThreat",
+      "label": "Missed threat"
+     },
+     "rating": null,
+     "sourceLabel": "vs borg_attacks · Nov 24 · move 21",
+     "context": {
+      "gameRef": "cm8nd95byysebuppco459wkkm",
+      "gamePly": 40,
+      "gameLabel": "Your game vs borg_attacks · Nov 24 · move 21",
+      "playedUci": "g1f3",
+      "playedSan": "Nf3",
+      "judgement": "blunder",
+      "costText": "Rxa8+ won a rook here, about +4.0 for you. Nf3 let it go."
+     },
+     "text": {
+      "hint": "Look at your rook on a1. What can it see along the open a-file?",
+      "stepHints": [
+       "Look at your rook on a1. What can it see along the open a-file?"
+      ],
+      "look": null,
+      "correct": "Rxa8+ wins the rook. The engine rates the position about +4.0 for you.",
+      "wrongGameMove": "Nf3 is what you played. After Rxa1+ Black wins your rook.",
+      "verified": true
+     },
+     "preview": null,
+     "previewAfterAgain": null,
+     "cardReps": 4,
+     "mastery": 4
+    },
+    {
+     "itemId": "w4",
+     "kind": "review_position",
+     "pass": 1,
+     "cardRef": "m_wF7bXGCfrQPwPv",
+     "puzzleId": null,
+     "fen": "r2q1rk1/2p3pp/p1pbb3/3p4/6n1/P1N1PN1P/1PPB1PP1/R2QR1K1 b - - 0 13",
+     "setup": [],
+     "lastMove": [
+      "h2",
+      "h3"
+     ],
+     "solution": [
+      "g4f2"
+     ],
+     "accept": [],
+     "orient": "b",
+     "theme": {
+      "key": "rc:missedThreat",
+      "label": "Missed threat"
+     },
+     "rating": null,
+     "sourceLabel": "vs bullet_betty · Nov 3 · move 13",
+     "context": {
+      "gameRef": "cm30x8d81j406hu6xie0ede9h",
+      "gamePly": 25,
+      "gameLabel": "Your game vs bullet_betty · Nov 3 · move 13",
+      "playedUci": "d8g5",
+      "playedSan": "Qg5",
+      "judgement": "blunder",
+      "costText": "Nxf2 won a pawn here, about +1.4 for you. Qg5 let it go."
+     },
+     "text": {
+      "hint": "Look at your knight on g4. What can it see?",
+      "stepHints": [
+       "Look at your knight on g4. What can it see?"
+      ],
+      "look": null,
+      "correct": "Nxf2 wins a pawn. The engine rates the position about +1.4 for you.",
+      "wrongGameMove": "Qg5 is what you played. After Nxg5 White wins your queen.",
+      "verified": true
+     },
+     "preview": null,
+     "previewAfterAgain": null,
+     "cardReps": 3,
+     "mastery": 4
+    },
+    {
+     "itemId": "w5",
+     "kind": "review_position",
+     "pass": 1,
+     "cardRef": "m_LA3oAM2p34wYyS",
+     "puzzleId": null,
+     "fen": "r1bq1rk1/pp2nBpp/1b1p1n2/6NQ/3P4/8/PP3PPP/RNB1R1K1 b - - 0 13",
+     "setup": [],
+     "lastMove": [
+      "c4",
+      "f7"
+     ],
+     "solution": [
+      "g8h8"
+     ],
+     "accept": [],
+     "orient": "b",
+     "theme": {
+      "key": "rc:defendedTarget",
+      "label": "Defended pawn"
+     },
+     "rating": null,
+     "sourceLabel": "vs evans_eva · Dec 10 · move 13",
+     "context": {
+      "gameRef": "cm8yhzmd650imt4amw0dupdku",
+      "gamePly": 25,
+      "gameLabel": "Your game vs evans_eva · Dec 10 · move 13",
+      "playedUci": "f8f7",
+      "playedSan": "Rxf7",
+      "judgement": "blunder",
+      "costText": "Rxf7 gave a rook for a bishop: the knight on g5 guards f7."
+     },
+     "text": {
+      "hint": "Before taking on f7, count its defenders.",
+      "stepHints": [
+       "Before taking on f7, count its defenders."
+      ],
+      "look": null,
+      "correct": "Kh8 improves your king and keeps the game level. f7 is guarded by the knight.",
+      "wrongGameMove": "Rxf7 is what you played: the knight on g5 guards f7, so it gives a rook for a bishop.",
+      "verified": true
+     },
+     "preview": null,
+     "previewAfterAgain": null,
+     "cardReps": 4,
+     "mastery": 2
+    },
+    {
+     "itemId": "w6",
+     "kind": "review_position",
+     "pass": 1,
+     "cardRef": "m_6XneT4Ngn47BQf",
+     "puzzleId": null,
+     "fen": "2k1rb2/pppb3p/2qp1Q2/4p3/P3P2P/2NP1P2/1PP3P1/2R1K2R w K - 3 19",
+     "setup": [],
+     "lastMove": [
+      "d8",
+      "e8"
+     ],
+     "solution": [
+      "e1f1"
+     ],
+     "accept": [
+      "e1g1",
+      "c3d5"
+     ],
+     "orient": "w",
+     "theme": {
+      "key": "rc:missedThreat",
+      "label": "Missed threat"
+     },
+     "rating": null,
+     "sourceLabel": "vs fried_liver_fan · Dec 20 · move 19",
+     "context": {
+      "gameRef": "cmbpcvql6iphp26wice0hclrf",
+      "gamePly": 36,
+      "gameLabel": "Your game vs fried_liver_fan · Dec 20 · move 19",
+      "playedUci": "b2b3",
+      "playedSan": "b3",
+      "judgement": "blunder",
+      "costText": "Kf1 was the move here, about +2.7 for you. b3 let it go."
+     },
+     "text": {
+      "hint": "Look at your king on e1. What can it see?",
+      "stepHints": [
+       "Look at your king on e1. What can it see?"
+      ],
+      "look": null,
+      "correct": "Kf1 is the engine's choice here, about +2.7 for you.",
+      "wrongGameMove": "b3 is what you played. After Qxc3+ Black wins your knight.",
+      "verified": true
+     },
+     "preview": null,
+     "previewAfterAgain": null,
+     "cardReps": 1,
+     "mastery": 2
+    },
+    {
+     "itemId": "w7",
+     "kind": "puzzle",
+     "pass": 1,
+     "cardRef": null,
+     "puzzleId": "l5Dl2",
+     "fen": "r1b4k/3p2bp/p5p1/qp1Q4/4p3/P6P/BPK5/7R b - - 2 25",
+     "setup": [
+      "a5a4"
+     ],
+     "lastMove": null,
+     "solution": [
+      "a2b3",
+      "c8b7",
+      "d5b7",
+      "a8f8",
+      "b3a4"
+     ],
+     "accept": [],
+     "orient": "w",
+     "theme": {
+      "key": "defensiveMove",
+      "label": "Defend the threat"
+     },
+     "rating": 1452,
+     "sourceLabel": "Lichess puzzle · matched to your rating",
+     "context": null,
+     "text": {
+      "hint": "Look at your bishop on a2. What can it see?",
+      "stepHints": [
+       "Look at your bishop on a2. What can it see?",
+       "Look at your queen on d5. What can it see?",
+       "Look at your bishop on b3. What can it see?"
+      ],
+      "look": "Look at what your opponent threatens first.",
+      "correct": "Bb3 goes after the bishop on b7. Nothing of Black’s defends b7.",
+      "wrongGameMove": null,
+      "verified": true
+     },
+     "preview": {
+      "again": {
+       "label": "< 10 min",
+       "due": "2026-12-24T18:40:00.000Z",
+       "days": 0.0069
+      },
+      "hard": {
+       "label": "2 days",
+       "due": "2026-12-26T08:00:00.000Z",
+       "days": 2
+      },
+      "good": {
+       "label": "4 days",
+       "due": "2026-12-28T08:00:00.000Z",
+       "days": 4
+      },
+      "easy": {
+       "label": "10 days",
+       "due": "2027-01-03T08:00:00.000Z",
+       "days": 10
+      }
+     },
+     "previewAfterAgain": {
+      "again": {
+       "label": "< 10 min",
+       "due": "2026-12-24T18:50:00.000Z",
+       "days": 0.0069
+      },
+      "hard": {
+       "label": "1 day",
+       "due": "2026-12-25T08:00:00.000Z",
+       "days": 1
+      },
+      "good": {
+       "label": "2 days",
+       "due": "2026-12-26T08:00:00.000Z",
+       "days": 2
+      },
+      "easy": {
+       "label": "3 days",
+       "due": "2026-12-27T08:00:00.000Z",
+       "days": 3
+      }
+     },
+     "cardReps": null,
+     "mastery": null
+    },
+    {
+     "itemId": "w8",
+     "kind": "puzzle",
+     "pass": 1,
+     "cardRef": null,
+     "puzzleId": "IRssP",
+     "fen": "5qk1/pp3ppp/2p1r1b1/4N1Q1/3P4/P4P1P/1P4P1/4R1K1 w - - 0 28",
+     "setup": [
+      "e5g6"
+     ],
+     "lastMove": null,
+     "solution": [
+      "e6e1",
+      "g1f2",
+      "f8e8"
+     ],
+     "accept": [],
+     "orient": "b",
+     "theme": {
+      "key": "defensiveMove",
+      "label": "Defend the threat"
+     },
+     "rating": 1831,
+     "sourceLabel": "Lichess puzzle · above your rating",
+     "context": null,
+     "text": {
+      "hint": "Look at your rook on e6. What can it see along the open e-file?",
+      "stepHints": [
+       "Look at your rook on e6. What can it see along the open e-file?",
+       "Look at your queen on f8. What can it see?"
+      ],
+      "look": "Look at what your opponent threatens first.",
+      "correct": "Rxe1+ wins the rook. Nothing of White’s defends e1.",
+      "wrongGameMove": null,
+      "verified": true
+     },
+     "preview": {
+      "again": {
+       "label": "< 10 min",
+       "due": "2026-12-24T18:40:00.000Z",
+       "days": 0.0069
+      },
+      "hard": {
+       "label": "2 days",
+       "due": "2026-12-26T08:00:00.000Z",
+       "days": 2
+      },
+      "good": {
+       "label": "3 days",
+       "due": "2026-12-27T08:00:00.000Z",
+       "days": 3
+      },
+      "easy": {
+       "label": "8 days",
+       "due": "2027-01-01T08:00:00.000Z",
+       "days": 8
+      }
+     },
+     "previewAfterAgain": {
+      "again": {
+       "label": "< 10 min",
+       "due": "2026-12-24T18:50:00.000Z",
+       "days": 0.0069
+      },
+      "hard": {
+       "label": "1 day",
+       "due": "2026-12-25T08:00:00.000Z",
+       "days": 1
+      },
+      "good": {
+       "label": "2 days",
+       "due": "2026-12-26T08:00:00.000Z",
+       "days": 2
+      },
+      "easy": {
+       "label": "3 days",
+       "due": "2026-12-27T08:00:00.000Z",
+       "days": 3
+      }
+     },
+     "cardReps": null,
+     "mastery": null
+    },
+    {
+     "itemId": "w9",
+     "kind": "puzzle",
+     "pass": 1,
+     "cardRef": null,
+     "puzzleId": "1BrU7",
+     "fen": "8/8/1pRr4/1P2k1p1/6P1/6K1/8/8 w - - 2 57",
+     "setup": [
+      "c6d6"
+     ],
+     "lastMove": null,
+     "solution": [
+      "e5d6",
+      "g3f3",
+      "d6d5",
+      "f3e3",
+      "d5e5"
+     ],
+     "accept": [],
+     "orient": "b",
+     "theme": {
+      "key": "defensiveMove",
+      "label": "Defend the threat"
+     },
+     "rating": 2107,
+     "sourceLabel": "Lichess puzzle · above your rating",
+     "context": null,
+     "text": {
+      "hint": "Look at your king on e5. What can it see?",
+      "stepHints": [
+       "Look at your king on e5. What can it see?",
+       "Look at your king on d6. What can it see?",
+       "Look at your king on d5. What can it see?"
+      ],
+      "look": "Look at what your opponent threatens first.",
+      "correct": "Kxd6 wins the rook. Nothing of White’s defends d6.",
+      "wrongGameMove": null,
+      "verified": true
+     },
+     "preview": {
+      "again": {
+       "label": "< 10 min",
+       "due": "2026-12-24T18:40:00.000Z",
+       "days": 0.0069
+      },
+      "hard": {
+       "label": "2 days",
+       "due": "2026-12-26T08:00:00.000Z",
+       "days": 2
+      },
+      "good": {
+       "label": "4 days",
+       "due": "2026-12-28T08:00:00.000Z",
+       "days": 4
+      },
+      "easy": {
+       "label": "9 days",
+       "due": "2027-01-02T08:00:00.000Z",
+       "days": 9
+      }
+     },
+     "previewAfterAgain": {
+      "again": {
+       "label": "< 10 min",
+       "due": "2026-12-24T18:50:00.000Z",
+       "days": 0.0069
+      },
+      "hard": {
+       "label": "1 day",
+       "due": "2026-12-25T08:00:00.000Z",
+       "days": 1
+      },
+      "good": {
+       "label": "2 days",
+       "due": "2026-12-26T08:00:00.000Z",
+       "days": 2
+      },
+      "easy": {
+       "label": "3 days",
+       "due": "2026-12-27T08:00:00.000Z",
+       "days": 3
+      }
+     },
+     "cardReps": null,
+     "mastery": null
+    },
+    {
+     "itemId": "w10",
+     "kind": "puzzle",
+     "pass": 1,
+     "cardRef": null,
+     "puzzleId": "RLxZi",
+     "fen": "1Q6/8/1p6/3K4/3PP1kp/8/8/2q5 w - - 0 52",
+     "setup": [
+      "b8b6"
+     ],
+     "lastMove": null,
+     "solution": [
+      "h4h3",
+      "b6e6",
+      "g4h4"
+     ],
+     "accept": [],
+     "orient": "b",
+     "theme": {
+      "key": "defensiveMove",
+      "label": "Defend the threat"
+     },
+     "rating": 2551,
+     "sourceLabel": "Lichess puzzle · above your rating",
+     "context": null,
+     "text": {
+      "hint": "Look at your pawn on h4. What can it see?",
+      "stepHints": [
+       "Look at your pawn on h4. What can it see?",
+       "Look at your king on g4. What can it see?"
+      ],
+      "look": "Look at what your opponent threatens first.",
+      "correct": "h3 is the engine's choice here.",
+      "wrongGameMove": null,
+      "verified": true
+     },
+     "preview": {
+      "again": {
+       "label": "< 10 min",
+       "due": "2026-12-24T18:40:00.000Z",
+       "days": 0.0069
+      },
+      "hard": {
+       "label": "2 days",
+       "due": "2026-12-26T08:00:00.000Z",
+       "days": 2
+      },
+      "good": {
+       "label": "4 days",
+       "due": "2026-12-28T08:00:00.000Z",
+       "days": 4
+      },
+      "easy": {
+       "label": "8 days",
+       "due": "2027-01-01T08:00:00.000Z",
+       "days": 8
+      }
+     },
+     "previewAfterAgain": {
+      "again": {
+       "label": "< 10 min",
+       "due": "2026-12-24T18:50:00.000Z",
+       "days": 0.0069
+      },
+      "hard": {
+       "label": "1 day",
+       "due": "2026-12-25T08:00:00.000Z",
+       "days": 1
+      },
+      "good": {
+       "label": "2 days",
+       "due": "2026-12-26T08:00:00.000Z",
+       "days": 2
+      },
+      "easy": {
+       "label": "3 days",
+       "due": "2026-12-27T08:00:00.000Z",
+       "days": 3
+      }
+     },
+     "cardReps": null,
+     "mastery": null
+    }
+   ],
+   "resumeIndex": 0,
+   "queueLabels": [
+    {
+     "itemId": "w1",
+     "label": "cochrane_kit · move 13 · Missed threat"
+    },
+    {
+     "itemId": "w2",
+     "label": "slav_sasha · move 13 · Missed threat"
+    },
+    {
+     "itemId": "w3",
+     "label": "borg_attacks · move 21 · Missed threat"
+    },
+    {
+     "itemId": "w4",
+     "label": "bullet_betty · move 13 · Missed threat"
+    },
+    {
+     "itemId": "w5",
+     "label": "evans_eva · move 13 · Defended pawn"
+    },
+    {
+     "itemId": "w6",
+     "label": "fried_liver_fan · move 19 · Missed threat"
+    },
+    {
+     "itemId": "w7",
+     "label": "Puzzle 1452 · Defend the threat"
+    },
+    {
+     "itemId": "w8",
+     "label": "Puzzle 1831 · Defend the threat"
+    },
+    {
+     "itemId": "w9",
+     "label": "Puzzle 2107 · Defend the threat"
+    },
+    {
+     "itemId": "w10",
+     "label": "Puzzle 2551 · Defend the threat"
+    }
+   ],
+   "header": {
+    "title": "Weakness drill",
+    "solveStreak": 0,
+    "rating": null
+   },
+   "capRemaining": null,
+   "countsTowardCap": false,
+   "stream": false,
+   "targetCount": 10,
+   "themes": null,
+   "widened": null,
+   "empty": null
+  }
+ }
+}

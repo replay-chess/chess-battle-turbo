@@ -1,0 +1,145 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "snapshot": {
+    "v": 2,
+    "ref": "cmsqtlqeieei16pu8kvr3jkcd",
+    "seq": 0,
+    "serverNow": 1798137000000,
+    "mode": "BOT",
+    "rated": false,
+    "timeClass": "blitz",
+    "tc": {
+     "initialMs": 180000,
+     "incrementMs": 2000,
+     "label": "3+2"
+    },
+    "header": {
+     "left": "Veselin Topalov vs Alexei Shirov 1998",
+     "right": "vs Engine 1400 · unrated"
+    },
+    "position": {
+     "name": "Shirov’s Bishop",
+     "event": "Linares",
+     "year": 1998,
+     "afterLabel": null,
+     "legendSide": "b",
+     "sideToMove": "b"
+    },
+    "startFen": "8/8/4kpp1/3p1b2/p6P/2B5/6P1/6K1 b - - 0 47",
+    "startPly": 93,
+    "prefix": {
+     "sans": "",
+     "startMoveNo": 1,
+     "startsBlack": false
+    },
+    "moves": "a4a3 g2g3 f5e4 g1f1 e4b1 f1f2 e6f5 f2e3 b1e4 c3d4 e4h1 d4c5 f5g4 c5d4 f6f5 e3f2 h1f3 d4g7 f5f4 g3f4 g4f4 f2e1 f4e4 e1d2 d5d4 g7h6 a3a2 h6f8 f3h5 d2e1 a2a1q e1f2 a1b2 f2g1 h5f3 f8a3 b2d2 a3b2 d2g2",
+    "clocksMs": [
+     174707,
+     176788,
+     173576,
+     177738,
+     166607,
+     172850,
+     163800,
+     172124,
+     155155,
+     165560,
+     150672,
+     163158,
+     150351,
+     154918,
+     144192,
+     150840,
+     142195,
+     150924,
+     134360,
+     145170,
+     130687,
+     143578,
+     131176,
+     136148,
+     125827,
+     132880,
+     124640,
+     133774,
+     117615,
+     128830,
+     114752,
+     128048,
+     106051,
+     121428,
+     101512,
+     118970,
+     101135,
+     110674,
+     94920
+    ],
+    "fen": "8/8/6p1/8/3pk2P/5b2/1B4q1/6K1 w - - 8 67",
+    "turn": "w",
+    "inCheck": true,
+    "phase": "ended",
+    "study": null,
+    "firstMove": null,
+    "clocks": {
+     "w": 110674,
+     "b": 94920,
+     "run": null,
+     "at": 1796506800000
+    },
+    "frozen": null,
+    "players": {
+     "w": {
+      "ref": null,
+      "displayName": "Engine 1400",
+      "initials": "EN",
+      "avatarUrl": null,
+      "rating": 1400,
+      "isBot": true,
+      "online": true,
+      "graceEndsAt": null
+     },
+     "b": {
+      "ref": "cmuujys5j8ilp39q05a1srrg1",
+      "displayName": "knightowl_88",
+      "initials": "KN",
+      "avatarUrl": "fixture://images/avatar-knightowl",
+      "rating": 1052,
+      "isBot": false,
+      "online": false,
+      "graceEndsAt": null
+     }
+    },
+    "you": {
+     "role": "player",
+     "color": "b"
+    },
+    "drawOffer": null,
+    "canOfferAtPly": {
+     "w": 0,
+     "b": 0
+    },
+    "rematch": null,
+    "spectators": 0,
+    "result": {
+     "winner": "b",
+     "method": "checkmate",
+     "ply": 132,
+     "endedAt": 1796506800000
+    },
+    "status": "COMPLETED",
+    "watchable": false,
+    "updatedAt": 1796506800000,
+    "rev": 0,
+    "bot": {
+     "elo": 1400,
+     "name": "Engine 1400"
+    }
+   },
+   "ratings": null,
+   "pairCapped": false,
+   "positionSlug": "topalov-shirov-1998"
+  }
+ }
+}

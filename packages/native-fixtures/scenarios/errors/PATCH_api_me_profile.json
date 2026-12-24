@@ -1,0 +1,13 @@
+{
+ "status": 400,
+ "body": {
+  "error": {
+   "code": "validation_failed",
+   "message": "Some fields are invalid.",
+   "fields": {
+    "bio": "Use at most 160 characters."
+   },
+   "requestId": "fixture"
+  }
+ }
+}

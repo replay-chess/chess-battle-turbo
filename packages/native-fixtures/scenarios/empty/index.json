@@ -1,0 +1,308 @@
+{
+ "v": 1,
+ "scenario": "empty",
+ "extends": "member-default",
+ "title": "A member on day three: no game, no import, no card yet",
+ "now": "2026-12-24T18:30:00.000Z",
+ "timeZone": "Europe/London",
+ "session": {
+  "signedIn": true,
+  "userRef": "cmuujys5j8ilp39q05a1srrg1",
+  "username": "knightowl_88",
+  "email": "knightowl_88@example.com",
+  "planSkipped": false
+ },
+ "routes": [
+  {
+   "method": "GET",
+   "path": "/api/accounts",
+   "file": "GET_api_accounts.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/home",
+   "file": "GET_api_home.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me",
+   "file": "GET_api_me.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/subscription",
+   "file": "GET_api_subscription.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/tournaments",
+   "query": {
+    "tab": "finished"
+   },
+   "file": "GET_api_tournaments__tab=finished.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/tournaments",
+   "query": {
+    "tab": "live"
+   },
+   "file": "GET_api_tournaments__tab=live.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/tournaments",
+   "query": {
+    "tab": "upcoming"
+   },
+   "file": "GET_api_tournaments__tab=upcoming.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/billing/activation",
+   "file": "GET_api_billing_activation.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/billing/details",
+   "file": "GET_api_billing_details.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/billing/membership",
+   "file": "GET_api_billing_membership.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/coach/context",
+   "query": {
+    "scope": "general"
+   },
+   "file": "GET_api_coach_context__scope=general.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/coach/context",
+   "file": "GET_api_coach_context.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/import/status",
+   "file": "GET_api_import_status.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/learn/progress",
+   "file": "GET_api_learn_progress.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/badges",
+   "file": "GET_api_me_badges.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/blocks",
+   "file": "GET_api_me_blocks.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/deletion-preview",
+   "file": "GET_api_me_deletion-preview.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/export",
+   "file": "GET_api_me_export.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/games",
+   "file": "GET_api_me_games.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/milestones",
+   "file": "GET_api_me_milestones.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/preferences",
+   "file": "GET_api_me_preferences.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/profile",
+   "file": "GET_api_me_profile.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/push-subscriptions",
+   "file": "GET_api_me_push-subscriptions.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/rating-history",
+   "query": {
+    "pool": "blitz"
+   },
+   "file": "GET_api_me_rating-history__pool=blitz.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/rating-history",
+   "query": {
+    "pool": "bullet"
+   },
+   "file": "GET_api_me_rating-history__pool=bullet.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/rating-history",
+   "query": {
+    "pool": "rapid"
+   },
+   "file": "GET_api_me_rating-history__pool=rapid.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/rating-history",
+   "file": "GET_api_me_rating-history.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/stats",
+   "query": {
+    "pool": "blitz"
+   },
+   "file": "GET_api_me_stats__pool=blitz.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/stats",
+   "query": {
+    "pool": "bullet"
+   },
+   "file": "GET_api_me_stats__pool=bullet.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/stats",
+   "query": {
+    "pool": "rapid"
+   },
+   "file": "GET_api_me_stats__pool=rapid.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/stats",
+   "file": "GET_api_me_stats.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/tournaments",
+   "file": "GET_api_me_tournaments.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/play/hub",
+   "file": "GET_api_play_hub.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/players/knightowl_88",
+   "file": "GET_api_players_knightowl_88.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/train/bank",
+   "file": "GET_api_train_bank.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/train/themes",
+   "file": "GET_api_train_themes.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/train/today",
+   "file": "GET_api_train_today.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/train/weakness",
+   "file": "GET_api_train_weakness.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/games/export.pgn",
+   "file": "GET_api_me_games_export.pgn.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/profile/overview",
+   "file": "GET_api_me_profile_overview.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/players/knightowl_88/games",
+   "file": "GET_api_players_knightowl_88_games.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/players/knightowl_88/me",
+   "file": "GET_api_players_knightowl_88_me.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/players/knightowl_88/milestones",
+   "file": "GET_api_players_knightowl_88_milestones.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/players/{username}/me",
+   "file": "GET_api_players_{username}_me.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/coach/threads/{ref}/messages",
+   "file": "GET_api_coach_threads_{ref}_messages.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/play/legend/{slug}/resume",
+   "file": "GET_api_play_legend_{slug}_resume.json"
+  },
+  {
+   "method": "PATCH",
+   "path": "/api/me/preferences",
+   "file": "PATCH_api_me_preferences.json",
+   "echo": [
+    {
+     "op": "merge",
+     "from": "patch",
+     "into": "data.prefs"
+    }
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/billing/refresh",
+   "file": "POST_api_billing_refresh.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/train/sessions",
+   "body": {
+    "kind": "weakness"
+   },
+   "file": "POST_api_train_sessions__kind=weakness.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/train/sessions",
+   "file": "POST_api_train_sessions.json"
+  }
+ ],
+ "sockets": []
+}

@@ -1,0 +1,52 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "v": 1,
+   "ref": "cmbqbm4fgt127rw3kg0p28ov1",
+   "header": {
+    "eyebrow": "Review · vs martin_k · 0–1",
+    "opponentName": "martin_k",
+    "resultLabel": "0–1"
+   },
+   "accuracy": 81,
+   "moments": [
+    {
+     "ply": 11,
+     "moveLabel": "6…",
+     "fenAfter": "r1bqkbnr/1pp3pp/2n5/p2pp1N1/4p3/1B1P4/PPP2PPP/RNBQK2R w KQkq - 0 7",
+     "playedSan": "a5",
+     "bestSan": "exd3",
+     "judgement": "blunder",
+     "why0": "exd3 trades on d3.",
+     "result": null,
+     "inBank": true
+    },
+    {
+     "ply": 19,
+     "moveLabel": "10…",
+     "fenAfter": "r1b1k1nN/1pp3pp/5q2/p1bBp3/4P3/1n6/PPP2PPP/RNBQK2R w KQq - 1 11",
+     "playedSan": "Nb3",
+     "bestSan": "Qh4",
+     "judgement": "inaccuracy",
+     "why0": "Qh4 aims the queen at the king.",
+     "result": null,
+     "inBank": false
+    }
+   ],
+   "found": 0,
+   "reviewed": 0,
+   "isClean": false,
+   "bestDecision": "Your best decision: 14…Bh3+.",
+   "brilliant": 0,
+   "standouts": [],
+   "bestThisMonth": false,
+   "partial": true,
+   "shareEnabled": true,
+   "added": 1,
+   "nextDueAt": "2026-12-24T08:00:00.000Z",
+   "nextDueLabel": "today",
+   "drillHref": "/train/bank/session?game=cmbqbm4fgt127rw3kg0p28ov1"
+  }
+ }
+}

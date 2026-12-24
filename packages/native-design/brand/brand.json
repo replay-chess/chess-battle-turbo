@@ -1,0 +1,10 @@
+{
+  "about": "The ReplayChess logo as vectors: the owner's knight in a ring with crossed swords (ARCHITECTURE R21). files: one picture that the apps tint, or a light and a dark one. from and to: the sizes it is drawn for. Drawn by build/native/assets/app-icon/src/marks.py.",
+  "marks": {
+    "full": { "files": { "light": "mark-full-light.svg", "dark": "mark-full-dark.svg" }, "from": 48, "to": null, "usage": "The whole logo in its greys: launch screen, sign-in, about." },
+    "mono": { "files": "mark-mono.svg", "from": 32, "to": null, "usage": "The whole logo in one colour: where greys do not fit, such as share pictures." },
+    "small": { "files": "mark-small.svg", "from": 14, "to": 31, "usage": "Bold knight, ring and the two hilts: top bars and the rail." },
+    "glyph": { "files": "glyph.svg", "from": 12, "to": 31, "usage": "Knight in the ring without swords: beside a line of text, in a badge." }
+  },
+  "launch": { "size": 132, "usage": "Side of the full mark on both launch screens. Android draws a splash icon on 288 and shows a circle of 192: the hilts reach 168." }
+}

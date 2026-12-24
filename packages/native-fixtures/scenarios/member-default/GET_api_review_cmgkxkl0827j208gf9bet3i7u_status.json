@@ -1,0 +1,35 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "v": 1,
+   "analysis": {
+    "status": "done",
+    "gradedPlies": 55,
+    "totalPlies": 55,
+    "failedAtPly": null,
+    "retryable": false,
+    "retryAt": null,
+    "code": null,
+    "etaSec": null
+   },
+   "review": {
+    "ready": true,
+    "accuracy": 76,
+    "momentsCount": 3,
+    "isClean": false,
+    "coachLine": "The game turned on move 21, when b4 lost a pawn.",
+    "coachLineVerified": false
+   },
+   "comparison": null,
+   "bank": {
+    "count": 3,
+    "plies": [
+     26,
+     30,
+     40
+    ]
+   }
+  }
+ }
+}

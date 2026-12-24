@@ -1,0 +1,251 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "counts": {
+    "live": 1,
+    "upcoming": 3,
+    "finished": 1
+   },
+   "items": [
+    {
+     "ref": "cmnpby33wq0dbxh88faa3o8em",
+     "slug": "immortal-game-night",
+     "name": "Immortal Game Night",
+     "description": "Sacrifice first, count later. Every game starts from Anderssen’s position in the Immortal Game.",
+     "clock": {
+      "initialSeconds": 300,
+      "incrementSeconds": 3,
+      "label": "Blitz 5+3",
+      "pool": "blitz"
+     },
+     "durationMinutes": 75,
+     "source": {
+      "order": 0,
+      "label": "The Immortal Game, London 1851",
+      "fen": "rnb1k1nr/p2p1ppp/8/1pbN1N1P/4PBP1/3P1Q2/PqP5/R4KR1 w kq - 0 18",
+      "sideToMove": "w",
+      "note": "Anderssen’s position after 17…Qxb2."
+     },
+     "positionsCount": 1,
+     "players": 7,
+     "cap": 32,
+     "liveGames": 0,
+     "phase": "lobby",
+     "startsAt": "2026-12-24T19:00:00.000Z",
+     "lobbyOpensAt": "2026-12-24T18:00:00.000Z",
+     "endsAt": null,
+     "lateJoinUntil": null,
+     "finishedAt": null,
+     "scoring": {
+      "win": 2,
+      "draw": 1,
+      "fire": true
+     },
+     "topAvatars": [
+      {
+       "ref": "cm8zyjy3guvsqm7td9n1dtqfs",
+       "username": "zugzwang_zoe",
+       "displayName": "zugzwang_zoe",
+       "initials": "ZU",
+       "avatarUrl": "fixture://images/avatar-zoe",
+       "rating": 1240
+      },
+      {
+       "ref": "cmwajxy1gvwzrvnep7qidl73g",
+       "username": "e4_enjoyer",
+       "displayName": "e4_enjoyer",
+       "initials": "E4",
+       "avatarUrl": null,
+       "rating": 1185
+      },
+      {
+       "ref": "cmf1y8ef9k6pmxfj9c1fm063h",
+       "username": "quiet_move_ana",
+       "displayName": "quiet_move_ana",
+       "initials": "QU",
+       "avatarUrl": null,
+       "rating": 1161
+      },
+      {
+       "ref": "cmy16c2xz38prrtqwdx3w8u93",
+       "username": "martin_k",
+       "displayName": "martin_k",
+       "initials": "MA",
+       "avatarUrl": null,
+       "rating": 1142
+      },
+      {
+       "ref": "cmigqcivxdywgnpbx1cz8479h",
+       "username": "rook_lift_lu",
+       "displayName": "rook_lift_lu",
+       "initials": "RO",
+       "avatarUrl": null,
+       "rating": 1124
+      }
+     ],
+     "visibility": "public"
+    },
+    {
+     "ref": "cm8r9lt975pfusisyftc8zbgq",
+     "slug": "endgame-evening",
+     "name": "Endgame Evening",
+     "description": "Rapid games from Shirov’s bishop ending. No opening theory needed.",
+     "clock": {
+      "initialSeconds": 600,
+      "incrementSeconds": 0,
+      "label": "Rapid 10+0",
+      "pool": "rapid"
+     },
+     "durationMinutes": 90,
+     "source": {
+      "order": 0,
+      "label": "Shirov’s Bishop, Linares 1998",
+      "fen": "8/8/4kpp1/3p1b2/p6P/2B5/6P1/6K1 b - - 0 47",
+      "sideToMove": "b",
+      "note": "Shirov’s position before 47…Bh3."
+     },
+     "positionsCount": 1,
+     "players": 7,
+     "cap": 48,
+     "liveGames": 0,
+     "phase": "upcoming",
+     "startsAt": "2026-12-29T19:00:00.000Z",
+     "lobbyOpensAt": "2026-12-29T18:00:00.000Z",
+     "endsAt": null,
+     "lateJoinUntil": null,
+     "finishedAt": null,
+     "scoring": {
+      "win": 2,
+      "draw": 1,
+      "fire": true
+     },
+     "topAvatars": [
+      {
+       "ref": "cmiz4aamsghb9xamxm6kyt1jp",
+       "username": "hanging_pawn7",
+       "displayName": "hanging_pawn7",
+       "initials": "HA",
+       "avatarUrl": null,
+       "rating": 1412
+      },
+      {
+       "ref": "cm1c2h3ifs656e48h3txyagma",
+       "username": "lucena_now",
+       "displayName": "lucena_now",
+       "initials": "LU",
+       "avatarUrl": "fixture://images/avatar-lucena",
+       "rating": 1391
+      },
+      {
+       "ref": "cm96fnepcpt3vrv0s1lip4lwu",
+       "username": "luft_lars",
+       "displayName": "luft_lars",
+       "initials": "LU",
+       "avatarUrl": null,
+       "rating": 1275
+      },
+      {
+       "ref": "cmnpilx0vvsi2j8du76s0vuwh",
+       "username": "berlin_wall_b",
+       "displayName": "berlin_wall_b",
+       "initials": "BE",
+       "avatarUrl": null,
+       "rating": 1266
+      },
+      {
+       "ref": "cmf1y8ef9k6pmxfj9c1fm063h",
+       "username": "quiet_move_ana",
+       "displayName": "quiet_move_ana",
+       "initials": "QU",
+       "avatarUrl": null,
+       "rating": 1161
+      }
+     ],
+     "visibility": "public"
+    },
+    {
+     "ref": "cmg5etbpmwtep7wdi2fg8i7ua",
+     "slug": "new-year-morphy-cup",
+     "name": "New Year Morphy Cup",
+     "description": "Start the year the way Morphy would: develop, open lines, attack the king.",
+     "clock": {
+      "initialSeconds": 300,
+      "incrementSeconds": 3,
+      "label": "Blitz 5+3",
+      "pool": "blitz"
+     },
+     "durationMinutes": 60,
+     "source": {
+      "order": 0,
+      "label": "The Opera Game, Paris Opera 1858",
+      "fen": "rn2kb1r/p3qppp/2p2n2/1p2p1B1/2B1P3/1QN5/PPP2PPP/R3K2R w KQkq - 0 10",
+      "sideToMove": "w",
+      "note": "Morphy’s position after 9…b5."
+     },
+     "positionsCount": 1,
+     "players": 26,
+     "cap": 256,
+     "liveGames": 0,
+     "phase": "upcoming",
+     "startsAt": "2027-01-01T17:00:00.000Z",
+     "lobbyOpensAt": "2027-01-01T16:00:00.000Z",
+     "endsAt": null,
+     "lateJoinUntil": null,
+     "finishedAt": null,
+     "scoring": {
+      "win": 2,
+      "draw": 1,
+      "fire": true
+     },
+     "topAvatars": [
+      {
+       "ref": "cmumm2u7g84y0nkmbttx65tqz",
+       "username": "pinned_pete",
+       "displayName": "pinned_pete",
+       "initials": "PI",
+       "avatarUrl": null,
+       "rating": 1421
+      },
+      {
+       "ref": "cmiz4aamsghb9xamxm6kyt1jp",
+       "username": "hanging_pawn7",
+       "displayName": "hanging_pawn7",
+       "initials": "HA",
+       "avatarUrl": null,
+       "rating": 1412
+      },
+      {
+       "ref": "cmlt9ekwr7pjhphm6wf908mqr",
+       "username": "king_walk_ken",
+       "displayName": "king_walk_ken",
+       "initials": "KI",
+       "avatarUrl": null,
+       "rating": 1403
+      },
+      {
+       "ref": "cmob37lis22jkt6c78yvs0zyb",
+       "username": "en_passant_eve",
+       "displayName": "en_passant_eve",
+       "initials": "EN",
+       "avatarUrl": null,
+       "rating": 1394
+      },
+      {
+       "ref": "cmf0bzaw9uwxzm9fa7pqs6c3x",
+       "username": "isolani_ida",
+       "displayName": "isolani_ida",
+       "initials": "IS",
+       "avatarUrl": null,
+       "rating": 1385
+      }
+     ],
+     "visibility": "public"
+    }
+   ]
+  },
+  "meta": {
+   "nextCursor": null
+  }
+ }
+}

@@ -1,0 +1,8 @@
+{
+ "status": 200,
+ "headers": {
+  "content-type": "application/x-chess-pgn; charset=utf-8",
+  "content-disposition": "attachment; filename=\"replaychess-2026-12-22-e4_enjoyer.pgn\""
+ },
+ "body": "[Event \"Arena\"]\n[Site \"ReplayChess\"]\n[Date \"2026.12.22\"]\n[White \"knightowl_88\"]\n[Black \"e4_enjoyer\"]\n[Result \"1-0\"]\n[ECO \"C41\"]\n[Opening \"Philidor Defense\"]\n[SetUp \"1\"]\n[FEN \"rn2kb1r/p3qppp/2p2n2/1p2p1B1/2B1P3/1QN5/PPP2PPP/R3K2R w KQkq - 0 10\"]\n\n10. Bxb5 Qe6 11. Qxe6+ fxe6 12. Bc4 h6 13. Bd2 Ke7 14. h4 a5 15. Rh3 Nbd7 16. O-O-O a4 17. Rg1 a3 18. bxa3 Nb6 19. Bf1 Kd7 20. g4 Bxa3+ 21. Kd1 Na4 22. Ke2 Bd6 23. Nxa4 Rxa4 24. Rd3 Rxa2 25. Bg2 Rb8 26. Rc3 Bb4 27. Rb1 g5 28. Rcb3 Rxc2 29. Rxb4 Rd8 30. R4b2 Rxb2 31. Rxb2 c5 32. Rb3 c4 33. Rb2 gxh4 34. Bc3 Ke8 35. f3 Kf7 36. Bf1 Nd7 37. Rb4 Rh8 38. Bd2 Rc8 39. Bc3 Kf6 40. Kf2 Ra8 41. Rxc4 Ra2+ 42. Kg1 Kg5 43. Rc7 Ra3 44. Be1 Nf6 45. Bd2+ Kg6 46. Rc3 Ra7 47. Rc5 Ra3 48. Bc3 h5 49. gxh5+ Kh7 50. Rc7+ Kg8 51. h6 Nd7 52. Kh2 Nf6 53. Rg7+ Kf8 54. Bb4+ Ke8 55. Bb5+ Nd7 56. Bxa3 Kd8 57. Rxd7+ Kc8 58. Bb2 Kb8 59. Kh3 Ka8 60. Ba3 Kb8 61. Bb2 Ka8 62. Ba3 Kb8 63. Bc1 Ka8 64. Kxh4 Kb8 65. h7 Ka8 66. Bc6+ Kb8 67. Rb7+ Ka8 68. h8=R# 1-0\n"
+}

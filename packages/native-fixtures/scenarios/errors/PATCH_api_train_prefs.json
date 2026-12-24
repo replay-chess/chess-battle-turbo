@@ -1,0 +1,16 @@
+{
+ "status": 400,
+ "body": {
+  "error": {
+   "code": "validation_failed",
+   "message": "Some fields are invalid.",
+   "fields": {
+    "newPerDay": "Use no more than 10."
+   },
+   "details": {
+    "reason": "new_per_day_above_cap"
+   },
+   "requestId": "fixture"
+  }
+ }
+}

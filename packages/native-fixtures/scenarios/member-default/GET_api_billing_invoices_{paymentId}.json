@@ -1,0 +1,7 @@
+{
+ "status": 200,
+ "headers": {
+  "content-type": "application/pdf"
+ },
+ "body": "%PDF-1.4 fixture invoice"
+}

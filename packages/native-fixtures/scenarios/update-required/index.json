@@ -1,0 +1,833 @@
+{
+ "v": 1,
+ "scenario": "update-required",
+ "extends": "member-default",
+ "title": "This version of the app is too old: every call answers 426",
+ "now": "2026-12-24T18:30:00.000Z",
+ "timeZone": "Europe/London",
+ "session": {
+  "signedIn": true,
+  "userRef": "cmuujys5j8ilp39q05a1srrg1",
+  "username": "knightowl_88",
+  "email": "knightowl_88@example.com",
+  "planSkipped": false
+ },
+ "routes": [
+  {
+   "method": "DELETE",
+   "path": "/api/me",
+   "file": "client_upgrade_required.json"
+  },
+  {
+   "method": "DELETE",
+   "path": "/api/subscription/change-plan",
+   "file": "client_upgrade_required.json"
+  },
+  {
+   "method": "DELETE",
+   "path": "/api/accounts/{provider}",
+   "file": "client_upgrade_required.json"
+  },
+  {
+   "method": "DELETE",
+   "path": "/api/challenges/{code}",
+   "file": "client_upgrade_required.json"
+  },
+  {
+   "method": "DELETE",
+   "path": "/api/share/{code}",
+   "file": "client_upgrade_required.json"
+  },
+  {
+   "method": "DELETE",
+   "path": "/api/shared-positions/{code}",
+   "file": "client_upgrade_required.json"
+  },
+  {
+   "method": "DELETE",
+   "path": "/api/me/blocks/{username}",
+   "file": "client_upgrade_required.json"
+  },
+  {
+   "method": "DELETE",
+   "path": "/api/me/push-subscriptions/{id}",
+   "file": "client_upgrade_required.json"
+  },
+  {
+   "method": "DELETE",
+   "path": "/api/train/cards/{ref}",
+   "file": "client_upgrade_required.json"
+  },
+  {
+   "method": "DELETE",
+   "path": "/api/tournaments/{slug}/participants/me",
+   "file": "client_upgrade_required.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/accounts",
+   "file": "client_upgrade_required.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/consent",
+   "file": "client_upgrade_required.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/customer-portal",
+   "file": "client_upgrade_required.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/help",
+   "file": "client_upgrade_required.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/home",
+   "file": "client_upgrade_required.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/legends",
+   "file": "client_upgrade_required.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me",
+   "file": "client_upgrade_required.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/openings",
+   "file": "client_upgrade_required.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/positions",
+   "file": "client_upgrade_required.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/return-target",
+   "file": "client_upgrade_required.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/search",
+   "file": "client_upgrade_required.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/socket-token",
+   "file": "client_upgrade_required.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/subscription",
+   "file": "client_upgrade_required.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/tournaments",
+   "file": "client_upgrade_required.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/billing/activation",
+   "file": "client_upgrade_required.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/billing/details",
+   "file": "client_upgrade_required.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/billing/membership",
+   "file": "client_upgrade_required.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/catalog/lessons",
+   "file": "client_upgrade_required.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/coach/context",
+   "file": "client_upgrade_required.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/coach/suggestions",
+   "file": "client_upgrade_required.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/import/status",
+   "file": "client_upgrade_required.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/learn/progress",
+   "file": "client_upgrade_required.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/legacy/pickers",
+   "file": "client_upgrade_required.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/badges",
+   "file": "client_upgrade_required.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/blocks",
+   "file": "client_upgrade_required.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/deletion-preview",
+   "file": "client_upgrade_required.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/export",
+   "file": "client_upgrade_required.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/games",
+   "file": "client_upgrade_required.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/milestones",
+   "file": "client_upgrade_required.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/preferences",
+   "file": "client_upgrade_required.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/profile",
+   "file": "client_upgrade_required.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/push-subscriptions",
+   "file": "client_upgrade_required.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/rating-history",
+   "file": "client_upgrade_required.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/search",
+   "file": "client_upgrade_required.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/stats",
+   "file": "client_upgrade_required.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/tournaments",
+   "file": "client_upgrade_required.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/openings/index",
+   "file": "client_upgrade_required.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/play/hub",
+   "file": "client_upgrade_required.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/players/search",
+   "file": "client_upgrade_required.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/practice/context",
+   "file": "client_upgrade_required.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/system/notice",
+   "file": "GET_api_system_notice.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/train/bank",
+   "file": "client_upgrade_required.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/train/prefs",
+   "file": "client_upgrade_required.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/train/themes",
+   "file": "client_upgrade_required.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/train/today",
+   "file": "client_upgrade_required.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/train/weakness",
+   "file": "client_upgrade_required.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/usernames/availability",
+   "file": "client_upgrade_required.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/challenges/{code}",
+   "file": "client_upgrade_required.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/games/{ref}",
+   "file": "client_upgrade_required.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/openings/{slug}",
+   "file": "client_upgrade_required.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/players/{username}",
+   "file": "client_upgrade_required.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/positions/{slug}",
+   "file": "client_upgrade_required.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/profile/{referenceId}",
+   "file": "client_upgrade_required.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/{ref}",
+   "file": "client_upgrade_required.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/share/{code}",
+   "file": "client_upgrade_required.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/shared-positions/{code}",
+   "file": "client_upgrade_required.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/tournament-invites/{code}",
+   "file": "client_upgrade_required.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/tournaments/{slug}",
+   "file": "client_upgrade_required.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/accounts/lichess/callback",
+   "file": "client_upgrade_required.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/accounts/lichess/start",
+   "file": "client_upgrade_required.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/export/download",
+   "file": "client_upgrade_required.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/games/export.pgn",
+   "file": "client_upgrade_required.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/players/search",
+   "file": "client_upgrade_required.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/profile/overview",
+   "file": "client_upgrade_required.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/billing/invoices/{paymentId}",
+   "file": "client_upgrade_required.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/catalog/legends/{slug}",
+   "file": "client_upgrade_required.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/coach/messages/{ref}",
+   "file": "client_upgrade_required.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/content/legal/{id}",
+   "file": "client_upgrade_required.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/learn/lessons/{slug}",
+   "file": "client_upgrade_required.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/train/sessions/{ref}",
+   "file": "client_upgrade_required.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/accounts/{provider}/preview",
+   "file": "client_upgrade_required.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/games/{ref}/pgn",
+   "file": "client_upgrade_required.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/players/{username}/games",
+   "file": "client_upgrade_required.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/players/{username}/me",
+   "file": "client_upgrade_required.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/players/{username}/milestones",
+   "file": "client_upgrade_required.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/players/{username}/rating-history",
+   "file": "client_upgrade_required.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/players/{username}/stats",
+   "file": "client_upgrade_required.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/{ref}/complete",
+   "file": "client_upgrade_required.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/{ref}/legend",
+   "file": "client_upgrade_required.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/{ref}/pgn",
+   "file": "client_upgrade_required.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/{ref}/status",
+   "file": "client_upgrade_required.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/tournaments/{slug}/me",
+   "file": "client_upgrade_required.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/tournaments/{slug}/participants",
+   "file": "client_upgrade_required.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/tournaments/{slug}/results",
+   "file": "client_upgrade_required.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/tournaments/{slug}/standings",
+   "file": "client_upgrade_required.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/coach/threads/{ref}/messages",
+   "file": "client_upgrade_required.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/play/legend/{slug}/resume",
+   "file": "client_upgrade_required.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/tournaments/{slug}/results/me",
+   "file": "client_upgrade_required.json"
+  },
+  {
+   "method": "PATCH",
+   "path": "/api/me/onboarding",
+   "file": "client_upgrade_required.json"
+  },
+  {
+   "method": "PATCH",
+   "path": "/api/me/preferences",
+   "file": "client_upgrade_required.json"
+  },
+  {
+   "method": "PATCH",
+   "path": "/api/me/profile",
+   "file": "client_upgrade_required.json"
+  },
+  {
+   "method": "PATCH",
+   "path": "/api/me/username",
+   "file": "client_upgrade_required.json"
+  },
+  {
+   "method": "PATCH",
+   "path": "/api/train/prefs",
+   "file": "client_upgrade_required.json"
+  },
+  {
+   "method": "PATCH",
+   "path": "/api/accounts/{provider}",
+   "file": "client_upgrade_required.json"
+  },
+  {
+   "method": "PATCH",
+   "path": "/api/share/{code}",
+   "file": "client_upgrade_required.json"
+  },
+  {
+   "method": "PATCH",
+   "path": "/api/review/{ref}/progress",
+   "file": "client_upgrade_required.json"
+  },
+  {
+   "method": "PATCH",
+   "path": "/api/review/{ref}/moments/{ply}",
+   "file": "client_upgrade_required.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/challenges",
+   "file": "client_upgrade_required.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/checkout",
+   "file": "client_upgrade_required.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/games",
+   "file": "client_upgrade_required.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/reports",
+   "file": "client_upgrade_required.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/shared-positions",
+   "file": "client_upgrade_required.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/accounts/chesscom",
+   "file": "client_upgrade_required.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/billing/portal",
+   "file": "client_upgrade_required.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/billing/refresh",
+   "file": "client_upgrade_required.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/coach/hint",
+   "file": "client_upgrade_required.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/coach/messages",
+   "file": "client_upgrade_required.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/email/unsubscribe",
+   "file": "client_upgrade_required.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/me/blocks",
+   "file": "client_upgrade_required.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/me/export",
+   "file": "client_upgrade_required.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/me/push-devices",
+   "file": "client_upgrade_required.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/me/push-subscriptions",
+   "file": "client_upgrade_required.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/session/clear",
+   "file": "client_upgrade_required.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/subscription/cancel",
+   "file": "client_upgrade_required.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/subscription/change-plan",
+   "file": "client_upgrade_required.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/subscription/pause",
+   "file": "client_upgrade_required.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/subscription/payment-method",
+   "file": "client_upgrade_required.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/subscription/resume",
+   "file": "client_upgrade_required.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/train/attempts",
+   "file": "client_upgrade_required.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/train/sessions",
+   "file": "client_upgrade_required.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/accounts/chesscom/lookup",
+   "file": "client_upgrade_required.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/accounts/lichess/exchange",
+   "file": "client_upgrade_required.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/billing/iap/apple",
+   "file": "client_upgrade_required.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/billing/iap/google",
+   "file": "client_upgrade_required.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/me/avatar/upload-url",
+   "file": "client_upgrade_required.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/me/games/review-batch",
+   "file": "client_upgrade_required.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/subscription/change-plan/preview",
+   "file": "client_upgrade_required.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/train/weakness/recompute",
+   "file": "client_upgrade_required.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/train/weakness/seen",
+   "file": "client_upgrade_required.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/accounts/{provider}/sync",
+   "file": "client_upgrade_required.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/challenges/{code}/accept",
+   "file": "client_upgrade_required.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/challenges/{code}/decline",
+   "file": "client_upgrade_required.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/games/{ref}/checkpoint",
+   "file": "client_upgrade_required.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/games/{ref}/complete",
+   "file": "client_upgrade_required.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/import/{ref}/retry",
+   "file": "client_upgrade_required.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/review/{ref}/analyse",
+   "file": "client_upgrade_required.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/review/{ref}/complete",
+   "file": "client_upgrade_required.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/review/{ref}/retry",
+   "file": "client_upgrade_required.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/review/{ref}/share",
+   "file": "client_upgrade_required.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/tournaments/{slug}/end",
+   "file": "client_upgrade_required.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/tournaments/{slug}/participants",
+   "file": "client_upgrade_required.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/tournaments/{slug}/start",
+   "file": "client_upgrade_required.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/coach/messages/{ref}/feedback",
+   "file": "client_upgrade_required.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/coach/messages/{ref}/retry",
+   "file": "client_upgrade_required.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/coach/messages/{ref}/stop",
+   "file": "client_upgrade_required.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/learn/lessons/{slug}/progress",
+   "file": "client_upgrade_required.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/learn/openings/{slug}/drill",
+   "file": "client_upgrade_required.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/me/push-subscriptions/{id}/test",
+   "file": "client_upgrade_required.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/train/cards/{ref}/skip",
+   "file": "client_upgrade_required.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/train/sessions/{ref}/end",
+   "file": "client_upgrade_required.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/train/sessions/{ref}/extend",
+   "file": "client_upgrade_required.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/review/{ref}/legend/compute",
+   "file": "client_upgrade_required.json"
+  },
+  {
+   "method": "PUT",
+   "path": "/api/consent",
+   "file": "client_upgrade_required.json"
+  }
+ ],
+ "sockets": []
+}

@@ -1,0 +1,44 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "state": "active",
+   "reason": null,
+   "resumeUrl": null,
+   "entitlement": {
+    "state": "trial",
+    "member": true,
+    "entitled": true,
+    "paywall": true,
+    "planKey": "monthly",
+    "interval": "month",
+    "priceCents": 500,
+    "status": "active",
+    "currentPeriodEnd": "2026-12-29T09:12:00.000Z",
+    "cancelAtPeriodEnd": false,
+    "trial": {
+     "active": true,
+     "used": true,
+     "endsAt": "2026-12-29T09:12:00.000Z",
+     "daysLeft": 5,
+     "eligible": false
+    },
+    "paymentIssue": null,
+    "hasBillingPortal": true
+   },
+   "trial": {
+    "active": true,
+    "endsAt": "2026-12-29T09:12:00.000Z",
+    "chargeDate": "2026-12-29T09:12:00.000Z"
+   },
+   "plan": {
+    "interval": "month",
+    "priceCents": 500,
+    "lifetime": false
+   },
+   "emailMasked": "k•••••••••••@example.com",
+   "reference": "sub_fix…88",
+   "waitedMs": 0
+  }
+ }
+}

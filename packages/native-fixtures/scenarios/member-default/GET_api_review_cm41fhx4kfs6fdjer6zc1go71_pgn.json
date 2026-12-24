@@ -1,0 +1,8 @@
+{
+ "status": 200,
+ "headers": {
+  "content-type": "application/x-chess-pgn; charset=utf-8",
+  "content-disposition": "attachment; filename=\"replaychess-2026-12-19-opposite_sq.pgn\""
+ },
+ "body": "[Event \"Rated game\"]\n[Site \"ReplayChess\"]\n[Date \"2026.12.19\"]\n[White \"opposite_sq\"]\n[Black \"knightowl_88\"]\n[Result \"0-1\"]\n[ECO \"D20\"]\n[Opening \"Queen's Gambit Accepted: Accelerated Mannheim Variation\"]\n\n1. d4 d5 2. c4 dxc4 3. Qa4+ Bd7 4. Qxc4 Nf6 5. Nc3 Nc6 6. Nf3 Be6 7. Qd3 Ng4 8. h3 Nf6 9. e4 Bd7 10. d5 Nb4 11. Qd2 e6 12. e5 Nfxd5 13. a4 Bc5 14. Nxd5 Nxd5 15. Qd3 Bb4+ 16. Bd2 Nf4 17. Qd4 Bxd2+ 18. Nxd2 Nd5 19. Bd3 a5 20. O-O Nb4 21. Bb1 b6 22. Nf3 c5 23. Qg4 Qc7 24. Qxg7 O-O-O 25. Qxf7 Rhg8 26. Bxh7 Rgf8 27. Qh5 Be8 28. Qg4 Qxh7 29. Qxe6+ Bd7 30. Qxb6 Rxf3 31. Qxc5+ Bc6 32. gxf3 Qxh3 33. Rac1 Rg8# 0-1\n"
+}

@@ -1,0 +1,234 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "v": 1,
+   "ref": "cmj0b0wut6xw0u7v20rgm3fes",
+   "status": "done",
+   "game": {
+    "mode": "friend",
+    "source": "replay",
+    "startFen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+    "startPly": 0,
+    "tc": {
+     "label": "Rapid 10+0",
+     "timeClass": "rapid",
+     "initialSec": 600,
+     "incSec": 0
+    },
+    "result": "1-0",
+    "endLabel": "1–0 resigned",
+    "playedAt": "2026-12-18T20:03:00.000Z",
+    "playedAtLabel": "Dec 18",
+    "opening": {
+     "eco": "A45",
+     "name": "Indian Defense"
+    },
+    "legend": null
+   },
+   "players": {
+    "w": {
+     "name": "knightowl_88",
+     "rating": 1192,
+     "initials": "KN",
+     "kind": "member",
+     "isYou": true
+    },
+    "b": {
+     "name": "quiet_move_ana",
+     "rating": 1259,
+     "initials": "QU",
+     "kind": "member",
+     "isYou": false
+    }
+   },
+   "you": "w",
+   "moves": "d2d4 g8f6 e2e3 d7d6 f1d3 g7g6 c2c3 f8g7 f2f4 e8g8 g1f3 f8e8 e1g1 b8d7 e3e4 c7c5 e4e5 f6d5 d3e4 d7b6 d4c5 d6c5 d1e2 g7h6 f1d1 e7e6 c3c4 d8e7 c4d5 e6d5 e4d5 b6d5 d1d5 c8e6 d5d1 e6f5 b1c3 a8d8 c3d5 e7d7 d5f6",
+   "san": "d4 Nf6 e3 d6 Bd3 g6 c3 Bg7 f4 O-O Nf3 Re8 O-O Nbd7 e4 c5 e5 Nd5 Be4 N7b6 dxc5 dxc5 Qe2 Bh6 Rd1 e6 c4 Qe7 cxd5 exd5 Bxd5 Nxd5 Rxd5 Be6 Rd1 Bf5 Nc3 Rad8 Nd5 Qd7 Nf6+",
+   "clocks": [
+    600000,
+    600000,
+    595000,
+    597000,
+    591000,
+    595000,
+    587000,
+    593000,
+    585000,
+    586000,
+    575000,
+    576000,
+    572000,
+    566000,
+    562000,
+    557000,
+    558000,
+    540000,
+    553000,
+    530000,
+    542000,
+    525000,
+    533000,
+    497000,
+    527000,
+    478000,
+    521000,
+    439000,
+    516000,
+    438000,
+    509000,
+    426000,
+    505000,
+    423000,
+    501000,
+    410000,
+    492000,
+    378000,
+    483000,
+    342000,
+    477000
+   ],
+   "analysis": {
+    "version": 1,
+    "engineLabel": "Stockfish 18",
+    "depthLabel": "depth 18",
+    "gradedPlies": 41,
+    "totalPlies": 41,
+    "evals": [
+     52,
+     43,
+     39,
+     31,
+     48,
+     26,
+     43,
+     14,
+     30,
+     -32,
+     -23,
+     -26,
+     42,
+     22,
+     54,
+     50,
+     76,
+     78,
+     76,
+     77,
+     117,
+     123,
+     118,
+     101,
+     137,
+     126,
+     231,
+     255,
+     353,
+     394,
+     403,
+     402,
+     410,
+     405,
+     430,
+     432,
+     467,
+     469,
+     469,
+     475,
+     615,
+     629
+    ],
+    "best": "e2e4 g8f6 c2c4 d7d5 c2c4 e7e5 g1f3 e7e5 g1f3 e7e5 g1f3 c7c5 e3e4 d6d5 e3e4 e7e5 e4e5 f6d5 d3e4 e7e6 a2a4 d6c5 d1e2 f7f5 f1d1 h6f4 c3c4 h6f4 c4d5 e6d5 e4d5 b6d5 d1d5 b7b6 d5d1 e6g4 b1c3 a8d8 c3d5 d8d5 d5f6",
+    "j": "kkEEgEgEIEbIEgbgbbbgEbbgbIbIbbbbGEbEbbbIb",
+    "accuracy": {
+     "w": 97,
+     "b": 88
+    },
+    "phaseAccuracy": {
+     "w": [
+      96,
+      100,
+      -1
+     ],
+     "b": [
+      87,
+      88,
+      -1
+     ]
+    },
+    "phases": {
+     "middlegamePly": 34,
+     "endgamePly": null
+    },
+    "counts": {
+     "w": [
+      0,
+      0,
+      1,
+      13,
+      3,
+      2,
+      1,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0
+     ],
+     "b": [
+      0,
+      0,
+      0,
+      5,
+      6,
+      4,
+      1,
+      0,
+      0,
+      4,
+      0,
+      0,
+      0
+     ]
+    },
+    "failure": null,
+    "queue": null
+   },
+   "review": {
+    "textStatus": "ready",
+    "textJobQueued": false,
+    "summary": [
+     {
+      "t": "You played at 97 accuracy; your opponent at 88.",
+      "v": false
+     },
+     {
+      "t": "The game was decided on move 13 by your opponent’s e6.",
+      "v": false
+     },
+     {
+      "t": "Nothing big to fix in this one.",
+      "v": false
+     }
+    ],
+    "coachLine": {
+     "t": "The game was decided on move 13 by your opponent’s e6.",
+     "v": false
+    },
+    "phaseLine": "Opening won it · middlegame solid · endgame not reached",
+    "headline": "No blunders or mistakes",
+    "isClean": true,
+    "bestPly": 32,
+    "bestDecision": "Your best decision: 17.Rxd5, the only move that held.",
+    "moments": [],
+    "progress": {
+     "momentIndex": 0,
+     "startedAt": "2026-12-18T20:15:00.000Z",
+     "completedAt": "2026-12-18T20:22:00.000Z"
+    }
+   },
+   "share": null
+  }
+ }
+}

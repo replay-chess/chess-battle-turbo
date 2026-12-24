@@ -1,0 +1,818 @@
+{
+ "v": 1,
+ "scenario": "errors-403",
+ "extends": "member-default",
+ "title": "Everything answers 403",
+ "now": "2026-12-24T18:30:00.000Z",
+ "timeZone": "Europe/London",
+ "session": {
+  "signedIn": true,
+  "userRef": "cmuujys5j8ilp39q05a1srrg1",
+  "username": "knightowl_88",
+  "email": "knightowl_88@example.com",
+  "planSkipped": false
+ },
+ "routes": [
+  {
+   "method": "DELETE",
+   "path": "/api/me",
+   "file": "forbidden.json"
+  },
+  {
+   "method": "DELETE",
+   "path": "/api/subscription/change-plan",
+   "file": "forbidden.json"
+  },
+  {
+   "method": "DELETE",
+   "path": "/api/accounts/{provider}",
+   "file": "forbidden.json"
+  },
+  {
+   "method": "DELETE",
+   "path": "/api/challenges/{code}",
+   "file": "forbidden.json"
+  },
+  {
+   "method": "DELETE",
+   "path": "/api/share/{code}",
+   "file": "forbidden.json"
+  },
+  {
+   "method": "DELETE",
+   "path": "/api/shared-positions/{code}",
+   "file": "forbidden.json"
+  },
+  {
+   "method": "DELETE",
+   "path": "/api/me/blocks/{username}",
+   "file": "forbidden.json"
+  },
+  {
+   "method": "DELETE",
+   "path": "/api/me/push-subscriptions/{id}",
+   "file": "forbidden.json"
+  },
+  {
+   "method": "DELETE",
+   "path": "/api/train/cards/{ref}",
+   "file": "forbidden.json"
+  },
+  {
+   "method": "DELETE",
+   "path": "/api/tournaments/{slug}/participants/me",
+   "file": "forbidden.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/accounts",
+   "file": "forbidden.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/customer-portal",
+   "file": "forbidden.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/healthcheck",
+   "file": "forbidden.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/help",
+   "file": "forbidden.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/home",
+   "file": "forbidden.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/legends",
+   "file": "forbidden.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/openings",
+   "file": "forbidden.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/positions",
+   "file": "forbidden.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/return-target",
+   "file": "forbidden.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/search",
+   "file": "forbidden.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/subscription",
+   "file": "forbidden.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/tournaments",
+   "file": "forbidden.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/billing/activation",
+   "file": "forbidden.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/billing/details",
+   "file": "forbidden.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/billing/membership",
+   "file": "forbidden.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/catalog/lessons",
+   "file": "forbidden.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/coach/context",
+   "file": "forbidden.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/coach/suggestions",
+   "file": "forbidden.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/import/status",
+   "file": "forbidden.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/learn/progress",
+   "file": "forbidden.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/legacy/pickers",
+   "file": "forbidden.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/blocks",
+   "file": "forbidden.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/deletion-preview",
+   "file": "forbidden.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/export",
+   "file": "forbidden.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/games",
+   "file": "forbidden.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/milestones",
+   "file": "forbidden.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/profile",
+   "file": "forbidden.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/push-subscriptions",
+   "file": "forbidden.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/rating-history",
+   "file": "forbidden.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/search",
+   "file": "forbidden.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/stats",
+   "file": "forbidden.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/tournaments",
+   "file": "forbidden.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/openings/index",
+   "file": "forbidden.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/play/hub",
+   "file": "forbidden.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/players/search",
+   "file": "forbidden.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/practice/context",
+   "file": "forbidden.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/train/bank",
+   "file": "forbidden.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/train/prefs",
+   "file": "forbidden.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/train/themes",
+   "file": "forbidden.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/train/today",
+   "file": "forbidden.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/train/weakness",
+   "file": "forbidden.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/usernames/availability",
+   "file": "forbidden.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/challenges/{code}",
+   "file": "forbidden.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/games/{ref}",
+   "file": "forbidden.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/openings/{slug}",
+   "file": "forbidden.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/players/{username}",
+   "file": "forbidden.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/positions/{slug}",
+   "file": "forbidden.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/profile/{referenceId}",
+   "file": "forbidden.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/{ref}",
+   "file": "forbidden.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/share/{code}",
+   "file": "forbidden.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/shared-positions/{code}",
+   "file": "forbidden.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/tournament-invites/{code}",
+   "file": "forbidden.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/tournaments/{slug}",
+   "file": "forbidden.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/accounts/lichess/callback",
+   "file": "forbidden.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/accounts/lichess/start",
+   "file": "forbidden.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/export/download",
+   "file": "forbidden.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/games/export.pgn",
+   "file": "forbidden.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/players/search",
+   "file": "forbidden.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/profile/overview",
+   "file": "forbidden.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/billing/invoices/{paymentId}",
+   "file": "forbidden.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/catalog/legends/{slug}",
+   "file": "forbidden.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/coach/messages/{ref}",
+   "file": "forbidden.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/content/legal/{id}",
+   "file": "forbidden.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/learn/lessons/{slug}",
+   "file": "forbidden.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/train/sessions/{ref}",
+   "file": "forbidden.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/accounts/{provider}/preview",
+   "file": "forbidden.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/games/{ref}/pgn",
+   "file": "forbidden.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/players/{username}/games",
+   "file": "forbidden.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/players/{username}/me",
+   "file": "forbidden.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/players/{username}/milestones",
+   "file": "forbidden.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/players/{username}/rating-history",
+   "file": "forbidden.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/players/{username}/stats",
+   "file": "forbidden.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/{ref}/complete",
+   "file": "forbidden.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/{ref}/legend",
+   "file": "forbidden.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/{ref}/pgn",
+   "file": "forbidden.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/{ref}/status",
+   "file": "forbidden.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/tournaments/{slug}/me",
+   "file": "forbidden.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/tournaments/{slug}/participants",
+   "file": "forbidden.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/tournaments/{slug}/results",
+   "file": "forbidden.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/tournaments/{slug}/standings",
+   "file": "forbidden.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/coach/threads/{ref}/messages",
+   "file": "forbidden.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/play/legend/{slug}/resume",
+   "file": "forbidden.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/tournaments/{slug}/results/me",
+   "file": "forbidden.json"
+  },
+  {
+   "method": "PATCH",
+   "path": "/api/me/onboarding",
+   "file": "forbidden.json"
+  },
+  {
+   "method": "PATCH",
+   "path": "/api/me/preferences",
+   "file": "forbidden.json"
+  },
+  {
+   "method": "PATCH",
+   "path": "/api/me/profile",
+   "file": "forbidden.json"
+  },
+  {
+   "method": "PATCH",
+   "path": "/api/me/username",
+   "file": "forbidden.json"
+  },
+  {
+   "method": "PATCH",
+   "path": "/api/train/prefs",
+   "file": "forbidden.json"
+  },
+  {
+   "method": "PATCH",
+   "path": "/api/accounts/{provider}",
+   "file": "forbidden.json"
+  },
+  {
+   "method": "PATCH",
+   "path": "/api/share/{code}",
+   "file": "forbidden.json"
+  },
+  {
+   "method": "PATCH",
+   "path": "/api/review/{ref}/progress",
+   "file": "forbidden.json"
+  },
+  {
+   "method": "PATCH",
+   "path": "/api/review/{ref}/moments/{ply}",
+   "file": "forbidden.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/challenges",
+   "file": "forbidden.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/checkout",
+   "file": "forbidden.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/contact",
+   "file": "forbidden.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/feedback",
+   "file": "forbidden.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/games",
+   "file": "forbidden.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/reports",
+   "file": "forbidden.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/shared-positions",
+   "file": "forbidden.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/accounts/chesscom",
+   "file": "forbidden.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/billing/portal",
+   "file": "forbidden.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/billing/refresh",
+   "file": "forbidden.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/coach/hint",
+   "file": "forbidden.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/coach/messages",
+   "file": "forbidden.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/email/unsubscribe",
+   "file": "forbidden.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/me/blocks",
+   "file": "forbidden.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/me/export",
+   "file": "forbidden.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/me/push-devices",
+   "file": "forbidden.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/me/push-subscriptions",
+   "file": "forbidden.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/session/clear",
+   "file": "forbidden.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/subscription/cancel",
+   "file": "forbidden.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/subscription/change-plan",
+   "file": "forbidden.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/subscription/pause",
+   "file": "forbidden.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/subscription/payment-method",
+   "file": "forbidden.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/subscription/resume",
+   "file": "forbidden.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/train/attempts",
+   "file": "forbidden.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/train/sessions",
+   "file": "forbidden.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/accounts/chesscom/lookup",
+   "file": "forbidden.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/accounts/lichess/exchange",
+   "file": "forbidden.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/billing/iap/apple",
+   "file": "forbidden.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/billing/iap/google",
+   "file": "forbidden.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/me/avatar/upload-url",
+   "file": "forbidden.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/me/games/review-batch",
+   "file": "forbidden.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/subscription/change-plan/preview",
+   "file": "forbidden.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/train/weakness/recompute",
+   "file": "forbidden.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/train/weakness/seen",
+   "file": "forbidden.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/accounts/{provider}/sync",
+   "file": "forbidden.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/challenges/{code}/accept",
+   "file": "forbidden.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/challenges/{code}/decline",
+   "file": "forbidden.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/games/{ref}/checkpoint",
+   "file": "forbidden.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/games/{ref}/complete",
+   "file": "forbidden.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/import/{ref}/retry",
+   "file": "forbidden.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/review/{ref}/analyse",
+   "file": "forbidden.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/review/{ref}/complete",
+   "file": "forbidden.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/review/{ref}/retry",
+   "file": "forbidden.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/review/{ref}/share",
+   "file": "forbidden.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/tournaments/{slug}/end",
+   "file": "forbidden.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/tournaments/{slug}/participants",
+   "file": "forbidden.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/tournaments/{slug}/start",
+   "file": "forbidden.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/coach/messages/{ref}/feedback",
+   "file": "forbidden.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/coach/messages/{ref}/retry",
+   "file": "forbidden.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/coach/messages/{ref}/stop",
+   "file": "forbidden.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/learn/lessons/{slug}/progress",
+   "file": "forbidden.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/learn/openings/{slug}/drill",
+   "file": "forbidden.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/me/push-subscriptions/{id}/test",
+   "file": "forbidden.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/train/cards/{ref}/skip",
+   "file": "forbidden.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/train/sessions/{ref}/end",
+   "file": "forbidden.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/train/sessions/{ref}/extend",
+   "file": "forbidden.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/review/{ref}/legend/compute",
+   "file": "forbidden.json"
+  },
+  {
+   "method": "PUT",
+   "path": "/api/consent",
+   "file": "forbidden.json"
+  }
+ ],
+ "sockets": []
+}

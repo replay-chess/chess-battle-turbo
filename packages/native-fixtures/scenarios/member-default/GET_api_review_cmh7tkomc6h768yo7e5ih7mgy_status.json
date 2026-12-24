@@ -1,0 +1,34 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "v": 1,
+   "analysis": {
+    "status": "done",
+    "gradedPlies": 42,
+    "totalPlies": 42,
+    "failedAtPly": null,
+    "retryable": false,
+    "retryAt": null,
+    "code": null,
+    "etaSec": null
+   },
+   "review": {
+    "ready": true,
+    "accuracy": 88,
+    "momentsCount": 2,
+    "isClean": false,
+    "coachLine": "The game was decided on move 16 by your opponent’s Be3.",
+    "coachLineVerified": false
+   },
+   "comparison": null,
+   "bank": {
+    "count": 2,
+    "plies": [
+     11,
+     25
+    ]
+   }
+  }
+ }
+}

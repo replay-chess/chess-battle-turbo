@@ -1,0 +1,87 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "ref": "cmutfp8kr93yec2zr277uvbqb",
+   "variant": "default",
+   "kind": "puzzles",
+   "eyebrow": "Puzzles · session complete",
+   "title": "10 positions reviewed.",
+   "subtitle": "9 on the first try. The others come back sooner.",
+   "stats": {
+    "solved": 9,
+    "total": 10,
+    "firstTry": 9,
+    "withHint": 0,
+    "skipped": 0
+   },
+   "grades": [
+    {
+     "grade": "again",
+     "n": 1,
+     "intervalLabel": "< 10 min"
+    },
+    {
+     "grade": "hard",
+     "n": 0,
+     "intervalLabel": "2 days"
+    },
+    {
+     "grade": "good",
+     "n": 9,
+     "intervalLabel": "4 days"
+    },
+    {
+     "grade": "easy",
+     "n": 0,
+     "intervalLabel": "9 days"
+    }
+   ],
+   "themes": [
+    {
+     "key": "discoveredAttack",
+     "label": "Discovered attack",
+     "n": 2
+    },
+    {
+     "key": "fork",
+     "label": "Forks",
+     "n": 2
+    },
+    {
+     "key": "mateIn2",
+     "label": "Mate in 2",
+     "n": 2
+    },
+    {
+     "key": "pin",
+     "label": "Pins",
+     "n": 2
+    },
+    {
+     "key": "skewer",
+     "label": "Skewers",
+     "n": 2
+    }
+   ],
+   "milestone": null,
+   "rating": {
+    "value": 1389,
+    "delta": 23
+   },
+   "next": {
+    "puzzles": {
+     "href": "/train/puzzles?theme=fork&source=summary",
+     "note": "Forks, matched to your rating"
+    },
+    "lesson": {
+     "slug": "morphy-opera-game",
+     "title": "The Opera Game",
+     "minutes": 6,
+     "href": "/learn/lessons/morphy-opera-game?from=summary"
+    }
+   },
+   "graded": 10
+  }
+ }
+}

@@ -1,0 +1,54 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "v": 1,
+   "ref": "cmzwltlt61g31kjd1t89541z3",
+   "header": {
+    "eyebrow": "Review · vs Donald Byrne · 0–1",
+    "opponentName": "Donald Byrne",
+    "resultLabel": "0–1"
+   },
+   "accuracy": 99,
+   "moments": [],
+   "found": 0,
+   "reviewed": 0,
+   "isClean": true,
+   "bestDecision": "Your best decision: 17…Be6, a sound sacrifice.",
+   "brilliant": 2,
+   "standouts": [
+    {
+     "ply": 0,
+     "moveLabel": "17…",
+     "fenAfter": "r3r1k1/pp3pbp/1qp1b1p1/2B5/2BP4/Q1n2N2/P4PPP/3R1K1R w - - 4 18",
+     "san": "Be6",
+     "judgement": "brilliant",
+     "caption": "17…Be6 was a brilliant move."
+    },
+    {
+     "ply": 8,
+     "moveLabel": "21…",
+     "fenAfter": "r3r1k1/pp3pbp/2p1B1p1/2B5/3P4/Q4Nn1/P4PPP/3R1qKR w - - 7 22",
+     "san": "Qf1+",
+     "judgement": "brilliant",
+     "caption": "21…Qf1+ was a brilliant move."
+    },
+    {
+     "ply": 10,
+     "moveLabel": "22…",
+     "fenAfter": "r3r1k1/pp3pbp/2p1B1p1/2B5/3P4/Q4N2/P3nPPP/5RKR w - - 1 23",
+     "san": "Ne2#",
+     "judgement": "best",
+     "caption": "22…Ne2# finished the game."
+    }
+   ],
+   "bestThisMonth": false,
+   "partial": false,
+   "shareEnabled": true,
+   "added": 0,
+   "nextDueAt": null,
+   "nextDueLabel": null,
+   "drillHref": null
+  }
+ }
+}

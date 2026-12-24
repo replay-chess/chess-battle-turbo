@@ -1,0 +1,173 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "counts": {
+    "live": 2,
+    "upcoming": 28,
+    "finished": 4
+   },
+   "items": [
+    {
+     "ref": "cmdnyjigw59u7kqhzp821eic1",
+     "slug": "christmas-eve-arena",
+     "name": "The Seventeenth International Christmas Eve Arena of the Extraordinarily Patient Endgame Players",
+     "description": "Sixty minutes with five hundred players, every game from the Opera Game or the Game of the Century. Win twice in a row and your points double until you stop winning. Draws count one point. You can join until ten minutes before the end, and leave whenever dinner is ready.",
+     "clock": {
+      "initialSeconds": 180,
+      "incrementSeconds": 2,
+      "label": "Blitz 3+2",
+      "pool": "blitz"
+     },
+     "durationMinutes": 60,
+     "source": {
+      "order": 0,
+      "label": "The Opera Game, Paris Opera 1858",
+      "fen": "rn2kb1r/p3qppp/2p2n2/1p2p1B1/2B1P3/1QN5/PPP2PPP/R3K2R w KQkq - 0 10",
+      "sideToMove": "w",
+      "note": "Morphy’s position after 9…b5."
+     },
+     "positionsCount": 5,
+     "players": 500,
+     "cap": 500,
+     "liveGames": 231,
+     "phase": "live",
+     "startsAt": "2026-12-24T18:06:00.000Z",
+     "lobbyOpensAt": "2026-12-24T17:06:00.000Z",
+     "endsAt": "2026-12-24T19:06:00.000Z",
+     "lateJoinUntil": "2026-12-24T18:56:00.000Z",
+     "finishedAt": null,
+     "scoring": {
+      "win": 2,
+      "draw": 1,
+      "fire": true
+     },
+     "topAvatars": [
+      {
+       "ref": "cmnbdmfzzx7gs3hnu3ji97jh8",
+       "username": "MinorityAttack_W1040",
+       "displayName": "MinorityAttack_W1040",
+       "initials": "MI",
+       "avatarUrl": null,
+       "rating": 2480
+      },
+      {
+       "ref": "cmoa5whnhxp1gpnl8vekzgwqa",
+       "username": "Fianchetto_Fan_W1150",
+       "displayName": "Fianchetto_Fan_W1150",
+       "initials": "FI",
+       "avatarUrl": null,
+       "rating": 2350
+      },
+      {
+       "ref": "cml4wi6d0np91p04axc71hwaz",
+       "username": "Fianchetto_Fan_W1252",
+       "displayName": "Fianchetto_Fan_W1252",
+       "initials": "FI",
+       "avatarUrl": null,
+       "rating": 2644
+      },
+      {
+       "ref": "cmbryx6k3krkledujvlhfxo8q",
+       "username": "NimzoIndianNed_W1323",
+       "displayName": "NimzoIndianNed_W1323",
+       "initials": "NI",
+       "avatarUrl": null,
+       "rating": 2681
+      },
+      {
+       "ref": "cm4qzsdp8rbj59uevp49jc992",
+       "username": "Overprotector_WW1369",
+       "displayName": "Overprotector_WW1369",
+       "initials": "OV",
+       "avatarUrl": null,
+       "rating": 2143
+      }
+     ],
+     "visibility": "public"
+    },
+    {
+     "ref": "cm2fnmcomdnnz2uduatdls5ij",
+     "slug": "bullet-before-dinner",
+     "name": "Bullet Before Dinner",
+     "description": "Thirty minutes of 2+1 from Kasparov’s Immortal.",
+     "clock": {
+      "initialSeconds": 120,
+      "incrementSeconds": 1,
+      "label": "Bullet 2+1",
+      "pool": "bullet"
+     },
+     "durationMinutes": 30,
+     "source": {
+      "order": 0,
+      "label": "Kasparov’s Immortal, Wijk aan Zee 1999",
+      "fen": "b2r3r/k4p1p/p2q1np1/NppP4/3p1Q2/P4PPB/1PP4P/1K1RR3 w - - 1 24",
+      "sideToMove": "w",
+      "note": "Kasparov’s position after 23…Qd6."
+     },
+     "positionsCount": 1,
+     "players": 12,
+     "cap": 32,
+     "liveGames": 5,
+     "phase": "live",
+     "startsAt": "2026-12-24T18:15:00.000Z",
+     "lobbyOpensAt": "2026-12-24T17:15:00.000Z",
+     "endsAt": "2026-12-24T18:45:00.000Z",
+     "lateJoinUntil": "2026-12-24T18:35:00.000Z",
+     "finishedAt": null,
+     "scoring": {
+      "win": 2,
+      "draw": 1,
+      "fire": true
+     },
+     "topAvatars": [
+      {
+       "ref": "cmf0bzaw9uwxzm9fa7pqs6c3x",
+       "username": "isolani_ida",
+       "displayName": "isolani_ida",
+       "initials": "IS",
+       "avatarUrl": null,
+       "rating": 1385
+      },
+      {
+       "ref": "cmwljq17gydaasco03qo018ob",
+       "username": "smothered_sid",
+       "displayName": "smothered_sid",
+       "initials": "SM",
+       "avatarUrl": null,
+       "rating": 1257
+      },
+      {
+       "ref": "cmio19lcdsumt76ty0zu7skks",
+       "username": "minority_max",
+       "displayName": "minority_max",
+       "initials": "MI",
+       "avatarUrl": null,
+       "rating": 1248
+      },
+      {
+       "ref": "cmohedp5ct6tzd2c98eedxlnn",
+       "username": "gm_wannabe",
+       "displayName": "gm_wannabe",
+       "initials": "GM",
+       "avatarUrl": null,
+       "rating": 1330
+      },
+      {
+       "ref": "cm98ram2zvs08a1wquuohlexs",
+       "username": "tempo_tilda",
+       "displayName": "tempo_tilda",
+       "initials": "TE",
+       "avatarUrl": null,
+       "rating": 1102
+      }
+     ],
+     "visibility": "public"
+    }
+   ]
+  },
+  "meta": {
+   "nextCursor": null
+  }
+ }
+}

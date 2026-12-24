@@ -1,0 +1,41 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "v": 1,
+   "ref": "cm7aosgb6mtp6n4m9x2vykzpc",
+   "header": {
+    "eyebrow": "Review · vs kings_gambit_kim · 1–0",
+    "opponentName": "kings_gambit_kim",
+    "resultLabel": "1–0"
+   },
+   "accuracy": 86,
+   "moments": [
+    {
+     "ply": 36,
+     "moveLabel": "19.",
+     "fenAfter": "r2q3k/2p1br1n/p1n1p2B/4p3/p3P1RP/3P1N2/PPP1Q3/2K4R b - - 4 19",
+     "playedSan": "Rg4",
+     "bestSan": "Ng5",
+     "judgement": "blunder",
+     "why0": "Ng5 challenges the rook on f7.",
+     "result": null,
+     "inBank": true
+    }
+   ],
+   "found": 0,
+   "reviewed": 0,
+   "isClean": false,
+   "bestDecision": "Your best decision: 15.g5, a sound sacrifice.",
+   "brilliant": 1,
+   "standouts": [],
+   "bestThisMonth": false,
+   "partial": true,
+   "shareEnabled": true,
+   "added": 1,
+   "nextDueAt": "2026-12-23T08:00:00.000Z",
+   "nextDueLabel": "today",
+   "drillHref": "/train/bank/session?game=cm7aosgb6mtp6n4m9x2vykzpc"
+  }
+ }
+}

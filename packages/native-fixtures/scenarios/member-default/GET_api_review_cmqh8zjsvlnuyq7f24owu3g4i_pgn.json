@@ -1,0 +1,8 @@
+{
+ "status": 200,
+ "headers": {
+  "content-type": "application/x-chess-pgn; charset=utf-8",
+  "content-disposition": "attachment; filename=\"replaychess-2026-12-24-vera_b.pgn\""
+ },
+ "body": "[Event \"Casual game\"]\n[Site \"ReplayChess\"]\n[Date \"2026.12.24\"]\n[White \"vera_b\"]\n[Black \"knightowl_88\"]\n[Result \"0-1\"]\n[ECO \"C50\"]\n[Opening \"Italian Game: Rousseau Gambit\"]\n\n1. e4 e5 2. Nf3 Nc6 3. Bc4 f5 4. d3 fxe4 5. Ng5 d5 6. Bb3 a5 7. dxe4 Nd4 8. Bxd5 Qf6 9. Nf7 Bc5 10. Nxh8 Nb3 11. Qf3 Qxf3 12. gxf3 Nxa1 13. Bxg8 Nxc2+ 14. Kf1 Bh3+ 15. Kg1 Nd4 16. Nd2 Ne2# 0-1\n"
+}

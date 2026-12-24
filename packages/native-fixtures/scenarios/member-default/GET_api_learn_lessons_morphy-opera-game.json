@@ -1,0 +1,190 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "lesson": {
+    "slug": "morphy-opera-game",
+    "title": "The Opera Game",
+    "idea": "Development beats material",
+    "legend": {
+     "slug": "paul-morphy",
+     "short": "Morphy",
+     "name": "Paul Morphy"
+    },
+    "event": "Paris",
+    "year": 1858,
+    "whiteName": "Paul Morphy",
+    "blackName": "Duke of Brunswick & Count Isouard",
+    "legendColor": "w",
+    "orient": "w",
+    "startPly": 18,
+    "endPly": 33,
+    "intro": "Morphy, playing White, has just seen Black push b5. Press play and watch how fast his pieces arrive. The lesson stops three times for you to find his move.",
+    "story": "Paris, 1858. Morphy is at the opera, playing between acts against the Duke of Brunswick and Count Isouard, who consult on every move. He is already ahead in development, and he spends material to keep his pieces moving.",
+    "outro": "Rd8 is mate. Development beat material: Morphy mated with a rook and a bishop while Black still had a queen, a rook, a bishop and a knight.",
+    "playItOut": {
+     "positionSlug": "opera-game",
+     "fromMove": 10
+    },
+    "startFen": "rn2kb1r/p3qppp/2p2n2/1p2p1B1/2B1P3/1QN5/PPP2PPP/R3K2R w KQkq - 0 10",
+    "steps": [
+     {
+      "ply": 19,
+      "san": "Nxb5",
+      "uci": "c3b5",
+      "fen": "rn2kb1r/p3qppp/2p2n2/1N2p1B1/2B1P3/1Q6/PPP2PPP/R3K2R b KQkq - 0 10",
+      "narration": "Morphy takes the pawn on b5 and offers his knight to open lines toward the black king.",
+      "checkpoint": null
+     },
+     {
+      "ply": 20,
+      "san": "cxb5",
+      "uci": "c6b5",
+      "fen": "rn2kb1r/p3qppp/5n2/1p2p1B1/2B1P3/1Q6/PPP2PPP/R3K2R w KQkq - 0 11",
+      "narration": "Black takes the knight. The c-pawn has left c6, so the bishop can now take on b5 with check.",
+      "checkpoint": null
+     },
+     {
+      "ply": 21,
+      "san": "Bxb5+",
+      "uci": "c4b5",
+      "fen": "rn2kb1r/p3qppp/5n2/1B2p1B1/4P3/1Q6/PPP2PPP/R3K2R b KQkq - 0 11",
+      "narration": "Check. Black can block on c6 or d7, or step aside with the king. A piece that blocks on d7 will be pinned to the king.",
+      "checkpoint": null
+     },
+     {
+      "ply": 22,
+      "san": "Nbd7",
+      "uci": "b8d7",
+      "fen": "r3kb1r/p2nqppp/5n2/1B2p1B1/4P3/1Q6/PPP2PPP/R3K2R w KQkq - 1 12",
+      "narration": "Black blocks with the knight. It is pinned to the king.",
+      "checkpoint": null
+     },
+     {
+      "ply": 23,
+      "san": "O-O-O",
+      "uci": "e1c1",
+      "fen": "r3kb1r/p2nqppp/5n2/1B2p1B1/4P3/1Q6/PPP2PPP/2KR3R b kq - 2 12",
+      "narration": "Castling long brings the rook to the d-file in one move. The bishop and the rook now both attack d7.",
+      "checkpoint": null
+     },
+     {
+      "ply": 24,
+      "san": "Rd8",
+      "uci": "a8d8",
+      "fen": "3rkb1r/p2nqppp/5n2/1B2p1B1/4P3/1Q6/PPP2PPP/2KR3R w k - 3 13",
+      "narration": "The rook joins the guard: Black now defends d7 four times.",
+      "checkpoint": null
+     },
+     {
+      "ply": 25,
+      "san": "Rxd7",
+      "uci": "d1d7",
+      "fen": "3rkb1r/p2Rqppp/5n2/1B2p1B1/4P3/1Q6/PPP2PPP/2K4R b k - 0 13",
+      "narration": null,
+      "checkpoint": {
+       "prompt": "Your turn. Black defends d7 four times. What did Morphy play?",
+       "hint": "The knight on d7 is pinned to its king. Which of your pieces can take it?",
+       "correctText": "Correct: Rxd7, the rook takes the pinned knight. Whatever takes back on d7 is pinned in turn.",
+       "badge": "best",
+       "alsoAccept": []
+      }
+     },
+     {
+      "ply": 26,
+      "san": "Rxd7",
+      "uci": "d8d7",
+      "fen": "4kb1r/p2rqppp/5n2/1B2p1B1/4P3/1Q6/PPP2PPP/2K4R w k - 0 14",
+      "narration": "Black takes back with the rook. The black rook on d7 is pinned as well.",
+      "checkpoint": null
+     },
+     {
+      "ply": 27,
+      "san": "Rd1",
+      "uci": "h1d1",
+      "fen": "4kb1r/p2rqppp/5n2/1B2p1B1/4P3/1Q6/PPP2PPP/2KR4 b k - 1 14",
+      "narration": "The second rook joins the attack on d7. The black rook there is pinned to its king and cannot move.",
+      "checkpoint": null
+     },
+     {
+      "ply": 28,
+      "san": "Qe6",
+      "uci": "e7e6",
+      "fen": "4kb1r/p2r1ppp/4qn2/1B2p1B1/4P3/1Q6/PPP2PPP/2KR4 w k - 2 15",
+      "narration": "Black offers a queen trade: from e6 the queen attacks White’s queen on b3.",
+      "checkpoint": null
+     },
+     {
+      "ply": 29,
+      "san": "Bxd7+",
+      "uci": "b5d7",
+      "fen": "4kb1r/p2B1ppp/4qn2/4p1B1/4P3/1Q6/PPP2PPP/2KR4 b k - 0 15",
+      "narration": "Bishop takes the rook with check. Black takes back with the knight, though Ke7, Kd8 and Qxd7 were also legal.",
+      "checkpoint": null
+     },
+     {
+      "ply": 30,
+      "san": "Nxd7",
+      "uci": "f6d7",
+      "fen": "4kb1r/p2n1ppp/4q3/4p1B1/4P3/1Q6/PPP2PPP/2KR4 w k - 0 16",
+      "narration": "Now only the knight on d7 stands between White’s rook and d8. Only the black king guards d8.",
+      "checkpoint": null
+     },
+     {
+      "ply": 31,
+      "san": "Qb8+",
+      "uci": "b3b8",
+      "fen": "1Q2kb1r/p2n1ppp/4q3/4p1B1/4P3/8/PPP2PPP/2KR4 b k - 1 16",
+      "narration": null,
+      "checkpoint": {
+       "prompt": "Your turn. Only one black piece guards d8. What did Morphy play?",
+       "hint": "A check that the knight must answer. It is a sacrifice.",
+       "correctText": "Correct, because the queen sacrifice drags the knight away from d7: Qb8+!!",
+       "badge": "brilliant",
+       "alsoAccept": []
+      }
+     },
+     {
+      "ply": 32,
+      "san": "Nxb8",
+      "uci": "d7b8",
+      "fen": "1n2kb1r/p4ppp/4q3/4p1B1/4P3/8/PPP2PPP/2KR4 w k - 0 17",
+      "narration": "Forced. The knight takes the queen, and the d-file is open.",
+      "checkpoint": null
+     },
+     {
+      "ply": 33,
+      "san": "Rd8#",
+      "uci": "d1d8",
+      "fen": "1n1Rkb1r/p4ppp/4q3/4p1B1/4P3/8/PPP2PPP/2K5 b k - 1 17",
+      "narration": null,
+      "checkpoint": {
+       "prompt": "Your turn. Finish it the way Morphy did.",
+       "hint": "The rook on d1 has a clear path.",
+       "correctText": "Correct: Rd8 is mate. The bishop on g5 protects the rook, so the king cannot take it.",
+       "badge": "best",
+       "alsoAccept": []
+      }
+     }
+    ],
+    "durationSec": 360,
+    "contentVersion": 1,
+    "legendIndex": {
+     "order": 1,
+     "total": 1
+    }
+   },
+   "progress": {
+    "status": "in_progress",
+    "lastPly": 25,
+    "contentVersion": 1,
+    "bestStars": 0,
+    "lastStars": 0,
+    "attempts": 1,
+    "checkpoints": {
+     "25": "first_try"
+    }
+   }
+  }
+ }
+}

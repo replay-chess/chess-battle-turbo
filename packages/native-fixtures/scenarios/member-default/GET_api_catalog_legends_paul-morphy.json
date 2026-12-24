@@ -1,0 +1,68 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "card": {
+    "slug": "paul-morphy",
+    "ref": "cmse2wrr1xqruidnmvbr2l744",
+    "name": "Paul Morphy",
+    "initials": "PM",
+    "years": "1837–1884",
+    "living": false,
+    "eraKey": "romantic",
+    "style": "Attacking",
+    "portrait": {
+     "url96": "fixture://images/legend-paul-morphy",
+     "url256": "fixture://images/legend-paul-morphy",
+     "credit": "Public domain"
+    },
+    "positionsCount": 1,
+    "lessonsCount": 1,
+    "playSlug": "opera-game"
+   },
+   "short": "Morphy",
+   "birthPlace": "New Orleans",
+   "bio": "American prodigy who beat Europe’s leading players in 1858 and showed how quickly development wins. The Opera Game is still the first model game most players see.",
+   "themes": [
+    "Attack",
+    "Development"
+   ],
+   "lessons": [
+    {
+     "slug": "morphy-opera-game",
+     "title": "The Opera Game",
+     "sub": "Development beats material",
+     "fen": "rn2kb1r/p3qppp/2p2n2/1p2p1B1/2B1P3/1QN5/PPP2PPP/R3K2R w KQkq - 0 10",
+     "orient": "w"
+    }
+   ],
+   "positions": [
+    {
+     "position": {
+      "slug": "opera-game",
+      "title": "The Opera Game",
+      "white": "Paul Morphy",
+      "black": "Duke Karl of Brunswick and Count Isouard",
+      "event": "Paris Opera",
+      "year": 1858,
+      "fen": "rn2kb1r/p3qppp/2p2n2/1p2p1B1/2B1P3/1QN5/PPP2PPP/R3K2R w KQkq - 0 10",
+      "sideToMove": "w",
+      "heroSide": "w",
+      "themes": [
+       "attack"
+      ],
+      "blurb": "Morphy is two pieces ahead in development. Find the sacrifice that opens the king’s file.",
+      "tc": {
+       "initialSeconds": 300,
+       "incrementSeconds": 3
+      },
+      "label": "The Opera Game, move 10. White to move.",
+      "availableFrom": null
+     },
+     "title": "The Opera Game"
+    }
+   ],
+   "articles": []
+  }
+ }
+}

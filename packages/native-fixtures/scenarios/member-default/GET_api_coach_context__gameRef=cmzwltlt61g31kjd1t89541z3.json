@@ -1,0 +1,96 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "scope": "game",
+   "thread": null,
+   "messages": [],
+   "nextCursor": null,
+   "game": {
+    "ref": "cmzwltlt61g31kjd1t89541z3",
+    "opponentName": "Donald Byrne",
+    "userName": "knightowl_88",
+    "userRating": null,
+    "opponentRating": 1600,
+    "opponentRatingLabel": "1600",
+    "userColor": "b",
+    "result": "0-1",
+    "openingName": "Grünfeld Defense"
+   },
+   "analysis": {
+    "status": "done",
+    "gradedPlies": 11,
+    "totalPlies": 11
+   },
+   "quota": {
+    "state": "ok",
+    "scope": null,
+    "period": "month",
+    "remainingToday": 26,
+    "remainingPeriod": 113,
+    "resetsAt": "2026-12-25T00:00:00.000Z",
+    "label": "ENGINE-CHECKED ANSWERS"
+   },
+   "limits": {
+    "questionMaxChars": 500
+   },
+   "plyView": {
+    "ply": 0,
+    "position": {
+     "fen": "r3r1k1/pp3pbp/1qp3p1/2B5/2BP2b1/Q1n2N2/P4PPP/3R1K1R b - - 3 17",
+     "sideToMove": "b",
+     "orient": "b",
+     "lastMove": null,
+     "label": "Start position · Black to move"
+    },
+    "explain": null,
+    "starter": {
+     "sentences": [
+      "I’ve been through your game against Donald Byrne. No mistakes went into your Mistake Bank. Your best decision: 17…Be6.",
+      "Pick a question, or play a move on the board to ask “what if”. Every answer is checked against the engine before you see it."
+     ]
+    },
+    "suggestions": [
+     {
+      "key": "why_good",
+      "label": "Why was 17…Be6 brilliant?"
+     },
+     {
+      "key": "plan",
+      "label": "What’s the plan here?"
+     },
+     {
+      "key": "threat",
+      "label": "What is White threatening?"
+     },
+     {
+      "key": "what_if",
+      "label": "What if Qxc5?"
+     }
+    ],
+    "engineLine": {
+     "fen": "r3r1k1/pp3pbp/1qp3p1/2B5/2BP2b1/Q1n2N2/P4PPP/3R1K1R b - - 3 17",
+     "moveNo": 17,
+     "sideToMove": "b",
+     "san": [
+      "Be6",
+      "Qxc3",
+      "Qxc5",
+      "dxc5",
+      "Bxc3",
+      "Bxe6"
+     ],
+     "uci": [
+      "g4e6",
+      "a3c3",
+      "b6c5",
+      "d4c5",
+      "g7c3",
+      "c4e6"
+     ],
+     "evalText": "−2.3"
+    }
+   }
+  }
+ }
+}

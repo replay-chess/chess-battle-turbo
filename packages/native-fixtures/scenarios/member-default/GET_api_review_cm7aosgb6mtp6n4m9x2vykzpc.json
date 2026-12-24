@@ -1,0 +1,285 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "v": 1,
+   "ref": "cm7aosgb6mtp6n4m9x2vykzpc",
+   "status": "done",
+   "game": {
+    "mode": "imported",
+    "source": "lichess",
+    "startFen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+    "startPly": 0,
+    "tc": {
+     "label": "Blitz 3+2",
+     "timeClass": "blitz",
+     "initialSec": 180,
+     "incSec": 2
+    },
+    "result": "1-0",
+    "endLabel": "1–0 checkmate",
+    "playedAt": "2026-12-19T22:18:00.000Z",
+    "playedAtLabel": "Dec 19",
+    "opening": {
+     "eco": "C30",
+     "name": "King's Gambit Declined: Queen's Knight Defense"
+    },
+    "legend": null
+   },
+   "players": {
+    "w": {
+     "name": "knightowl_88",
+     "rating": 1402,
+     "initials": "KN",
+     "kind": "member",
+     "isYou": true
+    },
+    "b": {
+     "name": "kings_gambit_kim",
+     "rating": 1391,
+     "initials": "KI",
+     "kind": "external",
+     "isYou": false
+    }
+   },
+   "you": "w",
+   "moves": "e2e4 e7e5 f2f4 b8c6 g1f3 f8c5 f1c4 d7d6 d2d3 h7h6 b1c3 g8f6 d1e2 e8g8 c1d2 c8e6 c4e6 f7e6 e1c1 a7a6 f4e5 d6e5 c3a4 c5e7 g2g4 f6h7 h2h4 b7b5 g4g5 b5a4 g5h6 g7h6 d2h6 f8f7 d1g1 g8h8 g1g4 e7f6 h1g1 d8e7 e2g2 c6d4 g4g8 a8g8 g2g8",
+   "san": "e4 e5 f4 Nc6 Nf3 Bc5 Bc4 d6 d3 h6 Nc3 Nf6 Qe2 O-O Bd2 Be6 Bxe6 fxe6 O-O-O a6 fxe5 dxe5 Na4 Be7 g4 Nh7 h4 b5 g5 bxa4 gxh6 gxh6 Bxh6 Rf7 Rdg1+ Kh8 Rg4 Bf6 Rhg1 Qe7 Qg2 Nd4 Rg8+ Rxg8 Qxg8#",
+   "clocks": [
+    180000,
+    180000,
+    182000,
+    180000,
+    183000,
+    178000,
+    184000,
+    178000,
+    185000,
+    178000,
+    185000,
+    177000,
+    185000,
+    177000,
+    183000,
+    178000,
+    182000,
+    179000,
+    183000,
+    178000,
+    181000,
+    179000,
+    175000,
+    174000,
+    168000,
+    169000,
+    168000,
+    170000,
+    166000,
+    169000,
+    167000,
+    168000,
+    166000,
+    154000,
+    153000,
+    155000,
+    148000,
+    154000,
+    148000,
+    153000,
+    140000,
+    150000,
+    134000,
+    145000,
+    134000
+   ],
+   "analysis": {
+    "version": 1,
+    "engineLabel": "Stockfish 18",
+    "depthLabel": "depth 18",
+    "gradedPlies": 45,
+    "totalPlies": 45,
+    "evals": [
+     38,
+     41,
+     39,
+     -42,
+     28,
+     23,
+     44,
+     -26,
+     -30,
+     -34,
+     16,
+     -7,
+     50,
+     -18,
+     -15,
+     -46,
+     30,
+     14,
+     -2,
+     -20,
+     42,
+     43,
+     48,
+     1,
+     31,
+     -12,
+     31,
+     30,
+     51,
+     51,
+     61,
+     49,
+     197,
+     195,
+     357,
+     360,
+     385,
+     63,
+     207,
+     190,
+     353,
+     390,
+     29998,
+     29999,
+     29999,
+     30000
+    ],
+    "best": "e2e4 e7e6 g1f3 e5f4 g1f3 e5f4 c2c3 g8f6 d2d3 g8f6 c2c3 c8g4 c3a4 c6d4 f4f5 c8g4 f4f5 f7e6 e1c1 e5f4 f4e5 d6e5 e2e1 c5a7 e2e1 b7b5 h2h4 c6d4 g4g5 b5a4 g5h6 a4a3 d2h6 g8h8 d1g1 g8h8 f3g5 e7f8 h1g1 a4a3 e2g2 e7e8 g4g8 a8g8 g2g8",
+    "j": "kkkkkEIEbggIIEgIEbbIbbggggbEBbbMbMbbXMbMbXbFb",
+    "accuracy": {
+     "w": 86,
+     "b": 77
+    },
+    "phaseAccuracy": {
+     "w": [
+      83,
+      85,
+      -1
+     ],
+     "b": [
+      86,
+      69,
+      -1
+     ]
+    },
+    "phases": {
+     "middlegamePly": 15,
+     "endgamePly": null
+    },
+    "counts": {
+     "w": [
+      0,
+      1,
+      0,
+      11,
+      1,
+      4,
+      3,
+      0,
+      0,
+      2,
+      0,
+      0,
+      1
+     ],
+     "b": [
+      0,
+      0,
+      0,
+      4,
+      4,
+      3,
+      2,
+      1,
+      0,
+      3,
+      4,
+      0,
+      1
+     ]
+    },
+    "failure": null,
+    "queue": null
+   },
+   "review": {
+    "textStatus": "ready",
+    "textJobQueued": false,
+    "summary": [
+     {
+      "t": "You played at 86 accuracy; your opponent at 77.",
+      "v": false
+     },
+     {
+      "t": "The game was decided on move 20 by your opponent’s Qe7.",
+      "v": false
+     },
+     {
+      "t": "1 moment is worth a second look.",
+      "v": false
+     }
+    ],
+    "coachLine": {
+     "t": "The game was decided on move 20 by your opponent’s Qe7.",
+     "v": false
+    },
+    "phaseLine": "Opening equal · middlegame won it · endgame not reached",
+    "headline": "Opponent’s Qe7 decided it · move 20",
+    "isClean": false,
+    "bestPly": 28,
+    "bestDecision": "Your best decision: 15.g5, a sound sacrifice.",
+    "moments": [
+     {
+      "ply": 36,
+      "moveLabel": "19.",
+      "judgement": "blunder",
+      "playedUci": "g1g4",
+      "playedSan": "Rg4",
+      "bestUci": "f3g5",
+      "bestSan": "Ng5",
+      "accept": [
+       "f3g5"
+      ],
+      "line": "f3g5 e7g5 h4g5",
+      "lineSan": "Ng5 Bxg5+ hxg5",
+      "winBefore": 80.5,
+      "winAfter": 55.8,
+      "intent": "improve",
+      "ask": "Move 19. You are better here. What would you play?",
+      "why": [
+       {
+        "t": "Ng5 challenges the rook on f7.",
+        "v": false
+       },
+       {
+        "t": "You lose about 25 win% points, so this is a blunder.",
+        "v": false
+       }
+      ],
+      "plan": {
+       "attack": "You were thinking: attack. The engine’s idea here was to improve a piece: Ng5 challenges the rook on f7.",
+       "defend": "You were thinking: defend. The engine’s idea here was to improve a piece: Ng5 challenges the rook on f7.",
+       "trade": "You were thinking: trade. The engine’s idea here was to improve a piece: Ng5 challenges the rook on f7.",
+       "improve": "Right instinct. Ng5 challenges the rook on f7.",
+       "unsure": "The engine’s idea here was to improve a piece: Ng5."
+      },
+      "inBank": true,
+      "card": {
+       "ref": "m_MTuhJzynU3lBWd",
+       "dueLabel": "Today"
+      },
+      "result": null,
+      "attempts": 0
+     }
+    ],
+    "progress": {
+     "momentIndex": 0,
+     "startedAt": null,
+     "completedAt": null
+    }
+   },
+   "share": null
+  }
+ }
+}

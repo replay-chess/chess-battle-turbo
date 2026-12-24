@@ -1,0 +1,45 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "state": "active",
+   "reason": null,
+   "resumeUrl": null,
+   "entitlement": {
+    "state": "member",
+    "member": true,
+    "entitled": true,
+    "paywall": true,
+    "planKey": "yearly",
+    "interval": "year",
+    "priceCents": null,
+    "status": "active",
+    "currentPeriodEnd": "2027-12-05T10:04:00.000Z",
+    "cancelAtPeriodEnd": false,
+    "trial": {
+     "active": false,
+     "used": true,
+     "endsAt": "2026-12-05T10:04:00.000Z",
+     "daysLeft": null,
+     "eligible": false
+    },
+    "paymentIssue": null,
+    "hasBillingPortal": false,
+    "managedBy": "app_store"
+   },
+   "trial": {
+    "active": false,
+    "endsAt": "2026-12-05T10:04:00.000Z",
+    "chargeDate": null
+   },
+   "plan": {
+    "interval": "year",
+    "priceCents": 500,
+    "lifetime": false
+   },
+   "emailMasked": "k•••••••••••@example.com",
+   "reference": "sub_fix…88",
+   "waitedMs": 0
+  }
+ }
+}

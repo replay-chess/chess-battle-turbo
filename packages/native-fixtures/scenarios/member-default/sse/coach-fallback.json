@@ -1,0 +1,93 @@
+{
+ "status": 200,
+ "headers": {
+  "content-type": "text/event-stream"
+ },
+ "events": [
+  {
+   "afterMs": 180,
+   "id": "0",
+   "event": "meta",
+   "data": {
+    "threadRef": "cm3ekb078sasg1xhekwd7hu77",
+    "userMessageRef": "cmfo4e47r2kj082t39aagl9up",
+    "coachMessageRef": "cmsim3bdx3sfted0c01yhxvdx",
+    "model": "llm",
+    "replay": false
+   }
+  },
+  {
+   "afterMs": 60,
+   "id": "1",
+   "event": "status",
+   "data": {
+    "phase": "thinking"
+   }
+  },
+  {
+   "afterMs": 60,
+   "id": "2",
+   "event": "status",
+   "data": {
+    "phase": "rechecking"
+   }
+  },
+  {
+   "afterMs": 900,
+   "id": "3",
+   "event": "fallback",
+   "data": {
+    "reason": "unverified",
+    "text": "I’m not certain about this one. Here is the engine’s best line instead. Its explanation didn’t pass our checks.",
+    "engineLine": {
+     "fen": "r2r2k1/p1q2pp1/2p2n1p/5b2/8/1PNNP1bP/P1P1B1P1/R2Q1RK1 w - - 1 19",
+     "moveNo": 19,
+     "sideToMove": "w",
+     "san": [
+      "Rxf5",
+      "Re8",
+      "Rf3",
+      "Nh5",
+      "Nf4",
+      "Bxf4"
+     ],
+     "uci": [
+      "f1f5",
+      "d8e8",
+      "f5f3",
+      "f6h5",
+      "d3f4",
+      "g3f4"
+     ],
+     "evalText": "+2.8"
+    }
+   }
+  },
+  {
+   "afterMs": 40,
+   "id": "4",
+   "event": "quota",
+   "data": {
+    "state": "ok",
+    "scope": null,
+    "period": "month",
+    "remainingToday": 26,
+    "remainingPeriod": 113,
+    "resetsAt": "2026-12-25T00:00:00.000Z",
+    "label": "ENGINE-CHECKED ANSWERS"
+   }
+  },
+  {
+   "afterMs": 20,
+   "id": "5",
+   "event": "done",
+   "data": {
+    "verified": false,
+    "counted": false,
+    "truncated": false,
+    "stopped": false
+   }
+  }
+ ],
+ "end": "close"
+}

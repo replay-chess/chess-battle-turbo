@@ -1,0 +1,128 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "lesson": {
+    "slug": "anderssen-immortal-game",
+    "title": "The Immortal Game",
+    "idea": "Three pieces are enough to mate",
+    "legend": {
+     "slug": "adolf-anderssen",
+     "short": "Anderssen",
+     "name": "Adolf Anderssen"
+    },
+    "event": "London",
+    "year": 1851,
+    "whiteName": "Adolf Anderssen",
+    "blackName": "Lionel Kieseritzky",
+    "legendColor": "w",
+    "orient": "w",
+    "startPly": 38,
+    "endPly": 45,
+    "intro": "Anderssen has given up both rooks. Black is far ahead in material, but his queen stands on a1, far from his king.",
+    "story": "London, 1851. During a break in the first international tournament, Anderssen and Kieseritzky played a casual game that became the most famous of its century.",
+    "outro": "Be7 is mate. White gave up a bishop, two rooks and the queen, and the three pieces that were left did the work.",
+    "playItOut": {
+     "positionSlug": "anderssen-kieseritzky-1851",
+     "fromMove": 18
+    },
+    "startFen": "rnb1k1nr/p2p1ppp/3B4/1p1NPN1P/6P1/3P1Q2/P1P5/q4Kb1 w kq - 0 20",
+    "steps": [
+     {
+      "ply": 39,
+      "san": "Ke2",
+      "uci": "f1e2",
+      "fen": "rnb1k1nr/p2p1ppp/3B4/1p1NPN1P/6P1/3P1Q2/P1P1K3/q5b1 b kq - 1 20",
+      "narration": "The king steps out of the check. White is two rooks down and threatens a mating attack.",
+      "checkpoint": null
+     },
+     {
+      "ply": 40,
+      "san": "Na6",
+      "uci": "b8a6",
+      "fen": "r1b1k1nr/p2p1ppp/n2B4/1p1NPN1P/6P1/3P1Q2/P1P1K3/q5b1 w kq - 2 21",
+      "narration": "The knight guards c7, but the king is still alone.",
+      "checkpoint": null
+     },
+     {
+      "ply": 41,
+      "san": "Nxg7+",
+      "uci": "f5g7",
+      "fen": "r1b1k1nr/p2p1pNp/n2B4/1p1NP2P/6P1/3P1Q2/P1P1K3/q5b1 b kq - 0 21",
+      "narration": "A knight check first. The king has only one square.",
+      "checkpoint": {
+       "prompt": "Your turn. Which check did Anderssen start with?",
+       "hint": "The knight on f5 can take a pawn with check.",
+       "correctText": "Correct: Nxg7+, and the king must go to d8.",
+       "badge": "best",
+       "alsoAccept": []
+      }
+     },
+     {
+      "ply": 42,
+      "san": "Kd8",
+      "uci": "e8d8",
+      "fen": "r1bk2nr/p2p1pNp/n2B4/1p1NP2P/6P1/3P1Q2/P1P1K3/q5b1 w - - 1 22",
+      "narration": "Kd8 is the only legal move.",
+      "checkpoint": null
+     },
+     {
+      "ply": 43,
+      "san": "Qf6+",
+      "uci": "f3f6",
+      "fen": "r1bk2nr/p2p1pNp/n2B1Q2/1p1NP2P/6P1/3P4/P1P1K3/q5b1 b - - 2 22",
+      "narration": null,
+      "checkpoint": {
+       "prompt": "Your turn. The knight on g8 guards e7. What did Anderssen play?",
+       "hint": "Give up your strongest piece to pull that knight away.",
+       "correctText": "Correct: Qf6+!! The knight must take, and e7 is free.",
+       "badge": "brilliant",
+       "alsoAccept": []
+      }
+     },
+     {
+      "ply": 44,
+      "san": "Nxf6",
+      "uci": "g8f6",
+      "fen": "r1bk3r/p2p1pNp/n2B1n2/1p1NP2P/6P1/3P4/P1P1K3/q5b1 w - - 0 23",
+      "narration": "Forced. The knight takes the queen and leaves e7 unguarded.",
+      "checkpoint": null
+     },
+     {
+      "ply": 45,
+      "san": "Be7#",
+      "uci": "d6e7",
+      "fen": "r1bk3r/p2pBpNp/n4n2/1p1NP2P/6P1/3P4/P1P1K3/q5b1 b - - 1 23",
+      "narration": null,
+      "checkpoint": {
+       "prompt": "Your turn. Finish the game.",
+       "hint": "The bishop on d6 has one more step to make.",
+       "correctText": "Correct: Be7 is mate. Two knights and a bishop cover every square around the king.",
+       "badge": "best",
+       "alsoAccept": []
+      }
+     }
+    ],
+    "durationSec": 240,
+    "contentVersion": 1,
+    "legendIndex": {
+     "order": 1,
+     "total": 1
+    }
+   },
+   "progress": {
+    "status": "completed",
+    "lastPly": null,
+    "contentVersion": 1,
+    "bestStars": 3,
+    "lastStars": 3,
+    "attempts": 1,
+    "checkpoints": {
+     "41": "first_try",
+     "43": "first_try",
+     "45": "first_try"
+    }
+   }
+  }
+ }
+}

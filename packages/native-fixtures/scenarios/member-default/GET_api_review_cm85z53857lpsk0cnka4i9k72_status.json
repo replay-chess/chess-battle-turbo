@@ -1,0 +1,34 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "v": 1,
+   "analysis": {
+    "status": "done",
+    "gradedPlies": 71,
+    "totalPlies": 71,
+    "failedAtPly": null,
+    "retryable": false,
+    "retryAt": null,
+    "code": null,
+    "etaSec": null
+   },
+   "review": {
+    "ready": true,
+    "accuracy": 91,
+    "momentsCount": 2,
+    "isClean": false,
+    "coachLine": "The game was decided on move 6 by your opponent’s Nxc2+.",
+    "coachLineVerified": false
+   },
+   "comparison": null,
+   "bank": {
+    "count": 2,
+    "plies": [
+     20,
+     26
+    ]
+   }
+  }
+ }
+}

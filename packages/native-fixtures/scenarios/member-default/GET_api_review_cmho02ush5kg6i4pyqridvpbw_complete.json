@@ -1,0 +1,52 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "v": 1,
+   "ref": "cmho02ush5kg6i4pyqridvpbw",
+   "header": {
+    "eyebrow": "Review · vs lucena_now · 1–0",
+    "opponentName": "lucena_now",
+    "resultLabel": "1–0"
+   },
+   "accuracy": 78,
+   "moments": [
+    {
+     "ply": 1,
+     "moveLabel": "10…",
+     "fenAfter": "rn2kb1r/p3qppp/5n2/1p2p1B1/2B1P3/1Q6/PPP2PPP/R3K2R w KQkq - 0 11",
+     "playedSan": "cxb5",
+     "bestSan": "Qb4+",
+     "judgement": "inaccuracy",
+     "why0": "Qb4+ gives check.",
+     "result": "found_retry",
+     "inBank": false
+    },
+    {
+     "ply": 9,
+     "moveLabel": "14…",
+     "fenAfter": "rn3b1r/p4ppp/1k2qn2/1B2p1B1/4P3/1Q6/PPP2PPP/2KR3R w - - 7 15",
+     "playedSan": "Qe6",
+     "bestSan": "Qb4",
+     "judgement": "blunder",
+     "why0": "Qb4 challenges the queen on b3.",
+     "result": "revealed",
+     "inBank": true
+    }
+   ],
+   "found": 1,
+   "reviewed": 2,
+   "isClean": false,
+   "bestDecision": "Your best decision: 11…Kd8.",
+   "brilliant": 0,
+   "standouts": [],
+   "bestThisMonth": false,
+   "partial": false,
+   "shareEnabled": true,
+   "added": 1,
+   "nextDueAt": "2026-12-23T08:00:00.000Z",
+   "nextDueLabel": "today",
+   "drillHref": "/train/bank/session?game=cmho02ush5kg6i4pyqridvpbw"
+  }
+ }
+}

@@ -1,0 +1,97 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "scope": "game",
+   "thread": null,
+   "messages": [],
+   "nextCursor": null,
+   "game": {
+    "ref": "cmqh8zjsvlnuyq7f24owu3g4i",
+    "opponentName": "vera_b",
+    "userName": "knightowl_88",
+    "userRating": 1195,
+    "opponentRating": 1287,
+    "userRatingLabel": "1195",
+    "opponentRatingLabel": "1287",
+    "userColor": "b",
+    "result": "0-1",
+    "openingName": "Italian Game: Rousseau Gambit"
+   },
+   "analysis": {
+    "status": "done",
+    "gradedPlies": 32,
+    "totalPlies": 32
+   },
+   "quota": {
+    "state": "ok",
+    "scope": null,
+    "period": "month",
+    "remainingToday": 26,
+    "remainingPeriod": 113,
+    "resetsAt": "2026-12-25T00:00:00.000Z",
+    "label": "ENGINE-CHECKED ANSWERS"
+   },
+   "limits": {
+    "questionMaxChars": 500
+   },
+   "plyView": {
+    "ply": 11,
+    "position": {
+     "fen": "r1bqkbnr/ppp3pp/2n5/3pp1N1/4p3/1B1P4/PPP2PPP/RNBQK2R b KQkq - 1 6",
+     "sideToMove": "b",
+     "orient": "b",
+     "lastMove": {
+      "from": "c4",
+      "to": "b3",
+      "san": "Bb3"
+     },
+     "label": "After 6.Bb3 · Black to move"
+    },
+    "explain": null,
+    "starter": {
+     "sentences": [
+      "I’ve been through your game against vera_b. This is the moment that mattered: after 6.Bb3 you played 6…a5, and the review marked it a blunder.",
+      "Ask me why, pick a question, or play a move on the board to ask “what if”. Every answer is checked against the engine before you see it."
+     ]
+    },
+    "suggestions": [
+     {
+      "key": "why_marked",
+      "label": "Why was 6…a5 a blunder?"
+     },
+     {
+      "key": "plan",
+      "label": "What’s the plan here?"
+     },
+     {
+      "key": "what_if",
+      "label": "What if Qxg5?"
+     }
+    ],
+    "engineLine": {
+     "fen": "r1bqkbnr/ppp3pp/2n5/3pp1N1/4p3/1B1P4/PPP2PPP/RNBQK2R b KQkq - 1 6",
+     "moveNo": 6,
+     "sideToMove": "b",
+     "san": [
+      "exd3",
+      "Nc3",
+      "Nf6",
+      "O-O",
+      "dxc2",
+      "Qd3"
+     ],
+     "uci": [
+      "e4d3",
+      "b1c3",
+      "g8f6",
+      "e1g1",
+      "d3c2",
+      "d1d3"
+     ],
+     "evalText": "−1.4"
+    }
+   }
+  }
+ }
+}

@@ -1,0 +1,8 @@
+{
+ "status": 200,
+ "headers": {
+  "content-type": "application/x-chess-pgn; charset=utf-8",
+  "content-disposition": "attachment; filename=\"replaychess-2026-12-04-st_george_dragon.pgn\""
+ },
+ "body": "[Event \"Casual game\"]\n[Site \"ReplayChess\"]\n[Date \"2026.12.04\"]\n[White \"st_george_dragon\"]\n[Black \"knightowl_88\"]\n[Result \"1-0\"]\n[ECO \"C00\"]\n[Opening \"French Defense: St. George Defense\"]\n\n1. e4 e6 2. d4 a6 3. Nc3 h6 4. Nf3 Nf6 5. Bd3 Nc6 6. b3 Nb4 7. Bb2 Nxd3+ 8. Qxd3 d6 9. O-O-O Be7 10. Rde1 Bd7 11. e5 Ng4 12. Qe2 d5 13. h3 Bg5+ 14. Kb1 Nxf2 15. Qxf2 b5 16. h4 Be7 17. Qg3 Rg8 18. a3 b4 19. axb4 Bxb4 20. Rd1 Qe7 21. Qf2 O-O-O 22. Na4 Ba3 23. Bxa3 Qxa3 24. Nc5 Kb8 25. Qe2 Bb5 26. Qd2 Ka7 27. Rc1 c6 28. Rhe1 Kb8 29. Re3 Kc7 30. c4 dxc4 31. bxc4 Ba4 32. Rxa3 1-0\n"
+}

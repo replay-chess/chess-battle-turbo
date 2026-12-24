@@ -1,0 +1,48 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "played": true,
+   "rank": 16,
+   "of": 19,
+   "score": 2,
+   "games": 1,
+   "w": 1,
+   "d": 0,
+   "l": 0,
+   "ratingDelta": 22,
+   "bestGame": {
+    "gameRef": "cmos00oyf2jyxdoahkv50s9j1",
+    "headline": "79% accuracy",
+    "opponent": {
+     "ref": "cmi66w3xfey4yio8ualnxv8u1",
+     "username": "knightrider_ro",
+     "displayName": "knightrider_ro",
+     "initials": "KN",
+     "avatarUrl": null,
+     "rating": 1214
+    }
+   },
+   "coachMoments": 3,
+   "pendingAnalyses": 0,
+   "rows": [
+    {
+     "gameRef": "cmos00oyf2jyxdoahkv50s9j1",
+     "result": "win",
+     "opponent": {
+      "ref": "cmi66w3xfey4yio8ualnxv8u1",
+      "username": "knightrider_ro",
+      "displayName": "knightrider_ro",
+      "initials": "KN",
+      "avatarUrl": null,
+      "rating": 1214
+     },
+     "note": "Opponent’s Ka7 decided it · move 46",
+     "points": 2,
+     "fire": false,
+     "playedAt": "2026-12-15T20:27:00.000Z"
+    }
+   ]
+  }
+ }
+}

@@ -1,0 +1,106 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "snapshot": {
+    "v": 2,
+    "ref": "cmy5zdy7xl5f7lgyaj7a71j4l",
+    "seq": 0,
+    "serverNow": 1798137017110,
+    "mode": "TOURNAMENT",
+    "rated": true,
+    "timeClass": "blitz",
+    "tc": {
+     "initialMs": 180000,
+     "incrementMs": 2000,
+     "label": "3+2"
+    },
+    "header": {
+     "left": "Donald Byrne vs Bobby Fischer 1956",
+     "right": "Blitz 3+2 · unrated"
+    },
+    "position": {
+     "name": "The Game of the Century",
+     "event": "Rosenwald Memorial, New York",
+     "year": 1956,
+     "sideToMove": "b",
+     "afterLabel": "after 17.Kf1",
+     "legendSide": "b"
+    },
+    "startFen": "r3r1k1/pp3pbp/1qp3p1/2B5/2BP2b1/Q1n2N2/P4PPP/3R1K1R b - - 3 17",
+    "startPly": 33,
+    "prefix": {
+     "sans": "Nf3 Nf6 c4 g6 Nc3 Bg7 d4 O-O Bf4 d5 Qb3 dxc4 Qxc4 c6 e4 Nbd7 Rd1 Nb6 Qc5 Bg4 Bg5 Na4 Qa3 Nxc3 bxc3 Nxe4 Bxe7 Qb6 Bc4 Nxc3 Bc5 Rfe8+ Kf1",
+     "startMoveNo": 1,
+     "startsBlack": false
+    },
+    "moves": "",
+    "clocksMs": [],
+    "fen": "r3r1k1/pp3pbp/1qp3p1/2B5/2BP2b1/Q1n2N2/P4PPP/3R1K1R b - - 3 17",
+    "turn": "b",
+    "inCheck": false,
+    "phase": "waiting",
+    "study": null,
+    "firstMove": null,
+    "clocks": {
+     "w": 180000,
+     "b": 180000,
+     "run": null,
+     "at": 1798137017110
+    },
+    "frozen": null,
+    "players": {
+     "w": {
+      "ref": "cmwajxy1gvwzrvnep7qidl73g",
+      "displayName": "e4_enjoyer",
+      "initials": "EE",
+      "avatarUrl": null,
+      "rating": 1185,
+      "isBot": false,
+      "online": false,
+      "graceEndsAt": null
+     },
+     "b": {
+      "ref": "cmuujys5j8ilp39q05a1srrg1",
+      "displayName": "knightowl_88",
+      "initials": "KN",
+      "avatarUrl": "fixture://images/avatar-knightowl",
+      "rating": 1107,
+      "isBot": false,
+      "online": false,
+      "graceEndsAt": null
+     }
+    },
+    "you": {
+     "role": "player",
+     "color": "b"
+    },
+    "drawOffer": null,
+    "canOfferAtPly": {
+     "w": 0,
+     "b": 0
+    },
+    "rematch": null,
+    "spectators": 0,
+    "result": null,
+    "tournament": {
+     "slug": "christmas-eve-arena",
+     "name": "Christmas Eve Arena",
+     "endsAt": 1798138800000,
+     "arenaClosed": false,
+     "place": null,
+     "of": 24,
+     "points": null,
+     "fire": false
+    },
+    "status": "IN_PROGRESS",
+    "watchable": true,
+    "updatedAt": 1798137017110,
+    "rev": 0
+   },
+   "ratings": null,
+   "pairCapped": false,
+   "positionSlug": "byrne-fischer-1956"
+  }
+ }
+}

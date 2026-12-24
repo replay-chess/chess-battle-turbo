@@ -1,0 +1,145 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "player": {
+    "username": "gm_wannabe",
+    "displayName": "gm_wannabe",
+    "initials": "GM",
+    "avatarUrl": null,
+    "headline": {
+     "label": "Rapid",
+     "rating": 1388
+    },
+    "bio": null,
+    "countryCode": null,
+    "joinedAt": "2026-09-14T08:00:00.000Z",
+    "visibility": "public",
+    "ratings": {
+     "bullet": {
+      "rating": 1265,
+      "peak": 1301,
+      "games": 40,
+      "provisional": false
+     },
+     "blitz": {
+      "rating": 1330,
+      "peak": 1382,
+      "games": 118,
+      "provisional": false
+     },
+     "rapid": {
+      "rating": 1388,
+      "peak": 1416,
+      "games": 74,
+      "provisional": false
+     }
+    },
+    "gamesTotal": 232,
+    "gamesImported": 0,
+    "linked": [],
+    "ref": "cmohedp5ct6tzd2c98eedxlnn"
+   },
+   "access": "full",
+   "overview": {
+    "defaultPool": "rapid",
+    "ratingHistory": {
+     "pool": "rapid",
+     "points": [
+      [
+       1791916200,
+       1326
+      ],
+      [
+       1793125800,
+       1340
+      ],
+      [
+       1794335400,
+       1331
+      ],
+      [
+       1795285800,
+       1352
+      ],
+      [
+       1796322600,
+       1364
+      ],
+      [
+       1797100200,
+       1356
+      ],
+      [
+       1797705000,
+       1377
+      ],
+      [
+       1798050600,
+       1388
+      ]
+     ],
+     "first": 1326,
+     "last": 1388,
+     "peak": 1388,
+     "peakAt": "2026-12-23T18:30:00.000Z",
+     "delta": 62,
+     "aria": "rapid rating over 90 days, from 1326 to 1388, peak 1388"
+    },
+    "recentGames": [
+     {
+      "ref": "cm6svdzdjemjdje8dre8bcqy4",
+      "color": "b",
+      "result": "win",
+      "opponent": {
+       "name": "knightowl_88",
+       "rating": 1184,
+       "kind": "member"
+      },
+      "headline": null,
+      "opening": {
+       "eco": "B20",
+       "name": "Sicilian Defense: Bowdler Attack"
+      },
+      "positionTitle": null,
+      "tc": {
+       "label": "Rapid 10+0",
+       "timeClass": "rapid"
+      },
+      "playedAt": "2026-12-10T19:31:00.000Z",
+      "playedAtLabel": "Dec 10",
+      "ratingDelta": 11,
+      "source": "replay",
+      "finalFen": "r1b3k1/1p3ppp/1p6/4p3/1P6/8/P3NP1P/3K4 w - - 0 21",
+      "analysisStatus": "none",
+      "momentsCount": 0,
+      "accuracy": null,
+      "hasComparison": false
+     }
+    ],
+    "strengths": null,
+    "strengthsProgress": {
+     "analysed": 0,
+     "needed": 20
+    },
+    "milestones": [
+     {
+      "kind": "RATING_PEAK",
+      "key": "rapid",
+      "title": "New rapid peak 1388",
+      "detail": null,
+      "fen": null,
+      "href": null,
+      "progress": 1,
+      "target": 1,
+      "achievedAt": "2026-12-23T18:30:00.000Z"
+     }
+    ]
+   },
+   "states": {
+    "newUser": false,
+    "notLinked": true
+   }
+  }
+ }
+}

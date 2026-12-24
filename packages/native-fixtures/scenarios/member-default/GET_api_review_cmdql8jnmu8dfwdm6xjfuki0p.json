@@ -1,0 +1,443 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "v": 1,
+   "ref": "cmdql8jnmu8dfwdm6xjfuki0p",
+   "status": "done",
+   "game": {
+    "mode": "tournament",
+    "source": "replay",
+    "startFen": "r3r1k1/pp3pbp/1qp3p1/2B5/2BP2b1/Q1n2N2/P4PPP/3R1K1R b - - 3 17",
+    "startPly": 33,
+    "tc": {
+     "label": "Blitz 3+2",
+     "timeClass": "blitz",
+     "initialSec": 180,
+     "incSec": 2
+    },
+    "result": "1-0",
+    "endLabel": "1–0 checkmate",
+    "playedAt": "2026-12-06T20:14:00.000Z",
+    "playedAtLabel": "Dec 6",
+    "opening": {
+     "eco": "D92",
+     "name": "Grünfeld Defense"
+    },
+    "legend": null
+   },
+   "players": {
+    "w": {
+     "name": "bishop_pair_bob",
+     "rating": 1283,
+     "initials": "BI",
+     "kind": "member",
+     "isYou": false
+    },
+    "b": {
+     "name": "knightowl_88",
+     "rating": 1052,
+     "initials": "KN",
+     "kind": "member",
+     "isYou": true
+    }
+   },
+   "you": "b",
+   "moves": "c3b5 c4f7 g8f7 a3b3 g4e6 f3g5 f7g8 g5e6 b6a5 e6g5 e8e6 b3e6 g8h8 g2g3 b5c7 e6c4 h7h6 g5f7 h8h7 f7e5 a5b5 c4b5 c6b5 h2h4 a8c8 h4h5 b7b6 c5d6 g7e5 d4e5 c7e6 d6b4 c8c2 h5g6 h7g8 b4e7 g8g7 d1d6 e6d4 h1h6 c2f2 f1f2 d4e6 h6h7 g7g6 d6e6 g6h7 f2f3 b5b4 e7b4 h7g7 e6c6 b6b5 f3g4 a7a6 c6c7 g7g6 a2a3 a6a5 b4d2 a5a4 d2c3 g6h6 c3b4 h6g6 e5e6 g6f6 e6e7 f6f7 c7c6 f7e8 c6c8 e8f7 e7e8q f7f6 b4c3",
+   "san": "Nb5 Bxf7+ Kxf7 Qb3+ Be6 Ng5+ Kg8 Nxe6 Qa5 Ng5+ Re6 Qxe6+ Kh8 g3 Nc7 Qc4 h6 Nf7+ Kh7 Ne5 Qb5 Qxb5 cxb5 h4 Rc8 h5 b6 Bd6 Bxe5 dxe5 Ne6 Bb4 Rc2 hxg6+ Kg8 Be7 Kg7 Rd6 Nd4 Rxh6 Rxf2+ Kxf2 Ne6 Rh7+ Kxg6 Rxe6+ Kxh7 Kf3 b4 Bxb4 Kg7 Rc6 b5 Kg4 a6 Rc7+ Kg6 a3 a5 Bd2 a4 Bc3 Kh6 Bb4 Kg6 e6 Kf6 e7 Kf7 Rc6 Ke8 Rc8+ Kf7 e8=Q+ Kf6 Bc3#",
+   "clocks": [
+    174165,
+    176246,
+    172492,
+    176654,
+    164981,
+    171224,
+    161632,
+    169956,
+    162445,
+    162850,
+    157420,
+    159906,
+    156557,
+    151124,
+    149856,
+    146504,
+    147317,
+    146046,
+    138940,
+    139750,
+    134725,
+    137616,
+    134672,
+    129644,
+    128781,
+    125834,
+    127052,
+    126186,
+    119485,
+    120700,
+    116080,
+    119376,
+    116837,
+    112214,
+    111756,
+    109214,
+    110837,
+    100376,
+    104080,
+    95700,
+    101485,
+    95186,
+    93052,
+    88834,
+    88781,
+    86644,
+    88672,
+    78616,
+    82725,
+    74750,
+    80940,
+    75046,
+    73317,
+    69504,
+    69856,
+    68124,
+    70557,
+    60906,
+    65420,
+    57850,
+    64445,
+    48956,
+    57632,
+    44224,
+    54981,
+    43654,
+    46492,
+    37246,
+    42165,
+    38185,
+    42000,
+    37664,
+    35997,
+    38183,
+    37037,
+    39743
+   ],
+   "analysis": {
+    "version": 1,
+    "engineLabel": "Stockfish 18",
+    "depthLabel": "depth 18",
+    "gradedPlies": 76,
+    "totalPlies": 76,
+    "evals": [
+     -180,
+     105,
+     86,
+     278,
+     282,
+     274,
+     270,
+     267,
+     261,
+     29995,
+     29995,
+     29995,
+     29996,
+     29996,
+     540,
+     29996,
+     454,
+     454,
+     467,
+     459,
+     454,
+     470,
+     443,
+     465,
+     438,
+     465,
+     457,
+     533,
+     518,
+     508,
+     509,
+     539,
+     530,
+     598,
+     593,
+     614,
+     613,
+     642,
+     674,
+     718,
+     933,
+     1571,
+     29994,
+     29994,
+     822,
+     1192,
+     1301,
+     1587,
+     29987,
+     29992,
+     851,
+     29987,
+     1293,
+     29992,
+     29995,
+     29995,
+     29995,
+     29995,
+     29996,
+     29996,
+     29996,
+     29997,
+     29997,
+     29997,
+     29997,
+     29997,
+     29995,
+     29995,
+     29996,
+     29996,
+     29996,
+     29996,
+     29997,
+     29997,
+     29998,
+     29999,
+     30000
+    ],
+    "best": "g4e6 c4f7 g8h8 f3g5 g4e6 f3g5 f7g8 g5e6 b5d4 e6d8 e8e6 b3e6 g8h8 g5f7 h7h6 g5f7 a5b5 h2h4 h8h7 h2h4 b7b6 f1g2 c7b5 c5a3 c7d5 d1c1 g6g5 h5g6 g6h5 d4e5 c7e6 h5g6 g6h5 h5g6 h7h8 d1d7 g8g7 d1d6 g7g6 h1h6 c2c1 f1f2 d4e6 d6e6 g7g6 f2e3 g6h7 f2e3 h7g7 f3f4 a7a5 f3f4 a7a6 f3e4 a7a5 g4f5 g7g6 b4d2 a6a5 b4a5 b5b4 d2b4 b5b4 g4f5 h6g6 c7a7 g6f6 e6e7 f6f7 c7c8 f7e8 c6c8 e8f7 e7e8q f7g7 b4c3",
+    "j": "XbXEbGbGXEbbFXXXEEbEEEEEEEgEEbbEgbEEbbEbEbbMbEbEEMMIIEEEbEbEEEEEFEbbbEbbbbEb",
+    "accuracy": {
+     "w": 95,
+     "b": 84
+    },
+    "phaseAccuracy": {
+     "w": [
+      -1,
+      82,
+      99
+     ],
+     "b": [
+      -1,
+      60,
+      98
+     ]
+    },
+    "phases": {
+     "middlegamePly": 0,
+     "endgamePly": 29
+    },
+    "counts": {
+     "w": [
+      0,
+      0,
+      2,
+      11,
+      20,
+      0,
+      0,
+      0,
+      0,
+      1,
+      2,
+      0,
+      2
+     ],
+     "b": [
+      0,
+      0,
+      0,
+      15,
+      13,
+      2,
+      0,
+      2,
+      0,
+      1,
+      1,
+      0,
+      4
+     ]
+    },
+    "failure": null,
+    "queue": null
+   },
+   "review": {
+    "textStatus": "ready",
+    "textJobQueued": false,
+    "summary": [
+     {
+      "t": "You played at 84 accuracy; your opponent at 95.",
+      "v": false
+     },
+     {
+      "t": "Your endgame was the strongest part (98).",
+      "v": false
+     },
+     {
+      "t": "The game turned on move 18, when Kxf7 missed Kh8.",
+      "v": false
+     },
+     {
+      "t": "3 moments are worth a second look.",
+      "v": false
+     }
+    ],
+    "coachLine": {
+     "t": "The game turned on move 18, when Kxf7 missed Kh8.",
+     "v": false
+    },
+    "phaseLine": "Opening not reached · middlegame lost the thread · endgame solid",
+    "headline": "Blunder · move 18",
+    "isClean": false,
+    "bestPly": 4,
+    "bestDecision": "Your best decision: 19…Be6.",
+    "moments": [
+     {
+      "ply": 0,
+      "moveLabel": "17…",
+      "judgement": "blunder",
+      "playedUci": "c3b5",
+      "playedSan": "Nb5",
+      "bestUci": "g4e6",
+      "bestSan": "Be6",
+      "accept": [
+       "g4e6"
+      ],
+      "line": "g4e6 a3c3 b6c5 d4c5 g7c3 c4e6 e8e6",
+      "lineSan": "Be6 Qxc3 Qxc5 dxc5 Bxc3 Bxe6 Rxe6",
+      "winBefore": 66,
+      "winAfter": 40.5,
+      "intent": "improve",
+      "ask": "Move 17. You are better here. What would you play?",
+      "why": [
+       {
+        "t": "Be6 challenges the bishop on c4.",
+        "v": false
+       },
+       {
+        "t": "After Nb5, Bxf7+ gives a check.",
+        "v": false
+       },
+       {
+        "t": "You lose about 26 win% points, so this is a blunder.",
+        "v": false
+       }
+      ],
+      "plan": {
+       "attack": "You were thinking: attack. The engine’s idea here was to improve a piece: Be6 challenges the bishop on c4.",
+       "defend": "You were thinking: defend. The engine’s idea here was to improve a piece: Be6 challenges the bishop on c4.",
+       "trade": "You were thinking: trade. The engine’s idea here was to improve a piece: Be6 challenges the bishop on c4.",
+       "improve": "Right instinct. Be6 challenges the bishop on c4.",
+       "unsure": "The engine’s idea here was to improve a piece: Be6."
+      },
+      "inBank": true,
+      "card": {
+       "ref": "m_33YKpcWfICAbh",
+       "dueLabel": "Jan 17"
+      },
+      "result": "found_retry",
+      "attempts": 2
+     },
+     {
+      "ply": 8,
+      "moveLabel": "21…",
+      "judgement": "blunder",
+      "playedUci": "b6a5",
+      "playedSan": "Qa5",
+      "bestUci": "b5d4",
+      "bestSan": "Nxd4",
+      "accept": [
+       "b5d4"
+      ],
+      "line": "b5d4 e6d4 b6b3 d4b3",
+      "lineSan": "Nxd4 Nxd4+ Qxb3 Nxb3",
+      "winBefore": 27.7,
+      "winAfter": 2.5,
+      "intent": "attack",
+      "ask": "Move 21. You are under pressure. What would you play?",
+      "why": [
+       {
+        "t": "Nxd4 aims the knight at the king.",
+        "v": false
+       },
+       {
+        "t": "After Qa5, Nd8+ gives a check.",
+        "v": false
+       },
+       {
+        "t": "You lose about 25 win% points, so this is a blunder.",
+        "v": false
+       }
+      ],
+      "plan": {
+       "attack": "Right instinct. Nxd4 aims the knight at the king.",
+       "defend": "You were thinking: defend. The engine’s idea here was to attack: Nxd4 aims the knight at the king.",
+       "trade": "You were thinking: trade. The engine’s idea here was to attack: Nxd4 aims the knight at the king.",
+       "improve": "You were thinking: improve a piece. The engine’s idea here was to attack: Nxd4 aims the knight at the king.",
+       "unsure": "The engine’s idea here was to attack: Nxd4."
+      },
+      "inBank": false,
+      "card": null,
+      "result": "revealed",
+      "attempts": 2
+     },
+     {
+      "ply": 14,
+      "moveLabel": "24…",
+      "judgement": "blunder",
+      "playedUci": "b5c7",
+      "playedSan": "Nc7",
+      "bestUci": "b5d6",
+      "bestSan": "Nd6",
+      "accept": [
+       "b5d6",
+       "g7h6",
+       "g7f8"
+      ],
+      "line": "b5d6 h2h4 a8e8 e6d6",
+      "lineSan": "Nd6 h4 Re8 Qxd6",
+      "winBefore": 12,
+      "winAfter": 2.5,
+      "intent": "improve",
+      "ask": "Move 24. You are under pressure. What would you play?",
+      "why": [
+       {
+        "t": "Nd6 brings the knight to d6.",
+        "v": false
+       },
+       {
+        "t": "After Nc7, Nf7+ gives a check.",
+        "v": false
+       },
+       {
+        "t": "You lose about 10 win% points, so this is a blunder.",
+        "v": false
+       }
+      ],
+      "plan": {
+       "attack": "You were thinking: attack. The engine’s idea here was to improve a piece: Nd6 brings the knight to d6.",
+       "defend": "You were thinking: defend. The engine’s idea here was to improve a piece: Nd6 brings the knight to d6.",
+       "trade": "You were thinking: trade. The engine’s idea here was to improve a piece: Nd6 brings the knight to d6.",
+       "improve": "Right instinct. Nd6 brings the knight to d6.",
+       "unsure": "The engine’s idea here was to improve a piece: Nd6."
+      },
+      "inBank": false,
+      "card": null,
+      "result": "found",
+      "attempts": 1
+     }
+    ],
+    "progress": {
+     "momentIndex": 3,
+     "startedAt": "2026-12-06T20:26:00.000Z",
+     "completedAt": "2026-12-06T20:33:00.000Z"
+    }
+   },
+   "share": null
+  }
+ }
+}

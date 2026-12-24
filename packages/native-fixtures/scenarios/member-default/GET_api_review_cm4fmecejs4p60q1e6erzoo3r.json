@@ -1,0 +1,329 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "v": 1,
+   "ref": "cm4fmecejs4p60q1e6erzoo3r",
+   "status": "done",
+   "game": {
+    "mode": "tournament",
+    "source": "replay",
+    "startFen": "rn2kb1r/p3qppp/2p2n2/1p2p1B1/2B1P3/1QN5/PPP2PPP/R3K2R w KQkq - 0 10",
+    "startPly": 18,
+    "tc": {
+     "label": "Blitz 3+2",
+     "timeClass": "blitz",
+     "initialSec": 180,
+     "incSec": 2
+    },
+    "result": "1-0",
+    "endLabel": "1–0 checkmate",
+    "playedAt": "2026-12-22T19:52:00.000Z",
+    "playedAtLabel": "Dec 22",
+    "opening": {
+     "eco": "C41",
+     "name": "Philidor Defense"
+    },
+    "legend": null
+   },
+   "players": {
+    "w": {
+     "name": "knightowl_88",
+     "rating": 1093,
+     "initials": "KN",
+     "kind": "member",
+     "isYou": true
+    },
+    "b": {
+     "name": "pawnstorm22",
+     "rating": 1081,
+     "initials": "PA",
+     "kind": "member",
+     "isYou": false
+    }
+   },
+   "you": "w",
+   "moves": "c3b5 e7b4 b3b4 f8b4 c2c3 c6b5 c4b5 b8d7 a1d1 b4a5 g5f6 g7f6 b5d7 e8e7 d7a4 a8d8 a4b3 h8g8 d1d8 g8g2 d8d1 g2g4 f2f3 g4h4 h2h3 a5b6 d1d2 b6a5 e1d1 a5c7 h1e1 h7h5 b3c4 a7a5 d1e2 c7d8 c4a6 e7e6 e1h1 d8b6 a6b5 e6e7 d2d7 e7e8 d7c7 e8d8 c7f7 a5a4 b5a4 d8c8 f7h7 f6f5 a4d7 c8b7 d7a4 b7b8 a4c6 b6a7 c6d5 f5e4 d5e4 b8c8 h1d1 a7g1 e4f5 c8b8 d1d8",
+   "san": "Nxb5 Qb4+ Qxb4 Bxb4+ c3 cxb5 Bxb5+ Nbd7 Rd1 Ba5 Bxf6 gxf6 Bxd7+ Ke7 Ba4 Rad8 Bb3 Rhg8 Rxd8 Rxg2 Rd1 Rg4 f3 Rh4 h3 Bb6 Rd2 Ba5 Kd1 Bc7 Re1 h5 Bc4 a5 Ke2 Bd8 Ba6 Ke6 Rh1 Bb6 Bb5 Ke7 Rd7+ Ke8 Rc7+ Kd8 Rxf7 a4 Bxa4 Kc8 Rh7 f5 Bd7+ Kb7 Ba4+ Kb8 Bc6 Ba7 Bd5 fxe4 Bxe4 Kc8 Rd1 Bg1 Bf5+ Kb8 Rd8#",
+   "clocks": [
+    173081,
+    175162,
+    170324,
+    174486,
+    161729,
+    167972,
+    157296,
+    165620,
+    157025,
+    157430,
+    150916,
+    153402,
+    148969,
+    153536,
+    141184,
+    147832,
+    137561,
+    146290,
+    138100,
+    138910,
+    132801,
+    135692,
+    131664,
+    136636,
+    124689,
+    131742,
+    121876,
+    131010,
+    113225,
+    124440,
+    108736,
+    122032,
+    108409,
+    113786,
+    102244,
+    109702,
+    100241,
+    109780,
+    92400,
+    104020,
+    88721,
+    102422,
+    89204,
+    94986,
+    83849,
+    91712,
+    82656,
+    92600,
+    75625,
+    87650,
+    72756,
+    86862,
+    64049,
+    80236,
+    59504,
+    77772,
+    59121,
+    69470,
+    52900,
+    65330,
+    50841,
+    65352,
+    42944,
+    59536,
+    39209,
+    57882,
+    40816
+   ],
+   "analysis": {
+    "version": 1,
+    "engineLabel": "Stockfish 18",
+    "depthLabel": "depth 18",
+    "gradedPlies": 67,
+    "totalPlies": 67,
+    "evals": [
+     304,
+     339,
+     318,
+     315,
+     320,
+     328,
+     329,
+     329,
+     353,
+     229,
+     396,
+     408,
+     408,
+     368,
+     388,
+     396,
+     399,
+     311,
+     380,
+     388,
+     588,
+     581,
+     592,
+     578,
+     590,
+     576,
+     586,
+     584,
+     592,
+     615,
+     625,
+     590,
+     599,
+     588,
+     634,
+     577,
+     648,
+     570,
+     706,
+     610,
+     618,
+     613,
+     649,
+     698,
+     763,
+     655,
+     753,
+     874,
+     29994,
+     998,
+     1142,
+     758,
+     807,
+     862,
+     848,
+     744,
+     787,
+     791,
+     1357,
+     869,
+     985,
+     985,
+     1485,
+     29993,
+     29998,
+     29999,
+     29999,
+     30000
+    ],
+    "best": "c3b5 e7b4 b3b4 f8b4 c2c3 c6b5 c4b5 e8e7 c3b4 a8b8 g5f6 g7f6 d1d7 e8e7 e1e2 h8d8 e1e2 d8d4 d1d8 a5d8 d8d2 a5b6 f2f3 g4g8 d1d2 a5b6 e1d2 h4f4 e1d1 h4f4 d1c2 h4h3 d1c2 h4h3 d1c2 h4h3 e1d1 d8b6 e1d1 d8b6 a6c4 f6f5 d2d7 e7f8 d7d6 e8f8 c7f7 d8c8 h1d1 h4h3 h1d1 c8b8 a4d7 c8c7 d7f5 b6c7 a4c6 b6c5 h1d1 a7c5 d5e4 h4f4 h1d1 a7d4 e4f5 c8b8 d1d8",
+    "j": "GbbbGbGEIMGbgbEEIgbIEEbEEbEEbEEEEEEggggbEEbEggbMMEgEbEEEbgEEbEbEbFb",
+    "accuracy": {
+     "w": 95,
+     "b": 93
+    },
+    "phaseAccuracy": {
+     "w": [
+      -1,
+      88,
+      97
+     ],
+     "b": [
+      -1,
+      82,
+      93
+     ]
+    },
+    "phases": {
+     "middlegamePly": 0,
+     "endgamePly": 13
+    },
+    "counts": {
+     "w": [
+      0,
+      0,
+      4,
+      12,
+      10,
+      5,
+      0,
+      0,
+      0,
+      2,
+      1,
+      0,
+      0
+     ],
+     "b": [
+      0,
+      0,
+      0,
+      7,
+      17,
+      5,
+      0,
+      1,
+      0,
+      1,
+      2,
+      0,
+      0
+     ]
+    },
+    "failure": null,
+    "queue": null
+   },
+   "review": {
+    "textStatus": "ready",
+    "textJobQueued": false,
+    "summary": [
+     {
+      "t": "You played at 95 accuracy; your opponent at 93.",
+      "v": false
+     },
+     {
+      "t": "The game was decided on move 14 by your opponent’s Ba5.",
+      "v": false
+     },
+     {
+      "t": "1 moment is worth a second look.",
+      "v": false
+     }
+    ],
+    "coachLine": {
+     "t": "The game was decided on move 14 by your opponent’s Ba5.",
+     "v": false
+    },
+    "phaseLine": "Opening not reached · middlegame equal · endgame solid",
+    "headline": "Opponent’s Ba5 decided it · move 14",
+    "isClean": false,
+    "bestPly": 0,
+    "bestDecision": "Your best decision: 10.Nxb5, the only move that held.",
+    "moments": [
+     {
+      "ply": 8,
+      "moveLabel": "14.",
+      "judgement": "inaccuracy",
+      "playedUci": "a1d1",
+      "playedSan": "Rd1",
+      "bestUci": "c3b4",
+      "bestSan": "cxb4",
+      "accept": [
+       "c3b4"
+      ],
+      "line": "c3b4 a8b8 b5c6",
+      "lineSan": "cxb4 Rb8 Bc6",
+      "winBefore": 78.6,
+      "winAfter": 69.9,
+      "intent": "trade",
+      "ask": "Move 14. Black just played Nbd7. Something was available here. What would you play?",
+      "why": [
+       {
+        "t": "cxb4 wins the bishop on b4.",
+        "v": false
+       },
+       {
+        "t": "You lose about 9 win% points, so this is an inaccuracy, not a disaster.",
+        "v": false
+       }
+      ],
+      "plan": {
+       "attack": "You were thinking: attack. The engine’s idea here was to trade: cxb4 wins the bishop on b4.",
+       "defend": "You were thinking: defend. The engine’s idea here was to trade: cxb4 wins the bishop on b4.",
+       "trade": "Right instinct. cxb4 wins the bishop on b4.",
+       "improve": "You were thinking: improve a piece. The engine’s idea here was to trade: cxb4 wins the bishop on b4.",
+       "unsure": "The engine’s idea here was to trade: cxb4."
+      },
+      "inBank": true,
+      "card": {
+       "ref": "m_1a8RTLS7s8Nlwc",
+       "dueLabel": "Today"
+      },
+      "result": "found",
+      "attempts": 1
+     }
+    ],
+    "progress": {
+     "momentIndex": 1,
+     "startedAt": "2026-12-22T20:04:00.000Z",
+     "completedAt": "2026-12-22T20:11:00.000Z"
+    }
+   },
+   "share": null
+  }
+ }
+}

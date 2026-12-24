@@ -1,0 +1,58 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "v": 1,
+   "ref": "cmp16ilxj7afsp2i6jwpytdlp",
+   "status": "skipped",
+   "game": {
+    "mode": "online",
+    "source": "replay",
+    "startFen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+    "startPly": 0,
+    "tc": {
+     "label": "Blitz 3+0",
+     "timeClass": "blitz",
+     "initialSec": 180,
+     "incSec": 0
+    },
+    "result": "0-1",
+    "endLabel": "0–1 on time",
+    "playedAt": "2026-12-16T19:58:00.000Z",
+    "playedAtLabel": "Dec 16",
+    "opening": {
+     "eco": "C40",
+     "name": "King's Knight Opening"
+    },
+    "legend": null
+   },
+   "players": {
+    "w": {
+     "name": "knightowl_88",
+     "rating": 1084,
+     "initials": "KN",
+     "kind": "member",
+     "isYou": true
+    },
+    "b": {
+     "name": "bishop_pair_bob",
+     "rating": 1281,
+     "initials": "BI",
+     "kind": "member",
+     "isYou": false
+    }
+   },
+   "you": "w",
+   "moves": "e2e4 e7e5 g1f3",
+   "san": "e4 e5 Nf3",
+   "clocks": [
+    178400,
+    177900,
+    176200
+   ],
+   "analysis": null,
+   "review": null,
+   "share": null
+  }
+ }
+}

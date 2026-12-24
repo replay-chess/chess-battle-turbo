@@ -1,0 +1,8 @@
+{
+ "status": 200,
+ "headers": {
+  "content-type": "application/x-chess-pgn; charset=utf-8",
+  "content-disposition": "attachment; filename=\"replaychess-2026-12-20-fried_liver_fan.pgn\""
+ },
+ "body": "[Event \"Casual game\"]\n[Site \"ReplayChess\"]\n[Date \"2026.12.20\"]\n[White \"knightowl_88\"]\n[Black \"fried_liver_fan\"]\n[Result \"0-1\"]\n[ECO \"C57\"]\n[Opening \"Italian Game: Two Knights Defense, Knight Attack\"]\n\n1. e4 e5 2. Nf3 Nc6 3. Bc4 Nf6 4. Ng5 Qe7 5. Nxf7 Rg8 6. Ng5 Nd4 7. Bxg8 Nxg8 8. Nf3 Nxf3+ 9. Qxf3 d6 10. d3 Be6 11. h4 O-O-O 12. Bg5 Nf6 13. Nc3 Qd7 14. a4 Qc6 15. Bxf6 gxf6 16. Qxf6 Bg4 17. f3 Bd7 18. Rc1 Re8 19. b3 Qxc3+ 20. Ke2 Qb2 21. Qf7 Bh6 22. f4 Bg4+ 23. Kf2 Qd4+ 24. Kf1 Rf8 25. Qe6+ Bxe6 0-1\n"
+}

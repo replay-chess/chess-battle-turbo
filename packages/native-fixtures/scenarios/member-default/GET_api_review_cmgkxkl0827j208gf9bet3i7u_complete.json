@@ -1,0 +1,63 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "v": 1,
+   "ref": "cmgkxkl0827j208gf9bet3i7u",
+   "header": {
+    "eyebrow": "Review · vs caro_cara · 1–0",
+    "opponentName": "caro_cara",
+    "resultLabel": "1–0"
+   },
+   "accuracy": 76,
+   "moments": [
+    {
+     "ply": 26,
+     "moveLabel": "14.",
+     "fenAfter": "r3k1r1/pp2bp1p/2n1pp2/3p4/3q4/1BN2Q1P/PPP2PP1/R3R1K1 b q - 3 14",
+     "playedSan": "Bb3",
+     "bestSan": "Rad1",
+     "judgement": "mistake",
+     "why0": "Rad1 challenges the queen on d4.",
+     "result": null,
+     "inBank": true
+    },
+    {
+     "ply": 30,
+     "moveLabel": "16.",
+     "fenAfter": "r3k1r1/pp2bp1p/n3pp2/1N1p4/3q4/PB3Q1P/1PP2PP1/R3R1K1 b q - 2 16",
+     "playedSan": "Nb5",
+     "bestSan": "Nxd5",
+     "judgement": "blunder",
+     "why0": "Nxd5 challenges the bishop on e7.",
+     "result": null,
+     "inBank": true
+    },
+    {
+     "ply": 40,
+     "moveLabel": "21.",
+     "fenAfter": "r3k1r1/pp3p1p/1q2pp2/1Nb5/PPQ5/7P/5PP1/R3R1K1 b q - 0 21",
+     "playedSan": "b4",
+     "bestSan": "Qf4",
+     "judgement": "blunder",
+     "why0": "Qf4 protects the pawn on f2.",
+     "result": null,
+     "inBank": true
+    }
+   ],
+   "found": 0,
+   "reviewed": 0,
+   "isClean": false,
+   "bestDecision": "Your best decision: 19.Qxb3, the only move that held.",
+   "brilliant": 0,
+   "standouts": [],
+   "bestThisMonth": false,
+   "partial": true,
+   "shareEnabled": true,
+   "added": 3,
+   "nextDueAt": "2026-12-29T08:00:00.000Z",
+   "nextDueLabel": "Tuesday",
+   "drillHref": "/train/bank/session?game=cmgkxkl0827j208gf9bet3i7u"
+  }
+ }
+}

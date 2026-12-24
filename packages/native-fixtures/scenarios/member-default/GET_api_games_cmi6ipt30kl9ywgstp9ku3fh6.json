@@ -1,0 +1,145 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "snapshot": {
+    "v": 2,
+    "ref": "cmi6ipt30kl9ywgstp9ku3fh6",
+    "seq": 0,
+    "serverNow": 1798137000000,
+    "mode": "ONLINE",
+    "rated": false,
+    "timeClass": "blitz",
+    "tc": {
+     "initialMs": 180000,
+     "incrementMs": 0,
+     "label": "3+0"
+    },
+    "header": {
+     "left": "",
+     "right": "Blitz 3+0 · unrated"
+    },
+    "position": null,
+    "startFen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+    "startPly": 0,
+    "prefix": {
+     "sans": "",
+     "startMoveNo": 1,
+     "startsBlack": false
+    },
+    "moves": "e2e4 e7e5 g1f3 b8c6 b1c3 g8f6 f1b5 d7d6 b5c6 b7c6 e1g1 c8g4 d2d3 d6d5 e4d5 c6d5 c3e2 g4f3 g2f3 f8e7 e2g3 g7g6 c1g5 e8g8 c2c3 f6d7 g5e7 d8e7 f1e1 e7g5 d3d4 f7f5 d4e5 f5f4 d1d2 d7e5 g1h1 e5f3 d2e2 f3e1 a1e1 f4g3 h2g3 g5h5 h1g2 h5e2 e1e2 a8e8 e2e8 f8e8",
+    "clocksMs": [
+     180000,
+     180000,
+     179000,
+     179000,
+     178000,
+     177000,
+     177000,
+     176000,
+     177000,
+     176000,
+     174000,
+     141000,
+     152000,
+     118000,
+     149000,
+     118000,
+     148000,
+     115000,
+     146000,
+     107000,
+     144000,
+     104000,
+     139000,
+     100000,
+     127000,
+     96000,
+     124000,
+     96000,
+     123000,
+     94000,
+     111000,
+     80000,
+     97000,
+     79000,
+     92000,
+     70000,
+     83000,
+     66000,
+     63000,
+     45000,
+     59000,
+     44000,
+     56000,
+     42000,
+     53000,
+     40000,
+     52000,
+     39000,
+     50000,
+     39000
+    ],
+    "fen": "4r1k1/p1p4p/6p1/3p4/8/2P3P1/PP3PK1/8 w - - 0 26",
+    "turn": "w",
+    "inCheck": false,
+    "phase": "ended",
+    "study": null,
+    "firstMove": null,
+    "clocks": {
+     "w": 50000,
+     "b": 39000,
+     "run": null,
+     "at": 1797444540000
+    },
+    "frozen": null,
+    "players": {
+     "w": {
+      "ref": "cmuujys5j8ilp39q05a1srrg1",
+      "displayName": "knightowl_88",
+      "initials": "KN",
+      "avatarUrl": "fixture://images/avatar-knightowl",
+      "rating": 1032,
+      "isBot": false,
+      "online": false,
+      "graceEndsAt": null
+     },
+     "b": {
+      "ref": null,
+      "displayName": "blunderwagon",
+      "initials": "BL",
+      "avatarUrl": null,
+      "rating": null,
+      "isBot": false,
+      "online": false,
+      "graceEndsAt": null
+     }
+    },
+    "you": {
+     "role": "player",
+     "color": "w"
+    },
+    "drawOffer": null,
+    "canOfferAtPly": {
+     "w": 0,
+     "b": 0
+    },
+    "rematch": null,
+    "spectators": 0,
+    "result": {
+     "winner": "b",
+     "method": "resignation",
+     "ply": 50,
+     "endedAt": 1797444540000
+    },
+    "status": "COMPLETED",
+    "watchable": true,
+    "updatedAt": 1797444540000,
+    "rev": 0
+   },
+   "ratings": null,
+   "pairCapped": false,
+   "positionSlug": null
+  }
+ }
+}

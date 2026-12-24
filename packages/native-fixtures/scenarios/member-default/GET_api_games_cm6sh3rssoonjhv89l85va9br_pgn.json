@@ -1,0 +1,8 @@
+{
+ "status": 200,
+ "headers": {
+  "content-type": "application/x-chess-pgn; charset=utf-8",
+  "content-disposition": "attachment; filename=\"replaychess-2026-12-13-budapest_gambler.pgn\""
+ },
+ "body": "[Event \"Casual game\"]\n[Site \"ReplayChess\"]\n[Date \"2026.12.13\"]\n[White \"budapest_gambler\"]\n[Black \"knightowl_88\"]\n[Result \"0-1\"]\n[ECO \"A52\"]\n[Opening \"Indian Defense: Budapest Defense, Rubinstein Variation\"]\n\n1. d4 Nf6 2. c4 e5 3. dxe5 Ng4 4. Bf4 Bc5 5. e3 Nc6 6. h3 Ngxe5 7. Qd5 d6 8. a3 O-O 9. Nf3 Be6 10. Qe4 f5 11. Qc2 Nxf3+ 12. gxf3 g5 13. Bg3 f4 14. exf4 gxf4 15. Bh2 Bf5 16. Rg1+ Kh8 17. Qd2 Qe7+ 18. Be2 Rae8 19. Bxf4 Qh4 20. Bg3 Qxh3 21. Nc3 Nd4 22. O-O-O Nb3# 0-1\n"
+}

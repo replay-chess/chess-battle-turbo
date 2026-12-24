@@ -1,0 +1,105 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "v": 1,
+   "ref": "cmwz9m19nmogxpplk37mmamum",
+   "status": "none",
+   "game": {
+    "mode": "imported",
+    "source": "chesscom",
+    "startFen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+    "startPly": 0,
+    "tc": {
+     "label": "Blitz 5+0",
+     "timeClass": "blitz",
+     "initialSec": 300,
+     "incSec": 0
+    },
+    "result": "0-1",
+    "endLabel": "0–1 checkmate",
+    "playedAt": "2026-11-10T18:58:00.000Z",
+    "playedAtLabel": "Nov 10",
+    "opening": {
+     "eco": "A00",
+     "name": "Anderssen's Opening"
+    },
+    "legend": null
+   },
+   "players": {
+    "w": {
+     "name": "knightowl_88",
+     "rating": 1054,
+     "initials": "KN",
+     "kind": "member",
+     "isYou": true
+    },
+    "b": {
+     "name": "a3_andrea",
+     "rating": 1066,
+     "initials": "A3",
+     "kind": "external",
+     "isYou": false
+    }
+   },
+   "you": "w",
+   "moves": "a2a3 e7e5 g2g3 d7d5 h2h3 g8f6 g3g4 f8c5 e2e3 b8c6 b2b4 c5d6 d1e2 c8e6 e2b5 e8g8 b5b7 d8d7 f1b5 a8b8 b7a6 b8b6 a6a4 f8b8 b1c3 d5d4 b5c6 d7c6 a4c6 b6c6 c3a4 d4e3 f2e3 c6c2 c1b2 f6e4 g1f3 e6d5 d2d3 e4g5 e3e4 g5f3 e1d1 c2d2 d1c1 d5b3 a4c5 d2c2 c1b1 f3d2",
+   "san": "a3 e5 g3 d5 h3 Nf6 g4 Bc5 e3 Nc6 b4 Bd6 Qe2 Be6 Qb5 O-O Qxb7 Qd7 Bb5 Rab8 Qa6 Rb6 Qa4 Rfb8 Nc3 d4 Bxc6 Qxc6 Qxc6 Rxc6 Na4 dxe3 fxe3 Rxc2 Bb2 Ne4 Nf3 Bd5 d3 Ng5 e4 Nxf3+ Kd1 Rd2+ Kc1 Bb3 Nc5 Rc2+ Kb1 Nd2#",
+   "clocks": [
+    300000,
+    300000,
+    298000,
+    298000,
+    296000,
+    296000,
+    295000,
+    291000,
+    293000,
+    285000,
+    283000,
+    279000,
+    278000,
+    267000,
+    271000,
+    254000,
+    265000,
+    250000,
+    262000,
+    221000,
+    259000,
+    216000,
+    250000,
+    198000,
+    247000,
+    191000,
+    244000,
+    170000,
+    234000,
+    167000,
+    228000,
+    157000,
+    226000,
+    151000,
+    213000,
+    126000,
+    204000,
+    110000,
+    197000,
+    86000,
+    187000,
+    81000,
+    186000,
+    79000,
+    181000,
+    60000,
+    169000,
+    51000,
+    153000,
+    47000
+   ],
+   "analysis": null,
+   "review": null,
+   "share": null
+  }
+ }
+}

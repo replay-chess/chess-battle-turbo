@@ -1,0 +1,241 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "v": 1,
+   "ref": "cmsqtlqeieei16pu8kvr3jkcd",
+   "status": "ready",
+   "attempts": 1,
+   "analysisStatus": "done",
+   "legend": {
+    "name": "Shirov",
+    "fullName": "Alexei Shirov",
+    "year": 1998,
+    "title": "Veselin Topalov vs Alexei Shirov",
+    "positionRef": "cmva6jwmvmu4lk9y03g5pi87e"
+   },
+   "you": "b",
+   "players": {
+    "w": {
+     "name": "Veselin Topalov",
+     "rating": 1400,
+     "initials": "VE",
+     "kind": "bot",
+     "isYou": false
+    },
+    "b": {
+     "name": "knightowl_88",
+     "rating": 1052,
+     "initials": "KN",
+     "kind": "member",
+     "isYou": true
+    }
+   },
+   "startFen": "8/8/4kpp1/3p1b2/p6P/2B5/6P1/6K1 b - - 0 47",
+   "startPly": 93,
+   "matched": 0,
+   "compared": 1,
+   "divergence": {
+    "ply": 0,
+    "moveLabel": "47…",
+    "by": "user",
+    "userUci": "a4a3",
+    "userSan": "a3",
+    "legendUci": "f5h3",
+    "legendSan": "Bh3",
+    "fenBefore": "8/8/4kpp1/3p1b2/p6P/2B5/6P1/6K1 b - - 0 47"
+   },
+   "evalAtDivergence": {
+    "userWin": 71.1,
+    "legendWin": 69.2
+   },
+   "legendResult": "black_won",
+   "legendTotalMoves": 53,
+   "userResult": "win",
+   "summaryLine": "You matched 0 of 1 moves, then left Shirov’s path with 47…a3.",
+   "paragraph": "You matched Shirov for 0 of 1 moves. On move 47 you played a3; Shirov played Bh3. After that your winning chances were 71% against 69% for Shirov’s move.",
+   "outcomeLine": "Shirov won this; you won.",
+   "yourLine": {
+    "uci": "a4a3 g2g3 f5e4 g1f1 e4b1 f1f2 e6f5 f2e3 b1e4 c3d4 e4h1 d4c5 f5g4 c5d4 f6f5 e3f2 h1f3 d4g7 f5f4 g3f4 g4f4 f2e1 f4e4 e1d2 d5d4 g7h6 a3a2 h6f8 f3h5 d2e1 a2a1q e1f2 a1b2 f2g1 h5f3 f8a3 b2d2 a3b2 d2g2",
+    "rows": [
+     {
+      "n": "47.",
+      "w": null,
+      "b": "a3",
+      "mark": "split"
+     },
+     {
+      "n": "48.",
+      "w": "g3",
+      "b": "Be4",
+      "mark": "none"
+     },
+     {
+      "n": "49.",
+      "w": "Kf1",
+      "b": "Bb1",
+      "mark": "none"
+     },
+     {
+      "n": "50.",
+      "w": "Kf2",
+      "b": "Kf5",
+      "mark": "none"
+     },
+     {
+      "n": "51.",
+      "w": "Ke3",
+      "b": "Be4",
+      "mark": "none"
+     },
+     {
+      "n": "52.",
+      "w": "Bd4",
+      "b": "Bh1",
+      "mark": "none"
+     },
+     {
+      "n": "53.",
+      "w": "Bc5",
+      "b": "Kg4",
+      "mark": "none"
+     },
+     {
+      "n": "54.",
+      "w": "Bd4",
+      "b": "f5",
+      "mark": "none"
+     },
+     {
+      "n": "55.",
+      "w": "Kf2",
+      "b": "Bf3",
+      "mark": "none"
+     },
+     {
+      "n": "56.",
+      "w": "Bg7",
+      "b": "f4",
+      "mark": "none"
+     },
+     {
+      "n": "57.",
+      "w": "gxf4",
+      "b": "Kxf4",
+      "mark": "none"
+     },
+     {
+      "n": "58.",
+      "w": "Ke1",
+      "b": "Ke4",
+      "mark": "none"
+     },
+     {
+      "n": "59.",
+      "w": "Kd2",
+      "b": "d4",
+      "mark": "none"
+     },
+     {
+      "n": "60.",
+      "w": "Bh6",
+      "b": "a2",
+      "mark": "none"
+     },
+     {
+      "n": "61.",
+      "w": "Bf8",
+      "b": "Bh5",
+      "mark": "none"
+     },
+     {
+      "n": "62.",
+      "w": "Ke1",
+      "b": "a1=Q+",
+      "mark": "none"
+     },
+     {
+      "n": "63.",
+      "w": "Kf2",
+      "b": "Qb2+",
+      "mark": "none"
+     },
+     {
+      "n": "64.",
+      "w": "Kg1",
+      "b": "Bf3",
+      "mark": "none"
+     },
+     {
+      "n": "65.",
+      "w": "Ba3",
+      "b": "Qd2",
+      "mark": "none"
+     },
+     {
+      "n": "66.",
+      "w": "Bb2",
+      "b": "Qg2#",
+      "mark": "none"
+     }
+    ]
+   },
+   "legendLine": {
+    "uci": "f5h3 g2h3 e6f5 g1f2 f5e4 c3f6 d5d4 f6e7 e4d3 e7c5 d3c4 c5e7 c4b3",
+    "rows": [
+     {
+      "n": "47.",
+      "w": null,
+      "b": "Bh3",
+      "mark": "none"
+     },
+     {
+      "n": "48.",
+      "w": "gxh3",
+      "b": "Kf5",
+      "mark": "none"
+     },
+     {
+      "n": "49.",
+      "w": "Kf2",
+      "b": "Ke4",
+      "mark": "none"
+     },
+     {
+      "n": "50.",
+      "w": "Bxf6",
+      "b": "d4",
+      "mark": "none"
+     },
+     {
+      "n": "51.",
+      "w": "Be7",
+      "b": "Kd3",
+      "mark": "none"
+     },
+     {
+      "n": "52.",
+      "w": "Bc5",
+      "b": "Kc4",
+      "mark": "none"
+     },
+     {
+      "n": "53.",
+      "w": "Be7",
+      "b": "Kb3",
+      "mark": "none"
+     }
+    ]
+   },
+   "practice": {
+    "ply": 0,
+    "href": "/practice?game=cmsqtlqeieei16pu8kvr3jkcd&ply=0",
+    "botElo": 1400
+   },
+   "hasExplanation": false,
+   "explanation": null,
+   "audioUrl": null,
+   "updatedAt": "2026-12-05T21:46:00.000Z"
+  }
+ }
+}

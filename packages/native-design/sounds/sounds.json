@@ -1,0 +1,17 @@
+{
+  "about": "Cues of the board: original work, synthesised by work/synth.py. One cue per move: check, then promote, then castle, then capture, then move. Files with variants are played in turn.",
+  "opponentGain": 0.7,
+  "sounds": {
+    "move": { "files": ["move-1", "move-2", "move-3"], "usage": "A piece lands." },
+    "capture": { "files": ["capture-1", "capture-2", "capture-3"], "usage": "A capture." },
+    "castle": { "files": ["castle"], "usage": "Castling." },
+    "check": { "files": ["check"], "usage": "Check." },
+    "promote": { "files": ["promote"], "usage": "Promotion." },
+    "premove": { "files": ["premove"], "usage": "A premove is set." },
+    "illegal": { "files": ["illegal"], "usage": "Illegal move." },
+    "gameStart": { "files": ["game-start"], "usage": "The game starts." },
+    "gameEnd": { "files": ["game-end"], "usage": "The game ends. The only cue spectators hear." },
+    "notify": { "files": ["notify"], "usage": "Draw offer, rematch offer, opponent disconnected." },
+    "tenSeconds": { "files": ["tenseconds"], "usage": "Your clock crosses 10 s, once; armed again above 11 s." }
+  }
+}

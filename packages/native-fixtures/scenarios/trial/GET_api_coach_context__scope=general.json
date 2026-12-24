@@ -1,0 +1,226 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "scope": "general",
+   "thread": {
+    "ref": "cmt1qhmyev0z6tbmjrsnim738",
+    "title": "About your recent games"
+   },
+   "messages": [
+    {
+     "ref": "cmiyqirr4yaslshh8p1xgv0om",
+     "role": "user",
+     "kind": "chip",
+     "status": "complete",
+     "ply": null,
+     "fallback": null,
+     "text": "What should I study this week?",
+     "sentences": [],
+     "verified": false,
+     "annotations": null,
+     "rating": null,
+     "createdAt": "2026-12-22T19:30:00.000Z"
+    },
+    {
+     "ref": "cmastqzrnc5p3fgw9uddkq1wj",
+     "role": "coach",
+     "kind": "chip",
+     "status": "complete",
+     "ply": null,
+     "fallback": null,
+     "text": null,
+     "sentences": [
+      {
+       "t": "Start with the positions you have due today: they come from your own games.",
+       "v": true,
+       "c": []
+      },
+      {
+       "t": "Then do ten puzzles on threats.",
+       "v": true,
+       "c": []
+      },
+      {
+       "t": "Missed threats in the middlegame cost you more points than anything else.",
+       "v": true,
+       "c": []
+      }
+     ],
+     "verified": true,
+     "annotations": null,
+     "rating": "up",
+     "createdAt": "2026-12-22T19:30:04.000Z"
+    },
+    {
+     "ref": "cmg147kevu001xfdpfrtuegvc",
+     "role": "user",
+     "kind": "chip",
+     "status": "complete",
+     "ply": null,
+     "fallback": null,
+     "text": "Why did I lose my last game?",
+     "sentences": [],
+     "verified": false,
+     "annotations": null,
+     "rating": null,
+     "createdAt": "2026-12-24T17:30:00.000Z"
+    },
+    {
+     "ref": "cmd4thcgdhie9gijgzaei4v1s",
+     "role": "coach",
+     "kind": "chip",
+     "status": "complete",
+     "ply": null,
+     "fallback": null,
+     "text": null,
+     "sentences": [
+      {
+       "t": "Against tal_fan_77 you missed one move.",
+       "v": true,
+       "c": []
+      },
+      {
+       "t": "On move 19 Black’s bishop on f5 had no defender, and Rxf5 was winning a piece.",
+       "v": true,
+       "c": [
+        {
+         "san": "Rxf5",
+         "source": "engine"
+        }
+       ]
+      },
+      {
+       "t": "You played Qd2, and two moves later Bxc6 gave a bishop for a pawn.",
+       "v": true,
+       "c": [
+        {
+         "san": "Qd2",
+         "source": "game"
+        },
+        {
+         "san": "Bxc6",
+         "source": "engine"
+        }
+       ]
+      }
+     ],
+     "verified": true,
+     "annotations": {
+      "arrows": [
+       {
+        "from": "f1",
+        "to": "f5",
+        "tone": "pv-1"
+       }
+      ],
+      "squares": [
+       "f5"
+      ],
+      "line": {
+       "fen": "r2r2k1/p1q2pp1/2p2n1p/5b2/8/1PNNP1bP/P1P1B1P1/R2Q1RK1 w - - 1 19",
+       "san": [
+        "Rxf5",
+        "Re8",
+        "Rf3",
+        "Nh5",
+        "Nf4",
+        "Bxf4"
+       ],
+       "uci": [
+        "f1f5",
+        "d8e8",
+        "f5f3",
+        "f6h5",
+        "d3f4",
+        "g3f4"
+       ]
+      }
+     },
+     "rating": null,
+     "createdAt": "2026-12-24T17:30:04.000Z"
+    }
+   ],
+   "nextCursor": "b2xkZXI",
+   "game": null,
+   "latestGame": {
+    "opponentName": "tal_fan_77",
+    "userName": "knightowl_88",
+    "userRating": 1210,
+    "opponentRating": 1220,
+    "userRatingLabel": "1210",
+    "opponentRatingLabel": "1220",
+    "userColor": "w"
+   },
+   "analysis": {
+    "status": "done",
+    "gradedPlies": 54,
+    "totalPlies": 54
+   },
+   "quota": {
+    "state": "ok",
+    "scope": null,
+    "period": "trial",
+    "remainingToday": 8,
+    "remainingPeriod": 38,
+    "resetsAt": "2026-12-25T00:00:00.000Z",
+    "label": "ENGINE-CHECKED ANSWERS"
+   },
+   "limits": {
+    "questionMaxChars": 500
+   },
+   "plyView": {
+    "ply": 32,
+    "position": {
+     "fen": "r2r2k1/p1q2pp1/2pb1n1p/5b2/2n5/2NNB2P/PPP1BPP1/R2Q1RK1 w - - 7 17",
+     "sideToMove": "w",
+     "orient": "w",
+     "lastMove": {
+      "from": "a5",
+      "to": "c4",
+      "san": "Nc4"
+     },
+     "label": "After 16…Nc4 · White to move"
+    },
+    "explain": null,
+    "starter": null,
+    "suggestions": [
+     {
+      "key": "lost_last",
+      "label": "Why did I lose my last game?"
+     },
+     {
+      "key": "study_week",
+      "label": "What should I study this week?"
+     },
+     {
+      "key": "explain_opening",
+      "label": "Explain the Italian Game"
+     }
+    ],
+    "engineLine": {
+     "fen": "r2r2k1/p1q2pp1/2pb1n1p/5b2/2n5/2NNB2P/PPP1BPP1/R2Q1RK1 w - - 7 17",
+     "moveNo": 17,
+     "sideToMove": "w",
+     "san": [
+      "Qc1",
+      "Nxe3",
+      "Qxe3",
+      "Rab8",
+      "Qf3",
+      "Bxd3"
+     ],
+     "uci": [
+      "d1c1",
+      "c4e3",
+      "c1e3",
+      "a8b8",
+      "e3f3",
+      "f5d3"
+     ],
+     "evalText": "−0.2"
+    }
+   }
+  }
+ }
+}

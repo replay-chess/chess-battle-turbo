@@ -1,0 +1,51 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "legends": [
+    {
+     "legendSlug": "paul-morphy",
+     "legendShort": "Morphy",
+     "done": 0,
+     "total": 1,
+     "nextSlug": "morphy-opera-game",
+     "lessons": [
+      {
+       "slug": "morphy-opera-game",
+       "status": "in_progress",
+       "bestStars": 0
+      }
+     ]
+    },
+    {
+     "legendSlug": "adolf-anderssen",
+     "legendShort": "Anderssen",
+     "done": 1,
+     "total": 1,
+     "nextSlug": null,
+     "lessons": [
+      {
+       "slug": "anderssen-immortal-game",
+       "status": "completed",
+       "bestStars": 3
+      }
+     ]
+    },
+    {
+     "legendSlug": "alexei-shirov",
+     "legendShort": "Shirov",
+     "done": 0,
+     "total": 1,
+     "nextSlug": "shirov-bishop-h3",
+     "lessons": [
+      {
+       "slug": "shirov-bishop-h3",
+       "status": "not_started",
+       "bestStars": 0
+      }
+     ]
+    }
+   ]
+  }
+ }
+}

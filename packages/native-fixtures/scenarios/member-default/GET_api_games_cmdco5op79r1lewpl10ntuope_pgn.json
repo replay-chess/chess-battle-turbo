@@ -1,0 +1,8 @@
+{
+ "status": 200,
+ "headers": {
+  "content-type": "application/x-chess-pgn; charset=utf-8",
+  "content-disposition": "attachment; filename=\"replaychess-2026-12-14-rook_lift_lu.pgn\""
+ },
+ "body": "[Event \"Rated game\"]\n[Site \"ReplayChess\"]\n[Date \"2026.12.14\"]\n[White \"rook_lift_lu\"]\n[Black \"knightowl_88\"]\n[Result \"0-1\"]\n[ECO \"C47\"]\n[Opening \"Four Knights Game: Italian Variation\"]\n\n1. e4 e5 2. Nf3 Nc6 3. Bc4 Nf6 4. Nc3 g6 5. h3 Bg7 6. O-O O-O 7. d3 Re8 8. Bg5 d5 9. exd5 h6 10. Bxf6 Qxf6 11. dxc6 Qxc6 12. a3 e4 13. Bb5 Qe6 14. Bxe8 Qxe8 15. dxe4 b6 16. Nd5 Qxe4 17. Re1 Qf5 18. Re8+ Kh7 19. g4 Qd7 20. Re7 Qc6 21. Rxf7 Bb7 22. Ne5 Qxd5 23. Qxd5 Bxd5 24. Rd1 Bxf7 25. Nxf7 Bxb2 26. a4 Re8 27. Kg2 Re2 28. Rd7 Rxc2 29. Ne5+ Kh8 30. Nxg6+ Kg8 31. Rxc7 Rxc7 0-1\n"
+}

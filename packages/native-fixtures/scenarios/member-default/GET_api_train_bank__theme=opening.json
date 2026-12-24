@@ -1,0 +1,568 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "serverNow": "2026-12-24T18:30:00.000Z",
+   "state": "default",
+   "counts": {
+    "due": 10,
+    "dueRaw": 18,
+    "all": 81,
+    "capRemaining": 10,
+    "cap": 10
+   },
+   "rows": [
+    {
+     "cardRef": "m_T4EC4jY1jujAP4",
+     "fen": "r2qkb1r/ppp1pppp/2n1bn2/8/3P4/2NQ1N2/PP2PPPP/R1B1KB1R b KQkq - 6 7",
+     "orient": "b",
+     "lastMove": [
+      "c4",
+      "d3"
+     ],
+     "theme": {
+      "key": "opening",
+      "label": "Opening"
+     },
+     "judgement": "mistake",
+     "playedSan": "Ng4",
+     "moveNo": 7,
+     "opponent": "opposite_sq",
+     "playedAtLabel": "Dec 19",
+     "phase": "opening",
+     "source": "own",
+     "mastery": 1,
+     "isDue": true,
+     "nextLabel": null,
+     "skippedToday": false,
+     "occurrences": 1,
+     "gameRef": "cm41fhx4kfs6fdjer6zc1go71",
+     "gamePly": 13
+    },
+    {
+     "cardRef": "m_L5GakKypn9TgrS",
+     "fen": "r1b1kb1r/ppppqppp/2n2n2/4p1N1/2B1P3/8/PPPP1PPP/RNBQK2R w KQkq - 6 5",
+     "orient": "w",
+     "lastMove": [
+      "d8",
+      "e7"
+     ],
+     "theme": {
+      "key": "opening",
+      "label": "Opening"
+     },
+     "judgement": "blunder",
+     "playedSan": "Nxf7",
+     "moveNo": 5,
+     "opponent": "fried_liver_fan",
+     "playedAtLabel": "Dec 20",
+     "phase": "opening",
+     "source": "own",
+     "mastery": 1,
+     "isDue": true,
+     "nextLabel": null,
+     "skippedToday": false,
+     "occurrences": 1,
+     "gameRef": "cmbpcvql6iphp26wice0hclrf",
+     "gamePly": 8
+    },
+    {
+     "cardRef": "m_6VomTLYggk4Zf",
+     "fen": "r1bqkbnr/ppp3pp/2n5/3pp1N1/4p3/1B1P4/PPP2PPP/RNBQK2R b KQkq - 1 6",
+     "orient": "b",
+     "lastMove": [
+      "c4",
+      "b3"
+     ],
+     "theme": {
+      "key": "opening",
+      "label": "Opening"
+     },
+     "judgement": "blunder",
+     "playedSan": "a5",
+     "moveNo": 6,
+     "opponent": "vera_b",
+     "playedAtLabel": "yesterday",
+     "phase": "opening",
+     "source": "own",
+     "mastery": 0,
+     "isDue": true,
+     "nextLabel": null,
+     "skippedToday": false,
+     "occurrences": 1,
+     "gameRef": "cmb75equvu8lxbz5dg0yyph6c",
+     "gamePly": 11
+    },
+    {
+     "cardRef": "m_W1lceun0N9yARp",
+     "fen": "rnbqkbnr/ppp2ppp/4p3/3P4/8/8/PPPP1PPP/RNBQKBNR w KQkq - 0 3",
+     "orient": "w",
+     "lastMove": [
+      "e7",
+      "e6"
+     ],
+     "theme": {
+      "key": "opening",
+      "label": "Opening"
+     },
+     "judgement": "inaccuracy",
+     "playedSan": "Nc3",
+     "moveNo": 3,
+     "opponent": "scandi_sven",
+     "playedAtLabel": "Dec 14",
+     "phase": "opening",
+     "source": "own",
+     "mastery": 2,
+     "isDue": false,
+     "nextLabel": "Sun",
+     "skippedToday": false,
+     "occurrences": 1,
+     "gameRef": "cmgav74ko7dk15pjr5xv87mls",
+     "gamePly": 4
+    },
+    {
+     "cardRef": "m_0dR6YOgTmr5viZ",
+     "fen": "r2qk2r/1bp1nppp/p1n1p3/1pb5/4P3/2P2N2/PPQNBPPP/R1B2RK1 b kq - 2 10",
+     "orient": "b",
+     "lastMove": [
+      "d1",
+      "c2"
+     ],
+     "theme": {
+      "key": "opening",
+      "label": "Opening"
+     },
+     "judgement": "mistake",
+     "playedSan": "Qd6",
+     "moveNo": 10,
+     "opponent": "zugzwang_zoe",
+     "playedAtLabel": "Dec 12",
+     "phase": "opening",
+     "source": "own",
+     "mastery": 3,
+     "isDue": false,
+     "nextLabel": "Wed",
+     "skippedToday": false,
+     "occurrences": 1,
+     "gameRef": "cm9d9m9aaa3wrnxf9phi42a2j",
+     "gamePly": 19
+    },
+    {
+     "cardRef": "m_A6kxUncsCVFJWr",
+     "fen": "rn1qkb1r/ppp1pp2/5p1p/8/3P2b1/2N1PN2/PP3PPP/R2QKB1R b KQkq - 0 8",
+     "orient": "b",
+     "lastMove": [
+      "e2",
+      "e3"
+     ],
+     "theme": {
+      "key": "opening",
+      "label": "Opening"
+     },
+     "judgement": "mistake",
+     "playedSan": "e5",
+     "moveNo": 8,
+     "opponent": "queens_gambit_kid",
+     "playedAtLabel": "Dec 9",
+     "phase": "opening",
+     "source": "own",
+     "mastery": 3,
+     "isDue": false,
+     "nextLabel": "Jan 1",
+     "skippedToday": false,
+     "occurrences": 1,
+     "gameRef": "cmardno9b34bxzyejz7zp3w9x",
+     "gamePly": 15
+    },
+    {
+     "cardRef": "m_HbzUbeoVmMvG6Q",
+     "fen": "r1bqkb1r/pppp1ppp/2n2n2/4p3/2B1P3/2N2N2/PPPP1PPP/R1BQK2R b KQkq - 5 4",
+     "orient": "b",
+     "lastMove": [
+      "b1",
+      "c3"
+     ],
+     "theme": {
+      "key": "opening",
+      "label": "Opening"
+     },
+     "judgement": "mistake",
+     "playedSan": "g6",
+     "moveNo": 4,
+     "opponent": "rook_lift_lu",
+     "playedAtLabel": "Dec 14",
+     "phase": "opening",
+     "source": "own",
+     "mastery": 3,
+     "isDue": false,
+     "nextLabel": "Jan 8",
+     "skippedToday": false,
+     "occurrences": 1,
+     "gameRef": "cmdco5op79r1lewpl10ntuope",
+     "gamePly": 7
+    },
+    {
+     "cardRef": "m_FKz8rwTG35wlnk",
+     "fen": "r1bqk2r/ppp2ppp/1bnp1n2/4P3/2BP4/5N2/PP3PPP/RNBQ1RK1 b kq - 0 8",
+     "orient": "b",
+     "lastMove": [
+      "e4",
+      "e5"
+     ],
+     "theme": {
+      "key": "opening",
+      "label": "Opening"
+     },
+     "judgement": "blunder",
+     "playedSan": "Nd7",
+     "moveNo": 8,
+     "opponent": "evans_eva",
+     "playedAtLabel": "Dec 10",
+     "phase": "opening",
+     "source": "own",
+     "mastery": 3,
+     "isDue": false,
+     "nextLabel": "Jan 11",
+     "skippedToday": false,
+     "occurrences": 1,
+     "gameRef": "cm8yhzmd650imt4amw0dupdku",
+     "gamePly": 15
+    },
+    {
+     "cardRef": "m_q7TczGn3Y9yOw2",
+     "fen": "rnb1kbr1/pp2pp1p/2p5/8/3qN1n1/1Q6/PPPP1PPP/R1B1KBNR w KQq - 2 9",
+     "orient": "w",
+     "lastMove": [
+      "d8",
+      "d4"
+     ],
+     "theme": {
+      "key": "opening",
+      "label": "Opening"
+     },
+     "judgement": "inaccuracy",
+     "playedSan": "Qf3",
+     "moveNo": 9,
+     "opponent": "borg_attacks",
+     "playedAtLabel": "Nov 24",
+     "phase": "opening",
+     "source": "own",
+     "mastery": 3,
+     "isDue": false,
+     "nextLabel": "Jan 11",
+     "skippedToday": false,
+     "occurrences": 1,
+     "gameRef": "cm8nd95byysebuppco459wkkm",
+     "gamePly": 16
+    },
+    {
+     "cardRef": "m_RXS4MI9eVzFJ2v",
+     "fen": "rnbqk1nr/ppp2pbp/4p1p1/3p4/2PP1B2/2N2N2/PP2PPPP/R2QKB1R b KQkq - 3 5",
+     "orient": "b",
+     "lastMove": [
+      "c1",
+      "f4"
+     ],
+     "theme": {
+      "key": "opening",
+      "label": "Opening"
+     },
+     "judgement": "inaccuracy",
+     "playedSan": "Nc6",
+     "moveNo": 5,
+     "opponent": "zukertort_zed",
+     "playedAtLabel": "Nov 5",
+     "phase": "opening",
+     "source": "own",
+     "mastery": 3,
+     "isDue": false,
+     "nextLabel": "Jan 12",
+     "skippedToday": false,
+     "occurrences": 1,
+     "gameRef": "cmdyzu0sv31dvcrgj54c14zk5",
+     "gamePly": 9
+    },
+    {
+     "cardRef": "m_kAf5wudKRU0AC",
+     "fen": "r3kbnr/ppp3pp/2n2p2/2q1p3/2P1P3/2N2N2/PPP3PP/R1BQ1R1K b kq - 3 10",
+     "orient": "b",
+     "lastMove": [
+      "g1",
+      "h1"
+     ],
+     "theme": {
+      "key": "opening",
+      "label": "Opening"
+     },
+     "judgement": "blunder",
+     "playedSan": "Nd4",
+     "moveNo": 10,
+     "opponent": "pawnstorm22",
+     "playedAtLabel": "Dec 8",
+     "phase": "opening",
+     "source": "own",
+     "mastery": 3,
+     "isDue": false,
+     "nextLabel": "Jan 18",
+     "skippedToday": false,
+     "occurrences": 1,
+     "gameRef": "cmfps8e7j22dsxxz5ns9erx64",
+     "gamePly": 19
+    },
+    {
+     "cardRef": "m_6XLGE9EgFDIXfh",
+     "fen": "2kr1b1r/pp1npppp/2n5/qB6/3P4/2N5/PPP2PPP/R1BQK2R w KQ - 3 11",
+     "orient": "w",
+     "lastMove": [
+      "e8",
+      "c8"
+     ],
+     "theme": {
+      "key": "opening",
+      "label": "Opening"
+     },
+     "judgement": "blunder",
+     "playedSan": "Bd2",
+     "moveNo": 11,
+     "opponent": "apocalypse_abe",
+     "playedAtLabel": "Nov 8",
+     "phase": "opening",
+     "source": "own",
+     "mastery": 4,
+     "isDue": false,
+     "nextLabel": "Jan 21",
+     "skippedToday": false,
+     "occurrences": 1,
+     "gameRef": "cmhbvab1yml06iuhb0ift89x9",
+     "gamePly": 20
+    },
+    {
+     "cardRef": "m_XLPwj0bVMgBqg",
+     "fen": "r1bq1rk1/pppp1pbp/2n2np1/4p3/2B1P3/2NP1N1P/PPP2PP1/R1BQ1RK1 b - - 0 7",
+     "orient": "b",
+     "lastMove": [
+      "d2",
+      "d3"
+     ],
+     "theme": {
+      "key": "opening",
+      "label": "Opening"
+     },
+     "judgement": "inaccuracy",
+     "playedSan": "Re8",
+     "moveNo": 7,
+     "opponent": "rook_lift_lu",
+     "playedAtLabel": "Dec 14",
+     "phase": "opening",
+     "source": "own",
+     "mastery": 4,
+     "isDue": false,
+     "nextLabel": "Jan 22",
+     "skippedToday": false,
+     "occurrences": 1,
+     "gameRef": "cmdco5op79r1lewpl10ntuope",
+     "gamePly": 13
+    },
+    {
+     "cardRef": "m_G5by9tNUYHDl9M",
+     "fen": "rn1qk2r/pp3ppp/2p1pn2/8/1bNP2b1/4PN2/PP2BPPP/R1BQ1RK1 b kq - 0 8",
+     "orient": "b",
+     "lastMove": [
+      "d2",
+      "c4"
+     ],
+     "theme": {
+      "key": "opening",
+      "label": "Opening"
+     },
+     "judgement": "mistake",
+     "playedSan": "Qd5",
+     "moveNo": 8,
+     "opponent": "slav_sasha",
+     "playedAtLabel": "Nov 14",
+     "phase": "opening",
+     "source": "own",
+     "mastery": 4,
+     "isDue": false,
+     "nextLabel": "Feb 8",
+     "skippedToday": false,
+     "occurrences": 1,
+     "gameRef": "cmf9ozhud0tguvgh4v20m5f8c",
+     "gamePly": 15
+    },
+    {
+     "cardRef": "m_3dy0LjrWTdKoB4",
+     "fen": "r1bqkb1r/ppp2ppp/2n2n2/3p2N1/2BpP3/8/PPP2PPP/RNBQK2R w KQkq - 0 6",
+     "orient": "w",
+     "lastMove": [
+      "d7",
+      "d5"
+     ],
+     "theme": {
+      "key": "opening",
+      "label": "Opening"
+     },
+     "judgement": "mistake",
+     "playedSan": "Bb5",
+     "moveNo": 6,
+     "opponent": "two_knights_tom",
+     "playedAtLabel": "Nov 29",
+     "phase": "opening",
+     "source": "own",
+     "mastery": 4,
+     "isDue": false,
+     "nextLabel": "Mar 4",
+     "skippedToday": false,
+     "occurrences": 1,
+     "gameRef": "cm6k2i7s5mq9crvk7bhvk2a4f",
+     "gamePly": 10
+    }
+   ],
+   "facets": {
+    "theme": [
+     {
+      "key": "middlegame",
+      "label": "Middlegame",
+      "n": 29
+     },
+     {
+      "key": "opening",
+      "label": "Opening",
+      "n": 15
+     },
+     {
+      "key": "rc:missedThreat",
+      "label": "Missed threat",
+      "n": 8
+     },
+     {
+      "key": "hangingPiece",
+      "label": "Loose piece",
+      "n": 4
+     },
+     {
+      "key": "rc:kingSafety",
+      "label": "King safety",
+      "n": 4
+     },
+     {
+      "key": "rc:recapture",
+      "label": "Recapture first",
+      "n": 4
+     },
+     {
+      "key": "endgame",
+      "label": "Endgame",
+      "n": 3
+     },
+     {
+      "key": "pin",
+      "label": "Pin",
+      "n": 3
+     },
+     {
+      "key": "rc:defendedTarget",
+      "label": "Defended pawn",
+      "n": 3
+     },
+     {
+      "key": "rc:development",
+      "label": "Development",
+      "n": 3
+     },
+     {
+      "key": "castling",
+      "label": "Castling",
+      "n": 2
+     },
+     {
+      "key": "bishopEndgame",
+      "label": "Bishop endgame",
+      "n": 1
+     },
+     {
+      "key": "kingsideAttack",
+      "label": "Kingside attack",
+      "n": 1
+     },
+     {
+      "key": "mateIn1",
+      "label": "Mate in 1",
+      "n": 1
+     }
+    ],
+    "phase": [
+     {
+      "key": "opening",
+      "label": "Opening",
+      "n": 29
+     },
+     {
+      "key": "middlegame",
+      "label": "Middlegame",
+      "n": 47
+     },
+     {
+      "key": "endgame",
+      "label": "Endgame",
+      "n": 5
+     }
+    ],
+    "source": [
+     {
+      "key": "own",
+      "label": "My mistakes",
+      "n": 79
+     },
+     {
+      "key": "missed",
+      "label": "Missed chances",
+      "n": 2
+     }
+    ]
+   },
+   "upcoming": [
+    {
+     "label": "Tomorrow",
+     "n": 9
+    },
+    {
+     "label": "Saturday",
+     "n": 10
+    },
+    {
+     "label": "Sunday",
+     "n": 5
+    },
+    {
+     "label": "Monday",
+     "n": 1
+    }
+   ],
+   "nextBatch": {
+    "at": "2026-12-25T04:00:00.000Z",
+    "atLabel": "04:00",
+    "count": 9,
+    "whenLabel": "tomorrow at 04:00",
+    "dayStartHour": 4,
+    "dayKey": "2026-12-25",
+    "todayKey": "2026-12-24",
+    "todayEndsAt": "2026-12-25T04:00:00.000Z"
+   },
+   "focusTheme": {
+    "key": "fork",
+    "label": "Forks"
+   },
+   "emptyCtas": null,
+   "lesson": null,
+   "start": {
+    "kind": "new",
+    "n": 10
+   }
+  },
+  "meta": {
+   "nextCursor": null,
+   "complete": true
+  }
+ }
+}

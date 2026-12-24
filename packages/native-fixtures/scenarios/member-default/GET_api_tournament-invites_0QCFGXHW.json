@@ -1,0 +1,96 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "tournament": {
+    "ref": "cmdnyjigw59u7kqhzp821eic1",
+    "slug": "christmas-eve-arena",
+    "name": "Christmas Eve Arena",
+    "description": "Sixty minutes, every game from the Opera Game or the Game of the Century. Win twice in a row and your points double.",
+    "clock": {
+     "initialSeconds": 180,
+     "incrementSeconds": 2,
+     "label": "Blitz 3+2",
+     "pool": "blitz"
+    },
+    "durationMinutes": 60,
+    "source": {
+     "order": 0,
+     "label": "The Opera Game, Paris Opera 1858",
+     "fen": "rn2kb1r/p3qppp/2p2n2/1p2p1B1/2B1P3/1QN5/PPP2PPP/R3K2R w KQkq - 0 10",
+     "sideToMove": "w",
+     "note": "Morphy’s position after 9…b5."
+    },
+    "positionsCount": 2,
+    "players": 24,
+    "cap": 64,
+    "liveGames": 9,
+    "phase": "live",
+    "startsAt": "2026-12-24T18:00:00.000Z",
+    "lobbyOpensAt": "2026-12-24T17:00:00.000Z",
+    "endsAt": "2026-12-24T19:00:00.000Z",
+    "lateJoinUntil": "2026-12-24T18:50:00.000Z",
+    "finishedAt": null,
+    "scoring": {
+     "win": 2,
+     "draw": 1,
+     "fire": true
+    },
+    "topAvatars": [
+     {
+      "ref": "cmohedp5ct6tzd2c98eedxlnn",
+      "username": "gm_wannabe",
+      "displayName": "gm_wannabe",
+      "initials": "GM",
+      "avatarUrl": null,
+      "rating": 1330
+     },
+     {
+      "ref": "cmpalcq0g8bsmz3wq2h1mgi2y",
+      "username": "outpost_olga",
+      "displayName": "outpost_olga",
+      "initials": "OU",
+      "avatarUrl": null,
+      "rating": 1284
+     },
+     {
+      "ref": "cmzoq85i0exn9aukhz1wo4gya",
+      "username": "skewer_sam",
+      "displayName": "skewer_sam",
+      "initials": "SK",
+      "avatarUrl": null,
+      "rating": 1138
+     },
+     {
+      "ref": "cmwajxy1gvwzrvnep7qidl73g",
+      "username": "e4_enjoyer",
+      "displayName": "e4_enjoyer",
+      "initials": "E4",
+      "avatarUrl": null,
+      "rating": 1185
+     },
+     {
+      "ref": "cm5wkvt9nox3qi91wgv1m7yta",
+      "username": "bishop_pair_bob",
+      "displayName": "bishop_pair_bob",
+      "initials": "BI",
+      "avatarUrl": "fixture://images/avatar-bishop",
+      "rating": 1277
+     }
+    ],
+    "visibility": "public"
+   },
+   "format": "arena",
+   "inviter": {
+    "ref": "cmutdz7gmsmxzspe8tqyfouze",
+    "username": "vera_b",
+    "displayName": "vera_b",
+    "initials": "VE",
+    "avatarUrl": "fixture://images/avatar-vera",
+    "rating": 1206
+   },
+   "joinState": "late_entry",
+   "serverNow": 1798137000000
+  }
+ }
+}

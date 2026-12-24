@@ -1,0 +1,52 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "v": 1,
+   "ref": "cmmz91twhkzcnpmq8f8pm73i4",
+   "header": {
+    "eyebrow": "Review · vs hypermodern_g · 0–1",
+    "opponentName": "hypermodern_g",
+    "resultLabel": "0–1"
+   },
+   "accuracy": 68,
+   "moments": [
+    {
+     "ply": 30,
+     "moveLabel": "16.",
+     "fenAfter": "r1bqk2r/5p2/p3p2p/1p2B1p1/2pPn3/2P5/4BPPP/RQ2K2R b KQkq - 0 16",
+     "playedSan": "Bxe5",
+     "bestSan": "Qxe4",
+     "judgement": "blunder",
+     "why0": "Qxe4 wins the knight on e4.",
+     "result": "found",
+     "inBank": true
+    },
+    {
+     "ply": 42,
+     "moveLabel": "22.",
+     "fenAfter": "r3k3/1b2qpBQ/p3p2p/1p4p1/2pP4/8/3K1PnP/R5R1 b q - 5 22",
+     "playedSan": "Rhg1",
+     "bestSan": "Rhb1",
+     "judgement": "inaccuracy",
+     "why0": "Rhb1 brings the rook to b1.",
+     "result": null,
+     "inBank": false
+    }
+   ],
+   "found": 1,
+   "reviewed": 1,
+   "isClean": false,
+   "bestDecision": "Your best decision: 5.bxc3, the only move that held.",
+   "brilliant": 0,
+   "standouts": [],
+   "bestThisMonth": false,
+   "partial": true,
+   "shareEnabled": true,
+   "added": 1,
+   "nextDueAt": "2026-12-26T08:00:00.000Z",
+   "nextDueLabel": "Saturday",
+   "drillHref": "/train/bank/session?game=cmmz91twhkzcnpmq8f8pm73i4"
+  }
+ }
+}

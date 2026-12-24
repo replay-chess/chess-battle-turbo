@@ -1,0 +1,69 @@
+{
+ "status": 200,
+ "body": {
+  "data": [
+   {
+    "ref": "cmp16ilxj7afsp2i6jwpytdlp",
+    "color": "b",
+    "result": "win",
+    "opponent": {
+     "name": "knightowl_88",
+     "rating": 1084,
+     "kind": "member"
+    },
+    "headline": null,
+    "opening": {
+     "eco": "C40",
+     "name": "King's Knight Opening"
+    },
+    "positionTitle": null,
+    "tc": {
+     "label": "Blitz 3+0",
+     "timeClass": "blitz"
+    },
+    "playedAt": "2026-12-16T19:58:00.000Z",
+    "playedAtLabel": "Dec 16",
+    "ratingDelta": null,
+    "source": "replay",
+    "finalFen": "rnbqkbnr/pppp1ppp/8/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R b KQkq - 1 2",
+    "analysisStatus": "none",
+    "momentsCount": 0,
+    "accuracy": null,
+    "hasComparison": false
+   },
+   {
+    "ref": "cmdql8jnmu8dfwdm6xjfuki0p",
+    "color": "w",
+    "result": "win",
+    "opponent": {
+     "name": "knightowl_88",
+     "rating": 1052,
+     "kind": "member"
+    },
+    "headline": null,
+    "opening": {
+     "eco": "D92",
+     "name": "Grünfeld Defense"
+    },
+    "positionTitle": null,
+    "tc": {
+     "label": "Blitz 3+2",
+     "timeClass": "blitz"
+    },
+    "playedAt": "2026-12-06T20:14:00.000Z",
+    "playedAtLabel": "Dec 6",
+    "ratingDelta": 9,
+    "source": "replay",
+    "finalFen": "2R1Q3/8/5k2/1p6/p5K1/P1B3P1/8/8 b - - 2 55",
+    "analysisStatus": "none",
+    "momentsCount": 0,
+    "accuracy": null,
+    "hasComparison": false
+   }
+  ],
+  "meta": {
+   "nextCursor": null,
+   "total": 2
+  }
+ }
+}

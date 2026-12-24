@@ -1,0 +1,19 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "items": [
+    {
+     "username": "vera_b",
+     "displayName": "vera_b",
+     "initials": "VE",
+     "avatarUrl": "fixture://images/avatar-vera",
+     "headline": {
+      "label": "Rapid",
+      "rating": 1287
+     }
+    }
+   ]
+  }
+ }
+}

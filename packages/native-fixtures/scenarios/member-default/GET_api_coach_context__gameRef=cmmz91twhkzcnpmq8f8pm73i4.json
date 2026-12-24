@@ -1,0 +1,101 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "scope": "game",
+   "thread": null,
+   "messages": [],
+   "nextCursor": null,
+   "game": {
+    "ref": "cmmz91twhkzcnpmq8f8pm73i4",
+    "opponentName": "hypermodern_g",
+    "userName": "knightowl_88",
+    "userRating": 1100,
+    "opponentRating": 1260,
+    "userRatingLabel": "1100",
+    "opponentRatingLabel": "1260",
+    "userColor": "w",
+    "result": "0-1",
+    "openingName": "Queen's Gambit Declined: Queen's Knight Variation"
+   },
+   "analysis": {
+    "status": "done",
+    "gradedPlies": 44,
+    "totalPlies": 44
+   },
+   "quota": {
+    "state": "ok",
+    "scope": null,
+    "period": "month",
+    "remainingToday": 26,
+    "remainingPeriod": 113,
+    "resetsAt": "2026-12-25T00:00:00.000Z",
+    "label": "ENGINE-CHECKED ANSWERS"
+   },
+   "limits": {
+    "questionMaxChars": 500
+   },
+   "plyView": {
+    "ply": 30,
+    "position": {
+     "fen": "r1bqk2r/5p2/p3p2p/1p2n1p1/2pPn3/2P3B1/4BPPP/RQ2K2R w KQkq - 0 16",
+     "sideToMove": "w",
+     "orient": "w",
+     "lastMove": {
+      "from": "c6",
+      "to": "e5",
+      "san": "Nxe5"
+     },
+     "label": "After 15…Nxe5 · White to move"
+    },
+    "explain": null,
+    "starter": {
+     "sentences": [
+      "I’ve been through your game against hypermodern_g. This is the moment that mattered: after 15…Nxe5 you played 16.Bxe5, and the review marked it a blunder.",
+      "Ask me why, pick a question, or play a move on the board to ask “what if”. Every answer is checked against the engine before you see it."
+     ]
+    },
+    "suggestions": [
+     {
+      "key": "why_marked",
+      "label": "Why was 16.Bxe5 a blunder?"
+     },
+     {
+      "key": "plan",
+      "label": "What’s the plan here?"
+     },
+     {
+      "key": "threat",
+      "label": "What is Black threatening?"
+     },
+     {
+      "key": "what_if",
+      "label": "What if Rxa6?"
+     }
+    ],
+    "engineLine": {
+     "fen": "r1bqk2r/5p2/p3p2p/1p2n1p1/2pPn3/2P3B1/4BPPP/RQ2K2R w KQkq - 0 16",
+     "moveNo": 16,
+     "sideToMove": "w",
+     "san": [
+      "Qxe4",
+      "Nd3+",
+      "Bxd3",
+      "Ra7",
+      "Qe5",
+      "O-O"
+     ],
+     "uci": [
+      "b1e4",
+      "e5d3",
+      "e2d3",
+      "a8a7",
+      "e4e5",
+      "e8g8"
+     ],
+     "evalText": "+3.1"
+    }
+   }
+  }
+ }
+}

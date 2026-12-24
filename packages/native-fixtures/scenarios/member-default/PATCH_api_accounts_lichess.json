@@ -1,0 +1,61 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "provider": "lichess",
+   "username": "knightowl88",
+   "displayName": "KnightOwl88",
+   "avatarUrl": null,
+   "title": null,
+   "ratings": {
+    "bullet": {
+     "rating": 1255,
+     "best": 1296,
+     "games": 96
+    },
+    "blitz": {
+     "rating": 1340,
+     "best": 1397,
+     "games": 214
+    },
+    "rapid": {
+     "rating": 1412,
+     "best": 1434,
+     "games": 131
+    }
+   },
+   "headline": {
+    "timeClass": "rapid",
+    "rating": 1412
+   },
+   "totalRatedGames": 441,
+   "verified": true,
+   "status": "linked",
+   "autoImport": true,
+   "lastSyncAt": "2026-12-24T14:56:00.000Z",
+   "lastSyncOkAt": "2026-12-24T14:56:00.000Z",
+   "nextAllowedSyncAt": null,
+   "nextAutoSyncAt": "2026-12-25T06:00:00.000Z",
+   "importedCount": 8,
+   "skippedCount": 0,
+   "lastError": null,
+   "run": {
+    "ref": "cmjfnkdxpsrk0orzsotbgsrhb",
+    "provider": "lichess",
+    "trigger": "daily",
+    "status": "done",
+    "phase": null,
+    "seen": 8,
+    "total": 8,
+    "imported": 8,
+    "skipped": 0,
+    "analysisQueued": 8,
+    "analysed": 6,
+    "error": null,
+    "startedAt": "2026-12-24T14:55:00.000Z",
+    "finishedAt": "2026-12-24T14:56:00.000Z",
+    "updatedAt": "2026-12-24T14:56:00.000Z"
+   }
+  }
+ }
+}

@@ -1,0 +1,40 @@
+{
+ "status": 200,
+ "body": {
+  "data": [
+   {
+    "ref": "cm41fhx4kfs6fdjer6zc1go71",
+    "color": "w",
+    "result": "loss",
+    "opponent": {
+     "name": "knightowl_88",
+     "rating": 1084,
+     "kind": "member"
+    },
+    "headline": null,
+    "opening": {
+     "eco": "D20",
+     "name": "Queen's Gambit Accepted: Accelerated Mannheim Variation"
+    },
+    "positionTitle": null,
+    "tc": {
+     "label": "Blitz 5+3",
+     "timeClass": "blitz"
+    },
+    "playedAt": "2026-12-19T19:44:00.000Z",
+    "playedAtLabel": "Dec 19",
+    "ratingDelta": -22,
+    "source": "replay",
+    "finalFen": "2k3r1/8/2b5/p1Q1P3/Pn6/5P1q/1P3P2/2R2RK1 w - - 2 34",
+    "analysisStatus": "none",
+    "momentsCount": 0,
+    "accuracy": null,
+    "hasComparison": false
+   }
+  ],
+  "meta": {
+   "nextCursor": null,
+   "total": 1
+  }
+ }
+}

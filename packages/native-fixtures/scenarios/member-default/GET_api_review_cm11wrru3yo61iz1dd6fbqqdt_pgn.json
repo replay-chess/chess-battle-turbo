@@ -1,0 +1,8 @@
+{
+ "status": 200,
+ "headers": {
+  "content-type": "application/x-chess-pgn; charset=utf-8",
+  "content-disposition": "attachment; filename=\"replaychess-2026-11-18-cochrane_kit.pgn\""
+ },
+ "body": "[Event \"Casual game\"]\n[Site \"ReplayChess\"]\n[Date \"2026.11.18\"]\n[White \"knightowl_88\"]\n[Black \"cochrane_kit\"]\n[Result \"1-0\"]\n[ECO \"B20\"]\n[Opening \"Sicilian Defense: Staunton-Cochrane Variation\"]\n\n1. e4 c5 2. c4 Nc6 3. Nc3 g6 4. Nf3 Bg7 5. Be2 Nf6 6. d3 O-O 7. Bg5 Qb6 8. Qc1 Re8 9. O-O e6 10. Bh6 Bh8 11. Nh4 Qd8 12. Qd1 d5 13. Bh5 Nxh5 14. Nxg6 hxg6 15. f4 dxc4 16. f5 exf5 17. exf5 Bxf5 18. Rxf5 gxf5 19. Qxh5 cxd3 20. Rf1 1-0\n"
+}

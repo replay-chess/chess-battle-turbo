@@ -1,0 +1,10 @@
+{
+ "status": 422,
+ "body": {
+  "error": {
+   "code": "illegal_position",
+   "message": "This starting position is not valid.",
+   "requestId": "fixture"
+  }
+ }
+}

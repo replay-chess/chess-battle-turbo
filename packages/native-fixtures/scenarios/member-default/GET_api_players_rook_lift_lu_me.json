@@ -1,0 +1,29 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "relation": "member",
+   "access": "full",
+   "canChallenge": true,
+   "blocked": false,
+   "presenceTicket": null,
+   "h2h": {
+    "w": 1,
+    "d": 0,
+    "l": 0,
+    "recent": [
+     {
+      "gameRef": "cmdco5op79r1lewpl10ntuope",
+      "playedAt": "2026-12-14T17:20:00.000Z"
+     }
+    ],
+    "last": {
+     "gameRef": "cmdco5op79r1lewpl10ntuope",
+     "summary": "Last game dec 14: you won",
+     "playedAt": "2026-12-14T17:20:00.000Z",
+     "href": "/review/cmdco5op79r1lewpl10ntuope"
+    }
+   }
+  }
+ }
+}

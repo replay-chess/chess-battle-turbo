@@ -1,0 +1,104 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "scope": "game",
+   "thread": null,
+   "messages": [],
+   "nextCursor": null,
+   "game": {
+    "ref": "cmuiis3aktoq8d299j90i4r67",
+    "opponentName": "tal_fan_77",
+    "userName": "knightowl_88",
+    "userRating": 1210,
+    "opponentRating": 1220,
+    "userRatingLabel": "1210",
+    "opponentRatingLabel": "1220",
+    "userColor": "w",
+    "result": "0-1",
+    "openingName": "Italian Game: Two Knights Defense, Polerio Defense, Suhle Defense"
+   },
+   "analysis": {
+    "status": "done",
+    "gradedPlies": 54,
+    "totalPlies": 54
+   },
+   "quota": {
+    "state": "ok",
+    "scope": null,
+    "period": "month",
+    "remainingToday": 26,
+    "remainingPeriod": 113,
+    "resetsAt": "2026-12-25T00:00:00.000Z",
+    "label": "ENGINE-CHECKED ANSWERS"
+   },
+   "limits": {
+    "questionMaxChars": 500
+   },
+   "plyView": {
+    "ply": 36,
+    "position": {
+     "fen": "r2r2k1/p1q2pp1/2p2n1p/5b2/8/1PNNP1bP/P1P1B1P1/R2Q1RK1 w - - 1 19",
+     "sideToMove": "w",
+     "orient": "w",
+     "lastMove": {
+      "from": "d6",
+      "to": "g3",
+      "san": "Bg3"
+     },
+     "label": "After 18…Bg3 · White to move"
+    },
+    "explain": {
+     "ply": 36,
+     "san": "19.Qd2",
+     "judgement": "MISS",
+     "label": "Miss",
+     "question": "Why was 19.Qd2 a miss?",
+     "cached": true
+    },
+    "starter": {
+     "sentences": [
+      "I’ve been through your game against tal_fan_77. This is the moment that mattered: after 18…Bg3 you played 19.Qd2, and the review marked it a miss.",
+      "Ask me why, pick a question, or play a move on the board to ask “what if”. Every answer is checked against the engine before you see it."
+     ]
+    },
+    "suggestions": [
+     {
+      "key": "why_marked",
+      "label": "Why was 19.Qd2 a miss?"
+     },
+     {
+      "key": "plan",
+      "label": "What’s the plan here?"
+     },
+     {
+      "key": "what_if",
+      "label": "What if Nd5?"
+     }
+    ],
+    "engineLine": {
+     "fen": "r2r2k1/p1q2pp1/2p2n1p/5b2/8/1PNNP1bP/P1P1B1P1/R2Q1RK1 w - - 1 19",
+     "moveNo": 19,
+     "sideToMove": "w",
+     "san": [
+      "Rxf5",
+      "Re8",
+      "Rf3",
+      "Nh5",
+      "Nf4",
+      "Bxf4"
+     ],
+     "uci": [
+      "f1f5",
+      "d8e8",
+      "f5f3",
+      "f6h5",
+      "d3f4",
+      "g3f4"
+     ],
+     "evalText": "+2.8"
+    }
+   }
+  }
+ }
+}

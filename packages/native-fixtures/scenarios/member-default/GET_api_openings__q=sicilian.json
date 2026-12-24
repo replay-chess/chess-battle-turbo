@@ -1,0 +1,19 @@
+{
+ "status": 200,
+ "body": {
+  "data": [
+   {
+    "slug": "sicilian-defense",
+    "eco": "B20",
+    "name": "Sicilian Defense",
+    "line": "1.e4 c5",
+    "placement": "rnbqkbnr/pp1ppppp/8/2p5/4P3/8/PPPP1PPP/RNBQKBNR",
+    "sideToMove": "w"
+   }
+  ],
+  "meta": {
+   "nextCursor": null,
+   "total": 1
+  }
+ }
+}

@@ -1,0 +1,39 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "player": {
+    "username": "knightowl_88",
+    "displayName": "knightowl_88",
+    "initials": "KN",
+    "avatarUrl": "fixture://images/avatar-knightowl",
+    "headline": null,
+    "bio": null,
+    "countryCode": "GB",
+    "joinedAt": "2026-12-22T09:06:00.000Z",
+    "visibility": "public",
+    "ratings": {},
+    "gamesTotal": 0,
+    "gamesImported": 0,
+    "linked": [],
+    "ref": "cmuujys5j8ilp39q05a1srrg1"
+   },
+   "access": "full",
+   "overview": {
+    "defaultPool": "rapid",
+    "ratingHistory": null,
+    "recentGames": [],
+    "strengths": null,
+    "strengthsProgress": {
+     "analysed": 0,
+     "needed": 20
+    },
+    "milestones": []
+   },
+   "states": {
+    "newUser": true,
+    "notLinked": true
+   }
+  }
+ }
+}

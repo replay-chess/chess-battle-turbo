@@ -1,0 +1,40 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "results": [
+    {
+     "type": "legend",
+     "ref": "bobby-fischer",
+     "title": "Bobby Fischer",
+     "subtitle": "1943–2008 · Precise",
+     "href": "/legends/bobby-fischer"
+    },
+    {
+     "type": "position",
+     "ref": "byrne-fischer-1956",
+     "title": "The Game of the Century",
+     "subtitle": "Rosenwald Memorial, New York 1956",
+     "href": "/play/legends/byrne-fischer-1956",
+     "fen": "r3r1k1/pp3pbp/1qp3p1/2B5/2BP2b1/Q1n2N2/P4PPP/3R1K1R b - - 3 17"
+    },
+    {
+     "type": "opening",
+     "ref": "grunfeld-defense",
+     "title": "Grünfeld Defense",
+     "subtitle": "D80 · 1.d4 Nf6 2.c4 g6 3.Nc3 d5",
+     "href": "/openings/grunfeld-defense",
+     "fen": "rnbqkb1r/ppp1pp1p/5np1/3p4/2PP4/2N5/PP2PPPP/R1BQKBNR w KQkq - 0 4"
+    },
+    {
+     "type": "game",
+     "ref": "cmzwltlt61g31kjd1t89541z3",
+     "title": "vs Donald Byrne",
+     "subtitle": "0–1 · Untimed · Dec 21",
+     "href": "/review/cmzwltlt61g31kjd1t89541z3",
+     "fen": "r3r1k1/pp3pbp/2p1B1p1/2B5/3P4/Q4N2/P3nPPP/5RKR w - - 1 23"
+    }
+   ]
+  }
+ }
+}

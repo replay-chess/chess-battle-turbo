@@ -1,0 +1,34 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "code": "QA8Q7538",
+   "status": "expired",
+   "creator": {
+    "ref": "cmy16c2xz38prrtqwdx3w8u93",
+    "username": "martin_k",
+    "displayName": "martin_k",
+    "initials": "MA",
+    "avatarUrl": null,
+    "rating": 1198,
+    "provisional": false
+   },
+   "tc": {
+    "preset": "10+0",
+    "initialSeconds": 600,
+    "incrementSeconds": 0,
+    "label": "10+0",
+    "long": "10 min per side",
+    "group": "rapid"
+   },
+   "rated": true,
+   "creatorColor": "random",
+   "startFrom": "start",
+   "position": null,
+   "studySeconds": 0,
+   "expiresAt": "2026-12-22T18:30:00.000Z",
+   "createdAt": "2026-12-21T18:30:00.000Z",
+   "gameRef": null
+  }
+ }
+}

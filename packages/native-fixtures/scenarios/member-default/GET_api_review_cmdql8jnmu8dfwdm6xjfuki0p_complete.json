@@ -1,0 +1,63 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "v": 1,
+   "ref": "cmdql8jnmu8dfwdm6xjfuki0p",
+   "header": {
+    "eyebrow": "Review · vs bishop_pair_bob · 1–0",
+    "opponentName": "bishop_pair_bob",
+    "resultLabel": "1–0"
+   },
+   "accuracy": 84,
+   "moments": [
+    {
+     "ply": 0,
+     "moveLabel": "17…",
+     "fenAfter": "r3r1k1/pp3pbp/1qp3p1/1nB5/2BP2b1/Q4N2/P4PPP/3R1K1R w - - 4 18",
+     "playedSan": "Nb5",
+     "bestSan": "Be6",
+     "judgement": "blunder",
+     "why0": "Be6 challenges the bishop on c4.",
+     "result": "found_retry",
+     "inBank": true
+    },
+    {
+     "ply": 8,
+     "moveLabel": "21…",
+     "fenAfter": "r3r1k1/pp4bp/2p1N1p1/qnB5/3P4/1Q6/P4PPP/3R1K1R w - - 1 22",
+     "playedSan": "Qa5",
+     "bestSan": "Nxd4",
+     "judgement": "blunder",
+     "why0": "Nxd4 aims the knight at the king.",
+     "result": "revealed",
+     "inBank": false
+    },
+    {
+     "ply": 14,
+     "moveLabel": "24…",
+     "fenAfter": "r6k/ppn3bp/2p1Q1p1/q1B3N1/3P4/6P1/P4P1P/3R1K1R w - - 1 25",
+     "playedSan": "Nc7",
+     "bestSan": "Nd6",
+     "judgement": "blunder",
+     "why0": "Nd6 brings the knight to d6.",
+     "result": "found",
+     "inBank": false
+    }
+   ],
+   "found": 2,
+   "reviewed": 3,
+   "isClean": false,
+   "bestDecision": "Your best decision: 19…Be6.",
+   "brilliant": 0,
+   "standouts": [],
+   "bestThisMonth": false,
+   "partial": false,
+   "shareEnabled": true,
+   "added": 1,
+   "nextDueAt": "2027-01-17T08:00:00.000Z",
+   "nextDueLabel": "Jan 17",
+   "drillHref": "/train/bank/session?game=cmdql8jnmu8dfwdm6xjfuki0p"
+  }
+ }
+}

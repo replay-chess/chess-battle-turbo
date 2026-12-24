@@ -1,0 +1,23 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "results": [
+    {
+     "type": "help",
+     "ref": "cancel",
+     "title": "How do I cancel?",
+     "subtitle": "Membership and billing",
+     "href": "/help#cancel"
+    },
+    {
+     "type": "page",
+     "ref": "settings-membership",
+     "title": "Membership",
+     "subtitle": "Settings",
+     "href": "/settings/membership"
+    }
+   ]
+  }
+ }
+}

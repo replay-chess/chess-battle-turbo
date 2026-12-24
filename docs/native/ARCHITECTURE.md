@@ -112,6 +112,8 @@ Launch argument `-RCFixtures <scenario>` (iOS) / intent extra `rc_fixtures` (And
 - Logs go to files under `~/.config/replay-chess/build/native/logs/`; read only failures.
 - Report results as they are. "Not run" is a valid result; a guess is not.
 
+**Databases and production are off limits.** No agent uses the Neon tools or connects to a Neon database, not even read only (only the orchestrator does, on the `dev` branch). No request goes to the production API, game server or databases.
+
 ### 5.1 Branches and merging
 
 - Base branch: `native-apps` in `/Users/rohitpandit/open_source/cbt-wt/native`. Foundations are built there.

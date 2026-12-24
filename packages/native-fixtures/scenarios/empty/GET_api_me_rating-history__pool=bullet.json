@@ -1,0 +1,15 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "pool": "bullet",
+   "points": [],
+   "first": null,
+   "last": null,
+   "peak": null,
+   "peakAt": null,
+   "delta": null,
+   "aria": "bullet rating over 90 days: no rated games"
+  }
+ }
+}

@@ -1,0 +1,11 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "ok": true,
+   "buildId": "fixture-build",
+   "env": "test",
+   "time": "2026-12-24T18:30:00.000Z"
+  }
+ }
+}

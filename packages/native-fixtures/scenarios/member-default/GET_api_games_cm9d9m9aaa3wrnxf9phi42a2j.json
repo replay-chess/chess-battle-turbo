@@ -1,0 +1,145 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "snapshot": {
+    "v": 2,
+    "ref": "cm9d9m9aaa3wrnxf9phi42a2j",
+    "seq": 0,
+    "serverNow": 1798137000000,
+    "mode": "FRIEND",
+    "rated": false,
+    "timeClass": "blitz",
+    "tc": {
+     "initialMs": 300000,
+     "incrementMs": 3000,
+     "label": "5+3"
+    },
+    "header": {
+     "left": "",
+     "right": "Blitz 5+3 · casual"
+    },
+    "position": null,
+    "startFen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+    "startPly": 0,
+    "prefix": {
+     "sans": "",
+     "startMoveNo": 1,
+     "startsBlack": false
+    },
+    "moves": "e2e4 e7e6 d2d3 d7d5 b1d2 d5e4 d3e4 f8c5 g1f3 b8c6 f1b5 g8e7 e1g1 a7a6 b5e2 b7b5 c2c3 c8b7 d1c2 d8d6 d2b3 c5b6 c1g5 c6e5 a1d1 e5f3 e2f3 d6e5 c2d2 b7c6 b3d4 b6d4 c3d4 e5d6 g5f4 d6d7 d2a5 a8a7 d4d5 e6d5 e4d5 c6d5 f1e1 e8g8 e1e7 d7e7 f3d5 e7e2 d1b1",
+    "clocksMs": [
+     300000,
+     300000,
+     299000,
+     302000,
+     302000,
+     299000,
+     305000,
+     297000,
+     306000,
+     298000,
+     291000,
+     293000,
+     292000,
+     294000,
+     284000,
+     284000,
+     285000,
+     286000,
+     285000,
+     274000,
+     285000,
+     273000,
+     251000,
+     265000,
+     241000,
+     266000,
+     243000,
+     257000,
+     219000,
+     235000,
+     154000,
+     189000,
+     149000,
+     186000,
+     67000,
+     175000,
+     69000,
+     171000,
+     68000,
+     169000,
+     69000,
+     157000,
+     61000,
+     150000,
+     46000,
+     149000,
+     42000,
+     142000,
+     32000
+    ],
+    "fen": "5rk1/r1p2ppp/p7/Qp1B4/5B2/8/PP2qPPP/1R4K1 b - - 2 25",
+    "turn": "b",
+    "inCheck": false,
+    "phase": "ended",
+    "study": null,
+    "firstMove": null,
+    "clocks": {
+     "w": 32000,
+     "b": 142000,
+     "run": null,
+     "at": 1797109920000
+    },
+    "frozen": null,
+    "players": {
+     "w": {
+      "ref": "cm8zyjy3guvsqm7td9n1dtqfs",
+      "displayName": "zugzwang_zoe",
+      "initials": "ZZ",
+      "avatarUrl": "fixture://images/avatar-zoe",
+      "rating": 1245,
+      "isBot": false,
+      "online": false,
+      "graceEndsAt": null
+     },
+     "b": {
+      "ref": "cmuujys5j8ilp39q05a1srrg1",
+      "displayName": "knightowl_88",
+      "initials": "KN",
+      "avatarUrl": "fixture://images/avatar-knightowl",
+      "rating": 1062,
+      "isBot": false,
+      "online": false,
+      "graceEndsAt": null
+     }
+    },
+    "you": {
+     "role": "player",
+     "color": "b"
+    },
+    "drawOffer": null,
+    "canOfferAtPly": {
+     "w": 0,
+     "b": 0
+    },
+    "rematch": null,
+    "spectators": 0,
+    "result": {
+     "winner": null,
+     "method": "agreement",
+     "ply": 49,
+     "endedAt": 1797109920000
+    },
+    "status": "COMPLETED",
+    "watchable": true,
+    "updatedAt": 1797109920000,
+    "rev": 0,
+    "friendSide": "b"
+   },
+   "ratings": null,
+   "pairCapped": false,
+   "positionSlug": null
+  }
+ }
+}

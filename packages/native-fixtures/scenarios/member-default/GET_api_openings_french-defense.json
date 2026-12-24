@@ -1,0 +1,38 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "slug": "french-defense",
+   "ref": "cm92tyqsjr7rlynq4x6cs4v82",
+   "eco": "C00",
+   "name": "French Defense",
+   "family": "c",
+   "line": "1.e4 e6",
+   "fen": "rnbqkbnr/pppp1ppp/4p3/8/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2",
+   "plies": {
+    "san": [
+     "e4",
+     "e6"
+    ],
+    "uci": [
+     "e2e4",
+     "e7e6"
+    ],
+    "fens": [
+     "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1",
+     "rnbqkbnr/pppp1ppp/4p3/8/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2"
+    ]
+   },
+   "ideas": [
+    "Takes the centre.",
+    "Prepares d5."
+   ],
+   "userColor": "b",
+   "explanationUrl": null,
+   "legends": [],
+   "prose": [
+    "Black hits the centre with d5 on the next move and plays against the pawn chain with c5."
+   ]
+  }
+ }
+}

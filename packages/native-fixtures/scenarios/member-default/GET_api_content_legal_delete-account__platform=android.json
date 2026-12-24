@@ -1,0 +1,214 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "id": "delete-account",
+   "audience": "app",
+   "title": "Delete Your Account",
+   "description": "How to delete a ReplayChess account and its data, in the app, on the website or by email, and what is kept.",
+   "updated": null,
+   "effective": null,
+   "sections": [
+    {
+     "id": "how",
+     "title": "How to delete it",
+     "blocks": [
+      {
+       "kind": "paragraph",
+       "runs": [
+        {
+         "text": "This page is for ReplayChess: the app for iPhone, iPad and Android, and the website replaychess.example.com. They share one account."
+        }
+       ]
+      },
+      {
+       "kind": "list",
+       "items": [
+        [
+         {
+          "text": "Sign in to the app or to the website."
+         }
+        ],
+        [
+         {
+          "text": "Open Settings, then Account, then Delete account."
+         }
+        ],
+        [
+         {
+          "text": "Read what is removed, type your username to confirm and confirm that it is you."
+         }
+        ],
+        [
+         {
+          "text": "The account is deleted at once. We email you a confirmation."
+         }
+        ]
+       ]
+      },
+      {
+       "kind": "paragraph",
+       "runs": [
+        {
+         "text": "Finish or resign a game you are playing first. If you host an upcoming tournament, cancel it or hand it over first."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "by-email",
+     "title": "If you cannot sign in",
+     "blocks": [
+      {
+       "kind": "paragraph",
+       "runs": [
+        {
+         "text": "Write to "
+        },
+        {
+         "text": "help@example.com",
+         "href": "mailto:help@example.com?subject=Delete%20my%20ReplayChess%20account"
+        },
+        {
+         "text": " from the email address of your account, and give your username. We check that the account is yours before we delete it."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "subscriptions",
+     "title": "Subscriptions",
+     "blocks": [
+      {
+       "kind": "paragraph",
+       "runs": [
+        {
+         "text": "A membership you bought on our website ends when you delete the account, and nothing more is charged."
+        }
+       ]
+      },
+      {
+       "kind": "paragraph",
+       "runs": [
+        {
+         "text": "A subscription you bought in the App Store or on Google Play is billed by the store, and deleting your account does not stop it. Cancel it first in the store's subscription settings."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "deleted",
+     "title": "What is deleted",
+     "blocks": [
+      {
+       "kind": "list",
+       "items": [
+        [
+         {
+          "text": "Your profile: name, username, email address, avatar and bio."
+         }
+        ],
+        [
+         {
+          "text": "The games you imported, their reviews and your coach conversations."
+         }
+        ],
+        [
+         {
+          "text": "Your Mistake Bank, puzzles, training sessions, ratings and settings."
+         }
+        ],
+        [
+         {
+          "text": "Your linked Chess.com and Lichess accounts here. Your accounts on those sites are not touched."
+         }
+        ],
+        [
+         {
+          "text": "Your devices for notifications and the messages you sent us through the contact form."
+         }
+        ]
+       ]
+      },
+      {
+       "kind": "paragraph",
+       "runs": [
+        {
+         "text": "Backups that still hold the data clear within 30 days. Your username is not reserved: someone else can take it afterwards."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "kept",
+     "title": "What is kept",
+     "blocks": [
+      {
+       "kind": "list",
+       "items": [
+        [
+         {
+          "text": "Games and tournament results you share with other people stay in their history, with your name replaced by “Deleted player”."
+         }
+        ],
+        [
+         {
+          "text": "One-way hashes that show a free trial was used, so that the one-trial rule holds."
+         }
+        ],
+        [
+         {
+          "text": "Consent records, for 24 months, without a link to you."
+         }
+        ],
+        [
+         {
+          "text": "Orders and invoices, which Polar Software, Inc. or the store keeps as tax and accounting records."
+         }
+        ],
+        [
+         {
+          "text": "The number of a purchase in an app, without a link to you, so that the same purchase cannot be used twice."
+         }
+        ]
+       ]
+      }
+     ]
+    },
+    {
+     "id": "some-data",
+     "title": "Delete some data only",
+     "blocks": [
+      {
+       "kind": "paragraph",
+       "runs": [
+        {
+         "text": "To remove the games of one linked account and keep yours, open Settings, then Connected accounts, unlink the account and choose to delete its games."
+        }
+       ]
+      },
+      {
+       "kind": "paragraph",
+       "runs": [
+        {
+         "text": "Our "
+        },
+        {
+         "text": "Privacy Policy",
+         "href": "/privacy"
+        },
+        {
+         "text": " says what we collect and why."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ }
+}

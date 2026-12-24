@@ -1,0 +1,14 @@
+{
+ "status": 409,
+ "body": {
+  "error": {
+   "code": "conflict",
+   "message": "The App Store manages this membership.",
+   "details": {
+    "reason": "managed_by_store",
+    "managedBy": "app_store"
+   },
+   "requestId": "fixture"
+  }
+ }
+}

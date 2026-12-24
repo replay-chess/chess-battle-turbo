@@ -1,0 +1,40 @@
+{
+ "status": 200,
+ "body": {
+  "data": [
+   {
+    "ref": "cm6svdzdjemjdje8dre8bcqy4",
+    "color": "b",
+    "result": "win",
+    "opponent": {
+     "name": "knightowl_88",
+     "rating": 1184,
+     "kind": "member"
+    },
+    "headline": null,
+    "opening": {
+     "eco": "B20",
+     "name": "Sicilian Defense: Bowdler Attack"
+    },
+    "positionTitle": null,
+    "tc": {
+     "label": "Rapid 10+0",
+     "timeClass": "rapid"
+    },
+    "playedAt": "2026-12-10T19:31:00.000Z",
+    "playedAtLabel": "Dec 10",
+    "ratingDelta": 11,
+    "source": "replay",
+    "finalFen": "r1b3k1/1p3ppp/1p6/4p3/1P6/8/P3NP1P/3K4 w - - 0 21",
+    "analysisStatus": "none",
+    "momentsCount": 0,
+    "accuracy": null,
+    "hasComparison": false
+   }
+  ],
+  "meta": {
+   "nextCursor": null,
+   "total": 1
+  }
+ }
+}

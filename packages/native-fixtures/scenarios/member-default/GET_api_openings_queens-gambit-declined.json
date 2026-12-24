@@ -1,0 +1,46 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "slug": "queens-gambit-declined",
+   "ref": "cm8vgm4g8z6i7agrwl5kame1m",
+   "eco": "D30",
+   "name": "Queen's Gambit Declined",
+   "family": "d",
+   "line": "1.d4 d5 2.c4 e6",
+   "fen": "rnbqkbnr/ppp2ppp/4p3/3p4/2PP4/8/PP2PPPP/RNBQKBNR w KQkq - 0 3",
+   "plies": {
+    "san": [
+     "d4",
+     "d5",
+     "c4",
+     "e6"
+    ],
+    "uci": [
+     "d2d4",
+     "d7d5",
+     "c2c4",
+     "e7e6"
+    ],
+    "fens": [
+     "rnbqkbnr/pppppppp/8/8/3P4/8/PPP1PPPP/RNBQKBNR b KQkq - 0 1",
+     "rnbqkbnr/ppp1pppp/8/3p4/3P4/8/PPP1PPPP/RNBQKBNR w KQkq - 0 2",
+     "rnbqkbnr/ppp1pppp/8/3p4/2PP4/8/PP2PPPP/RNBQKBNR b KQkq - 0 2",
+     "rnbqkbnr/ppp2ppp/4p3/3p4/2PP4/8/PP2PPPP/RNBQKBNR w KQkq - 0 3"
+    ]
+   },
+   "ideas": [
+    "Takes the centre.",
+    "Black does the same.",
+    "Offers a pawn.",
+    "Keeps the centre and the pawn chain."
+   ],
+   "userColor": "b",
+   "explanationUrl": null,
+   "legends": [],
+   "prose": [
+    "Black holds the centre and accepts a passive bishop on c8. The breaks c5 and e5 solve it later."
+   ]
+  }
+ }
+}

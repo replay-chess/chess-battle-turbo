@@ -1,0 +1,37 @@
+{
+ "status": 200,
+ "body": {
+  "data": [
+   {
+    "slug": "anderssen-kieseritzky-1851",
+    "title": "The Immortal Game",
+    "white": "Adolf Anderssen",
+    "black": "Lionel Kieseritzky",
+    "event": "London",
+    "year": 1851,
+    "fen": "rnb1k1nr/p2p1ppp/8/1pbN1N1P/4PBP1/3P1Q2/PqP5/R4KR1 w kq - 0 18",
+    "sideToMove": "w",
+    "heroSide": "w",
+    "themes": [
+     "attack"
+    ],
+    "blurb": "Anderssen gives up both rooks and the queen, and mates with three minor pieces.",
+    "tc": {
+     "initialSeconds": 600,
+     "incrementSeconds": 0
+    },
+    "label": "The Immortal Game, move 18. White to move.",
+    "availableFrom": null
+   }
+  ],
+  "meta": {
+   "nextCursor": null,
+   "themes": [
+    {
+     "key": "attack",
+     "count": 1
+    }
+   ]
+  }
+ }
+}

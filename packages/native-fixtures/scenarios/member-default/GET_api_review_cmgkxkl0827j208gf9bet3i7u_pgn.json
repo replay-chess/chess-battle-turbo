@@ -1,0 +1,8 @@
+{
+ "status": 200,
+ "headers": {
+  "content-type": "application/x-chess-pgn; charset=utf-8",
+  "content-disposition": "attachment; filename=\"replaychess-2026-11-22-caro_cara.pgn\""
+ },
+ "body": "[Event \"Casual game\"]\n[Site \"ReplayChess\"]\n[Date \"2026.11.22\"]\n[White \"knightowl_88\"]\n[Black \"caro_cara\"]\n[Result \"1-0\"]\n[ECO \"B10\"]\n[Opening \"Caro-Kann Defense\"]\n\n1. e4 c6 2. Nf3 d5 3. exd5 cxd5 4. d4 Nf6 5. Nc3 Nc6 6. Bg5 Bg4 7. h3 Bxf3 8. Qxf3 e6 9. Bxf6 gxf6 10. Bb5 Be7 11. O-O Qb6 12. Rfe1 Qxd4 13. Ba4 Rg8 14. Bb3 Nb4 15. a3 Na6 16. Nb5 Qb6 17. a4 Nc5 18. c4 Nxb3 19. Qxb3 dxc4 20. Qxc4 Bc5 21. b4 Bxf2+ 22. Kh2 Bxe1 23. Rxe1 Rd8 24. Nc7+ Kf8 25. Nxe6+ fxe6 26. Rxe6 Qf2 27. Qc5+ Kf7 28. Qxf2 1-0\n"
+}

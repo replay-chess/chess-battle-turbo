@@ -1,0 +1,63 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "v": 1,
+   "ref": "cm20bs6mk9l4gu3udrm73l87m",
+   "header": {
+    "eyebrow": "Review · vs caro_kann_carl · 1–0",
+    "opponentName": "caro_kann_carl",
+    "resultLabel": "1–0"
+   },
+   "accuracy": 81,
+   "moments": [
+    {
+     "ply": 22,
+     "moveLabel": "12.",
+     "fenAfter": "r3kb1r/pbpn1ppp/1p6/2p1P3/8/2N2PP1/PPP3BP/2KR2NR b kq - 3 12",
+     "playedSan": "O-O-O",
+     "bestSan": "Kf1",
+     "judgement": "inaccuracy",
+     "why0": "Kf1 brings the king to f1.",
+     "result": null,
+     "inBank": true
+    },
+    {
+     "ply": 26,
+     "moveLabel": "14.",
+     "fenAfter": "r3k2r/pbp2ppp/1p1N4/2p1n3/8/5PP1/PPP3BP/2KR2NR b kq - 0 14",
+     "playedSan": "Nxd6+",
+     "bestSan": "Rxd6",
+     "judgement": "mistake",
+     "why0": "Rxd6 brings the rook to d6.",
+     "result": null,
+     "inBank": true
+    },
+    {
+     "ply": 32,
+     "moveLabel": "17.",
+     "fenAfter": "r4rk1/pb3ppp/1p1R4/2p5/8/5nPN/PPP3BP/2K2R2 b - - 1 17",
+     "playedSan": "Rf1",
+     "bestSan": "Rd3",
+     "judgement": "blunder",
+     "why0": "Rd3 challenges the knight on f3.",
+     "result": null,
+     "inBank": true
+    }
+   ],
+   "found": 0,
+   "reviewed": 0,
+   "isClean": false,
+   "bestDecision": "Your best decision: 5.Qxe4, the only move that held.",
+   "brilliant": 0,
+   "standouts": [],
+   "bestThisMonth": false,
+   "partial": true,
+   "shareEnabled": true,
+   "added": 3,
+   "nextDueAt": "2026-12-23T08:00:00.000Z",
+   "nextDueLabel": "today",
+   "drillHref": "/train/bank/session?game=cm20bs6mk9l4gu3udrm73l87m"
+  }
+ }
+}

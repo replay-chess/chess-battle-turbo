@@ -1,0 +1,43 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "achieved": [],
+   "next": [
+    {
+     "kind": "FIRST_REVIEW",
+     "key": "",
+     "title": "First review",
+     "detail": null,
+     "fen": null,
+     "href": null,
+     "progress": 0,
+     "target": 1,
+     "achievedAt": null
+    },
+    {
+     "kind": "REVIEWS_10",
+     "key": "",
+     "title": "10 reviewed games",
+     "detail": null,
+     "fen": null,
+     "href": null,
+     "progress": 0,
+     "target": 10,
+     "achievedAt": null
+    },
+    {
+     "kind": "STREAK_7",
+     "key": "",
+     "title": "7-day training streak",
+     "detail": null,
+     "fen": null,
+     "href": null,
+     "progress": 0,
+     "target": 7,
+     "achievedAt": null
+    }
+   ]
+  }
+ }
+}

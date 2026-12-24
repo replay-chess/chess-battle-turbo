@@ -1,0 +1,438 @@
+{
+ "v": 1,
+ "scenario": "trial-ended",
+ "extends": "member-default",
+ "title": "The trial ended a week ago and was never paid",
+ "now": "2026-12-24T18:30:00.000Z",
+ "timeZone": "Europe/London",
+ "session": {
+  "signedIn": true,
+  "userRef": "cmuujys5j8ilp39q05a1srrg1",
+  "username": "knightowl_88",
+  "email": "knightowl_88@example.com",
+  "planSkipped": false
+ },
+ "routes": [
+  {
+   "method": "DELETE",
+   "path": "/api/subscription/change-plan",
+   "file": "409_no-membership.json"
+  },
+  {
+   "method": "DELETE",
+   "path": "/api/train/cards/{ref}",
+   "file": "402_trial_used.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/home",
+   "file": "402_trial_used.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me",
+   "file": "GET_api_me.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/subscription",
+   "file": "GET_api_subscription.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/billing/activation",
+   "file": "GET_api_billing_activation.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/billing/details",
+   "file": "GET_api_billing_details.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/billing/membership",
+   "file": "GET_api_billing_membership.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/coach/context",
+   "file": "402_trial_used.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/coach/suggestions",
+   "file": "402_trial_used.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/learn/progress",
+   "file": "402_trial_used.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/badges",
+   "file": "402_trial_used.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/deletion-preview",
+   "file": "GET_api_me_deletion-preview.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/games",
+   "file": "402_trial_used.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/play/hub",
+   "file": "402_trial_used.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/practice/context",
+   "file": "402_trial_used.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/train/bank",
+   "file": "402_trial_used.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/train/prefs",
+   "file": "402_trial_used.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/train/themes",
+   "file": "402_trial_used.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/train/today",
+   "file": "402_trial_used.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/train/weakness",
+   "file": "402_trial_used.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/games/{ref}",
+   "file": "402_trial_used.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/{ref}",
+   "file": "402_trial_used.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/games/export.pgn",
+   "file": "402_trial_used.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/tournaments/boxing-day-blitz/me",
+   "file": "GET_api_tournaments_boxing-day-blitz_me.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/tournaments/bullet-before-dinner/me",
+   "file": "GET_api_tournaments_bullet-before-dinner_me.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/tournaments/christmas-eve-arena/me",
+   "file": "GET_api_tournaments_christmas-eve-arena_me.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/tournaments/endgame-evening/me",
+   "file": "GET_api_tournaments_endgame-evening_me.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/tournaments/fischer-friday/me",
+   "file": "GET_api_tournaments_fischer-friday_me.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/tournaments/game-of-the-century-cup/me",
+   "file": "GET_api_tournaments_game-of-the-century-cup_me.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/tournaments/immortal-game-night/me",
+   "file": "GET_api_tournaments_immortal-game-night_me.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/tournaments/kasparov-night/me",
+   "file": "GET_api_tournaments_kasparov-night_me.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/tournaments/midwinter-opera-arena/me",
+   "file": "GET_api_tournaments_midwinter-opera-arena_me.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/tournaments/new-year-morphy-cup/me",
+   "file": "GET_api_tournaments_new-year-morphy-cup_me.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/tournaments/owls-and-friends/me",
+   "file": "GET_api_tournaments_owls-and-friends_me.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/coach/messages/{ref}",
+   "file": "402_trial_used.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/learn/lessons/{slug}",
+   "file": "402_trial_used.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/train/sessions/{ref}",
+   "file": "402_trial_used.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/games/{ref}/pgn",
+   "file": "402_trial_used.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/{ref}/complete",
+   "file": "402_trial_used.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/{ref}/legend",
+   "file": "402_trial_used.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/{ref}/pgn",
+   "file": "402_trial_used.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/{ref}/status",
+   "file": "402_trial_used.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/coach/threads/{ref}/messages",
+   "file": "402_trial_used.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/play/legend/{slug}/resume",
+   "file": "402_trial_used.json"
+  },
+  {
+   "method": "PATCH",
+   "path": "/api/train/prefs",
+   "file": "402_trial_used.json"
+  },
+  {
+   "method": "PATCH",
+   "path": "/api/review/{ref}/progress",
+   "file": "402_trial_used.json"
+  },
+  {
+   "method": "PATCH",
+   "path": "/api/review/{ref}/moments/{ply}",
+   "file": "402_trial_used.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/challenges",
+   "file": "402_trial_used.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/games",
+   "file": "402_trial_used.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/shared-positions",
+   "file": "402_trial_used.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/billing/portal",
+   "file": "409_no-membership.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/billing/refresh",
+   "file": "POST_api_billing_refresh.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/coach/hint",
+   "file": "402_trial_used.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/coach/messages",
+   "file": "402_trial_used.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/subscription/cancel",
+   "file": "409_no-membership.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/subscription/change-plan",
+   "file": "409_no-membership.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/subscription/pause",
+   "file": "409_no-membership.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/subscription/payment-method",
+   "file": "409_no-membership.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/subscription/resume",
+   "file": "409_no-membership.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/train/attempts",
+   "file": "402_trial_used.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/train/sessions",
+   "file": "402_trial_used.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/billing/iap/apple",
+   "file": "POST_api_billing_iap_apple.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/billing/iap/google",
+   "file": "POST_api_billing_iap_google.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/me/games/review-batch",
+   "file": "402_trial_used.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/subscription/change-plan/preview",
+   "file": "409_no-membership.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/train/weakness/recompute",
+   "file": "402_trial_used.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/train/weakness/seen",
+   "file": "402_trial_used.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/accounts/{provider}/sync",
+   "file": "402_trial_used.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/challenges/{code}/accept",
+   "file": "402_trial_used.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/import/{ref}/retry",
+   "file": "402_trial_used.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/review/{ref}/analyse",
+   "file": "402_trial_used.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/review/{ref}/complete",
+   "file": "402_trial_used.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/review/{ref}/retry",
+   "file": "402_trial_used.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/review/{ref}/share",
+   "file": "402_trial_used.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/tournaments/{slug}/participants",
+   "file": "402_trial_used.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/coach/messages/{ref}/feedback",
+   "file": "402_trial_used.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/coach/messages/{ref}/retry",
+   "file": "402_trial_used.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/learn/lessons/{slug}/progress",
+   "file": "402_trial_used.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/learn/openings/{slug}/drill",
+   "file": "402_trial_used.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/train/cards/{ref}/skip",
+   "file": "402_trial_used.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/train/sessions/{ref}/end",
+   "file": "402_trial_used.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/train/sessions/{ref}/extend",
+   "file": "402_trial_used.json"
+  },
+  {
+   "method": "POST",
+   "path": "/api/review/{ref}/legend/compute",
+   "file": "402_trial_used.json"
+  }
+ ],
+ "sockets": []
+}

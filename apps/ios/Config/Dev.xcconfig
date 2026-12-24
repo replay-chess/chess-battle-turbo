@@ -1,0 +1,8 @@
+// The dev backend (CLAUDE.md "Environments"). "$()" keeps "//" from starting a comment.
+RC_ENVIRONMENT = dev
+RC_API_BASE_URL = https:/$()/replay-chess-dev-replaychess007-1069.vercel.app
+RC_SOCKET_URL = wss:/$()/ws-dev.80-225-200-210.sslip.io
+// Clerk's development instance. A publishable key is public: it names the instance, it opens nothing.
+RC_CLERK_PUBLISHABLE_KEY = pk_test_bG92aW5nLW1hcnRpbi03OTU5LmNsZXJrLmFjY291bnRzLmRldiQ=
+// Https links of these hosts belong to the app. The public site comes first: shared links use it.
+RC_LINK_HOSTS = www.playchess.tech replay-chess-dev-replaychess007-1069.vercel.app

@@ -1,0 +1,38 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "scope": "game",
+   "thread": null,
+   "messages": [],
+   "nextCursor": null,
+   "game": {
+    "ref": "cmxf814kvxykm9wdry95a7m5q",
+    "opponentName": "endgame_ellie",
+    "userName": "knightowl_88",
+    "userRating": 1041,
+    "opponentRating": 1038,
+    "userColor": "b",
+    "result": "0-1",
+    "openingName": "Philidor Defense: Exchange Variation"
+   },
+   "analysis": {
+    "status": "running",
+    "gradedPlies": 13,
+    "totalPlies": 33
+   },
+   "quota": {
+    "state": "ok",
+    "scope": null,
+    "period": "month",
+    "remainingToday": 26,
+    "remainingPeriod": 113,
+    "resetsAt": "2026-12-25T00:00:00.000Z",
+    "label": "ENGINE-CHECKED ANSWERS"
+   },
+   "limits": {
+    "questionMaxChars": 500
+   }
+  }
+ }
+}

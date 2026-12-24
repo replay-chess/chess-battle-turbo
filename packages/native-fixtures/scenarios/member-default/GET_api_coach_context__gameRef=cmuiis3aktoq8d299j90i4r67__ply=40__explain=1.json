@@ -1,0 +1,104 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "scope": "game",
+   "thread": null,
+   "messages": [],
+   "nextCursor": null,
+   "game": {
+    "ref": "cmuiis3aktoq8d299j90i4r67",
+    "opponentName": "tal_fan_77",
+    "userName": "knightowl_88",
+    "userRating": 1210,
+    "opponentRating": 1220,
+    "userRatingLabel": "1210",
+    "opponentRatingLabel": "1220",
+    "userColor": "w",
+    "result": "0-1",
+    "openingName": "Italian Game: Two Knights Defense, Polerio Defense, Suhle Defense"
+   },
+   "analysis": {
+    "status": "done",
+    "gradedPlies": 54,
+    "totalPlies": 54
+   },
+   "quota": {
+    "state": "ok",
+    "scope": null,
+    "period": "month",
+    "remainingToday": 26,
+    "remainingPeriod": 113,
+    "resetsAt": "2026-12-25T00:00:00.000Z",
+    "label": "ENGINE-CHECKED ANSWERS"
+   },
+   "limits": {
+    "questionMaxChars": 500
+   },
+   "plyView": {
+    "ply": 40,
+    "position": {
+     "fen": "r3r1k1/p1q2ppb/2p2n1p/8/8/1PNNPBbP/P1PQ2P1/R4RK1 w - - 5 21",
+     "sideToMove": "w",
+     "orient": "w",
+     "lastMove": {
+      "from": "d8",
+      "to": "e8",
+      "san": "Re8"
+     },
+     "label": "After 20…Re8 · White to move"
+    },
+    "explain": {
+     "ply": 40,
+     "san": "21.Bxc6",
+     "judgement": "BLUNDER",
+     "label": "Blunder",
+     "question": "Why was 21.Bxc6 a blunder?",
+     "cached": true
+    },
+    "starter": {
+     "sentences": [
+      "I’ve been through your game against tal_fan_77. This is the moment that mattered: after 20…Re8 you played 21.Bxc6, and the review marked it a blunder.",
+      "Ask me why, pick a question, or play a move on the board to ask “what if”. Every answer is checked against the engine before you see it."
+     ]
+    },
+    "suggestions": [
+     {
+      "key": "why_marked",
+      "label": "Why was 21.Bxc6 a blunder?"
+     },
+     {
+      "key": "plan",
+      "label": "What’s the plan here?"
+     },
+     {
+      "key": "what_if",
+      "label": "What if Nd5?"
+     }
+    ],
+    "engineLine": {
+     "fen": "r3r1k1/p1q2ppb/2p2n1p/8/8/1PNNPBbP/P1PQ2P1/R4RK1 w - - 5 21",
+     "moveNo": 21,
+     "sideToMove": "w",
+     "san": [
+      "Ne2",
+      "Bh4",
+      "Nd4",
+      "Ne4",
+      "Bxe4",
+      "Rxe4"
+     ],
+     "uci": [
+      "c3e2",
+      "g3h4",
+      "e2d4",
+      "f6e4",
+      "f3e4",
+      "e8e4"
+     ],
+     "evalText": "−0.6"
+    }
+   }
+  }
+ }
+}

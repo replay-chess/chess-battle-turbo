@@ -1,0 +1,961 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "version": 1992,
+   "total": 500,
+   "rows": [
+    {
+     "rank": 1,
+     "prevRank": null,
+     "player": {
+      "ref": "cmnbdmfzzx7gs3hnu3ji97jh8",
+      "username": "MinorityAttack_W1040",
+      "displayName": "MinorityAttack_W1040",
+      "initials": "MI",
+      "avatarUrl": null,
+      "rating": 2480
+     },
+     "games": 9,
+     "score": 32,
+     "w": 9,
+     "d": 0,
+     "l": 0,
+     "streak": 9,
+     "fire": true
+    },
+    {
+     "rank": 2,
+     "prevRank": null,
+     "player": {
+      "ref": "cmoa5whnhxp1gpnl8vekzgwqa",
+      "username": "Fianchetto_Fan_W1150",
+      "displayName": "Fianchetto_Fan_W1150",
+      "initials": "FI",
+      "avatarUrl": null,
+      "rating": 2350
+     },
+     "games": 9,
+     "score": 32,
+     "w": 9,
+     "d": 0,
+     "l": 0,
+     "streak": 9,
+     "fire": true
+    },
+    {
+     "rank": 3,
+     "prevRank": null,
+     "player": {
+      "ref": "cml4wi6d0np91p04axc71hwaz",
+      "username": "Fianchetto_Fan_W1252",
+      "displayName": "Fianchetto_Fan_W1252",
+      "initials": "FI",
+      "avatarUrl": null,
+      "rating": 2644
+     },
+     "games": 9,
+     "score": 32,
+     "w": 9,
+     "d": 0,
+     "l": 0,
+     "streak": 9,
+     "fire": true
+    },
+    {
+     "rank": 4,
+     "prevRank": null,
+     "player": {
+      "ref": "cmbryx6k3krkledujvlhfxo8q",
+      "username": "NimzoIndianNed_W1323",
+      "displayName": "NimzoIndianNed_W1323",
+      "initials": "NI",
+      "avatarUrl": null,
+      "rating": 2681
+     },
+     "games": 9,
+     "score": 32,
+     "w": 9,
+     "d": 0,
+     "l": 0,
+     "streak": 9,
+     "fire": true
+    },
+    {
+     "rank": 5,
+     "prevRank": null,
+     "player": {
+      "ref": "cm4qzsdp8rbj59uevp49jc992",
+      "username": "Overprotector_WW1369",
+      "displayName": "Overprotector_WW1369",
+      "initials": "OV",
+      "avatarUrl": null,
+      "rating": 2143
+     },
+     "games": 9,
+     "score": 32,
+     "w": 9,
+     "d": 0,
+     "l": 0,
+     "streak": 9,
+     "fire": true
+    },
+    {
+     "rank": 6,
+     "prevRank": null,
+     "player": {
+      "ref": "cma99livgwdr6g9tur3g4danm",
+      "username": "Fianchetto_Fan_W1216",
+      "displayName": "Fianchetto_Fan_W1216",
+      "initials": "FI",
+      "avatarUrl": null,
+      "rating": 2652
+     },
+     "games": 9,
+     "score": 29,
+     "w": 8,
+     "d": 1,
+     "l": 0,
+     "streak": 8,
+     "fire": true
+    },
+    {
+     "rank": 7,
+     "prevRank": null,
+     "player": {
+      "ref": "cmv7evsti91g52v9wv29uknp3",
+      "username": "KingsideStorm_WW1037",
+      "displayName": "KingsideStorm_WW1037",
+      "initials": "KI",
+      "avatarUrl": null,
+      "rating": 2639
+     },
+     "games": 8,
+     "score": 28,
+     "w": 8,
+     "d": 0,
+     "l": 0,
+     "streak": 8,
+     "fire": true
+    },
+    {
+     "rank": 8,
+     "prevRank": null,
+     "player": {
+      "ref": "cm7pgjp3di3iw42g52wviuchg",
+      "username": "Fianchetto_Fan_W1042",
+      "displayName": "Fianchetto_Fan_W1042",
+      "initials": "FI",
+      "avatarUrl": null,
+      "rating": 2374
+     },
+     "games": 8,
+     "score": 28,
+     "w": 8,
+     "d": 0,
+     "l": 0,
+     "streak": 8,
+     "fire": true
+    },
+    {
+     "rank": 9,
+     "prevRank": null,
+     "player": {
+      "ref": "cm1jrsl1gumesdukunx0itld1",
+      "username": "KingsideStorm_WW1085",
+      "displayName": "KingsideStorm_WW1085",
+      "initials": "KI",
+      "avatarUrl": null,
+      "rating": 1995
+     },
+     "games": 8,
+     "score": 28,
+     "w": 8,
+     "d": 0,
+     "l": 0,
+     "streak": 8,
+     "fire": true
+    },
+    {
+     "rank": 10,
+     "prevRank": null,
+     "player": {
+      "ref": "cmeqy72sln5apxbxq2feg6zkx",
+      "username": "Fianchetto_Fan_W1144",
+      "displayName": "Fianchetto_Fan_W1144",
+      "initials": "FI",
+      "avatarUrl": null,
+      "rating": 2668
+     },
+     "games": 8,
+     "score": 28,
+     "w": 8,
+     "d": 0,
+     "l": 0,
+     "streak": 8,
+     "fire": true
+    },
+    {
+     "rank": 11,
+     "prevRank": null,
+     "player": {
+      "ref": "cmd764kbw6uzwgz565ftug1iw",
+      "username": "KingsideStorm_WW1217",
+      "displayName": "KingsideStorm_WW1217",
+      "initials": "KI",
+      "avatarUrl": null,
+      "rating": 2599
+     },
+     "games": 8,
+     "score": 28,
+     "w": 8,
+     "d": 0,
+     "l": 0,
+     "streak": 8,
+     "fire": true
+    },
+    {
+     "rank": 12,
+     "prevRank": null,
+     "player": {
+      "ref": "cm6hgdsks1rppip4r3t82pnhf",
+      "username": "Zwischenzuger_WW1290",
+      "displayName": "Zwischenzuger_WW1290",
+      "initials": "ZW",
+      "avatarUrl": null,
+      "rating": 2530
+     },
+     "games": 8,
+     "score": 28,
+     "w": 8,
+     "d": 0,
+     "l": 0,
+     "streak": 8,
+     "fire": true
+    },
+    {
+     "rank": 13,
+     "prevRank": null,
+     "player": {
+      "ref": "cmb4k8y094tvg6rkt9twydcij",
+      "username": "MinorityAttack_W1364",
+      "displayName": "MinorityAttack_W1364",
+      "initials": "MI",
+      "avatarUrl": null,
+      "rating": 2408
+     },
+     "games": 8,
+     "score": 28,
+     "w": 8,
+     "d": 0,
+     "l": 0,
+     "streak": 8,
+     "fire": true
+    },
+    {
+     "rank": 14,
+     "prevRank": null,
+     "player": {
+      "ref": "cmxty07klzh1hnwjr7uz82oyj",
+      "username": "Overprotector_WW1399",
+      "displayName": "Overprotector_WW1399",
+      "initials": "OV",
+      "avatarUrl": null,
+      "rating": 2453
+     },
+     "games": 8,
+     "score": 28,
+     "w": 8,
+     "d": 0,
+     "l": 0,
+     "streak": 8,
+     "fire": true
+    },
+    {
+     "rank": 15,
+     "prevRank": null,
+     "player": {
+      "ref": "cmivlhdqcqreb78ydkqnz2z9w",
+      "username": "NimzoIndianNed_W1431",
+      "displayName": "NimzoIndianNed_W1431",
+      "initials": "NI",
+      "avatarUrl": null,
+      "rating": 2657
+     },
+     "games": 8,
+     "score": 28,
+     "w": 8,
+     "d": 0,
+     "l": 0,
+     "streak": 8,
+     "fire": true
+    },
+    {
+     "rank": 16,
+     "prevRank": null,
+     "player": {
+      "ref": "cmqns736gmt3c5l2po779txzb",
+      "username": "Overprotector_WW1117",
+      "displayName": "Overprotector_WW1117",
+      "initials": "OV",
+      "avatarUrl": null,
+      "rating": 2199
+     },
+     "games": 9,
+     "score": 28,
+     "w": 8,
+     "d": 0,
+     "l": 1,
+     "streak": 0,
+     "fire": false
+    },
+    {
+     "rank": 17,
+     "prevRank": null,
+     "player": {
+      "ref": "cm5zhnwh0p0y1qxioee797sgb",
+      "username": "KingsideStorm_WW1325",
+      "displayName": "KingsideStorm_WW1325",
+      "initials": "KI",
+      "avatarUrl": null,
+      "rating": 2575
+     },
+     "games": 9,
+     "score": 28,
+     "w": 8,
+     "d": 0,
+     "l": 1,
+     "streak": 0,
+     "fire": false
+    },
+    {
+     "rank": 18,
+     "prevRank": null,
+     "player": {
+      "ref": "cmf2x36q0rd4ygw9xg2kbb0z8",
+      "username": "MinorityAttack_W1400",
+      "displayName": "MinorityAttack_W1400",
+      "initials": "MI",
+      "avatarUrl": null,
+      "rating": 2400
+     },
+     "games": 9,
+     "score": 27,
+     "w": 8,
+     "d": 1,
+     "l": 0,
+     "streak": 7,
+     "fire": true
+    },
+    {
+     "rank": 19,
+     "prevRank": null,
+     "player": {
+      "ref": "cmo592l5yy05bhejhwpmellmt",
+      "username": "Fianchetto_Fan_W1396",
+      "displayName": "Fianchetto_Fan_W1396",
+      "initials": "FI",
+      "avatarUrl": null,
+      "rating": 2612
+     },
+     "games": 8,
+     "score": 26,
+     "w": 7,
+     "d": 1,
+     "l": 0,
+     "streak": 0,
+     "fire": false
+    },
+    {
+     "rank": 20,
+     "prevRank": null,
+     "player": {
+      "ref": "cmtuwv332hvnjhvg95k3z5bjh",
+      "username": "Overprotector_WW1441",
+      "displayName": "Overprotector_WW1441",
+      "initials": "OV",
+      "avatarUrl": null,
+      "rating": 2127
+     },
+     "games": 9,
+     "score": 26,
+     "w": 8,
+     "d": 1,
+     "l": 0,
+     "streak": 6,
+     "fire": true
+    },
+    {
+     "rank": 21,
+     "prevRank": null,
+     "player": {
+      "ref": "cm7sfizd0pdokwiayg88wqhf4",
+      "username": "Zwischenzuger_WW1008",
+      "displayName": "Zwischenzuger_WW1008",
+      "initials": "ZW",
+      "avatarUrl": null,
+      "rating": 2276
+     },
+     "games": 8,
+     "score": 25,
+     "w": 7,
+     "d": 1,
+     "l": 0,
+     "streak": 7,
+     "fire": true
+    },
+    {
+     "rank": 22,
+     "prevRank": null,
+     "player": {
+      "ref": "cmxxmw8fvr0y4og12xt2qkm11",
+      "username": "Overprotector_WW1255",
+      "displayName": "Overprotector_WW1255",
+      "initials": "OV",
+      "avatarUrl": null,
+      "rating": 2485
+     },
+     "games": 8,
+     "score": 25,
+     "w": 7,
+     "d": 1,
+     "l": 0,
+     "streak": 7,
+     "fire": true
+    },
+    {
+     "rank": 23,
+     "prevRank": null,
+     "player": {
+      "ref": "cm17htqfjttkhsar3xrkpnl1w",
+      "username": "Overprotector_WW1075",
+      "displayName": "Overprotector_WW1075",
+      "initials": "OV",
+      "avatarUrl": null,
+      "rating": 2525
+     },
+     "games": 7,
+     "score": 24,
+     "w": 7,
+     "d": 0,
+     "l": 0,
+     "streak": 7,
+     "fire": true
+    },
+    {
+     "rank": 24,
+     "prevRank": null,
+     "player": {
+      "ref": "cmcp7wigz4ujkujjiw1kvtycq",
+      "username": "Fianchetto_Fan_W1180",
+      "displayName": "Fianchetto_Fan_W1180",
+      "initials": "FI",
+      "avatarUrl": null,
+      "rating": 2660
+     },
+     "games": 7,
+     "score": 24,
+     "w": 7,
+     "d": 0,
+     "l": 0,
+     "streak": 7,
+     "fire": true
+    },
+    {
+     "rank": 25,
+     "prevRank": null,
+     "player": {
+      "ref": "cm333xze4vibqluff3tzfj9gq",
+      "username": "KingsideStorm_WW1187",
+      "displayName": "KingsideStorm_WW1187",
+      "initials": "KI",
+      "avatarUrl": null,
+      "rating": 2289
+     },
+     "games": 7,
+     "score": 24,
+     "w": 7,
+     "d": 0,
+     "l": 0,
+     "streak": 7,
+     "fire": true
+    },
+    {
+     "rank": 26,
+     "prevRank": null,
+     "player": {
+      "ref": "cm6k1esf6oiyxn3lae0teh3tz",
+      "username": "NimzoIndianNed_W1293",
+      "displayName": "NimzoIndianNed_W1293",
+      "initials": "NI",
+      "avatarUrl": null,
+      "rating": 2371
+     },
+     "games": 7,
+     "score": 24,
+     "w": 7,
+     "d": 0,
+     "l": 0,
+     "streak": 7,
+     "fire": true
+    },
+    {
+     "rank": 27,
+     "prevRank": null,
+     "player": {
+      "ref": "cm91oz51k8ugf7pndrrj4qp5h",
+      "username": "Fianchetto_Fan_W1294",
+      "displayName": "Fianchetto_Fan_W1294",
+      "initials": "FI",
+      "avatarUrl": null,
+      "rating": 2318
+     },
+     "games": 7,
+     "score": 24,
+     "w": 7,
+     "d": 0,
+     "l": 0,
+     "streak": 7,
+     "fire": true
+    },
+    {
+     "rank": 28,
+     "prevRank": null,
+     "player": {
+      "ref": "cmt2jghnr4cd1lxuroryrn5rf",
+      "username": "KingsideStorm_WW1361",
+      "displayName": "KingsideStorm_WW1361",
+      "initials": "KI",
+      "avatarUrl": null,
+      "rating": 2567
+     },
+     "games": 7,
+     "score": 24,
+     "w": 7,
+     "d": 0,
+     "l": 0,
+     "streak": 7,
+     "fire": true
+    },
+    {
+     "rank": 29,
+     "prevRank": null,
+     "player": {
+      "ref": "cm8eqn2gtqrqeu5gz0upw7unt",
+      "username": "Overprotector_WW1363",
+      "displayName": "Overprotector_WW1363",
+      "initials": "OV",
+      "avatarUrl": null,
+      "rating": 2461
+     },
+     "games": 7,
+     "score": 24,
+     "w": 7,
+     "d": 0,
+     "l": 0,
+     "streak": 7,
+     "fire": true
+    },
+    {
+     "rank": 30,
+     "prevRank": null,
+     "player": {
+      "ref": "cmo7u155q7gdty9zdtb73txde",
+      "username": "NimzoIndianNed_W1395",
+      "displayName": "NimzoIndianNed_W1395",
+      "initials": "NI",
+      "avatarUrl": null,
+      "rating": 2665
+     },
+     "games": 7,
+     "score": 24,
+     "w": 7,
+     "d": 0,
+     "l": 0,
+     "streak": 7,
+     "fire": true
+    },
+    {
+     "rank": 31,
+     "prevRank": null,
+     "player": {
+      "ref": "cmafiilp0nmwojeo2snxvwdjd",
+      "username": "NimzoIndianNed_W1401",
+      "displayName": "NimzoIndianNed_W1401",
+      "initials": "NI",
+      "avatarUrl": null,
+      "rating": 2347
+     },
+     "games": 7,
+     "score": 24,
+     "w": 7,
+     "d": 0,
+     "l": 0,
+     "streak": 7,
+     "fire": true
+    },
+    {
+     "rank": 32,
+     "prevRank": null,
+     "player": {
+      "ref": "cmp0q3rreoslf1sk6esehiqt9",
+      "username": "MinorityAttack_W1046",
+      "displayName": "MinorityAttack_W1046",
+      "initials": "MI",
+      "avatarUrl": null,
+      "rating": 2162
+     },
+     "games": 8,
+     "score": 24,
+     "w": 7,
+     "d": 0,
+     "l": 1,
+     "streak": 7,
+     "fire": true
+    },
+    {
+     "rank": 33,
+     "prevRank": null,
+     "player": {
+      "ref": "cmagghcybh7g65ewrfon2ards",
+      "username": "KingsideStorm_WW1181",
+      "displayName": "KingsideStorm_WW1181",
+      "initials": "KI",
+      "avatarUrl": null,
+      "rating": 2607
+     },
+     "games": 8,
+     "score": 24,
+     "w": 7,
+     "d": 0,
+     "l": 1,
+     "streak": 7,
+     "fire": true
+    },
+    {
+     "rank": 34,
+     "prevRank": null,
+     "player": {
+      "ref": "cmd7hdiycc8avfo3fvc0r00h9",
+      "username": "Zwischenzuger_WW1194",
+      "displayName": "Zwischenzuger_WW1194",
+      "initials": "ZW",
+      "avatarUrl": null,
+      "rating": 1918
+     },
+     "games": 8,
+     "score": 24,
+     "w": 7,
+     "d": 0,
+     "l": 1,
+     "streak": 7,
+     "fire": true
+    },
+    {
+     "rank": 35,
+     "prevRank": null,
+     "player": {
+      "ref": "cmr6blikdbu1dnm0hildx2asm",
+      "username": "Overprotector_WW1219",
+      "displayName": "Overprotector_WW1219",
+      "initials": "OV",
+      "avatarUrl": null,
+      "rating": 2493
+     },
+     "games": 8,
+     "score": 24,
+     "w": 7,
+     "d": 0,
+     "l": 1,
+     "streak": 7,
+     "fire": true
+    },
+    {
+     "rank": 36,
+     "prevRank": null,
+     "player": {
+      "ref": "cmce3hxccyq9oj7nlvq4fw013",
+      "username": "KingsideStorm_WW1367",
+      "displayName": "KingsideStorm_WW1367",
+      "initials": "KI",
+      "avatarUrl": null,
+      "rating": 2249
+     },
+     "games": 8,
+     "score": 24,
+     "w": 7,
+     "d": 0,
+     "l": 1,
+     "streak": 0,
+     "fire": false
+    },
+    {
+     "rank": 37,
+     "prevRank": null,
+     "player": {
+      "ref": "cmqh0glkwxiub8ufi9gl2k9tv",
+      "username": "MinorityAttack_W1472",
+      "displayName": "MinorityAttack_W1472",
+      "initials": "MI",
+      "avatarUrl": null,
+      "rating": 2384
+     },
+     "games": 8,
+     "score": 24,
+     "w": 7,
+     "d": 0,
+     "l": 1,
+     "streak": 7,
+     "fire": true
+    },
+    {
+     "rank": 38,
+     "prevRank": null,
+     "player": {
+      "ref": "cmtqjhffr0abvwedzw3rlxic7",
+      "username": "Fianchetto_Fan_W1036",
+      "displayName": "Fianchetto_Fan_W1036",
+      "initials": "FI",
+      "avatarUrl": null,
+      "rating": 2692
+     },
+     "games": 9,
+     "score": 24,
+     "w": 7,
+     "d": 1,
+     "l": 1,
+     "streak": 1,
+     "fire": false
+    },
+    {
+     "rank": 39,
+     "prevRank": null,
+     "player": {
+      "ref": "cmej9sdejuwytwycmkn8xnpru",
+      "username": "NimzoIndianNed_W1041",
+      "displayName": "NimzoIndianNed_W1041",
+      "initials": "NI",
+      "avatarUrl": null,
+      "rating": 2427
+     },
+     "games": 9,
+     "score": 24,
+     "w": 8,
+     "d": 0,
+     "l": 1,
+     "streak": 3,
+     "fire": true
+    },
+    {
+     "rank": 40,
+     "prevRank": null,
+     "player": {
+      "ref": "cm0h8rjsi2mks07fcr5e56zsn",
+      "username": "Zwischenzuger_WW1074",
+      "displayName": "Zwischenzuger_WW1074",
+      "initials": "ZW",
+      "avatarUrl": null,
+      "rating": 2578
+     },
+     "games": 9,
+     "score": 24,
+     "w": 8,
+     "d": 0,
+     "l": 1,
+     "streak": 6,
+     "fire": true
+    },
+    {
+     "rank": 41,
+     "prevRank": null,
+     "player": {
+      "ref": "cm14yj05ai4g3dpnzdes8jw55",
+      "username": "Fianchetto_Fan_W1114",
+      "displayName": "Fianchetto_Fan_W1114",
+      "initials": "FI",
+      "avatarUrl": null,
+      "rating": 2358
+     },
+     "games": 9,
+     "score": 24,
+     "w": 8,
+     "d": 0,
+     "l": 1,
+     "streak": 6,
+     "fire": true
+    },
+    {
+     "rank": 42,
+     "prevRank": null,
+     "player": {
+      "ref": "cm4n8xm1o2yuv93dchzfy88yw",
+      "username": "Zwischenzuger_WW1254",
+      "displayName": "Zwischenzuger_WW1254",
+      "initials": "ZW",
+      "avatarUrl": null,
+      "rating": 2538
+     },
+     "games": 9,
+     "score": 24,
+     "w": 8,
+     "d": 0,
+     "l": 1,
+     "streak": 2,
+     "fire": true
+    },
+    {
+     "rank": 43,
+     "prevRank": null,
+     "player": {
+      "ref": "cmu1ly6i2qfumjo17n016ty6b",
+      "username": "KingsideStorm_WW1301",
+      "displayName": "KingsideStorm_WW1301",
+      "initials": "KI",
+      "avatarUrl": null,
+      "rating": 1947
+     },
+     "games": 9,
+     "score": 24,
+     "w": 8,
+     "d": 0,
+     "l": 1,
+     "streak": 3,
+     "fire": true
+    },
+    {
+     "rank": 44,
+     "prevRank": null,
+     "player": {
+      "ref": "cmeotrbbk50fc6lk5b4mai4iy",
+      "username": "Zwischenzuger_WW1362",
+      "displayName": "Zwischenzuger_WW1362",
+      "initials": "ZW",
+      "avatarUrl": null,
+      "rating": 2514
+     },
+     "games": 9,
+     "score": 24,
+     "w": 8,
+     "d": 0,
+     "l": 1,
+     "streak": 2,
+     "fire": true
+    },
+    {
+     "rank": 45,
+     "prevRank": null,
+     "player": {
+      "ref": "cmbgf74t8fro1rb3hk4th9ua4",
+      "username": "Zwischenzuger_WW1398",
+      "displayName": "Zwischenzuger_WW1398",
+      "initials": "ZW",
+      "avatarUrl": null,
+      "rating": 2506
+     },
+     "games": 9,
+     "score": 24,
+     "w": 8,
+     "d": 0,
+     "l": 1,
+     "streak": 5,
+     "fire": true
+    },
+    {
+     "rank": 46,
+     "prevRank": null,
+     "player": {
+      "ref": "cmrtjfwk9d7nf5ia8xb8ihfpr",
+      "username": "MinorityAttack_W1406",
+      "displayName": "MinorityAttack_W1406",
+      "initials": "MI",
+      "avatarUrl": null,
+      "rating": 2082
+     },
+     "games": 9,
+     "score": 24,
+     "w": 8,
+     "d": 0,
+     "l": 1,
+     "streak": 2,
+     "fire": true
+    },
+    {
+     "rank": 47,
+     "prevRank": null,
+     "player": {
+      "ref": "cmtkbopv93d2us2z9kaasj438",
+      "username": "Zwischenzuger_WW1434",
+      "displayName": "Zwischenzuger_WW1434",
+      "initials": "ZW",
+      "avatarUrl": null,
+      "rating": 2498
+     },
+     "games": 9,
+     "score": 24,
+     "w": 7,
+     "d": 0,
+     "l": 2,
+     "streak": 0,
+     "fire": false
+    },
+    {
+     "rank": 48,
+     "prevRank": null,
+     "player": {
+      "ref": "cmjgkf9u5xswvk0ktaim2jqj1",
+      "username": "KingsideStorm_WW1145",
+      "displayName": "KingsideStorm_WW1145",
+      "initials": "KI",
+      "avatarUrl": null,
+      "rating": 2615
+     },
+     "games": 8,
+     "score": 23,
+     "w": 6,
+     "d": 2,
+     "l": 0,
+     "streak": 0,
+     "fire": false
+    },
+    {
+     "rank": 49,
+     "prevRank": null,
+     "player": {
+      "ref": "cmnuhc81fvrqq43m79bs5bmd0",
+      "username": "Overprotector_WW1147",
+      "displayName": "Overprotector_WW1147",
+      "initials": "OV",
+      "avatarUrl": null,
+      "rating": 2509
+     },
+     "games": 8,
+     "score": 23,
+     "w": 7,
+     "d": 1,
+     "l": 0,
+     "streak": 6,
+     "fire": true
+    },
+    {
+     "rank": 50,
+     "prevRank": null,
+     "player": {
+      "ref": "cm7kwkzwmvz8l7iji5gc9avjg",
+      "username": "MinorityAttack_W1292",
+      "displayName": "MinorityAttack_W1292",
+      "initials": "MI",
+      "avatarUrl": null,
+      "rating": 2424
+     },
+     "games": 9,
+     "score": 23,
+     "w": 7,
+     "d": 1,
+     "l": 1,
+     "streak": 6,
+     "fire": true
+    }
+   ]
+  }
+ }
+}

@@ -1,0 +1,28 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "v": 1,
+   "analysis": {
+    "status": "done",
+    "gradedPlies": 41,
+    "totalPlies": 41,
+    "failedAtPly": null,
+    "retryable": false,
+    "retryAt": null,
+    "code": null,
+    "etaSec": null
+   },
+   "review": {
+    "ready": true,
+    "accuracy": 97,
+    "momentsCount": 0,
+    "isClean": true,
+    "coachLine": "The game was decided on move 13 by your opponent’s e6.",
+    "coachLineVerified": false
+   },
+   "comparison": null,
+   "bank": null
+  }
+ }
+}

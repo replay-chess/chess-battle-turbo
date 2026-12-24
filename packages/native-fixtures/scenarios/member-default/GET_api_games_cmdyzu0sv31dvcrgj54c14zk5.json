@@ -1,0 +1,130 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "snapshot": {
+    "v": 2,
+    "ref": "cmdyzu0sv31dvcrgj54c14zk5",
+    "seq": 0,
+    "serverNow": 1798137000000,
+    "mode": "ONLINE",
+    "rated": false,
+    "timeClass": "rapid",
+    "tc": {
+     "initialMs": 600000,
+     "incrementMs": 0,
+     "label": "10+0"
+    },
+    "header": {
+     "left": "",
+     "right": "Rapid 10+0 · unrated"
+    },
+    "position": null,
+    "startFen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+    "startPly": 0,
+    "prefix": {
+     "sans": "",
+     "startMoveNo": 1,
+     "startsBlack": false
+    },
+    "moves": "d2d4 d7d5 g1f3 e7e6 c2c4 g7g6 b1c3 f8g7 c1f4 b8c6 c4d5 e6d5 c3b5 c6e5 f4e5 g7e5 f3e5 f7f6 e5d3 c8d7 b5c3 d8e7 d1b3 d7c6 c3d5 c6d5 b3d5 a8d8 d5b7 d8d4 e2e3 f6f5 b7a7 g8f6 a7d4",
+    "clocksMs": [
+     600000,
+     600000,
+     594000,
+     596000,
+     589000,
+     576000,
+     585000,
+     574000,
+     580000,
+     573000,
+     575000,
+     570000,
+     570000,
+     487000,
+     566000,
+     479000,
+     551000,
+     461000,
+     539000,
+     452000,
+     535000,
+     450000,
+     527000,
+     438000,
+     516000,
+     431000,
+     514000,
+     425000,
+     503000,
+     422000,
+     493000,
+     403000,
+     481000,
+     400000,
+     478000
+    ],
+    "fen": "4k2r/2p1q2p/5np1/5p2/3Q4/3NP3/PP3PPP/R3KB1R b KQk - 0 18",
+    "turn": "b",
+    "inCheck": false,
+    "phase": "ended",
+    "study": null,
+    "firstMove": null,
+    "clocks": {
+     "w": 478000,
+     "b": 400000,
+     "run": null,
+     "at": 1793899800000
+    },
+    "frozen": null,
+    "players": {
+     "w": {
+      "ref": null,
+      "displayName": "zukertort_zed",
+      "initials": "ZZ",
+      "avatarUrl": null,
+      "rating": null,
+      "isBot": false,
+      "online": false,
+      "graceEndsAt": null
+     },
+     "b": {
+      "ref": "cmuujys5j8ilp39q05a1srrg1",
+      "displayName": "knightowl_88",
+      "initials": "KN",
+      "avatarUrl": "fixture://images/avatar-knightowl",
+      "rating": 1171,
+      "isBot": false,
+      "online": false,
+      "graceEndsAt": null
+     }
+    },
+    "you": {
+     "role": "player",
+     "color": "b"
+    },
+    "drawOffer": null,
+    "canOfferAtPly": {
+     "w": 0,
+     "b": 0
+    },
+    "rematch": null,
+    "spectators": 0,
+    "result": {
+     "winner": "w",
+     "method": "resignation",
+     "ply": 35,
+     "endedAt": 1793899800000
+    },
+    "status": "COMPLETED",
+    "watchable": true,
+    "updatedAt": 1793899800000,
+    "rev": 0
+   },
+   "ratings": null,
+   "pairCapped": false,
+   "positionSlug": null
+  }
+ }
+}

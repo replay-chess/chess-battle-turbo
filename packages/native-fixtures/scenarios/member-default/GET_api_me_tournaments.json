@@ -1,0 +1,513 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "items": [
+    {
+     "slug": "christmas-eve-arena",
+     "phase": "live",
+     "rank": 24,
+     "score": 0,
+     "card": {
+      "ref": "cmdnyjigw59u7kqhzp821eic1",
+      "slug": "christmas-eve-arena",
+      "name": "Christmas Eve Arena",
+      "description": "Sixty minutes, every game from the Opera Game or the Game of the Century. Win twice in a row and your points double.",
+      "clock": {
+       "initialSeconds": 180,
+       "incrementSeconds": 2,
+       "label": "Blitz 3+2",
+       "pool": "blitz"
+      },
+      "durationMinutes": 60,
+      "source": {
+       "order": 0,
+       "label": "The Opera Game, Paris Opera 1858",
+       "fen": "rn2kb1r/p3qppp/2p2n2/1p2p1B1/2B1P3/1QN5/PPP2PPP/R3K2R w KQkq - 0 10",
+       "sideToMove": "w",
+       "note": "Morphy’s position after 9…b5."
+      },
+      "positionsCount": 2,
+      "players": 24,
+      "cap": 64,
+      "liveGames": 9,
+      "phase": "live",
+      "startsAt": "2026-12-24T18:00:00.000Z",
+      "lobbyOpensAt": "2026-12-24T17:00:00.000Z",
+      "endsAt": "2026-12-24T19:00:00.000Z",
+      "lateJoinUntil": "2026-12-24T18:50:00.000Z",
+      "finishedAt": null,
+      "scoring": {
+       "win": 2,
+       "draw": 1,
+       "fire": true
+      },
+      "topAvatars": [
+       {
+        "ref": "cmohedp5ct6tzd2c98eedxlnn",
+        "username": "gm_wannabe",
+        "displayName": "gm_wannabe",
+        "initials": "GM",
+        "avatarUrl": null,
+        "rating": 1330
+       },
+       {
+        "ref": "cmpalcq0g8bsmz3wq2h1mgi2y",
+        "username": "outpost_olga",
+        "displayName": "outpost_olga",
+        "initials": "OU",
+        "avatarUrl": null,
+        "rating": 1284
+       },
+       {
+        "ref": "cmzoq85i0exn9aukhz1wo4gya",
+        "username": "skewer_sam",
+        "displayName": "skewer_sam",
+        "initials": "SK",
+        "avatarUrl": null,
+        "rating": 1138
+       },
+       {
+        "ref": "cmwajxy1gvwzrvnep7qidl73g",
+        "username": "e4_enjoyer",
+        "displayName": "e4_enjoyer",
+        "initials": "E4",
+        "avatarUrl": null,
+        "rating": 1185
+       },
+       {
+        "ref": "cm5wkvt9nox3qi91wgv1m7yta",
+        "username": "bishop_pair_bob",
+        "displayName": "bishop_pair_bob",
+        "initials": "BI",
+        "avatarUrl": "fixture://images/avatar-bishop",
+        "rating": 1277
+       }
+      ],
+      "visibility": "public"
+     }
+    },
+    {
+     "slug": "boxing-day-blitz",
+     "phase": "upcoming",
+     "rank": null,
+     "score": 0,
+     "card": {
+      "ref": "cm44giagii5l18g7pv7zpu0jh",
+      "slug": "boxing-day-blitz",
+      "name": "Boxing Day Blitz",
+      "description": "Five legend positions, one hour, 5+3.",
+      "clock": {
+       "initialSeconds": 300,
+       "incrementSeconds": 3,
+       "label": "Blitz 5+3",
+       "pool": "blitz"
+      },
+      "durationMinutes": 60,
+      "source": {
+       "order": 0,
+       "label": "The Opera Game, Paris Opera 1858",
+       "fen": "rn2kb1r/p3qppp/2p2n2/1p2p1B1/2B1P3/1QN5/PPP2PPP/R3K2R w KQkq - 0 10",
+       "sideToMove": "w",
+       "note": "Morphy’s position after 9…b5."
+      },
+      "positionsCount": 5,
+      "players": 17,
+      "cap": 128,
+      "liveGames": 0,
+      "phase": "upcoming",
+      "startsAt": "2026-12-26T16:00:00.000Z",
+      "lobbyOpensAt": "2026-12-26T15:00:00.000Z",
+      "endsAt": null,
+      "lateJoinUntil": null,
+      "finishedAt": null,
+      "scoring": {
+       "win": 2,
+       "draw": 1,
+       "fire": true
+      },
+      "topAvatars": [
+       {
+        "ref": "cmumm2u7g84y0nkmbttx65tqz",
+        "username": "pinned_pete",
+        "displayName": "pinned_pete",
+        "initials": "PI",
+        "avatarUrl": null,
+        "rating": 1421
+       },
+       {
+        "ref": "cmiz4aamsghb9xamxm6kyt1jp",
+        "username": "hanging_pawn7",
+        "displayName": "hanging_pawn7",
+        "initials": "HA",
+        "avatarUrl": null,
+        "rating": 1412
+       },
+       {
+        "ref": "cmlt9ekwr7pjhphm6wf908mqr",
+        "username": "king_walk_ken",
+        "displayName": "king_walk_ken",
+        "initials": "KI",
+        "avatarUrl": null,
+        "rating": 1403
+       },
+       {
+        "ref": "cmob37lis22jkt6c78yvs0zyb",
+        "username": "en_passant_eve",
+        "displayName": "en_passant_eve",
+        "initials": "EN",
+        "avatarUrl": null,
+        "rating": 1394
+       },
+       {
+        "ref": "cm1c2h3ifs656e48h3txyagma",
+        "username": "lucena_now",
+        "displayName": "lucena_now",
+        "initials": "LU",
+        "avatarUrl": "fixture://images/avatar-lucena",
+        "rating": 1391
+       }
+      ],
+      "visibility": "public"
+     }
+    },
+    {
+     "slug": "owls-and-friends",
+     "phase": "upcoming",
+     "rank": null,
+     "score": 0,
+     "card": {
+      "ref": "cmhfc9gny9sr32ruxnfl7qkam",
+      "slug": "owls-and-friends",
+      "name": "Owls and Friends",
+      "description": "A private arena for the Thursday group. Bring snacks.",
+      "clock": {
+       "initialSeconds": 180,
+       "incrementSeconds": 2,
+       "label": "Blitz 3+2",
+       "pool": "blitz"
+      },
+      "durationMinutes": 45,
+      "source": {
+       "order": 0,
+       "label": "The Opera Game, Paris Opera 1858",
+       "fen": "rn2kb1r/p3qppp/2p2n2/1p2p1B1/2B1P3/1QN5/PPP2PPP/R3K2R w KQkq - 0 10",
+       "sideToMove": "w",
+       "note": "Morphy’s position after 9…b5."
+      },
+      "positionsCount": 2,
+      "players": 5,
+      "cap": 16,
+      "liveGames": 0,
+      "phase": "upcoming",
+      "startsAt": "2026-12-27T19:30:00.000Z",
+      "lobbyOpensAt": "2026-12-27T18:30:00.000Z",
+      "endsAt": null,
+      "lateJoinUntil": null,
+      "finishedAt": null,
+      "scoring": {
+       "win": 2,
+       "draw": 1,
+       "fire": true
+      },
+      "topAvatars": [
+       {
+        "ref": "cmutdz7gmsmxzspe8tqyfouze",
+        "username": "vera_b",
+        "displayName": "vera_b",
+        "initials": "VE",
+        "avatarUrl": "fixture://images/avatar-vera",
+        "rating": 1206
+       },
+       {
+        "ref": "cmm8abhykopbx9zk6mpdjptex",
+        "username": "tal_fan_77",
+        "displayName": "tal_fan_77",
+        "initials": "TA",
+        "avatarUrl": "fixture://images/avatar-tal",
+        "rating": 1174
+       },
+       {
+        "ref": "cmf1y8ef9k6pmxfj9c1fm063h",
+        "username": "quiet_move_ana",
+        "displayName": "quiet_move_ana",
+        "initials": "QU",
+        "avatarUrl": null,
+        "rating": 1161
+       },
+       {
+        "ref": "cmy16c2xz38prrtqwdx3w8u93",
+        "username": "martin_k",
+        "displayName": "martin_k",
+        "initials": "MA",
+        "avatarUrl": null,
+        "rating": 1142
+       },
+       {
+        "ref": "cmuujys5j8ilp39q05a1srrg1",
+        "username": "knightowl_88",
+        "displayName": "knightowl_88",
+        "initials": "KN",
+        "avatarUrl": "fixture://images/avatar-knightowl",
+        "rating": 1118
+       }
+      ],
+      "visibility": "invite"
+     }
+    },
+    {
+     "slug": "midwinter-opera-arena",
+     "phase": "finished",
+     "rank": 13,
+     "score": 4,
+     "card": {
+      "ref": "cmo1t1jjykox6rec7ov1aw8t7",
+      "slug": "midwinter-opera-arena",
+      "name": "Midwinter Opera Arena",
+      "description": "An hour of 3+2 from the Opera Game.",
+      "clock": {
+       "initialSeconds": 180,
+       "incrementSeconds": 2,
+       "label": "Blitz 3+2",
+       "pool": "blitz"
+      },
+      "durationMinutes": 60,
+      "source": {
+       "order": 0,
+       "label": "The Opera Game, Paris Opera 1858",
+       "fen": "rn2kb1r/p3qppp/2p2n2/1p2p1B1/2B1P3/1QN5/PPP2PPP/R3K2R w KQkq - 0 10",
+       "sideToMove": "w",
+       "note": "Morphy’s position after 9…b5."
+      },
+      "positionsCount": 1,
+      "players": 20,
+      "cap": 64,
+      "liveGames": 0,
+      "phase": "finished",
+      "startsAt": "2026-12-22T19:00:00.000Z",
+      "lobbyOpensAt": "2026-12-22T18:00:00.000Z",
+      "endsAt": "2026-12-22T20:00:00.000Z",
+      "lateJoinUntil": "2026-12-22T19:50:00.000Z",
+      "finishedAt": "2026-12-22T20:04:00.000Z",
+      "scoring": {
+       "win": 2,
+       "draw": 1,
+       "fire": true
+      },
+      "topAvatars": [
+       {
+        "ref": "cmiz4aamsghb9xamxm6kyt1jp",
+        "username": "hanging_pawn7",
+        "displayName": "hanging_pawn7",
+        "initials": "HA",
+        "avatarUrl": null,
+        "rating": 1412
+       },
+       {
+        "ref": "cmumm2u7g84y0nkmbttx65tqz",
+        "username": "pinned_pete",
+        "displayName": "pinned_pete",
+        "initials": "PI",
+        "avatarUrl": null,
+        "rating": 1421
+       },
+       {
+        "ref": "cm5wkvt9nox3qi91wgv1m7yta",
+        "username": "bishop_pair_bob",
+        "displayName": "bishop_pair_bob",
+        "initials": "BI",
+        "avatarUrl": "fixture://images/avatar-bishop",
+        "rating": 1277
+       },
+       {
+        "ref": "cmm8abhykopbx9zk6mpdjptex",
+        "username": "tal_fan_77",
+        "displayName": "tal_fan_77",
+        "initials": "TA",
+        "avatarUrl": "fixture://images/avatar-tal",
+        "rating": 1174
+       },
+       {
+        "ref": "cm96fnepcpt3vrv0s1lip4lwu",
+        "username": "luft_lars",
+        "displayName": "luft_lars",
+        "initials": "LU",
+        "avatarUrl": null,
+        "rating": 1275
+       }
+      ],
+      "visibility": "public"
+     }
+    },
+    {
+     "slug": "kasparov-night",
+     "phase": "finished",
+     "rank": 16,
+     "score": 2,
+     "card": {
+      "ref": "cmw0h2hmwhr89od7k0ky7m2c4",
+      "slug": "kasparov-night",
+      "name": "Kasparov Night",
+      "description": "Kasparov’s Immortal, seventy-five minutes.",
+      "clock": {
+       "initialSeconds": 180,
+       "incrementSeconds": 2,
+       "label": "Blitz 3+2",
+       "pool": "blitz"
+      },
+      "durationMinutes": 75,
+      "source": {
+       "order": 0,
+       "label": "Kasparov’s Immortal, Wijk aan Zee 1999",
+       "fen": "b2r3r/k4p1p/p2q1np1/NppP4/3p1Q2/P4PPB/1PP4P/1K1RR3 w - - 1 24",
+       "sideToMove": "w",
+       "note": "Kasparov’s position after 23…Qd6."
+      },
+      "positionsCount": 1,
+      "players": 19,
+      "cap": 64,
+      "liveGames": 0,
+      "phase": "finished",
+      "startsAt": "2026-12-15T19:30:00.000Z",
+      "lobbyOpensAt": "2026-12-15T18:30:00.000Z",
+      "endsAt": "2026-12-15T20:45:00.000Z",
+      "lateJoinUntil": "2026-12-15T20:35:00.000Z",
+      "finishedAt": "2026-12-15T20:49:00.000Z",
+      "scoring": {
+       "win": 2,
+       "draw": 1,
+       "fire": true
+      },
+      "topAvatars": [
+       {
+        "ref": "cmwljq17gydaasco03qo018ob",
+        "username": "smothered_sid",
+        "displayName": "smothered_sid",
+        "initials": "SM",
+        "avatarUrl": null,
+        "rating": 1257
+       },
+       {
+        "ref": "cmob37lis22jkt6c78yvs0zyb",
+        "username": "en_passant_eve",
+        "displayName": "en_passant_eve",
+        "initials": "EN",
+        "avatarUrl": null,
+        "rating": 1394
+       },
+       {
+        "ref": "cmutdz7gmsmxzspe8tqyfouze",
+        "username": "vera_b",
+        "displayName": "vera_b",
+        "initials": "VE",
+        "avatarUrl": "fixture://images/avatar-vera",
+        "rating": 1206
+       },
+       {
+        "ref": "cmpalcq0g8bsmz3wq2h1mgi2y",
+        "username": "outpost_olga",
+        "displayName": "outpost_olga",
+        "initials": "OU",
+        "avatarUrl": null,
+        "rating": 1284
+       },
+       {
+        "ref": "cmiz4aamsghb9xamxm6kyt1jp",
+        "username": "hanging_pawn7",
+        "displayName": "hanging_pawn7",
+        "initials": "HA",
+        "avatarUrl": null,
+        "rating": 1412
+       }
+      ],
+      "visibility": "public"
+     }
+    },
+    {
+     "slug": "game-of-the-century-cup",
+     "phase": "finished",
+     "rank": 19,
+     "score": 0,
+     "card": {
+      "ref": "cm79ayfpzef1piq3lw1e3geb5",
+      "slug": "game-of-the-century-cup",
+      "name": "Game of the Century Cup",
+      "description": "Black to move, and a queen to give away.",
+      "clock": {
+       "initialSeconds": 180,
+       "incrementSeconds": 2,
+       "label": "Blitz 3+2",
+       "pool": "blitz"
+      },
+      "durationMinutes": 60,
+      "source": {
+       "order": 0,
+       "label": "The Game of the Century, Rosenwald Memorial, New York 1956",
+       "fen": "r3r1k1/pp3pbp/1qp3p1/2B5/2BP2b1/Q1n2N2/P4PPP/3R1K1R b - - 3 17",
+       "sideToMove": "b",
+       "note": "Fischer’s position after 17.Kf1."
+      },
+      "positionsCount": 1,
+      "players": 19,
+      "cap": 64,
+      "liveGames": 0,
+      "phase": "finished",
+      "startsAt": "2026-12-06T19:45:00.000Z",
+      "lobbyOpensAt": "2026-12-06T18:45:00.000Z",
+      "endsAt": "2026-12-06T20:45:00.000Z",
+      "lateJoinUntil": "2026-12-06T20:35:00.000Z",
+      "finishedAt": "2026-12-06T20:49:00.000Z",
+      "scoring": {
+       "win": 2,
+       "draw": 1,
+       "fire": true
+      },
+      "topAvatars": [
+       {
+        "ref": "cmf0bzaw9uwxzm9fa7pqs6c3x",
+        "username": "isolani_ida",
+        "displayName": "isolani_ida",
+        "initials": "IS",
+        "avatarUrl": null,
+        "rating": 1385
+       },
+       {
+        "ref": "cmlt9ekwr7pjhphm6wf908mqr",
+        "username": "king_walk_ken",
+        "displayName": "king_walk_ken",
+        "initials": "KI",
+        "avatarUrl": null,
+        "rating": 1403
+       },
+       {
+        "ref": "cm8zyjy3guvsqm7td9n1dtqfs",
+        "username": "zugzwang_zoe",
+        "displayName": "zugzwang_zoe",
+        "initials": "ZU",
+        "avatarUrl": "fixture://images/avatar-zoe",
+        "rating": 1240
+       },
+       {
+        "ref": "cm5wkvt9nox3qi91wgv1m7yta",
+        "username": "bishop_pair_bob",
+        "displayName": "bishop_pair_bob",
+        "initials": "BI",
+        "avatarUrl": "fixture://images/avatar-bishop",
+        "rating": 1277
+       },
+       {
+        "ref": "cmob37lis22jkt6c78yvs0zyb",
+        "username": "en_passant_eve",
+        "displayName": "en_passant_eve",
+        "initials": "EN",
+        "avatarUrl": null,
+        "rating": 1394
+       }
+      ],
+      "visibility": "public"
+     }
+    }
+   ]
+  }
+ }
+}

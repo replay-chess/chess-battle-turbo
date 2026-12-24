@@ -1,0 +1,140 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "snapshot": {
+    "v": 2,
+    "ref": "cm7aosgb6mtp6n4m9x2vykzpc",
+    "seq": 0,
+    "serverNow": 1798137000000,
+    "mode": "ONLINE",
+    "rated": false,
+    "timeClass": "blitz",
+    "tc": {
+     "initialMs": 180000,
+     "incrementMs": 2000,
+     "label": "3+2"
+    },
+    "header": {
+     "left": "",
+     "right": "Blitz 3+2 · unrated"
+    },
+    "position": null,
+    "startFen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+    "startPly": 0,
+    "prefix": {
+     "sans": "",
+     "startMoveNo": 1,
+     "startsBlack": false
+    },
+    "moves": "e2e4 e7e5 f2f4 b8c6 g1f3 f8c5 f1c4 d7d6 d2d3 h7h6 b1c3 g8f6 d1e2 e8g8 c1d2 c8e6 c4e6 f7e6 e1c1 a7a6 f4e5 d6e5 c3a4 c5e7 g2g4 f6h7 h2h4 b7b5 g4g5 b5a4 g5h6 g7h6 d2h6 f8f7 d1g1 g8h8 g1g4 e7f6 h1g1 d8e7 e2g2 c6d4 g4g8 a8g8 g2g8",
+    "clocksMs": [
+     180000,
+     180000,
+     182000,
+     180000,
+     183000,
+     178000,
+     184000,
+     178000,
+     185000,
+     178000,
+     185000,
+     177000,
+     185000,
+     177000,
+     183000,
+     178000,
+     182000,
+     179000,
+     183000,
+     178000,
+     181000,
+     179000,
+     175000,
+     174000,
+     168000,
+     169000,
+     168000,
+     170000,
+     166000,
+     169000,
+     167000,
+     168000,
+     166000,
+     154000,
+     153000,
+     155000,
+     148000,
+     154000,
+     148000,
+     153000,
+     140000,
+     150000,
+     134000,
+     145000,
+     134000
+    ],
+    "fen": "6Qk/2p1qr1n/p3pb1B/4p3/p2nP2P/3P1N2/PPP5/2K3R1 b - - 0 23",
+    "turn": "b",
+    "inCheck": true,
+    "phase": "ended",
+    "study": null,
+    "firstMove": null,
+    "clocks": {
+     "w": 134000,
+     "b": 145000,
+     "run": null,
+     "at": 1797718680000
+    },
+    "frozen": null,
+    "players": {
+     "w": {
+      "ref": "cmuujys5j8ilp39q05a1srrg1",
+      "displayName": "knightowl_88",
+      "initials": "KN",
+      "avatarUrl": "fixture://images/avatar-knightowl",
+      "rating": 1402,
+      "isBot": false,
+      "online": false,
+      "graceEndsAt": null
+     },
+     "b": {
+      "ref": null,
+      "displayName": "kings_gambit_kim",
+      "initials": "KG",
+      "avatarUrl": null,
+      "rating": null,
+      "isBot": false,
+      "online": false,
+      "graceEndsAt": null
+     }
+    },
+    "you": {
+     "role": "player",
+     "color": "w"
+    },
+    "drawOffer": null,
+    "canOfferAtPly": {
+     "w": 0,
+     "b": 0
+    },
+    "rematch": null,
+    "spectators": 0,
+    "result": {
+     "winner": "w",
+     "method": "checkmate",
+     "ply": 45,
+     "endedAt": 1797718680000
+    },
+    "status": "COMPLETED",
+    "watchable": true,
+    "updatedAt": 1797718680000,
+    "rev": 0
+   },
+   "ratings": null,
+   "pairCapped": false,
+   "positionSlug": null
+  }
+ }
+}

@@ -1,0 +1,100 @@
+{
+ "status": 200,
+ "headers": {
+  "content-type": "text/event-stream"
+ },
+ "events": [
+  {
+   "afterMs": 180,
+   "id": "0",
+   "event": "meta",
+   "data": {
+    "threadRef": "cm3ekb078sasg1xhekwd7hu77",
+    "userMessageRef": "cmjizovzq6hz2hslp3z83hr3q",
+    "coachMessageRef": "cmk1a5d91wlcr5b548k3gzbtt",
+    "model": "llm",
+    "replay": false
+   }
+  },
+  {
+   "afterMs": 60,
+   "id": "1",
+   "event": "status",
+   "data": {
+    "phase": "thinking"
+   }
+  },
+  {
+   "afterMs": 60,
+   "id": "2",
+   "event": "status",
+   "data": {
+    "phase": "writing"
+   }
+  },
+  {
+   "afterMs": 620,
+   "id": "3",
+   "event": "sentence",
+   "data": {
+    "i": 0,
+    "text": "The f-file is open and Black’s bishop on f5 is loose.",
+    "verified": true,
+    "checks": []
+   }
+  },
+  {
+   "afterMs": 620,
+   "id": "4",
+   "event": "sentence",
+   "data": {
+    "i": 1,
+    "text": "Take it first with Rxf5, then bring the queen to d2 and the other rook to f1.",
+    "verified": true,
+    "checks": [
+     {
+      "san": "Rxf5",
+      "source": "engine"
+     }
+    ]
+   }
+  },
+  {
+   "afterMs": 620,
+   "id": "5",
+   "event": "sentence",
+   "data": {
+    "i": 2,
+    "text": "Black’s bishop on g3 is then cut off from its king.",
+    "verified": true,
+    "checks": []
+   }
+  },
+  {
+   "afterMs": 40,
+   "id": "6",
+   "event": "quota",
+   "data": {
+    "state": "reached",
+    "scope": "day",
+    "period": "month",
+    "remainingToday": 0,
+    "remainingPeriod": 87,
+    "resetsAt": "2026-12-25T00:00:00.000Z",
+    "label": "FAIR-USE PAUSE"
+   }
+  },
+  {
+   "afterMs": 20,
+   "id": "7",
+   "event": "done",
+   "data": {
+    "verified": true,
+    "counted": true,
+    "truncated": false,
+    "stopped": false
+   }
+  }
+ ],
+ "end": "close"
+}

@@ -1,0 +1,17 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "source": "game",
+   "fen": "r3r1k1/p1q2ppb/2p2n1p/8/8/1PNNPBbP/P1PQ2P1/R4RK1 w - - 5 21",
+   "sideToMove": "w",
+   "humanColor": "w",
+   "title": "Your game vs tal_fan_77",
+   "fromLabel": "From move 21",
+   "botElo": 1200,
+   "backHref": "/review/cmuiis3aktoq8d299j90i4r67",
+   "compareHref": null,
+   "planLine": null
+  }
+ }
+}

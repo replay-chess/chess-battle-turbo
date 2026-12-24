@@ -1,0 +1,13 @@
+{
+ "status": 409,
+ "body": {
+  "error": {
+   "code": "conflict",
+   "message": "This arena is not finished yet.",
+   "details": {
+    "reason": "not_finished"
+   },
+   "requestId": "fixture"
+  }
+ }
+}

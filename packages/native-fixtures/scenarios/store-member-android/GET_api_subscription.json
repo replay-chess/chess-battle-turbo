@@ -1,0 +1,31 @@
+{
+ "status": 200,
+ "body": {
+  "entitled": true,
+  "plan": "player",
+  "planKey": "monthly",
+  "interval": "month",
+  "priceCents": null,
+  "status": "active",
+  "subscriptionId": "google_play:fixture",
+  "currentPeriodEnd": "2027-01-05T10:04:00.000Z",
+  "cancelAtPeriodEnd": false,
+  "trial": {
+   "active": false,
+   "used": true,
+   "endsAt": "2026-12-05T10:04:00.000Z",
+   "daysLeft": 0
+  },
+  "paywall": true,
+  "trialEligible": false,
+  "subscription": {
+   "id": "google_play:fixture",
+   "status": "active",
+   "productId": "google_play:monthly",
+   "nextBillingDate": "2027-01-05T10:04:00.000Z",
+   "planKey": "monthly",
+   "interval": "month",
+   "priceCents": null
+  }
+ }
+}

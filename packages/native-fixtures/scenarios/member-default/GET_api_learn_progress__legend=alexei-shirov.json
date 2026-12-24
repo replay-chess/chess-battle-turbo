@@ -1,0 +1,23 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "legends": [
+    {
+     "legendSlug": "alexei-shirov",
+     "legendShort": "Shirov",
+     "done": 0,
+     "total": 1,
+     "nextSlug": "shirov-bishop-h3",
+     "lessons": [
+      {
+       "slug": "shirov-bishop-h3",
+       "status": "not_started",
+       "bestStars": 0
+      }
+     ]
+    }
+   ]
+  }
+ }
+}

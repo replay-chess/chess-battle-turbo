@@ -1,0 +1,97 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "scope": "game",
+   "thread": null,
+   "messages": [],
+   "nextCursor": null,
+   "game": {
+    "ref": "cmi6ipt30kl9ywgstp9ku3fh6",
+    "opponentName": "blunderwagon",
+    "userName": "knightowl_88",
+    "userRating": 1032,
+    "opponentRating": 1045,
+    "userRatingLabel": "1032",
+    "opponentRatingLabel": "1045",
+    "userColor": "w",
+    "result": "0-1",
+    "openingName": "Four Knights Game: Spanish Variation"
+   },
+   "analysis": {
+    "status": "done",
+    "gradedPlies": 50,
+    "totalPlies": 50
+   },
+   "quota": {
+    "state": "ok",
+    "scope": null,
+    "period": "month",
+    "remainingToday": 26,
+    "remainingPeriod": 113,
+    "resetsAt": "2026-12-25T00:00:00.000Z",
+    "label": "ENGINE-CHECKED ANSWERS"
+   },
+   "limits": {
+    "questionMaxChars": 500
+   },
+   "plyView": {
+    "ply": 16,
+    "position": {
+     "fen": "r2qkb1r/p1p2ppp/5n2/3pp3/6b1/2NP1N2/PPP2PPP/R1BQ1RK1 w kq - 0 9",
+     "sideToMove": "w",
+     "orient": "w",
+     "lastMove": {
+      "from": "c6",
+      "to": "d5",
+      "san": "cxd5"
+     },
+     "label": "After 8…cxd5 · White to move"
+    },
+    "explain": null,
+    "starter": {
+     "sentences": [
+      "I’ve been through your game against blunderwagon. This is the moment that mattered: after 8…cxd5 you played 9.Ne2, and the review marked it a mistake.",
+      "Ask me why, pick a question, or play a move on the board to ask “what if”. Every answer is checked against the engine before you see it."
+     ]
+    },
+    "suggestions": [
+     {
+      "key": "why_marked",
+      "label": "Why was 9.Ne2 a mistake?"
+     },
+     {
+      "key": "plan",
+      "label": "What’s the plan here?"
+     },
+     {
+      "key": "what_if",
+      "label": "What if Nxd5?"
+     }
+    ],
+    "engineLine": {
+     "fen": "r2qkb1r/p1p2ppp/5n2/3pp3/6b1/2NP1N2/PPP2PPP/R1BQ1RK1 w kq - 0 9",
+     "moveNo": 9,
+     "sideToMove": "w",
+     "san": [
+      "Re1",
+      "Bd6",
+      "Nxe5",
+      "Bxd1",
+      "Nc6+",
+      "Kf8"
+     ],
+     "uci": [
+      "f1e1",
+      "f8d6",
+      "f3e5",
+      "g4d1",
+      "e5c6",
+      "e8f8"
+     ],
+     "evalText": "+0.6"
+    }
+   }
+  }
+ }
+}

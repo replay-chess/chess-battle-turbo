@@ -1,0 +1,40 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "results": [
+    {
+     "type": "legend",
+     "ref": "paul-morphy",
+     "title": "Paul Morphy",
+     "subtitle": "1837–1884 · Attacking",
+     "href": "/legends/paul-morphy"
+    },
+    {
+     "type": "position",
+     "ref": "opera-game",
+     "title": "The Opera Game",
+     "subtitle": "Paris Opera 1858",
+     "href": "/play/legends/opera-game",
+     "fen": "rn2kb1r/p3qppp/2p2n2/1p2p1B1/2B1P3/1QN5/PPP2PPP/R3K2R w KQkq - 0 10"
+    },
+    {
+     "type": "game",
+     "ref": "cmdnk5hnq6zxd3ybns8ju1u76",
+     "title": "vs Duke Karl of Brunswick and Count Isouard",
+     "subtitle": "1–0 · Untimed · Dec 23",
+     "href": "/review/cmdnk5hnq6zxd3ybns8ju1u76",
+     "fen": "1n1Rkb1r/p4ppp/4q3/4p1B1/4P3/8/PPP2PPP/2K5 b k - 1 17"
+    },
+    {
+     "type": "game",
+     "ref": "cmd2o9kwbldd38x6wwozhl8ak",
+     "title": "vs Duke Karl of Brunswick and Count Isouard",
+     "subtitle": "1/2–1/2 · Untimed · Dec 20",
+     "href": "/review/cmd2o9kwbldd38x6wwozhl8ak",
+     "fen": "r3kb1r/p2nqppp/5n2/1B2p1B1/4P3/1Q6/PPP2PPP/R3K2R w KQk - 13 18"
+    }
+   ]
+  }
+ }
+}

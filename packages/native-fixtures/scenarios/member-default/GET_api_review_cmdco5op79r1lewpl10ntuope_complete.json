@@ -1,0 +1,63 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "v": 1,
+   "ref": "cmdco5op79r1lewpl10ntuope",
+   "header": {
+    "eyebrow": "Review · vs rook_lift_lu · 0–1",
+    "opponentName": "rook_lift_lu",
+    "resultLabel": "0–1"
+   },
+   "accuracy": 85,
+   "moments": [
+    {
+     "ply": 7,
+     "moveLabel": "4…",
+     "fenAfter": "r1bqkb1r/pppp1p1p/2n2np1/4p3/2B1P3/2N2N2/PPPP1PPP/R1BQK2R w KQkq - 0 5",
+     "playedSan": "g6",
+     "bestSan": "Nxe4",
+     "judgement": "mistake",
+     "why0": "Nxe4 aims the knight at the king.",
+     "result": "revealed",
+     "inBank": true
+    },
+    {
+     "ply": 13,
+     "moveLabel": "7…",
+     "fenAfter": "r1bqr1k1/pppp1pbp/2n2np1/4p3/2B1P3/2NP1N1P/PPP2PP1/R1BQ1RK1 w - - 1 8",
+     "playedSan": "Re8",
+     "bestSan": "d6",
+     "judgement": "inaccuracy",
+     "why0": "d6 protects the pawn on e5.",
+     "result": "found",
+     "inBank": true
+    },
+    {
+     "ply": 17,
+     "moveLabel": "9…",
+     "fenAfter": "r1bqr1k1/ppp2pb1/2n2npp/3Pp1B1/2B5/2NP1N1P/PPP2PP1/R2Q1RK1 w - - 0 10",
+     "playedSan": "h6",
+     "bestSan": "Na5",
+     "judgement": "blunder",
+     "why0": "Na5 takes the knight on c6 out of danger.",
+     "result": "found_retry",
+     "inBank": true
+    }
+   ],
+   "found": 2,
+   "reviewed": 3,
+   "isClean": false,
+   "bestDecision": "Your best decision: 24…Bxf7, the only move that held.",
+   "brilliant": 0,
+   "standouts": [],
+   "bestThisMonth": false,
+   "partial": false,
+   "shareEnabled": true,
+   "added": 3,
+   "nextDueAt": "2026-12-24T08:00:00.000Z",
+   "nextDueLabel": "today",
+   "drillHref": "/train/bank/session?game=cmdco5op79r1lewpl10ntuope"
+  }
+ }
+}

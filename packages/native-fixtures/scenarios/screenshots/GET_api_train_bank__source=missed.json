@@ -1,0 +1,151 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "serverNow": "2026-12-24T18:30:00.000Z",
+   "state": "default",
+   "counts": {
+    "due": 4,
+    "dueRaw": 4,
+    "all": 12,
+    "capRemaining": 10,
+    "cap": 10
+   },
+   "rows": [
+    {
+     "cardRef": "m_oztBeKGl9qcQ5",
+     "fen": "r2r2k1/p1q2pp1/2p2n1p/5b2/8/1PNNP1bP/P1P1B1P1/R2Q1RK1 w - - 1 19",
+     "orient": "w",
+     "lastMove": [
+      "d6",
+      "g3"
+     ],
+     "theme": {
+      "key": "hangingPiece",
+      "label": "Loose piece"
+     },
+     "judgement": "miss",
+     "playedSan": "Qd2",
+     "moveNo": 19,
+     "opponent": "tal_fan_77",
+     "playedAtLabel": "today",
+     "phase": "middlegame",
+     "source": "missed",
+     "mastery": 0,
+     "isDue": false,
+     "nextLabel": "Tomorrow",
+     "skippedToday": false,
+     "occurrences": 1,
+     "gameRef": "cmuiis3aktoq8d299j90i4r67",
+     "gamePly": 36
+    }
+   ],
+   "facets": {
+    "theme": [
+     {
+      "key": "hangingPiece",
+      "label": "Loose piece",
+      "n": 3
+     },
+     {
+      "key": "middlegame",
+      "label": "Middlegame",
+      "n": 2
+     },
+     {
+      "key": "rc:kingSafety",
+      "label": "King safety",
+      "n": 2
+     },
+     {
+      "key": "rc:recapture",
+      "label": "Recapture first",
+      "n": 2
+     },
+     {
+      "key": "rc:defendedTarget",
+      "label": "Defended pawn",
+      "n": 1
+     },
+     {
+      "key": "rc:development",
+      "label": "Development",
+      "n": 1
+     },
+     {
+      "key": "rc:missedThreat",
+      "label": "Missed threat",
+      "n": 1
+     }
+    ],
+    "phase": [
+     {
+      "key": "opening",
+      "label": "Opening",
+      "n": 3
+     },
+     {
+      "key": "middlegame",
+      "label": "Middlegame",
+      "n": 8
+     },
+     {
+      "key": "endgame",
+      "label": "Endgame",
+      "n": 1
+     }
+    ],
+    "source": [
+     {
+      "key": "own",
+      "label": "My mistakes",
+      "n": 11
+     },
+     {
+      "key": "missed",
+      "label": "Missed chances",
+      "n": 1
+     }
+    ]
+   },
+   "upcoming": [
+    {
+     "label": "Tomorrow",
+     "n": 5
+    },
+    {
+     "label": "Saturday",
+     "n": 2
+    },
+    {
+     "label": "Next week",
+     "n": 1
+    }
+   ],
+   "nextBatch": {
+    "at": "2026-12-25T08:00:00.000Z",
+    "atLabel": "08:00",
+    "count": 5,
+    "whenLabel": "tomorrow at 08:00",
+    "dayStartHour": 4,
+    "dayKey": "2026-12-25",
+    "todayKey": "2026-12-24",
+    "todayEndsAt": "2026-12-25T04:00:00.000Z"
+   },
+   "focusTheme": {
+    "key": "fork",
+    "label": "Forks"
+   },
+   "emptyCtas": null,
+   "lesson": null,
+   "start": {
+    "kind": "new",
+    "n": 4
+   }
+  },
+  "meta": {
+   "nextCursor": null,
+   "complete": true
+  }
+ }
+}

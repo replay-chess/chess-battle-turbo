@@ -1,0 +1,63 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "v": 1,
+   "ref": "cmss7ke0cyza1g96j13djaba9",
+   "header": {
+    "eyebrow": "Review · vs st_george_dragon · 1–0",
+    "opponentName": "st_george_dragon",
+    "resultLabel": "1–0"
+   },
+   "accuracy": 85,
+   "moments": [
+    {
+     "ply": 23,
+     "moveLabel": "12…",
+     "fenAfter": "r2qk2r/1ppbbpp1/p3p2p/3pP3/3P2n1/1PN2N2/PBP1QPPP/2K1R2R w kq - 0 13",
+     "playedSan": "d5",
+     "bestSan": "dxe5",
+     "judgement": "mistake",
+     "why0": "dxe5 trades on e5.",
+     "result": null,
+     "inBank": true
+    },
+    {
+     "ply": 43,
+     "moveLabel": "22…",
+     "fenAfter": "2kr2r1/2pbqpp1/p3p2p/3pP3/N2P3P/bP3N2/1BP2QP1/1K1R3R w - - 6 23",
+     "playedSan": "Ba3",
+     "bestSan": "Bxa4",
+     "judgement": "mistake",
+     "why0": "Bxa4 trades on a4.",
+     "result": null,
+     "inBank": false
+    },
+    {
+     "ply": 61,
+     "moveLabel": "31…",
+     "fenAfter": "3r2r1/2k2pp1/p1p1p2p/2N1P3/b1PP3P/q3RN2/3Q2P1/1KR5 w - - 1 32",
+     "playedSan": "Ba4",
+     "bestSan": "Qxc5",
+     "judgement": "blunder",
+     "why0": "Qxc5 takes the queen on a3 out of danger.",
+     "result": null,
+     "inBank": false
+    }
+   ],
+   "found": 0,
+   "reviewed": 0,
+   "isClean": false,
+   "bestDecision": "Your best decision: 18…b4.",
+   "brilliant": 0,
+   "standouts": [],
+   "bestThisMonth": false,
+   "partial": true,
+   "shareEnabled": true,
+   "added": 1,
+   "nextDueAt": "2027-02-28T08:00:00.000Z",
+   "nextDueLabel": "Feb 28",
+   "drillHref": "/train/bank/session?game=cmss7ke0cyza1g96j13djaba9"
+  }
+ }
+}

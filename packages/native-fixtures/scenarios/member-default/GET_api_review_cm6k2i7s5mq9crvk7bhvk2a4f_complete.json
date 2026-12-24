@@ -1,0 +1,63 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "v": 1,
+   "ref": "cm6k2i7s5mq9crvk7bhvk2a4f",
+   "header": {
+    "eyebrow": "Review · vs two_knights_tom · 0–1",
+    "opponentName": "two_knights_tom",
+    "resultLabel": "0–1"
+   },
+   "accuracy": 86,
+   "moments": [
+    {
+     "ply": 10,
+     "moveLabel": "6.",
+     "fenAfter": "r1bqkb1r/ppp2ppp/2n2n2/1B1p2N1/3pP3/8/PPP2PPP/RNBQK2R b KQkq - 1 6",
+     "playedSan": "Bb5",
+     "bestSan": "exd5",
+     "judgement": "mistake",
+     "why0": "exd5 trades on d5.",
+     "result": null,
+     "inBank": true
+    },
+    {
+     "ply": 22,
+     "moveLabel": "12.",
+     "fenAfter": "r3k2r/p1p1bppp/2p2n2/3q4/3p2b1/5N2/PPP1Q1PP/RNB1R1K1 b kq - 4 12",
+     "playedSan": "Qe2",
+     "bestSan": "Nbd2",
+     "judgement": "inaccuracy",
+     "why0": "Nbd2 protects the knight on f3.",
+     "result": null,
+     "inBank": false
+    },
+    {
+     "ply": 30,
+     "moveLabel": "16.",
+     "fenAfter": "4r1k1/p1Q2ppp/2p2n2/3q4/3p4/5P2/PPP4P/RNB3K1 b - - 0 16",
+     "playedSan": "gxf3",
+     "bestSan": "Bd2",
+     "judgement": "inaccuracy",
+     "why0": "Bd2 brings the bishop to d2.",
+     "result": null,
+     "inBank": false
+    }
+   ],
+   "found": 0,
+   "reviewed": 0,
+   "isClean": false,
+   "bestDecision": "Your best decision: 10.Nxf3.",
+   "brilliant": 0,
+   "standouts": [],
+   "bestThisMonth": false,
+   "partial": true,
+   "shareEnabled": true,
+   "added": 1,
+   "nextDueAt": "2027-03-04T08:00:00.000Z",
+   "nextDueLabel": "Mar 4",
+   "drillHref": "/train/bank/session?game=cm6k2i7s5mq9crvk7bhvk2a4f"
+  }
+ }
+}

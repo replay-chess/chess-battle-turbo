@@ -1,0 +1,101 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "scope": "game",
+   "thread": null,
+   "messages": [],
+   "nextCursor": null,
+   "game": {
+    "ref": "cmwq8in95onvsfgzem7ovdkv5",
+    "opponentName": "philidor_phil",
+    "userName": "knightowl_88",
+    "userRating": 1184,
+    "opponentRating": 1168,
+    "userRatingLabel": "1184",
+    "opponentRatingLabel": "1168",
+    "userColor": "b",
+    "result": "0-1",
+    "openingName": "Philidor Defense"
+   },
+   "analysis": {
+    "status": "done",
+    "gradedPlies": 50,
+    "totalPlies": 50
+   },
+   "quota": {
+    "state": "ok",
+    "scope": null,
+    "period": "month",
+    "remainingToday": 26,
+    "remainingPeriod": 113,
+    "resetsAt": "2026-12-25T00:00:00.000Z",
+    "label": "ENGINE-CHECKED ANSWERS"
+   },
+   "limits": {
+    "questionMaxChars": 500
+   },
+   "plyView": {
+    "ply": 13,
+    "position": {
+     "fen": "r3kbnr/ppp2ppp/2n2q2/4p1B1/2B1P1b1/2N2N2/PPP2PPP/R2QK2R b KQkq - 1 7",
+     "sideToMove": "b",
+     "orient": "b",
+     "lastMove": {
+      "from": "c1",
+      "to": "g5",
+      "san": "Bg5"
+     },
+     "label": "After 7.Bg5 · Black to move"
+    },
+    "explain": null,
+    "starter": {
+     "sentences": [
+      "I’ve been through your game against philidor_phil. This is the moment that mattered: after 7.Bg5 you played 7…Qxg5, and the review marked it a blunder.",
+      "Ask me why, pick a question, or play a move on the board to ask “what if”. Every answer is checked against the engine before you see it."
+     ]
+    },
+    "suggestions": [
+     {
+      "key": "why_marked",
+      "label": "Why was 7…Qxg5 a blunder?"
+     },
+     {
+      "key": "plan",
+      "label": "What’s the plan here?"
+     },
+     {
+      "key": "threat",
+      "label": "What is White threatening?"
+     },
+     {
+      "key": "what_if",
+      "label": "What if Qxf3?"
+     }
+    ],
+    "engineLine": {
+     "fen": "r3kbnr/ppp2ppp/2n2q2/4p1B1/2B1P1b1/2N2N2/PPP2PPP/R2QK2R b KQkq - 1 7",
+     "moveNo": 7,
+     "sideToMove": "b",
+     "san": [
+      "Qg6",
+      "O-O",
+      "Bd6",
+      "Nb5",
+      "Nf6",
+      "Nxd6+"
+     ],
+     "uci": [
+      "f6g6",
+      "e1g1",
+      "f8d6",
+      "c3b5",
+      "g8f6",
+      "b5d6"
+     ],
+     "evalText": "+0.1"
+    }
+   }
+  }
+ }
+}

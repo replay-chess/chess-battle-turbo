@@ -1,0 +1,793 @@
+{
+ "status": 201,
+ "body": {
+  "data": {
+   "ref": "cmx9o8hic3hwzf2d9qd7fxj5b",
+   "kind": "weakness",
+   "status": "active",
+   "theme": {
+    "key": "hangingPiece",
+    "label": "Loose pieces"
+   },
+   "items": [
+    {
+     "itemId": "w1",
+     "kind": "mistake",
+     "pass": 1,
+     "cardRef": "m_h9Ygn0KB53dZid",
+     "puzzleId": null,
+     "fen": "r1bqk2r/5p2/p3p2p/1p2n1p1/2pPn3/2P3B1/4BPPP/RQ2K2R w KQkq - 0 16",
+     "setup": [],
+     "lastMove": [
+      "c6",
+      "e5"
+     ],
+     "solution": [
+      "b1e4"
+     ],
+     "accept": [],
+     "orient": "w",
+     "theme": {
+      "key": "hangingPiece",
+      "label": "Loose piece"
+     },
+     "rating": null,
+     "sourceLabel": "vs hypermodern_g · Dec 21 · move 16",
+     "context": {
+      "gameRef": "cmmz91twhkzcnpmq8f8pm73i4",
+      "gamePly": 30,
+      "gameLabel": "Your game vs hypermodern_g · Dec 21 · move 16",
+      "playedUci": "g3e5",
+      "playedSan": "Bxe5",
+      "judgement": "blunder",
+      "costText": "Qxe4 won a knight here, about +3.1 for you. Bxe5 let it go."
+     },
+     "text": {
+      "hint": "Look at your queen on b1. What can it see?",
+      "stepHints": [
+       "Look at your queen on b1. What can it see?"
+      ],
+      "look": null,
+      "correct": "Qxe4 wins the knight. Nothing of Black’s defends e4, and the engine rates the position about +3.1 for you.",
+      "wrongGameMove": "Not the move. Something of Black’s is loose: count the defenders of the knight on e4.",
+      "verified": true
+     },
+     "preview": null,
+     "previewAfterAgain": null,
+     "cardReps": 1,
+     "mastery": 2
+    },
+    {
+     "itemId": "w2",
+     "kind": "review_position",
+     "pass": 1,
+     "cardRef": "m_1a8RTLS7s8Nlwc",
+     "puzzleId": null,
+     "fen": "r3k2r/p2n1ppp/5n2/1B2p1B1/1b2P3/2P5/PP3PPP/R3K2R w KQkq - 1 14",
+     "setup": [],
+     "lastMove": [
+      "b8",
+      "d7"
+     ],
+     "solution": [
+      "c3b4"
+     ],
+     "accept": [],
+     "orient": "w",
+     "theme": {
+      "key": "hangingPiece",
+      "label": "Loose piece"
+     },
+     "rating": null,
+     "sourceLabel": "vs pawnstorm22 · Dec 22 · move 14",
+     "context": {
+      "gameRef": "cm4fmecejs4p60q1e6erzoo3r",
+      "gamePly": 8,
+      "gameLabel": "Your game vs pawnstorm22 · Dec 22 · move 14",
+      "playedUci": "a1d1",
+      "playedSan": "Rd1",
+      "judgement": "inaccuracy",
+      "costText": "cxb4 won a bishop here, about +3.5 for you. Rd1 let it go."
+     },
+     "text": {
+      "hint": "Look at your pawn on c3. What can it see?",
+      "stepHints": [
+       "Look at your pawn on c3. What can it see?"
+      ],
+      "look": null,
+      "correct": "cxb4 wins the bishop. Nothing of Black’s defends b4, and the engine rates the position about +3.5 for you.",
+      "wrongGameMove": "Not the move. Something of Black’s is loose: count the defenders of the bishop on b4.",
+      "verified": true
+     },
+     "preview": null,
+     "previewAfterAgain": null,
+     "cardReps": 0,
+     "mastery": 0
+    },
+    {
+     "itemId": "w3",
+     "kind": "mistake",
+     "pass": 1,
+     "cardRef": "m_oztBeKGl9qcQ5",
+     "puzzleId": null,
+     "fen": "r2r2k1/p1q2pp1/2p2n1p/5b2/8/1PNNP1bP/P1P1B1P1/R2Q1RK1 w - - 1 19",
+     "setup": [],
+     "lastMove": [
+      "d6",
+      "g3"
+     ],
+     "solution": [
+      "f1f5"
+     ],
+     "accept": [],
+     "orient": "w",
+     "theme": {
+      "key": "hangingPiece",
+      "label": "Loose piece"
+     },
+     "rating": null,
+     "sourceLabel": "vs tal_fan_77 · today · move 19",
+     "context": {
+      "gameRef": "cmuiis3aktoq8d299j90i4r67",
+      "gamePly": 36,
+      "gameLabel": "Your game vs tal_fan_77 · today · move 19",
+      "playedUci": "d1d2",
+      "playedSan": "Qd2",
+      "judgement": "miss",
+      "costText": "Rxf5 won a bishop here, about +2.8 for you. Qd2 let it go."
+     },
+     "text": {
+      "hint": "Look at your rook on f1. What can it see along the half-open f-file?",
+      "stepHints": [
+       "Look at your rook on f1. What can it see along the half-open f-file?"
+      ],
+      "look": null,
+      "correct": "Rxf5 wins the bishop. Nothing of Black’s defends f5, and the engine rates the position about +2.8 for you.",
+      "wrongGameMove": "Not the move. Something of Black’s is loose: count the defenders of the bishop on f5.",
+      "verified": true
+     },
+     "preview": null,
+     "previewAfterAgain": null,
+     "cardReps": 0,
+     "mastery": 0
+    },
+    {
+     "itemId": "w4",
+     "kind": "puzzle",
+     "pass": 1,
+     "cardRef": null,
+     "puzzleId": "J5g9l",
+     "fen": "4r1k1/2q3pb/p1p2p1p/3pNP1Q/2pP1bP1/P1P4P/BP2r3/2B2RK1 b - - 10 27",
+     "setup": [
+      "f4c1"
+     ],
+     "lastMove": null,
+     "solution": [
+      "h5e8"
+     ],
+     "accept": [],
+     "orient": "w",
+     "theme": {
+      "key": "hangingPiece",
+      "label": "Loose piece"
+     },
+     "rating": 1102,
+     "sourceLabel": "Lichess puzzle · below your rating",
+     "context": null,
+     "text": {
+      "hint": "Look at your queen on h5. What can it see?",
+      "stepHints": [
+       "Look at your queen on h5. What can it see?"
+      ],
+      "look": "Look for a piece nobody defends.",
+      "correct": "Qxe8# wins the rook. Nothing of Black’s defends e8.",
+      "wrongGameMove": null,
+      "verified": true
+     },
+     "preview": {
+      "again": {
+       "label": "< 10 min",
+       "due": "2026-12-24T18:40:00.000Z",
+       "days": 0.0069
+      },
+      "hard": {
+       "label": "2 days",
+       "due": "2026-12-26T08:00:00.000Z",
+       "days": 2
+      },
+      "good": {
+       "label": "3 days",
+       "due": "2026-12-27T08:00:00.000Z",
+       "days": 3
+      },
+      "easy": {
+       "label": "7 days",
+       "due": "2026-12-31T08:00:00.000Z",
+       "days": 7
+      }
+     },
+     "previewAfterAgain": {
+      "again": {
+       "label": "< 10 min",
+       "due": "2026-12-24T18:50:00.000Z",
+       "days": 0.0069
+      },
+      "hard": {
+       "label": "1 day",
+       "due": "2026-12-25T08:00:00.000Z",
+       "days": 1
+      },
+      "good": {
+       "label": "2 days",
+       "due": "2026-12-26T08:00:00.000Z",
+       "days": 2
+      },
+      "easy": {
+       "label": "3 days",
+       "due": "2026-12-27T08:00:00.000Z",
+       "days": 3
+      }
+     },
+     "cardReps": null,
+     "mastery": null
+    },
+    {
+     "itemId": "w5",
+     "kind": "puzzle",
+     "pass": 1,
+     "cardRef": null,
+     "puzzleId": "sDAE4",
+     "fen": "N1bk3r/pp1p1ppp/3b3n/8/5n2/q1B2Q2/P1P3PP/R2K1B1R w - - 2 18",
+     "setup": [
+      "c3f6"
+     ],
+     "lastMove": null,
+     "solution": [
+      "g7f6",
+      "f3a3",
+      "d6a3"
+     ],
+     "accept": [],
+     "orient": "b",
+     "theme": {
+      "key": "hangingPiece",
+      "label": "Loose piece"
+     },
+     "rating": 1106,
+     "sourceLabel": "Lichess puzzle · below your rating",
+     "context": null,
+     "text": {
+      "hint": "Look at your pawn on g7. What can it see?",
+      "stepHints": [
+       "Look at your pawn on g7. What can it see?",
+       "Look at your bishop on d6. What can it see?"
+      ],
+      "look": "Look for a piece nobody defends.",
+      "correct": "gxf6 wins the bishop. Nothing of White’s defends f6.",
+      "wrongGameMove": null,
+      "verified": true
+     },
+     "preview": {
+      "again": {
+       "label": "< 10 min",
+       "due": "2026-12-24T18:40:00.000Z",
+       "days": 0.0069
+      },
+      "hard": {
+       "label": "2 days",
+       "due": "2026-12-26T08:00:00.000Z",
+       "days": 2
+      },
+      "good": {
+       "label": "3 days",
+       "due": "2026-12-27T08:00:00.000Z",
+       "days": 3
+      },
+      "easy": {
+       "label": "7 days",
+       "due": "2026-12-31T08:00:00.000Z",
+       "days": 7
+      }
+     },
+     "previewAfterAgain": {
+      "again": {
+       "label": "< 10 min",
+       "due": "2026-12-24T18:50:00.000Z",
+       "days": 0.0069
+      },
+      "hard": {
+       "label": "1 day",
+       "due": "2026-12-25T08:00:00.000Z",
+       "days": 1
+      },
+      "good": {
+       "label": "2 days",
+       "due": "2026-12-26T08:00:00.000Z",
+       "days": 2
+      },
+      "easy": {
+       "label": "3 days",
+       "due": "2026-12-27T08:00:00.000Z",
+       "days": 3
+      }
+     },
+     "cardReps": null,
+     "mastery": null
+    },
+    {
+     "itemId": "w6",
+     "kind": "puzzle",
+     "pass": 1,
+     "cardRef": null,
+     "puzzleId": "ljn6s",
+     "fen": "1r1r2k1/6p1/p4npp/4p3/bBP1P3/P2B3P/3R1PP1/5RK1 b - - 0 27",
+     "setup": [
+      "f6e4"
+     ],
+     "lastMove": null,
+     "solution": [
+      "d3e4",
+      "d8d2",
+      "b4d2"
+     ],
+     "accept": [],
+     "orient": "w",
+     "theme": {
+      "key": "hangingPiece",
+      "label": "Loose piece"
+     },
+     "rating": 1128,
+     "sourceLabel": "Lichess puzzle · below your rating",
+     "context": null,
+     "text": {
+      "hint": "Look at your bishop on d3. What can it see?",
+      "stepHints": [
+       "Look at your bishop on d3. What can it see?",
+       "Look at your bishop on b4. What can it see?"
+      ],
+      "look": "Look for a piece nobody defends.",
+      "correct": "Bxe4 wins the knight. Nothing of Black’s defends e4.",
+      "wrongGameMove": null,
+      "verified": true
+     },
+     "preview": {
+      "again": {
+       "label": "< 10 min",
+       "due": "2026-12-24T18:40:00.000Z",
+       "days": 0.0069
+      },
+      "hard": {
+       "label": "2 days",
+       "due": "2026-12-26T08:00:00.000Z",
+       "days": 2
+      },
+      "good": {
+       "label": "3 days",
+       "due": "2026-12-27T08:00:00.000Z",
+       "days": 3
+      },
+      "easy": {
+       "label": "8 days",
+       "due": "2027-01-01T08:00:00.000Z",
+       "days": 8
+      }
+     },
+     "previewAfterAgain": {
+      "again": {
+       "label": "< 10 min",
+       "due": "2026-12-24T18:50:00.000Z",
+       "days": 0.0069
+      },
+      "hard": {
+       "label": "1 day",
+       "due": "2026-12-25T08:00:00.000Z",
+       "days": 1
+      },
+      "good": {
+       "label": "2 days",
+       "due": "2026-12-26T08:00:00.000Z",
+       "days": 2
+      },
+      "easy": {
+       "label": "3 days",
+       "due": "2026-12-27T08:00:00.000Z",
+       "days": 3
+      }
+     },
+     "cardReps": null,
+     "mastery": null
+    },
+    {
+     "itemId": "w7",
+     "kind": "puzzle",
+     "pass": 1,
+     "cardRef": null,
+     "puzzleId": "GrbtJ",
+     "fen": "rn3rk1/5q1p/p3R3/1p1P3Q/2p5/2N4P/1P3PP1/R5K1 w - - 1 23",
+     "setup": [
+      "c3e4"
+     ],
+     "lastMove": null,
+     "solution": [
+      "f7h5",
+      "e4f6",
+      "f8f6"
+     ],
+     "accept": [],
+     "orient": "b",
+     "theme": {
+      "key": "hangingPiece",
+      "label": "Loose piece"
+     },
+     "rating": 1150,
+     "sourceLabel": "Lichess puzzle · below your rating",
+     "context": null,
+     "text": {
+      "hint": "Look at your queen on f7. What can it see?",
+      "stepHints": [
+       "Look at your queen on f7. What can it see?",
+       "Look at your rook on f8. What can it see now that the queen has left f7?"
+      ],
+      "look": "Look for a piece nobody defends.",
+      "correct": "Qxh5 wins the queen. Nothing of White’s defends h5.",
+      "wrongGameMove": null,
+      "verified": true
+     },
+     "preview": {
+      "again": {
+       "label": "< 10 min",
+       "due": "2026-12-24T18:40:00.000Z",
+       "days": 0.0069
+      },
+      "hard": {
+       "label": "2 days",
+       "due": "2026-12-26T08:00:00.000Z",
+       "days": 2
+      },
+      "good": {
+       "label": "5 days",
+       "due": "2026-12-29T08:00:00.000Z",
+       "days": 5
+      },
+      "easy": {
+       "label": "11 days",
+       "due": "2027-01-04T08:00:00.000Z",
+       "days": 11
+      }
+     },
+     "previewAfterAgain": {
+      "again": {
+       "label": "< 10 min",
+       "due": "2026-12-24T18:50:00.000Z",
+       "days": 0.0069
+      },
+      "hard": {
+       "label": "1 day",
+       "due": "2026-12-25T08:00:00.000Z",
+       "days": 1
+      },
+      "good": {
+       "label": "2 days",
+       "due": "2026-12-26T08:00:00.000Z",
+       "days": 2
+      },
+      "easy": {
+       "label": "3 days",
+       "due": "2026-12-27T08:00:00.000Z",
+       "days": 3
+      }
+     },
+     "cardReps": null,
+     "mastery": null
+    },
+    {
+     "itemId": "w8",
+     "kind": "puzzle",
+     "pass": 1,
+     "cardRef": null,
+     "puzzleId": "PwpbN",
+     "fen": "2K5/P2R4/r5pk/7p/7P/8/8/8 b - - 64 114",
+     "setup": [
+      "a6a7"
+     ],
+     "lastMove": null,
+     "solution": [
+      "d7a7",
+      "g6g5",
+      "a7a6"
+     ],
+     "accept": [],
+     "orient": "w",
+     "theme": {
+      "key": "hangingPiece",
+      "label": "Loose piece"
+     },
+     "rating": 1393,
+     "sourceLabel": "Lichess puzzle · matched to your rating",
+     "context": null,
+     "text": {
+      "hint": "Look at your rook on d7. What can it see?",
+      "stepHints": [
+       "Look at your rook on d7. What can it see?",
+       "Look at your rook on a7. What can it see along the open a-file?"
+      ],
+      "look": "Look for a piece nobody defends.",
+      "correct": "Rxa7 wins the rook. Nothing of Black’s defends a7.",
+      "wrongGameMove": null,
+      "verified": true
+     },
+     "preview": {
+      "again": {
+       "label": "< 10 min",
+       "due": "2026-12-24T18:40:00.000Z",
+       "days": 0.0069
+      },
+      "hard": {
+       "label": "2 days",
+       "due": "2026-12-26T08:00:00.000Z",
+       "days": 2
+      },
+      "good": {
+       "label": "4 days",
+       "due": "2026-12-28T08:00:00.000Z",
+       "days": 4
+      },
+      "easy": {
+       "label": "9 days",
+       "due": "2027-01-02T08:00:00.000Z",
+       "days": 9
+      }
+     },
+     "previewAfterAgain": {
+      "again": {
+       "label": "< 10 min",
+       "due": "2026-12-24T18:50:00.000Z",
+       "days": 0.0069
+      },
+      "hard": {
+       "label": "1 day",
+       "due": "2026-12-25T08:00:00.000Z",
+       "days": 1
+      },
+      "good": {
+       "label": "2 days",
+       "due": "2026-12-26T08:00:00.000Z",
+       "days": 2
+      },
+      "easy": {
+       "label": "3 days",
+       "due": "2026-12-27T08:00:00.000Z",
+       "days": 3
+      }
+     },
+     "cardReps": null,
+     "mastery": null
+    },
+    {
+     "itemId": "w9",
+     "kind": "puzzle",
+     "pass": 1,
+     "cardRef": null,
+     "puzzleId": "okWYc",
+     "fen": "8/2R2ppk/4p3/3pQ2p/8/4P1PK/5P1P/r6q b - - 8 35",
+     "setup": [
+      "h1f3"
+     ],
+     "lastMove": null,
+     "solution": [
+      "e5a1",
+      "f3f5",
+      "h3g2"
+     ],
+     "accept": [],
+     "orient": "w",
+     "theme": {
+      "key": "hangingPiece",
+      "label": "Loose piece"
+     },
+     "rating": 1588,
+     "sourceLabel": "Lichess puzzle · above your rating",
+     "context": null,
+     "text": {
+      "hint": "Look at your queen on e5. What can it see?",
+      "stepHints": [
+       "Look at your queen on e5. What can it see?",
+       "Look at your king on h3. What can it see?"
+      ],
+      "look": "Look for a piece nobody defends.",
+      "correct": "Qxa1 wins the rook. Nothing of Black’s defends a1.",
+      "wrongGameMove": null,
+      "verified": true
+     },
+     "preview": {
+      "again": {
+       "label": "< 10 min",
+       "due": "2026-12-24T18:40:00.000Z",
+       "days": 0.0069
+      },
+      "hard": {
+       "label": "2 days",
+       "due": "2026-12-26T08:00:00.000Z",
+       "days": 2
+      },
+      "good": {
+       "label": "4 days",
+       "due": "2026-12-28T08:00:00.000Z",
+       "days": 4
+      },
+      "easy": {
+       "label": "9 days",
+       "due": "2027-01-02T08:00:00.000Z",
+       "days": 9
+      }
+     },
+     "previewAfterAgain": {
+      "again": {
+       "label": "< 10 min",
+       "due": "2026-12-24T18:50:00.000Z",
+       "days": 0.0069
+      },
+      "hard": {
+       "label": "1 day",
+       "due": "2026-12-25T08:00:00.000Z",
+       "days": 1
+      },
+      "good": {
+       "label": "2 days",
+       "due": "2026-12-26T08:00:00.000Z",
+       "days": 2
+      },
+      "easy": {
+       "label": "3 days",
+       "due": "2026-12-27T08:00:00.000Z",
+       "days": 3
+      }
+     },
+     "cardReps": null,
+     "mastery": null
+    },
+    {
+     "itemId": "w10",
+     "kind": "puzzle",
+     "pass": 1,
+     "cardRef": null,
+     "puzzleId": "gmL1R",
+     "fen": "8/6k1/p3Q1p1/4P2p/3P3R/Pr4K1/6P1/7r w - - 3 41",
+     "setup": [
+      "g3f4"
+     ],
+     "lastMove": null,
+     "solution": [
+      "h1h4",
+      "f4g5",
+      "h4g4",
+      "e6g4",
+      "h5g4"
+     ],
+     "accept": [],
+     "orient": "b",
+     "theme": {
+      "key": "hangingPiece",
+      "label": "Loose piece"
+     },
+     "rating": 1617,
+     "sourceLabel": "Lichess puzzle · above your rating",
+     "context": null,
+     "text": {
+      "hint": "Look at your rook on h1. What can it see?",
+      "stepHints": [
+       "Look at your rook on h1. What can it see?",
+       "Look at your rook on h4. What can it see?",
+       "Look at your pawn on h5. What can it see?"
+      ],
+      "look": "Look for a piece nobody defends.",
+      "correct": "Rxh4+ wins the rook. Nothing of White’s defends h4.",
+      "wrongGameMove": null,
+      "verified": true
+     },
+     "preview": {
+      "again": {
+       "label": "< 10 min",
+       "due": "2026-12-24T18:40:00.000Z",
+       "days": 0.0069
+      },
+      "hard": {
+       "label": "2 days",
+       "due": "2026-12-26T08:00:00.000Z",
+       "days": 2
+      },
+      "good": {
+       "label": "4 days",
+       "due": "2026-12-28T08:00:00.000Z",
+       "days": 4
+      },
+      "easy": {
+       "label": "9 days",
+       "due": "2027-01-02T08:00:00.000Z",
+       "days": 9
+      }
+     },
+     "previewAfterAgain": {
+      "again": {
+       "label": "< 10 min",
+       "due": "2026-12-24T18:50:00.000Z",
+       "days": 0.0069
+      },
+      "hard": {
+       "label": "1 day",
+       "due": "2026-12-25T08:00:00.000Z",
+       "days": 1
+      },
+      "good": {
+       "label": "2 days",
+       "due": "2026-12-26T08:00:00.000Z",
+       "days": 2
+      },
+      "easy": {
+       "label": "3 days",
+       "due": "2026-12-27T08:00:00.000Z",
+       "days": 3
+      }
+     },
+     "cardReps": null,
+     "mastery": null
+    }
+   ],
+   "resumeIndex": 0,
+   "queueLabels": [
+    {
+     "itemId": "w1",
+     "label": "hypermodern_g · move 16 · Loose piece"
+    },
+    {
+     "itemId": "w2",
+     "label": "pawnstorm22 · move 14 · Loose piece"
+    },
+    {
+     "itemId": "w3",
+     "label": "tal_fan_77 · move 19 · Loose piece"
+    },
+    {
+     "itemId": "w4",
+     "label": "Puzzle 1102 · Loose piece"
+    },
+    {
+     "itemId": "w5",
+     "label": "Puzzle 1106 · Loose piece"
+    },
+    {
+     "itemId": "w6",
+     "label": "Puzzle 1128 · Loose piece"
+    },
+    {
+     "itemId": "w7",
+     "label": "Puzzle 1150 · Loose piece"
+    },
+    {
+     "itemId": "w8",
+     "label": "Puzzle 1393 · Loose piece"
+    },
+    {
+     "itemId": "w9",
+     "label": "Puzzle 1588 · Loose piece"
+    },
+    {
+     "itemId": "w10",
+     "label": "Puzzle 1617 · Loose piece"
+    }
+   ],
+   "header": {
+    "title": "Weakness drill",
+    "solveStreak": 0,
+    "rating": null
+   },
+   "capRemaining": null,
+   "countsTowardCap": false,
+   "stream": false,
+   "targetCount": 10,
+   "themes": null,
+   "widened": null,
+   "empty": null
+  }
+ }
+}

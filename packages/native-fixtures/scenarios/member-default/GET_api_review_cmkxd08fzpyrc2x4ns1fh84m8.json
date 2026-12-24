@@ -1,0 +1,377 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "v": 1,
+   "ref": "cmkxd08fzpyrc2x4ns1fh84m8",
+   "status": "done",
+   "game": {
+    "mode": "online",
+    "source": "replay",
+    "startFen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+    "startPly": 0,
+    "tc": {
+     "label": "Blitz 5+3",
+     "timeClass": "blitz",
+     "initialSec": 300,
+     "incSec": 3
+    },
+    "result": "1/2-1/2",
+    "endLabel": "½–½ agreed",
+    "playedAt": "2026-12-24T18:30:00.000Z",
+    "playedAtLabel": "Dec 24",
+    "opening": {
+     "eco": "C00",
+     "name": "French Defense: King's Indian Attack"
+    },
+    "legend": null
+   },
+   "players": {
+    "w": {
+     "name": "zugzwang_zoe",
+     "rating": 1240,
+     "initials": "ZU",
+     "kind": "member",
+     "isYou": false
+    },
+    "b": {
+     "name": "knightowl_88",
+     "rating": 1107,
+     "initials": "KN",
+     "kind": "member",
+     "isYou": true
+    }
+   },
+   "you": "b",
+   "moves": "e2e4 e7e6 d2d3 d7d5 b1d2 d5e4 d3e4 f8c5 g1f3 b8c6 f1b5 g8e7 e1g1 a7a6 b5e2 b7b5 c2c3 c8b7 d1c2 d8d6 d2b3 c5b6 c1g5 c6e5 a1d1 e5f3 e2f3 d6e5 c2d2 b7c6 b3d4 b6d4 c3d4 e5d6 g5f4 d6d7 d2a5 a8a7 d4d5 e6d5 e4d5 c6d5 f1e1 e8g8 e1e7 d7e7 f3d5 e7e2 d1b1",
+   "san": "e4 e6 d3 d5 Nd2 dxe4 dxe4 Bc5 Ngf3 Nc6 Bb5 Ne7 O-O a6 Be2 b5 c3 Bb7 Qc2 Qd6 Nb3 Bb6 Bg5 Ne5 Rad1 Nxf3+ Bxf3 Qe5 Qd2 Bc6 Nd4 Bxd4 cxd4 Qd6 Bf4 Qd7 Qa5 Ra7 d5 exd5 exd5 Bxd5 Rfe1 O-O Rxe7 Qxe7 Bxd5 Qe2 Rb1",
+   "clocks": [
+    300000,
+    300000,
+    300575,
+    300575,
+    301150,
+    301150,
+    301725,
+    301725,
+    302300,
+    302300,
+    302875,
+    302875,
+    303450,
+    303450,
+    304025,
+    304025,
+    304600,
+    304600,
+    305175,
+    305175,
+    305750,
+    305750,
+    306325,
+    306325,
+    306900,
+    306900,
+    307475,
+    307475,
+    308050,
+    308050,
+    308625,
+    308625,
+    309200,
+    309200,
+    309775,
+    309235,
+    307340,
+    309710,
+    308410,
+    310185,
+    309480,
+    310660,
+    310550,
+    311135,
+    311620,
+    311610,
+    312690,
+    312085,
+    313760
+   ],
+   "analysis": {
+    "version": 1,
+    "engineLabel": "Stockfish 18",
+    "depthLabel": "depth 18",
+    "gradedPlies": 49,
+    "totalPlies": 49,
+    "evals": [
+     25,
+     28,
+     27,
+     -7,
+     2,
+     -15,
+     26,
+     30,
+     58,
+     52,
+     61,
+     35,
+     28,
+     25,
+     31,
+     31,
+     114,
+     59,
+     85,
+     79,
+     197,
+     155,
+     378,
+     102,
+     368,
+     385,
+     389,
+     382,
+     402,
+     395,
+     468,
+     384,
+     394,
+     387,
+     421,
+     280,
+     275,
+     153,
+     289,
+     344,
+     350,
+     341,
+     483,
+     336,
+     337,
+     324,
+     332,
+     260,
+     367,
+     -336
+    ],
+    "best": "e2e4 e7e6 d2d4 c7c5 g1f3 c7c5 d3e4 g8f6 g1f3 g8e7 c2c3 g8e7 c2c3 a7a6 b5e2 e7g6 c2c4 e8g8 b2b4 e7g6 f1d1 c6e5 f1d1 e6e5 a1d1 e5f3 e2f3 d6e5 c2d2 e8g8 g5f4 c6b7 c3d4 e5d6 d4d5 d6d7 d4d5 a8c8 d4d5 e6d5 e4d5 c6b7 f3d5 e8g8 f4g5 d7e7 d1d5 c7c5 d5f3",
+    "j": "kkkkkgbgbEgbEbbIggEMgXXXbbGbGggEGbIbIMbbbIIbEbgIX",
+    "accuracy": {
+     "w": 64,
+     "b": 79
+    },
+    "phaseAccuracy": {
+     "w": [
+      93,
+      48,
+      -1
+     ],
+     "b": [
+      83,
+      69,
+      -1
+     ]
+    },
+    "phases": {
+     "middlegamePly": 20,
+     "endgamePly": null
+    },
+    "counts": {
+     "w": [
+      0,
+      0,
+      3,
+      6,
+      3,
+      5,
+      3,
+      0,
+      0,
+      3,
+      0,
+      0,
+      2
+     ],
+     "b": [
+      0,
+      0,
+      0,
+      9,
+      2,
+      4,
+      2,
+      0,
+      0,
+      3,
+      2,
+      0,
+      2
+     ]
+    },
+    "failure": null,
+    "queue": null
+   },
+   "review": {
+    "textStatus": "ready",
+    "textJobQueued": false,
+    "summary": [
+     {
+      "t": "You played at 79 accuracy; your opponent at 64.",
+      "v": false
+     },
+     {
+      "t": "The game turned on move 12, when Ne5 missed e5.",
+      "v": false
+     },
+     {
+      "t": "3 moments are worth a second look.",
+      "v": false
+     }
+    ],
+    "coachLine": {
+     "t": "The game turned on move 12, when Ne5 missed e5.",
+     "v": false
+    },
+    "phaseLine": "Opening equal · middlegame gained ground · endgame not reached",
+    "headline": "Blunder · move 12",
+    "isClean": false,
+    "bestPly": 11,
+    "bestDecision": "Your best decision: 6…Ne7.",
+    "moments": [
+     {
+      "ply": 19,
+      "moveLabel": "10…",
+      "judgement": "mistake",
+      "playedUci": "d8d6",
+      "playedSan": "Qd6",
+      "bestUci": "e7g6",
+      "bestSan": "Ng6",
+      "accept": [
+       "e7g6",
+       "e8g8",
+       "c5d6"
+      ],
+      "line": "e7g6 a2a4 e8g8 f1d1 d8e7 b2b4 c5b6 d2b3",
+      "lineSan": "Ng6 a4 O-O Rd1 Qe7 b4 Bb6 Nb3",
+      "winBefore": 42.8,
+      "winAfter": 32.6,
+      "intent": "improve",
+      "ask": "Move 10. The position is still close. What would you play?",
+      "why": [
+       {
+        "t": "Ng6 brings the knight to g6.",
+        "v": false
+       },
+       {
+        "t": "You lose about 10 win% points, so this is a mistake.",
+        "v": false
+       }
+      ],
+      "plan": {
+       "attack": "You were thinking: attack. The engine’s idea here was to improve a piece: Ng6 brings the knight to g6.",
+       "defend": "You were thinking: defend. The engine’s idea here was to improve a piece: Ng6 brings the knight to g6.",
+       "trade": "You were thinking: trade. The engine’s idea here was to improve a piece: Ng6 brings the knight to g6.",
+       "improve": "Right instinct. Ng6 brings the knight to g6.",
+       "unsure": "The engine’s idea here was to improve a piece: Ng6."
+      },
+      "inBank": true,
+      "card": {
+       "ref": "m_0dR6YOgTmr5viZ",
+       "dueLabel": "Wed"
+      },
+      "result": null,
+      "attempts": 0
+     },
+     {
+      "ply": 23,
+      "moveLabel": "12…",
+      "judgement": "blunder",
+      "playedUci": "c6e5",
+      "playedSan": "Ne5",
+      "bestUci": "e6e5",
+      "bestSan": "e5",
+      "accept": [
+       "e6e5"
+      ],
+      "line": "e6e5 f1d1 d6g6 a2a4 b5a4 a1a4",
+      "lineSan": "e5 Rfd1 Qg6 a4 bxa4 Rxa4",
+      "winBefore": 40.7,
+      "winAfter": 20.5,
+      "intent": "improve",
+      "ask": "Move 12. The position is still close. What would you play?",
+      "why": [
+       {
+        "t": "e5 brings the pawn to e5.",
+        "v": false
+       },
+       {
+        "t": "You lose about 20 win% points, so this is a blunder.",
+        "v": false
+       }
+      ],
+      "plan": {
+       "attack": "You were thinking: attack. The engine’s idea here was to improve a piece: e5 brings the pawn to e5.",
+       "defend": "You were thinking: defend. The engine’s idea here was to improve a piece: e5 brings the pawn to e5.",
+       "trade": "You were thinking: trade. The engine’s idea here was to improve a piece: e5 brings the pawn to e5.",
+       "improve": "Right instinct. e5 brings the pawn to e5.",
+       "unsure": "The engine’s idea here was to improve a piece: e5."
+      },
+      "inBank": true,
+      "card": {
+       "ref": "m_VncD5CmXRtyrv",
+       "dueLabel": "Jan 23"
+      },
+      "result": null,
+      "attempts": 0
+     },
+     {
+      "ply": 37,
+      "moveLabel": "19…",
+      "judgement": "mistake",
+      "playedUci": "a8a7",
+      "playedSan": "Ra7",
+      "bestUci": "e8g8",
+      "bestSan": "O-O",
+      "accept": [
+       "e8g8",
+       "c6b7"
+      ],
+      "line": "e8g8 a5c7 a8d8",
+      "lineSan": "O-O Qxc7 Rad8",
+      "winBefore": 36.3,
+      "winAfter": 25.7,
+      "intent": "improve",
+      "ask": "Move 19. White’s queen on a5 is eyeing your pawn on c7. What would you play?",
+      "why": [
+       {
+        "t": "O-O brings the king to g8.",
+        "v": false
+       },
+       {
+        "t": "You lose about 11 win% points, so this is a mistake.",
+        "v": false
+       }
+      ],
+      "plan": {
+       "attack": "You were thinking: attack. The engine’s idea here was to improve a piece: O-O brings the king to g8.",
+       "defend": "You were thinking: defend. The engine’s idea here was to improve a piece: O-O brings the king to g8.",
+       "trade": "You were thinking: trade. The engine’s idea here was to improve a piece: O-O brings the king to g8.",
+       "improve": "Right instinct. O-O brings the king to g8.",
+       "unsure": "The engine’s idea here was to improve a piece: O-O."
+      },
+      "inBank": false,
+      "card": null,
+      "result": null,
+      "attempts": 0
+     }
+    ],
+    "progress": {
+     "momentIndex": 0,
+     "startedAt": null,
+     "completedAt": null
+    }
+   },
+   "share": null
+  }
+ }
+}

@@ -1,0 +1,10 @@
+{
+ "status": 410,
+ "body": {
+  "error": {
+   "code": "gone",
+   "message": "This game cannot be analysed.",
+   "requestId": "fixture"
+  }
+ }
+}

@@ -1,0 +1,61 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "pool": "bullet",
+   "window": "90d",
+   "games": 5,
+   "wins": 3,
+   "draws": 0,
+   "losses": 2,
+   "statLine": null,
+   "phases": {
+    "opening": {
+     "you": 84.8,
+     "band": 72,
+     "analysed": 4
+    },
+    "middlegame": {
+     "you": 73.8,
+     "band": 63,
+     "analysed": 4
+    },
+    "endgame": {
+     "you": 94.6,
+     "band": 71,
+     "analysed": 1
+    }
+   },
+   "band": {
+    "lo": 800,
+    "hi": 1000,
+    "label": "players rated 800–1000"
+   },
+   "pendingAnalysis": 0,
+   "highlights": {
+    "highest": {
+     "rating": 890,
+     "at": "2026-11-28T10:00:00.000Z"
+    },
+    "bestWin": {
+     "opponent": "taimanov_tina",
+     "rating": 880,
+     "gameRef": "cmpcdr8uxkhmhlgg91cjiy6jf",
+     "title": "Sicilian Defense…",
+     "at": "2026-12-11T23:02:00.000Z"
+    },
+    "bestStreak": {
+     "n": 3,
+     "from": "2026-11-18T23:17:00.000Z",
+     "to": "2026-12-11T23:02:00.000Z"
+    },
+    "avgOpponent": 917
+   },
+   "byColour": {
+    "whiteScorePct": 100,
+    "blackScorePct": 33
+   },
+   "enough": true
+  }
+ }
+}

@@ -1,0 +1,63 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "v": 1,
+   "ref": "cmos00oyf2jyxdoahkv50s9j1",
+   "header": {
+    "eyebrow": "Review · vs knightrider_ro · 1–0",
+    "opponentName": "knightrider_ro",
+    "resultLabel": "1–0"
+   },
+   "accuracy": 79,
+   "moments": [
+    {
+     "ply": 10,
+     "moveLabel": "29.",
+     "fenAfter": "7r/4Rp1p/pk1r1np1/1p1b4/1P6/3p1PPB/2P4P/1KNR4 b - - 1 29",
+     "playedSan": "Nc1",
+     "bestSan": "Rxd3",
+     "judgement": "blunder",
+     "why0": "Rxd3 wins the pawn on d3.",
+     "result": "revealed",
+     "inBank": true
+    },
+    {
+     "ply": 16,
+     "moveLabel": "32.",
+     "fenAfter": "3rn3/4Rp2/pk1r2p1/1p1b3p/1P3P2/6PB/2PR3P/1KN5 b - - 2 32",
+     "playedSan": "Rd2",
+     "bestSan": "Kb2",
+     "judgement": "blunder",
+     "why0": "Kb2 brings the king to b2.",
+     "result": "found",
+     "inBank": true
+    },
+    {
+     "ply": 42,
+     "moveLabel": "45.",
+     "fenAfter": "1R6/8/1kr3p1/pp3p1p/1P2rP2/2nN2P1/2PR3P/K7 b - - 3 45",
+     "playedSan": "Rb8+",
+     "bestSan": "bxa5+",
+     "judgement": "mistake",
+     "why0": "bxa5+ gives check.",
+     "result": "found_retry",
+     "inBank": true
+    }
+   ],
+   "found": 2,
+   "reviewed": 3,
+   "isClean": false,
+   "bestDecision": "Your best decision: 35.Rxg2, the only move that held.",
+   "brilliant": 0,
+   "standouts": [],
+   "bestThisMonth": false,
+   "partial": false,
+   "shareEnabled": true,
+   "added": 3,
+   "nextDueAt": "2026-12-24T08:00:00.000Z",
+   "nextDueLabel": "today",
+   "drillHref": "/train/bank/session?game=cmos00oyf2jyxdoahkv50s9j1"
+  }
+ }
+}

@@ -1,0 +1,16 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "username": "knightowl_88",
+   "displayName": "knightowl_88",
+   "initials": "KN",
+   "bio": "Attacking chess, mostly rapid. Learning the endgame.",
+   "countryCode": "GB",
+   "visibility": "public",
+   "avatarUrl": "fixture://images/avatar-knightowl",
+   "headlineRating": "Rapid 1195",
+   "usernameChangeableAt": null
+  }
+ }
+}

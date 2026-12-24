@@ -1,0 +1,9 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "suspendedUntil": "2026-12-31T08:00:00.000Z",
+   "label": "in 7 days"
+  }
+ }
+}

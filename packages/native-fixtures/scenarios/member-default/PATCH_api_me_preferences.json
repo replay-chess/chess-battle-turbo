@@ -1,0 +1,98 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "version": 8,
+   "updatedAt": "2026-12-24T18:30:00.000Z",
+   "prefs": {
+    "v": 1,
+    "board": {
+     "theme": "graphite",
+     "coords": "inside",
+     "lastMove": true,
+     "legalMoves": true,
+     "orientation": "auto",
+     "input": "both",
+     "premove": "one",
+     "autoQueen": true,
+     "tapConfirm": false
+    },
+    "pieces": {
+     "set": "replaychess",
+     "shadow": "classic",
+     "size": "standard",
+     "animation": "normal",
+     "materialDiff": true
+    },
+    "sound": {
+     "volume": 70,
+     "board": true,
+     "lowTimeTick": true,
+     "coachVoice": false,
+     "voiceRate": "1",
+     "haptics": true
+    },
+    "appearance": {
+     "theme": "system",
+     "dimBoardInDark": true,
+     "motion": "system",
+     "language": "en",
+     "singleKeyShortcuts": true
+    },
+    "notifications": {
+     "channels": {
+      "challenge": {
+       "push": true,
+       "email": false
+      },
+      "tournament_start": {
+       "push": true,
+       "email": false
+      },
+      "tournament_new": {
+       "push": false,
+       "email": false
+      },
+      "review_ready": {
+       "push": true,
+       "email": false
+      },
+      "mistakes_due": {
+       "push": true,
+       "email": false
+      },
+      "weekly_progress": {
+       "push": true,
+       "email": true
+      },
+      "product_news": {
+       "push": false,
+       "email": false
+      }
+     },
+     "reminderTime": "19:00",
+     "quietHours": {
+      "enabled": true,
+      "start": "22:00",
+      "end": "08:00"
+     }
+    },
+    "ai": {
+     "permission": "allowed",
+     "version": 1,
+     "at": "2026-11-28T10:21:00.000Z"
+    },
+    "play": {
+     "lastTab": "legend",
+     "tc": "5+3",
+     "botStrength": 1200,
+     "friendStart": "start",
+     "friendRated": true,
+     "onlinePosition": "legend",
+     "colorBot": "white",
+     "colorOnline": "random"
+    }
+   }
+  }
+ }
+}

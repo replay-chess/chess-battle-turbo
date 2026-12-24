@@ -1,0 +1,63 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "v": 1,
+   "ref": "cm8nd95byysebuppco459wkkm",
+   "header": {
+    "eyebrow": "Review · vs borg_attacks · 0–1",
+    "opponentName": "borg_attacks",
+    "resultLabel": "0–1"
+   },
+   "accuracy": 65,
+   "moments": [
+    {
+     "ply": 2,
+     "moveLabel": "2.",
+     "fenAfter": "rnbqkbnr/pppppp1p/8/6p1/4P1Q1/8/PPPP1PPP/RNB1KBNR b KQkq - 1 2",
+     "playedSan": "Qg4",
+     "bestSan": "Nc3",
+     "judgement": "mistake",
+     "why0": "Nc3 brings the knight to c3.",
+     "result": "found",
+     "inBank": true
+    },
+    {
+     "ply": 16,
+     "moveLabel": "9.",
+     "fenAfter": "rnb1kbr1/pp2pp1p/2p5/8/3qN1n1/5Q2/PPPP1PPP/R1B1KBNR b KQq - 3 9",
+     "playedSan": "Qf3",
+     "bestSan": "f3",
+     "judgement": "inaccuracy",
+     "why0": "f3 protects the knight on e4.",
+     "result": "found_retry",
+     "inBank": true
+    },
+    {
+     "ply": 40,
+     "moveLabel": "21.",
+     "fenAfter": "r3k1r1/2n1pp1p/2p4b/1pN2b2/1P1P4/1B3N1P/1PP2PP1/R4K1R b q - 5 21",
+     "playedSan": "Nf3",
+     "bestSan": "Rxa8+",
+     "judgement": "blunder",
+     "why0": "Rxa8+ gives check.",
+     "result": "revealed",
+     "inBank": true
+    }
+   ],
+   "found": 2,
+   "reviewed": 3,
+   "isClean": false,
+   "bestDecision": "Your best decision: 18.axb4.",
+   "brilliant": 0,
+   "standouts": [],
+   "bestThisMonth": false,
+   "partial": false,
+   "shareEnabled": true,
+   "added": 3,
+   "nextDueAt": "2027-01-11T08:00:00.000Z",
+   "nextDueLabel": "Jan 11",
+   "drillHref": "/train/bank/session?game=cm8nd95byysebuppco459wkkm"
+  }
+ }
+}

@@ -1,0 +1,53 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "slug": "philidor-defense",
+   "ref": "cmekx0vz0ib7a3avxoov7nxr3",
+   "eco": "C41",
+   "name": "Philidor Defense",
+   "family": "c",
+   "line": "1.e4 e5 2.Nf3 d6",
+   "fen": "rnbqkbnr/ppp2ppp/3p4/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 0 3",
+   "plies": {
+    "san": [
+     "e4",
+     "e5",
+     "Nf3",
+     "d6"
+    ],
+    "uci": [
+     "e2e4",
+     "e7e5",
+     "g1f3",
+     "d7d6"
+    ],
+    "fens": [
+     "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1",
+     "rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2",
+     "rnbqkbnr/pppp1ppp/8/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R b KQkq - 1 2",
+     "rnbqkbnr/ppp2ppp/3p4/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 0 3"
+    ]
+   },
+   "ideas": [
+    "Takes the centre.",
+    "Black does the same.",
+    "Attacks e5.",
+    "Defends the pawn, but shuts in the bishop."
+   ],
+   "userColor": "b",
+   "explanationUrl": null,
+   "legends": [
+    {
+     "slug": "paul-morphy",
+     "label": "Paul Morphy played it as White in the Opera Game, 1858",
+     "initials": "PM"
+    }
+   ],
+   "prose": [
+    "Black defends e5 with a pawn. It is solid, but the bishop on f8 waits a long time.",
+    "White opens the centre with d4 while he is ahead in development, as Morphy did at the opera."
+   ]
+  }
+ }
+}

@@ -1,0 +1,101 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "scope": "game",
+   "thread": null,
+   "messages": [],
+   "nextCursor": null,
+   "game": {
+    "ref": "cm8yhzmd650imt4amw0dupdku",
+    "opponentName": "evans_eva",
+    "userName": "knightowl_88",
+    "userRating": 1404,
+    "opponentRating": 1417,
+    "userRatingLabel": "1404",
+    "opponentRatingLabel": "1417",
+    "userColor": "b",
+    "result": "1-0",
+    "openingName": "Italian Game: Classical Variation, La Bourdonnais Variation"
+   },
+   "analysis": {
+    "status": "done",
+    "gradedPlies": 31,
+    "totalPlies": 31
+   },
+   "quota": {
+    "state": "ok",
+    "scope": null,
+    "period": "month",
+    "remainingToday": 26,
+    "remainingPeriod": 113,
+    "resetsAt": "2026-12-25T00:00:00.000Z",
+    "label": "ENGINE-CHECKED ANSWERS"
+   },
+   "limits": {
+    "questionMaxChars": 500
+   },
+   "plyView": {
+    "ply": 15,
+    "position": {
+     "fen": "r1bqk2r/ppp2ppp/1bnp1n2/4P3/2BP4/5N2/PP3PPP/RNBQ1RK1 b kq - 0 8",
+     "sideToMove": "b",
+     "orient": "b",
+     "lastMove": {
+      "from": "e4",
+      "to": "e5",
+      "san": "e5"
+     },
+     "label": "After 8.e5 · Black to move"
+    },
+    "explain": null,
+    "starter": {
+     "sentences": [
+      "I’ve been through your game against evans_eva. This is the moment that mattered: after 8.e5 you played 8…Nd7, and the review marked it a blunder.",
+      "Ask me why, pick a question, or play a move on the board to ask “what if”. Every answer is checked against the engine before you see it."
+     ]
+    },
+    "suggestions": [
+     {
+      "key": "why_marked",
+      "label": "Why was 8…Nd7 a blunder?"
+     },
+     {
+      "key": "plan",
+      "label": "What’s the plan here?"
+     },
+     {
+      "key": "threat",
+      "label": "What is White threatening?"
+     },
+     {
+      "key": "what_if",
+      "label": "What if Nxe5?"
+     }
+    ],
+    "engineLine": {
+     "fen": "r1bqk2r/ppp2ppp/1bnp1n2/4P3/2BP4/5N2/PP3PPP/RNBQ1RK1 b kq - 0 8",
+     "moveNo": 8,
+     "sideToMove": "b",
+     "san": [
+      "dxe5",
+      "d5",
+      "Na5",
+      "Bb5+",
+      "Bd7",
+      "Bxd7+"
+     ],
+     "uci": [
+      "d6e5",
+      "d4d5",
+      "c6a5",
+      "c4b5",
+      "c8d7",
+      "b5d7"
+     ],
+     "evalText": "−0.5"
+    }
+   }
+  }
+ }
+}

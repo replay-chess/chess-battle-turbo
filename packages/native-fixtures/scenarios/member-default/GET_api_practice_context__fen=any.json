@@ -1,0 +1,17 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "source": "fen",
+   "fen": "4k3/8/4K3/4P3/8/8/8/8 w - - 0 1",
+   "sideToMove": "w",
+   "humanColor": "w",
+   "title": "Practice",
+   "fromLabel": null,
+   "botElo": 1600,
+   "backHref": "/play",
+   "compareHref": null,
+   "planLine": null
+  }
+ }
+}

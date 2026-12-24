@@ -1,0 +1,178 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "serverNow": "2026-12-24T18:30:00.000Z",
+   "state": "default",
+   "counts": {
+    "due": 4,
+    "dueRaw": 4,
+    "all": 12,
+    "capRemaining": 10,
+    "cap": 10
+   },
+   "rows": [
+    {
+     "cardRef": "m_LQ3KcarpnJU8NU",
+     "fen": "2krbr2/7q/1p2Q3/p1p1P3/Pn6/5N1P/1P3PP1/R4RK1 b - - 0 29",
+     "orient": "b",
+     "lastMove": [
+      "g4",
+      "e6"
+     ],
+     "theme": {
+      "key": "middlegame",
+      "label": "Middlegame"
+     },
+     "judgement": "blunder",
+     "playedSan": "Bd7",
+     "moveNo": 29,
+     "opponent": "opposite_sq",
+     "playedAtLabel": "Dec 19",
+     "phase": "middlegame",
+     "source": "own",
+     "mastery": 2,
+     "isDue": true,
+     "nextLabel": null,
+     "skippedToday": false,
+     "occurrences": 1,
+     "gameRef": "cm41fhx4kfs6fdjer6zc1go71",
+     "gamePly": 57
+    },
+    {
+     "cardRef": "m_JSp2UsYaghAqis",
+     "fen": "r1bq1rk1/pppp1pp1/5n1p/8/2BNP3/3P4/PPP1QPPP/R3K2R b KQ - 0 12",
+     "orient": "b",
+     "lastMove": [
+      "b5",
+      "d4"
+     ],
+     "theme": {
+      "key": "middlegame",
+      "label": "Middlegame"
+     },
+     "judgement": "blunder",
+     "playedSan": "d6",
+     "moveNo": 12,
+     "opponent": "Engine 1400",
+     "playedAtLabel": "Dec 1",
+     "phase": "middlegame",
+     "source": "own",
+     "mastery": 3,
+     "isDue": false,
+     "nextLabel": "Dec 31",
+     "skippedToday": false,
+     "occurrences": 1,
+     "gameRef": "cm1e6x3849urjy8wo1l2qtji2",
+     "gamePly": 23
+    }
+   ],
+   "facets": {
+    "theme": [
+     {
+      "key": "hangingPiece",
+      "label": "Loose piece",
+      "n": 3
+     },
+     {
+      "key": "middlegame",
+      "label": "Middlegame",
+      "n": 2
+     },
+     {
+      "key": "rc:kingSafety",
+      "label": "King safety",
+      "n": 2
+     },
+     {
+      "key": "rc:recapture",
+      "label": "Recapture first",
+      "n": 2
+     },
+     {
+      "key": "rc:defendedTarget",
+      "label": "Defended pawn",
+      "n": 1
+     },
+     {
+      "key": "rc:development",
+      "label": "Development",
+      "n": 1
+     },
+     {
+      "key": "rc:missedThreat",
+      "label": "Missed threat",
+      "n": 1
+     }
+    ],
+    "phase": [
+     {
+      "key": "opening",
+      "label": "Opening",
+      "n": 3
+     },
+     {
+      "key": "middlegame",
+      "label": "Middlegame",
+      "n": 8
+     },
+     {
+      "key": "endgame",
+      "label": "Endgame",
+      "n": 1
+     }
+    ],
+    "source": [
+     {
+      "key": "own",
+      "label": "My mistakes",
+      "n": 11
+     },
+     {
+      "key": "missed",
+      "label": "Missed chances",
+      "n": 1
+     }
+    ]
+   },
+   "upcoming": [
+    {
+     "label": "Tomorrow",
+     "n": 5
+    },
+    {
+     "label": "Saturday",
+     "n": 2
+    },
+    {
+     "label": "Next week",
+     "n": 1
+    }
+   ],
+   "nextBatch": {
+    "at": "2026-12-25T08:00:00.000Z",
+    "atLabel": "08:00",
+    "count": 5,
+    "whenLabel": "tomorrow at 08:00",
+    "dayStartHour": 4,
+    "dayKey": "2026-12-25",
+    "todayKey": "2026-12-24",
+    "todayEndsAt": "2026-12-25T04:00:00.000Z"
+   },
+   "focusTheme": {
+    "key": "fork",
+    "label": "Forks"
+   },
+   "emptyCtas": null,
+   "lesson": null,
+   "start": {
+    "kind": "new",
+    "n": 4
+   }
+  },
+  "meta": {
+   "nextCursor": null,
+   "complete": true
+  }
+ }
+}

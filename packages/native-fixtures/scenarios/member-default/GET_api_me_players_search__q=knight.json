@@ -1,0 +1,19 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "items": [
+    {
+     "username": "knightrider_ro",
+     "displayName": "knightrider_ro",
+     "initials": "KN",
+     "avatarUrl": null,
+     "headline": {
+      "label": "Rapid",
+      "rating": 1271
+     }
+    }
+   ]
+  }
+ }
+}

@@ -1,0 +1,28 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "v": 1,
+   "analysis": {
+    "status": "queued",
+    "gradedPlies": 0,
+    "totalPlies": 41,
+    "failedAtPly": null,
+    "retryable": false,
+    "retryAt": null,
+    "code": null,
+    "etaSec": 95
+   },
+   "review": {
+    "ready": false,
+    "accuracy": null,
+    "momentsCount": 0,
+    "isClean": false,
+    "coachLine": null,
+    "coachLineVerified": false
+   },
+   "comparison": null,
+   "bank": null
+  }
+ }
+}

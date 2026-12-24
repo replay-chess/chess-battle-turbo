@@ -1,0 +1,8 @@
+{
+ "status": 200,
+ "headers": {
+  "content-type": "application/x-chess-pgn; charset=utf-8",
+  "content-disposition": "attachment; filename=\"replaychess-2026-12-09-queens_gambit_kid.pgn\""
+ },
+ "body": "[Event \"Casual game\"]\n[Site \"ReplayChess\"]\n[Date \"2026.12.09\"]\n[White \"queens_gambit_kid\"]\n[Black \"knightowl_88\"]\n[Result \"1-0\"]\n[ECO \"D06\"]\n[Opening \"Queen's Gambit Declined: Marshall Defense\"]\n\n1. d4 Nf6 2. c4 d5 3. cxd5 Qxd5 4. Nc3 Qd8 5. Nf3 Bg4 6. Bg5 h6 7. Bxf6 gxf6 8. e3 e5 9. Be2 exd4 10. Nxd4 Bxe2 11. Qxe2 Nc6 12. Nxc6 bxc6 13. O-O Bd6 14. Qc4 c5 15. Na4 Qe7 16. Rac1 h5 17. Nxc5 h4 18. h3 Qe5 19. Qb5+ Kf8 20. Nd7+ 1-0\n"
+}

@@ -1,0 +1,8 @@
+{
+ "status": 200,
+ "headers": {
+  "content-type": "application/x-chess-pgn; charset=utf-8",
+  "content-disposition": "attachment; filename=\"replaychess-2026-12-01-Engine 1400.pgn\""
+ },
+ "body": "[Event \"Casual game\"]\n[Site \"ReplayChess\"]\n[Date \"2026.12.01\"]\n[White \"Engine 1400\"]\n[Black \"knightowl_88\"]\n[Result \"1-0\"]\n[ECO \"C50\"]\n[Opening \"Italian Game: Giuoco Pianissimo, Italian Four Knights Variation\"]\n\n1. e4 e5 2. Bc4 Nf6 3. Nc3 Nc6 4. Nf3 Bc5 5. d3 h6 6. Qe2 O-O 7. Be3 Bxe3 8. Qxe3 Ng4 9. Qe2 Nd4 10. Nxd4 exd4 11. Nb5 Nf6 12. Nxd4 d6 13. O-O Bg4 14. f3 Be6 15. Bxe6 fxe6 16. Nxe6 Qe7 17. Nxf8 Rxf8 18. Qe3 d5 19. Qxa7 c6 20. exd5 cxd5 21. Rae1 Qb4 22. b3 Qd4+ 23. Qxd4 1-0\n"
+}

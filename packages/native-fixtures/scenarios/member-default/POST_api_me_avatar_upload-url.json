@@ -1,0 +1,15 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "uploadUrl": "https://uploads.example.com/avatar",
+   "method": "PUT",
+   "headers": {
+    "content-type": "image/webp"
+   },
+   "key": "avatars/cmuujys5j8ilp39q05a1srrg1/87bbe879-c7a5-4578-aa70-384bb49fa951.webp",
+   "publicUrl": "fixture://images/avatar-knightowl",
+   "expiresAt": "2026-12-24T18:40:00.000Z"
+  }
+ }
+}

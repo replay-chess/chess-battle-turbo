@@ -1,0 +1,63 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "v": 1,
+   "ref": "cm6svdzdjemjdje8dre8bcqy4",
+   "header": {
+    "eyebrow": "Review · vs gm_wannabe · 0–1",
+    "opponentName": "gm_wannabe",
+    "resultLabel": "0–1"
+   },
+   "accuracy": 75,
+   "moments": [
+    {
+     "ply": 10,
+     "moveLabel": "6.",
+     "fenAfter": "r1bqkb1r/pp1p1ppp/2n2n2/4p3/2BPP3/5Q2/PP3PPP/RNB1K1NR b KQkq - 0 6",
+     "playedSan": "cxd4",
+     "bestSan": "Ne2",
+     "judgement": "blunder",
+     "why0": "Ne2 protects the pawn on c3.",
+     "result": "revealed",
+     "inBank": true
+    },
+    {
+     "ply": 14,
+     "moveLabel": "8.",
+     "fenAfter": "r1bqk2r/pp1p1ppp/5n2/2b1p3/2BnP3/2Q1B3/PP3PPP/RN2K1NR b KQkq - 3 8",
+     "playedSan": "Be3",
+     "bestSan": "Qg3",
+     "judgement": "mistake",
+     "why0": "Qg3 brings the queen to g3.",
+     "result": "found",
+     "inBank": false
+    },
+    {
+     "ply": 26,
+     "moveLabel": "14.",
+     "fenAfter": "r1br2k1/pp3ppp/1b6/3qp3/1P1n4/2Q1B3/P1N2PPP/3RK1NR b K - 3 14",
+     "playedSan": "Nc2",
+     "bestSan": "Kf1",
+     "judgement": "inaccuracy",
+     "why0": "Kf1 protects the pawn on g2.",
+     "result": "found_retry",
+     "inBank": false
+    }
+   ],
+   "found": 2,
+   "reviewed": 3,
+   "isClean": false,
+   "bestDecision": null,
+   "brilliant": 0,
+   "standouts": [],
+   "bestThisMonth": false,
+   "partial": false,
+   "shareEnabled": true,
+   "added": 1,
+   "nextDueAt": "2026-12-25T08:00:00.000Z",
+   "nextDueLabel": "tomorrow",
+   "drillHref": "/train/bank/session?game=cm6svdzdjemjdje8dre8bcqy4"
+  }
+ }
+}

@@ -1,0 +1,19 @@
+{
+ "status": 200,
+ "body": {
+  "data": [
+   {
+    "slug": "english-opening",
+    "eco": "A10",
+    "name": "English Opening",
+    "line": "1.c4",
+    "placement": "rnbqkbnr/pppppppp/8/8/2P5/8/PP1PPPPP/RNBQKBNR",
+    "sideToMove": "b"
+   }
+  ],
+  "meta": {
+   "nextCursor": null,
+   "total": 1
+  }
+ }
+}

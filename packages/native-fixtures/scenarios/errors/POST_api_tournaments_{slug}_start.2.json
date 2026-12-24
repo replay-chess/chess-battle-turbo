@@ -1,0 +1,13 @@
+{
+ "status": 403,
+ "body": {
+  "error": {
+   "code": "forbidden",
+   "message": "You don't have access to this.",
+   "details": {
+    "reason": "not_host"
+   },
+   "requestId": "fixture"
+  }
+ }
+}

@@ -1,0 +1,74 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "status": "COMPLETED",
+   "outcome": "WHITE",
+   "method": "checkmate",
+   "analysis": {
+    "status": "queued",
+    "etaSec": 40
+   },
+   "comparison": {
+    "status": "ready",
+    "compareHref": "/review/cmdnk5hnq6zxd3ybns8ju1u76/legend",
+    "legendName": "Morphy",
+    "legendResult": "white_won",
+    "matched": 8,
+    "compared": 8,
+    "divergence": null,
+    "rows": [
+     {
+      "n": "12.",
+      "yours": "O-O-O",
+      "legend": "O-O-O",
+      "mark": "match"
+     },
+     {
+      "n": "13.",
+      "yours": "Rxd7",
+      "legend": "Rxd7",
+      "mark": "match"
+     },
+     {
+      "n": "14.",
+      "yours": "Rd1",
+      "legend": "Rd1",
+      "mark": "match"
+     },
+     {
+      "n": "15.",
+      "yours": "Bxd7+",
+      "legend": "Bxd7+",
+      "mark": "match"
+     },
+     {
+      "n": "16.",
+      "yours": "Qb8+",
+      "legend": "Qb8+",
+      "mark": "match"
+     },
+     {
+      "n": "17.",
+      "yours": "Rd8#",
+      "legend": "Rd8#",
+      "mark": "match"
+     }
+    ],
+    "outcomeLine": "Morphy won this; you won.",
+    "replayHref": null
+   },
+   "legend": {
+    "foundLegendMove": true,
+    "legendMoveSan": "Nxb5",
+    "userFirstSan": "Nxb5",
+    "legendMateMove": 17,
+    "teaserKey": "found",
+    "next": {
+     "slug": "byrne-fischer-1956",
+     "title": "The Game of the Century"
+    }
+   }
+  }
+ }
+}

@@ -1,0 +1,23 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "legends": [
+    {
+     "legendSlug": "paul-morphy",
+     "legendShort": "Morphy",
+     "done": 0,
+     "total": 1,
+     "nextSlug": "morphy-opera-game",
+     "lessons": [
+      {
+       "slug": "morphy-opera-game",
+       "status": "in_progress",
+       "bestStars": 0
+      }
+     ]
+    }
+   ]
+  }
+ }
+}

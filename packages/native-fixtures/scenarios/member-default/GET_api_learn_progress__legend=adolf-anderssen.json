@@ -1,0 +1,23 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "legends": [
+    {
+     "legendSlug": "adolf-anderssen",
+     "legendShort": "Anderssen",
+     "done": 1,
+     "total": 1,
+     "nextSlug": null,
+     "lessons": [
+      {
+       "slug": "anderssen-immortal-game",
+       "status": "completed",
+       "bestStars": 3
+      }
+     ]
+    }
+   ]
+  }
+ }
+}

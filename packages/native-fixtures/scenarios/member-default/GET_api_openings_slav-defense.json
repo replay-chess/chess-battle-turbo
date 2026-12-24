@@ -1,0 +1,46 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "slug": "slav-defense",
+   "ref": "cmn0t4rsiaxkqnf0qxiv902tz",
+   "eco": "D10",
+   "name": "Slav Defense",
+   "family": "d",
+   "line": "1.d4 d5 2.c4 c6",
+   "fen": "rnbqkbnr/pp2pppp/2p5/3p4/2PP4/8/PP2PPPP/RNBQKBNR w KQkq - 0 3",
+   "plies": {
+    "san": [
+     "d4",
+     "d5",
+     "c4",
+     "c6"
+    ],
+    "uci": [
+     "d2d4",
+     "d7d5",
+     "c2c4",
+     "c7c6"
+    ],
+    "fens": [
+     "rnbqkbnr/pppppppp/8/8/3P4/8/PPP1PPPP/RNBQKBNR b KQkq - 0 1",
+     "rnbqkbnr/ppp1pppp/8/3p4/3P4/8/PPP1PPPP/RNBQKBNR w KQkq - 0 2",
+     "rnbqkbnr/ppp1pppp/8/3p4/2PP4/8/PP2PPPP/RNBQKBNR b KQkq - 0 2",
+     "rnbqkbnr/pp2pppp/2p5/3p4/2PP4/8/PP2PPPP/RNBQKBNR w KQkq - 0 3"
+    ]
+   },
+   "ideas": [
+    "Takes the centre.",
+    "Black does the same.",
+    "Offers a pawn.",
+    "Defends d5 and keeps the bishop’s diagonal open."
+   ],
+   "userColor": "b",
+   "explanationUrl": null,
+   "legends": [],
+   "prose": [
+    "The Slav keeps the c8 bishop free. Black often takes on c4 and holds the pawn for a while."
+   ]
+  }
+ }
+}

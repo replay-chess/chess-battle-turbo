@@ -1,0 +1,57 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "state": "paused",
+   "plan": {
+    "key": "monthly",
+    "name": "Coaching",
+    "priceCents": 500,
+    "currency": "USD",
+    "interval": "month"
+   },
+   "periodEnd": "2027-01-20T10:04:00.000Z",
+   "cancelAtPeriodEnd": false,
+   "cancelledAt": null,
+   "trial": {
+    "active": false,
+    "used": true,
+    "startedAt": "2026-11-28T10:04:00.000Z",
+    "endsAt": "2026-12-05T10:04:00.000Z",
+    "day": null,
+    "daysLeft": 0
+   },
+   "scheduledChange": null,
+   "pause": {
+    "phase": "active",
+    "from": "2026-12-20T10:04:00.000Z",
+    "until": "2027-01-20T10:04:00.000Z"
+   },
+   "payment": {
+    "lastFailedAt": null,
+    "reason": null,
+    "nextRetryAt": null
+   },
+   "actions": {
+    "switchTo": [],
+    "cancel": false,
+    "resume": false,
+    "keepYearly": false,
+    "pause": false,
+    "cancelPause": false,
+    "resumeNow": true,
+    "updatePayment": false,
+    "portal": true,
+    "renew": false,
+    "startTrial": false
+   },
+   "managedBy": "web",
+   "notes": [],
+   "freshness": {
+    "source": "db",
+    "subscriptionUpdatedAt": "2026-12-05T10:04:00.000Z"
+   },
+   "summary": "Coaching · paused"
+  }
+ }
+}

@@ -1,0 +1,777 @@
+{
+ "v": 1,
+ "name": "draw-offer",
+ "title": "You offer a draw and it is declined; ten plies later the opponent offers and you accept",
+ "start": "command",
+ "open": "/game/cmkxd08fzpyrc2x4ns1fh84m8",
+ "hello": {
+  "bootId": "fixtureBoot1",
+  "useq": 40,
+  "serverNow": 1798137000000
+ },
+ "always": {
+  "clock:ping": {
+   "ok": true,
+   "c": "$c",
+   "s": "$now"
+  },
+  "session:refresh_token": {
+   "ok": true,
+   "ent": 1799173800
+  },
+  "presence:watch": {
+   "ok": true,
+   "states": []
+  },
+  "presence:unwatch": {
+   "ok": true
+  },
+  "game:leave": {
+   "ok": true
+  },
+  "queue:leave": {
+   "ok": true
+  },
+  "tournament:unwatch": {
+   "ok": true
+  },
+  "tournament:cancel_search": {
+   "ok": true
+  },
+  "live:list": {
+   "ok": true,
+   "games": []
+  }
+ },
+ "steps": [
+  {
+   "do": "wait",
+   "t": 0,
+   "command": "game:join",
+   "payload": {
+    "ref": "cmkxd08fzpyrc2x4ns1fh84m8"
+   }
+  },
+  {
+   "do": "ack",
+   "t": 40,
+   "afterMs": 40,
+   "payload": {
+    "ok": true,
+    "role": "player",
+    "color": "b",
+    "state": {
+     "v": 2,
+     "ref": "cmkxd08fzpyrc2x4ns1fh84m8",
+     "seq": 40,
+     "serverNow": 1798137000000,
+     "mode": "ONLINE",
+     "rated": true,
+     "timeClass": "blitz",
+     "tc": {
+      "initialMs": 300000,
+      "incrementMs": 3000,
+      "label": "5+3"
+     },
+     "header": {
+      "left": "",
+      "right": "Blitz 5+3 · rated"
+     },
+     "position": null,
+     "startFen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+     "startPly": 0,
+     "prefix": {
+      "sans": "",
+      "startMoveNo": 1,
+      "startsBlack": false
+     },
+     "moves": "e2e4 e7e6 d2d3 d7d5 b1d2 d5e4 d3e4 f8c5 g1f3 b8c6 f1b5 g8e7 e1g1 a7a6 b5e2 b7b5 c2c3 c8b7 d1c2 d8d6 d2b3 c5b6 c1g5 c6e5 a1d1 e5f3 e2f3 d6e5 c2d2 b7c6 b3d4 b6d4 c3d4 e5d6 g5f4",
+     "clocksMs": [
+      300000,
+      300000,
+      300575,
+      300575,
+      301150,
+      301150,
+      301725,
+      301725,
+      302300,
+      302300,
+      302875,
+      302875,
+      303450,
+      303450,
+      304025,
+      304025,
+      304600,
+      304600,
+      305175,
+      305175,
+      305750,
+      305750,
+      306325,
+      306325,
+      306900,
+      306900,
+      307475,
+      307475,
+      308050,
+      308050,
+      308625,
+      308625,
+      309200,
+      309200,
+      309775
+     ],
+     "fen": "r3k2r/2p1nppp/p1bqp3/1p6/3PPB2/5B2/PP1Q1PPP/3R1RK1 b kq - 2 18",
+     "turn": "b",
+     "inCheck": false,
+     "phase": "playing",
+     "study": null,
+     "firstMove": null,
+     "clocks": {
+      "w": 309775,
+      "b": 309200,
+      "run": "b",
+      "at": 1798137000000
+     },
+     "frozen": null,
+     "players": {
+      "w": {
+       "ref": "cm8zyjy3guvsqm7td9n1dtqfs",
+       "displayName": "zugzwang_zoe",
+       "initials": "ZZ",
+       "avatarUrl": "fixture://images/avatar-zoe",
+       "rating": 1240,
+       "isBot": false,
+       "online": true,
+       "graceEndsAt": null
+      },
+      "b": {
+       "ref": "cmuujys5j8ilp39q05a1srrg1",
+       "displayName": "knightowl_88",
+       "initials": "KN",
+       "avatarUrl": "fixture://images/avatar-knightowl",
+       "rating": 1107,
+       "isBot": false,
+       "online": true,
+       "graceEndsAt": null
+      }
+     },
+     "you": {
+      "role": "player",
+      "color": "b"
+     },
+     "drawOffer": null,
+     "canOfferAtPly": {
+      "w": 0,
+      "b": 0
+     },
+     "rematch": null,
+     "spectators": 0,
+     "result": null
+    }
+   }
+  },
+  {
+   "do": "wait",
+   "t": 3040,
+   "command": "game:move",
+   "payload": {
+    "ref": "cmkxd08fzpyrc2x4ns1fh84m8",
+    "ply": 35,
+    "uci": "d6d7"
+   }
+  },
+  {
+   "do": "emit",
+   "t": 3040,
+   "afterMs": 0,
+   "event": "move:applied",
+   "payload": {
+    "ref": "cmkxd08fzpyrc2x4ns1fh84m8",
+    "ply": 36,
+    "uci": "d6d7",
+    "san": "Qd7",
+    "by": "b",
+    "clocks": {
+     "w": 309775,
+     "b": 309235,
+     "run": "w",
+     "at": 1798137003040
+    },
+    "seq": 41
+   }
+  },
+  {
+   "do": "ack",
+   "t": 3045,
+   "afterMs": 5,
+   "payload": {
+    "ok": true,
+    "seq": 41,
+    "ply": 36,
+    "san": "Qd7",
+    "clocks": {
+     "w": 309775,
+     "b": 309235,
+     "run": "w",
+     "at": 1798137003040
+    },
+    "clientMoveId": "$clientMoveId"
+   }
+  },
+  {
+   "do": "wait",
+   "t": 3945,
+   "command": "draw:offer",
+   "payload": {
+    "ref": "cmkxd08fzpyrc2x4ns1fh84m8"
+   }
+  },
+  {
+   "do": "emit",
+   "t": 3945,
+   "afterMs": 0,
+   "event": "draw:offered",
+   "payload": {
+    "ref": "cmkxd08fzpyrc2x4ns1fh84m8",
+    "by": "b",
+    "seq": 42
+   }
+  },
+  {
+   "do": "ack",
+   "t": 3950,
+   "afterMs": 5,
+   "payload": {
+    "ok": true,
+    "drawOffer": {
+     "by": "b",
+     "ply": 36
+    }
+   }
+  },
+  {
+   "do": "emit",
+   "t": 6550,
+   "afterMs": 2600,
+   "event": "draw:declined",
+   "payload": {
+    "ref": "cmkxd08fzpyrc2x4ns1fh84m8",
+    "by": "w",
+    "canOfferAtPly": 40,
+    "implicit": false,
+    "seq": 43
+   }
+  },
+  {
+   "do": "emit",
+   "t": 8550,
+   "afterMs": 2000,
+   "event": "move:applied",
+   "payload": {
+    "ref": "cmkxd08fzpyrc2x4ns1fh84m8",
+    "ply": 37,
+    "uci": "d2a5",
+    "san": "Qa5",
+    "by": "w",
+    "clocks": {
+     "w": 307340,
+     "b": 309235,
+     "run": "b",
+     "at": 1798137008550
+    },
+    "seq": 44
+   }
+  },
+  {
+   "do": "wait",
+   "t": 11150,
+   "command": "game:move",
+   "payload": {
+    "ref": "cmkxd08fzpyrc2x4ns1fh84m8",
+    "ply": 37,
+    "uci": "a8a7"
+   }
+  },
+  {
+   "do": "emit",
+   "t": 11150,
+   "afterMs": 0,
+   "event": "move:applied",
+   "payload": {
+    "ref": "cmkxd08fzpyrc2x4ns1fh84m8",
+    "ply": 38,
+    "uci": "a8a7",
+    "san": "Ra7",
+    "by": "b",
+    "clocks": {
+     "w": 307340,
+     "b": 309710,
+     "run": "w",
+     "at": 1798137011150
+    },
+    "seq": 45
+   }
+  },
+  {
+   "do": "ack",
+   "t": 11155,
+   "afterMs": 5,
+   "payload": {
+    "ok": true,
+    "seq": 45,
+    "ply": 38,
+    "san": "Ra7",
+    "clocks": {
+     "w": 307340,
+     "b": 309710,
+     "run": "w",
+     "at": 1798137011150
+    },
+    "clientMoveId": "$clientMoveId"
+   }
+  },
+  {
+   "do": "emit",
+   "t": 13155,
+   "afterMs": 2000,
+   "event": "move:applied",
+   "payload": {
+    "ref": "cmkxd08fzpyrc2x4ns1fh84m8",
+    "ply": 39,
+    "uci": "d4d5",
+    "san": "d5",
+    "by": "w",
+    "clocks": {
+     "w": 308410,
+     "b": 309710,
+     "run": "b",
+     "at": 1798137013155
+    },
+    "seq": 46
+   }
+  },
+  {
+   "do": "wait",
+   "t": 15755,
+   "command": "game:move",
+   "payload": {
+    "ref": "cmkxd08fzpyrc2x4ns1fh84m8",
+    "ply": 39,
+    "uci": "e6d5"
+   }
+  },
+  {
+   "do": "emit",
+   "t": 15755,
+   "afterMs": 0,
+   "event": "move:applied",
+   "payload": {
+    "ref": "cmkxd08fzpyrc2x4ns1fh84m8",
+    "ply": 40,
+    "uci": "e6d5",
+    "san": "exd5",
+    "by": "b",
+    "clocks": {
+     "w": 308410,
+     "b": 310185,
+     "run": "w",
+     "at": 1798137015755
+    },
+    "seq": 47
+   }
+  },
+  {
+   "do": "ack",
+   "t": 15760,
+   "afterMs": 5,
+   "payload": {
+    "ok": true,
+    "seq": 47,
+    "ply": 40,
+    "san": "exd5",
+    "clocks": {
+     "w": 308410,
+     "b": 310185,
+     "run": "w",
+     "at": 1798137015755
+    },
+    "clientMoveId": "$clientMoveId"
+   }
+  },
+  {
+   "do": "emit",
+   "t": 17760,
+   "afterMs": 2000,
+   "event": "move:applied",
+   "payload": {
+    "ref": "cmkxd08fzpyrc2x4ns1fh84m8",
+    "ply": 41,
+    "uci": "e4d5",
+    "san": "exd5",
+    "by": "w",
+    "clocks": {
+     "w": 309480,
+     "b": 310185,
+     "run": "b",
+     "at": 1798137017760
+    },
+    "seq": 48
+   }
+  },
+  {
+   "do": "wait",
+   "t": 20360,
+   "command": "game:move",
+   "payload": {
+    "ref": "cmkxd08fzpyrc2x4ns1fh84m8",
+    "ply": 41,
+    "uci": "c6d5"
+   }
+  },
+  {
+   "do": "emit",
+   "t": 20360,
+   "afterMs": 0,
+   "event": "move:applied",
+   "payload": {
+    "ref": "cmkxd08fzpyrc2x4ns1fh84m8",
+    "ply": 42,
+    "uci": "c6d5",
+    "san": "Bxd5",
+    "by": "b",
+    "clocks": {
+     "w": 309480,
+     "b": 310660,
+     "run": "w",
+     "at": 1798137020360
+    },
+    "seq": 49
+   }
+  },
+  {
+   "do": "ack",
+   "t": 20365,
+   "afterMs": 5,
+   "payload": {
+    "ok": true,
+    "seq": 49,
+    "ply": 42,
+    "san": "Bxd5",
+    "clocks": {
+     "w": 309480,
+     "b": 310660,
+     "run": "w",
+     "at": 1798137020360
+    },
+    "clientMoveId": "$clientMoveId"
+   }
+  },
+  {
+   "do": "emit",
+   "t": 22365,
+   "afterMs": 2000,
+   "event": "move:applied",
+   "payload": {
+    "ref": "cmkxd08fzpyrc2x4ns1fh84m8",
+    "ply": 43,
+    "uci": "f1e1",
+    "san": "Rfe1",
+    "by": "w",
+    "clocks": {
+     "w": 310550,
+     "b": 310660,
+     "run": "b",
+     "at": 1798137022365
+    },
+    "seq": 50
+   }
+  },
+  {
+   "do": "wait",
+   "t": 24965,
+   "command": "game:move",
+   "payload": {
+    "ref": "cmkxd08fzpyrc2x4ns1fh84m8",
+    "ply": 43,
+    "uci": "e8g8"
+   }
+  },
+  {
+   "do": "emit",
+   "t": 24965,
+   "afterMs": 0,
+   "event": "move:applied",
+   "payload": {
+    "ref": "cmkxd08fzpyrc2x4ns1fh84m8",
+    "ply": 44,
+    "uci": "e8g8",
+    "san": "O-O",
+    "by": "b",
+    "clocks": {
+     "w": 310550,
+     "b": 311135,
+     "run": "w",
+     "at": 1798137024965
+    },
+    "seq": 51
+   }
+  },
+  {
+   "do": "ack",
+   "t": 24970,
+   "afterMs": 5,
+   "payload": {
+    "ok": true,
+    "seq": 51,
+    "ply": 44,
+    "san": "O-O",
+    "clocks": {
+     "w": 310550,
+     "b": 311135,
+     "run": "w",
+     "at": 1798137024965
+    },
+    "clientMoveId": "$clientMoveId"
+   }
+  },
+  {
+   "do": "emit",
+   "t": 26970,
+   "afterMs": 2000,
+   "event": "move:applied",
+   "payload": {
+    "ref": "cmkxd08fzpyrc2x4ns1fh84m8",
+    "ply": 45,
+    "uci": "e1e7",
+    "san": "Rxe7",
+    "by": "w",
+    "clocks": {
+     "w": 311620,
+     "b": 311135,
+     "run": "b",
+     "at": 1798137026970
+    },
+    "seq": 52
+   }
+  },
+  {
+   "do": "wait",
+   "t": 29570,
+   "command": "game:move",
+   "payload": {
+    "ref": "cmkxd08fzpyrc2x4ns1fh84m8",
+    "ply": 45,
+    "uci": "d7e7"
+   }
+  },
+  {
+   "do": "emit",
+   "t": 29570,
+   "afterMs": 0,
+   "event": "move:applied",
+   "payload": {
+    "ref": "cmkxd08fzpyrc2x4ns1fh84m8",
+    "ply": 46,
+    "uci": "d7e7",
+    "san": "Qxe7",
+    "by": "b",
+    "clocks": {
+     "w": 311620,
+     "b": 311610,
+     "run": "w",
+     "at": 1798137029570
+    },
+    "seq": 53
+   }
+  },
+  {
+   "do": "ack",
+   "t": 29575,
+   "afterMs": 5,
+   "payload": {
+    "ok": true,
+    "seq": 53,
+    "ply": 46,
+    "san": "Qxe7",
+    "clocks": {
+     "w": 311620,
+     "b": 311610,
+     "run": "w",
+     "at": 1798137029570
+    },
+    "clientMoveId": "$clientMoveId"
+   }
+  },
+  {
+   "do": "emit",
+   "t": 31575,
+   "afterMs": 2000,
+   "event": "move:applied",
+   "payload": {
+    "ref": "cmkxd08fzpyrc2x4ns1fh84m8",
+    "ply": 47,
+    "uci": "f3d5",
+    "san": "Bxd5",
+    "by": "w",
+    "clocks": {
+     "w": 312690,
+     "b": 311610,
+     "run": "b",
+     "at": 1798137031575
+    },
+    "seq": 54
+   }
+  },
+  {
+   "do": "wait",
+   "t": 34175,
+   "command": "game:move",
+   "payload": {
+    "ref": "cmkxd08fzpyrc2x4ns1fh84m8",
+    "ply": 47,
+    "uci": "e7e2"
+   }
+  },
+  {
+   "do": "emit",
+   "t": 34175,
+   "afterMs": 0,
+   "event": "move:applied",
+   "payload": {
+    "ref": "cmkxd08fzpyrc2x4ns1fh84m8",
+    "ply": 48,
+    "uci": "e7e2",
+    "san": "Qe2",
+    "by": "b",
+    "clocks": {
+     "w": 312690,
+     "b": 312085,
+     "run": "w",
+     "at": 1798137034175
+    },
+    "seq": 55
+   }
+  },
+  {
+   "do": "ack",
+   "t": 34180,
+   "afterMs": 5,
+   "payload": {
+    "ok": true,
+    "seq": 55,
+    "ply": 48,
+    "san": "Qe2",
+    "clocks": {
+     "w": 312690,
+     "b": 312085,
+     "run": "w",
+     "at": 1798137034175
+    },
+    "clientMoveId": "$clientMoveId"
+   }
+  },
+  {
+   "do": "emit",
+   "t": 36180,
+   "afterMs": 2000,
+   "event": "move:applied",
+   "payload": {
+    "ref": "cmkxd08fzpyrc2x4ns1fh84m8",
+    "ply": 49,
+    "uci": "d1b1",
+    "san": "Rb1",
+    "by": "w",
+    "clocks": {
+     "w": 313760,
+     "b": 312085,
+     "run": "b",
+     "at": 1798137036180
+    },
+    "seq": 56
+   }
+  },
+  {
+   "do": "emit",
+   "t": 37380,
+   "afterMs": 1200,
+   "event": "draw:offered",
+   "payload": {
+    "ref": "cmkxd08fzpyrc2x4ns1fh84m8",
+    "by": "w",
+    "seq": 57
+   }
+  },
+  {
+   "do": "wait",
+   "t": 39780,
+   "command": "draw:accept",
+   "payload": {
+    "ref": "cmkxd08fzpyrc2x4ns1fh84m8"
+   }
+  },
+  {
+   "do": "emit",
+   "t": 39780,
+   "afterMs": 0,
+   "event": "game:ended",
+   "payload": {
+    "ref": "cmkxd08fzpyrc2x4ns1fh84m8",
+    "winner": null,
+    "method": "agreement",
+    "ply": 49,
+    "endedAt": 1798137039780,
+    "finalFen": "5rk1/r1p2ppp/p7/Qp1B4/5B2/8/PP2qPPP/1R4K1 b - - 2 25",
+    "clocks": {
+     "w": 313760,
+     "b": 308485,
+     "run": null,
+     "at": 1798137039780
+    },
+    "rated": true,
+    "seq": 58
+   }
+  },
+  {
+   "do": "ack",
+   "t": 39785,
+   "afterMs": 5,
+   "payload": {
+    "ok": true
+   }
+  },
+  {
+   "do": "emit",
+   "t": 40045,
+   "afterMs": 260,
+   "event": "game:result",
+   "payload": {
+    "seq": 59,
+    "ref": "cmkxd08fzpyrc2x4ns1fh84m8",
+    "ratings": {
+     "w": {
+      "pool": "blitz",
+      "before": 1240,
+      "after": 1232,
+      "delta": -8,
+      "provisional": false
+     },
+     "b": {
+      "pool": "blitz",
+      "before": 1107,
+      "after": 1112,
+      "delta": 5,
+      "provisional": false
+     }
+    },
+    "tournament": null,
+    "review": {
+     "status": "queued",
+     "etaSec": 25
+    }
+   }
+  }
+ ]
+}

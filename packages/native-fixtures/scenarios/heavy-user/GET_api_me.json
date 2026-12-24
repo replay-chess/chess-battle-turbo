@@ -1,0 +1,102 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "user": {
+    "ref": "cmuujys5j8ilp39q05a1srrg1",
+    "code": "KNIGHTOWL88",
+    "name": "knightowl_88",
+    "email": "knightowl_88@example.com",
+    "avatarUrl": "fixture://images/avatar-knightowl",
+    "role": "user",
+    "onboarded": true,
+    "ratingLabel": "Rapid 2847",
+    "timeZone": "Europe/London",
+    "storeToken": "b1dd531e-cf46-47fc-a219-6e08b95dd280"
+   },
+   "entitlement": {
+    "state": "member",
+    "member": true,
+    "entitled": true,
+    "paywall": true,
+    "planKey": "yearly",
+    "interval": "year",
+    "priceCents": 5000,
+    "status": "active",
+    "currentPeriodEnd": "2027-12-05T10:04:00.000Z",
+    "cancelAtPeriodEnd": false,
+    "trial": {
+     "active": false,
+     "used": true,
+     "endsAt": "2026-12-05T10:04:00.000Z",
+     "daysLeft": null,
+     "eligible": false
+    },
+    "paymentIssue": null,
+    "hasBillingPortal": true
+   },
+   "flags": {
+    "account-v3": true,
+    "admin-v3": false,
+    "analysis-redirect": true,
+    "bank-remove": true,
+    "coach": true,
+    "coach-feedback": true,
+    "coach-hint-llm": true,
+    "coach-legend-chip": true,
+    "coach-voice": true,
+    "game-v3": true,
+    "home": true,
+    "import-v3": true,
+    "learn-v3": true,
+    "live-protocol-v2": true,
+    "onboarding-v3": true,
+    "online-legend-pool": true,
+    "play-hub-v3": true,
+    "review-lapsed-read": true,
+    "review-llm-text": true,
+    "review-share": true,
+    "review-v3": true,
+    "shell-v3": true,
+    "tournaments-v3": true,
+    "train": true,
+    "weakness": true
+   },
+   "buildId": "fixture-build",
+   "onboarding": {
+    "step": "done",
+    "done": true,
+    "ratingBand": "r800_1200",
+    "ratingBandSource": "chesscom:rapid",
+    "initialRating": 1179,
+    "goals": [
+     "stop_blundering",
+     "study_legends"
+    ],
+    "dailyMinutes": 20,
+    "onboardedAt": "2026-11-28T10:06:00.000Z"
+   },
+   "accounts": [
+    {
+     "provider": "chesscom",
+     "username": "knightowl_88",
+     "status": "linked",
+     "lastSyncAt": "2026-12-24T14:56:00.000Z"
+    },
+    {
+     "provider": "lichess",
+     "username": "knightowl88",
+     "status": "linked",
+     "lastSyncAt": "2026-12-24T14:56:00.000Z"
+    }
+   ],
+   "import": null,
+   "badges": {
+    "bankDue": 1284,
+    "trainDot": true,
+    "weaknessReady": true
+   },
+   "catalogVersion": "5a1e77e0"
+  }
+ }
+}

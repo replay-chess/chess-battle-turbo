@@ -1,0 +1,85 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "provider": "lichess",
+   "account": {
+    "status": "found",
+    "profile": {
+     "username": "knightowl88",
+     "displayUsername": "knightowl88",
+     "name": null,
+     "avatarUrl": null,
+     "countryCode": "GB",
+     "joinedAt": "2023-02-11T10:00:00.000Z",
+     "title": null
+    },
+    "ratings": {
+     "bullet": {
+      "rating": 1255,
+      "best": 1296,
+      "games": 96
+     },
+     "blitz": {
+      "rating": 1340,
+      "best": 1397,
+      "games": 214
+     },
+     "rapid": {
+      "rating": 1412,
+      "best": 1434,
+      "games": 131
+     }
+    },
+    "headline": {
+     "timeClass": "rapid",
+     "rating": 1412
+    },
+    "totalRatedGames": 441
+   },
+   "recent": [
+    {
+     "result": "win",
+     "opponentName": "kings_gambit_kim",
+     "opponentRating": 1391,
+     "openingName": "King's Gambit Declined: Queen's Knight Defense",
+     "timeClass": "blitz",
+     "endedAt": "2026-12-19T22:18:00.000Z"
+    },
+    {
+     "result": "win",
+     "opponentName": "scandi_sven",
+     "opponentRating": 1378,
+     "openingName": "Scandinavian Defense",
+     "timeClass": "blitz",
+     "endedAt": "2026-12-14T22:51:00.000Z"
+    },
+    {
+     "result": "loss",
+     "opponentName": "evans_eva",
+     "opponentRating": 1417,
+     "openingName": "Italian Game: Classical Variation, La Bourdonnais Variation",
+     "timeClass": "blitz",
+     "endedAt": "2026-12-10T22:07:00.000Z"
+    },
+    {
+     "result": "win",
+     "opponentName": "short_system",
+     "opponentRating": 1385,
+     "openingName": "Caro-Kann Defense: Advance Variation, Short Variation",
+     "timeClass": "blitz",
+     "endedAt": "2026-12-04T22:26:00.000Z"
+    },
+    {
+     "result": "win",
+     "opponentName": "london_larry",
+     "opponentRating": 1399,
+     "openingName": "Queen's Pawn Game",
+     "timeClass": "blitz",
+     "endedAt": "2026-11-28T22:39:00.000Z"
+    }
+   ],
+   "linked": true
+  }
+ }
+}

@@ -1,0 +1,10 @@
+{
+ "status": 422,
+ "body": {
+  "error": {
+   "code": "illegal_moves",
+   "message": "These moves are not legal from the game's position.",
+   "requestId": "fixture"
+  }
+ }
+}

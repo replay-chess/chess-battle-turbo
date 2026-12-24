@@ -1,0 +1,17 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "source": "position",
+   "fen": "8/8/4kpp1/3p1b2/p6P/2B5/6P1/6K1 b - - 0 47",
+   "sideToMove": "b",
+   "humanColor": "b",
+   "title": "Shirov’s Bishop",
+   "fromLabel": "Veselin Topalov vs Alexei Shirov, 1998",
+   "botElo": 1200,
+   "backHref": "/legends/topalov-shirov-1998",
+   "compareHref": null,
+   "planLine": "Opposite-coloured bishops, and still Black wins. The quietest corner holds the move."
+  }
+ }
+}

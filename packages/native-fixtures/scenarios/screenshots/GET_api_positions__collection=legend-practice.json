@@ -1,0 +1,83 @@
+{
+ "status": 200,
+ "body": {
+  "data": [
+   {
+    "slug": "opera-game",
+    "title": "The Opera Game",
+    "white": "Paul Morphy",
+    "black": "Duke Karl of Brunswick and Count Isouard",
+    "event": "Paris Opera",
+    "year": 1858,
+    "fen": "rn2kb1r/p3qppp/2p2n2/1p2p1B1/2B1P3/1QN5/PPP2PPP/R3K2R w KQkq - 0 10",
+    "sideToMove": "w",
+    "heroSide": "w",
+    "themes": [
+     "attack"
+    ],
+    "blurb": "Morphy is two pieces ahead in development. Find the sacrifice that opens the king’s file.",
+    "tc": {
+     "initialSeconds": 300,
+     "incrementSeconds": 3
+    },
+    "label": "The Opera Game, move 10. White to move.",
+    "availableFrom": null
+   },
+   {
+    "slug": "byrne-fischer-1956",
+    "title": "The Game of the Century",
+    "white": "Donald Byrne",
+    "black": "Bobby Fischer",
+    "event": "Rosenwald Memorial, New York",
+    "year": 1956,
+    "fen": "r3r1k1/pp3pbp/1qp3p1/2B5/2BP2b1/Q1n2N2/P4PPP/3R1K1R b - - 3 17",
+    "sideToMove": "b",
+    "heroSide": "b",
+    "themes": [
+     "sacrifice"
+    ],
+    "blurb": "White attacks the queen. A 13-year-old found something better than saving it.",
+    "tc": {
+     "initialSeconds": 300,
+     "incrementSeconds": 3
+    },
+    "label": "The Game of the Century, move 17. Black to move.",
+    "availableFrom": null
+   },
+   {
+    "slug": "anderssen-kieseritzky-1851",
+    "title": "The Immortal Game",
+    "white": "Adolf Anderssen",
+    "black": "Lionel Kieseritzky",
+    "event": "London",
+    "year": 1851,
+    "fen": "rnb1k1nr/p2p1ppp/8/1pbN1N1P/4PBP1/3P1Q2/PqP5/R4KR1 w kq - 0 18",
+    "sideToMove": "w",
+    "heroSide": "w",
+    "themes": [
+     "attack"
+    ],
+    "blurb": "Anderssen gives up both rooks and the queen, and mates with three minor pieces.",
+    "tc": {
+     "initialSeconds": 600,
+     "incrementSeconds": 0
+    },
+    "label": "The Immortal Game, move 18. White to move.",
+    "availableFrom": null
+   }
+  ],
+  "meta": {
+   "nextCursor": null,
+   "themes": [
+    {
+     "key": "attack",
+     "count": 2
+    },
+    {
+     "key": "sacrifice",
+     "count": 1
+    }
+   ]
+  }
+ }
+}

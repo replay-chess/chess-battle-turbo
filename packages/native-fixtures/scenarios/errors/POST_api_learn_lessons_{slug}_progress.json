@@ -1,0 +1,14 @@
+{
+ "status": 409,
+ "body": {
+  "error": {
+   "code": "conflict",
+   "message": "This conflicts with the current state. Refresh and try again.",
+   "details": {
+    "reason": "content_version_mismatch",
+    "contentVersion": 2
+   },
+   "requestId": "fixture"
+  }
+ }
+}

@@ -1,0 +1,97 @@
+{
+ "status": 200,
+ "body": {
+  "data": {
+   "scope": "game",
+   "thread": null,
+   "messages": [],
+   "nextCursor": null,
+   "game": {
+    "ref": "cmgav74ko7dk15pjr5xv87mls",
+    "opponentName": "scandi_sven",
+    "userName": "knightowl_88",
+    "userRating": 1396,
+    "opponentRating": 1378,
+    "userRatingLabel": "1396",
+    "opponentRatingLabel": "1378",
+    "userColor": "w",
+    "result": "1-0",
+    "openingName": "Scandinavian Defense"
+   },
+   "analysis": {
+    "status": "done",
+    "gradedPlies": 35,
+    "totalPlies": 35
+   },
+   "quota": {
+    "state": "ok",
+    "scope": null,
+    "period": "month",
+    "remainingToday": 26,
+    "remainingPeriod": 113,
+    "resetsAt": "2026-12-25T00:00:00.000Z",
+    "label": "ENGINE-CHECKED ANSWERS"
+   },
+   "limits": {
+    "questionMaxChars": 500
+   },
+   "plyView": {
+    "ply": 4,
+    "position": {
+     "fen": "rnbqkbnr/ppp2ppp/4p3/3P4/8/8/PPPP1PPP/RNBQKBNR w KQkq - 0 3",
+     "sideToMove": "w",
+     "orient": "w",
+     "lastMove": {
+      "from": "e7",
+      "to": "e6",
+      "san": "e6"
+     },
+     "label": "After 2…e6 · White to move"
+    },
+    "explain": null,
+    "starter": {
+     "sentences": [
+      "I’ve been through your game against scandi_sven. This is the moment that mattered: after 2…e6 you played 3.Nc3, and the review marked it an inaccuracy.",
+      "Ask me why, pick a question, or play a move on the board to ask “what if”. Every answer is checked against the engine before you see it."
+     ]
+    },
+    "suggestions": [
+     {
+      "key": "why_marked",
+      "label": "Why was 3.Nc3 an inaccuracy?"
+     },
+     {
+      "key": "plan",
+      "label": "What’s the plan here?"
+     },
+     {
+      "key": "threat",
+      "label": "What is Black threatening?"
+     }
+    ],
+    "engineLine": {
+     "fen": "rnbqkbnr/ppp2ppp/4p3/3P4/8/8/PPPP1PPP/RNBQKBNR w KQkq - 0 3",
+     "moveNo": 3,
+     "sideToMove": "w",
+     "san": [
+      "Bb5+",
+      "c6",
+      "dxc6",
+      "Nxc6",
+      "Nf3",
+      "a6"
+     ],
+     "uci": [
+      "f1b5",
+      "c7c6",
+      "d5c6",
+      "b8c6",
+      "g1f3",
+      "a7a6"
+     ],
+     "evalText": "+1.1"
+    }
+   }
+  }
+ }
+}

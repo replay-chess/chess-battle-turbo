@@ -1,0 +1,37 @@
+{
+ "status": 200,
+ "body": {
+  "data": [
+   {
+    "slug": "topalov-shirov-1998",
+    "title": "Shirov’s Bishop",
+    "white": "Veselin Topalov",
+    "black": "Alexei Shirov",
+    "event": "Linares",
+    "year": 1998,
+    "fen": "8/8/4kpp1/3p1b2/p6P/2B5/6P1/6K1 b - - 0 47",
+    "sideToMove": "b",
+    "heroSide": "b",
+    "themes": [
+     "endgame"
+    ],
+    "blurb": "Opposite-coloured bishops, and still Black wins. The quietest corner holds the move.",
+    "tc": {
+     "initialSeconds": 180,
+     "incrementSeconds": 2
+    },
+    "label": "Shirov’s Bishop, move 47. Black to move.",
+    "availableFrom": null
+   }
+  ],
+  "meta": {
+   "nextCursor": null,
+   "themes": [
+    {
+     "key": "endgame",
+     "count": 1
+    }
+   ]
+  }
+ }
+}

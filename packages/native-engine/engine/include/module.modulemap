@@ -1,0 +1,5 @@
+module CRCEngine {
+    header "rc_engine.h"
+    header "rc_engine_diag.h"
+    export *
+}

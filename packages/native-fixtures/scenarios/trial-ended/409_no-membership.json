@@ -1,0 +1,13 @@
+{
+ "status": 409,
+ "body": {
+  "error": {
+   "code": "conflict",
+   "message": "This membership has ended.",
+   "details": {
+    "reason": "ended"
+   },
+   "requestId": "fixture"
+  }
+ }
+}

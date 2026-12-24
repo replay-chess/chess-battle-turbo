@@ -1,0 +1,431 @@
+{
+ "v": 1,
+ "scenario": "heavy-user",
+ "extends": "member-default",
+ "title": "Long lists, long names, big numbers",
+ "now": "2026-12-24T18:30:00.000Z",
+ "timeZone": "Europe/London",
+ "session": {
+  "signedIn": true,
+  "userRef": "cmuujys5j8ilp39q05a1srrg1",
+  "username": "knightowl_88",
+  "email": "knightowl_88@example.com",
+  "planSkipped": false
+ },
+ "routes": [
+  {
+   "method": "GET",
+   "path": "/api/accounts",
+   "file": "GET_api_accounts.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/home",
+   "file": "GET_api_home.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me",
+   "file": "GET_api_me.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/tournaments",
+   "query": {
+    "tab": "upcoming",
+    "cursor": "p2"
+   },
+   "file": "GET_api_tournaments__tab=upcoming__cursor=p2.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/tournaments",
+   "query": {
+    "tab": "finished"
+   },
+   "file": "GET_api_tournaments__tab=finished.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/tournaments",
+   "query": {
+    "tab": "live"
+   },
+   "file": "GET_api_tournaments__tab=live.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/tournaments",
+   "query": {
+    "tab": "upcoming"
+   },
+   "file": "GET_api_tournaments__tab=upcoming.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/coach/context",
+   "query": {
+    "scope": "general"
+   },
+   "file": "GET_api_coach_context__scope=general.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/badges",
+   "file": "GET_api_me_badges.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/blocks",
+   "query": {
+    "cursor": "p2"
+   },
+   "file": "GET_api_me_blocks__cursor=p2.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/blocks",
+   "file": "GET_api_me_blocks.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/deletion-preview",
+   "file": "GET_api_me_deletion-preview.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/games",
+   "query": {
+    "cursor": "p10"
+   },
+   "file": "GET_api_me_games__cursor=p10.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/games",
+   "query": {
+    "cursor": "p2"
+   },
+   "file": "GET_api_me_games__cursor=p2.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/games",
+   "query": {
+    "cursor": "p3"
+   },
+   "file": "GET_api_me_games__cursor=p3.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/games",
+   "query": {
+    "cursor": "p4"
+   },
+   "file": "GET_api_me_games__cursor=p4.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/games",
+   "query": {
+    "cursor": "p5"
+   },
+   "file": "GET_api_me_games__cursor=p5.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/games",
+   "query": {
+    "cursor": "p6"
+   },
+   "file": "GET_api_me_games__cursor=p6.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/games",
+   "query": {
+    "cursor": "p7"
+   },
+   "file": "GET_api_me_games__cursor=p7.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/games",
+   "query": {
+    "cursor": "p8"
+   },
+   "file": "GET_api_me_games__cursor=p8.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/games",
+   "query": {
+    "cursor": "p9"
+   },
+   "file": "GET_api_me_games__cursor=p9.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/games",
+   "query": {
+    "limit": "0"
+   },
+   "file": "GET_api_me_games__limit=0.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/games",
+   "file": "GET_api_me_games.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/stats",
+   "query": {
+    "pool": "blitz"
+   },
+   "file": "GET_api_me_stats__pool=blitz.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/stats",
+   "query": {
+    "pool": "bullet"
+   },
+   "file": "GET_api_me_stats__pool=bullet.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/stats",
+   "query": {
+    "pool": "rapid"
+   },
+   "file": "GET_api_me_stats__pool=rapid.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/tournaments",
+   "file": "GET_api_me_tournaments.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/tournaments/christmas-eve-arena",
+   "file": "GET_api_tournaments_christmas-eve-arena.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/train/bank",
+   "query": {
+    "cursor": "p2"
+   },
+   "file": "GET_api_train_bank__cursor=p2.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/train/bank",
+   "file": "GET_api_train_bank.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/train/today",
+   "file": "GET_api_train_today.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/games/{ref}",
+   "file": "GET_api_games_{ref}.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/{ref}",
+   "file": "GET_api_review_{ref}.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/me/profile/overview",
+   "file": "GET_api_me_profile_overview.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/tournaments/christmas-eve-arena/me",
+   "file": "GET_api_tournaments_christmas-eve-arena_me.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/tournaments/christmas-eve-arena/participants",
+   "query": {
+    "cursor": "p10"
+   },
+   "file": "GET_api_tournaments_christmas-eve-arena_participants__cursor=p10.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/tournaments/christmas-eve-arena/participants",
+   "query": {
+    "cursor": "p2"
+   },
+   "file": "GET_api_tournaments_christmas-eve-arena_participants__cursor=p2.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/tournaments/christmas-eve-arena/participants",
+   "query": {
+    "cursor": "p3"
+   },
+   "file": "GET_api_tournaments_christmas-eve-arena_participants__cursor=p3.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/tournaments/christmas-eve-arena/participants",
+   "query": {
+    "cursor": "p4"
+   },
+   "file": "GET_api_tournaments_christmas-eve-arena_participants__cursor=p4.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/tournaments/christmas-eve-arena/participants",
+   "query": {
+    "cursor": "p5"
+   },
+   "file": "GET_api_tournaments_christmas-eve-arena_participants__cursor=p5.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/tournaments/christmas-eve-arena/participants",
+   "query": {
+    "cursor": "p6"
+   },
+   "file": "GET_api_tournaments_christmas-eve-arena_participants__cursor=p6.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/tournaments/christmas-eve-arena/participants",
+   "query": {
+    "cursor": "p7"
+   },
+   "file": "GET_api_tournaments_christmas-eve-arena_participants__cursor=p7.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/tournaments/christmas-eve-arena/participants",
+   "query": {
+    "cursor": "p8"
+   },
+   "file": "GET_api_tournaments_christmas-eve-arena_participants__cursor=p8.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/tournaments/christmas-eve-arena/participants",
+   "query": {
+    "cursor": "p9"
+   },
+   "file": "GET_api_tournaments_christmas-eve-arena_participants__cursor=p9.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/tournaments/christmas-eve-arena/participants",
+   "file": "GET_api_tournaments_christmas-eve-arena_participants.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/tournaments/christmas-eve-arena/standings",
+   "query": {
+    "after": "100"
+   },
+   "file": "GET_api_tournaments_christmas-eve-arena_standings__after=100.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/tournaments/christmas-eve-arena/standings",
+   "query": {
+    "after": "150"
+   },
+   "file": "GET_api_tournaments_christmas-eve-arena_standings__after=150.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/tournaments/christmas-eve-arena/standings",
+   "query": {
+    "after": "200"
+   },
+   "file": "GET_api_tournaments_christmas-eve-arena_standings__after=200.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/tournaments/christmas-eve-arena/standings",
+   "query": {
+    "after": "250"
+   },
+   "file": "GET_api_tournaments_christmas-eve-arena_standings__after=250.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/tournaments/christmas-eve-arena/standings",
+   "query": {
+    "after": "300"
+   },
+   "file": "GET_api_tournaments_christmas-eve-arena_standings__after=300.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/tournaments/christmas-eve-arena/standings",
+   "query": {
+    "after": "350"
+   },
+   "file": "GET_api_tournaments_christmas-eve-arena_standings__after=350.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/tournaments/christmas-eve-arena/standings",
+   "query": {
+    "after": "400"
+   },
+   "file": "GET_api_tournaments_christmas-eve-arena_standings__after=400.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/tournaments/christmas-eve-arena/standings",
+   "query": {
+    "after": "450"
+   },
+   "file": "GET_api_tournaments_christmas-eve-arena_standings__after=450.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/tournaments/christmas-eve-arena/standings",
+   "query": {
+    "after": "50"
+   },
+   "file": "GET_api_tournaments_christmas-eve-arena_standings__after=50.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/tournaments/christmas-eve-arena/standings",
+   "file": "GET_api_tournaments_christmas-eve-arena_standings.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/{ref}/complete",
+   "file": "GET_api_review_{ref}_complete.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/review/{ref}/status",
+   "file": "GET_api_review_{ref}_status.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/coach/threads/cmt1qhmyev0z6tbmjrsnim738/messages",
+   "query": {
+    "cursor": "p3"
+   },
+   "file": "GET_api_coach_threads_cmt1qhmyev0z6tbmjrsnim738_messages__cursor=p3.json"
+  },
+  {
+   "method": "GET",
+   "path": "/api/coach/threads/cmt1qhmyev0z6tbmjrsnim738/messages",
+   "file": "GET_api_coach_threads_cmt1qhmyev0z6tbmjrsnim738_messages.json"
+  }
+ ],
+ "sockets": []
+}
