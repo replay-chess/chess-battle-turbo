@@ -32,8 +32,13 @@ const { main: uptimeMain } = (await import("../../../../scripts/ops/uptimerobot"
 const tmp = mkdtempSync(path.join(tmpdir(), "p13-d3-preflight-"));
 after(() => rmSync(tmp, { recursive: true, force: true }));
 
-/** Local tools: gitleaks writes an empty report, `pnpm licenses` answers a small clean tree; everything else is real. */
+/**
+ * Local tools: gitleaks writes an empty report, `pnpm licenses` answers a small clean tree, and the origin remote is the
+ * project's GitHub repository (P25 reads it; a clone from a local path, a fork or an SSH alias would otherwise turn P25
+ * into needs-owner: ci-resume 2026-12-24, a clean clone of the commit); everything else is real.
+ */
 function exec(cmd: string, args: readonly string[], o: { cwd?: string } = {}): ExecResult {
+  if (cmd === "git" && args.join(" ") === "remote get-url origin") return { status: 0, stdout: "https://github.com/replay-chess/chess-battle-turbo.git\n", stderr: "" };
   if (cmd === "gitleaks") {
     const i = args.indexOf("--report-path");
     writeFileSync(args[i + 1]!, "[]");

@@ -51,6 +51,8 @@ permissions:
 env:
   NODE_VERSION: 22
   NEXT_TELEMETRY_DISABLED: "1"
+  # No persistent webpack cache: never restored on the runners, and writing it ran `next build` out of heap on Node 22.
+  NEXT_WEBPACK_CACHE: "off"
 
 jobs:
   verify:

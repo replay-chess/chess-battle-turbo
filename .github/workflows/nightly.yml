@@ -43,6 +43,8 @@ permissions:
 env:
   REF: ${{ inputs.ref || 'dev' }}
   NODE_VERSION: 22
+  # No persistent webpack cache: never restored on the runners, and writing it ran `next build` out of heap on Node 22.
+  NEXT_WEBPACK_CACHE: "off"
 
 jobs:
   e2e-full:

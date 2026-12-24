@@ -12,6 +12,10 @@ on:
     branches: [main]
   workflow_dispatch:
 
+env:
+  # No persistent webpack cache: never restored on the runners, and writing it ran `next build` out of heap on Node 22.
+  NEXT_WEBPACK_CACHE: "off"
+
 jobs:
   e2e:
     runs-on: blacksmith-4vcpu-ubuntu-2404
