@@ -29,10 +29,10 @@ struct StatsPanel: View {
     @ViewBuilder private func content(_ stats: PlayerStats) -> some View {
         if stats.enough {
             if let line = stats.statLine { Text(verbatim: line).rcTextStyle(RCType.bodyLarge).foregroundStyle(RCColor.text) }
-            RCStatGrid(
-                [.init("Games", value: ProfileText.number(stats.games)), .init("Won", value: "\(stats.wins)", tone: .good),
-                 .init("Drawn", value: "\(stats.draws)"), .init("Lost", value: "\(stats.losses)", tone: .bad)],
-                columns: textSize.isAccessibilitySize ? 2 : 4)
+            ResultTiles([
+                ("Games", stats.games, RCColor.text), ("Won", stats.wins, RCColor.good), ("Drawn", stats.draws, RCColor.text),
+                ("Lost", stats.losses, RCColor.bad),
+            ])
             phases(stats)
             highlights(stats)
             colours(stats)
@@ -74,7 +74,9 @@ struct StatsPanel: View {
                     Rectangle().fill(RCColor.fill)
                     Rectangle().fill(RCColor.text).frame(width: box.size.width * share(phase.you))
                     if let band = phase.band {
-                        Rectangle().fill(RCColor.accent).frame(width: 3, height: 16).offset(x: box.size.width * share(band) - 1.5)
+                        Rectangle().fill(RCColor.warn).frame(width: 3, height: 16)
+                            .overlay { Rectangle().stroke(RCColor.bg, lineWidth: 1) }
+                            .offset(x: box.size.width * share(band) - 1.5)
                     }
                 }
             }
@@ -144,5 +146,31 @@ struct StatsPanel: View {
 
     private func overline(_ text: String) -> some View {
         Text(verbatim: text).rcTextStyle(RCType.overline).foregroundStyle(RCColor.textSoft)
+    }
+}
+
+/// Numbers in the colours of a win and a loss, side by side.
+struct ResultTiles: View {
+    private let items: [(name: String, count: Int, color: Color)]
+    @Environment(\.dynamicTypeSize) private var textSize
+
+    init(_ items: [(name: String, count: Int, color: Color)]) { self.items = items }
+
+    var body: some View {
+        let layout = textSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 0)) : AnyLayout(HStackLayout(spacing: 0))
+        layout {
+            ForEach(items, id: \.name) { item in
+                VStack(alignment: .leading, spacing: RCSpacing.s4) {
+                    Text(verbatim: item.name).rcTextStyle(RCType.overline).foregroundStyle(RCColor.textSoft)
+                    Text(verbatim: ProfileText.number(item.count)).rcTextStyle(RCType.statNumber).foregroundStyle(item.color)
+                        .lineLimit(1).minimumScaleFactor(0.5)
+                }
+                .padding(RCSpacing.s12)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(RCColor.surface, ignoresSafeAreaEdges: [])
+                .overlay { Rectangle().strokeBorder(RCColor.border, lineWidth: RCStroke.hairline).padding(-RCStroke.hairline / 2) }
+                .accessibilityElement(children: .combine)
+            }
+        }
     }
 }

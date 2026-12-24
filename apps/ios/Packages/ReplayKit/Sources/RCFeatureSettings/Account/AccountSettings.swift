@@ -24,6 +24,8 @@ private struct AccountPage: View {
     @Environment(\.screenActive) private var isActive
     @State private var sheet: Sheet?
     @State private var isDeleting = false
+    /// Two sheets cannot be open at the same time: the second one waits until the first is gone.
+    @State private var renamesNext = false
 
     private enum Sheet: Equatable {
         case email, password, username
@@ -67,10 +69,19 @@ private struct AccountPage: View {
             case .username: UsernameSheet(model: model) { self.sheet = nil }
             }
         }
-        .rcSheet(isPresented: $isDeleting, title: "Can't be undone", height: .large) {
+        .rcSheet(
+            isPresented: $isDeleting, title: "Can't be undone", height: .large,
+            onClosed: {
+                if renamesNext { sheet = .username }
+                renamesNext = false
+            }
+        ) {
             DeleteAccountForm(services: services, security: model.security) { isDeleting = false } download: {
                 isDeleting = false
                 Task { await model.canRequestExport ? model.requestExport() : model.load() }
+            } chooseUsername: {
+                renamesNext = true
+                isDeleting = false
             }
         }
         #if os(iOS)

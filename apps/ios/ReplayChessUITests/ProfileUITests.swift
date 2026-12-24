@@ -87,7 +87,7 @@ final class ProfileUITests: XCTestCase {
         tap("Delete Account")
         let field = app.textFields["delete-confirm"].firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: 10))
-        let delete = app.buttons["Delete My Account"].firstMatch
+        let delete = app.buttons["delete-final"].firstMatch
         XCTAssertFalse(delete.isEnabled)
         field.tap()
         field.typeText("knightowl_88")

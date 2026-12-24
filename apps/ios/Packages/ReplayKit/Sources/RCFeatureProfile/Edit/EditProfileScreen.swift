@@ -24,7 +24,7 @@ struct EditProfileScreen: View {
                 case .loading, nil:
                     RCSkeletonGroup {
                         VStack(alignment: .leading, spacing: RCSpacing.s16) {
-                            RCSkeleton(width: 84, height: 84)
+                            RCSkeleton(width: 84, height: 84, isCircle: true)
                             ForEach(0..<4, id: \.self) { _ in RCSkeleton(height: 72) }
                         }
                     }
@@ -106,7 +106,7 @@ struct EditProfileScreen: View {
         }
         if let username = saved.username {
             VStack(alignment: .leading, spacing: RCSpacing.s4) {
-                Text(verbatim: "Username").rcTextStyle(RCType.overline).foregroundStyle(RCColor.textSoft)
+                Text(verbatim: "Username").rcTextStyle(RCType.uiStrong).foregroundStyle(RCColor.text)
                 Text(verbatim: "@\(username)").rcTextStyle(RCType.input).foregroundStyle(RCColor.text)
                 RCButton("Change in Account Settings", trailingIcon: .forward, kind: .text) { navigator.push(.settings(.account)) }
             }
@@ -115,13 +115,24 @@ struct EditProfileScreen: View {
             RCTextArea("I like quiet positions and loud endgames.", text: text(\.bio), limit: ProfileRules.bioMax)
         }
         RCField("Country") {
-            RCButton(draft.country.map { Countries.name($0) ?? $0 } ?? "Not Shown", trailingIcon: .disclosure, kind: .secondary, fills: true) {
-                isChoosingCountry = true
+            Button { isChoosingCountry = true } label: {
+                HStack {
+                    Text(verbatim: draft.country.map { Countries.name($0) ?? $0 } ?? "Not shown").rcTextStyle(RCType.input)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    RCIcon.disclosure.scaled(size: RCSize.iconControl)
+                }
+                .foregroundStyle(RCColor.text)
+                .padding(.horizontal, RCSpacing.s12)
+                .frame(minHeight: RCSize.touchTarget)
+                .background(RCColor.surface, ignoresSafeAreaEdges: [])
+                .overlay { Rectangle().strokeBorder(RCColor.borderInput, lineWidth: RCStroke.hairline) }
+                .contentShape(.rect)
             }
+            .buttonStyle(.plain)
             .accessibilityLabel("Country, \(draft.country.map { Countries.name($0) ?? $0 } ?? "not shown")")
         }
         VStack(alignment: .leading, spacing: RCSpacing.s4) {
-            Text(verbatim: "Who can see your games").rcTextStyle(RCType.overline).foregroundStyle(RCColor.textSoft).accessibilityAddTraits(.isHeader)
+            Text(verbatim: "Who can see your games").rcTextStyle(RCType.uiStrong).foregroundStyle(RCColor.text).accessibilityAddTraits(.isHeader)
             RCRadioRow("Everyone", note: "Your games, stats and milestones are on your page.", isOn: draft.visibility == .public) {
                 model.draft?.visibility = .public
             }
@@ -166,7 +177,7 @@ struct EditProfileScreen: View {
         switch draft.picture {
         case .upload(_, let data):
             if let image = AvatarImage.decode(data, maxSide: AvatarImage.side) {
-                Image(decorative: image, scale: 1).resizable().scaledToFill().frame(width: size, height: size).clipped()
+                Image(decorative: image, scale: 1).resizable().scaledToFill().frame(width: size, height: size).clipShape(.circle)
             }
         case .keep: RCAvatarView(name, seed: seed, url: model?.saved?.avatarUrl.flatMap(URL.init(string:)), size: size)
         case .initials: RCAvatarView(name, seed: seed, size: size)

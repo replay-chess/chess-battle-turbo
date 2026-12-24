@@ -190,7 +190,7 @@ struct ProfileSkeleton: View {
         RCSkeletonGroup {
             VStack(alignment: .leading, spacing: RCSpacing.s16) {
                 HStack(spacing: RCSpacing.s12) {
-                    RCSkeleton(width: RCSize.avatarL, height: RCSize.avatarL)
+                    RCSkeleton(width: RCSize.avatarL, height: RCSize.avatarL, isCircle: true)
                     VStack(alignment: .leading, spacing: RCSpacing.s8) {
                         RCSkeleton(width: 160, height: 24)
                         RCSkeleton(width: 220, height: 12)

@@ -44,7 +44,8 @@ struct ReportSheet: View {
     @ViewBuilder private var fields: some View {
         if let subject = form.subject { Text(verbatim: subject).rcTextStyle(RCType.buttonSecondary).foregroundStyle(RCColor.textSoft) }
         VStack(alignment: .leading, spacing: 0) {
-            Text(verbatim: "Reason").rcTextStyle(RCType.overline).foregroundStyle(RCColor.textSoft).accessibilityAddTraits(.isHeader)
+            Text(verbatim: "Reason").rcTextStyle(RCType.uiStrong).foregroundStyle(RCColor.text).accessibilityAddTraits(.isHeader)
+                .padding(.bottom, RCSpacing.fieldGap)
             ForEach(form.reasons, id: \.self) { reason in
                 RCRadioRow(reason.title, isOn: form.reason == reason.id) { form.reason = reason.id }
             }

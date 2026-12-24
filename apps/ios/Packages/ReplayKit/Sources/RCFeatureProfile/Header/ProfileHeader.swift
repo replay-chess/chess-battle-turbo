@@ -24,8 +24,10 @@ struct ProfileHeader: View {
             if model.isOwn, profile.states.notLinked {
                 RCButton("Link Chess.com or Lichess", icon: .settingsConnections, kind: .secondary, size: .small) { navigator.push(.settings(.connected)) }
             } else if !model.isLimited, !player.linked.isEmpty {
-                RCFlow(spacing: RCSpacing.s8, rowSpacing: RCSpacing.s8) {
-                    ForEach(player.linked, id: \.provider) { RCTag("\($0.provider.displayName) · \($0.username)") }
+                RCFlow(spacing: RCSpacing.s16, rowSpacing: RCSpacing.s4) {
+                    ForEach(player.linked, id: \.provider) { linked in
+                        Text(verbatim: "\(linked.provider.displayName) \(linked.username)").rcTextStyle(RCType.axis).foregroundStyle(RCColor.textSoft)
+                    }
                 }
             }
             actions
@@ -43,7 +45,7 @@ struct ProfileHeader: View {
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: RCSpacing.s4) {
                 Text(verbatim: player.displayName).rcTextStyle(RCType.result).foregroundStyle(RCColor.text)
-                    .lineLimit(2).minimumScaleFactor(0.7)
+                    .fixedSize(horizontal: false, vertical: true)
                 Text(verbatim: ProfileText.meta(player, isOwn: model.isOwn)).rcTextStyle(RCType.overline).foregroundStyle(RCColor.textSoft)
                 if !model.isOwn {
                     Text(verbatim: "@\(player.username) · \(ProfileText.joined(player.joinedAt))").rcTextStyle(RCType.axis)

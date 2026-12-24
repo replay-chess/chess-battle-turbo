@@ -51,9 +51,7 @@ struct OverviewPanel: View {
         VStack(alignment: .leading, spacing: RCSpacing.s8) {
             overline("You vs \(profile.player.displayName)")
             if let h, h.w + h.d + h.l > 0 {
-                RCStatGrid(
-                    [.init(h.w == 1 ? "Win" : "Wins", value: "\(h.w)", tone: .good), .init(h.d == 1 ? "Draw" : "Draws", value: "\(h.d)"),
-                     .init(h.l == 1 ? "Loss" : "Losses", value: "\(h.l)", tone: .bad)], columns: 3)
+                ResultTiles([("Wins", h.w, RCColor.good), ("Draws", h.d, RCColor.text), ("Losses", h.l, RCColor.bad)])
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel("You against \(profile.player.displayName): \(ProfileText.headToHead(h))")
                 if let last = h.last {
@@ -99,7 +97,7 @@ struct OverviewPanel: View {
     private func fact(_ title: String, _ text: String) -> some View {
         VStack(alignment: .leading, spacing: RCSpacing.s2) {
             overline(title)
-            Text(verbatim: text.prefix(1).uppercased() + text.dropFirst()).rcTextStyle(RCType.buttonSecondary).foregroundStyle(RCColor.text)
+            Text(verbatim: ProfileText.sentence(text)).rcTextStyle(RCType.buttonSecondary).foregroundStyle(RCColor.text)
         }
         .accessibilityElement(children: .combine)
     }

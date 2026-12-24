@@ -88,7 +88,7 @@ struct DeleteAccountTests {
         let model = DeleteAccountModel(services: services, security: security, farewell: .zero, askApple: { .code("apple-code") })
         await model.load()
         let name = try #require(model.preview?.username)
-        #expect(!model.matches)
+        #expect(!model.matches && !model.needsUsername)
         model.typed = name.uppercased()
         #expect(!model.matches)
         await model.delete()

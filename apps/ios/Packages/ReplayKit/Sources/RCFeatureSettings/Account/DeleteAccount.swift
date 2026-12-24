@@ -44,7 +44,9 @@ final class DeleteAccountModel {
     }
 
     var preview: DeletionPreview? { if case .ready(let preview) = state { preview } else { nil } }
-    var matches: Bool { preview.map { typed == $0.username } ?? false }
+    /// The server deletes only for a typed username, so an account without one has to get one first.
+    var needsUsername: Bool { preview?.username.isEmpty == true }
+    var matches: Bool { !typed.isEmpty && typed == preview?.username }
 
     func delete() async {
         guard matches, let preview, !isDeleting else { return }
@@ -130,15 +132,18 @@ struct DeleteAccountForm: View {
     @State private var model: DeleteAccountModel
     private let keep: @MainActor () -> Void
     private let download: @MainActor () -> Void
+    private let chooseUsername: @MainActor () -> Void
     @Environment(\.navigator) private var navigator
     @Environment(\.dynamicTypeSize) private var textSize
 
     init(
-        services: AppServices, security: any AccountSecurity, keep: @escaping @MainActor () -> Void, download: @escaping @MainActor () -> Void
+        services: AppServices, security: any AccountSecurity, keep: @escaping @MainActor () -> Void,
+        download: @escaping @MainActor () -> Void, chooseUsername: @escaping @MainActor () -> Void
     ) {
         _model = State(initialValue: DeleteAccountModel(services: services, security: security))
         self.keep = keep
         self.download = download
+        self.chooseUsername = chooseUsername
     }
 
     var body: some View {
@@ -172,7 +177,7 @@ struct DeleteAccountForm: View {
     @ViewBuilder private func form(_ preview: DeletionPreview) -> some View {
         title("Delete Your Account?")
         VStack(alignment: .leading, spacing: RCSpacing.s8) {
-            Text(verbatim: "This deletes \(preview.username) and everything in it:").rcTextStyle(RCType.body).foregroundStyle(RCColor.text)
+            Text(verbatim: "This deletes \(model.needsUsername ? "your account" : preview.username) and everything in it:").rcTextStyle(RCType.body).foregroundStyle(RCColor.text)
             ForEach(DeleteAccountModel.losses(preview), id: \.self) { line in
                 HStack(alignment: .firstTextBaseline, spacing: RCSpacing.s8) {
                     Text(verbatim: "•").accessibilityHidden(true)
@@ -189,7 +194,13 @@ struct DeleteAccountForm: View {
             default: RCBanner(membership.text, title: membership.title, kind: .warn, action: ("Membership", { openMembership(nil) }))
             }
         }
-        if preview.blockers.isEmpty {
+        if !preview.blockers.isEmpty {
+            ForEach(preview.blockers, id: \.self) { RCBanner(DeleteAccountModel.blocker($0), kind: .bad) }
+        } else if model.needsUsername {
+            RCBanner(
+                "You type your username to confirm that you mean this account. Pick one, then come back here.", title: "Your account has no username yet.",
+                kind: .info, action: ("Choose a Username", chooseUsername))
+        } else {
             RCButton("Download Your Data First", kind: .text, action: download)
             RCField(
                 "Type \(preview.username) to confirm",
@@ -204,17 +215,16 @@ struct DeleteAccountForm: View {
                     #endif
                     .accessibilityIdentifier("delete-confirm")
             }
-        } else {
-            ForEach(preview.blockers, id: \.self) { RCBanner(DeleteAccountModel.blocker($0), kind: .bad) }
         }
         if let problem = model.problem { RCBanner(problem, kind: .bad) }
         VStack(spacing: RCSpacing.sheetGap) {
-            if preview.blockers.isEmpty {
+            if preview.blockers.isEmpty, !model.needsUsername {
                 RCButton(
                     model.problem == nil ? "Delete Account" : "Try Again", kind: .danger, size: .large, fills: true,
                     isLoading: model.isDeleting, loadingTitle: "Deleting…"
                 ) { Task { await model.delete() } }
                 .disabled(!model.matches)
+                .accessibilityIdentifier("delete-final")
             }
             RCButton("Keep My Account", kind: .secondary, size: .large, fills: true, action: keep).disabled(model.isDeleting)
         }

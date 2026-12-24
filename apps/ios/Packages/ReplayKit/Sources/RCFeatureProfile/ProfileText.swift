@@ -68,6 +68,14 @@ enum ProfileText {
         "\(h.w) \(h.w == 1 ? "win" : "wins"), \(h.d) \(h.d == 1 ? "draw" : "draws"), \(h.l) \(h.l == 1 ? "loss" : "losses")"
     }
 
+    /// The server cuts these sentences after 80 characters, also in the middle of a word.
+    static func sentence(_ text: String) -> String {
+        let words = text.prefix(1).uppercased() + text.dropFirst()
+        guard text.count >= 79, let last = text.last, !".!?".contains(last) else { return words }
+        let whole = words.split(separator: " ").dropLast().joined(separator: " ")
+        return whole.trimmingCharacters(in: CharacterSet(charactersIn: ",;:")) + "…"
+    }
+
     /// The first characters of a name that nobody has, to look for similar ones.
     static func suggestion(for missing: String) -> String {
         let clean = missing.trimmingCharacters(in: CharacterSet(charactersIn: "@ "))

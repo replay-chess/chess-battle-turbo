@@ -6,7 +6,7 @@ struct PickedPhoto: Identifiable {
     let image: CGImage
 }
 
-/// The square that others will see: drag and pinch, or the slider and the VoiceOver actions.
+/// The part that others will see: drag and pinch, or the slider and the VoiceOver actions.
 struct PhotoCropper: View {
     let photo: PickedPhoto
     let use: @MainActor (Data) -> Void
@@ -23,7 +23,7 @@ struct PhotoCropper: View {
                 VStack(spacing: RCSpacing.s16) {
                     VStack(spacing: RCSpacing.s4) {
                         Text(verbatim: "Your Photo").rcTextStyle(RCType.heading).foregroundStyle(RCColor.text).accessibilityAddTraits(.isHeader)
-                        Text(verbatim: "Drag and pinch to choose the square.").rcTextStyle(RCType.buttonSecondary).foregroundStyle(RCColor.textSoft)
+                        Text(verbatim: "Drag and pinch to choose what others see.").rcTextStyle(RCType.buttonSecondary).foregroundStyle(RCColor.textSoft)
                     }
                     if let crop { picture(crop) }
                     RCSlider("Zoom", value: Binding { crop?.zoom ?? 1 } set: { crop?.setZoom($0) }, in: 1...SquareCrop.maxZoom, step: 0.1) {
@@ -54,7 +54,11 @@ struct PhotoCropper: View {
             .offset(crop.offset)
             .frame(width: crop.box, height: crop.box)
             .clipped()
-            .overlay { Rectangle().strokeBorder(RCColor.text, lineWidth: RCStroke.hairline) }
+            // Shown as a circle everywhere; what is outside of it is dimmed.
+            .overlay {
+                Rectangle().fill(RCColor.bg.opacity(0.65)).reverseMask { Circle() }.allowsHitTesting(false)
+                Circle().strokeBorder(RCColor.text, lineWidth: RCStroke.hairline)
+            }
             .contentShape(.rect)
             .gesture(drag.simultaneously(with: pinch))
             .accessibilityElement()
@@ -91,5 +95,12 @@ struct PhotoCropper: View {
         guard let crop else { return }
         let step = crop.box / 8
         self.crop?.move(to: CGSize(width: crop.offset.width + x * step, height: crop.offset.height + y * step))
+    }
+}
+
+extension View {
+    /// Everything but `shape`.
+    fileprivate func reverseMask(@ViewBuilder _ shape: () -> some View) -> some View {
+        mask { ZStack { Rectangle(); shape().blendMode(.destinationOut) }.compositingGroup() }
     }
 }

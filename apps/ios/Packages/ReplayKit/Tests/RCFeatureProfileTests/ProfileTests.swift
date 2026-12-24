@@ -35,6 +35,14 @@ struct ProfileTextTests {
     @Test("signs are typographic", arguments: [(38, "+38"), (-12, "−12"), (0, "±0")])
     func signed(_ n: Int, _ text: String) { #expect(ProfileText.signed(n) == text) }
 
+    @Test("a sentence that the server cut ends after a whole word")
+    func sentences() {
+        #expect(ProfileText.sentence("missed forks in the opening") == "Missed forks in the opening")
+        let cut = "Blunders per 100 moves, by time left on your clock. Below 2 minutes the rate dr…"
+        #expect(cut.count == 80)
+        #expect(ProfileText.sentence(cut) == "Blunders per 100 moves, by time left on your clock. Below 2 minutes the rate…")
+    }
+
     @Test("a missing name is looked up by its first letters", arguments: [("martin_kk", "mart"), ("@bo", "bo"), ("x", "x")])
     func suggestion(_ missing: String, _ query: String) { #expect(ProfileText.suggestion(for: missing) == query) }
 

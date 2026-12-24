@@ -81,6 +81,7 @@ private struct WeaknessScope: View {
                     }
                 }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.vertical, RCSpacing.s12)
             SettingsChoice("Look back", options: [3, 6, 12], selection: $model.months) { "\($0) months" }
             VStack(alignment: .leading, spacing: RCSpacing.s8) {
@@ -100,6 +101,7 @@ private struct WeaknessScope: View {
                     }
                 }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.vertical, RCSpacing.s12)
         }
     }
