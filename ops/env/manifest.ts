@@ -174,6 +174,7 @@ const MAIN_ENTRIES: readonly EnvEntry[] = [
   sec("TEST_APP_DATABASE_URL", ["ci"], "local Docker Postgres, role replay_app", { envs: DEV }),
   sec("TEST_WORKER_DATABASE_URL", ["ci"], "local Docker Postgres, role replay_worker", { envs: DEV }),
   sec("TEST_BACKUP_DATABASE_URL", ["ci"], "local Docker Postgres, role replay_backup (backup tests)", { envs: DEV }),
+  pub("INT_DEFER_SEEDED", ["ci"], "1 = the int suites that need the perf-archive seed skip (ci.yml runs them after the seed)", { envs: DEV }),
   sec("SHADOW_DATABASE_URL", ["ci"], "Prisma drift check shadow database (scripts/db/check-drift.ts)", { envs: DEV }),
   sec("E2E_SOCKET_DATABASE_URL", ["ci"], "e2e harness: the socket's local database", { envs: DEV }),
   sec("E2E_WORKER_DATABASE_URL", ["ci"], "e2e harness: the worker's local database", { envs: DEV }),
