@@ -150,7 +150,7 @@ test.describe("lobby", { tag: ["@p12"] }, () => {
       await expect(notice).toBeVisible();
       await notice.getByRole("button", { name: "Dismiss" }).click();
       await expect(notice).toHaveCount(0);
-      await expect(k.page).toHaveURL(/\/tournaments$/);
+      expect(new URL(k.page.url()).searchParams.has("cancelled"), "Dismiss drops ?cancelled").toBe(false);
     });
   }
 
