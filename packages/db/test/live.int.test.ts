@@ -16,6 +16,7 @@ import {
   loadLiveGame,
   restoreList,
   staleBotSweepSql,
+  nextStaleDue,
   staleSweep,
 } from "../src/live";
 import {
@@ -502,6 +503,24 @@ describe("@repo/db live store (Postgres)", { skip: TEST_URL ? false : "TEST_DATA
     assert.deepEqual([an.status, an.endMethod, an.outcome, an.pgn], ["COMPLETED", "ABANDONED", "WHITE", "loser b"]);
   });
 
+  it("a pre-P2 game without a move has no lastMoveAt: it ages from its start, so it ends and frees its players", async () => {
+    const w = await makeUser(db, "lw");
+    const bl = await makeUser(db, "lb");
+    const stuck = await playingGame(w, bl);
+    const young = await playingGame(await makeUser(db, "yw"), await makeUser(db, "yb"));
+    await db.$executeRaw(Prisma.sql`
+      UPDATE games SET mode = 'TOURNAMENT', "lastMoveAt" = NULL, "startedAt" = now() - interval '49 days' WHERE id = ${stuck.id}`);
+    await db.$executeRaw(Prisma.sql`UPDATE games SET "lastMoveAt" = NULL, "startedAt" = now() - interval '5 minutes' WHERE id = ${young.id}`);
+    const due = await nextStaleDue(rt, { liveRefs: [] });
+    assert.ok(due && due.getTime() < Date.now(), "the stale clock sees it");
+
+    const swept = await staleSweep(rt, { liveRefs: [], limit: 500 });
+    assert.ok(swept.aborted.includes(stuck.ref));
+    assert.ok(!swept.aborted.includes(young.ref), "started 5 min ago");
+    const row = await gameRow(db, stuck.id);
+    assert.deepEqual([row.status, (row.meta as { abortedBy: string }).abortedBy], ["ABORTED", "stale"]);
+  });
+
   it("daily bot sweep aborts BOT games idle for 7 days and bumps gamesVersion once per member", async () => {
     const u = await makeUser(db, "bot");
     const g = await createLiveGame(db, {
@@ -529,6 +548,17 @@ describe("@repo/db live store (Postgres)", { skip: TEST_URL ? false : "TEST_DATA
     assert.ok(r[0]!.aborted >= 1);
     assert.equal((await gameRow(db, g.id)).status, "ABORTED");
     assert.equal((await stats(db, u.id)).version, 1);
+  });
+
+  it("the daily bot sweep ends a pre-P2 bot game that never had a move", async () => {
+    const u = await makeUser(db, "oldbot");
+    const g = await createLiveGame(db, {
+      mode: "BOT", creatorId: u.id, white: { userId: u.id, name: u.name, rating: 1100 }, black: null, bot: { elo: 1200 },
+      startingFen: INITIAL_FEN, initialTimeSeconds: 600, incrementSeconds: 0, expiresAt: in1h(),
+    });
+    await db.$executeRaw(Prisma.sql`UPDATE games SET "lastMoveAt" = NULL, "startedAt" = now() - interval '8 days' WHERE id = ${g.id}`);
+    await db.$queryRaw(staleBotSweepSql());
+    assert.equal((await gameRow(db, g.id)).status, "ABORTED");
   });
 
   it("CRON-1 sweeps an abandoned LEGEND_BOT game too, and leaves a fresh one alone", async () => {

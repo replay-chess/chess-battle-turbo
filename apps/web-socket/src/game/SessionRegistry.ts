@@ -55,13 +55,14 @@ function seatOf(p: LiveGameRecord["white"], snapshotName: string | null, snapsho
 
 /**
  * fix-r14 item 2: a friend game the friend joined through the web (the row is IN_PROGRESS, both seats set, fewer than 2
- * plies) is cancelled STALE_ABORT_MS after the row's last activity (`lastMoveAt`, the join) if it is still waiting for
+ * plies) is cancelled STALE_ABORT_MS after the row's last activity (`lastMoveAt`, the join; a pre-P2 row has none before its first
+ * move, so its start) if it is still waiting for
  * them: the stale sweep's rule, applied in memory while the session is held (the sweep skips held games). Null otherwise.
  */
 export function staleAtOf(r: LiveGameRecord): number | null {
-  if ((r.mode ?? "FRIEND") !== "FRIEND" || r.status !== "IN_PROGRESS" || r.plyCount >= 2 || !r.lastMoveAt) return null;
+  if ((r.mode ?? "FRIEND") !== "FRIEND" || r.status !== "IN_PROGRESS" || r.plyCount >= 2) return null;
   if (!r.white || !r.black) return null;
-  return r.lastMoveAt.getTime() + STALE_ABORT_MS;
+  return (r.lastMoveAt ?? r.startedAt ?? r.createdAt).getTime() + STALE_ABORT_MS;
 }
 
 /** fix-r15: a FRIEND game's side that joined through the creator's link (null when the creator is unknown). */

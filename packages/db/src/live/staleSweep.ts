@@ -7,6 +7,10 @@
 // Rule (Q7): a live human game the socket does not hold in memory is aborted after 30 min without a ply when fewer
 // than 2 plies were played, and abandoned (the side to move loses) after 2 h otherwise. Daily bot-game sweep: web
 // cron (`staleBotSweepSql`).
+//
+// A game's age counts from its last ply, else from its start: rows of the pre-P2 app have no `lastMoveAt` until their
+// first move, and no sweep ever ended them (dev, 5 Nov 2026: two arena games without a move stayed IN_PROGRESS for
+// seven weeks and kept four members out of live play, whose checks count every IN_PROGRESS human game).
 import { Prisma } from "#generated";
 import { sideToMoveAfter, sideToMoveOf } from "../games/derive";
 import { abortGame } from "./abort";
@@ -18,6 +22,8 @@ export const STALE_ABORT_MS = 30 * 60 * 1000;
 export const STALE_ABANDON_MS = 2 * 60 * 60 * 1000;
 /** `STALE_BOT_DAYS`. */
 export const STALE_BOT_DAYS = 7;
+
+const LAST_ACTIVITY = Prisma.sql`COALESCE("lastMoveAt", "startedAt", "createdAt")`;
 
 export interface StaleRow {
   id: bigint;
@@ -52,24 +58,24 @@ export function staleCandidatesSql(opts: Required<Pick<StaleSweepOptions, "liveR
     SELECT id, "referenceId" AS ref, "plyCount", fen, "startingFen", moves, "moveClocksMs", "whiteTimeMs", "blackTimeMs"
       FROM games
      WHERE status = 'IN_PROGRESS' AND mode IN ('FRIEND', 'ONLINE', 'TOURNAMENT')
-       AND "lastMoveAt" < now() - (${opts.abortAfterMs}::int * interval '1 millisecond')
-       AND ("plyCount" < 2 OR "lastMoveAt" < now() - (${opts.abandonAfterMs}::int * interval '1 millisecond'))
+       AND ${LAST_ACTIVITY} < now() - (${opts.abortAfterMs}::int * interval '1 millisecond')
+       AND ("plyCount" < 2 OR ${LAST_ACTIVITY} < now() - (${opts.abandonAfterMs}::int * interval '1 millisecond'))
        AND NOT ("referenceId" = ANY(${[...opts.liveRefs]}::text[]))
      LIMIT ${opts.limit}`;
 }
 
 /**
  * fix-r14 item 2 (staging 0492a43f: an accepted friend game nobody connected to was still IN_PROGRESS four days later):
- * when the earliest live human game the socket does not hold becomes stale under the rule above (`lastMoveAt` + 30 min
+ * when the earliest live human game the socket does not hold becomes stale under the rule above (last activity + 30 min
  * with fewer than 2 plies, + 2 h otherwise), so the socket can sweep exactly then instead of waiting for its boot or
  * an unrelated finish. One row; null when no such game is open (then no timer runs and the database can sleep).
  */
 export function nextStaleDueSql(opts: Required<Pick<StaleSweepOptions, "liveRefs" | "abortAfterMs" | "abandonAfterMs">>): Prisma.Sql {
   return Prisma.sql`
-    SELECT min(CASE WHEN "plyCount" < 2 THEN "lastMoveAt" + (${opts.abortAfterMs}::int * interval '1 millisecond')
-                    ELSE "lastMoveAt" + (${opts.abandonAfterMs}::int * interval '1 millisecond') END) AS due
+    SELECT min(CASE WHEN "plyCount" < 2 THEN ${LAST_ACTIVITY} + (${opts.abortAfterMs}::int * interval '1 millisecond')
+                    ELSE ${LAST_ACTIVITY} + (${opts.abandonAfterMs}::int * interval '1 millisecond') END) AS due
       FROM games
-     WHERE status = 'IN_PROGRESS' AND mode IN ('FRIEND', 'ONLINE', 'TOURNAMENT') AND "lastMoveAt" IS NOT NULL
+     WHERE status = 'IN_PROGRESS' AND mode IN ('FRIEND', 'ONLINE', 'TOURNAMENT')
        AND NOT ("referenceId" = ANY(${[...opts.liveRefs]}::text[]))`;
 }
 
@@ -135,7 +141,7 @@ export function staleBotSweepSql(days: number = STALE_BOT_DAYS): Prisma.Sql {
              "clockRunning" = NULL, "phaseEndsAt" = NULL,
              meta = COALESCE(meta, '{}'::jsonb) || '{"abortedBy":"stale"}'::jsonb,
              "completedAt" = now(), "updatedAt" = now(), "analysisStatus" = 'SKIPPED'
-       WHERE status = 'IN_PROGRESS' AND mode IN ('BOT', 'LEGEND_BOT') AND "lastMoveAt" < now() - (${days}::int * interval '1 day')
+       WHERE status = 'IN_PROGRESS' AND mode IN ('BOT', 'LEGEND_BOT') AND ${LAST_ACTIVITY} < now() - (${days}::int * interval '1 day')
       RETURNING id
     ), gp AS (
       UPDATE game_players SET result = 'ABORTED', "endedAt" = now(), "updatedAt" = now()
