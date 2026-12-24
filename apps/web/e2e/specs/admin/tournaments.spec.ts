@@ -366,7 +366,7 @@ test.describe("admin tournaments", { tag: [P12] }, () => {
   // only), so the real path runs: our dialog offers the email code (424242 on Clerk dev for +clerk_test addresses);
   // closing it says nothing changed and leaves the cancel dialog usable; confirming cancels.
   test("cancel with a player on an older session: confirm it's you with the email code; closing it changes nothing", async ({ page, browser, leasePersona }) => {
-    test.setTimeout(300_000);
+    test.setTimeout(420_000);
     await page.setViewportSize({ width: 1280, height: 800 });
     await signInAdmin(page, leasePersona, "/admin/tournaments");
     const baseURL = test.info().project.use.baseURL!;
@@ -391,8 +391,21 @@ test.describe("admin tournaments", { tag: [P12] }, () => {
     } finally {
       await ctx.close();
     }
-    // The admin's verification (the sign-in) is now older than the 1-minute window.
-    await page.waitForTimeout(65_000);
+    // Wait until the admin's verification (the sign-in) is older than the 1-minute window: Clerk's `fva` claim counts
+    // whole minutes and the session token refreshes about once a minute, so this takes about two minutes.
+    // (Read from the session token's `fva` [first-factor age, second-factor age] in minutes; clerk-js on the open admin
+    // page refreshes the token. No action is sent until then: a fresh session would really cancel.)
+    await openAdmin(page, "/admin/tournaments");
+    await expect
+      .poll(
+        async () => {
+          const jwt = (await page.context().cookies()).find((c) => /^__session/.test(c.name))?.value ?? "";
+          const claims = JSON.parse(Buffer.from(jwt.split(".")[1] ?? "", "base64url").toString() || "{}") as { fva?: number[] };
+          return claims.fva?.[0] ?? -1;
+        },
+        { timeout: 240_000, intervals: [10_000] },
+      )
+      .toBeGreaterThanOrEqual(2);
     const direct = await page.request.post(`/api/admin/tournaments/${slug}/cancel`, { data: { reason: "x" } });
     expect(direct.status()).toBe(403);
     expect((await direct.json()).error).toMatchObject({ code: "reverification_required", message: "Confirm it's you to cancel this tournament." });
