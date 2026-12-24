@@ -91,7 +91,8 @@ async function waitInPage(page: Page, check: (arg: string) => boolean, arg: stri
 
 /**
  * Routes the (app) layout chunk: its first load waits for `before(path)`, is cut, then `after()` runs; any later load is
- * served. clerk-js mounts <div id="clerk-components"> into <body> as soon as it runs; it is held until the chunk is
+ * served. Clerk mounts <div id="clerk-components"> into <body> as soon as it runs (Clerk Core 3: @clerk/ui's
+ * ui.browser.js does, loaded next to clerk-js from the same CDN path); both scripts are held until the chunk is
  * served again (at most 10 s: without a retry the chunk never is, and the test must fail on that, not hang), so the
  * late hydration these tests force does not meet a <body> Clerk changed (a separate React #418).
  */
@@ -100,7 +101,7 @@ async function holdRouteChunk(page: Page, before: (path: string) => Promise<void
   let reloaded = 0;
   let served: () => void = () => {};
   const chunkServed = new Promise<void>((resolve) => (served = resolve));
-  await page.route(/\/npm\/@clerk\/clerk-js@[^/]+\/dist\/clerk[^/]*\.js(?:\?|$)/, async (route) => {
+  await page.route(/\/npm\/@clerk\/(?:clerk-js@[^/]+\/dist\/clerk|ui@[^/]+\/dist\/ui)[^/]*\.js(?:\?|$)/, async (route) => {
     await Promise.race([chunkServed, new Promise((resolve) => setTimeout(resolve, 10_000))]);
     await route.continue();
   });

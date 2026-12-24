@@ -284,6 +284,7 @@ describe("check-bundle-budgets", () => {
     for (const [lib, text] of [
       ["socket.io-client", 'this.onError("xhr poll error",e)'],
       ["clerk", 'const p="@clerk/clerk-react";'],
+      ["clerk", 'const p="@clerk/react";'],
       ["chess.js", 'throw new Error("Invalid FEN: piece data is invalid; \'/\'-delimited rows")'],
       ["posthog-js", 'console.log("[PostHog.js]",e)'],
     ] as const) {
@@ -509,6 +510,7 @@ describe("check-bundle-budgets", () => {
       ["socket.io", 'this.onError("xhr poll error",e)'],
       ["motion", 'const n="framerAppearId";'],
       ["clerk-js", '"ClerkJS was loaded without a publishable key"'],
+      ["clerk-js", 'throw Error("Clerk was not loaded with Ui components")'],
     ] as const) {
       const out = withChunk(S1, "lib.js", text);
       assert.equal(out.status, 1, `${lib}: ${out.stdout}`);

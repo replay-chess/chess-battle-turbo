@@ -87,7 +87,7 @@ test.describe("landing v3 signed out @p11 @public @smoke", () => {
 
     expect(hits, "no PostHog, GA or Clerk request before consent on a static page").toEqual([]);
     expect(scriptUrls, "no TanStack Query chunk").toEqual([]);
-    expect(scripts.some((t) => /@clerk\/(?:clerk-react|nextjs|shared)/.test(t)), "no Clerk chunk").toBe(false);
+    expect(scripts.some((t) => /@clerk\/(?:clerk-react|react|nextjs|shared)/.test(t)), "no Clerk chunk").toBe(false);
   });
 
   test("?plan=yearly is forwarded to the hero's sign-up link", async ({ page, isMobile }) => {

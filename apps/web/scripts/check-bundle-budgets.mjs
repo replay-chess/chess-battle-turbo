@@ -307,7 +307,8 @@ const FORBIDDEN = {
   "chess.js": (t) => t.includes("'/'-delimited rows"),
   "socket.io-client": (t) => t.includes("xhr poll error"),
   "posthog-js": (t) => t.includes("[PostHog.js]"),
-  clerk: (t) => /@clerk\/(?:clerk-react|nextjs|shared)/.test(t),
+  // Clerk Core 3 renamed @clerk/clerk-react to @clerk/react; both names are matched (either major in a chunk).
+  clerk: (t) => /@clerk\/(?:clerk-react|react|nextjs|shared)/.test(t),
   "tanstack-query": (t) => t.includes("Missing queryFn"),
   zod: (t) => isZod(t),
   // Phase 10 (§9.4): the push sender's own error text (web-push sends from the worker only).
@@ -338,7 +339,9 @@ const P8_FORBIDDEN = {
   "chess.js": (text) => text.includes("must contain six space-delimited fields"),
   "socket.io": (text) => text.includes("xhr poll error"),
   motion: (text) => text.includes("framerAppearId"),
-  "clerk-js": (text) => text.includes("ClerkJS was loaded without"),
+  // clerk-js 6 (Clerk Core 3) no longer has clerk-js 5's "ClerkJS was loaded without UI components."; its UI-less
+  // build throws "Clerk was not loaded with Ui components" instead. Either string marks clerk-js in a chunk.
+  "clerk-js": (text) => text.includes("Clerk was not loaded with Ui components") || text.includes("ClerkJS was loaded without"),
 };
 /**
  * "The engine is only ever prefetched on Learn pages, never executed" (§9.5): the Play CTAs (S1, S2, S6, S14) call P2's
