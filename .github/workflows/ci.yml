@@ -51,6 +51,12 @@ permissions:
 env:
   NODE_VERSION: 22
   NEXT_TELEMETRY_DISABLED: "1"
+  # No persistent webpack cache: never restored on the runners, and writing it ran `next build` out of heap on Node 22.
+  NEXT_WEBPACK_CACHE: "off"
+  # `next build` type-checks every route's generated types (.next/types, listed in tsconfig): ~6.9 GB peak, over Node
+  # 22's ~4.3 GB default heap (ci-resume 2026-12-24, reproduced in the CI layout). The building jobs run on 4 vCPU /
+  # 16 GB runners; a heap limit is a ceiling, so the small jobs that never approach it are unaffected.
+  NODE_OPTIONS: --max-old-space-size=8192
 
 jobs:
   verify:
@@ -102,6 +108,14 @@ jobs:
 
       - name: Orphan-test guard
         run: node scripts/qa/check-test-globs.mjs
+
+      - name: Engine assets (the hashed Stockfish folder the unit tests read; the same script `pnpm build` runs first)
+        # apps/web/public/workers/sf18-<hash>/ is generated (gitignored) from the tracked lite build: the legal page's
+        # licence test, the bot-calibration tests (they run the browser's WASM under Node) need it before the build
+        # (CI run 51576800122). Offline and idempotent. A rewritten ENGINE_HASH means the tracked manifest is stale.
+        run: |
+          node apps/web/scripts/build-engine-assets.mjs
+          git diff --exit-code -- apps/web/features/engine/manifest.ts
 
       - name: Unit tests (web, socket and the packages)
         run: |

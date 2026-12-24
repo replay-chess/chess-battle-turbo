@@ -7,6 +7,7 @@ import { audit } from "@/lib/audit";
 import { NEW_USER_CLAIMS, syncClerkClaims } from "@/lib/auth/claims";
 import { clerkEventTime, type ClerkEvent, type ClerkOutcome } from "@/lib/webhooks/clerk-events";
 import { processWebhook, safeLogError, WebhookHandlerError, WebhookInFlightError } from "@/lib/webhooks/record";
+import { importSentry } from "@/lib/sentry/import";
 
 // P10: 30 s (was 15): `user.deleted` runs the account deletion transaction (plan §7.1 ME-15 maxDuration 30).
 export const maxDuration = 30;
@@ -20,7 +21,7 @@ async function writeNewUserClaims(outcome: ClerkOutcome): Promise<void> {
     const { clerkClient } = await import("@clerk/nextjs/server");
     await (await clerkClient()).users.updateUserMetadata(outcome.clerkUserId, { publicMetadata: { ...NEW_USER_CLAIMS } });
   } catch (err) {
-    const Sentry = await import("@sentry/nextjs");
+    const Sentry = await importSentry();
     const status = err && typeof err === "object" && "status" in err ? String((err as { status: unknown }).status) : "none";
     Sentry.captureMessage("claims_sync_failed", { level: "warning", tags: { user: String(outcome.userId ?? ""), status } });
   }

@@ -15,6 +15,7 @@
  */
 import { randomInt } from "node:crypto";
 import type { WebhookOutcome } from "./record";
+import { importSentry } from "@/lib/sentry/import";
 
 /** The fields of a Clerk `UserJSON` this module reads. */
 export interface ClerkUserPayload {
@@ -221,7 +222,7 @@ const ROW_SELECT = {
 } as const;
 
 async function prismaClerkUserStore(): Promise<ClerkUserStore> {
-  const [{ prisma }, Sentry] = await Promise.all([import("@/lib/prisma"), import("@sentry/nextjs")]);
+  const [{ prisma }, Sentry] = await Promise.all([import("@/lib/prisma"), importSentry()]);
   return {
     findByGoogleId: (googleId) => prisma.user.findUnique({ where: { googleId }, select: ROW_SELECT }),
     findByEmail: (email) => prisma.user.findUnique({ where: { email }, select: ROW_SELECT }),

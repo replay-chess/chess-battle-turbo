@@ -18,7 +18,20 @@ export const AUTH_HINT_MODULE =
  */
 export const ACCOUNT_MENU_MODULE = /[\\/]apps[\\/]web[\\/]components[\\/]marketing[\\/]AccountMenu\.tsx$/;
 
-/** Adds the enforced `auth-hint` and `account-menu` cache groups to a client compilation's splitChunks (no-op for server and edge). */
+/**
+ * The API request policy (ci-resume 2026-12-24): the retry/timeout policy, the legacy envelope reader, the billing
+ * client and the contract's error codes, which the (app) layout and ~130 pages load. Their shared set sits at
+ * splitChunks' minSize, so whether webpack shares one file or copies them into the (app) layout flips between builds of
+ * the same commit: a fresh clone copied them, the provider layouts stopped sharing the file, and every route's budget
+ * was charged 2.1 kB more (onboarding steps over 140 kB). One enforced chunk makes the grouping deterministic.
+ */
+export const API_POLICY_MODULE =
+  /[\\/](?:apps[\\/]web[\\/]lib[\\/](?:api[\\/](?:request-policy|legacy)|billing[\\/]client)\.ts|packages[\\/]contracts[\\/]src[\\/]http[\\/]codes\.ts)$/;
+
+/**
+ * Adds the enforced `auth-hint`, `account-menu` and `api-policy` cache groups to a client compilation's splitChunks
+ * (no-op for server and edge).
+ */
 export function sharedChunksWebpack(config, { isServer }) {
   if (isServer) return config;
   const splitChunks = config.optimization?.splitChunks;
@@ -27,6 +40,7 @@ export function sharedChunksWebpack(config, { isServer }) {
     ...splitChunks.cacheGroups,
     authHint: { name: "auth-hint", chunks: "all", enforce: true, priority: 20, test: AUTH_HINT_MODULE },
     accountMenu: { name: "account-menu", chunks: "all", enforce: true, priority: 20, test: ACCOUNT_MENU_MODULE },
+    apiPolicy: { name: "api-policy", chunks: "all", enforce: true, priority: 20, test: API_POLICY_MODULE },
   };
   return config;
 }

@@ -43,6 +43,12 @@ permissions:
 env:
   REF: ${{ inputs.ref || 'dev' }}
   NODE_VERSION: 22
+  # No persistent webpack cache: never restored on the runners, and writing it ran `next build` out of heap on Node 22.
+  NEXT_WEBPACK_CACHE: "off"
+  # `next build` type-checks every route's generated types (.next/types, listed in tsconfig): ~6.9 GB peak, over Node
+  # 22's ~4.3 GB default heap (ci-resume 2026-12-24, reproduced in the CI layout). The building jobs run on 4 vCPU /
+  # 16 GB runners; a heap limit is a ceiling, so the small jobs that never approach it are unaffected.
+  NODE_OPTIONS: --max-old-space-size=8192
 
 jobs:
   e2e-full:
@@ -308,15 +314,15 @@ jobs:
       CLERK_SECRET_KEY: ${{ secrets.CLERK_SECRET_KEY }}
       # P5/P6 real routes (as ci.yml devices-p5): the flags are honoured only with the test hooks on; the P6 real routes
       # lease `weak-member`, whose real games the e2e analysis worker (DEVICES_WORKER=1, ENGINE=fake) grades.
+      # P8 (phase-08 plan §12.3 device suite): the member screens' real routes need their flags too (as ci.yml
+      # devices-p5/p8); the public Learn pages switch is on at build time. One ALLOW_TEST_HOOKS and one FLAGS_OVERRIDE
+      # with both phases' flags (weakness, learn-v3): the P6 and P8 merges each added the pair, and GitHub refuses a
+      # workflow with a duplicated env key (2026-12-24: every nightly push run failed with 0 jobs).
       ALLOW_TEST_HOOKS: "1"
       BILLING_PAYWALL: "on"
-      FLAGS_OVERRIDE: shell-v3:on,live-protocol-v2:on,game-v3:on,review-v3:on,review-share:on,onboarding-v3:on,import-v3:on,train:on,home:on,bank-remove:on,weakness:on
+      FLAGS_OVERRIDE: shell-v3:on,live-protocol-v2:on,game-v3:on,review-v3:on,review-share:on,onboarding-v3:on,import-v3:on,train:on,home:on,bank-remove:on,weakness:on,learn-v3:on
       DEVICES_WORKER: "1"
       ANALYSIS_WORKER_URL: http://127.0.0.1:3003
-      # P8 (phase-08 plan §12.3 device suite): the member screens' real routes need their flags, which the server honours
-      # only with the test hooks on (as ci.yml devices-p5/p8); the public Learn pages switch is on at build time.
-      ALLOW_TEST_HOOKS: "1"
-      FLAGS_OVERRIDE: shell-v3:on,live-protocol-v2:on,game-v3:on,review-v3:on,review-share:on,onboarding-v3:on,import-v3:on,train:on,home:on,bank-remove:on,learn-v3:on
       LEARN_PUBLIC_V3: "on"
       # Phase 11: the v3 site (ui/p11-states.spec.ts, layout/p11-viewport.spec.ts on all 40 projects) with the custom
       # auth flows; users A, Q and R sign in for the P11 real routes (read-only).

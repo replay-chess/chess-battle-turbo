@@ -3,6 +3,7 @@
 // so a route that records nothing never loads it; a missing or failing SDK is ignored (metrics never break a request).
 // A test seam records instead of sending.
 import "server-only";
+import { importSentry } from "@/lib/sentry/import";
 
 export type ServerMetricKind = "count" | "distribution" | "gauge";
 type Attributes = Record<string, string | number | boolean>;
@@ -31,7 +32,7 @@ export function serverMetric(kind: ServerMetricKind, name: string, value: number
     recorder(kind, name, value, attributes);
     return;
   }
-  void import("@sentry/nextjs")
+  void importSentry()
     .then((Sentry) => {
       if (kind === "count") Sentry.metrics.count(name, value, { attributes });
       else if (kind === "gauge") Sentry.metrics.gauge(name, value, { attributes });

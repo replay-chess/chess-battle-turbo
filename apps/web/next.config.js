@@ -90,6 +90,11 @@ const nextConfig = {
   // chunk (__dirname) or under the runtime cwd; neither is packages/db on Vercel (/var/task). Prisma's monorepo
   // plugin copies both next to every chunk that holds the client (https://pris.ly/d/engine-not-found-nextjs).
   webpack(config, { isServer, nextRuntime, webpack }) {
+    // NEXT_WEBPACK_CACHE=off (the GitHub workflows that build: ci, nightly, e2e-tests, release-prod): no persistent
+    // webpack cache. The runners never restore or keep .next/cache, so it only cost memory and time, and on Node 22
+    // writing it ran `next build` out of heap (ci-resume 2026-12-24, reproduced on a clean clone; Node 26 and a build
+    // without the cache pass). Vercel and local builds keep their cache.
+    if (process.env.NEXT_WEBPACK_CACHE === "off") config.cache = false;
     if (isServer) config.plugins.push(new prismaWorkaround.PrismaPlugin());
     // Phase 11 variant points (config/build/p11.mjs; interface check R0.3): NEXT_PUBLIC_PUBLIC_V3=on compiles every
     // `*.p11-on.tsx` in place of its `*.p11-off.tsx` sibling. Off: nothing changes.

@@ -2,6 +2,7 @@ import "server-only";
 import type { ProductCatalog, ProductKey, ResolvedPlan } from "./plans";
 import { E2E_FIXTURE_PRODUCT_ID, resolvePlanFromProductId } from "./plans";
 import { configuredProductIds } from "./providers";
+import { importSentry } from "@/lib/sentry/import";
 
 /**
  * Product id stored on the entitled E2E fixture rows (defined in plans.ts so the pure resolver can
@@ -51,7 +52,7 @@ function warnFixtureInProduction(productId: string): void {
   if (fixtureWarned) return;
   fixtureWarned = true;
   // Loaded lazily so unit tests and scripts don't pull in the Sentry SDK.
-  void import("@sentry/nextjs")
+  void importSentry()
     .then((Sentry) =>
       Sentry.captureMessage("billing.fixture_product_in_production", {
         level: "warning",

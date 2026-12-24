@@ -17,7 +17,7 @@ import { judgeResend } from "./p12-email";
 import { legalParts, ownerPlaceholders } from "./p13-legal";
 import { judgeProject as judgeVercelProject, judgeTeam } from "./p16-vercel-plan";
 import { judgeBranches, judgeProject as judgeNeonProject } from "./p17-neon";
-import { engineNoticeParts, thirdPartyParts } from "./p18-licences";
+import { deployedEngineDir, engineNoticeParts, thirdPartyParts } from "./p18-licences";
 import { chesscomExposure, stripJsComments } from "./p19-chesscom";
 import { claudeMdFindings, runbookFindings } from "./p20-repo-hygiene";
 import { vercelJsonParts } from "./p21-coach-cancel";
@@ -224,6 +224,15 @@ describe("local file rules", () => {
     writeFileSync(path.join(web, "public/workers/sf18-abc/COPYING"), "GPL");
     writeFileSync(path.join(web, "public/workers/sf18-abc/SOURCE.txt"), "src");
     assert.equal(engineNoticeParts(web)[0]!.status, "pass");
+  });
+
+  it("P18 deployed notices: the folder is ENGINE_HASH's, whatever is built in the checkout (CI run 51576800122)", () => {
+    const web = path.join(tmp, "web18-hash");
+    mkdirSync(path.join(web, "features/engine"), { recursive: true });
+    assert.equal(deployedEngineDir(web), null, "no manifest");
+    writeFileSync(path.join(web, "features/engine/manifest.ts"), '// x\nexport const ENGINE_HASH = "1a3515d5bd9d";\n');
+    assert.equal(deployedEngineDir(web), "sf18-1a3515d5bd9d", "no public/workers folder needed");
+    assert.match(deployedEngineDir(path.resolve(import.meta.dirname, "../../../.."))!, /^sf18-[0-9a-f]{12}$/, "the real manifest line still parses");
   });
 
   it("P19: a string glob is not a comment; the real next.config.js no longer lists the host (N37; avatars stay off)", () => {

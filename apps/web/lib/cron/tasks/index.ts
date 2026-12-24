@@ -24,6 +24,7 @@ import { workerAlive } from "./worker-alive";
 import { trialReminderBackstop } from "./trial-reminder-backstop";
 import { tournamentsBackstop } from "./tournaments";
 import { opsFreshness } from "./ops-freshness";
+import { importSentry } from "@/lib/sentry/import";
 
 export type CronContext = {
   /** Start time of the run. */
@@ -98,7 +99,7 @@ async function logTaskError(name: string, err: unknown): Promise<void> {
   try {
     const { logger } = await import("@/lib/logger");
     logger.error(`[cron] task ${name} failed`, err, { task: name });
-    const Sentry = await import("@sentry/nextjs");
+    const Sentry = await importSentry();
     Sentry.captureException(err, { tags: { cron_task: name } });
   } catch {
     // logging must never stop the run

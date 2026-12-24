@@ -10,6 +10,7 @@
  * webhook, and `scripts/backfill/sync-clerk-claims.ts`.
  */
 import { isEntitled, isInPauseWindow, type EntitlementCore } from "@/lib/billing/entitlement-rules";
+import { importSentry } from "@/lib/sentry/import";
 
 export interface RcPublicMetadata {
   v: 1;
@@ -133,7 +134,7 @@ async function defaultDeps(): Promise<ClaimsDeps> {
   const [{ prisma }, { clerkClient }, Sentry] = await Promise.all([
     import("@/lib/prisma"),
     import("@clerk/nextjs/server"),
-    import("@sentry/nextjs"),
+    importSentry(),
   ]);
   return {
     readUser: (userId) => prisma.user.findUnique({ where: { id: userId }, select: CLAIMS_SELECT }),

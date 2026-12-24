@@ -12,6 +12,7 @@
 import { randomUUID } from "node:crypto";
 import { after, NextResponse } from "next/server";
 import { CRON_SOFT_BUDGET_MS, CRON_TASKS, cronAuthorized, runCronTasks } from "@/lib/cron/tasks";
+import { importSentry } from "@/lib/sentry/import";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -35,7 +36,7 @@ export async function GET(req: Request): Promise<Response> {
   }
 
   const start = Date.now();
-  const sentry = await import("@sentry/nextjs").catch(() => null);
+  const sentry = await importSentry().catch(() => null);
   const data = await runCronTasks(CRON_TASKS, {
     now: new Date(start),
     clock: Date.now,

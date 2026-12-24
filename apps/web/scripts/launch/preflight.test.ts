@@ -32,8 +32,13 @@ const { main: uptimeMain } = (await import("../../../../scripts/ops/uptimerobot"
 const tmp = mkdtempSync(path.join(tmpdir(), "p13-d3-preflight-"));
 after(() => rmSync(tmp, { recursive: true, force: true }));
 
-/** Local tools: gitleaks writes an empty report, `pnpm licenses` answers a small clean tree; everything else is real. */
+/**
+ * Local tools: gitleaks writes an empty report, `pnpm licenses` answers a small clean tree, and the origin remote is the
+ * project's GitHub repository (P25 reads it; a clone from a local path, a fork or an SSH alias would otherwise turn P25
+ * into needs-owner: ci-resume 2026-12-24, a clean clone of the commit); everything else is real.
+ */
 function exec(cmd: string, args: readonly string[], o: { cwd?: string } = {}): ExecResult {
+  if (cmd === "git" && args.join(" ") === "remote get-url origin") return { status: 0, stdout: "https://github.com/replay-chess/chess-battle-turbo.git\n", stderr: "" };
   if (cmd === "gitleaks") {
     const i = args.indexOf("--report-path");
     writeFileSync(args[i + 1]!, "[]");
@@ -300,7 +305,8 @@ describe("a live run against the loopback fake API", () => {
     assert.equal(part(r, "P10", "health")?.group, "not-live"); // PROD_DIRECT_URL unset: the queue half waits
     assert.equal(part(r, "P26", "openrouter key")?.status, "pass");
     for (const p of row(r, "P18").parts.filter((x) => x.name.startsWith("deployed notices "))) assert.equal(p.status, "pass", p.name);
-    assert.ok(row(r, "P18").parts.some((x) => x.name.startsWith("deployed notices ")), "the engine assets are built (node scripts/build-engine-assets.mjs)");
+    // The folder named by ENGINE_HASH (features/engine/manifest.ts), built locally or not (CI run 51576800122: a fresh clone).
+    assert.ok(row(r, "P18").parts.some((x) => x.name.startsWith("deployed notices sf18-")), "the deployed engine folder is asked for");
     assert.deepEqual(r.hardBlockersRed, ["P16"]);
     const text = renderReport(r);
     for (const v of Object.values(TOKENS)) if (v.includes("canary")) assert.ok(!text.includes(v), "no token in the table");
