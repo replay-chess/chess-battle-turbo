@@ -32,6 +32,7 @@ import {
   type ParticipantsPage,
 } from "../queries";
 import { useNow } from "../useNow";
+import { useLabelTimeZone } from "../useTimeZone";
 import { useArenaLive, useTournamentRoom } from "../useTournamentRoom";
 import { CountdownTimer } from "../components/CountdownTimer";
 import { copyInviteLink, InviteLinkField } from "../components/InviteLinkField";
@@ -70,6 +71,7 @@ export function LobbyScreen({ snapshot: initial, me: initialMe, participants, vi
   const t = snapshot.tournament;
   const me = demo ? initialMe : (meQ.data ?? initialMe);
   const now = useNow({ serverNow: snapshot.serverNow, frozenNow: demo?.frozenNow });
+  const labelZone = useLabelTimeZone(viewer.timeZone); // fix-r16 item 4: no #418 from the zone
   const phase = displayPhase(t, now);
   const startsAt = Date.parse(t.startsAt);
   const opensAt = Date.parse(t.lobbyOpensAt);
@@ -190,7 +192,7 @@ export function LobbyScreen({ snapshot: initial, me: initialMe, participants, vi
             <div className="tn-cd">
               <div style={{ display: "flex", flexDirection: "column", gap: 6, minWidth: 0 }}>
                 <span id="tn-cd-l" className="tn-lbl tn-row-gap">
-                  {view === "started" ? C.startedLobby : upcoming ? C.startsOn(startLabel(t.startsAt, now, viewer.timeZone ?? undefined)) : H.startsIn}
+                  {view === "started" ? C.startedLobby : upcoming ? C.startsOn(startLabel(t.startsAt, now, labelZone)) : H.startsIn}
                   {upcoming ? <TournamentPill phase="upcoming" /> : null}
                 </span>
                 <CountdownTimer
@@ -203,8 +205,8 @@ export function LobbyScreen({ snapshot: initial, me: initialMe, participants, vi
                   // (verify-2 UI finding 8).
                   srLabel={
                     view === "started"
-                      ? `Started at ${clockTime(t.startedAt ?? Math.min(now, startsAt), viewer.timeZone ?? undefined)} your time`
-                      : `Starts at ${clockTime(t.startsAt, viewer.timeZone ?? undefined)} your time`
+                      ? `Started at ${clockTime(t.startedAt ?? Math.min(now, startsAt), labelZone)} your time`
+                      : `Starts at ${clockTime(t.startsAt, labelZone)} your time`
                   }
                   data-testid="lobby-timer"
                 />
@@ -245,7 +247,7 @@ export function LobbyScreen({ snapshot: initial, me: initialMe, participants, vi
             ) : null}
             {delayedTo ? (
               <Banner tone="warn" data-testid="lobby-delayed">
-                {C.delayed(clockTime(delayedTo, viewer.timeZone ?? undefined))}
+                {C.delayed(clockTime(delayedTo, labelZone))}
               </Banner>
             ) : null}
             <PositionCard position={position} eyebrow={H.round1} study={C.studyLine} />

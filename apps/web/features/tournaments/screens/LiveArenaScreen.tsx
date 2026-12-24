@@ -28,9 +28,10 @@ import { arenaMeLine, clockTime, liveEyebrow, spectatorLine, TOURNAMENT_BUTTONS 
 import { useAutojoinArming } from "../autojoin";
 import { currentPosition, displayPhase, shortSlotLabel, type ArenaViewState } from "../derive";
 import { ARENA_SHORTCUTS, useScreenKeys, useShortcutSection } from "../keys";
-import { myTournamentStateQuery, standingsQuery, tournamentDetailQuery, useJoinTournament } from "../queries";
+import { myTournamentStateQuery, standingsQuery, tournamentDetailQuery, useJoinTournament, withArenaCode } from "../queries";
 import { loadedRows, type StandingsPage } from "../standings";
 import { useNow } from "../useNow";
+import { useLabelTimeZone } from "../useTimeZone";
 import { cancelSearch, findMatch, useArenaLive, useTournamentRoom, type ArenaLive } from "../useTournamentRoom";
 import { ArenaHeader, ENDING_SOON_MS } from "../components/ArenaHeader";
 import { PairingCard, type PairingView } from "../components/PairingCard";
@@ -89,6 +90,7 @@ export function LiveArenaScreen({ snapshot: initial, me: initialMe, standings, v
   const conn = useConnection();
   const notice = useSystemNotice();
   const now = useNow({ serverNow: snapshot.serverNow, frozenNow: demo?.frozenNow });
+  const labelZone = useLabelTimeZone(viewer.timeZone); // fix-r16 item 4: no #418 from the zone
   const [phoneView, setPhoneView] = useState<PhoneView>(initialView);
   const [ended, setEnded] = useState(false);
   const [offlineSince, setOfflineSince] = useState<number | null>(null);
@@ -118,7 +120,7 @@ export function LiveArenaScreen({ snapshot: initial, me: initialMe, standings, v
     enabled: watched,
     onEnded: (_e, inGame) => {
       setEnded(true);
-      setTimeout(() => router.replace(tournamentResultsPath(slug)), inGame ? ENDED_NAV_MS : 0);
+      setTimeout(() => router.replace(withArenaCode(slug, tournamentResultsPath(slug))), inGame ? ENDED_NAV_MS : 0);
     },
     onCancelled: (e) => {
       notify.warning(e.reason === "not_enough_players" ? C.cancelledToast : C.cancelledAdminToast, { id: `tn-toast-cancelled-${slug}` });
@@ -346,7 +348,7 @@ export function LiveArenaScreen({ snapshot: initial, me: initialMe, standings, v
                     }
                   : null
               }
-              lateUntil={phase === "live" && t.lateJoinUntil && Date.parse(t.lateJoinUntil) > now ? clockTime(t.lateJoinUntil, viewer.timeZone ?? undefined) : null}
+              lateUntil={phase === "live" && t.lateJoinUntil && Date.parse(t.lateJoinUntil) > now ? clockTime(t.lateJoinUntil, labelZone) : null}
               endingSoon={viewState === "ending_soon" || (endsAt !== null && endsAt - now < ENDING_SOON_MS && phase === "live")}
               closed={phase === "finishing"}
               maintenance={maintenance}

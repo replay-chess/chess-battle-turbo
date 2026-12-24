@@ -24,6 +24,16 @@ export function portraitStorage(env: Readonly<Record<string, string | undefined>
   return { r2: { ...settings.r2, bucket: settings.r2.bucket }, mediaUrl: settings.mediaUrl };
 }
 
+/** fix-r16 item 4: whether this deployment can take a portrait upload (the admin page disables the button otherwise). */
+export function portraitUploadsConfigured(env: Readonly<Record<string, string | undefined>> = process.env): boolean {
+  try {
+    portraitStorage(env);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /** `legends/<legendRef>/<uuid>.<ext>`. */
 export function portraitKeyFor(legendRef: string, contentType: UploadRequest["contentType"], uuid: string = randomUUID()): string {
   return `legends/${legendRef}/${uuid}.${EXT[contentType]}`;

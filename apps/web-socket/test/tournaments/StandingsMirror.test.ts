@@ -182,3 +182,43 @@ describe("StandingsMirror", () => {
     assert.equal(mirror.size, 5);
   });
 });
+
+// fix-r16 item 1: an invite-only arena's room is for its participants and admins (the web's access rule).
+test("canWatch: a public arena for everyone; an invite-only one for participants and admins only", async () => {
+  const clock = new FakeClock();
+  const list = rows();
+  let inviteOnly = false;
+  let reads = 0;
+  const mirror = new StandingsMirror({
+    clock,
+    gapWaitMs: 300,
+    metrics: createMemoryMetrics(),
+    log: SILENT_LOGGER,
+    load: async () => ({ version: 0, participantCount: list.length, rows: list, inviteOnly }),
+    loadOne: async (ref) => {
+      reads++;
+      return { version: 0, participantCount: list.length, rows: list.filter((r) => r.userRef === ref), inviteOnly };
+    },
+    onDelta: () => {},
+  });
+  assert.equal(await mirror.canWatch("outsider", false), true, "public: anyone");
+  assert.equal(await mirror.canWatch("someone-else", false), true);
+  assert.equal(reads, 1, "the visibility is read once");
+
+  inviteOnly = true;
+  const priv = new StandingsMirror({
+    clock,
+    gapWaitMs: 300,
+    metrics: createMemoryMetrics(),
+    log: SILENT_LOGGER,
+    load: async () => ({ version: 0, participantCount: list.length, rows: list, inviteOnly: true }),
+    loadOne: async (ref) => ({ version: 0, participantCount: list.length, rows: list.filter((r) => r.userRef === ref), inviteOnly: true }),
+    onDelta: () => {},
+  });
+  assert.equal(await priv.canWatch("outsider", false), false, "invite-only: not a participant");
+  assert.equal(await priv.canWatch(list[0]!.userRef!, false), true, "a participant");
+  assert.equal(await priv.canWatch("outsider", true), true, "an admin");
+  await priv.ensureLoaded();
+  assert.equal(await priv.canWatch(list[1]!.userRef!, false), true, "a known participant after the load");
+  assert.equal(await priv.canWatch("outsider", false), false);
+});

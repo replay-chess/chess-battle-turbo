@@ -174,6 +174,9 @@ export function GameOverCard({ slots = {}, inSheet = false }: { slots?: ResultSl
   const player = !ctx.spectator;
   const aborted = r.method === "aborted";
   const staleCancel = isStaleFriendCancel(r, state);
+  // fix-r16 item 6: a fresh link is the creator's to send; the friend who joined through the link (friendSide) gets
+  // Back to Play only. An unknown friend side reads as the creator's view (staleCancelCopy says "Your friend joined").
+  const staleCancelCreator = staleCancel && state.friendSide !== ctx.me;
   const bot = state.mode === "BOT";
   const tournament = state.mode === "TOURNAMENT";
   // fix-r7 (staging run 9: New Challenge → Rematch → New Challenge in the first seconds): the opponent's presence as
@@ -254,16 +257,18 @@ export function GameOverCard({ slots = {}, inSheet = false }: { slots?: ResultSl
               {staleCancel ? (
                 // fix-r15: the designed Cancelled card (V3ChallengeShare `cancelled`): New Link, Back to Play.
                 <>
-                  <Suspense
-                    fallback={
-                      <button type="button" className="g-btn-p" disabled data-testid="cancelled-new-link">
-                        {BUTTONS.newLink}
-                      </button>
-                    }
-                  >
-                    <NewChallengeButton name={oppDisplayName} cancelled label={BUTTONS.newLink} testId="cancelled-new-link" />
-                  </Suspense>
-                  <Link className="g-act" href={playHubV3 ? "/play?tab=friend" : "/play"} onClick={() => trackGame("game_over_cta", { cta: "back_to_play" })} data-testid="cancelled-back-to-play">
+                  {staleCancelCreator ? (
+                    <Suspense
+                      fallback={
+                        <button type="button" className="g-btn-p" disabled data-testid="cancelled-new-link">
+                          {BUTTONS.newLink}
+                        </button>
+                      }
+                    >
+                      <NewChallengeButton name={oppDisplayName} cancelled label={BUTTONS.newLink} testId="cancelled-new-link" />
+                    </Suspense>
+                  ) : null}
+                  <Link className={staleCancelCreator ? "g-act" : "g-btn-p"} href={playHubV3 ? "/play?tab=friend" : "/play"} onClick={() => trackGame("game_over_cta", { cta: "back_to_play" })} data-testid="cancelled-back-to-play">
                     {BUTTONS.backToPlay}
                   </Link>
                 </>

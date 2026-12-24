@@ -127,17 +127,24 @@ export function participant(u: User, patch: Partial<ParticipantRecord> = {}): Pa
 /** A participant store over in-memory rows (unit tests only; the int test reads Postgres). */
 export class MemoryTournamentStore implements TournamentStore {
   loads = 0;
+  /** fix-r16 item 1: the arena's visibility as the store reads it. */
+  inviteOnly = false;
   constructor(
     public rows: ParticipantRecord[] = [],
     public version = 0,
   ) {}
   async loadParticipants(): Promise<ParticipantsLoad> {
     this.loads++;
-    return { version: this.version, participantCount: this.rows.length, rows: this.rows.map((r) => ({ ...r })) };
+    return { version: this.version, participantCount: this.rows.length, rows: this.rows.map((r) => ({ ...r })), inviteOnly: this.inviteOnly };
   }
   async loadParticipant(_id: bigint, userRef: string): Promise<ParticipantsLoad> {
     this.loads++;
-    return { version: this.version, participantCount: this.rows.length, rows: this.rows.filter((r) => r.userRef === userRef).map((r) => ({ ...r })) };
+    return {
+      version: this.version,
+      participantCount: this.rows.length,
+      rows: this.rows.filter((r) => r.userRef === userRef).map((r) => ({ ...r })),
+      inviteOnly: this.inviteOnly,
+    };
   }
 }
 
@@ -154,8 +161,12 @@ export class StubWeb implements TournamentWeb {
   finalizeAnswer: InternalFinalizeData | Error = { finalVersion: 0, podium: [] };
   tournament: { id: bigint; ref: string; name: string } | null = null;
 
+  /** Thrown by the next INT-9 calls while set (fix-r16 item 5: a 401 at boot). */
+  scheduleError: Error | null = null;
+
   async schedule(): Promise<ScheduleItem[]> {
     this.calls.push({ op: "schedule" });
+    if (this.scheduleError) throw this.scheduleError;
     return this.items;
   }
 

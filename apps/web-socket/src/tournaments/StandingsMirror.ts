@@ -138,8 +138,15 @@ export class StandingsMirror {
   >();
   private gapTimer: TimerHandle | null = null;
   private destroyed = false;
+  /** fix-r16 item 1: the arena's visibility as the last read saw it (null: not read yet). */
+  private inviteOnly: boolean | null = null;
 
   constructor(private readonly deps: MirrorDeps) {}
+
+  /** fix-r16 item 1: true for an invite-only arena, false for a public one, null before the first read. */
+  get inviteOnlyArena(): boolean | null {
+    return this.inviteOnly;
+  }
 
   get isLoaded(): boolean {
     return this.loaded;
@@ -222,6 +229,22 @@ export class StandingsMirror {
     });
     this.loading = run;
     return run;
+  }
+
+  /**
+   * fix-r16 item 1: whether `userRef` may watch the arena's room. A public arena: everyone. An invite-only one: its
+   * participants and admins only (features/tournaments/access.ts on the web is the same rule). At most one read, when
+   * the visibility is not known yet or the viewer is not a known participant of an invite-only arena.
+   */
+  async canWatch(userRef: string, admin: boolean): Promise<boolean> {
+    if (this.inviteOnly === false || admin) return true;
+    if (this.inviteOnly === true && this.byKey.has(userRef)) return true;
+    const out = await this.deps.loadOne(userRef);
+    this.inviteOnly = out.inviteOnly === true;
+    if (!this.inviteOnly) return true;
+    const rec = out.rows.find((r) => r.userRef === userRef);
+    if (rec && this.loaded && !this.byKey.has(userRef)) this.insert(rowOf(rec));
+    return rec !== undefined;
   }
 
   /** A participant the mirror does not know (lost emit): one read; true when they are a participant. */
@@ -343,6 +366,7 @@ export class StandingsMirror {
 
   // ── internals ────────────────────────────────────────────────────────────────────────────────────────────────────
   private replaceAll(out: ParticipantsLoad): void {
+    this.inviteOnly = out.inviteOnly === true;
     this.rows = out.rows.map(rowOf);
     this.byKey.clear();
     for (const r of this.rows) this.byKey.set(r.key, r);

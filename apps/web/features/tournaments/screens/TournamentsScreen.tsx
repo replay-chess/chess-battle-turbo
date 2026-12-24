@@ -24,6 +24,7 @@ import { trackTournament, useTournamentView } from "../telemetry";
 import { CTA_EVENT } from "../components/TournamentAside";
 import { listCards, myTournamentsQuery, tournamentDetailQuery, tournamentListQuery, type ListPage } from "../queries";
 import { useNow } from "../useNow";
+import { useLabelTimeZone } from "../useTimeZone";
 import { InvitePasteDialog } from "../components/InvitePasteDialog";
 import { gatedCta, TournamentAside } from "../components/TournamentAside";
 import { TournamentRow } from "../components/TournamentRow";
@@ -74,6 +75,7 @@ export function TournamentsScreen({ tab: initialTab, selected: initialSelected, 
   const [selectedSlug, setSelectedSlug] = useState<string | null>(initialSelected);
   const [inviteOpen, setInviteOpen] = useState(false);
   const now = useNow({ serverNow, frozenNow: demo?.frozenNow });
+  const labelZone = useLabelTimeZone(viewer.timeZone); // fix-r16 item 4: no #418 from the zone
 
   const list = useInfiniteQuery({
     ...tournamentListQuery(tab),
@@ -143,13 +145,19 @@ export function TournamentsScreen({ tab: initialTab, selected: initialSelected, 
   // `?cancelled=<slug>` (a cancelled tournament's page, its results or its live room sent the viewer here): the same
   // toast the live `tournament:cancelled` event shows, under the same id, so a viewer who got the event sees it once
   // (verify-1 UI finding 7: a hard load of a cancelled tournament landed here with no explanation).
+  // fix-r16 item 4 (P12 dev tester pass: the toast was gone before anyone read it): a notice on the page that stays
+  // until dismissed. Read after hydration (the server HTML has none, so no mismatch); the live event's toast still shows.
+  const [cancelledNotice, setCancelledNotice] = useState(false);
   useEffect(() => {
     if (demo) return;
-    const cancelled = new URL(window.location.href).searchParams.get("cancelled");
-    // The toast kit loads on demand here (a hard load of a cancelled tournament is rare): importing it statically put its
-    // module into this route's own chunk, over the §9.5 25 kB route budget (verify-2 plan-completeness N1).
-    if (cancelled) void import("@/components/ui/toast").then(({ notify }) => notify.warning(C.cancelledAdminToast, { id: `tn-toast-cancelled-${cancelled}` }));
+    if (new URL(window.location.href).searchParams.get("cancelled")) setCancelledNotice(true);
   }, [demo]);
+  const dismissCancelled = () => {
+    setCancelledNotice(false);
+    const url = new URL(window.location.href);
+    url.searchParams.delete("cancelled");
+    window.history.replaceState(window.history.state, "", `${url.pathname}${url.search}${url.hash}`);
+  };
 
   // Where focus goes back when the paste dialog closes: the control that had it (the button, or the list for `I`).
   const pasteReturn = useRef<HTMLElement | null>(null);
@@ -165,7 +173,7 @@ export function TournamentsScreen({ tab: initialTab, selected: initialSelected, 
 
   return (
     <div className="tn-page" data-rc-lock="" data-testid="tournaments-screen" data-state={failed ? "error" : loading ? "loading" : rows.length ? "default" : "empty"} data-tab={tab}>
-      <div className="tn-wrap">
+      <div className="tn-wrap" data-notice={cancelledNotice ? "" : undefined}>
         <header className="tn-head">
           <div className="tn-head__tt">
             <span className="tn-lbl">{H.play}</span>
@@ -176,6 +184,11 @@ export function TournamentsScreen({ tab: initialTab, selected: initialSelected, 
           </Button>
           <IconButton className="tn-phone" label={B.joinWithInvite} icon={<Link2 />} onClick={openPaste} />
         </header>
+        {cancelledNotice ? (
+          <Banner tone="warn" onDismiss={dismissCancelled} dismissLabel="Dismiss" data-testid="tournaments-cancelled-notice">
+            {C.cancelledNotice}
+          </Banner>
+        ) : null}
         <Tabs value={tab} onValueChange={(v) => setTab(v as ListTab)} className="tn-blk" style={{ gridTemplateRows: "auto minmax(0,1fr)", gap: 16 }}>
           <TabsList aria-label={H.tabsLabel} className="tn-tabs">
             {LIST_TABS.map((t) => (
@@ -247,7 +260,7 @@ export function TournamentsScreen({ tab: initialTab, selected: initialSelected, 
                         phase={displayPhase(r.card, now)}
                         registered={r.registered}
                         selected={sel?.card.slug === r.card.slug}
-                        when={whenLabel({ ...r.card, phase: displayPhase(r.card, now) }, now, viewer.timeZone ?? undefined)}
+                        when={whenLabel({ ...r.card, phase: displayPhase(r.card, now) }, now, labelZone)}
                         onSelect={() => {
                           // Phones: the first tap selects, the second opens.
                           if (sel?.card.slug === r.card.slug && window.matchMedia("(pointer: coarse)").matches) open();
@@ -274,7 +287,7 @@ export function TournamentsScreen({ tab: initialTab, selected: initialSelected, 
                 phase={selPhase}
                 registered={sel?.registered ?? false}
                 viewer={viewerKind}
-                when={sel ? whenLabel({ ...sel.card, phase: selPhase ?? sel.card.phase }, now, viewer.timeZone ?? undefined) : ""}
+                when={sel ? whenLabel({ ...sel.card, phase: selPhase ?? sel.card.phase }, now, labelZone) : ""}
                 topGameRef={null}
                 onWarm={(slug) => {
                   void qc.prefetchQuery(tournamentDetailQuery(slug, false));

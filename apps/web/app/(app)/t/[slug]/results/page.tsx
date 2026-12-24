@@ -10,7 +10,8 @@ import { tournamentResultsPath } from "@repo/contracts/http/tournaments.plain";
 import { serverBuildId } from "@/lib/api/context";
 import { requestNow } from "@/lib/api/now";
 import { getViewer } from "@/lib/auth/viewer";
-import { getMyResults, getResults, getTournamentSnapshot } from "@/lib/data/tournaments";
+import { arenaAccessFor, getMyResults, getResults, getTournamentSnapshot } from "@/lib/data/tournaments";
+import { TournamentInviteOnly } from "@/features/tournaments/TournamentInviteOnly";
 import { RealtimeBoot } from "@/lib/realtime/RealtimeBoot";
 import { createMetadata } from "@/lib/seo";
 import { resultsRedirect, tournamentSocketToken, tournamentsV3For, tournamentViewerOf } from "@/features/tournaments/pages.server";
@@ -38,12 +39,16 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
   });
 }
 
-export default async function TournamentResultsPage({ params }: { params: Params }) {
+export default async function TournamentResultsPage({ params, searchParams }: { params: Params; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const slug = decodeURIComponent((await params).slug);
   const viewer = await getViewer();
   if (!(await tournamentsV3For(viewer))) notFound();
   const snapshot = await getTournamentSnapshot(slug, await requestNow());
   if (!snapshot) notFound();
+  // fix-r16 item 1 (access.ts): the same rule as the room.
+  const c = (await searchParams).c;
+  const access = await arenaAccessFor(slug, snapshot, viewer, typeof c === "string" ? c : null);
+  if (!access.allowed) return <TournamentInviteOnly />;
   const target = resultsRedirect(slug, snapshot.tournament.phase);
   if (target) redirect(target);
   const results = await getResults(slug);
@@ -58,7 +63,7 @@ export default async function TournamentResultsPage({ params }: { params: Params
   return (
     <>
       {viewer ? <RealtimeBoot token={token} buildId={serverBuildId()} /> : null}
-      <ResultsScreen results={results} me={me} viewer={tv} />
+      <ResultsScreen results={results} me={me} viewer={tv} accessCode={access.accessCode} />
     </>
   );
 }

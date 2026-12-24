@@ -79,13 +79,15 @@ test.describe("friend game: the friend joined but never connected", { tag: p2("@
     await expect.poll(() => gameStatusOf(ref), { timeout: 30_000 }).toEqual({ status: "ABORTED", abortedBy: "stale" });
     // fix-r15 (staging 179a75a8: "Game aborted · No first move within 30 s · New Game"): the designed Cancelled card with
     // the true reason, live, after a reload, and on the friend's side.
-    const expectCancelled = async (who: typeof a, reason: RegExp) => {
+    // fix-r16 item 6 (tester pass 1a2bc824): New Link only for the creator; the friend who joined gets Back to Play.
+    const expectCancelled = async (who: typeof a, reason: RegExp, creator = true) => {
       const card = who.page.getByTestId("game-result").filter({ visible: true });
       await expect(card.getByTestId("game-result-title")).toHaveText("Challenge cancelled", { timeout: 30_000 });
       await expect(card.getByTestId("game-result-method")).toHaveText(reason);
       await expect(card).toContainText("Cancelled");
       await expect(card).not.toContainText("No first move");
-      await expect(card.getByTestId("cancelled-new-link")).toBeVisible();
+      if (creator) await expect(card.getByTestId("cancelled-new-link")).toBeVisible();
+      else await expect(card.getByTestId("cancelled-new-link")).toHaveCount(0);
       await expect(card.getByTestId("cancelled-back-to-play")).toHaveAttribute("href", /^\/play(\?tab=friend)?$/);
       await expect(card.getByTestId("aborted-new-game")).toHaveCount(0);
     };
@@ -94,6 +96,6 @@ test.describe("friend game: the friend joined but never connected", { tag: p2("@
     await expectCancelled(a, /joined but never connected, so it was cancelled after 30 minutes · not rated$/);
     await expect(a.page.getByTestId("game-result-method").filter({ visible: true })).not.toHaveText(/^You joined/);
     await b.open(ref);
-    await expectCancelled(b, /^You joined but never connected, so it was cancelled after 30 minutes · not rated$/);
+    await expectCancelled(b, /^You joined but never connected, so it was cancelled after 30 minutes · not rated$/, false);
   });
 });

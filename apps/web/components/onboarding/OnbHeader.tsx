@@ -29,10 +29,11 @@ function SignOutButton({ page, demo, testId }: { page: OnbPage | null; demo: boo
     setBusy(true);
     if (page) trackOnboarding("onb_signed_out", { step: page });
     // No `@clerk/nextjs` import in the onboarding frame (plan §9.6 budgets, FIX-1): the loaded Clerk instance. Without
-    // one (clerk-js failed to load) the sign-in page signs the session out.
+    // one (clerk-js not loaded yet, or failed) the sign-out page does it (fix-r16 item 3: /sign-in only bounced a
+    // signed-in visitor back here through the auth-page rule).
     const clerk = loadedClerk();
     if (!clerk) {
-      window.location.assign("/sign-in");
+      window.location.assign("/sign-out");
       return;
     }
     await signOutEverywhere(clerk, { redirectUrl: "/", queryClient });

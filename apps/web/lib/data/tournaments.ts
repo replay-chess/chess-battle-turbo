@@ -298,23 +298,96 @@ export async function getTournamentSnapshot(slug: string, now: Date): Promise<To
   return raw ? snapshotOf(raw, now) : null;
 }
 
+/**
+ * fix-r16 item 1: an invite-only arena's current invite code (null for a public arena or an unknown slug). Server-side
+ * only: never in a public response (D12-8); the access rule (features/tournaments/access.ts) compares against it.
+ */
+export async function inviteCodeOf(slug: string): Promise<string | null> {
+  const db = await tournamentDb();
+  return cached(
+    async () => {
+      const rows = await db.$queryRaw<{ code: string | null }[]>(
+        Prisma.sql`SELECT "inviteCode" AS code FROM tournaments WHERE slug = ${slug} AND visibility = 'INVITE'`,
+      );
+      return rows[0]?.code ?? null;
+    },
+    ["tournament-invite-code", "v1", slug],
+    [tournamentTag(slug)],
+    SNAPSHOT_CACHE_SEC,
+  );
+}
+
+/**
+ * fix-r16 item 1: whether this viewer may see the arena, and the code the client must send with its public reads
+ * (`c`, so a participant's or admin's refetch of an invite-only arena is answered). `accessCode` is null for public
+ * arenas and for viewers who may not see it.
+ */
+export async function arenaAccessFor(
+  slug: string,
+  snapshot: TournamentSnapshot,
+  viewer: Viewer | null,
+  presentedCode: string | null | undefined,
+): Promise<{ allowed: boolean; accessCode: string | null }> {
+  if (snapshot.tournament.visibility !== "invite") return { allowed: true, accessCode: null };
+  const { canSeeArena } = await import("@/features/tournaments/access");
+  const [inviteCode, me] = await Promise.all([inviteCodeOf(slug), viewer ? getMyTournamentState(viewer, slug) : Promise.resolve(null)]);
+  const allowed = canSeeArena({
+    visibility: "invite",
+    inviteCode,
+    presentedCode,
+    participant: me?.participant === true,
+    host: me?.isHost === true,
+    admin: viewer?.role === "admin",
+  });
+  return { allowed, accessCode: allowed ? inviteCode : null };
+}
+
+/**
+ * fix-r16 item 1: the public reads of an invite-only arena answer only with its code (`c`), else 404 as unknown.
+ * `visibility`, when the caller already read it (TOU-2's snapshot), spares the code read for a public arena.
+ */
+export async function requireArenaCode(slug: string, url: string, visibility?: "public" | "invite"): Promise<void> {
+  if (visibility === "public") return;
+  const code = await inviteCodeOf(slug);
+  if (code === null) return; // public (or unknown: the read itself answers 404)
+  const { inviteCodeMatches } = await import("@/features/tournaments/access");
+  if (!inviteCodeMatches(code, new URL(url).searchParams.get("c"))) throw new ApiError("not_found");
+}
+
+/** fix-r16 item 1: the `c` (invite code) of a public read's URL; the query schemas drop unknown keys, so it is read raw. */
+export function codeParam(url: string): string | null {
+  return new URL(url).searchParams.get("c");
+}
+
+/** fix-r16 item 1: a read's gate column (null/undefined: public) against the presented `c`. */
+async function codeAdmits(inviteCode: string | null | undefined, presented: string | null): Promise<boolean> {
+  if (typeof inviteCode !== "string") return true;
+  if (!inviteCode) return false;
+  const { inviteCodeMatches } = await import("@/features/tournaments/access");
+  return inviteCodeMatches(inviteCode, presented);
+}
+
 // ── TOU-6 standings ─────────────────────────────────────────────────────────────────────────────────────────────────
 export async function getStandings(
   slug: string,
   after: number,
   limit: number,
   minVersion: number | null,
+  /** fix-r16 item 1: the public route's `c`; given, an invite-only arena answers null (404) without its code. */
+  presentedCode?: string | null,
 ): Promise<{ data: StandingsData; nextCursor: string | null } | null> {
   const db = await tournamentDb();
   let page = await cached(
     () => readStandingsPage(db, slug, after, limit),
-    ["tournament-standings", "v1", slug, String(after), String(limit)],
+    // v2: the page carries the gate column (a v1 entry has none).
+    ["tournament-standings", "v2", slug, String(after), String(limit)],
     [tournamentStandingsTag(slug)],
     STANDINGS_CACHE_SEC,
   );
   // §9.3: a client that saw a newer version (socket delta) reads past the Data Cache once.
   if (page.found && minVersion !== null && page.version < minVersion) page = await readStandingsPage(db, slug, after, limit);
   if (!page.found) return null;
+  if (presentedCode !== undefined && !(await codeAdmits(page.inviteCode, presentedCode))) return null;
   const rows = standingsRows(page);
   const last = rows[rows.length - 1];
   const nextCursor = last && last.rank < page.total ? String(last.rank) : null;
@@ -322,7 +395,7 @@ export async function getStandings(
 }
 
 // ── TOU-3 participants ──────────────────────────────────────────────────────────────────────────────────────────────
-export async function getParticipants(slug: string, cursor: string | null, limit: number, q: string | null) {
+export async function getParticipants(slug: string, cursor: string | null, limit: number, q: string | null, presentedCode?: string | null) {
   let afterSeed = 0;
   if (cursor) {
     const parts = decodeCursor<[number]>(cursor, 1);
@@ -333,6 +406,8 @@ export async function getParticipants(slug: string, cursor: string | null, limit
   }
   const page = await readParticipantsPage(await tournamentDb(), slug, afterSeed, limit, q);
   if (!page.found) return null;
+  // fix-r16 item 1: the public route's `c` (given): an invite-only arena's players only with its code.
+  if (presentedCode !== undefined && !(await codeAdmits(page.inviteCode, presentedCode))) return null;
   const last = page.rows[page.rows.length - 1];
   return { rows: page.rows.map(participantRow), nextCursor: page.more && last ? encodeCursor([last.seed]) : null };
 }
@@ -353,6 +428,8 @@ interface ResultsRaw {
    * (verify-2 security 1). Undefined for a raw read made before this field existed (an older cache entry).
    */
   liveHandles?: Record<string, string | null>;
+  /** fix-r16 item 1: the invite code of an invite-only arena (null: public). Never in the payload. */
+  inviteCode?: string | null;
 }
 
 export async function readResultsRaw(db: SqlClient, slug: string): Promise<ResultsRaw | null> {
@@ -361,6 +438,7 @@ export async function readResultsRaw(db: SqlClient, slug: string): Promise<Resul
   const rows = await db.$queryRaw<Record<string, unknown>[]>(Prisma.sql`
     SELECT t.slug, t.name, t.status::text AS status, ${epochMs('t."completedAt"')} AS "completedAtMs",
            t."initialTimeSeconds" AS "initialSeconds", t."incrementSeconds", t."finalStandings",
+           CASE WHEN t.visibility = 'INVITE' THEN COALESCE(t."inviteCode", '') END AS "inviteCode",
            COALESCE((SELECT json_object_agg(u."referenceId", u.username) FROM users u
                       WHERE u."referenceId" IN (
                         SELECT e.r->>'userRef' FROM jsonb_array_elements(
@@ -382,6 +460,7 @@ export async function readResultsRaw(db: SqlClient, slug: string): Promise<Resul
     incrementSeconds: Number(r.incrementSeconds),
     finalStandings: r.finalStandings ?? null,
     liveHandles,
+    inviteCode: typeof r.inviteCode === "string" ? r.inviteCode : null,
   };
 }
 
@@ -400,10 +479,15 @@ export function withLivePerson(row: FinalStandingsRowV1, live: Record<string, st
   return { ...row, username: handle !== null && LIVE_HANDLE_RE.test(handle) ? handle : null };
 }
 
-/** TOU-11: the frozen results; null = unknown slug, "not_finished" before finalize. */
-export async function getResults(slug: string): Promise<ResultsData | null | "not_finished"> {
+/**
+ * TOU-11: the frozen results; null = unknown slug, "not_finished" before finalize. fix-r16 item 1: with
+ * `presentedCode` given (the public route), an invite-only arena answers null (404) unless it is its code; the same
+ * one statement carries the code (cache key v3: a v2 entry has no code field).
+ */
+export async function getResults(slug: string, presentedCode?: string | null): Promise<ResultsData | null | "not_finished"> {
   const db = await tournamentDb();
-  const raw = await cached(() => readResultsRaw(db, slug), ["tournament-results", "v2", slug], [tournamentTag(slug)], RESULTS_CACHE_SEC);
+  const raw = await cached(() => readResultsRaw(db, slug), ["tournament-results", "v3", slug], [tournamentTag(slug)], RESULTS_CACHE_SEC);
+  if (presentedCode !== undefined && raw && !(await codeAdmits(raw.inviteCode, presentedCode))) return null;
   return resultsOf(raw);
 }
 

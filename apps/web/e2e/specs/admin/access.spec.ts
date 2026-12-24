@@ -41,6 +41,9 @@ test.describe("admin access", { tag: [P12, "@smoke", "@state:V4Admin.forbidden"]
       await expect(view).toContainText("Ask an owner to make you an admin.");
       await expect(view.getByRole("link", { name: "Back to the App" })).toHaveAttribute("href", "/home");
       await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/);
+      // fix-r16 item 4: no admin chrome either (the nav listed Dashboard, Positions, Legends, Tournaments, Reports).
+      await expect(page.getByTestId("admin-shell")).toHaveCount(0);
+      await expect(page.getByRole("navigation", { name: /admin/i })).toHaveCount(0);
       // No admin data reaches a member.
       await expect(page.getByTestId("admin-tiles")).toHaveCount(0);
       await expect(page.getByTestId("positions-table")).toHaveCount(0);

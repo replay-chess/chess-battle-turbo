@@ -9,6 +9,8 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
+import { useAuthHint } from "./AuthHint";
+import { SIGN_OUT_HREF } from "./AccountMenu";
 import { PROVIDER_ROUTE, TOP_NAV_LINKS, currentHref } from "./nav";
 
 export function PhoneMenu() {
@@ -18,6 +20,8 @@ export function PhoneMenu() {
   const button = useRef<HTMLButtonElement>(null);
   const pathname = usePathname() ?? "/";
   const current = currentHref(TOP_NAV_LINKS, pathname);
+  // fix-r16 item 3: signed in, the phone's account entries (the desktop disc's menu): Your Profile, Sign Out.
+  const signedIn = useAuthHint().signedIn;
 
   useEffect(() => {
     if (!open) return;
@@ -72,6 +76,17 @@ export function PhoneMenu() {
             {l.label}
           </Link>
         ))}
+        {signedIn ? (
+          <>
+            <hr className="my-1 border-0 border-t border-cb-border" />
+            <Link href="/profile" prefetch={false} onClick={() => setOpen(false)} className="flex min-h-11 items-center px-3 text-sm text-cb-text no-underline" data-testid="mkt-phone-profile">
+              Your Profile
+            </Link>
+            <a href={SIGN_OUT_HREF} className="flex min-h-11 items-center px-3 text-sm text-cb-text no-underline" data-testid="mkt-phone-sign-out">
+              Sign Out
+            </a>
+          </>
+        ) : null}
       </nav>
     </div>
   );
