@@ -1,19 +1,22 @@
 package tech.playchess.replaychess.core.designsystem.component
 
-import androidx.compose.animation.AnimatedVisibility
+import android.view.accessibility.AccessibilityManager
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -23,14 +26,15 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
@@ -38,7 +42,9 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalAccessibilityManager
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.dismiss
 import androidx.compose.ui.semantics.liveRegion
@@ -47,6 +53,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import tech.playchess.replaychess.core.designsystem.generated.RcColors
 import tech.playchess.replaychess.core.designsystem.generated.RcIcon
@@ -57,53 +64,82 @@ import tech.playchess.replaychess.core.designsystem.generated.RcSpacing
 import tech.playchess.replaychess.core.designsystem.generated.RcStroke
 import tech.playchess.replaychess.core.designsystem.generated.RcTextRole
 import tech.playchess.replaychess.core.designsystem.shell.RcToast
+import tech.playchess.replaychess.core.designsystem.shell.RcToastCenter
 import tech.playchess.replaychess.core.designsystem.shell.RcToastKind
 import tech.playchess.replaychess.core.designsystem.theme.RcTheme
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /**
- * Shows [toast] at the bottom of its place, one at a time: it comes in from below, counts down and leaves. A swipe to a side
- * closes it at once. TalkBack gives people more time.
+ * Shows the toasts of [center] at the bottom of its place, one at a time: each comes in from below, counts down and leaves. A
+ * swipe to a side closes it at once. TalkBack gives people more time.
  */
 @Composable
-fun RcToastHost(toast: RcToast?, onClose: () -> Unit, modifier: Modifier = Modifier, maxWidth: Dp = RcSize.toastMaxWidth) {
-    var last by remember { mutableStateOf(toast) }
-    if (toast != null) last = toast
+fun RcToastHost(center: RcToastCenter, modifier: Modifier = Modifier, maxWidth: Dp = RcSize.toastMaxWidth) {
+    val timeFor = rememberTimeForToast()
+    SideEffect { center.timeFor = timeFor }
     val reduce = RcTheme.reduceMotion
     val rise = with(LocalDensity.current) { RcMotion.inBottom.fromY.roundToPx() }
-    AnimatedVisibility(
-        visible = toast != null,
+    AnimatedContent(
+        targetState = center.turn,
         modifier = modifier,
-        enter = fadeIn(RcMotion.inBottom.spec(reduce)) +
-            slideInVertically(RcMotion.inBottom.spec(reduce)) { if (reduce) 0 else rise },
-        exit = fadeOut(RcMotion.fade.spec(reduce)),
-    ) {
-        last?.let { shown -> key(shown) { TimedToast(shown, onClose, maxWidth) } }
+        transitionSpec = {
+            val enter = fadeIn(RcMotion.inBottom.spec(reduce)) +
+                slideInVertically(RcMotion.inBottom.spec(reduce)) { if (reduce) 0 else rise }
+            enter togetherWith fadeOut(RcMotion.fade.spec(reduce)) using SizeTransform(clip = false) { _, _ -> snap() }
+        },
+        contentAlignment = Alignment.BottomCenter,
+        label = "toast",
+    ) { turn ->
+        if (turn != null) TimedToast(center, turn, maxWidth)
+    }
+}
+
+/** Shows one [toast] that its owner keeps. The app itself shows the toasts of an [RcToastCenter]. */
+@Composable
+fun RcToastHost(toast: RcToast?, onClose: () -> Unit, modifier: Modifier = Modifier, maxWidth: Dp = RcSize.toastMaxWidth) {
+    val center = remember { RcToastCenter() }
+    val close by rememberUpdatedState(onClose)
+    LaunchedEffect(toast) {
+        if (toast == null) return@LaunchedEffect center.closeAll()
+        center.show(toast)
+        snapshotFlow { center.current }.first { it == null }
+        close()
+    }
+    RcToastHost(center, modifier, maxWidth)
+}
+
+/** What the settings of the phone ask for; with TalkBack somebody first has to find the button. */
+@Composable
+private fun rememberTimeForToast(): (RcToast) -> Long {
+    val accessibility = LocalAccessibilityManager.current
+    val context = LocalContext.current
+    return remember(accessibility, context) {
+        val reader = context.getSystemService(AccessibilityManager::class.java)
+        ({ toast ->
+            val hasButton = toast.actionLabel != null
+            val asked = accessibility
+                ?.calculateRecommendedTimeoutMillis(toast.millis, containsIcons = true, containsText = true, containsControls = hasButton)
+                ?: toast.millis
+            val least = if (hasButton && reader?.isTouchExplorationEnabled == true) LEAST_WITH_TALKBACK_MILLIS else 0
+            asked.coerceIn(maxOf(toast.millis, least), maxOf(toast.millis, MOST_MILLIS))
+        })
     }
 }
 
 @Composable
-private fun TimedToast(toast: RcToast, onClose: () -> Unit, maxWidth: Dp) {
-    val close by rememberUpdatedState(onClose)
-    val millis = LocalAccessibilityManager.current?.calculateRecommendedTimeoutMillis(
-        originalTimeoutMillis = toast.kind.millis,
-        containsIcons = true,
-        containsText = true,
-        containsControls = toast.actionLabel != null,
-    ) ?: toast.kind.millis
-    val left = remember { Animatable(1f) }
+private fun TimedToast(center: RcToastCenter, turn: RcToastCenter.Turn, maxWidth: Dp) {
+    val toast = turn.toast
+    val left = remember { Animatable((turn.left.toFloat() / center.timeFor(toast)).coerceIn(0f, 1f)) }
     val drag = remember { Animatable(0f) }
     var dragging by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
-    LaunchedEffect(Unit) {
-        left.animateTo(0f, tween(millis.coerceAtMost(Int.MAX_VALUE.toLong()).toInt(), easing = LinearEasing))
-    }
-    // Its own clock: with animations switched off the bar above ends at once.
-    LaunchedEffect(dragging) {
-        if (dragging) return@LaunchedEffect
-        delay(millis)
-        close()
+    LaunchedEffect(Unit) { left.animateTo(0f, tween(turn.left.toInt(), easing = LinearEasing)) }
+    // Its own clock: with animations switched off the line above ends at once.
+    LaunchedEffect(dragging, center.waiting.isEmpty()) {
+        if (dragging || center.turn !== turn) return@LaunchedEffect
+        delay(center.untilTurnIsOver())
+        if (center.turn === turn) center.turnIsOver()
     }
     var width by remember { mutableIntStateOf(1) }
     RcToastCard(
@@ -119,7 +155,7 @@ private fun TimedToast(toast: RcToast, onClose: () -> Unit, maxWidth: Dp) {
                     if (abs(drag.value) > width * DISMISS_SHARE || abs(velocity) > DISMISS_SPEED) {
                         val end = if (drag.value + velocity > 0) width * 1.2f else -width * 1.2f
                         drag.animateTo(end, RcMotion.fade.spec(false))
-                        close()
+                        center.close(toast)
                     } else {
                         drag.animateTo(0f, RcMotion.fade.spec(false))
                     }
@@ -130,15 +166,24 @@ private fun TimedToast(toast: RcToast, onClose: () -> Unit, maxWidth: Dp) {
                 drawContent()
             },
         timeLeft = { left.value },
-        onClose = onClose,
+        onClose = { center.close(toast) },
         maxWidth = maxWidth,
+        // Once is enough: it comes back only to be seen and pressed.
+        speaks = !turn.isTold,
     )
 }
 
 private const val DISMISS_SHARE = 0.35f
 private const val DISMISS_SPEED = 1500f
+private const val LEAST_WITH_TALKBACK_MILLIS = 20_000L
 
-/** The drawing of a toast. [timeLeft] 1 to 0 is the bar at its bottom. */
+/** Some settings ask for "until I close it": others wait behind it. */
+private const val MOST_MILLIS = 120_000L
+
+/** From this text size on the button of a toast goes below its words, which then have the whole width. */
+private const val TALL_FROM = 1.5f
+
+/** The drawing of a toast. [timeLeft] 1 to 0 is the bar at its bottom. [speaks]: TalkBack says it when it appears. */
 @Composable
 fun RcToastCard(
     toast: RcToast,
@@ -146,12 +191,28 @@ fun RcToastCard(
     timeLeft: () -> Float = { 1f },
     onClose: () -> Unit = {},
     maxWidth: Dp = RcSize.toastMaxWidth,
+    speaks: Boolean = true,
 ) {
     val colors = RcTheme.colors
     val timer = colors.toastTimer
     val still = RcTheme.reduceMotion
-    val (icon, tint) = toast.kind.look(colors)
-    Row(
+    val hasButton = toast.actionLabel != null
+    val isTall = hasButton && LocalDensity.current.fontScale >= TALL_FROM
+    val button: @Composable (Modifier) -> Unit = { place ->
+        toast.actionLabel?.let { label ->
+            RcButton(
+                label,
+                {
+                    // Closed first: what the button does may show the next one.
+                    onClose()
+                    toast.onAction?.invoke()
+                },
+                place,
+                variant = RcButtonVariant.Text,
+            )
+        }
+    }
+    Column(
         modifier
             .widthIn(max = maxWidth)
             .fillMaxWidth()
@@ -167,31 +228,25 @@ fun RcToastCard(
                 }
             }
             .semantics(mergeDescendants = false) {
-                liveRegion = if (toast.kind == RcToastKind.Error) LiveRegionMode.Assertive else LiveRegionMode.Polite
+                if (speaks) liveRegion = if (toast.kind == RcToastKind.Error) LiveRegionMode.Assertive else LiveRegionMode.Polite
                 dismiss {
                     onClose()
                     true
                 }
             }
+            .testTag("toast")
             .heightIn(min = RcSize.toastMinHeight)
-            .padding(start = 14.dp, end = if (toast.actionLabel == null) 14.dp else RcSpacing.s4),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-        verticalAlignment = Alignment.CenterVertically,
+            .padding(start = 14.dp, end = if (hasButton && !isTall) RcSpacing.s4 else 14.dp),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.End,
     ) {
-        RcIconImage(icon, tint = tint)
-        RcText(toast.text, RcTextRole.ButtonSecondary, Modifier.weight(1f).padding(vertical = RcSpacing.s8), color = colors.text)
-        toast.actionLabel?.let { label ->
-            Box(Modifier.padding(horizontal = RcSpacing.s12)) {
-                RcButton(
-                    label,
-                    {
-                        toast.onAction?.invoke()
-                        onClose()
-                    },
-                    variant = RcButtonVariant.Text,
-                )
-            }
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+            val (icon, tint) = toast.kind.look(colors)
+            RcIconImage(icon, tint = tint)
+            RcText(toast.text, RcTextRole.ButtonSecondary, Modifier.weight(1f).padding(vertical = RcSpacing.s8), color = colors.text)
+            if (!isTall) button(Modifier.padding(horizontal = RcSpacing.s12))
         }
+        if (isTall) button(Modifier)
     }
 }
 

@@ -21,6 +21,8 @@ import javax.inject.Inject
  *
  * `--es rc_socket live-middlegame` starts a socket script of the scenario.
  *
+ * `--es rc_store pending` makes the store of a scenario behave that way: see `FixtureStore.Behaviour`.
+ *
  * `--es rc_server local` asks the server on this Mac (`http://10.0.2.2:3100` in the emulator) instead of the dev deployment.
  * Accounts, data and the socket are the same.
  *
@@ -44,6 +46,7 @@ internal class DebugLaunchHook @Inject constructor(
             Log.i("ReplayChess", "Fixture scenario: $scenario")
         }
         if (intent.getStringExtra("rc_server") == "local") options.apiOrigin = LOCAL_SERVER
+        options.store = intent.getStringExtra("rc_store")?.takeIf(String::isNotBlank)
         options.socketScript = intent.getStringExtra("rc_socket")?.takeIf(String::isNotBlank)
         intent.getStringExtra("rc_ticket")?.takeIf(String::isNotBlank)?.let { tickets.get().start(it) }
         val route = intent.getStringExtra("rc_route")?.takeIf(String::isNotBlank)
