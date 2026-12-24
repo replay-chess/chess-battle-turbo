@@ -221,6 +221,26 @@ public enum ProfileTab: String, CaseIterable, Hashable, Sendable {
     case overview, games, stats, milestones
 }
 
+/// What the report sheet is about (ARCHITECTURE R35). The sheet asks for the reason and a note and sends it.
+///
+///     navigator.present(.report(.coachAnswer(ref: message.ref)))
+public enum ReportTarget: Hashable, Sendable {
+    /// `ref` is the person's reference id; `username` lets the sheet offer "Block" afterwards.
+    case player(ref: String, name: String, username: String? = nil)
+    /// What a player did in one game.
+    case game(ref: String, playerRef: String, name: String, username: String? = nil)
+    /// A tournament made by a player: its host is reported, with the tournament's name in the note.
+    case tournament(name: String, hostRef: String, hostName: String)
+    /// An answer of the AI coach, by its message ref.
+    case coachAnswer(ref: String)
+    /// A shared position, by its code.
+    case sharedPosition(code: String)
+    /// A Mistake Bank card, by its `cardRef`. Members only.
+    case mistake(ref: String, fen: String)
+    /// Members only.
+    case puzzle(id: String, fen: String)
+}
+
 public enum SettingsSection: String, CaseIterable, Hashable, Sendable {
     case board, pieces, sounds, training, appearance, notifications, account, connected
 }
