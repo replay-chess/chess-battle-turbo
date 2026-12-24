@@ -12,6 +12,8 @@ final class AppNavigator: Navigator {
         let root: AppRoute
         var path: [AppRoute] = []
         var isFullScreen: Bool { root.traits.presentation == .fullScreen }
+        /// A sheet (`rcSheet`): one short thing without a stack. It closes before another screen opens.
+        var isPanel: Bool { !isFullScreen }
     }
 
     private(set) var root = RootScreen.launching
@@ -27,10 +29,10 @@ final class AppNavigator: Navigator {
     /// Screens above the sign-in screen: public ones only.
     private(set) var guestStack: [AppRoute] = []
     private(set) var modals: [Modal] = []
-    /// A page of our site in the in-app browser.
-    var browserURL: IdentifiedURL?
     /// Opened as soon as somebody is signed in and set up.
     private(set) var pending: AppRoute?
+    /// The app's last word before a sheet or cover opens.
+    @ObservationIgnored var mayPresent: (AppRoute) -> Bool = { _ in true }
 
     private let router: LinkRouter
     private let analytics: any AnalyticsProtocol
@@ -83,7 +85,6 @@ final class AppNavigator: Navigator {
         stacks = [:]
         guestStack = []
         modals = []
-        browserURL = nil
         if !keepingPending { pending = nil }
     }
 
@@ -96,11 +97,24 @@ final class AppNavigator: Navigator {
     private func go(_ target: LinkTarget?) -> Bool {
         switch target {
         case .route(let route): open(route)
-        case .web(let url): browserURL = IdentifiedURL(url: url)
-        case .external(let url): openExternally(url)
+        // Bad ids in a link that belongs to the app. Anything else is a page that only the web has.
+        case .web(let url) where Self.isOurs(url): return false
+        case .web(let url), .external(let url): openExternally(url)
         case nil: return false
         }
         return true
+    }
+
+    /// What the app claims of the site (`apps/web/lib/native/association.ts`), without the shared reviews, which have no
+    /// screen here.
+    private static let families: Set<String> = [
+        "play", "queue", "challenge", "join", "s", "game", "tournaments", "t", "join-tournament", "review", "train", "games", "settings",
+        "onboarding", "home", "coach", "practice", "learn", "legends", "openings", "analysis", "u", "p", "profile", "native",
+    ]
+
+    private static func isOurs(_ url: URL) -> Bool {
+        guard let first = url.path().split(separator: "/").first else { return true }
+        return families.contains(String(first)) || first.hasPrefix("@")
     }
 
     /// Opens a route from outside a screen (a link, a push) in its own tab.
@@ -117,7 +131,6 @@ final class AppNavigator: Navigator {
         case .main:
             guard traits.presentation == .push else { return present(route) }
             modals = []
-            browserURL = nil
             let target = traits.tab ?? tab
             visited.insert(target)
             tab = target
@@ -157,6 +170,7 @@ final class AppNavigator: Navigator {
     func push(_ route: AppRoute) {
         let traits = route.traits
         guard traits.presentation == .push else { return present(route) }
+        closePanels()
         if root == .main {
             // A tab's first screen has no way back, so it opens in its own tab.
             if traits.topBar == .brand { return open(route) }
@@ -178,6 +192,7 @@ final class AppNavigator: Navigator {
     }
 
     func present(_ route: AppRoute) {
+        guard mayPresent(route) else { return }
         if root == .signedOut {
             if route == .signIn, guestStack.isEmpty { return modals = [] }
             if route.traits.access != .anyone { return askToSignIn(for: route) }
@@ -192,12 +207,14 @@ final class AppNavigator: Navigator {
             if !modals.isEmpty { modals.removeLast() }
             return present(route)
         }
+        closePanels()
         if let top = modals.indices.last {
-            if modals[top].path.isEmpty {
-                modals[top] = Modal(root: route)
-            } else {
-                modals[top].path[modals[top].path.count - 1] = route
+            // The first screen of a cover is the cover itself.
+            guard !modals[top].path.isEmpty else {
+                modals.removeLast()
+                return push(route)
             }
+            modals[top].path[modals[top].path.count - 1] = route
         } else if root == .main {
             if stacks[tab, default: []].isEmpty { stacks[tab] = [route] } else { stacks[tab]![stacks[tab]!.count - 1] = route }
         } else if root == .signedOut {
@@ -205,6 +222,10 @@ final class AppNavigator: Navigator {
             openAsGuest(route)
         }
         analytics.screen(route.name)
+    }
+
+    private func closePanels() {
+        while modals.last?.isPanel == true { modals.removeLast() }
     }
 
     func pop() {
@@ -242,6 +263,25 @@ final class AppNavigator: Navigator {
 
     func open(path: String) { open(link: path) }
 
+    // MARK: The place
+
+    /// Opens after the next sign-in, unless a link waits already.
+    func wait(for route: AppRoute) { pending = pending ?? route }
+
+    /// The screen that somebody whose session ended comes back to.
+    var placeToReturn: AppRoute? { root == .main && topRoute.isKept ? topRoute : nil }
+
+    /// Before the first `.main`: the tabs as they were.
+    func restore(_ place: AppPlace) {
+        for tab in AppTab.allCases {
+            guard let kept = place.tabs[tab.rawValue] else { continue }
+            if let root = router.route(kept.root), root.traits.topBar == .brand, root.traits.tab == tab { roots[tab] = root }
+            // The first one that this build cannot open ends the stack.
+            stacks[tab] = Array(kept.stack.map(router.route).prefix { $0 != nil }.compactMap(\.self))
+        }
+        tab = place.tab
+    }
+
     // MARK: For the shell's views
 
     /// A tap in the tab bar: another tab keeps its place; the current one goes back to its first screen, then to its top.
@@ -261,6 +301,7 @@ final class AppNavigator: Navigator {
 
     var guestPath: Binding<[AppRoute]> { Binding { self.guestStack } set: { self.guestStack = $0 } }
 
+    /// The person closed the panel at `level`, or whatever lies above it.
     func modal(at level: Int, fullScreen: Bool) -> Binding<Modal?> {
         Binding {
             guard self.modals.indices.contains(level), self.modals[level].isFullScreen == fullScreen else { return nil }
@@ -292,9 +333,4 @@ final class AppNavigator: Navigator {
     }
 
     var isShowingGame: Bool { if case .game = topRoute, root == .main { true } else { false } }
-}
-
-struct IdentifiedURL: Identifiable, Hashable {
-    let url: URL
-    var id: String { url.absoluteString }
 }

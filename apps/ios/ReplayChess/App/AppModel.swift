@@ -20,12 +20,28 @@ final class AppModel {
     /// The person's own room on the socket: it opens and closes the connection with the session, keeps the membership and the
     /// badges up to date, and follows the app to the background and back.
     private let events: UserEvents?
+    let connectivity: Connectivity
+    let notificationAsk: NotificationAsk
+    private let defaults: UserDefaults
+    /// The session ended by itself; the sheet above the sign-in screen says so.
+    private(set) var ended: EndedSession?
+    /// Whose place waits for them to sign in again.
+    @ObservationIgnored private var returning: EndedSession?
+    /// Banners the person closed. Until the app starts again.
+    private var closedBanners: Set<String> = []
+    /// The version whose banner the person closed, on this device.
+    private var closedVersion: String?
+    /// The notice of planned work that the person went past, to what works without the server.
+    private var passedNotice: String?
+    @ObservationIgnored private var didRestore = false
+
+    private static let closedVersionKey = "update.closed"
 
     convenience init(config: AppConfig, options: LaunchOptions, services: AppServices, push: PushCenter = PushCenter()) {
         self.init(config: config, options: options, parts: AppParts(services: services), push: push)
     }
 
-    init(config: AppConfig, options: LaunchOptions, parts: AppParts, push: PushCenter) {
+    init(config: AppConfig, options: LaunchOptions, parts: AppParts, push: PushCenter, defaults: UserDefaults = .standard) {
         self.config = config
         self.options = options
         self.parts = parts
@@ -33,10 +49,14 @@ final class AppModel {
         self.push = push
         navigator = AppNavigator(router: LinkRouter(config: config), analytics: services.analytics)
         events = UserEvents(services)
+        connectivity = Connectivity(watches: !options.usesFixtures, isOffline: options.fixtures == "offline")
+        self.defaults = defaults
+        notificationAsk = NotificationAsk(defaults: defaults)
+        closedVersion = options.usesFixtures ? nil : defaults.string(forKey: Self.closedVersionKey)
         RCFonts.register()
+        navigator.mayPresent = { [weak self] in self?.mayPresent($0) ?? true }
         events?.onNotice = { [weak self] in self?.show($0) }
         events?.start()
-        updateRoot()
         #if DEBUG
         if let link = options.route, RCGallery.Target(route: link) == nil {
             if let route = AppRoute(debugName: link) { navigator.open(route) } else { navigator.open(link: link) }
@@ -67,15 +87,102 @@ final class AppModel {
 
     // MARK: Root
 
+    /// Nothing covers a game that is being played.
     var rootInputs: RootInputs {
-        RootInputs(
+        let inGame = navigator.isShowingGame
+        return RootInputs(
             session: services.session.state, me: services.session.me, loadFailed: services.session.loadError != nil,
-            planDeclinedBy: services.prefs.device.planDeclinedBy, updateRequired: services.system.updateRequired != nil
-                || services.realtime.status == .upgradeRequired,
-            closedForMaintenance: (services.system.notice?.closesApp ?? false) && services.session.me?.user.role != .admin)
+            planDeclinedBy: services.prefs.device.planDeclinedBy,
+            updateRequired: !inGame && (services.system.updateRequired != nil || services.realtime.status == .upgradeRequired),
+            closedForMaintenance: !inGame && isClosed && services.session.me?.user.role != .admin
+                && services.system.notice?.id != passedNotice)
     }
 
-    func updateRoot() { navigator.setRoot(RootScreen(rootInputs)) }
+    /// Whenever `rootInputs` change. `place`: what the system kept of the last run (`savePlace`).
+    func updateRoot(place: String? = nil) {
+        let next = RootScreen(rootInputs)
+        if next == .signedOut, navigator.root.isPerson, services.session.endedElsewhere {
+            returning = EndedSession(ref: lastPerson, route: navigator.placeToReturn)
+            ended = returning
+        }
+        if let ref = services.session.me?.user.ref { lastPerson = ref }
+        if next == .main {
+            ended = nil
+            if let returning, returning.ref == services.session.me?.user.ref, let route = returning.route { navigator.wait(for: route) }
+            returning = nil
+            if !didRestore, let place { restore(place) }
+            didRestore = true
+        }
+        navigator.setRoot(next)
+    }
+
+    @ObservationIgnored private var lastPerson: String?
+
+    /// "Sign In Again" and "Use a Different Account": the sign-in screen is below the sheet.
+    func closeEndedSession(keepsPlace: Bool) {
+        ended = nil
+        if !keepsPlace { returning = nil }
+    }
+
+    // MARK: Planned work, versions
+
+    private var isClosed: Bool { services.system.notice?.closesApp ?? false }
+
+    var noticeBanner: NoticeBanner? {
+        guard let banner = NoticeText.banner(services.system.notice, now: services.clock.now), !closedBanners.contains(banner.key) else { return nil }
+        return banner
+    }
+
+    func dismiss(_ banner: NoticeBanner) { closedBanners.insert(banner.key) }
+
+    /// A newer version in the store, until the person closes the line about it.
+    var newVersion: (name: String, url: URL)? {
+        guard let update = services.system.updateAvailable, let name = update.minVersion, name != closedVersion, let url = update.storeURL
+        else { return nil }
+        return (name, url)
+    }
+
+    func dismissNewVersion() {
+        closedVersion = newVersion?.name
+        if !options.usesFixtures { defaults.set(closedVersion, forKey: Self.closedVersionKey) }
+    }
+
+    /// Bot games and what is stored work while the server is closed; the person must be known on this device.
+    var canUseOffline: Bool { services.session.me != nil && services.session.state == .signedIn }
+
+    /// Past the maintenance screen, to `route`. The banner stays.
+    func useOffline(_ route: AppRoute) {
+        passedNotice = services.system.notice?.id
+        updateRoot()
+        navigator.open(route)
+    }
+
+    // MARK: The place
+
+    /// Keeps where the person is, for a start after the system ended the app in the background. Returns the key to it: the
+    /// system throws that away when the person closes the app by hand, and then the app starts at Home.
+    func savePlace() -> String? {
+        guard navigator.root == .main, let ref = services.session.me?.user.ref else { return nil }
+        let place = navigator.place(now: services.clock.now)
+        do { try services.files.write(place, AppPlace.file, of: ref) } catch { return nil }
+        return place.id.uuidString
+    }
+
+    private func restore(_ key: String) {
+        guard let ref = services.session.me?.user.ref, let place = services.files.read(AppPlace.self, AppPlace.file, of: ref),
+            place.id.uuidString == key, place.isFresh(services.clock.now)
+        else { return }
+        navigator.restore(place)
+    }
+
+    // MARK: Notifications
+
+    private func mayPresent(_ route: AppRoute) -> Bool {
+        guard case .notificationPrompt(let entry) = route else { return true }
+        guard navigator.root == .main, notificationAsk.allows(entry, permission: services.push.permission, now: services.clock.now) else { return false }
+        notificationAsk.shown(entry)
+        return true
+    }
 
     // MARK: Front and back
 
@@ -116,8 +223,10 @@ final class AppModel {
 
     // MARK: Links and pushes
 
-    /// A universal link or one of the app's own schemes.
-    func open(_ url: URL) { navigator.open(url: url) }
+    /// A universal link or one of the app's own schemes. One that leads nowhere says so.
+    func open(_ url: URL) {
+        if !navigator.open(url: url) { navigator.open(.notFound(path: url.path())) }
+    }
 
     /// The tapped notification's path. One that this build cannot open leads home.
     func openPush(path: String) {

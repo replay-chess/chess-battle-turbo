@@ -13,11 +13,23 @@ import RCFeatureTournaments
 import RCFeatureTrain
 import SwiftUI
 
-/// Asks a route's feature for its screen.
+/// A route's screen: the shell's own, or the one of its feature.
 struct FeatureScreens: View {
     let route: AppRoute
 
     var body: some View {
+        switch route {
+        case .account: AccountPanel()
+        case .privacyChoices: PrivacyPanel()
+        case .notificationPrompt: NotificationPanel()
+        case .maintenance: MaintenanceScreen()
+        case .updateRequired: UpdateScreen()
+        case .notFound(let path): NotFoundScreen(path: path)
+        default: feature
+        }
+    }
+
+    @ViewBuilder private var feature: some View {
         switch route.traits.feature {
         case .auth: AuthFeature.screen(for: route)
         case .home: HomeFeature.screen(for: route)

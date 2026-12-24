@@ -8,6 +8,8 @@ import SwiftUI
 struct RootView: View {
     let app: AppModel
     @Environment(\.scenePhase) private var phase
+    /// The key to `AppModel.savePlace`. The system keeps it for the next start, and forgets it when the person closes the app.
+    @SceneStorage("place") private var place: String?
 
     var body: some View {
         let navigator = app.navigator
@@ -16,7 +18,14 @@ struct RootView: View {
             .background { RCColor.bg.ignoresSafeArea() }
             .rcToastHost(app.toasts)
             .modifier(Modals(navigator: navigator, toasts: app.toasts, level: 0))
-            .modifier(Browser(navigator: navigator))
+            .rcSheet(isPresented: endedIsShown, isClosable: false) {
+                if let ended = app.ended {
+                    SessionEndedPanel(
+                        ended: ended, again: { app.closeEndedSession(keepsPlace: true) }, other: { app.closeEndedSession(keepsPlace: false) })
+                }
+            }
+            .environment(app)
+            .environment(\.isOffline, app.connectivity.isOffline)
             .environment(\.services, app.services)
             .environment(\.navigator, navigator)
             .modifier(DesignSettings(services: app.services))
@@ -30,13 +39,17 @@ struct RootView: View {
                 if let url = activity.webpageURL { app.open(url) }
             }
             // Also at the start: the session can be restored before the first frame.
-            .onChange(of: app.rootInputs, initial: true) { app.updateRoot() }
+            .onChange(of: app.rootInputs, initial: true) { app.updateRoot(place: place) }
             .task(id: app.services.session.me?.user.ref) { await app.viewerChanged(app.services.session.me?.user.ref) }
             .onChange(of: app.services.prefs.device.consent, initial: true) { _, consent in
                 app.services.analytics.setConsent(consent)
             }
             .task(id: phase) { if phase == .active { await app.becameActive() } }
-            .onChange(of: phase) { if phase == .background { app.wentToBackground() } }
+            .onChange(of: phase) {
+                guard phase == .background else { return }
+                place = app.savePlace()
+                app.wentToBackground()
+            }
     }
 
     @ViewBuilder private var content: some View {
@@ -47,13 +60,15 @@ struct RootView: View {
         #endif
     }
 
+    private var endedIsShown: Binding<Bool> { Binding { app.ended != nil } set: { _ in } }
+
     @ViewBuilder private var root: some View {
         switch app.navigator.root {
         case .launching: LaunchView()
         case .signedOut: GuestStack(navigator: app.navigator)
         case .onboarding(let step): RouteScreen(route: .onboarding(step))
         case .main: TabShell(navigator: app.navigator, services: app.services)
-        case .unreachable: UnreachableView(session: app.services.session)
+        case .unreachable: UnreachableScreen(session: app.services.session)
         case .maintenance: RouteScreen(route: .maintenance)
         case .updateRequired: RouteScreen(route: .updateRequired)
         }
@@ -71,46 +86,19 @@ struct RootView: View {
 
 /// The same picture as the launch screen of Info.plist, so that nothing jumps while the session is restored.
 private struct LaunchView: View {
+    @State private var isSlow = false
+
     var body: some View {
         ZStack {
             Color("LaunchBackground").ignoresSafeArea()
             Image("LaunchMark").accessibilityHidden(true)
+            // Only where nothing is stored and the network is slow.
+            if isSlow { RCSpinner(size: RCSize.iconTab).offset(y: 110) }
         }
         .ignoresSafeArea()
+        .task { if (try? await Task.sleep(for: .seconds(2))) != nil { isSlow = true } }
         .accessibilityElement()
         .accessibilityLabel("Loading ReplayChess")
-    }
-}
-
-/// Signed in, but the server does not answer and this device has nothing stored.
-private struct UnreachableView: View {
-    let session: any SessionStoreProtocol
-    @State private var isTrying = false
-
-    var body: some View {
-        VStack(spacing: RCSpacing.s16) {
-            RCIcon.offline.view(size: RCSize.iconEmpty).foregroundStyle(RCColor.textSoft)
-            Text("Couldn't Load Your Account").rcTextStyle(RCType.cardSerif).foregroundStyle(RCColor.text)
-            Text("Check your connection and try again.").rcTextStyle(RCType.body).foregroundStyle(RCColor.textSoft)
-            Button {
-                isTrying = true
-                Task {
-                    try? await session.refresh()
-                    isTrying = false
-                }
-            } label: {
-                Text(isTrying ? "Trying Again…" : "Try Again")
-                    .rcTextStyle(RCType.button)
-                    .foregroundStyle(RCColor.onAccent)
-                    .padding(.horizontal, RCSpacing.buttonPaddingPrimary)
-                    .frame(minHeight: RCSize.buttonLarge)
-                    .background(RCColor.accent)
-            }
-            .buttonStyle(.plain)
-            .disabled(isTrying)
-        }
-        .multilineTextAlignment(.center)
-        .padding(RCSpacing.screenMargin)
     }
 }
 
@@ -142,16 +130,24 @@ struct Modals: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .sheet(item: navigator.modal(at: level, fullScreen: false)) { screen($0) }
-            .fullScreenCover(item: navigator.modal(at: level, fullScreen: true)) { screen($0) }
-    }
-
-    private func screen(_ modal: AppNavigator.Modal) -> some View {
-        ModalScreen(navigator: navigator, toasts: toasts, modal: modal, level: level)
+            .rcSheet(item: navigator.modal(at: level, fullScreen: false), title: \.panelTitle) { modal in
+                FeatureScreens(route: modal.root)
+                    .accessibilityElement(children: .contain)
+                    .accessibilityIdentifier("screen-\(modal.root.name)")
+                    .modifier(Modals(navigator: navigator, toasts: toasts, level: level + 1))
+            }
+            .fullScreenCover(item: navigator.modal(at: level, fullScreen: true)) { modal in
+                CoverScreen(navigator: navigator, toasts: toasts, modal: modal, level: level)
+            }
     }
 }
 
-private struct ModalScreen: View {
+extension AppNavigator.Modal {
+    /// The questions have a title of their own, in the serif.
+    fileprivate var panelTitle: String? { if case .notificationPrompt = root { nil } else { root.traits.title } }
+}
+
+private struct CoverScreen: View {
     let navigator: AppNavigator
     let toasts: RCToastCenter
     let modal: AppNavigator.Modal
@@ -165,18 +161,8 @@ private struct ModalScreen: View {
                     RouteScreen(route: route, isTop: path.wrappedValue.last == route, below: below(route, in: path.wrappedValue))
                 }
         }
-        .environment(\.shellLayout, ShellLayout(isSheet: !modal.isFullScreen))
-        // Square, with the design's own grabber (`05` §10 "Sheet"). A sheet chooses its heights itself with
-        // `presentationDetents`; without them it is as tall as the system's large sheet.
-        .overlay(alignment: .top) {
-            if !modal.isFullScreen {
-                Capsule().fill(RCColor.borderStrong).frame(width: RCSize.grabberWidth, height: RCSize.grabberHeight)
-                    .padding(.top, RCSpacing.s8).accessibilityHidden(true)
-            }
-        }
-        .presentationCornerRadius(0)
-        .presentationDragIndicator(.hidden)
-        .presentationBackground(RCColor.surface)
+        .environment(\.shellLayout, ShellLayout())
+        .presentationBackground(RCColor.bg)
         .rcToastHost(toasts)
         .modifier(Modals(navigator: navigator, toasts: toasts, level: level + 1))
     }

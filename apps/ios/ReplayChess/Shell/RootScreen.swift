@@ -14,6 +14,16 @@ enum RootScreen: Hashable {
     case updateRequired
 }
 
+extension RootScreen {
+    /// Somebody's own screens are there.
+    var isPerson: Bool {
+        switch self {
+        case .main, .onboarding: true
+        case .launching, .signedOut, .unreachable, .maintenance, .updateRequired: false
+        }
+    }
+}
+
 struct RootInputs: Equatable {
     var session: SessionState
     var me: Me?

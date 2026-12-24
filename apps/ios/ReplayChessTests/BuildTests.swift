@@ -51,7 +51,15 @@ struct BuildTests {
             let domains = try #require(plist["com.apple.developer.associated-domains"] as? [String])
             let links = domains.filter { $0.hasPrefix("applinks:") }.map { $0.dropFirst(9).split(separator: "?")[0] }.map(String.init)
             #expect(links == ["www.playchess.tech"] + extra)
+            // Nothing the app does not use (ARCHITECTURE R34).
+            #expect(plist["com.apple.developer.usernotifications.time-sensitive"] == nil)
         }
+    }
+
+    @Test("no background mode, and no question of the system that the app never asks")
+    func permissions() {
+        #expect(info["UIBackgroundModes"] == nil)
+        #expect(info.keys.filter { $0.hasSuffix("UsageDescription") }.isEmpty)
     }
 
     @Test("the three products belong to this bundle id")

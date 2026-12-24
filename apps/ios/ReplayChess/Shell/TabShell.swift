@@ -8,8 +8,6 @@ struct ShellLayout: Equatable {
     var isWide = false
     /// 0 when there is no tab bar, or when the keyboard covers it.
     var tabBarInset: CGFloat = 0
-    /// Inside a sheet: its own ground, and room for the grabber.
-    var isSheet = false
 
     /// Landscape windows from 840 pt on: an iPad on its side, an unfolded phone (`ref/fold`, 904 × 640). An upright iPad
     /// keeps the tab bar, as on the web.
@@ -31,20 +29,51 @@ extension EnvironmentValues {
 struct TabShell: View {
     let navigator: AppNavigator
     let services: AppServices
+    @Environment(\.rcReduceMotion) private var reduceMotion
     @State private var keyboard = KeyboardWatcher()
+    @State private var consentHeight: CGFloat = 0
 
     var body: some View {
         GeometryReader { window in
             let wide = ShellLayout.isWide(CGSize(
                 width: window.size.width + window.safeAreaInsets.leading + window.safeAreaInsets.trailing,
                 height: window.size.height + window.safeAreaInsets.top + window.safeAreaInsets.bottom))
+            let bar = wide ? 0 : RCSize.tabBar
+            let card = asksConsent ? consentHeight : 0
             HStack(spacing: 0) {
                 if wide { rail }
-                tabs(layout: ShellLayout(isWide: wide, tabBarInset: wide || keyboard.isVisible ? 0 : RCSize.tabBar))
+                tabs(layout: ShellLayout(isWide: wide, tabBarInset: (keyboard.isVisible ? 0 : bar) + card))
+                    .overlay(alignment: .bottom) {
+                        if asksConsent {
+                            ConsentCard(maxHeight: window.size.height * 0.5)
+                                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { consentHeight = $0 }
+                                .background { if wide { RCColor.surface.ignoresSafeArea(edges: .bottom) } }
+                                .padding(.bottom, bar)
+                                .transition(.opacity)
+                        }
+                    }
                     .overlay(alignment: .bottom) { if !wide { tabBar } }
-                    .rcToastInset(wide || navigator.topRoute.traits.hidesTabBar ? 0 : RCSize.tabBar)
+                    .animation(RCMotion.fade.animation(reduceMotion: reduceMotion), value: asksConsent)
+                    .rcToastInset(navigator.topRoute.traits.hidesTabBar ? 0 : bar + card)
             }
+            .background { shortcuts }
         }
+    }
+
+    /// The question about analytics comes once, on Home and on nothing else (`docs/native/analysis/11` §13).
+    private var asksConsent: Bool { services.prefs.device.consent == nil && navigator.topRoute == .home }
+
+    /// ⌘1 to ⌘5 and ⌘, with a keyboard. The system lists them while ⌘ is held.
+    private var shortcuts: some View {
+        ZStack {
+            ForEach(Array(AppTab.allCases.enumerated()), id: \.element) { i, tab in
+                Button(tab.title) { select(tab) }.keyboardShortcut(KeyEquivalent(Character("\(i + 1)")))
+            }
+            Button("Settings") { navigator.push(.settings()) }.keyboardShortcut(",")
+        }
+        .opacity(0)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
     }
 
     private func tabs(layout: ShellLayout) -> some View {
@@ -69,7 +98,8 @@ struct TabShell: View {
 
     private var items: [RCTabItem<AppTab>] {
         AppTab.allCases.map { tab in
-            let dot = tab == .train && services.session.me?.badges?.trainDot == true
+            // Not `trainDot`: that is also true for cards that are due, and those get no dot (`apps/web` useTrainDot.ts).
+            let dot = tab == .train && services.session.flag("weakness") && services.session.me?.badges?.weaknessReady == true
             return RCTabItem(id: tab, title: tab.title, icon: tab.icon, badge: dot ? "New weakness profile" : nil)
         }
     }

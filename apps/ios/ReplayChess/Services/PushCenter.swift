@@ -10,6 +10,7 @@ import UserNotifications
 final class PushCenter: NSObject, PushProtocol {
     private(set) var permission = PushPermission.notDetermined
     private(set) var isRegistered = false
+    private(set) var nextReminderAt: Date?
 
     /// Opens the path of a tapped notification.
     @ObservationIgnored var onOpen: (String) -> Void = { _ in }
@@ -61,14 +62,16 @@ final class PushCenter: NSObject, PushProtocol {
     func detach() async {
         isRegistered = false
         guard let api, session?.isSignedIn == true else { return }
-        _ = try? await api.send(APIRequest<NoContent>(.delete, "/api/me/push-devices", query: [("deviceId", deviceID)], cache: .none))
+        _ = try? await api.send(.removePushDevice(deviceId: deviceID))
     }
 
     // MARK: Life of the app
 
     func becameActive() async {
         await readPermission()
-        guard permission == .allowed, defaults.bool(forKey: Self.wishKey) else { return }
+        guard permission == .allowed else { return }
+        try? await UNUserNotificationCenter.current().setBadgeCount(0)
+        guard defaults.bool(forKey: Self.wishKey) else { return }
         // Apple's rule: ask at every launch, the token can change. The answer comes to `received(token:)`.
         if token == nil { UIApplication.shared.registerForRemoteNotifications() } else { await register() }
     }
@@ -99,27 +102,21 @@ final class PushCenter: NSObject, PushProtocol {
         else { return }
         isSending = true
         defer { isSending = false }
-        let body = Body(token: token, appId: config.bundleID, deviceId: deviceID, appVersion: config.version)
+        #if DEBUG
+        let environment = PushDeviceRegistration.Environment.sandbox
+        #else
+        let environment = PushDeviceRegistration.Environment.production
+        #endif
+        let device = PushDeviceRegistration(
+            token: token, environment: environment, appId: config.bundleID, deviceId: deviceID, appVersion: config.version)
         do {
-            _ = try await api.send(APIRequest<JSONValue>(.post, "/api/me/push-devices", body: body, cache: .none))
+            let answer = try await api.value(.registerPushDevice(device))
             // The viewer may have changed while the answer was on its way.
-            isRegistered = session?.me?.user.ref == viewer
+            guard session?.me?.user.ref == viewer else { return }
+            (isRegistered, nextReminderAt) = (true, answer.nextReminderAt)
         } catch {
             isRefused = !error.isTransient
         }
-    }
-
-    private struct Body: Encodable {
-        var transport = "apns"
-        var token: String
-        #if DEBUG
-        var apnsEnv = "sandbox"
-        #else
-        var apnsEnv = "production"
-        #endif
-        var appId: String
-        var deviceId: String
-        var appVersion: String
     }
 
     /// One id for this app on this device, lower case.
