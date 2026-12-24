@@ -138,6 +138,23 @@ describe("P12 tournament routes (Postgres)", { skip: TEST_URL ? false : "TEST_DA
     const unknown = await w.call(w.routes.invite, "GET", `/api/tournament-invites/22222222`, null, { params: { code: "22222222" } });
     assert.equal(unknown.res.status, 404);
 
+    // fix-r16 item 1: the public reads of an invite-only arena answer only with its code (404 as an unknown slug
+    // otherwise), so its name and player list never reach someone who just has the slug.
+    for (const [h, path] of [
+      [w.routes.get, `/api/tournaments/${slug}`],
+      [w.routes.participants, `/api/tournaments/${slug}/participants`],
+      [w.routes.standings, `/api/tournaments/${slug}/standings`],
+    ] as const) {
+      const hidden = await w.call(h, "GET", path, null, P(slug));
+      assert.equal(hidden.res.status, 404, `${path} without the code`);
+      assert.equal(hidden.json.error.code, "not_found");
+      assert.ok(!JSON.stringify(hidden.json).includes("Member"), `${path}: no player data`);
+      const wrongCode = await w.call(h, "GET", `${path}?c=ZZZZZZZZ`, null, P(slug));
+      assert.equal(wrongCode.res.status, 404, `${path} with a wrong code`);
+      const shown = await w.call(h, "GET", `${path}?c=${pasted}`, null, P(slug));
+      assert.equal(shown.res.status, 200, `${path} with the code (as pasted): ${JSON.stringify(shown.json)}`);
+    }
+
     const list = await w.call(w.routes.list, "GET", "/api/tournaments?tab=upcoming&limit=20", null);
     assert.ok(!ListTournamentsData.parse(list.json.data).items.some((c) => c.slug === slug), "invite-only is never listed");
     const mine = await w.call(w.routes.mine, "GET", "/api/me/tournaments", m[1]!);

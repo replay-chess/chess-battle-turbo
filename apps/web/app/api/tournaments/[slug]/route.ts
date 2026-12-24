@@ -14,9 +14,9 @@ export const maxDuration = 10;
 
 export const GET = route({ ...tournamentsEndpoints.get, envGate: tournamentsV3EnvGate }, async (ctx) => {
   // fix-r16 item 1: an invite-only arena answers only with its code (`c`), else 404 as an unknown slug (access.ts).
-  await requireArenaCode(ctx.params.slug, ctx.req.url);
   const snapshot = await getTournamentSnapshot(ctx.params.slug, ctx.now);
   if (!snapshot) throw new ApiError("not_found");
+  await requireArenaCode(ctx.params.slug, ctx.req.url, snapshot.tournament.visibility);
   ctx.cacheTags(tournamentTag(ctx.params.slug));
   return snapshot;
 });

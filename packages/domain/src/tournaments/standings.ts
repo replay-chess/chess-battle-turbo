@@ -37,19 +37,25 @@ export interface StandingsPage {
   version: number;
   total: number;
   rows: StandingSource[];
+  /** fix-r16 item 1: an invite-only arena's code ("" when it has none), null for a public one. Never in a payload. */
+  inviteCode?: string | null;
 }
+
+/** fix-r16 item 1: the gate column of the reads below, from the `t` CTE (null for a public arena). */
+const INVITE_CODE_SQL = Prisma.raw(`CASE WHEN visibility = 'INVITE' THEN COALESCE("inviteCode", '') END AS "inviteCode"`);
+const inviteCodeOf = (v: unknown): string | null => (typeof v === "string" ? v : null);
 
 /** One statement: the version, the active participant count and the ranks `after+1 … after+limit`. */
 export function standingsPageSql(slug: string, after: number, limit: number): Prisma.Sql {
   return Prisma.sql`
-    WITH t AS (SELECT id, "standingsVersion" AS version FROM tournaments WHERE slug = ${slug}),
+    WITH t AS (SELECT id, "standingsVersion" AS version, ${INVITE_CODE_SQL} FROM tournaments WHERE slug = ${slug}),
     r AS (
       -- The tournament id as a scalar (an InitPlan, not a join): the window then reads tournament_participants_rank_idx in
       -- rank order with no Sort (QA: standings-rank-index, phase-12 plan §9.2).
       SELECT p.*, ${RANK_WINDOW("p")} AS rank
         FROM tournament_participants p
        WHERE p."tournamentId" = (SELECT id FROM t) AND p."withdrawnAt" IS NULL)
-    SELECT t.version, (SELECT count(*)::int FROM r) AS total, r.rank::int AS rank, ${standingColumnsSql("r", "u")}
+    SELECT t.version, t."inviteCode", (SELECT count(*)::int FROM r) AS total, r.rank::int AS rank, ${standingColumnsSql("r", "u")}
       FROM t
       LEFT JOIN r ON r.rank > ${after} AND r.rank <= ${after + limit}
       LEFT JOIN users u ON u.id = r."userId"
@@ -63,6 +69,7 @@ export async function readStandingsPage(db: SqlClient, slug: string, after: numb
     found: true,
     version: Number(rows[0]!.version ?? 0),
     total: Number(rows[0]!.total ?? 0),
+    inviteCode: inviteCodeOf(rows[0]!.inviteCode),
     rows: rows.filter((r) => r.rank !== null && r.rank !== undefined).map(standingSourceOf),
   };
 }
@@ -97,14 +104,14 @@ export function participantsPageSql(slug: string, afterSeed: number, limit: numb
                   OR s."plUsername" ILIKE ${like})`
     : Prisma.empty;
   return Prisma.sql`
-    WITH t AS (SELECT id, "hostUserId" FROM tournaments WHERE slug = ${slug}),
+    WITH t AS (SELECT id, "hostUserId", ${INVITE_CODE_SQL} FROM tournaments WHERE slug = ${slug}),
     s AS (
       SELECT ${SEED_WINDOW("p")} AS seed, ${epochMs('p."joinedAt"')} AS "joinedAtMs",
              (p."userId" IS NOT NULL AND p."userId" = t."hostUserId") AS host, ${personColumnsSql("u", "p", "pl")}
         FROM tournament_participants p JOIN t ON p."tournamentId" = t.id
         LEFT JOIN users u ON u.id = p."userId"
        WHERE p."withdrawnAt" IS NULL)
-    SELECT true AS found, s.* FROM t LEFT JOIN s ON s.seed > ${afterSeed} ${filter}
+    SELECT true AS found, t."inviteCode", s.* FROM t LEFT JOIN s ON s.seed > ${afterSeed} ${filter}
      ORDER BY s.seed
      LIMIT ${limit + 1}`;
 }
@@ -115,12 +122,13 @@ export async function readParticipantsPage(
   afterSeed: number,
   limit: number,
   q: string | null,
-): Promise<{ found: boolean; rows: ParticipantSource[]; more: boolean }> {
+): Promise<{ found: boolean; rows: ParticipantSource[]; more: boolean; inviteCode?: string | null }> {
   const rows = await db.$queryRaw<Record<string, unknown>[]>(participantsPageSql(slug, afterSeed, limit, q));
   if (!rows.length) return { found: false, rows: [], more: false };
   const real = rows.filter((r) => r.seed !== null && r.seed !== undefined);
   return {
     found: true,
+    inviteCode: inviteCodeOf(rows[0]!.inviteCode),
     more: real.length > limit,
     rows: real.slice(0, limit).map((r) => ({
       seed: Number(r.seed),
