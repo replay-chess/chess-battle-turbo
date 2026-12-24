@@ -107,15 +107,19 @@ const P4_ACTIVATION_KB = 165;
  * ActivationCard +93 lines, activation-copy +82, ActivatingStep +75) and 7c635966 (`plan=lifetime` accepted). Measured
  * 165.2 kB on that morning's build, 167.5 kB after (verify build env, ci-resume r5). /onboarding/done and
  * /checkout/activating keep 165 (measured 160.7 and 148.7).
+ * Clerk Core 3 (clerk-core3, 2026-12-25): 168 → 170 kB. The same verify build measured 167.5 kB on d1837f2e and
+ * 169.5 kB with @clerk/nextjs 7.15.3 / @clerk/clerk-js 6.50.6 (no other change); /onboarding/link likewise 139.8 →
+ * 140.4 kB, so the link step gets 141 kB (P4_LINK_KB) as confirm has. Next whole kB above the measurement.
  */
-const P4_ONB_ACTIVATING_KB = 168;
+const P4_LINK_KB = 141;
+const P4_ONB_ACTIVATING_KB = 170;
 const P4_CONNECTED_KB = 230;
 const P4_ONBOARDING_STEPS = ["welcome", "link", "confirm", "level", "goals", "plan"];
 const P4_ROUTE_BUDGETS = [
   ...P4_ONBOARDING_STEPS.map((step) => ({
     route: `/onboarding/(flow)/${step}/page`,
     label: `/onboarding/${step}`,
-    maxKB: step === "confirm" ? P4_CONFIRM_KB : P4_STEP_KB,
+    maxKB: step === "confirm" ? P4_CONFIRM_KB : step === "link" ? P4_LINK_KB : P4_STEP_KB,
     noEngine: true,
   })),
   { route: "/onboarding/(flow)/activating/page", label: "/onboarding/activating", maxKB: P4_ONB_ACTIVATING_KB, noEngine: true },
@@ -256,7 +260,10 @@ const p12Row = (page, label, routeKB, refuse) => ({
 const P12_ROUTE_BUDGETS = [
   // The list page sits in the `(list)` route group since fix round 14b (f50faef0: its loading.tsx wraps it alone), as the
   // room does below; the URL is unchanged.
-  p12Row("tournaments/(list)", "/tournaments", 25, ["chess.js"]),
+  // Clerk Core 3 (clerk-core3, 2026-12-25): route 25 → 26 kB. Its files no other route loads measured 24.7 kB on d1837f2e
+  // and 25.8 kB with the Clerk Core 3 SDK, no page change: webpack regrouped shared vendor modules (the dialog
+  // primitives' chunk is now this route's alone). Next whole kB above the measurement.
+  p12Row("tournaments/(list)", "/tournaments", 26, ["chess.js"]),
   // The room page sits in the `(room)` route group so its loading.tsx wraps it alone (app/loading-boundaries.test.ts).
   p12Row("t/[slug]/(room)", "/t/[slug]", 45),
   p12Row("t/[slug]/join", "/t/[slug]/join", 20, ["chess.js"]),
@@ -389,7 +396,10 @@ const P13_MIDDLEWARE = {
   // The base WITHOUT Phase 13 (plan §9.4: P13's own growth counts against the +2 kB; verify-1 re-run N11). Re-measured
   // at the Phase 13 merge onto dev: the dev tip 0492a43f (fix rounds 5-13 and Phase 12; 669 B over f2ac48ad's 115,849 B,
   // none of it P13's) built with the verify build's env, `server/middleware.js` gzip -9 (node zlib level 9, as below); the merged tree measured 118,072 B (+1.55 kB, P13's own).
-  baseline: { commit: "0492a43f (dev before the P13 merge)", gzipBytes: 116_518 },
+  // Clerk Core 3 (clerk-core3, 2026-12-25): + the SDK's own growth, measured on the verify build: 118,072 B on d1837f2e
+  // (as at the P13 merge) → 131,278 B with @clerk/nextjs 7.15.3 (@clerk/backend 3), no middleware change: +13,206 B.
+  // P13's own +1.55 kB still counts against maxDeltaKB.
+  baseline: { commit: "0492a43f (dev before the P13 merge) + the Clerk Core 3 SDK (+13,206 B)", gzipBytes: 116_518 + 13_206 },
   maxDeltaKB: 2,
   maxKB: 150,
 };
