@@ -292,8 +292,9 @@ describe("P12 admin tournament routes (Postgres)", { skip: TEST_URL ? false : "T
     const newCode = new URL(AdminTournamentDetail.parse(rotated.json.data).inviteUrl).pathname.split("/").pop()!;
     assert.notEqual(newCode, code);
     const oldLink = await w.join(slug, m[3]!, { body: { inviteCode: code } });
-    assert.equal(oldLink.res.status, 403, "every shared link stops working");
-    assert.equal(oldLink.json.error.details.reason, "invite_required");
+    // fix-r17 F3: a stale code answers as an unknown slug (404), not 403 invite_required.
+    assert.equal(oldLink.res.status, 404, "every shared link stops working");
+    assert.equal(oldLink.json.error.code, "not_found");
 
     const v4 = AdminTournamentDetail.parse(rotated.json.data).version;
     const s = await w.call(w.routes.start, "POST", `/api/tournaments/${slug}/start`, admin, { body: {}, ...S(slug) });
@@ -323,8 +324,8 @@ describe("P12 admin tournament routes (Postgres)", { skip: TEST_URL ? false : "T
     assert.notEqual(newCode, oldCode, "the code rotated with the visibility");
     const outsider = await w.user("member", "SawTheLink");
     const old = await w.join(slug, outsider, { body: { inviteCode: oldCode } });
-    assert.equal(old.res.status, 403, JSON.stringify(old.json));
-    assert.equal(old.json.error.details.reason, "invite_required");
+    assert.equal(old.res.status, 404, JSON.stringify(old.json)); // fix-r17 F3: as an unknown slug
+    assert.equal(old.json.error.code, "not_found");
     assert.equal((await w.join(slug, outsider, { body: { inviteCode: newCode } })).res.status, 201, "the new link admits");
     // A save that leaves the visibility as it is keeps the code (an edit never revokes links by surprise).
     const v2 = AdminTournamentDetail.parse((await w.call(w.routes.adminOne, "GET", `/api/admin/tournaments/${slug}`, admin, S(slug))).json.data).version;
