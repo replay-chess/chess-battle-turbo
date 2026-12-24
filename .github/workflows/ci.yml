@@ -210,7 +210,9 @@ jobs:
     needs: verify
     # 2 vCPU: migrations, seeds and the int suites are mostly I/O and Postgres bound (Blacksmith bills per vCPU-minute).
     runs-on: blacksmith-2vcpu-ubuntu-2404
-    timeout-minutes: 30
+    # The int suites run one package (and, for the worker and socket, one file) at a time: ~12 min locally on Apple
+    # silicon (ci-resume 2026-12-24), so a 2 vCPU runner needs room; more vCPUs would not speed up a serial run.
+    timeout-minutes: 45
     services:
       db:
         image: postgres:17-alpine
