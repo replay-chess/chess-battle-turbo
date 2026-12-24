@@ -9,6 +9,8 @@ export const ONBOARDING_EXEMPT_PREFIXES = [
   "/settings/connected",
   "/settings/account",
   "/settings/membership",
+  // fix-r17 F2: signing out works in every account state (mid-onboarding was sent to /onboarding/plan first).
+  "/sign-out",
 ] as const;
 
 /** Whether `pathname` is one of the prefixes or below one. */
