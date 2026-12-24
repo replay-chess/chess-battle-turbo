@@ -68,7 +68,9 @@ private struct MemberHome: View {
         } else if let home = model.home.value {
             if isWide { wide(home) } else { narrow(home) }
         } else if let failure = LoadFailure(model.home, "your home page") {
-            LoadFailureView(failure: failure) { await model.home.load(fresh: true) }
+            RCLoadFailure(failure.title, message: failure.message, isOffline: failure.isOffline, wait: failure.wait) {
+                await model.home.load(fresh: true)
+            }
         } else {
             HomeSkeleton(isWide: isWide)
         }
@@ -170,43 +172,10 @@ struct MemberGateCard: View {
     var body: some View {
         let gate = MemberGate(
             reason, offer: "The coach reviews every game you play, turns your mistakes into puzzles and plans your training.", keep: "training")
-        RCCard(padding: .hero) {
-            VStack(alignment: .leading, spacing: RCSpacing.s16) {
-                if RCArt.membership.isAvailable {
-                    RCArt.membership.image.resizable().scaledToFit().frame(width: 112, height: 112)
-                        .frame(maxWidth: .infinity).accessibilityHidden(true)
-                }
-                VStack(alignment: .leading, spacing: RCSpacing.s8) {
-                    Text(verbatim: gate.title).rcTextStyle(RCType.cardSerif).foregroundStyle(RCColor.text).accessibilityAddTraits(.isHeader)
-                    Text(verbatim: gate.message).rcTextStyle(RCType.body).foregroundStyle(RCColor.textSoft)
-                }
-                if reason == .trialAvailable {
-                    RCFeatureList(["A review of every game", "A Mistake Bank from your own games", "A Weakness Profile and drills"])
-                }
-                RCButton(gate.button, size: .large, fills: true) { navigator.showPaywall(reason) }
-            }
-        }
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("member-gate")
-    }
-}
-
-/// The first load failed. After "too many requests" the button comes back when the wait is over.
-struct LoadFailureView: View {
-    let failure: LoadFailure
-    let retry: @MainActor () async -> Void
-    @State private var end: Date?
-
-    var body: some View {
-        TimelineView(.periodic(from: .now, by: 1)) { context in
-            let left = end.map { max(0, $0.timeIntervalSince(context.date)) } ?? 0
-            RCErrorState(
-                failure.title,
-                message: left > 0 ? "\(failure.message) Try again in \(RCCountdown.text(left))." : failure.message,
-                art: failure.isOffline ? .offline : .error500, retry: left > 0 ? nil : retry)
-        }
-        .onChange(of: failure, initial: true) { _, failure in
-            end = failure.wait.map { Date.now.addingTimeInterval(Double($0.components.seconds)) }
-        }
+        RCMemberGate(
+            gate.title, message: gate.message, button: gate.button,
+            features: reason == .trialAvailable
+                ? ["A review of every game", "A Mistake Bank from your own games", "A Weakness Profile and drills"] : []
+        ) { navigator.showPaywall(reason) }
     }
 }

@@ -8,6 +8,7 @@ import SwiftUI
 struct HomeHeader: View {
     let home: Home
     let isOffline: Bool
+    @Environment(\.dynamicTypeSize) private var textSize
 
     var body: some View {
         VStack(alignment: .leading, spacing: RCSpacing.s8) {
@@ -15,7 +16,11 @@ struct HomeHeader: View {
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityIdentifier("home-greeting")
             let pills = HomeText.pills(home)
-            if !pills.isEmpty || isOffline {
+            if textSize.isAccessibilitySize {
+                // A pill is one line, and large text needs more.
+                Text(verbatim: pills.joined(separator: " · ")).rcTextStyle(RCType.rating).foregroundStyle(RCColor.textSoft)
+                RCOfflineChip(isOffline: isOffline)
+            } else if !pills.isEmpty || isOffline {
                 RCFlow(spacing: RCSpacing.s8) {
                     ForEach(pills, id: \.self) { RCTag($0, size: .metric) }
                     RCOfflineChip(isOffline: isOffline)
