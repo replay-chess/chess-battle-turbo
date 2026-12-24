@@ -131,7 +131,9 @@ assert.match(pricing.body, /"@type":"FAQPage"/);
 const help = await fetchPage("/help");
 assert.equal(help.response.status, 200);
 assert.match(help.body, /"@type":"FAQPage"/);
-assert.match(help.body, /Can I try ReplayChess before paying\?/);
+// The trial question: the pre-v3 help page's wording, or the v3 FAQ's (content/help.ts; seo-r1: the old wording alone
+// failed every NEXT_PUBLIC_PUBLIC_V3 build).
+assert.match(help.body, /Can I try ReplayChess before paying\?|Is there a free trial\?/);
 
 // The free guest demo (/try) is gone: its old links redirect (P1: → /pricing, permanent; P8 with the public Learn
 // pages: → the legend positions, 307/308 by environment).
@@ -145,6 +147,12 @@ if (learnPublic) {
 
 for (const pathname of ["/community", "/docs/api", "/careers"]) {
   const page = await fetchPage(pathname);
+  // The v3 site (NEXT_PUBLIC_PUBLIC_V3) sends /docs/api to /help (307, 308 in production; seo-r1: this script still
+  // expected the pre-v3 page).
+  if (pathname === "/docs/api" && [307, 308].includes(page.response.status)) {
+    assert.match(page.response.headers.get("location") ?? "", /\/help$/, "/docs/api redirects to /help");
+    continue;
+  }
   assert.equal(page.response.status, 200);
   assert.match(
     page.body,
@@ -164,7 +172,7 @@ for (const slug of publishedSlugs) {
   );
   if (houseSlugs.has(slug)) {
     assert.match(body, /"author":\{"@type":"Organization","@id":"[^"]+\/#organization","name":"ReplayChess"/, `${pathname} needs the Organization author`);
-    assert.ok(!body.includes('"@type":"Person","name":"Rohit Pandit"'), `${pathname} must not name a person as author`);
+    assert.ok(!body.includes('"author":{"@type":"Person"'), `${pathname} must not name a person as author`);
     continue;
   }
   assert.match(
@@ -172,11 +180,14 @@ for (const slug of publishedSlugs) {
     /"@type":"Person","name":"Rohit Pandit"/,
     `${pathname} needs named author schema`,
   );
-  assert.match(
-    body,
-    /\/images\/authors\/rohit-pandit\.webp/,
-    `${pathname} needs the optimized author image`,
-  );
+  // The pre-v3 article shows the author's photo; the v3 article (data-testid="blog-post-v3") draws initials.
+  if (!body.includes('data-testid="blog-post-v3"')) {
+    assert.match(
+      body,
+      /\/images\/authors\/rohit-pandit\.webp/,
+      `${pathname} needs the optimized author image`,
+    );
+  }
   assert.match(
     body,
     /\/blog\/author\/rohit-pandit/,
@@ -303,9 +314,11 @@ for (const [file, prefix] of catalogueSitemaps) {
   );
   const locs = parseSitemapXml(catalogue.body).map((u) => new URL(u.loc).pathname);
   assert.ok(locs.length > 0, `${file} must contain at least one URL`);
+  // seo-r1: the openings sitemap also lists the curated (indexable) drill pages of those openings.
+  const prefixes = file === "/sitemap-openings.xml" && learnPublic ? [prefix, "/learn/openings/drill/"] : [prefix];
   assert.ok(
-    locs.every((pathname) => pathname.startsWith(prefix)),
-    `${file} must only contain ${prefix} URLs`,
+    locs.every((pathname) => prefixes.some((p) => pathname.startsWith(p))),
+    `${file} must only contain ${prefixes.join(" or ")} URLs`,
   );
   if (learnPublic) {
     const cuids = locs.filter((pathname) => CUID.test(pathname.split("/").pop()!));
