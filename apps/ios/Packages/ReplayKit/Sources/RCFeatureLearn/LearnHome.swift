@@ -6,13 +6,15 @@ import SwiftUI
 /// place and its search while another one shows.
 struct LearnHome: View {
     enum Section: String, CaseIterable, Hashable {
-        case legends, positions, openings
+        case legends, positions, openings, legendsGuide, openingsGuide
 
         var title: String {
             switch self {
             case .legends: "Legends"
             case .positions: "Positions"
             case .openings: "Openings"
+            case .legendsGuide: "Guide: Learning from Legends"
+            case .openingsGuide: "Guide: Openings"
             }
         }
     }
@@ -54,6 +56,8 @@ struct LearnHome: View {
         case .legends: LegendsSection { self.section = .positions }
         case .positions: PositionsSection { self.section = .legends }
         case .openings: OpeningsSection()
+        case .legendsGuide: LegendsGuideSection { self.section = .legends }
+        case .openingsGuide: OpeningsGuideSection { self.section = .openings }
         }
     }
 }
