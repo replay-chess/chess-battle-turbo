@@ -142,7 +142,11 @@ private fun KeepInTheMiddle(list: LazyListState, index: Int, count: Int) {
     val reduce = RcTheme.reduceMotion
     var isPlaced by remember(list) { mutableStateOf(false) }
     LaunchedEffect(index, count) {
-        if (index < 0) return@LaunchedEffect
+        if (index < 0) {
+            // The position before the first move: the line shows its beginning again.
+            if (isPlaced) list.animateScrollToItem(0)
+            return@LaunchedEffect
+        }
         val shown = list.layoutInfo.visibleItemsInfo
         val width = (shown.firstOrNull { it.index == index } ?: shown.firstOrNull())?.size ?: 0
         val offset = -(list.layoutInfo.viewportSize.width - width) / 2

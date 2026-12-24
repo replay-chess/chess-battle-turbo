@@ -23,6 +23,12 @@ interface Navigator {
     /** Shows [tab] as it was left. When it is already shown, goes back to its first screen. */
     fun switchTab(tab: AppTab)
 
+    /**
+     * How often the first screen of [tab] was asked for with [push] while it was already there. A first screen with sections
+     * goes to the section of its route when this number grows: the person may have moved to another one since. Compose state.
+     */
+    fun timesReopened(tab: AppTab): Int = 0
+
     /** The membership screen. Use it only when a member feature was asked for (ruling R12). */
     fun showPaywall(reason: PaywallReason = PaywallReason.Required)
 
