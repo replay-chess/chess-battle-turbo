@@ -26,6 +26,8 @@ public final class SessionStore: SessionStoreProtocol {
     /// Grows when the session starts or ends: an answer that was asked for before belongs to nobody.
     @ObservationIgnored private var epoch = 0
     @ObservationIgnored private var isEnding = false
+    /// Somebody signed in while the last session was still being ended.
+    @ObservationIgnored private var isAwaited = false
 
     private enum Key {
         static let installed = "rc.installed"
@@ -79,6 +81,7 @@ public final class SessionStore: SessionStoreProtocol {
         defaults.set(true, forKey: Key.installed)
         guard isOldInstall || wasSignedOut else { return false }
         if state == .restoring { state = .signedOut }
+        api.personLeaves()
         await endSession(of: user)
         return true
     }
@@ -91,7 +94,8 @@ public final class SessionStore: SessionStoreProtocol {
         Task { [weak self] in
             for wait in [5, 15] + Array(repeating: 60, count: 60) {
                 try? await Task.sleep(for: .seconds(wait))
-                guard let self, self.state == .signedOut, await !self.endsSession() else { return }
+                // Not the session of somebody who is just coming in.
+                guard let self, self.state == .signedOut, await self.auth.userID() == user, await !self.endsSession() else { return }
             }
         }
     }
@@ -105,10 +109,15 @@ public final class SessionStore: SessionStoreProtocol {
     private func begin() async {
         defaults.set(true, forKey: Key.installed)
         defaults.removeObject(forKey: Key.signedOutUser)
-        guard state != .signedIn, !isEnding else { return }
+        guard !isEnding else {
+            isAwaited = true
+            return
+        }
+        guard state != .signedIn else { return }
         epoch += 1
         let now = epoch
-        if let stored = await api.cached(.me()), now == epoch { await show(stored.value) }
+        api.personArrives()
+        if let stored = await api.cached(.me()), now == epoch { await show(stored.value, now) }
         guard now == epoch else { return }
         loadError = nil
         endedElsewhere = false
@@ -132,9 +141,10 @@ public final class SessionStore: SessionStoreProtocol {
         await api.forgetPeople()
     }
 
-    /// From here on nobody is signed in.
+    /// From here on nobody is signed in, and nothing that the person asked for counts.
     private func leave() async {
         epoch += 1
+        api.personLeaves()
         refreshing = nil
         refreshedAt = nil
         for part in parts { await part.personChanged(nil) }
@@ -143,11 +153,12 @@ public final class SessionStore: SessionStoreProtocol {
         state = .signedOut
     }
 
-    private func show(_ next: Me) async {
+    /// `started`: the epoch in which it was asked for. The parts take their time, and the person may leave meanwhile.
+    private func show(_ next: Me, _ started: Int) async {
         if next.user.ref != me?.user.ref {
-            for part in parts { await part.personChanged(next.user.ref) }
+            for part in parts where started == epoch { await part.personChanged(next.user.ref) }
         }
-        me = next
+        if started == epoch { me = next }
     }
 
     // MARK: me
@@ -169,7 +180,8 @@ public final class SessionStore: SessionStoreProtocol {
         do {
             let answer = try await api.value(.me())
             guard started == epoch else { return .failure(APIError(code: .cancelled)) }
-            await show(answer)
+            await show(answer, started)
+            guard started == epoch else { return .failure(APIError(code: .cancelled)) }
             loadError = nil
             refreshedAt = clock.now
             return .success(())
@@ -217,7 +229,6 @@ public final class SessionStore: SessionStoreProtocol {
     private func end(sendsFirst: Bool) async {
         guard state == .signedIn, !isEnding else { return }
         isEnding = true
-        defer { isEnding = false }
         endedElsewhere = !sendsFirst
         let ref = me?.user.ref
         let user = await auth.userID()
@@ -230,6 +241,10 @@ public final class SessionStore: SessionStoreProtocol {
         if let ref { for part in parts { await part.forget(ref) } }
         await api.forgetPeople()
         await endSession(of: user)
+        isEnding = false
+        guard isAwaited else { return }
+        isAwaited = false
+        if await auth.userID() != nil { await begin() }
     }
 
     private func run(_ steps: [@MainActor () async -> Void]) async {

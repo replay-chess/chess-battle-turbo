@@ -40,7 +40,7 @@ scripts/run-sim.sh --release                                       # gives the s
 | Bot games, practice, puzzles, lessons, review steps | `BotGame`, `PracticeSession`, `PuzzleRun`, `OpeningRun`, `LessonPlayer`, `MomentRun`, `GameLine`, `GameGrades` (RCChess) with `services.engine`, the one engine of the app |
 | Now | `services.clock`, never `Date()` |
 | Sounds, haptics | `services.sounds.play(.move)`, and `.prepare()` before a board; `@Environment(\.rcHaptic)`. Settings are applied for you |
-| A short message | `@Environment(\.toasts) var toasts`, `toasts?.show("Link copied.", kind: .success)` |
+| A short message | `@Environment(\.toasts) var toasts`, `toasts?.show("Link copied.", kind: .success)`. Several wait for each other and all are seen. Messages about the same thing share an id and replace each other: `toasts?.show(RCToast("Illegal: the knight is pinned", id: "game"))`. `seconds:` for another time, `toasts?.dismiss(id:)` when the thing is over |
 | Pictures | `RCAvatarView`, or `LazyImage` of NukeUI. `AsyncImage` shows nothing in fixture mode |
 | Paywall, other screens | `navigator.showPaywall(…)`, `navigator.push(…)`, `.present(…)`, `.open(path:)` |
 

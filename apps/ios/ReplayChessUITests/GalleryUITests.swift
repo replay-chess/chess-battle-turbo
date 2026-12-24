@@ -129,6 +129,35 @@ final class GalleryUITests: XCTestCase {
         assertGone(app.buttons["Undo"])
     }
 
+    /// A challenge that stays a minute, and two short ones that came with it: all three are seen, the challenge comes back,
+    /// its button works, and a swipe closes a toast, also one that starts on the button.
+    func testToastsTakeTurns() {
+        open("overlays")
+        let start = app.buttons["Three Toasts"]
+        XCTAssertTrue(start.waitForExistence(timeout: 15))
+        start.tap()
+        let challenge = app.staticTexts["Vera challenges you to a new game (5+3)"]
+        XCTAssertTrue(challenge.waitForExistence(timeout: 3))
+        XCTAssertTrue(app.staticTexts["Link copied."].waitForExistence(timeout: 9))
+        XCTAssertFalse(challenge.exists)
+        XCTAssertTrue(app.staticTexts["Your export is ready."].waitForExistence(timeout: 6))
+        XCTAssertTrue(challenge.waitForExistence(timeout: 6))
+        sleep(8)
+        XCTAssertTrue(challenge.exists, "stays longer than others of its kind")
+        app.buttons["Accept"].tap()
+        XCTAssertTrue(app.staticTexts["Last: accepted"].waitForExistence(timeout: 5))
+        assertGone(challenge)
+
+        start.tap()
+        XCTAssertTrue(challenge.waitForExistence(timeout: 5))
+        let button = middle(of: app.buttons["Accept"])
+        button.press(forDuration: 0.05, thenDragTo: button.withOffset(CGVector(dx: 0, dy: 120)))
+        XCTAssertTrue(app.staticTexts["Link copied."].waitForExistence(timeout: 2), "the next one follows at once")
+        XCTAssertFalse(challenge.exists)
+        middle(of: app.staticTexts["Link copied."]).press(forDuration: 0.05, thenDragTo: middle(of: app.staticTexts["Link copied."]).withOffset(CGVector(dx: 260, dy: 0)))
+        XCTAssertTrue(app.staticTexts["Your export is ready."].waitForExistence(timeout: 2))
+    }
+
     /// Things that take a drag along the line must let a page scroll under them.
     func testGraphsAndSlidersLetThePageScroll() {
         open("data/evaluation")

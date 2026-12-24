@@ -85,6 +85,35 @@ struct ServiceTests {
 
     }
 
+    @MainActor @Test("a challenge stays a minute with its button; in a game it is only told, and somebody else sees none of it")
+    func notices() async throws {
+        let config = try AppConfig(info: Bundle.main.infoDictionary ?? [:])
+        let options = LaunchOptions(fixtures: "member-default")
+        let app = AppModel(config: config, options: options, parts: Composition.parts(config: config, options: options, push: PushCenter()), push: PushCenter())
+        for _ in 0..<2000 where app.services.session.me == nil { try await Task.sleep(for: .milliseconds(5)) }
+        app.updateRoot()
+        await app.viewerChanged("ref_a")
+        app.navigator.open(.home)
+        let challenge = UserNotice(id: "chl:K3:invited", text: "Vera challenges you", action: .init(title: "Accept", route: .join(code: "K3")), seconds: 60)
+        app.show(UserNotice(id: "export:1", kind: .success, text: "Your data export is ready"))
+        app.show(challenge)
+        #expect(app.toasts.current?.id == "export:1")
+        #expect(app.toasts.waiting.map(\.id) == ["chl:K3:invited"])
+        #expect(app.toasts.waiting.first?.duration == 60)
+        app.toasts.dismiss()
+        app.toasts.current?.action?.run()
+        #expect(app.navigator.topRoute == .join(code: "K3"))
+
+        app.toasts.dismissAll()
+        app.navigator.open(.game(ref: "g1"))
+        app.show(challenge)
+        #expect(app.toasts.current?.action == nil)
+        #expect(app.toasts.current?.duration == 3)
+        app.show(UserNotice(id: "export:2", kind: .success, text: "Another"))
+        await app.viewerChanged(nil)
+        #expect(app.toasts.current == nil && app.toasts.waiting.isEmpty)
+    }
+
     @Test("the local server changes the address of the API and nothing else")
     func server() throws {
         var config = try AppConfig(info: Bundle.main.infoDictionary ?? [:])

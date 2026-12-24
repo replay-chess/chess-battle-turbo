@@ -93,7 +93,8 @@ struct NotificationPanel: View {
                 if let tournaments { prefs.notifications[.tournamentStart].push = tournaments }
             }
             let text = NotificationAsk.confirmation(next: reminder ? services.push.nextReminderAt : nil, now: services.clock.now)
-            app.toasts.show(RCToast(text, kind: .success, action: .init("Change") { [navigator] in navigator.push(.settings(.notifications)) }))
+            let change = RCToast.Action("Change") { [navigator] in navigator.push(.settings(.notifications)) }
+            app.toasts.show(RCToast(text, kind: .success, action: change, id: "reminders", seconds: RCToast.Kind.achievement.duration))
             navigator.dismiss()
         }
     }
