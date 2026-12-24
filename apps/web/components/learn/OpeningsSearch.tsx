@@ -394,7 +394,7 @@ export function OpeningBoardSprite() {
 export function SpriteBoard({ placement }: { placement: string }) {
   const { covers, pieces } = boardDiff(placement);
   return (
-    <svg viewBox="0 0 8 8" aria-hidden="true" shapeRendering="crispEdges" className="block aspect-square w-full">
+    <svg viewBox="0 0 8 8" aria-hidden="true" shapeRendering="crispEdges">
       <use href={`#${ID.board}`} />
       {covers.map((c) => (
         <use key={`c${c.col}${c.row}`} href={`#${c.dark ? ID.dark : ID.light}`} x={c.col} y={c.row} />
@@ -408,33 +408,25 @@ export function SpriteBoard({ placement }: { placement: string }) {
 
 /**
  * `OpeningCard`'s look (components/learn/OpeningCard.tsx) with the sprite board and the shortest markup that keeps it:
- * the ECO code is a plain span styled as the kit's `Tag` (the Tag component's class list is ~280 bytes, ×48), and the
- * code also rides on the link as `data-eco`.
+ * the classes are short names for the same utilities (openings-catalogue.css: the card repeats 48+ times in the HTML,
+ * its class lists were ~560 bytes a card), the ECO code is a plain span styled as the kit's `Tag`, and the code also
+ * rides on the link as `data-eco`.
  */
 export function CatalogueOpeningCard({ opening: o }: { opening: OpeningCardData }) {
   return (
-    <Link
-      href={`/openings/${o.slug}`}
-      className="flex flex-col gap-2 border border-cb-border bg-cb-surface p-3 text-cb-text no-underline hover:bg-cb-fill tabbar:flex-row tabbar:items-center tabbar:gap-3"
-      data-testid="opening-card"
-      data-slug={o.slug}
-      data-eco={o.eco}
-    >
-      <span className="w-[min(100%,22vh)] tabbar:w-14 tabbar:shrink-0">
+    <Link href={`/openings/${o.slug}`} className="rc-oc" data-testid="opening-card" data-slug={o.slug} data-eco={o.eco}>
+      <span className="rc-oc-bd">
         <SpriteBoard placement={o.placement} />
       </span>
-      <span className="flex min-w-0 flex-1 flex-col gap-1">
-        <span className="flex items-start justify-between gap-1.5">
-          <span className="text-body font-medium">{o.name}</span>
-          <span className={ECO_TAG}>{o.eco}</span>
+      <span className="rc-oc-tx">
+        <span className="rc-oc-hd">
+          <span className="rc-oc-nm">{o.name}</span>
+          <span className="rc-oc-eco">{o.eco}</span>
         </span>
-        <span className="truncate font-mono text-xs text-cb-text-soft" data-testid="opening-line">
+        <span className="rc-oc-ln" data-testid="opening-line">
           {o.line}
         </span>
       </span>
     </Link>
   );
 }
-
-/** The kit `Tag`'s neutral outline look (components/ui/tag.tsx), as one short class list. */
-const ECO_TAG = "shrink-0 border border-cb-border-strong px-1.5 py-0.5 font-mono text-2xs font-medium tracking-label text-cb-text-soft uppercase";

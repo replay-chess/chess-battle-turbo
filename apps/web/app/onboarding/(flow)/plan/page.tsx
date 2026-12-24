@@ -10,7 +10,7 @@ import { ledgerAwareViewer } from "@/lib/billing/ledger-viewer";
 import { getActivation } from "@/lib/data/billing";
 import { activeProviders, loadStepPage } from "@/lib/data/onboarding";
 import { logger } from "@/lib/logger";
-import { planBanner, planChoiceParam, providersLabel } from "@/lib/onboarding/plan-view";
+import { planBanner, planChoiceParam, planStepViews, providersLabel } from "@/lib/onboarding/plan-view";
 
 export const dynamic = "force-dynamic";
 
@@ -37,15 +37,20 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
     }
   }
 
+  const initialPlan = planChoiceParam(one(sp.plan));
   return (
     <PlanStep
       trialEligible={trialEligible}
-      initialPlan={planChoiceParam(one(sp.plan))}
+      initialPlan={initialPlan}
       banner={planBanner({ status, resume: one(sp.resume) ?? null })}
-      chargeDateLabel={trialEligible ? shortDateLabel(trialChargeDateFrom(nowDate), state.timeZone) : null}
-      providers={providersLabel(activeProviders(state))}
-      timeZone={state.timeZone}
-      nowIso={nowDate.toISOString()}
+      views={planStepViews({
+        trialEligible,
+        initialPlan,
+        chargeDateLabel: trialEligible ? shortDateLabel(trialChargeDateFrom(nowDate), state.timeZone) : null,
+        providers: providersLabel(activeProviders(state)),
+        timeZone: state.timeZone,
+        now: nowDate,
+      })}
       watch={watch}
     />
   );

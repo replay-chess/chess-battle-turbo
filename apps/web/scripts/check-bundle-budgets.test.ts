@@ -141,10 +141,11 @@ describe("check-bundle-budgets", () => {
     }
   });
 
-  it("fails the build for a P4 route over its budget (steps ≤ 140, activation ≤ 165, Connected ≤ 230)", () => {
+  it("fails the build for a P4 route over its budget (steps ≤ 140, activating ≤ 168, done and checkout ≤ 165, Connected ≤ 230)", () => {
     for (const [route, label, kb] of [
       ["/onboarding/(flow)/link/page", "/onboarding/link", 100],
       ["/onboarding/(flow)/done/page", "/onboarding/done", 125],
+      ["/onboarding/(flow)/activating/page", "/onboarding/activating", 128],
       ["/checkout/activating/page", "/checkout/activating", 125],
       ["/(app)/settings/connected/page", "/settings/connected", 190],
     ] as const) {
@@ -406,14 +407,14 @@ describe("check-bundle-budgets", () => {
     assert.match(gone.stdout, /route \/r\/\[code\] \(\/r\/\[code\]\/page\) is not in app-build-manifest\.json/);
   });
 
-  it("fails the build for a P7 coach route over 35 kB route-specific, beyond what the review route already loads", () => {
+  it("fails the build for a P7 coach route over 38 kB route-specific, beyond what the review route already loads", () => {
     for (const [route, label] of [
       ["/(app)/review/[ref]/coach/page", "/review/[ref]/coach"],
       ["/(app)/coach/page", "/coach"],
     ] as const) {
       const out = run(dist({ [route]: 40 }));
       assert.equal(out.status, 1, `${label}: ${out.stdout}`);
-      assert.ok(out.stdout.includes(`${label} route-specific JS`) && out.stdout.includes("over its budget 35 kB"), out.stdout);
+      assert.ok(out.stdout.includes(`${label} route-specific JS`) && out.stdout.includes("over its budget 38 kB"), out.stdout);
     }
     // The shell, the kit and the board come with the review route: a 120 kB module both load is not the coach's cost,
     // even when webpack puts it in a different file for each route set (module ids, not files, are compared).
@@ -427,7 +428,7 @@ describe("check-bundle-budgets", () => {
     writeFileSync(path.join(dir, "app-build-manifest.json"), JSON.stringify(manifest));
     const ok = run(dir);
     assert.equal(ok.status, 0, ok.stdout);
-    assert.match(ok.stdout, /\/review\/\[ref\]\/coach First Load JS \| [\d.]+ kB \(budget 300 kB; route-specific 2\d\.\d kB of 35 kB/);
+    assert.match(ok.stdout, /\/review\/\[ref\]\/coach First Load JS \| [\d.]+ kB \(budget 300 kB; route-specific 2\d\.\d kB of 38 kB/);
   });
 
   it("zod is refused in every client chunk except one only /admin/** or /dev/** routes load (P12 §9.5, AP-12)", () => {

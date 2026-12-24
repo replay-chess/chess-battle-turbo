@@ -20,7 +20,7 @@ import { useRetryCountdown } from "@/components/system/useRetryCountdown";
 import { useLinkChessCom, useUnlinkAccount } from "@/lib/api/mutations/accounts";
 import { useOnboardingStep } from "@/lib/api/mutations/onboarding";
 import { initialsOf } from "@/lib/onboarding/display-name";
-import { formatCount } from "@/lib/onboarding/link-state";
+import { formatCount } from "@/lib/onboarding/format-count";
 import { profileSubline, ratingTiles, resultTag, type ProviderSlugLike } from "@/lib/onboarding/confirm-view";
 import { stepPath } from "@/lib/onboarding/steps";
 import { gamesBucket, trackOnboarding } from "@/lib/onboarding/telemetry";

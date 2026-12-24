@@ -100,6 +100,15 @@ const P4_STEP_KB = 140;
  */
 const P4_CONFIRM_KB = 141;
 const P4_ACTIVATION_KB = 165;
+/**
+ * /onboarding/activating only (ci-resume 2026-12-24): 168 kB. The step grew with shipped billing work on 2026-12-24:
+ * 6ef9cea3 (the activation copy never claims a saved card without the provider: `pending` with reason unpaid or
+ * processing, the open checkout's Finish Checkout / See Plans, the plan aside without charge dates until confirmed;
+ * ActivationCard +93 lines, activation-copy +82, ActivatingStep +75) and 7c635966 (`plan=lifetime` accepted). Measured
+ * 165.2 kB on that morning's build, 167.5 kB after (verify build env, ci-resume r5). /onboarding/done and
+ * /checkout/activating keep 165 (measured 160.7 and 148.7).
+ */
+const P4_ONB_ACTIVATING_KB = 168;
 const P4_CONNECTED_KB = 230;
 const P4_ONBOARDING_STEPS = ["welcome", "link", "confirm", "level", "goals", "plan"];
 const P4_ROUTE_BUDGETS = [
@@ -109,7 +118,8 @@ const P4_ROUTE_BUDGETS = [
     maxKB: step === "confirm" ? P4_CONFIRM_KB : P4_STEP_KB,
     noEngine: true,
   })),
-  ...["activating", "done"].map((step) => ({ route: `/onboarding/(flow)/${step}/page`, label: `/onboarding/${step}`, maxKB: P4_ACTIVATION_KB, noEngine: true })),
+  { route: "/onboarding/(flow)/activating/page", label: "/onboarding/activating", maxKB: P4_ONB_ACTIVATING_KB, noEngine: true },
+  { route: "/onboarding/(flow)/done/page", label: "/onboarding/done", maxKB: P4_ACTIVATION_KB, noEngine: true },
   { route: "/checkout/activating/page", label: "/checkout/activating", maxKB: P4_ACTIVATION_KB, noEngine: true },
   { route: "/(app)/settings/connected/page", label: "/settings/connected", maxKB: P4_CONNECTED_KB, noEngine: true },
 ];
@@ -149,7 +159,15 @@ const P6_ROUTE_BUDGETS = [
  * chess.js and P2's board), ≤ 300 kB in all like the review, no engine. zod (check 2) and OpenRouter client code
  * (check 6) are refused in every client chunk.
  */
-const P7_COACH_OWN_KB = 35;
+/**
+ * 38 kB since ci-resume (2026-12-24; plan §9.1 set 35). Phase 7 shipped within 35; the coach rounds that followed added
+ * client features the screens now carry on first load: Stop by clientId and Try again only for retryable answers, the
+ * replayed-answer caption, what-if markers and the board's arrows checked against the position, the report menu's
+ * trigger, voice, the 500-character counter and the stored-explanation path (coach rounds 6-11, fix rounds 8-9). Measured
+ * 36.0 kB on 2026-12-03 and 37.3 kB from coach round 11 (6af8345b) on; the report menu and the renew sheet are already
+ * lazy, and the bubble's notes and actions are rendered synchronously on purpose (components.test.ts renders them).
+ */
+const P7_COACH_OWN_KB = 38;
 const P7_COACH_TOTAL_KB = 300;
 const P7_REFERENCE_ROUTE = "/(app)/review/[ref]/page";
 const P7_ROUTE_BUDGETS = [

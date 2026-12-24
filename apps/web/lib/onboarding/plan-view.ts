@@ -5,7 +5,7 @@
 // hosted checkout). Not drawn: trial used ("Start your membership."), a failed card (`?status=failed`), a checkout start error
 // (inline banner with Retry and the request id), an abandoned checkout (`?resume=abandoned`, the resolver's 30-min
 // rule), 503 not_configured ("This plan is not available right now.") and 429 (RetryCountdown on the button).
-import { trialTermsText } from "@/lib/billing/activation-copy";
+import { shortDateLabel, trialChargeDateFrom, trialTermsText } from "@/lib/billing/activation-copy";
 import { LIFETIME_COPY } from "@/lib/billing/copy";
 import {
   BILLING_PLANS,
@@ -20,6 +20,10 @@ import {
   type ProductKey,
 } from "@/lib/billing/plans";
 import { BILLING_PROVIDER_INFO } from "@/lib/billing/providers/info";
+import { CTA_LOADING, PLAN_STEP_FEATURES, checkoutErrorView, type CheckoutErrorView, type PlanBanner } from "./plan-checkout";
+
+// The client step's own constants live in plan-checkout.ts (no billing imports); re-exported for the server and tests.
+export { CTA_LOADING, PLAN_STEP_FEATURES, checkoutErrorView, type CheckoutErrorView, type PlanBanner };
 
 // One default for every plan picker (phase-11 plan §8.1 `DEFAULT_PLAN`): the constant lives in lib/billing/plans.ts.
 export { DEFAULT_PLAN };
@@ -50,17 +54,6 @@ export function trialOffered(trialEligible: boolean, plan: ProductKey): boolean 
   return trialEligible && plan !== "lifetime";
 }
 
-/**
- * The plan card's rows (tester 6c9fb11e 1d): what /pricing says (copy.ts PLAN_FEATURE_ROWS), never "Unlimited questions":
- * the coach has a fair-use cap (phase-11 plan D22).
- */
-export const PLAN_STEP_FEATURES: readonly string[] = [
-  "Analysis of every Chess.com game you play",
-  "Your recurring mistakes, found and ranked",
-  "Daily puzzles built from your own mistakes",
-  "Ask the coach about any move, fair use applies",
-];
-
 export type PlanCopy = {
   h1: string;
   /** Desktop and iPad portrait. */
@@ -70,7 +63,6 @@ export type PlanCopy = {
   cta: string;
 };
 
-export const CTA_LOADING = "Opening secure checkout…";
 /** The checkout hint under the CTA: the provider's name and how tax is shown come from the adapter's static facts. */
 export const CHECKOUT_HINT = `Secure checkout by ${BILLING_PROVIDER_INFO.displayName}. Prices in USD${BILLING_PROVIDER_INFO.pricesIncludeTax ? ", tax included" : "; tax added at checkout where it applies"}.`;
 
@@ -172,8 +164,6 @@ export function planTimeline(input: { trialEligible: boolean; chargeDateLabel: s
   return rows;
 }
 
-export type PlanBanner = { tone: "bad" | "info"; text: string; testId: string };
-
 /** The banner above the plan card: a failed card wins over an abandoned checkout. */
 export function planBanner(query: { status?: string | null; resume?: string | null }): PlanBanner | null {
   if (query.status === "failed") return { tone: "bad", text: "Card wasn't accepted. Nothing was charged.", testId: "onb-plan-failed" };
@@ -181,24 +171,48 @@ export function planBanner(query: { status?: string | null; resume?: string | nu
   return null;
 }
 
-/** What a checkout start error shows (§4.6 Actions). `retry` = the banner offers Retry (the request id with it). */
-export type CheckoutErrorView =
-  | { kind: "unavailable"; text: string }
-  | { kind: "retry"; text: string }
-  | { kind: "countdown" }
-  | { kind: "navigate"; to: "done" | "portal" };
+/** One billing-period option's strings, formatted on the server (the client step only switches between them). */
+export type PlanStepView = {
+  copy: PlanCopy;
+  card: PlanCardView;
+  timeline: TimelineRow[];
+  /** The line under Start: TrialTermsLine's text for a subscription, "Billed $200 once today. No renewals." for lifetime. */
+  terms: string;
+};
 
-export function checkoutErrorView(code: string): CheckoutErrorView {
-  switch (code) {
-    case "already_subscribed":
-      return { kind: "navigate", to: "done" };
-    case "payment_update_required":
-      return { kind: "navigate", to: "portal" };
-    case "not_configured":
-      return { kind: "unavailable", text: "This plan is not available right now." };
-    case "rate_limited":
-      return { kind: "countdown" };
-    default:
-      return { kind: "retry", text: "Couldn't open checkout. Nothing was charged." };
+export type PlanStepViews = {
+  /** One entry per option of planChoices(initialPlan). */
+  plans: Partial<Record<ProductKey, PlanStepView>>;
+  /** "−17%" on the Yearly option. */
+  yearlyDiscount: string;
+  checkoutHint: string;
+};
+
+/**
+ * Every string the plan step shows, per option it offers (ci-resume, bundle budgets): the server page formats them with
+ * the billing catalogue and copy, so the client chunk carries neither. `chargeDateLabel` is the timeline's "Day 8" date
+ * (null when the viewer has no trial); the terms line always uses today + 7 days in `timeZone`, as TrialTermsLine does.
+ */
+export function planStepViews(input: {
+  trialEligible: boolean;
+  initialPlan: ProductKey;
+  chargeDateLabel: string | null;
+  providers: string | null;
+  timeZone: string;
+  now: Date;
+}): PlanStepViews {
+  const termsDate = shortDateLabel(trialChargeDateFrom(input.now), input.timeZone);
+  const plans: Partial<Record<ProductKey, PlanStepView>> = {};
+  for (const plan of planChoices(input.initialPlan)) {
+    plans[plan] = {
+      copy: planCopy(input.trialEligible, plan),
+      card: planCard(plan),
+      timeline: planTimeline({ trialEligible: trialOffered(input.trialEligible, plan), chargeDateLabel: input.chargeDateLabel, providers: input.providers }),
+      terms:
+        plan === "lifetime"
+          ? trialTermsText({ trial: false, interval: null, chargeDateLabel: null })
+          : trialTermsText({ trial: input.trialEligible, interval: BILLING_PLANS[plan].interval, chargeDateLabel: termsDate }),
+    };
   }
+  return { plans, yearlyDiscount: yearlyDiscountLabel(), checkoutHint: CHECKOUT_HINT };
 }

@@ -1,6 +1,7 @@
 // Plan step copy and state mapping (phase-04 plan §4.6).
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import { shortDateLabel, trialChargeDateFrom, trialTermsText } from "@/lib/billing/activation-copy";
 import { PLAN_FEATURE_ROWS } from "@/lib/billing/copy";
 import { BILLING_PROVIDER_INFO } from "@/lib/billing/providers/info";
 import {
@@ -14,6 +15,7 @@ import {
   planChoiceParam,
   planChoices,
   planParam,
+  planStepViews,
   planTermsText,
   planTimeline,
   trialOffered,
@@ -186,5 +188,42 @@ describe("tester 6c9fb11e 1d: the plan card's rows say what /pricing says", () =
     const coach = PLAN_FEATURE_ROWS.find((r) => r.id === "coach");
     assert.ok(coach);
     assert.equal(`${coach.title} ${coach.detail.toLowerCase()}`, "Ask the coach about any move, fair use applies");
+  });
+});
+
+describe("planStepViews: the server formats every option the client step switches between (ci-resume, bundle budgets)", () => {
+  const now = new Date("2026-10-30T12:00:00.000Z");
+  const base = { trialEligible: true, chargeDateLabel: "6 Nov", providers: "Chess.com", timeZone: "UTC", now };
+
+  it("one view per offered option, each the same as the per-plan helpers", () => {
+    const v = planStepViews({ ...base, initialPlan: "monthly" });
+    assert.deepEqual(Object.keys(v.plans), planChoices("monthly"));
+    for (const plan of ["monthly", "yearly"] as const) {
+      const view = v.plans[plan]!;
+      assert.deepEqual(view.copy, planCopy(true, plan));
+      assert.deepEqual(view.card, planCard(plan));
+      assert.deepEqual(view.timeline, planTimeline({ trialEligible: true, chargeDateLabel: "6 Nov", providers: "Chess.com" }));
+    }
+    assert.equal(v.yearlyDiscount, yearlyDiscountLabel());
+    assert.equal(v.checkoutHint, CHECKOUT_HINT);
+  });
+
+  it("the terms line is TrialTermsLine's text (today + 7 days in the viewer's zone); lifetime has its own line", () => {
+    const v = planStepViews({ ...base, initialPlan: "lifetime", timeZone: "Asia/Kolkata" });
+    assert.deepEqual(Object.keys(v.plans), ["monthly", "yearly", "lifetime"]);
+    const date = shortDateLabel(trialChargeDateFrom(now), "Asia/Kolkata");
+    assert.equal(v.plans.monthly!.terms, trialTermsText({ trial: true, interval: "month", chargeDateLabel: date }));
+    assert.equal(v.plans.yearly!.terms, trialTermsText({ trial: true, interval: "year", chargeDateLabel: date }));
+    assert.equal(v.plans.lifetime!.terms, planTermsText("lifetime"));
+    // Lifetime never has a trial, so no "Day 8" charge row.
+    assert.ok(!v.plans.lifetime!.timeline.some((r) => r.when === "Day 8"));
+    assert.ok(v.plans.monthly!.timeline.some((r) => r.when === "Day 8"));
+  });
+
+  it("trial used: no trial wording on any option", () => {
+    const v = planStepViews({ ...base, trialEligible: false, chargeDateLabel: null, initialPlan: "monthly" });
+    assert.equal(v.plans.monthly!.copy.cta, "Start Coaching");
+    assert.ok(!v.plans.monthly!.timeline.some((r) => r.when === "Day 8"));
+    assert.doesNotMatch(v.plans.monthly!.terms, /won't be charged/);
   });
 });

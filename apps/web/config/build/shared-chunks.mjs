@@ -11,7 +11,14 @@
 export const AUTH_HINT_MODULE =
   /[\\/]apps[\\/]web[\\/](?:components[\\/]learn[\\/](?:LearnAuthHint\.tsx|useVisitor\.ts)|lib[\\/]auth[\\/]client-hint\.ts)$/;
 
-/** Adds the enforced `auth-hint` cache group to a client compilation's splitChunks (no-op for server and edge). */
+/**
+ * The marketing nav's account menu (fix round 16: sign-out for signed-in non-members), rendered by the hint above and
+ * the checkout top nav. Under minSize like the hint, webpack copied it into 22 page chunks (ci-resume 2026-12-24: 1.2 kB
+ * gzip of /tournaments' route JS). Its own enforced chunk, not the hint's, so the checkout nav does not load the hint.
+ */
+export const ACCOUNT_MENU_MODULE = /[\\/]apps[\\/]web[\\/]components[\\/]marketing[\\/]AccountMenu\.tsx$/;
+
+/** Adds the enforced `auth-hint` and `account-menu` cache groups to a client compilation's splitChunks (no-op for server and edge). */
 export function sharedChunksWebpack(config, { isServer }) {
   if (isServer) return config;
   const splitChunks = config.optimization?.splitChunks;
@@ -19,6 +26,7 @@ export function sharedChunksWebpack(config, { isServer }) {
   splitChunks.cacheGroups = {
     ...splitChunks.cacheGroups,
     authHint: { name: "auth-hint", chunks: "all", enforce: true, priority: 20, test: AUTH_HINT_MODULE },
+    accountMenu: { name: "account-menu", chunks: "all", enforce: true, priority: 20, test: ACCOUNT_MENU_MODULE },
   };
   return config;
 }

@@ -53,7 +53,7 @@ import { PALETTE_SEARCH_FAILURE_COPY, usePaletteSearch } from "@/lib/api/queries
 import type { NavFlags } from "@/lib/nav/destinations";
 import { useFlag } from "@/lib/flags/client";
 import type { ShellUser } from "@/lib/shell/types";
-import { useOnline } from "./OnlineChip";
+import { useOnline } from "./use-online";
 import { runSignOut } from "./useAccountActions";
 import { useDeferredAction } from "./useDeferredAction";
 
