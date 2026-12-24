@@ -8,6 +8,7 @@ import SwiftUI
 public enum HomeFeature: FeatureModule {
     public static func screen(for route: AppRoute) -> some View {
         switch route {
+        case .home: HomeScreen()
         default: UnbuiltScreen(route.name)
         }
     }
