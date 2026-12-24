@@ -242,6 +242,8 @@ final class AppNavigator: Navigator {
 
     func open(path: String) { open(link: path) }
 
+    var routeAfterSignIn: AppRoute? { root == .signedOut ? pending : nil }
+
     // MARK: For the shell's views
 
     /// A tap in the tab bar: another tab keeps its place; the current one goes back to its first screen, then to its top.

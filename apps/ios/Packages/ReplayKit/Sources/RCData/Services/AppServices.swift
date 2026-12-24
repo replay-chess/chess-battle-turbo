@@ -27,6 +27,8 @@ public final class AppServices {
     public let system: any SystemStatusProtocol
     /// What a feature keeps on the device for one person: `files.folder("bot-games", of: ref)`. Gone after sign-out.
     public let files: UserFiles
+    /// Memberships of the App Store.
+    public let purchases: PurchaseCenter
 
     /// Every part that is left out is the honest "not there" version.
     public init(
@@ -44,7 +46,8 @@ public final class AppServices {
         clock: any ServerClock = DeviceClock(),
         push: (any PushProtocol)? = nil,
         system: (any SystemStatusProtocol)? = nil,
-        files: UserFiles = .standard
+        files: UserFiles = .standard,
+        store: any StoreClient = UnavailableStore()
     ) {
         self.config = config
         self.api = api
@@ -61,6 +64,14 @@ public final class AppServices {
         self.push = push ?? UnavailablePush()
         self.system = system ?? UnknownSystemStatus()
         self.files = files
+        let (outbox, writes) = (self.outbox, self.writes)
+        purchases = PurchaseCenter(
+            isEnabled: config.storePurchasesEnabled, store: store, api: api, session: self.session, analytics: analytics,
+            unlocked: {
+                // Answers and changes that a 402 held back.
+                await outbox.flush()
+                await writes.flush()
+            })
     }
 }
 

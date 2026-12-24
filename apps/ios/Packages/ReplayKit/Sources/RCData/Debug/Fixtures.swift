@@ -193,13 +193,13 @@ extension AppServices {
     public convenience init(
         _ data: FixtureData, config: AppConfig = .placeholder, engine: any EngineProtocol = UnavailableEngine(),
         realtime: (any RealtimeProtocol)? = nil, sounds: (any SoundPlaying)? = nil, haptics: (any HapticsPlaying)? = nil,
-        push: (any PushProtocol)? = nil
+        push: (any PushProtocol)? = nil, store: any StoreClient = FixtureStore()
     ) {
         let layer = data.layer
         self.init(
             config: config, api: layer.api, session: layer.session, prefs: layer.prefs, realtime: realtime, engine: engine,
             sounds: sounds, haptics: haptics, outbox: layer.outbox, writes: layer.writes, clock: FrozenClock(data.transport.now),
-            push: push, system: layer.system, files: layer.files)
+            push: push, system: layer.system, files: layer.files, store: store)
     }
 }
 #endif

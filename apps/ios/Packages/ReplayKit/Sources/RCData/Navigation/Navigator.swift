@@ -25,10 +25,13 @@ public protocol Navigator: AnyObject, Sendable {
     func openSystemURL(_ url: URL)
     /// A web path from an answer (`cta.href`): the matching screen in its own tab, or our site in the in-app browser.
     func open(path: String)
+    /// What opens as soon as somebody has signed in, for the note on the sign-in screen. Nil when nothing waits.
+    var routeAfterSignIn: AppRoute? { get }
 }
 
 extension Navigator {
     public func showPaywall(_ reason: PaywallReason) { showPaywall(reason, context: .coaching) }
+    public var routeAfterSignIn: AppRoute? { nil }
 }
 
 /// Goes nowhere. The default outside the app.
