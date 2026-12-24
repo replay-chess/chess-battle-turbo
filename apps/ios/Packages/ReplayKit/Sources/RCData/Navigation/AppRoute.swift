@@ -82,6 +82,8 @@ public enum AppRoute: Hashable, Sendable {
     /// An old link with an id. The server answers with the username.
     case playerRef(String)
     case profileEdit
+    /// The report sheet of every feature. Signed out it shows the address to write to.
+    case report(ReportTarget)
 
     // MARK: Settings
     /// The sheet behind the avatar.
@@ -232,6 +234,7 @@ extension AppRoute {
         case .profile: RouteTraits(.profile, "Profile")
         case .player, .playerRef: RouteTraits(.profile, "Player", access: .anyone)
         case .profileEdit: RouteTraits(.profile, "Edit Profile")
+        case .report: RouteTraits(.profile, "Report", access: .anyone, presentation: .sheet, topBar: .none)
 
         case .account: RouteTraits(.settings, "Account", presentation: .sheet, topBar: .none)
         case .settings(let section): RouteTraits(.settings, section?.title ?? "Settings")
