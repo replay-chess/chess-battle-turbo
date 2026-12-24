@@ -10,14 +10,9 @@ import tech.playchess.replaychess.core.data.nav.ScreenRegistry
 import tech.playchess.replaychess.core.data.route.AppRoute
 import javax.inject.Inject
 
-/**
- * This module holds Home and search.
- *
- * Screens of [AppRoute.Home], [AppRoute.Search].
- * Add each with `registry.screen<…>`; until then the shell shows its placeholder for the route.
- */
+/** The first tab. Search ([AppRoute.Search]) belongs to this module too; until it has a screen the shell shows its placeholder. */
 internal class HomeScreens @Inject constructor() : FeatureScreens {
-    override fun register(registry: ScreenRegistry) = Unit
+    override fun register(registry: ScreenRegistry) = registry.screen<AppRoute.Home> { HomeScreen() }
 }
 
 @Module
