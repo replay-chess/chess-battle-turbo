@@ -25,13 +25,15 @@ extension View {
     ///
     /// Use it for menus, choices and short tasks. A whole screen above another one is a route of the navigator. To open one
     /// from here, close the sheet and navigate in `onClosed`: only one thing at a time can be presented.
+    ///
+    /// `isClosable` false: only the buttons inside end it. No X, and the scrim and a drag do nothing.
     public func rcSheet<Content: View>(
-        isPresented: Binding<Bool>, title: String? = nil, height: RCSheetHeight = .fit, onClosed: @escaping @MainActor () -> Void = {},
-        @ViewBuilder content: @escaping () -> Content
+        isPresented: Binding<Bool>, title: String? = nil, height: RCSheetHeight = .fit, isClosable: Bool = true,
+        onClosed: @escaping @MainActor () -> Void = {}, @ViewBuilder content: @escaping () -> Content
     ) -> some View {
         modifier(
             RCOverlayPresenter(isPresented: isPresented, onClosed: onClosed) { close in
-                RCSheetPanel(title: title, height: height, close: close, content: content)
+                RCSheetPanel(title: title, height: height, isClosable: isClosable, close: close, content: content)
             })
     }
 
@@ -43,6 +45,17 @@ extension View {
         modifier(
             RCItemPresenter(item: item, onClosed: onClosed) { shown, close in
                 RCSheetPanel(title: title, height: height, close: close) { content(shown) }
+            })
+    }
+
+    /// The same with a title for each thing.
+    public func rcSheet<Item, Content: View>(
+        item: Binding<Item?>, title: @escaping (Item) -> String?, height: RCSheetHeight = .fit,
+        onClosed: @escaping @MainActor () -> Void = {}, @ViewBuilder content: @escaping (Item) -> Content
+    ) -> some View {
+        modifier(
+            RCItemPresenter(item: item, onClosed: onClosed) { shown, close in
+                RCSheetPanel(title: title(shown), height: height, close: close) { content(shown) }
             })
     }
 
@@ -181,6 +194,7 @@ private struct RCPanelMotion: ViewModifier {
 struct RCSheetPanel<Content: View>: View {
     let title: String?
     let height: RCSheetHeight
+    var isClosable = true
     let close: @MainActor () -> Void
     @ViewBuilder let content: () -> Content
 
@@ -201,7 +215,7 @@ struct RCSheetPanel<Content: View>: View {
             ZStack(alignment: .bottom) {
                 RCColor.scrim.ignoresSafeArea()
                     .opacity(isIn ? 1 : 0)
-                    .onTapGesture(perform: close)
+                    .onTapGesture { if isClosable { close() } }
                     .accessibilityHidden(true)
                 panel(bodyHeight: height == .fit ? min(contentHeight, limit) : limit, scrolls: contentHeight > limit + 0.5)
                     .frame(maxWidth: Self.maxWidth)
@@ -212,7 +226,7 @@ struct RCSheetPanel<Content: View>: View {
         }
         .modifier(RCPanelMotion(token: RCMotion.sheet, isIn: $isIn))
         .accessibilityAddTraits(.isModal)
-        .accessibilityAction(.escape, close)
+        .accessibilityAction(.escape) { if isClosable { close() } }
     }
 
     private func panel(bodyHeight: CGFloat, scrolls: Bool) -> some View {
@@ -220,7 +234,7 @@ struct RCSheetPanel<Content: View>: View {
             header
                 .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { headerHeight = $0 }
                 .contentShape(.rect)
-                .gesture(drag)
+                .gesture(drag, including: isClosable ? .all : .subviews)
             ScrollView {
                 VStack(alignment: .leading, spacing: RCSpacing.sheetGap) { content() }
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -241,6 +255,7 @@ struct RCSheetPanel<Content: View>: View {
         VStack(spacing: 0) {
             Capsule().fill(RCColor.borderStrong).frame(width: RCSize.grabberWidth, height: RCSize.grabberHeight)
                 .padding(.top, RCSpacing.s8)
+                .opacity(isClosable ? 1 : 0)
                 .accessibilityHidden(true)
             HStack(spacing: RCSpacing.s8) {
                 if let title {
@@ -248,7 +263,7 @@ struct RCSheetPanel<Content: View>: View {
                         .accessibilityAddTraits(.isHeader)
                 }
                 Spacer(minLength: 0)
-                RCIconButton(.close, label: "Close", kind: .ghost, size: .small, action: close)
+                if isClosable { RCIconButton(.close, label: "Close", kind: .ghost, size: .small, action: close) }
             }
             .padding(.leading, RCSpacing.sheetPadding)
             .padding(.trailing, RCSpacing.sheetPadding - RCIconButton.reach)
