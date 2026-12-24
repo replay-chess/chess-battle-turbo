@@ -1,0 +1,54 @@
+package tech.playchess.replaychess.core.data.nav
+
+import androidx.compose.runtime.Composable
+import tech.playchess.replaychess.core.data.route.AppRoute
+import kotlin.reflect.KClass
+
+/**
+ * The screens of one feature. Give Hilt one of these per feature and the shell finds it; nothing in `:app` changes:
+ *
+ * ```
+ * class TrainScreens @Inject constructor() : FeatureScreens {
+ *     override fun register(registry: ScreenRegistry) = with(registry) {
+ *         screen<AppRoute.Train> { TrainHubScreen() }
+ *         screen<AppRoute.SessionSummary> { route -> SessionSummaryScreen(route.ref) }
+ *     }
+ * }
+ *
+ * @Module @InstallIn(SingletonComponent::class)
+ * interface TrainModule {
+ *     @Binds @IntoSet fun screens(screens: TrainScreens): FeatureScreens
+ * }
+ * ```
+ *
+ * Each screen has its own view model store and saved state, so `hiltViewModel()` gives a new view model per screen on the
+ * stack. The content fills the whole space the shell gives it; the shell draws the bars of `AppRoute.chrome` around it.
+ */
+fun interface FeatureScreens {
+    fun register(registry: ScreenRegistry)
+}
+
+class ScreenRegistry(features: Iterable<FeatureScreens> = emptyList()) {
+    private val screens = mutableMapOf<KClass<out AppRoute>, @Composable (AppRoute) -> Unit>()
+
+    init {
+        features.forEach { it.register(this) }
+    }
+
+    inline fun <reified R : AppRoute> screen(noinline content: @Composable (route: R) -> Unit) {
+        add(R::class) { route -> content(route as R) }
+    }
+
+    fun add(type: KClass<out AppRoute>, content: @Composable (AppRoute) -> Unit) {
+        check(type !in screens) { "Two features registered a screen for ${type.simpleName}" }
+        screens[type] = content
+    }
+
+    /** For tests: something else in the place of a screen. Call it before the screen opens. */
+    fun replace(type: KClass<out AppRoute>, content: @Composable (AppRoute) -> Unit) {
+        screens[type] = content
+    }
+
+    /** Null: no feature has this screen yet. */
+    fun contentFor(route: AppRoute): (@Composable (AppRoute) -> Unit)? = screens[route::class]
+}

@@ -1,0 +1,8418 @@
+{
+ "bank": {
+  "ref": "cm5t9s3ss0001slzpbankdrl1",
+  "kind": "bank",
+  "status": "active",
+  "theme": null,
+  "items": [
+   {
+    "itemId": "i1",
+    "kind": "mistake",
+    "pass": 1,
+    "cardRef": "m_FuGHcKRm2Ej",
+    "puzzleId": null,
+    "fen": "r2r2k1/p1q2pp1/2pb1n1p/5b2/2n5/2NNB2P/PPP1BPP1/R2Q1RK1 w - - 0 17",
+    "setup": [],
+    "lastMove": [
+     "d6",
+     "g3"
+    ],
+    "solution": [
+     "d1c1",
+     "c4e3",
+     "c1e3"
+    ],
+    "accept": [],
+    "orient": "w",
+    "theme": {
+     "key": "rc:recapture",
+     "label": "Recapture first"
+    },
+    "rating": null,
+    "sourceLabel": "vs tal_fan_77 · today · move 17",
+    "context": {
+     "gameRef": "cm3k9x2p10007slzpqa8hd4fe",
+     "gamePly": 32,
+     "gameLabel": "Your game vs tal_fan_77 · today · move 17",
+     "playedUci": "b2b3",
+     "playedSan": "b3",
+     "judgement": "mistake",
+     "costText": "Qc1 kept your pawns healthy here, about +0.4 for you. b3 let Black double them."
+    },
+    "text": {
+     "hint": "Which piece can guard e3 without blocking anything?",
+     "look": null,
+     "correct": "Qc1 keeps the queen ready to recapture on e3, so you avoid doubled e-pawns.",
+     "wrongGameMove": "b3 is what you played. After Nxe3 fxe3 your e-pawns are doubled. Keep the queen ready to take back.",
+     "verified": true
+    },
+    "preview": {
+     "again": {
+      "label": "< 10 min",
+      "due": "2026-11-12T19:10:00.000Z",
+      "days": 0
+     },
+     "hard": {
+      "label": "2 days",
+      "due": "2026-11-14T08:00:00.000Z",
+      "days": 2
+     },
+     "good": {
+      "label": "4 days",
+      "due": "2026-11-16T08:00:00.000Z",
+      "days": 4
+     },
+     "easy": {
+      "label": "9 days",
+      "due": "2026-11-21T08:00:00.000Z",
+      "days": 9
+     }
+    },
+    "previewAfterAgain": {
+     "again": {
+      "label": "< 10 min",
+      "due": "2026-11-12T19:20:00.000Z",
+      "days": 0
+     },
+     "hard": {
+      "label": "1 day",
+      "due": "2026-11-13T08:00:00.000Z",
+      "days": 1
+     },
+     "good": {
+      "label": "2 days",
+      "due": "2026-11-14T08:00:00.000Z",
+      "days": 2
+     },
+     "easy": {
+      "label": "5 days",
+      "due": "2026-11-17T08:00:00.000Z",
+      "days": 5
+     }
+    },
+    "cardReps": 0,
+    "mastery": 0
+   },
+   {
+    "itemId": "i2",
+    "kind": "mistake",
+    "pass": 1,
+    "cardRef": "m_gALtCcZfF6v",
+    "puzzleId": null,
+    "fen": "r2r2k1/p1q2pp1/2p2n1p/5b2/8/1PNNP1bP/P1P1B1P1/R2Q1RK1 w - - 0 19",
+    "setup": [],
+    "lastMove": [
+     "d6",
+     "g3"
+    ],
+    "solution": [
+     "f1f5",
+     "g3h2",
+     "g1h1"
+    ],
+    "accept": [],
+    "orient": "w",
+    "theme": {
+     "key": "hangingPiece",
+     "label": "Loose piece"
+    },
+    "rating": null,
+    "sourceLabel": "vs tal_fan_77 · today · move 19",
+    "context": {
+     "gameRef": "cm3k9x2p10007slzpqa8hd4fe",
+     "gamePly": 36,
+     "gameLabel": "Your game vs tal_fan_77 · today · move 19",
+     "playedUci": "d1d2",
+     "playedSan": "Qd2",
+     "judgement": "miss",
+     "costText": "Rxf5 won a bishop here, about +2.7 for you. Qd2 let it go."
+    },
+    "text": {
+     "hint": "Look at your rook on f1. What can it see now that the f-pawn is gone?",
+     "look": null,
+     "correct": "Rxf5 wins the bishop. Nothing of Black's defends f5, and the engine rates the position about +2.7.",
+     "wrongGameMove": "Qd2 is what you played. After Bxd3 the bishop gets away and the chance is gone.",
+     "verified": true
+    },
+    "preview": {
+     "again": {
+      "label": "< 10 min",
+      "due": "2026-11-12T19:10:00.000Z",
+      "days": 0
+     },
+     "hard": {
+      "label": "2 days",
+      "due": "2026-11-14T08:00:00.000Z",
+      "days": 2
+     },
+     "good": {
+      "label": "4 days",
+      "due": "2026-11-16T08:00:00.000Z",
+      "days": 4
+     },
+     "easy": {
+      "label": "9 days",
+      "due": "2026-11-21T08:00:00.000Z",
+      "days": 9
+     }
+    },
+    "previewAfterAgain": {
+     "again": {
+      "label": "< 10 min",
+      "due": "2026-11-12T19:20:00.000Z",
+      "days": 0
+     },
+     "hard": {
+      "label": "1 day",
+      "due": "2026-11-13T08:00:00.000Z",
+      "days": 1
+     },
+     "good": {
+      "label": "2 days",
+      "due": "2026-11-14T08:00:00.000Z",
+      "days": 2
+     },
+     "easy": {
+      "label": "5 days",
+      "due": "2026-11-17T08:00:00.000Z",
+      "days": 5
+     }
+    },
+    "cardReps": 0,
+    "mastery": 0
+   },
+   {
+    "itemId": "i3",
+    "kind": "mistake",
+    "pass": 1,
+    "cardRef": "m_RFQd4D89jwG",
+    "puzzleId": null,
+    "fen": "r3r1k1/p1q2ppb/2p2n1p/8/8/1PNNPBbP/P1PQ2P1/R4RK1 w - - 0 21",
+    "setup": [],
+    "lastMove": [
+     "d6",
+     "g3"
+    ],
+    "solution": [
+     "c3e2",
+     "g3h2",
+     "g1h1"
+    ],
+    "accept": [],
+    "orient": "w",
+    "theme": {
+     "key": "rc:defendedTarget",
+     "label": "Defended pawn"
+    },
+    "rating": null,
+    "sourceLabel": "vs tal_fan_77 · today · move 21",
+    "context": {
+     "gameRef": "cm3k9x2p10007slzpqa8hd4fe",
+     "gamePly": 40,
+     "gameLabel": "Your game vs tal_fan_77 · today · move 21",
+     "playedUci": "f3c6",
+     "playedSan": "Bxc6",
+     "judgement": "blunder",
+     "costText": "Ne2 kept the game level here. Bxc6 gave a bishop for a pawn, about −2.1 for you."
+    },
+    "text": {
+     "hint": "Before taking on c6, count its defenders. Then look at the bishop on g3.",
+     "look": null,
+     "correct": "Ne2 challenges the bishop on g3 and keeps the game level. c6 is guarded by the queen.",
+     "wrongGameMove": "Bxc6 is what you played: the queen on c7 guards c6, so it gives a bishop for a pawn.",
+     "verified": true
+    },
+    "preview": {
+     "again": {
+      "label": "< 10 min",
+      "due": "2026-11-12T19:10:00.000Z",
+      "days": 0
+     },
+     "hard": {
+      "label": "2 days",
+      "due": "2026-11-14T08:00:00.000Z",
+      "days": 2
+     },
+     "good": {
+      "label": "4 days",
+      "due": "2026-11-16T08:00:00.000Z",
+      "days": 4
+     },
+     "easy": {
+      "label": "9 days",
+      "due": "2026-11-21T08:00:00.000Z",
+      "days": 9
+     }
+    },
+    "previewAfterAgain": {
+     "again": {
+      "label": "< 10 min",
+      "due": "2026-11-12T19:20:00.000Z",
+      "days": 0
+     },
+     "hard": {
+      "label": "1 day",
+      "due": "2026-11-13T08:00:00.000Z",
+      "days": 1
+     },
+     "good": {
+      "label": "2 days",
+      "due": "2026-11-14T08:00:00.000Z",
+      "days": 2
+     },
+     "easy": {
+      "label": "5 days",
+      "due": "2026-11-17T08:00:00.000Z",
+      "days": 5
+     }
+    },
+    "cardReps": 0,
+    "mastery": 0
+   }
+  ],
+  "resumeIndex": 0,
+  "queueLabels": [
+   {
+    "itemId": "i1",
+    "label": "tal_fan_77 · move 17 · Recapture first"
+   },
+   {
+    "itemId": "i2",
+    "label": "tal_fan_77 · move 19 · Loose piece"
+   },
+   {
+    "itemId": "i3",
+    "label": "tal_fan_77 · move 21 · Defended pawn"
+   }
+  ],
+  "header": {
+   "title": "Mistake Bank",
+   "solveStreak": 4,
+   "rating": null
+  },
+  "capRemaining": 10,
+  "countsTowardCap": true,
+  "stream": false,
+  "targetCount": null,
+  "themes": null,
+  "widened": null,
+  "empty": null
+ },
+ "puzzles": {
+  "ref": "cm5t9s3ss0002slzppuzzle01",
+  "kind": "puzzles",
+  "status": "active",
+  "theme": {
+   "key": "fork",
+   "label": "Forks"
+  },
+  "items": [
+   {
+    "itemId": "i1",
+    "kind": "puzzle",
+    "pass": 1,
+    "cardRef": null,
+    "puzzleId": "0009B",
+    "fen": "r2qkbnr/pp3ppp/8/1N6/8/8/PPPP1PPP/R1BQKB1R b KQkq - 0 1",
+    "setup": [
+     "d8d5"
+    ],
+    "lastMove": null,
+    "solution": [
+     "b5c7",
+     "e8d8",
+     "c7d5"
+    ],
+    "accept": [],
+    "orient": "w",
+    "theme": {
+     "key": "fork",
+     "label": "Forks"
+    },
+    "rating": 1420,
+    "sourceLabel": "Lichess puzzle · matched to your rating",
+    "context": null,
+    "text": {
+     "hint": "Your knight can give check from two squares. One of them also hits the queen.",
+     "look": "Look for one square where a piece attacks two things.",
+     "correct": "Nc7+ hits the king, the queen and the rook at once. After the king moves, Nxd5 wins the queen.",
+     "wrongGameMove": null,
+     "verified": true
+    },
+    "preview": {
+     "again": {
+      "label": "< 10 min",
+      "due": "2026-11-12T19:10:00.000Z",
+      "days": 0
+     },
+     "hard": {
+      "label": "2 days",
+      "due": "2026-11-14T08:00:00.000Z",
+      "days": 2
+     },
+     "good": {
+      "label": "4 days",
+      "due": "2026-11-16T08:00:00.000Z",
+      "days": 4
+     },
+     "easy": {
+      "label": "9 days",
+      "due": "2026-11-21T08:00:00.000Z",
+      "days": 9
+     }
+    },
+    "previewAfterAgain": {
+     "again": {
+      "label": "< 10 min",
+      "due": "2026-11-12T19:20:00.000Z",
+      "days": 0
+     },
+     "hard": {
+      "label": "1 day",
+      "due": "2026-11-13T08:00:00.000Z",
+      "days": 1
+     },
+     "good": {
+      "label": "2 days",
+      "due": "2026-11-14T08:00:00.000Z",
+      "days": 2
+     },
+     "easy": {
+      "label": "5 days",
+      "due": "2026-11-17T08:00:00.000Z",
+      "days": 5
+     }
+    },
+    "cardReps": null,
+    "mastery": null
+   },
+   {
+    "itemId": "i2",
+    "kind": "puzzle",
+    "pass": 1,
+    "cardRef": null,
+    "puzzleId": "00aKx",
+    "fen": "rn1qk2r/ppp1bppp/3p4/6N1/2B5/8/PPP2PPP/RNBQK2R b KQkq - 0 1",
+    "setup": [
+     "h7h6"
+    ],
+    "lastMove": null,
+    "solution": [
+     "g5f7"
+    ],
+    "accept": [],
+    "orient": "w",
+    "theme": {
+     "key": "fork",
+     "label": "Forks"
+    },
+    "rating": 1360,
+    "sourceLabel": "Lichess puzzle · matched to your rating",
+    "context": null,
+    "text": {
+     "hint": "Count what a knight on f7 would attack.",
+     "look": "Look for one square where a piece attacks two things.",
+     "correct": "Nxf7 forks the queen on d8 and the rook on h8. The king can't take back because your bishop guards f7.",
+     "wrongGameMove": null,
+     "verified": true
+    },
+    "preview": {
+     "again": {
+      "label": "< 10 min",
+      "due": "2026-11-12T19:10:00.000Z",
+      "days": 0
+     },
+     "hard": {
+      "label": "2 days",
+      "due": "2026-11-14T08:00:00.000Z",
+      "days": 2
+     },
+     "good": {
+      "label": "4 days",
+      "due": "2026-11-16T08:00:00.000Z",
+      "days": 4
+     },
+     "easy": {
+      "label": "9 days",
+      "due": "2026-11-21T08:00:00.000Z",
+      "days": 9
+     }
+    },
+    "previewAfterAgain": {
+     "again": {
+      "label": "< 10 min",
+      "due": "2026-11-12T19:20:00.000Z",
+      "days": 0
+     },
+     "hard": {
+      "label": "1 day",
+      "due": "2026-11-13T08:00:00.000Z",
+      "days": 1
+     },
+     "good": {
+      "label": "2 days",
+      "due": "2026-11-14T08:00:00.000Z",
+      "days": 2
+     },
+     "easy": {
+      "label": "5 days",
+      "due": "2026-11-17T08:00:00.000Z",
+      "days": 5
+     }
+    },
+    "cardReps": null,
+    "mastery": null
+   },
+   {
+    "itemId": "i3",
+    "kind": "puzzle",
+    "pass": 1,
+    "cardRef": null,
+    "puzzleId": "00Q7c",
+    "fen": "r1bqkb1r/pppp1ppp/2n5/2n5/3P4/2N5/PPP2PPP/R1BQKBNR b KQkq - 0 1",
+    "setup": [
+     "c5e6"
+    ],
+    "lastMove": null,
+    "solution": [
+     "d4d5"
+    ],
+    "accept": [],
+    "orient": "w",
+    "theme": {
+     "key": "fork",
+     "label": "Forks"
+    },
+    "rating": 1290,
+    "sourceLabel": "Lichess puzzle · matched to your rating",
+    "context": null,
+    "text": {
+     "hint": "Pawns fork too. Which pawn move hits c6 and e6?",
+     "look": "Look for one square where a piece attacks two things.",
+     "correct": "d5 attacks both knights. One of them will fall, because they can't both move away.",
+     "wrongGameMove": null,
+     "verified": true
+    },
+    "preview": {
+     "again": {
+      "label": "< 10 min",
+      "due": "2026-11-12T19:10:00.000Z",
+      "days": 0
+     },
+     "hard": {
+      "label": "2 days",
+      "due": "2026-11-14T08:00:00.000Z",
+      "days": 2
+     },
+     "good": {
+      "label": "4 days",
+      "due": "2026-11-16T08:00:00.000Z",
+      "days": 4
+     },
+     "easy": {
+      "label": "9 days",
+      "due": "2026-11-21T08:00:00.000Z",
+      "days": 9
+     }
+    },
+    "previewAfterAgain": {
+     "again": {
+      "label": "< 10 min",
+      "due": "2026-11-12T19:20:00.000Z",
+      "days": 0
+     },
+     "hard": {
+      "label": "1 day",
+      "due": "2026-11-13T08:00:00.000Z",
+      "days": 1
+     },
+     "good": {
+      "label": "2 days",
+      "due": "2026-11-14T08:00:00.000Z",
+      "days": 2
+     },
+     "easy": {
+      "label": "5 days",
+      "due": "2026-11-17T08:00:00.000Z",
+      "days": 5
+     }
+    },
+    "cardReps": null,
+    "mastery": null
+   },
+   {
+    "itemId": "i4",
+    "kind": "puzzle",
+    "pass": 1,
+    "cardRef": null,
+    "puzzleId": "00003",
+    "fen": "r2qkbnr/pp3ppp/8/1N6/8/8/PPPP1PPP/R1BQKB1R b KQkq - 0 1",
+    "setup": [
+     "d8d5"
+    ],
+    "lastMove": null,
+    "solution": [
+     "b5c7",
+     "e8d8",
+     "c7d5"
+    ],
+    "accept": [],
+    "orient": "w",
+    "theme": {
+     "key": "fork",
+     "label": "Forks"
+    },
+    "rating": 1420,
+    "sourceLabel": "Lichess puzzle · matched to your rating",
+    "context": null,
+    "text": {
+     "hint": "Your knight can give check from two squares. One of them also hits the queen.",
+     "look": "Look for one square where a piece attacks two things.",
+     "correct": "Nc7+ hits the king, the queen and the rook at once. After the king moves, Nxd5 wins the queen.",
+     "wrongGameMove": null,
+     "verified": true
+    },
+    "preview": {
+     "again": {
+      "label": "< 10 min",
+      "due": "2026-11-12T19:10:00.000Z",
+      "days": 0
+     },
+     "hard": {
+      "label": "2 days",
+      "due": "2026-11-14T08:00:00.000Z",
+      "days": 2
+     },
+     "good": {
+      "label": "4 days",
+      "due": "2026-11-16T08:00:00.000Z",
+      "days": 4
+     },
+     "easy": {
+      "label": "9 days",
+      "due": "2026-11-21T08:00:00.000Z",
+      "days": 9
+     }
+    },
+    "previewAfterAgain": {
+     "again": {
+      "label": "< 10 min",
+      "due": "2026-11-12T19:20:00.000Z",
+      "days": 0
+     },
+     "hard": {
+      "label": "1 day",
+      "due": "2026-11-13T08:00:00.000Z",
+      "days": 1
+     },
+     "good": {
+      "label": "2 days",
+      "due": "2026-11-14T08:00:00.000Z",
+      "days": 2
+     },
+     "easy": {
+      "label": "5 days",
+      "due": "2026-11-17T08:00:00.000Z",
+      "days": 5
+     }
+    },
+    "cardReps": null,
+    "mastery": null
+   },
+   {
+    "itemId": "i5",
+    "kind": "puzzle",
+    "pass": 1,
+    "cardRef": null,
+    "puzzleId": "00a04",
+    "fen": "rn1qk2r/ppp1bppp/3p4/6N1/2B5/8/PPP2PPP/RNBQK2R b KQkq - 0 1",
+    "setup": [
+     "h7h6"
+    ],
+    "lastMove": null,
+    "solution": [
+     "g5f7"
+    ],
+    "accept": [],
+    "orient": "w",
+    "theme": {
+     "key": "fork",
+     "label": "Forks"
+    },
+    "rating": 1360,
+    "sourceLabel": "Lichess puzzle · matched to your rating",
+    "context": null,
+    "text": {
+     "hint": "Count what a knight on f7 would attack.",
+     "look": "Look for one square where a piece attacks two things.",
+     "correct": "Nxf7 forks the queen on d8 and the rook on h8. The king can't take back because your bishop guards f7.",
+     "wrongGameMove": null,
+     "verified": true
+    },
+    "preview": {
+     "again": {
+      "label": "< 10 min",
+      "due": "2026-11-12T19:10:00.000Z",
+      "days": 0
+     },
+     "hard": {
+      "label": "2 days",
+      "due": "2026-11-14T08:00:00.000Z",
+      "days": 2
+     },
+     "good": {
+      "label": "4 days",
+      "due": "2026-11-16T08:00:00.000Z",
+      "days": 4
+     },
+     "easy": {
+      "label": "9 days",
+      "due": "2026-11-21T08:00:00.000Z",
+      "days": 9
+     }
+    },
+    "previewAfterAgain": {
+     "again": {
+      "label": "< 10 min",
+      "due": "2026-11-12T19:20:00.000Z",
+      "days": 0
+     },
+     "hard": {
+      "label": "1 day",
+      "due": "2026-11-13T08:00:00.000Z",
+      "days": 1
+     },
+     "good": {
+      "label": "2 days",
+      "due": "2026-11-14T08:00:00.000Z",
+      "days": 2
+     },
+     "easy": {
+      "label": "5 days",
+      "due": "2026-11-17T08:00:00.000Z",
+      "days": 5
+     }
+    },
+    "cardReps": null,
+    "mastery": null
+   },
+   {
+    "itemId": "i6",
+    "kind": "puzzle",
+    "pass": 1,
+    "cardRef": null,
+    "puzzleId": "00Q05",
+    "fen": "r1bqkb1r/pppp1ppp/2n5/2n5/3P4/2N5/PPP2PPP/R1BQKBNR b KQkq - 0 1",
+    "setup": [
+     "c5e6"
+    ],
+    "lastMove": null,
+    "solution": [
+     "d4d5"
+    ],
+    "accept": [],
+    "orient": "w",
+    "theme": {
+     "key": "fork",
+     "label": "Forks"
+    },
+    "rating": 1290,
+    "sourceLabel": "Lichess puzzle · matched to your rating",
+    "context": null,
+    "text": {
+     "hint": "Pawns fork too. Which pawn move hits c6 and e6?",
+     "look": "Look for one square where a piece attacks two things.",
+     "correct": "d5 attacks both knights. One of them will fall, because they can't both move away.",
+     "wrongGameMove": null,
+     "verified": true
+    },
+    "preview": {
+     "again": {
+      "label": "< 10 min",
+      "due": "2026-11-12T19:10:00.000Z",
+      "days": 0
+     },
+     "hard": {
+      "label": "2 days",
+      "due": "2026-11-14T08:00:00.000Z",
+      "days": 2
+     },
+     "good": {
+      "label": "4 days",
+      "due": "2026-11-16T08:00:00.000Z",
+      "days": 4
+     },
+     "easy": {
+      "label": "9 days",
+      "due": "2026-11-21T08:00:00.000Z",
+      "days": 9
+     }
+    },
+    "previewAfterAgain": {
+     "again": {
+      "label": "< 10 min",
+      "due": "2026-11-12T19:20:00.000Z",
+      "days": 0
+     },
+     "hard": {
+      "label": "1 day",
+      "due": "2026-11-13T08:00:00.000Z",
+      "days": 1
+     },
+     "good": {
+      "label": "2 days",
+      "due": "2026-11-14T08:00:00.000Z",
+      "days": 2
+     },
+     "easy": {
+      "label": "5 days",
+      "due": "2026-11-17T08:00:00.000Z",
+      "days": 5
+     }
+    },
+    "cardReps": null,
+    "mastery": null
+   },
+   {
+    "itemId": "i7",
+    "kind": "puzzle",
+    "pass": 1,
+    "cardRef": null,
+    "puzzleId": "00006",
+    "fen": "r2qkbnr/pp3ppp/8/1N6/8/8/PPPP1PPP/R1BQKB1R b KQkq - 0 1",
+    "setup": [
+     "d8d5"
+    ],
+    "lastMove": null,
+    "solution": [
+     "b5c7",
+     "e8d8",
+     "c7d5"
+    ],
+    "accept": [],
+    "orient": "w",
+    "theme": {
+     "key": "fork",
+     "label": "Forks"
+    },
+    "rating": 1420,
+    "sourceLabel": "Lichess puzzle · matched to your rating",
+    "context": null,
+    "text": {
+     "hint": "Your knight can give check from two squares. One of them also hits the queen.",
+     "look": "Look for one square where a piece attacks two things.",
+     "correct": "Nc7+ hits the king, the queen and the rook at once. After the king moves, Nxd5 wins the queen.",
+     "wrongGameMove": null,
+     "verified": true
+    },
+    "preview": {
+     "again": {
+      "label": "< 10 min",
+      "due": "2026-11-12T19:10:00.000Z",
+      "days": 0
+     },
+     "hard": {
+      "label": "2 days",
+      "due": "2026-11-14T08:00:00.000Z",
+      "days": 2
+     },
+     "good": {
+      "label": "4 days",
+      "due": "2026-11-16T08:00:00.000Z",
+      "days": 4
+     },
+     "easy": {
+      "label": "9 days",
+      "due": "2026-11-21T08:00:00.000Z",
+      "days": 9
+     }
+    },
+    "previewAfterAgain": {
+     "again": {
+      "label": "< 10 min",
+      "due": "2026-11-12T19:20:00.000Z",
+      "days": 0
+     },
+     "hard": {
+      "label": "1 day",
+      "due": "2026-11-13T08:00:00.000Z",
+      "days": 1
+     },
+     "good": {
+      "label": "2 days",
+      "due": "2026-11-14T08:00:00.000Z",
+      "days": 2
+     },
+     "easy": {
+      "label": "5 days",
+      "due": "2026-11-17T08:00:00.000Z",
+      "days": 5
+     }
+    },
+    "cardReps": null,
+    "mastery": null
+   },
+   {
+    "itemId": "i8",
+    "kind": "puzzle",
+    "pass": 1,
+    "cardRef": null,
+    "puzzleId": "00a07",
+    "fen": "rn1qk2r/ppp1bppp/3p4/6N1/2B5/8/PPP2PPP/RNBQK2R b KQkq - 0 1",
+    "setup": [
+     "h7h6"
+    ],
+    "lastMove": null,
+    "solution": [
+     "g5f7"
+    ],
+    "accept": [],
+    "orient": "w",
+    "theme": {
+     "key": "fork",
+     "label": "Forks"
+    },
+    "rating": 1360,
+    "sourceLabel": "Lichess puzzle · matched to your rating",
+    "context": null,
+    "text": {
+     "hint": "Count what a knight on f7 would attack.",
+     "look": "Look for one square where a piece attacks two things.",
+     "correct": "Nxf7 forks the queen on d8 and the rook on h8. The king can't take back because your bishop guards f7.",
+     "wrongGameMove": null,
+     "verified": true
+    },
+    "preview": {
+     "again": {
+      "label": "< 10 min",
+      "due": "2026-11-12T19:10:00.000Z",
+      "days": 0
+     },
+     "hard": {
+      "label": "2 days",
+      "due": "2026-11-14T08:00:00.000Z",
+      "days": 2
+     },
+     "good": {
+      "label": "4 days",
+      "due": "2026-11-16T08:00:00.000Z",
+      "days": 4
+     },
+     "easy": {
+      "label": "9 days",
+      "due": "2026-11-21T08:00:00.000Z",
+      "days": 9
+     }
+    },
+    "previewAfterAgain": {
+     "again": {
+      "label": "< 10 min",
+      "due": "2026-11-12T19:20:00.000Z",
+      "days": 0
+     },
+     "hard": {
+      "label": "1 day",
+      "due": "2026-11-13T08:00:00.000Z",
+      "days": 1
+     },
+     "good": {
+      "label": "2 days",
+      "due": "2026-11-14T08:00:00.000Z",
+      "days": 2
+     },
+     "easy": {
+      "label": "5 days",
+      "due": "2026-11-17T08:00:00.000Z",
+      "days": 5
+     }
+    },
+    "cardReps": null,
+    "mastery": null
+   },
+   {
+    "itemId": "i9",
+    "kind": "puzzle",
+    "pass": 1,
+    "cardRef": null,
+    "puzzleId": "00Q08",
+    "fen": "r1bqkb1r/pppp1ppp/2n5/2n5/3P4/2N5/PPP2PPP/R1BQKBNR b KQkq - 0 1",
+    "setup": [
+     "c5e6"
+    ],
+    "lastMove": null,
+    "solution": [
+     "d4d5"
+    ],
+    "accept": [],
+    "orient": "w",
+    "theme": {
+     "key": "fork",
+     "label": "Forks"
+    },
+    "rating": 1290,
+    "sourceLabel": "Lichess puzzle · matched to your rating",
+    "context": null,
+    "text": {
+     "hint": "Pawns fork too. Which pawn move hits c6 and e6?",
+     "look": "Look for one square where a piece attacks two things.",
+     "correct": "d5 attacks both knights. One of them will fall, because they can't both move away.",
+     "wrongGameMove": null,
+     "verified": true
+    },
+    "preview": {
+     "again": {
+      "label": "< 10 min",
+      "due": "2026-11-12T19:10:00.000Z",
+      "days": 0
+     },
+     "hard": {
+      "label": "2 days",
+      "due": "2026-11-14T08:00:00.000Z",
+      "days": 2
+     },
+     "good": {
+      "label": "4 days",
+      "due": "2026-11-16T08:00:00.000Z",
+      "days": 4
+     },
+     "easy": {
+      "label": "9 days",
+      "due": "2026-11-21T08:00:00.000Z",
+      "days": 9
+     }
+    },
+    "previewAfterAgain": {
+     "again": {
+      "label": "< 10 min",
+      "due": "2026-11-12T19:20:00.000Z",
+      "days": 0
+     },
+     "hard": {
+      "label": "1 day",
+      "due": "2026-11-13T08:00:00.000Z",
+      "days": 1
+     },
+     "good": {
+      "label": "2 days",
+      "due": "2026-11-14T08:00:00.000Z",
+      "days": 2
+     },
+     "easy": {
+      "label": "5 days",
+      "due": "2026-11-17T08:00:00.000Z",
+      "days": 5
+     }
+    },
+    "cardReps": null,
+    "mastery": null
+   },
+   {
+    "itemId": "i10",
+    "kind": "puzzle",
+    "pass": 1,
+    "cardRef": null,
+    "puzzleId": "00009",
+    "fen": "r2qkbnr/pp3ppp/8/1N6/8/8/PPPP1PPP/R1BQKB1R b KQkq - 0 1",
+    "setup": [
+     "d8d5"
+    ],
+    "lastMove": null,
+    "solution": [
+     "b5c7",
+     "e8d8",
+     "c7d5"
+    ],
+    "accept": [],
+    "orient": "w",
+    "theme": {
+     "key": "fork",
+     "label": "Forks"
+    },
+    "rating": 1420,
+    "sourceLabel": "Lichess puzzle · matched to your rating",
+    "context": null,
+    "text": {
+     "hint": "Your knight can give check from two squares. One of them also hits the queen.",
+     "look": "Look for one square where a piece attacks two things.",
+     "correct": "Nc7+ hits the king, the queen and the rook at once. After the king moves, Nxd5 wins the queen.",
+     "wrongGameMove": null,
+     "verified": true
+    },
+    "preview": {
+     "again": {
+      "label": "< 10 min",
+      "due": "2026-11-12T19:10:00.000Z",
+      "days": 0
+     },
+     "hard": {
+      "label": "2 days",
+      "due": "2026-11-14T08:00:00.000Z",
+      "days": 2
+     },
+     "good": {
+      "label": "4 days",
+      "due": "2026-11-16T08:00:00.000Z",
+      "days": 4
+     },
+     "easy": {
+      "label": "9 days",
+      "due": "2026-11-21T08:00:00.000Z",
+      "days": 9
+     }
+    },
+    "previewAfterAgain": {
+     "again": {
+      "label": "< 10 min",
+      "due": "2026-11-12T19:20:00.000Z",
+      "days": 0
+     },
+     "hard": {
+      "label": "1 day",
+      "due": "2026-11-13T08:00:00.000Z",
+      "days": 1
+     },
+     "good": {
+      "label": "2 days",
+      "due": "2026-11-14T08:00:00.000Z",
+      "days": 2
+     },
+     "easy": {
+      "label": "5 days",
+      "due": "2026-11-17T08:00:00.000Z",
+      "days": 5
+     }
+    },
+    "cardReps": null,
+    "mastery": null
+   }
+  ],
+  "resumeIndex": 0,
+  "queueLabels": [],
+  "header": {
+   "title": "Puzzles",
+   "solveStreak": 4,
+   "rating": {
+    "value": 1512,
+    "rd": 92,
+    "vol": 0.06,
+    "provisional": false
+   }
+  },
+  "capRemaining": null,
+  "countsTowardCap": false,
+  "stream": true,
+  "targetCount": null,
+  "themes": [
+   {
+    "key": "fork",
+    "label": "Forks",
+    "group": "recommended",
+    "pct": 62,
+    "attempts": 14,
+    "available": 250,
+    "recommended": true
+   },
+   {
+    "key": "pin",
+    "label": "Pins",
+    "group": "tactics",
+    "pct": 18,
+    "attempts": 9,
+    "available": 250,
+    "recommended": false
+   },
+   {
+    "key": "hangingPiece",
+    "label": "Loose pieces",
+    "group": "material",
+    "pct": 55,
+    "attempts": 11,
+    "available": 250,
+    "recommended": false
+   },
+   {
+    "key": "backRankMate",
+    "label": "Back rank",
+    "group": "mates",
+    "pct": 40,
+    "attempts": 6,
+    "available": 250,
+    "recommended": false
+   },
+   {
+    "key": "mateIn2",
+    "label": "Mate in 2",
+    "group": "mates",
+    "pct": null,
+    "attempts": 2,
+    "available": 250,
+    "recommended": false
+   },
+   {
+    "key": "discoveredAttack",
+    "label": "Discovered attack",
+    "group": "tactics",
+    "pct": null,
+    "attempts": 0,
+    "available": 250,
+    "recommended": false
+   },
+   {
+    "key": "skewer",
+    "label": "Skewers",
+    "group": "tactics",
+    "pct": null,
+    "attempts": 0,
+    "available": 250,
+    "recommended": false
+   },
+   {
+    "key": "capturingDefender",
+    "label": "Remove the defender",
+    "group": "tactics",
+    "pct": null,
+    "attempts": 0,
+    "available": 180,
+    "recommended": false
+   },
+   {
+    "key": "trappedPiece",
+    "label": "Trapped piece",
+    "group": "material",
+    "pct": null,
+    "attempts": 0,
+    "available": 120,
+    "recommended": false
+   },
+   {
+    "key": "sacrifice",
+    "label": "Sacrifice",
+    "group": "tactics",
+    "pct": null,
+    "attempts": 0,
+    "available": 250,
+    "recommended": false
+   },
+   {
+    "key": "deflection",
+    "label": "Deflection",
+    "group": "tactics",
+    "pct": null,
+    "attempts": 0,
+    "available": 250,
+    "recommended": false
+   },
+   {
+    "key": "attraction",
+    "label": "Attraction",
+    "group": "tactics",
+    "pct": null,
+    "attempts": 0,
+    "available": 90,
+    "recommended": false
+   },
+   {
+    "key": "mateIn1",
+    "label": "Mate in 1",
+    "group": "mates",
+    "pct": null,
+    "attempts": 0,
+    "available": 250,
+    "recommended": false
+   },
+   {
+    "key": "mateIn3",
+    "label": "Mate in 3",
+    "group": "mates",
+    "pct": null,
+    "attempts": 0,
+    "available": 40,
+    "recommended": false
+   },
+   {
+    "key": "defensiveMove",
+    "label": "Defend the threat",
+    "group": "defence",
+    "pct": null,
+    "attempts": 0,
+    "available": 250,
+    "recommended": false
+   },
+   {
+    "key": "rookEndgame",
+    "label": "Rook endgame",
+    "group": "endgames",
+    "pct": null,
+    "attempts": 0,
+    "available": 250,
+    "recommended": false
+   },
+   {
+    "key": "pawnEndgame",
+    "label": "Pawn endgame",
+    "group": "endgames",
+    "pct": null,
+    "attempts": 0,
+    "available": 0,
+    "recommended": false
+   }
+  ],
+  "widened": null,
+  "empty": null
+ },
+ "extend": {
+  "items": [
+   {
+    "itemId": "i11",
+    "kind": "puzzle",
+    "pass": 1,
+    "cardRef": null,
+    "puzzleId": "00a10",
+    "fen": "rn1qk2r/ppp1bppp/3p4/6N1/2B5/8/PPP2PPP/RNBQK2R b KQkq - 0 1",
+    "setup": [
+     "h7h6"
+    ],
+    "lastMove": null,
+    "solution": [
+     "g5f7"
+    ],
+    "accept": [],
+    "orient": "w",
+    "theme": {
+     "key": "fork",
+     "label": "Forks"
+    },
+    "rating": 1360,
+    "sourceLabel": "Lichess puzzle · matched to your rating",
+    "context": null,
+    "text": {
+     "hint": "Count what a knight on f7 would attack.",
+     "look": "Look for one square where a piece attacks two things.",
+     "correct": "Nxf7 forks the queen on d8 and the rook on h8. The king can't take back because your bishop guards f7.",
+     "wrongGameMove": null,
+     "verified": true
+    },
+    "preview": {
+     "again": {
+      "label": "< 10 min",
+      "due": "2026-11-12T19:10:00.000Z",
+      "days": 0
+     },
+     "hard": {
+      "label": "2 days",
+      "due": "2026-11-14T08:00:00.000Z",
+      "days": 2
+     },
+     "good": {
+      "label": "4 days",
+      "due": "2026-11-16T08:00:00.000Z",
+      "days": 4
+     },
+     "easy": {
+      "label": "9 days",
+      "due": "2026-11-21T08:00:00.000Z",
+      "days": 9
+     }
+    },
+    "previewAfterAgain": {
+     "again": {
+      "label": "< 10 min",
+      "due": "2026-11-12T19:20:00.000Z",
+      "days": 0
+     },
+     "hard": {
+      "label": "1 day",
+      "due": "2026-11-13T08:00:00.000Z",
+      "days": 1
+     },
+     "good": {
+      "label": "2 days",
+      "due": "2026-11-14T08:00:00.000Z",
+      "days": 2
+     },
+     "easy": {
+      "label": "5 days",
+      "due": "2026-11-17T08:00:00.000Z",
+      "days": 5
+     }
+    },
+    "cardReps": null,
+    "mastery": null
+   },
+   {
+    "itemId": "i12",
+    "kind": "puzzle",
+    "pass": 1,
+    "cardRef": null,
+    "puzzleId": "00Q11",
+    "fen": "r1bqkb1r/pppp1ppp/2n5/2n5/3P4/2N5/PPP2PPP/R1BQKBNR b KQkq - 0 1",
+    "setup": [
+     "c5e6"
+    ],
+    "lastMove": null,
+    "solution": [
+     "d4d5"
+    ],
+    "accept": [],
+    "orient": "w",
+    "theme": {
+     "key": "fork",
+     "label": "Forks"
+    },
+    "rating": 1290,
+    "sourceLabel": "Lichess puzzle · matched to your rating",
+    "context": null,
+    "text": {
+     "hint": "Pawns fork too. Which pawn move hits c6 and e6?",
+     "look": "Look for one square where a piece attacks two things.",
+     "correct": "d5 attacks both knights. One of them will fall, because they can't both move away.",
+     "wrongGameMove": null,
+     "verified": true
+    },
+    "preview": {
+     "again": {
+      "label": "< 10 min",
+      "due": "2026-11-12T19:10:00.000Z",
+      "days": 0
+     },
+     "hard": {
+      "label": "2 days",
+      "due": "2026-11-14T08:00:00.000Z",
+      "days": 2
+     },
+     "good": {
+      "label": "4 days",
+      "due": "2026-11-16T08:00:00.000Z",
+      "days": 4
+     },
+     "easy": {
+      "label": "9 days",
+      "due": "2026-11-21T08:00:00.000Z",
+      "days": 9
+     }
+    },
+    "previewAfterAgain": {
+     "again": {
+      "label": "< 10 min",
+      "due": "2026-11-12T19:20:00.000Z",
+      "days": 0
+     },
+     "hard": {
+      "label": "1 day",
+      "due": "2026-11-13T08:00:00.000Z",
+      "days": 1
+     },
+     "good": {
+      "label": "2 days",
+      "due": "2026-11-14T08:00:00.000Z",
+      "days": 2
+     },
+     "easy": {
+      "label": "5 days",
+      "due": "2026-11-17T08:00:00.000Z",
+      "days": 5
+     }
+    },
+    "cardReps": null,
+    "mastery": null
+   },
+   {
+    "itemId": "i13",
+    "kind": "puzzle",
+    "pass": 1,
+    "cardRef": null,
+    "puzzleId": "00012",
+    "fen": "r2qkbnr/pp3ppp/8/1N6/8/8/PPPP1PPP/R1BQKB1R b KQkq - 0 1",
+    "setup": [
+     "d8d5"
+    ],
+    "lastMove": null,
+    "solution": [
+     "b5c7",
+     "e8d8",
+     "c7d5"
+    ],
+    "accept": [],
+    "orient": "w",
+    "theme": {
+     "key": "fork",
+     "label": "Forks"
+    },
+    "rating": 1420,
+    "sourceLabel": "Lichess puzzle · matched to your rating",
+    "context": null,
+    "text": {
+     "hint": "Your knight can give check from two squares. One of them also hits the queen.",
+     "look": "Look for one square where a piece attacks two things.",
+     "correct": "Nc7+ hits the king, the queen and the rook at once. After the king moves, Nxd5 wins the queen.",
+     "wrongGameMove": null,
+     "verified": true
+    },
+    "preview": {
+     "again": {
+      "label": "< 10 min",
+      "due": "2026-11-12T19:10:00.000Z",
+      "days": 0
+     },
+     "hard": {
+      "label": "2 days",
+      "due": "2026-11-14T08:00:00.000Z",
+      "days": 2
+     },
+     "good": {
+      "label": "4 days",
+      "due": "2026-11-16T08:00:00.000Z",
+      "days": 4
+     },
+     "easy": {
+      "label": "9 days",
+      "due": "2026-11-21T08:00:00.000Z",
+      "days": 9
+     }
+    },
+    "previewAfterAgain": {
+     "again": {
+      "label": "< 10 min",
+      "due": "2026-11-12T19:20:00.000Z",
+      "days": 0
+     },
+     "hard": {
+      "label": "1 day",
+      "due": "2026-11-13T08:00:00.000Z",
+      "days": 1
+     },
+     "good": {
+      "label": "2 days",
+      "due": "2026-11-14T08:00:00.000Z",
+      "days": 2
+     },
+     "easy": {
+      "label": "5 days",
+      "due": "2026-11-17T08:00:00.000Z",
+      "days": 5
+     }
+    },
+    "cardReps": null,
+    "mastery": null
+   },
+   {
+    "itemId": "i14",
+    "kind": "puzzle",
+    "pass": 1,
+    "cardRef": null,
+    "puzzleId": "00a13",
+    "fen": "rn1qk2r/ppp1bppp/3p4/6N1/2B5/8/PPP2PPP/RNBQK2R b KQkq - 0 1",
+    "setup": [
+     "h7h6"
+    ],
+    "lastMove": null,
+    "solution": [
+     "g5f7"
+    ],
+    "accept": [],
+    "orient": "w",
+    "theme": {
+     "key": "fork",
+     "label": "Forks"
+    },
+    "rating": 1360,
+    "sourceLabel": "Lichess puzzle · matched to your rating",
+    "context": null,
+    "text": {
+     "hint": "Count what a knight on f7 would attack.",
+     "look": "Look for one square where a piece attacks two things.",
+     "correct": "Nxf7 forks the queen on d8 and the rook on h8. The king can't take back because your bishop guards f7.",
+     "wrongGameMove": null,
+     "verified": true
+    },
+    "preview": {
+     "again": {
+      "label": "< 10 min",
+      "due": "2026-11-12T19:10:00.000Z",
+      "days": 0
+     },
+     "hard": {
+      "label": "2 days",
+      "due": "2026-11-14T08:00:00.000Z",
+      "days": 2
+     },
+     "good": {
+      "label": "4 days",
+      "due": "2026-11-16T08:00:00.000Z",
+      "days": 4
+     },
+     "easy": {
+      "label": "9 days",
+      "due": "2026-11-21T08:00:00.000Z",
+      "days": 9
+     }
+    },
+    "previewAfterAgain": {
+     "again": {
+      "label": "< 10 min",
+      "due": "2026-11-12T19:20:00.000Z",
+      "days": 0
+     },
+     "hard": {
+      "label": "1 day",
+      "due": "2026-11-13T08:00:00.000Z",
+      "days": 1
+     },
+     "good": {
+      "label": "2 days",
+      "due": "2026-11-14T08:00:00.000Z",
+      "days": 2
+     },
+     "easy": {
+      "label": "5 days",
+      "due": "2026-11-17T08:00:00.000Z",
+      "days": 5
+     }
+    },
+    "cardReps": null,
+    "mastery": null
+   },
+   {
+    "itemId": "i15",
+    "kind": "puzzle",
+    "pass": 1,
+    "cardRef": null,
+    "puzzleId": "00Q14",
+    "fen": "r1bqkb1r/pppp1ppp/2n5/2n5/3P4/2N5/PPP2PPP/R1BQKBNR b KQkq - 0 1",
+    "setup": [
+     "c5e6"
+    ],
+    "lastMove": null,
+    "solution": [
+     "d4d5"
+    ],
+    "accept": [],
+    "orient": "w",
+    "theme": {
+     "key": "fork",
+     "label": "Forks"
+    },
+    "rating": 1290,
+    "sourceLabel": "Lichess puzzle · matched to your rating",
+    "context": null,
+    "text": {
+     "hint": "Pawns fork too. Which pawn move hits c6 and e6?",
+     "look": "Look for one square where a piece attacks two things.",
+     "correct": "d5 attacks both knights. One of them will fall, because they can't both move away.",
+     "wrongGameMove": null,
+     "verified": true
+    },
+    "preview": {
+     "again": {
+      "label": "< 10 min",
+      "due": "2026-11-12T19:10:00.000Z",
+      "days": 0
+     },
+     "hard": {
+      "label": "2 days",
+      "due": "2026-11-14T08:00:00.000Z",
+      "days": 2
+     },
+     "good": {
+      "label": "4 days",
+      "due": "2026-11-16T08:00:00.000Z",
+      "days": 4
+     },
+     "easy": {
+      "label": "9 days",
+      "due": "2026-11-21T08:00:00.000Z",
+      "days": 9
+     }
+    },
+    "previewAfterAgain": {
+     "again": {
+      "label": "< 10 min",
+      "due": "2026-11-12T19:20:00.000Z",
+      "days": 0
+     },
+     "hard": {
+      "label": "1 day",
+      "due": "2026-11-13T08:00:00.000Z",
+      "days": 1
+     },
+     "good": {
+      "label": "2 days",
+      "due": "2026-11-14T08:00:00.000Z",
+      "days": 2
+     },
+     "easy": {
+      "label": "5 days",
+      "due": "2026-11-17T08:00:00.000Z",
+      "days": 5
+     }
+    },
+    "cardReps": null,
+    "mastery": null
+   },
+   {
+    "itemId": "i16",
+    "kind": "puzzle",
+    "pass": 1,
+    "cardRef": null,
+    "puzzleId": "00015",
+    "fen": "r2qkbnr/pp3ppp/8/1N6/8/8/PPPP1PPP/R1BQKB1R b KQkq - 0 1",
+    "setup": [
+     "d8d5"
+    ],
+    "lastMove": null,
+    "solution": [
+     "b5c7",
+     "e8d8",
+     "c7d5"
+    ],
+    "accept": [],
+    "orient": "w",
+    "theme": {
+     "key": "fork",
+     "label": "Forks"
+    },
+    "rating": 1420,
+    "sourceLabel": "Lichess puzzle · matched to your rating",
+    "context": null,
+    "text": {
+     "hint": "Your knight can give check from two squares. One of them also hits the queen.",
+     "look": "Look for one square where a piece attacks two things.",
+     "correct": "Nc7+ hits the king, the queen and the rook at once. After the king moves, Nxd5 wins the queen.",
+     "wrongGameMove": null,
+     "verified": true
+    },
+    "preview": {
+     "again": {
+      "label": "< 10 min",
+      "due": "2026-11-12T19:10:00.000Z",
+      "days": 0
+     },
+     "hard": {
+      "label": "2 days",
+      "due": "2026-11-14T08:00:00.000Z",
+      "days": 2
+     },
+     "good": {
+      "label": "4 days",
+      "due": "2026-11-16T08:00:00.000Z",
+      "days": 4
+     },
+     "easy": {
+      "label": "9 days",
+      "due": "2026-11-21T08:00:00.000Z",
+      "days": 9
+     }
+    },
+    "previewAfterAgain": {
+     "again": {
+      "label": "< 10 min",
+      "due": "2026-11-12T19:20:00.000Z",
+      "days": 0
+     },
+     "hard": {
+      "label": "1 day",
+      "due": "2026-11-13T08:00:00.000Z",
+      "days": 1
+     },
+     "good": {
+      "label": "2 days",
+      "due": "2026-11-14T08:00:00.000Z",
+      "days": 2
+     },
+     "easy": {
+      "label": "5 days",
+      "due": "2026-11-17T08:00:00.000Z",
+      "days": 5
+     }
+    },
+    "cardReps": null,
+    "mastery": null
+   },
+   {
+    "itemId": "i17",
+    "kind": "puzzle",
+    "pass": 1,
+    "cardRef": null,
+    "puzzleId": "00a16",
+    "fen": "rn1qk2r/ppp1bppp/3p4/6N1/2B5/8/PPP2PPP/RNBQK2R b KQkq - 0 1",
+    "setup": [
+     "h7h6"
+    ],
+    "lastMove": null,
+    "solution": [
+     "g5f7"
+    ],
+    "accept": [],
+    "orient": "w",
+    "theme": {
+     "key": "fork",
+     "label": "Forks"
+    },
+    "rating": 1360,
+    "sourceLabel": "Lichess puzzle · matched to your rating",
+    "context": null,
+    "text": {
+     "hint": "Count what a knight on f7 would attack.",
+     "look": "Look for one square where a piece attacks two things.",
+     "correct": "Nxf7 forks the queen on d8 and the rook on h8. The king can't take back because your bishop guards f7.",
+     "wrongGameMove": null,
+     "verified": true
+    },
+    "preview": {
+     "again": {
+      "label": "< 10 min",
+      "due": "2026-11-12T19:10:00.000Z",
+      "days": 0
+     },
+     "hard": {
+      "label": "2 days",
+      "due": "2026-11-14T08:00:00.000Z",
+      "days": 2
+     },
+     "good": {
+      "label": "4 days",
+      "due": "2026-11-16T08:00:00.000Z",
+      "days": 4
+     },
+     "easy": {
+      "label": "9 days",
+      "due": "2026-11-21T08:00:00.000Z",
+      "days": 9
+     }
+    },
+    "previewAfterAgain": {
+     "again": {
+      "label": "< 10 min",
+      "due": "2026-11-12T19:20:00.000Z",
+      "days": 0
+     },
+     "hard": {
+      "label": "1 day",
+      "due": "2026-11-13T08:00:00.000Z",
+      "days": 1
+     },
+     "good": {
+      "label": "2 days",
+      "due": "2026-11-14T08:00:00.000Z",
+      "days": 2
+     },
+     "easy": {
+      "label": "5 days",
+      "due": "2026-11-17T08:00:00.000Z",
+      "days": 5
+     }
+    },
+    "cardReps": null,
+    "mastery": null
+   },
+   {
+    "itemId": "i18",
+    "kind": "puzzle",
+    "pass": 1,
+    "cardRef": null,
+    "puzzleId": "00Q17",
+    "fen": "r1bqkb1r/pppp1ppp/2n5/2n5/3P4/2N5/PPP2PPP/R1BQKBNR b KQkq - 0 1",
+    "setup": [
+     "c5e6"
+    ],
+    "lastMove": null,
+    "solution": [
+     "d4d5"
+    ],
+    "accept": [],
+    "orient": "w",
+    "theme": {
+     "key": "fork",
+     "label": "Forks"
+    },
+    "rating": 1290,
+    "sourceLabel": "Lichess puzzle · matched to your rating",
+    "context": null,
+    "text": {
+     "hint": "Pawns fork too. Which pawn move hits c6 and e6?",
+     "look": "Look for one square where a piece attacks two things.",
+     "correct": "d5 attacks both knights. One of them will fall, because they can't both move away.",
+     "wrongGameMove": null,
+     "verified": true
+    },
+    "preview": {
+     "again": {
+      "label": "< 10 min",
+      "due": "2026-11-12T19:10:00.000Z",
+      "days": 0
+     },
+     "hard": {
+      "label": "2 days",
+      "due": "2026-11-14T08:00:00.000Z",
+      "days": 2
+     },
+     "good": {
+      "label": "4 days",
+      "due": "2026-11-16T08:00:00.000Z",
+      "days": 4
+     },
+     "easy": {
+      "label": "9 days",
+      "due": "2026-11-21T08:00:00.000Z",
+      "days": 9
+     }
+    },
+    "previewAfterAgain": {
+     "again": {
+      "label": "< 10 min",
+      "due": "2026-11-12T19:20:00.000Z",
+      "days": 0
+     },
+     "hard": {
+      "label": "1 day",
+      "due": "2026-11-13T08:00:00.000Z",
+      "days": 1
+     },
+     "good": {
+      "label": "2 days",
+      "due": "2026-11-14T08:00:00.000Z",
+      "days": 2
+     },
+     "easy": {
+      "label": "5 days",
+      "due": "2026-11-17T08:00:00.000Z",
+      "days": 5
+     }
+    },
+    "cardReps": null,
+    "mastery": null
+   },
+   {
+    "itemId": "i19",
+    "kind": "puzzle",
+    "pass": 1,
+    "cardRef": null,
+    "puzzleId": "00018",
+    "fen": "r2qkbnr/pp3ppp/8/1N6/8/8/PPPP1PPP/R1BQKB1R b KQkq - 0 1",
+    "setup": [
+     "d8d5"
+    ],
+    "lastMove": null,
+    "solution": [
+     "b5c7",
+     "e8d8",
+     "c7d5"
+    ],
+    "accept": [],
+    "orient": "w",
+    "theme": {
+     "key": "fork",
+     "label": "Forks"
+    },
+    "rating": 1420,
+    "sourceLabel": "Lichess puzzle · matched to your rating",
+    "context": null,
+    "text": {
+     "hint": "Your knight can give check from two squares. One of them also hits the queen.",
+     "look": "Look for one square where a piece attacks two things.",
+     "correct": "Nc7+ hits the king, the queen and the rook at once. After the king moves, Nxd5 wins the queen.",
+     "wrongGameMove": null,
+     "verified": true
+    },
+    "preview": {
+     "again": {
+      "label": "< 10 min",
+      "due": "2026-11-12T19:10:00.000Z",
+      "days": 0
+     },
+     "hard": {
+      "label": "2 days",
+      "due": "2026-11-14T08:00:00.000Z",
+      "days": 2
+     },
+     "good": {
+      "label": "4 days",
+      "due": "2026-11-16T08:00:00.000Z",
+      "days": 4
+     },
+     "easy": {
+      "label": "9 days",
+      "due": "2026-11-21T08:00:00.000Z",
+      "days": 9
+     }
+    },
+    "previewAfterAgain": {
+     "again": {
+      "label": "< 10 min",
+      "due": "2026-11-12T19:20:00.000Z",
+      "days": 0
+     },
+     "hard": {
+      "label": "1 day",
+      "due": "2026-11-13T08:00:00.000Z",
+      "days": 1
+     },
+     "good": {
+      "label": "2 days",
+      "due": "2026-11-14T08:00:00.000Z",
+      "days": 2
+     },
+     "easy": {
+      "label": "5 days",
+      "due": "2026-11-17T08:00:00.000Z",
+      "days": 5
+     }
+    },
+    "cardReps": null,
+    "mastery": null
+   },
+   {
+    "itemId": "i20",
+    "kind": "puzzle",
+    "pass": 1,
+    "cardRef": null,
+    "puzzleId": "00a19",
+    "fen": "rn1qk2r/ppp1bppp/3p4/6N1/2B5/8/PPP2PPP/RNBQK2R b KQkq - 0 1",
+    "setup": [
+     "h7h6"
+    ],
+    "lastMove": null,
+    "solution": [
+     "g5f7"
+    ],
+    "accept": [],
+    "orient": "w",
+    "theme": {
+     "key": "fork",
+     "label": "Forks"
+    },
+    "rating": 1360,
+    "sourceLabel": "Lichess puzzle · matched to your rating",
+    "context": null,
+    "text": {
+     "hint": "Count what a knight on f7 would attack.",
+     "look": "Look for one square where a piece attacks two things.",
+     "correct": "Nxf7 forks the queen on d8 and the rook on h8. The king can't take back because your bishop guards f7.",
+     "wrongGameMove": null,
+     "verified": true
+    },
+    "preview": {
+     "again": {
+      "label": "< 10 min",
+      "due": "2026-11-12T19:10:00.000Z",
+      "days": 0
+     },
+     "hard": {
+      "label": "2 days",
+      "due": "2026-11-14T08:00:00.000Z",
+      "days": 2
+     },
+     "good": {
+      "label": "4 days",
+      "due": "2026-11-16T08:00:00.000Z",
+      "days": 4
+     },
+     "easy": {
+      "label": "9 days",
+      "due": "2026-11-21T08:00:00.000Z",
+      "days": 9
+     }
+    },
+    "previewAfterAgain": {
+     "again": {
+      "label": "< 10 min",
+      "due": "2026-11-12T19:20:00.000Z",
+      "days": 0
+     },
+     "hard": {
+      "label": "1 day",
+      "due": "2026-11-13T08:00:00.000Z",
+      "days": 1
+     },
+     "good": {
+      "label": "2 days",
+      "due": "2026-11-14T08:00:00.000Z",
+      "days": 2
+     },
+     "easy": {
+      "label": "5 days",
+      "due": "2026-11-17T08:00:00.000Z",
+      "days": 5
+     }
+    },
+    "cardReps": null,
+    "mastery": null
+   }
+  ],
+  "stream": true
+ },
+ "forkStepHints": [
+  "Your knight can give check from two squares. One of them also hits the queen.",
+  "Look at your knight on c7. What can it see?"
+ ],
+ "runs": [
+  {
+   "item": {
+    "fen": "8/8/8/5pPp/1k2pP1P/1p6/1PR1K3/8 b - - 0 66",
+    "kind": "review_position",
+    "setup": [],
+    "solution": [
+     "b3c2",
+     "e2d2",
+     "b4b3",
+     "d2c1",
+     "e4e3",
+     "g5g6",
+     "e3e2"
+    ],
+    "accept": [
+     "e4e3",
+     "b3c2",
+     "a1a1",
+     "b3c2"
+    ],
+    "lastMove": [
+     "d2",
+     "c2"
+    ],
+    "text": {
+     "hint": "HINT.",
+     "look": null,
+     "correct": "CORRECT.",
+     "wrongGameMove": null,
+     "verified": true
+    }
+   },
+   "gameMove": "e4e3",
+   "events": [
+    "retry",
+    "move e2e4",
+    "move b4a5",
+    "hint",
+    "move b3c2",
+    "move b3c2",
+    "move b3c2",
+    "move b3c2",
+    "move b3c2",
+    "move e4e3",
+    "move b4a4",
+    "hint",
+    "move b4b5",
+    "hint",
+    "move b4a5",
+    "move b4a5",
+    "hint",
+    "hint",
+    "move b3c2",
+    "move b3c2",
+    "retry",
+    "move b3c2",
+    "tick",
+    "move b4c4",
+    "move b4b3",
+    "move b4c5",
+    "move e4e3",
+    "move b4b3",
+    "move b4b3",
+    "hint",
+    "move b4b3",
+    "move zz",
+    "retry",
+    "move b4a5",
+    "move b4b3",
+    "hint",
+    "move b4b3",
+    "move b4a4",
+    "move c2c1b",
+    "move b4b3"
+   ],
+   "end": "wrong",
+   "answers": "593c8618037868383246e821083c182fb19cbf09d6cfc7087061b474b2e8d3d5"
+  },
+  {
+   "item": {
+    "fen": "3r2k1/5ppp/p7/1p2b3/5NP1/3P1Q1P/P6K/1q6 b - - 1 37",
+    "kind": "puzzle",
+    "setup": [
+     "d8d3"
+    ],
+    "solution": [
+     "f3a8",
+     "e5b8",
+     "a8b8",
+     "d3d8",
+     "b8d8"
+    ],
+    "accept": [],
+    "lastMove": null,
+    "text": {
+     "hint": "HINT.",
+     "stepHints": [
+      "HINT.",
+      "SECOND.",
+      "THIRD."
+     ],
+     "look": null,
+     "correct": "CORRECT.",
+     "wrongGameMove": "GAME MOVE.",
+     "verified": false
+    }
+   },
+   "gameMove": "f3d5",
+   "events": [
+    "tick",
+    "move f3g3",
+    "move f3a8",
+    "retry",
+    "move f3a8",
+    "tick",
+    "move a8b8",
+    "tick",
+    "move b8c7",
+    "move b8d8",
+    "move b8d8",
+    "hint",
+    "move b8d8",
+    "move b8d8",
+    "move b8d8",
+    "hint",
+    "retry",
+    "move b8d8"
+   ],
+   "end": "graded",
+   "answers": "e989999c72701b7959eab57973da4dccb5963c49718eaeb76cb262f17918177c"
+  },
+  {
+   "item": {
+    "fen": "8/ppk4K/6P1/7P/2p5/8/Pb3P2/8 b - - 0 33",
+    "kind": "puzzle",
+    "setup": [
+     "b2f6"
+    ],
+    "solution": [
+     "h5h6",
+     "c4c3",
+     "g6g7",
+     "f6g7",
+     "h6g7",
+     "c3c2",
+     "g7g8q"
+    ],
+    "accept": [],
+    "lastMove": null,
+    "text": {
+     "hint": "HINT.",
+     "look": null,
+     "correct": "CORRECT.",
+     "wrongGameMove": "GAME MOVE.",
+     "verified": true
+    }
+   },
+   "gameMove": "h5h6",
+   "events": [
+    "tick",
+    "move h5h6",
+    "tick",
+    "move g6g7",
+    "tick",
+    "move f2f4",
+    "move zz",
+    "move h7g8",
+    "hint",
+    "move h7g7",
+    "move h7g8",
+    "move h7g8",
+    "move f2f3",
+    "move h6g7",
+    "move h6g7",
+    "move h6g7",
+    "move h7g6",
+    "move h6g7",
+    "move f2f4",
+    "move h7g7",
+    "move h6g7",
+    "move h6g7",
+    "hint",
+    "move a2a4",
+    "move h6g7",
+    "move h6g7",
+    "move a2a3",
+    "move e2e4",
+    "retry",
+    "hint",
+    "move h6g7",
+    "tick",
+    "move g7g8q"
+   ],
+   "end": "graded",
+   "answers": "a940d70ceca63e2833cdb7ea5199229030d733c2b226df08cd78cf96d7d70bdc"
+  },
+  {
+   "item": {
+    "fen": "r2qkb1r/pp1n1ppp/8/1B6/5N2/P4P1P/1PP2P2/R2QK2R b KQkq - 0 13",
+    "kind": "review_position",
+    "setup": [],
+    "solution": [
+     "d8a5",
+     "d1d2",
+     "a5b5",
+     "e1c1",
+     "e8c8"
+    ],
+    "accept": [
+     "d8c8",
+     "d8c7",
+     "a1a1",
+     "d8a5"
+    ],
+    "lastMove": [
+     "d5",
+     "f4"
+    ],
+    "text": {
+     "hint": "HINT.",
+     "stepHints": [
+      "HINT.",
+      "SECOND.",
+      "THIRD."
+     ],
+     "look": null,
+     "correct": "CORRECT.",
+     "wrongGameMove": "GAME MOVE.",
+     "verified": false
+    }
+   },
+   "gameMove": "g7g5",
+   "events": [
+    "retry",
+    "move d8a5",
+    "tick",
+    "move e8c8",
+    "solution",
+    "tick",
+    "tick",
+    "tick"
+   ],
+   "end": "graded",
+   "answers": "f287a76c58553c4d633f0e36b64d75eb24a33de1c92461b12541401da1820518"
+  },
+  {
+   "item": {
+    "fen": "r4rk1/ppqnb1p1/2p1pp2/4P2Q/2nP4/2N3RP/PP4P1/R1B3K1 b - - 1 18",
+    "kind": "puzzle",
+    "setup": [
+     "f6e5"
+    ],
+    "solution": [
+     "g3g7",
+     "g8g7",
+     "c1h6",
+     "g7h8",
+     "h6f8"
+    ],
+    "accept": [],
+    "lastMove": null,
+    "text": {
+     "hint": "HINT.",
+     "look": null,
+     "correct": "CORRECT.",
+     "wrongGameMove": null,
+     "verified": true
+    }
+   },
+   "gameMove": "h5g4",
+   "events": [
+    "tick",
+    "move g3g7",
+    "tick",
+    "move c1h6",
+    "solution",
+    "tick",
+    "tick"
+   ],
+   "end": "graded",
+   "answers": "f0eb45b8bd37ce4ba1f43144fc4e580598af492a010261db3aeb51c010f023a5"
+  },
+  {
+   "item": {
+    "fen": "5r2/1p2p1kp/1P3pb1/2PpP3/p2P1K2/Pr3N2/6PR/7R w - - 0 30",
+    "kind": "puzzle",
+    "setup": [
+     "f3h4"
+    ],
+    "solution": [
+     "f6e5",
+     "f4e5",
+     "b3e3",
+     "e5d5",
+     "g6f7"
+    ],
+    "accept": [],
+    "lastMove": null,
+    "text": {
+     "hint": "HINT.",
+     "stepHints": [
+      "HINT.",
+      "SECOND.",
+      "THIRD."
+     ],
+     "look": null,
+     "correct": "CORRECT.",
+     "wrongGameMove": "GAME MOVE.",
+     "verified": false
+    }
+   },
+   "gameMove": "f6f5",
+   "events": [
+    "tick",
+    "move f6e5",
+    "tick",
+    "move b3e3",
+    "tick",
+    "move f8f4",
+    "retry",
+    "move e3g3",
+    "move e3d3",
+    "move e3c3",
+    "move f8e8",
+    "move g6f7",
+    "move g6e8",
+    "move g6f7",
+    "move f8d8",
+    "move e2e4",
+    "move f8a8",
+    "move g6f7",
+    "move g6f7",
+    "move e3a3",
+    "retry",
+    "move g6f7"
+   ],
+   "end": "graded",
+   "answers": "ed12210adce1168d04ec85572a20bc6bec4ffb65111608125281185e56e1082a"
+  },
+  {
+   "item": {
+    "fen": "2R1R1bk/p1P3r1/7p/7K/7N/8/7r/8 w - - 0 44",
+    "kind": "review_position",
+    "setup": [],
+    "solution": [
+     "e8g8",
+     "g7g8",
+     "c8g8",
+     "h8g8",
+     "c7c8q"
+    ],
+    "accept": [
+     "e8g8",
+     "e8f8",
+     "a1a1",
+     "e8g8"
+    ],
+    "lastMove": [
+     "h7",
+     "h6"
+    ],
+    "text": {
+     "hint": "HINT.",
+     "look": null,
+     "correct": "CORRECT.",
+     "wrongGameMove": "GAME MOVE.",
+     "verified": true
+    }
+   },
+   "gameMove": "h5h6",
+   "events": [
+    "retry",
+    "retry",
+    "retry",
+    "move e8e7",
+    "move e8f8",
+    "move e8d8",
+    "move e8e2",
+    "retry",
+    "move e8g8",
+    "hint",
+    "tick",
+    "move h5h6",
+    "move c8g8",
+    "move c8g8",
+    "move c8g8",
+    "move c8g8",
+    "move c8a8",
+    "move h5h6",
+    "solution",
+    "tick",
+    "hint",
+    "solution",
+    "tick",
+    "tick"
+   ],
+   "end": "graded",
+   "answers": "e28961e81beabd68efd7d847d2f574f295e2365ae81bf7c9f30dbc09905d6d92"
+  },
+  {
+   "item": {
+    "fen": "2rr2k1/q5pp/5p2/p1b1P3/Q4B2/P1R3P1/5P1P/4R1K1 w - - 0 30",
+    "kind": "puzzle",
+    "setup": [
+     "a4c2"
+    ],
+    "solution": [
+     "c5f2",
+     "c2f2",
+     "a7f2",
+     "g1f2",
+     "c8c3"
+    ],
+    "accept": [],
+    "lastMove": null,
+    "text": {
+     "hint": "HINT.",
+     "stepHints": [
+      "HINT.",
+      "SECOND.",
+      "THIRD."
+     ],
+     "look": null,
+     "correct": "CORRECT.",
+     "wrongGameMove": "GAME MOVE.",
+     "verified": false
+    }
+   },
+   "gameMove": "c5f8",
+   "events": [
+    "tick",
+    "move e2e4",
+    "move c8c6",
+    "move e2e4",
+    "move zz",
+    "move c5f8",
+    "retry",
+    "hint",
+    "move c5f2",
+    "tick",
+    "retry",
+    "move a7f2",
+    "tick",
+    "retry",
+    "move d8d3",
+    "solution",
+    "tick"
+   ],
+   "end": "graded",
+   "answers": "800b345ca36ae030bfe3cbd9c722d636545d067b8d81fcf90f95a3d2afb01938"
+  },
+  {
+   "item": {
+    "fen": "2rr4/5Nkp/1p2Q1p1/5p2/2q1pP2/8/P5PP/5R1K w - - 8 36",
+    "kind": "puzzle",
+    "setup": [
+     "f7d8"
+    ],
+    "solution": [
+     "c4f1"
+    ],
+    "accept": [],
+    "lastMove": null,
+    "text": {
+     "hint": "HINT.",
+     "look": null,
+     "correct": "CORRECT.",
+     "wrongGameMove": null,
+     "verified": true
+    }
+   },
+   "gameMove": "c4c3",
+   "events": [
+    "tick",
+    "move c4f1"
+   ],
+   "end": "graded",
+   "answers": "2cce86221758d41f81c279a6b3e8bbdedb5ed60e9df8cadfc810dec7188ea4f7"
+  },
+  {
+   "item": {
+    "fen": "6rk/4pprp/p2p1b2/1p1P3R/1Pp1B3/P1n4R/2P3PP/6K1 w - - 14 27",
+    "kind": "review_position",
+    "setup": [],
+    "solution": [
+     "h5h7",
+     "g7h7",
+     "h3h7"
+    ],
+    "accept": [
+     "h3e3",
+     "h3f3",
+     "a1a1",
+     "h5h7"
+    ],
+    "lastMove": [
+     "a4",
+     "c3"
+    ],
+    "text": {
+     "hint": "HINT.",
+     "stepHints": [
+      "HINT.",
+      "SECOND.",
+      "THIRD."
+     ],
+     "look": null,
+     "correct": "CORRECT.",
+     "wrongGameMove": "GAME MOVE.",
+     "verified": false
+    }
+   },
+   "gameMove": "e4f3",
+   "events": [
+    "move h3d3",
+    "move h3f3",
+    "move h5h6",
+    "move g1h1",
+    "move h3d3",
+    "move h5g5",
+    "move h5h7",
+    "move h5h7",
+    "move g2g4",
+    "hint",
+    "move h5h7",
+    "move h5h7",
+    "move h5h7",
+    "move h5e5",
+    "retry",
+    "retry",
+    "move h3g3",
+    "move h5h7",
+    "move g2g4",
+    "move h3d3",
+    "retry",
+    "move e2e4",
+    "retry",
+    "move h5h7",
+    "tick",
+    "move h3h7"
+   ],
+   "end": "graded",
+   "answers": "b258d3761ea0ceb3ad8683763a1c2e15d0e1181602579abb2fe09329252f3dd3"
+  },
+  {
+   "item": {
+    "fen": "8/1p6/3nN3/p3n1Pk/7P/6K1/P7/8 b - - 10 53",
+    "kind": "puzzle",
+    "setup": [
+     "b7b5"
+    ],
+    "solution": [
+     "e6f4"
+    ],
+    "accept": [],
+    "lastMove": null,
+    "text": {
+     "hint": "HINT.",
+     "look": null,
+     "correct": "CORRECT.",
+     "wrongGameMove": "GAME MOVE.",
+     "verified": true
+    }
+   },
+   "gameMove": "e6c5",
+   "events": [
+    "tick",
+    "retry",
+    "move e6g7",
+    "move e6d8",
+    "retry",
+    "move e6f4"
+   ],
+   "end": "graded",
+   "answers": "ddb7f00a260ec3699856fba5dce595ae9826ae20c211c0ada6fa79cadc5c4228"
+  },
+  {
+   "item": {
+    "fen": "8/pp2R1kp/8/5R1P/1K4P1/2r5/2r2p2/8 b - - 1 34",
+    "kind": "puzzle",
+    "setup": [
+     "g7h6"
+    ],
+    "solution": [
+     "e7e6",
+     "h6g7",
+     "h5h6",
+     "g7h8",
+     "f5f8"
+    ],
+    "accept": [],
+    "lastMove": null,
+    "text": {
+     "hint": "HINT.",
+     "stepHints": [
+      "HINT.",
+      "SECOND.",
+      "THIRD."
+     ],
+     "look": null,
+     "correct": "CORRECT.",
+     "wrongGameMove": "GAME MOVE.",
+     "verified": false
+    }
+   },
+   "gameMove": "g4g5",
+   "events": [
+    "tick",
+    "retry",
+    "hint",
+    "move e7b7",
+    "move e7e8",
+    "move zz",
+    "move e7e6",
+    "move f5e5",
+    "move f5c5",
+    "move g4g5",
+    "retry",
+    "move e7e6",
+    "tick",
+    "move zz",
+    "move h5h6",
+    "solution",
+    "tick",
+    "hint",
+    "tick"
+   ],
+   "end": "graded",
+   "answers": "04cfe0b2d3c992175a3be7322b16ef9a7f95b9c2ef5f5e756a8419bf52d0fd9b"
+  },
+  {
+   "item": {
+    "fen": "rn4kr/ppp3pp/8/2b5/4n1Nq/3P4/PPP3PP/RNBQ1R1K b - - 0 11",
+    "kind": "review_position",
+    "setup": [],
+    "solution": [
+     "e4g3"
+    ],
+    "accept": [
+     "c5b6",
+     "e4d6",
+     "a1a1",
+     "e4g3"
+    ],
+    "lastMove": [
+     "d2",
+     "d3"
+    ],
+    "text": {
+     "hint": "HINT.",
+     "look": null,
+     "correct": "CORRECT.",
+     "wrongGameMove": null,
+     "verified": true
+    }
+   },
+   "gameMove": "c5g1",
+   "events": [
+    "move e4g3"
+   ],
+   "end": "graded",
+   "answers": "742f05e43ade7aa5ed16809697d7bb37b674b004ca6597b3c229b7dfe96731c6"
+  },
+  {
+   "item": {
+    "fen": "r3rQ1k/pp1q3p/4p1pQ/2p5/3pp3/1P1P2PP/1PP5/R4RK1 b - - 0 28",
+    "kind": "puzzle",
+    "setup": [
+     "e8f8"
+    ],
+    "solution": [
+     "f1f8",
+     "a8f8",
+     "h6f8"
+    ],
+    "accept": [],
+    "lastMove": null,
+    "text": {
+     "hint": "HINT.",
+     "stepHints": [
+      "HINT.",
+      "SECOND.",
+      "THIRD."
+     ],
+     "look": null,
+     "correct": "CORRECT.",
+     "wrongGameMove": "GAME MOVE.",
+     "verified": false
+    }
+   },
+   "gameMove": "h6g7",
+   "events": [
+    "tick",
+    "move f1f8",
+    "tick",
+    "move a1f1",
+    "move a1a3",
+    "move h6f8",
+    "move h6f8",
+    "move h6f8",
+    "move h6f8",
+    "move a1a4",
+    "hint",
+    "move h6f4",
+    "move h6c1",
+    "move a1a7",
+    "move h6f8",
+    "retry",
+    "retry",
+    "move h6h7",
+    "move h6f8",
+    "move g3g4",
+    "move b3b4",
+    "move g1g2",
+    "move h6f8",
+    "move h6f8",
+    "move h6f8",
+    "move e2e4",
+    "move h6h7",
+    "move h6f8",
+    "move a1a3",
+    "retry",
+    "move a1a3",
+    "move h6g5",
+    "move h6g7",
+    "move g1g2",
+    "move h6g6",
+    "retry",
+    "move h6f8"
+   ],
+   "end": "graded",
+   "answers": "5b2c83f756b8a8f8120705e9a47cf843db6e922e895c03a963c1d3130ca71a68"
+  },
+  {
+   "item": {
+    "fen": "rnb1k2r/ppp2ppp/8/8/5P2/2B3N1/PPP3PP/2K1RB1n b kq - 1 13",
+    "kind": "puzzle",
+    "setup": [
+     "e8f8"
+    ],
+    "solution": [
+     "c3b4",
+     "c7c5",
+     "b4c5",
+     "f8g8",
+     "e1e8"
+    ],
+    "accept": [],
+    "lastMove": null,
+    "text": {
+     "hint": "HINT.",
+     "look": null,
+     "correct": "CORRECT.",
+     "wrongGameMove": "GAME MOVE.",
+     "verified": true
+    }
+   },
+   "gameMove": "c3f6",
+   "events": [
+    "tick",
+    "retry",
+    "retry",
+    "move c3b4",
+    "tick",
+    "move c1d2",
+    "move b4c5",
+    "move b4c5",
+    "move e2e4",
+    "hint",
+    "retry",
+    "move b4c5",
+    "tick",
+    "move e1e8"
+   ],
+   "end": "graded",
+   "answers": "dc2bfecf37534cf56d099717fe62c6f52f38ddf2104dbb78e31a9126cb5d173e"
+  },
+  {
+   "item": {
+    "fen": "3q1b1r/4kp2/1N4pn/PBppp2Q/1p6/6P1/1PPP3P/R1B1K2b w Q - 0 19",
+    "kind": "review_position",
+    "setup": [],
+    "solution": [
+     "h5e5"
+    ],
+    "accept": [
+     "b5e8",
+     "e1f2",
+     "a1a1",
+     "h5e5"
+    ],
+    "lastMove": [
+     "h7",
+     "g6"
+    ],
+    "text": {
+     "hint": "HINT.",
+     "stepHints": [
+      "HINT.",
+      "SECOND.",
+      "THIRD."
+     ],
+     "look": null,
+     "correct": "CORRECT.",
+     "wrongGameMove": "GAME MOVE.",
+     "verified": false
+    }
+   },
+   "gameMove": "h5g6",
+   "events": [
+    "hint",
+    "move c2c3",
+    "move b5c4",
+    "hint",
+    "move b5c6",
+    "move h5g6",
+    "move h5e5",
+    "move h5e5",
+    "retry",
+    "move h5e5"
+   ],
+   "end": "graded",
+   "answers": "00b53059bbeefcad678fe115aab9af0160907fd48fd03dcce196acf62dd23781"
+  },
+  {
+   "item": {
+    "fen": "8/6p1/5p2/3k4/3P3P/pK6/5PP1/8 w - - 2 50",
+    "kind": "puzzle",
+    "setup": [
+     "g2g4"
+    ],
+    "solution": [
+     "d5d4",
+     "g4g5",
+     "f6g5",
+     "h4g5",
+     "d4e4",
+     "b3a3",
+     "e4f3",
+     "g5g6",
+     "f3f2"
+    ],
+    "accept": [],
+    "lastMove": null,
+    "text": {
+     "hint": "HINT.",
+     "look": null,
+     "correct": "CORRECT.",
+     "wrongGameMove": null,
+     "verified": true
+    }
+   },
+   "gameMove": "a3a2",
+   "events": [
+    "tick",
+    "move f6f5",
+    "move a3a2",
+    "move d5d4",
+    "retry",
+    "move d5d4",
+    "tick",
+    "move f6g5",
+    "tick",
+    "move d4c5",
+    "move d4e4",
+    "move d4e4",
+    "move a3a2",
+    "move d4e4",
+    "move d4e5",
+    "hint",
+    "move d4e5",
+    "move e2e4",
+    "move zz",
+    "move d4d3",
+    "move d4e4",
+    "retry",
+    "move d4e4",
+    "tick",
+    "hint",
+    "move e4f3",
+    "tick",
+    "hint",
+    "move f3f2"
+   ],
+   "end": "graded",
+   "answers": "7e8708674e81e43649021111f915b5da31d62429617d28eeb38dc6b61629d152"
+  },
+  {
+   "item": {
+    "fen": "r2r4/pp2k1Qp/2n2p2/4p3/2q1P2P/2PR4/P1P3P1/2KR4 b - - 1 26",
+    "kind": "puzzle",
+    "setup": [
+     "c4f7"
+    ],
+    "solution": [
+     "d3d7",
+     "d8d7",
+     "d1d7",
+     "e7d7",
+     "g7f7"
+    ],
+    "accept": [],
+    "lastMove": null,
+    "text": {
+     "hint": "HINT.",
+     "stepHints": [
+      "HINT.",
+      "SECOND.",
+      "THIRD."
+     ],
+     "look": null,
+     "correct": "CORRECT.",
+     "wrongGameMove": "GAME MOVE.",
+     "verified": false
+    }
+   },
+   "gameMove": "g7g4",
+   "events": [
+    "tick",
+    "move zz",
+    "move d1h1",
+    "move d1e1",
+    "move d1e1",
+    "move zz",
+    "move d3d7",
+    "move d3f3",
+    "move g7g4",
+    "hint",
+    "move d3f3",
+    "move e2e4",
+    "move d3g3",
+    "retry",
+    "move g7g4",
+    "hint",
+    "move d1f1",
+    "move a2a3",
+    "move g2g4",
+    "move a2a4",
+    "move c3c4",
+    "hint",
+    "move d3d7",
+    "move g7g4",
+    "retry",
+    "move zz",
+    "move d3d4",
+    "move g7h7",
+    "move d3d7",
+    "retry",
+    "retry",
+    "solution",
+    "tick",
+    "tick",
+    "tick",
+    "tick",
+    "tick"
+   ],
+   "end": "graded",
+   "answers": "bf27a11e748c0d771d26e0f311ba03f16a9a6677ae4802f9edd210b74118e793"
+  },
+  {
+   "item": {
+    "fen": "8/5pk1/3Q4/3p4/3Pq2p/4P3/5P1K/8 b - - 1 40",
+    "kind": "review_position",
+    "setup": [],
+    "solution": [
+     "e4f3",
+     "d6e5",
+     "g7g6"
+    ],
+    "accept": [
+     "e4h1",
+     "e4c2",
+     "a1a1",
+     "e4f3"
+    ],
+    "lastMove": [
+     "g1",
+     "h2"
+    ],
+    "text": {
+     "hint": "HINT.",
+     "look": null,
+     "correct": "CORRECT.",
+     "wrongGameMove": "GAME MOVE.",
+     "verified": true
+    }
+   },
+   "gameMove": "e4e8",
+   "events": [
+    "move e4f3",
+    "tick",
+    "move g7g6"
+   ],
+   "end": "graded",
+   "answers": "bb5526336bfd7240820d8fd91e41b876f17e1ab672e1f88a38d5fb649162db7c"
+  },
+  {
+   "item": {
+    "fen": "8/p4p2/1p2k1p1/4rr2/2p4Q/P6R/1P3PPK/8 w - - 13 37",
+    "kind": "puzzle",
+    "setup": [
+     "h3e3"
+    ],
+    "solution": [
+     "f5h5",
+     "h4h5",
+     "g6h5"
+    ],
+    "accept": [],
+    "lastMove": null,
+    "text": {
+     "hint": "HINT.",
+     "stepHints": [
+      "HINT.",
+      "SECOND.",
+      "THIRD."
+     ],
+     "look": null,
+     "correct": "CORRECT.",
+     "wrongGameMove": "GAME MOVE.",
+     "verified": false
+    }
+   },
+   "gameMove": "a7a6",
+   "events": [
+    "tick",
+    "hint",
+    "move a7a5",
+    "retry",
+    "move f5f6",
+    "move f5h5",
+    "move f5h5",
+    "move f5h5",
+    "move a7a6",
+    "move a7a6",
+    "hint",
+    "move a7a5",
+    "retry",
+    "move e2e4",
+    "move zz",
+    "move f5h5",
+    "tick",
+    "retry",
+    "hint",
+    "move b6b5",
+    "move g6h5",
+    "hint",
+    "move e5e3",
+    "move zz",
+    "move g6h5",
+    "solution",
+    "hint",
+    "tick"
+   ],
+   "end": "graded",
+   "answers": "f2c76654f0f344ad5a7f85c5fda1df67047e24b07da33d85a8788565d2f6adb6"
+  },
+  {
+   "item": {
+    "fen": "1k1r2nr/2pq1pp1/1p6/8/2Np3p/5QP1/P3PP1P/1R1R2K1 b - - 1 19",
+    "kind": "puzzle",
+    "setup": [
+     "h4g3"
+    ],
+    "solution": [
+     "c4b6",
+     "g3h2",
+     "g1h1",
+     "c7b6",
+     "b1b6"
+    ],
+    "accept": [],
+    "lastMove": null,
+    "text": {
+     "hint": "HINT.",
+     "look": null,
+     "correct": "CORRECT.",
+     "wrongGameMove": null,
+     "verified": true
+    }
+   },
+   "gameMove": "c4b2",
+   "events": [
+    "tick",
+    "move c4b6",
+    "solution",
+    "tick",
+    "tick",
+    "hint",
+    "tick",
+    "tick"
+   ],
+   "end": "graded",
+   "answers": "2737df80d4be7cccd1c00b131556982736dd465bd254302659e528622fcd910e"
+  },
+  {
+   "item": {
+    "fen": "8/3p4/7R/3r4/4k3/3p4/3K2PP/8 w - - 1 46",
+    "kind": "review_position",
+    "setup": [],
+    "solution": [
+     "h6h4",
+     "e4e5",
+     "h4h5",
+     "e5d4",
+     "h5d5"
+    ],
+    "accept": [
+     "h2h3",
+     "g2g4",
+     "a1a1",
+     "h6h4"
+    ],
+    "lastMove": [
+     "d4",
+     "d5"
+    ],
+    "text": {
+     "hint": "HINT.",
+     "stepHints": [
+      "HINT.",
+      "SECOND.",
+      "THIRD."
+     ],
+     "look": null,
+     "correct": "CORRECT.",
+     "wrongGameMove": "GAME MOVE.",
+     "verified": false
+    }
+   },
+   "gameMove": "h6g6",
+   "events": [
+    "hint",
+    "retry",
+    "move h6h4",
+    "tick",
+    "move h4h5",
+    "tick",
+    "move h5h3",
+    "move h2h3",
+    "retry",
+    "move h5h7",
+    "hint",
+    "move h5d5",
+    "move h5d5",
+    "move h5d5",
+    "move h5d5",
+    "move h5f5",
+    "move h2h3",
+    "move g2g4",
+    "move h2h3",
+    "move h5d5",
+    "retry",
+    "move h5d5"
+   ],
+   "end": "graded",
+   "answers": "774d276b103aa1b17cfae7de0eb0d68ddc5ff4b90d395bb9ada85d79570d7024"
+  },
+  {
+   "item": {
+    "fen": "2kr2nr/1p3pp1/1Qpqp3/8/8/4B1P1/PP4Bn/2R1R1K1 b - - 3 25",
+    "kind": "puzzle",
+    "setup": [
+     "d6g3"
+    ],
+    "solution": [
+     "c1c6",
+     "b7c6",
+     "b6c6",
+     "g3c7",
+     "c6a8",
+     "c8d7",
+     "e1d1"
+    ],
+    "accept": [],
+    "lastMove": null,
+    "text": {
+     "hint": "HINT.",
+     "look": null,
+     "correct": "CORRECT.",
+     "wrongGameMove": "GAME MOVE.",
+     "verified": true
+    }
+   },
+   "gameMove": "e1e2",
+   "events": [
+    "tick",
+    "move c1c6",
+    "tick",
+    "move b6c6",
+    "tick",
+    "move c6a8",
+    "tick",
+    "retry",
+    "move e2e4",
+    "retry",
+    "hint",
+    "move e1d1"
+   ],
+   "end": "graded",
+   "answers": "4b2cd6f219fd1812d669f38dd0d217bff4c95e87fee04f94ff56e47a0dfb7f8d"
+  },
+  {
+   "item": {
+    "fen": "1k2r3/p2R3R/1b1PP3/7P/1p5r/5K2/8/8 b - - 0 43",
+    "kind": "puzzle",
+    "setup": [
+     "b4b3"
+    ],
+    "solution": [
+     "d7b7",
+     "b8a8",
+     "b7b6"
+    ],
+    "accept": [],
+    "lastMove": null,
+    "text": {
+     "hint": "HINT.",
+     "stepHints": [
+      "HINT.",
+      "SECOND.",
+      "THIRD."
+     ],
+     "look": null,
+     "correct": "CORRECT.",
+     "wrongGameMove": "GAME MOVE.",
+     "verified": false
+    }
+   },
+   "gameMove": "h7g7",
+   "events": [
+    "tick",
+    "move h7h8",
+    "move d7b7",
+    "hint",
+    "move h7h6",
+    "move d7b7",
+    "hint",
+    "move f3g3",
+    "hint",
+    "move d7b7",
+    "move h7h6",
+    "move f3g2",
+    "move h7g7",
+    "move h7h8",
+    "move h7h6",
+    "hint",
+    "move d7c7",
+    "move d7g7",
+    "move f3e2",
+    "move h7h6",
+    "retry",
+    "move d7b7",
+    "tick",
+    "move b7c7",
+    "hint",
+    "move zz",
+    "move zz",
+    "move b7b6",
+    "move h7g7",
+    "move f3g3",
+    "solution",
+    "tick"
+   ],
+   "end": "graded",
+   "answers": "0c8c72848f044c0de3ca3de1839e4b2d263d7770c79e10525ed6cdc28faa0e15"
+  },
+  {
+   "item": {
+    "fen": "2r1kb1r/5ppp/p2p1P2/qp2p3/1n2P3/1PN1BP2/1PPQ3P/2KR1B1R b k - 0 14",
+    "kind": "review_position",
+    "setup": [],
+    "solution": [
+     "a5a1",
+     "c3b1",
+     "b4a2"
+    ],
+    "accept": [
+     "h8g8",
+     "e8d7",
+     "a1a1",
+     "a5a1"
+    ],
+    "lastMove": [
+     "g5",
+     "f6"
+    ],
+    "text": {
+     "hint": "HINT.",
+     "look": null,
+     "correct": "CORRECT.",
+     "wrongGameMove": null,
+     "verified": true
+    }
+   },
+   "gameMove": "a5a1",
+   "events": [
+    "move a5a3",
+    "move h8g8",
+    "hint",
+    "hint",
+    "move e2e4",
+    "move a5a1",
+    "retry",
+    "move a5a1",
+    "tick",
+    "move c8b8",
+    "move c8c4",
+    "move b4a2",
+    "retry",
+    "move b4a2"
+   ],
+   "end": "graded",
+   "answers": "46fdc21393b074eeed836a309dd0cf14782abf9a10153e06f28928e4fba6f5cb"
+  },
+  {
+   "item": {
+    "fen": "N6r/pb1k1p1p/1p4p1/1P1pp3/2B1n3/2P5/5PPP/1K1R3R w - - 3 23",
+    "kind": "puzzle",
+    "setup": [
+     "d1d5"
+    ],
+    "solution": [
+     "b7d5",
+     "a8b6",
+     "a7b6",
+     "c4d5",
+     "e4c3"
+    ],
+    "accept": [],
+    "lastMove": null,
+    "text": {
+     "hint": "HINT.",
+     "stepHints": [
+      "HINT.",
+      "SECOND.",
+      "THIRD."
+     ],
+     "look": null,
+     "correct": "CORRECT.",
+     "wrongGameMove": "GAME MOVE.",
+     "verified": false
+    }
+   },
+   "gameMove": "e4d6",
+   "events": [
+    "tick",
+    "move d7e7",
+    "move e4d6",
+    "move b7d5",
+    "move d7e8",
+    "move e4d6",
+    "move e4d6",
+    "move e4d6",
+    "move b7d5",
+    "move b7d5",
+    "hint",
+    "retry",
+    "hint",
+    "hint",
+    "move d7e8",
+    "move b7d5",
+    "move d7e8",
+    "move e4d6",
+    "move b7d5",
+    "move d7c8",
+    "retry",
+    "move b7d5",
+    "tick",
+    "move a7b6",
+    "hint",
+    "tick",
+    "move e4c3"
+   ],
+   "end": "graded",
+   "answers": "a9fa95d001230e9552d3c7b576a89237606d7849d8d1e86014de8f982e46cefc"
+  },
+  {
+   "item": {
+    "fen": "R5k1/3b1pp1/5n2/3p3p/1rpP3P/2N2P2/1PB2K2/8 b - - 1 32",
+    "kind": "puzzle",
+    "setup": [
+     "d7e8"
+    ],
+    "solution": [
+     "c3d5",
+     "b4b2",
+     "d5f6",
+     "g7f6",
+     "a8e8",
+     "g8g7",
+     "e8e2"
+    ],
+    "accept": [],
+    "lastMove": null,
+    "text": {
+     "hint": "HINT.",
+     "look": null,
+     "correct": "CORRECT.",
+     "wrongGameMove": "GAME MOVE.",
+     "verified": true
+    }
+   },
+   "gameMove": "a8a4",
+   "events": [
+    "tick",
+    "move c3d5",
+    "tick",
+    "move a8a4",
+    "move a8c8",
+    "move a8e8",
+    "move d5e7",
+    "move f2e3",
+    "move a8a1",
+    "move d5e3",
+    "move d5e7",
+    "move d5f6",
+    "move f2g1",
+    "move d5b6",
+    "move a8e8",
+    "move a8a6",
+    "move f2g2",
+    "move zz",
+    "retry",
+    "move f2g3",
+    "move e2e4",
+    "move a8a4",
+    "hint",
+    "move d5f6",
+    "move d5c3",
+    "move d5f6",
+    "hint",
+    "move d5f6",
+    "move d5f6",
+    "move a8e8",
+    "move d5f6",
+    "move f3f4",
+    "retry",
+    "hint",
+    "move a8a1",
+    "hint",
+    "move d5f6",
+    "move d5b4",
+    "move a8e8",
+    "move d5f6"
+   ],
+   "end": "wrong",
+   "answers": "40359cf82b922a89be2dcaa563bc5816f4e63c3e41999b34f34d9e09da9eedce"
+  },
+  {
+   "item": {
+    "fen": "8/5K2/6P1/8/1p2B3/1Pb5/7p/6k1 w - - 0 68",
+    "kind": "review_position",
+    "setup": [],
+    "solution": [
+     "g6g7",
+     "c3g7",
+     "f7g7",
+     "g1f2",
+     "g7f6",
+     "h2h1q",
+     "e4h1"
+    ],
+    "accept": [
+     "e4d5",
+     "e4d3",
+     "a1a1",
+     "g6g7"
+    ],
+    "lastMove": [
+     "h3",
+     "h2"
+    ],
+    "text": {
+     "hint": "HINT.",
+     "stepHints": [
+      "HINT.",
+      "SECOND.",
+      "THIRD."
+     ],
+     "look": null,
+     "correct": "CORRECT.",
+     "wrongGameMove": "GAME MOVE.",
+     "verified": false
+    }
+   },
+   "gameMove": "f7f8",
+   "events": [
+    "retry",
+    "move g6g7",
+    "tick",
+    "move f7g7",
+    "tick",
+    "move g7f6",
+    "tick",
+    "move e2e4",
+    "retry",
+    "move e4h1"
+   ],
+   "end": "graded",
+   "answers": "9a58217f1c8b1fcc503a6235359477c4009c957a436ea49f721f882022577938"
+  },
+  {
+   "item": {
+    "fen": "5r1k/6pp/2Q5/1p6/3n4/6P1/PP4PP/6K1 w - - 6 37",
+    "kind": "puzzle",
+    "setup": [
+     "c6d6"
+    ],
+    "solution": [
+     "d4e2",
+     "g1h1",
+     "f8f1"
+    ],
+    "accept": [],
+    "lastMove": null,
+    "text": {
+     "hint": "HINT.",
+     "look": null,
+     "correct": "CORRECT.",
+     "wrongGameMove": null,
+     "verified": true
+    }
+   },
+   "gameMove": "f8f7",
+   "events": [
+    "tick",
+    "retry",
+    "move f8f3",
+    "move d4e2",
+    "retry",
+    "move d4b3",
+    "move d4e2",
+    "move d4e2",
+    "retry",
+    "move f8f2",
+    "hint",
+    "move d4e2",
+    "move d4e2",
+    "move d4e2",
+    "move e2e4",
+    "move f8f1",
+    "move d4e2",
+    "retry",
+    "hint",
+    "move b5b4",
+    "move f8e8",
+    "move d4f5",
+    "move b5b4",
+    "move h7h5",
+    "move d4c6",
+    "move d4e2",
+    "move d4f3",
+    "move d4e2",
+    "move f8f7",
+    "move f8f5",
+    "retry",
+    "move f8f4",
+    "move f8f3",
+    "move d4e2",
+    "move d4e2",
+    "retry",
+    "move f8f4",
+    "move g7g5",
+    "move d4e2",
+    "move f8g8"
+   ],
+   "end": "wrong",
+   "answers": "75cc20fcbea538d529ad9d246f25a8eb70ce5eb7e2cd189cbb6b774d123992fa"
+  },
+  {
+   "item": {
+    "fen": "8/8/pb4k1/5pp1/1P2P2p/2P2K1P/P4B2/8 b - - 2 39",
+    "kind": "puzzle",
+    "setup": [
+     "b6f2"
+    ],
+    "solution": [
+     "e4f5",
+     "g6f5",
+     "f3f2"
+    ],
+    "accept": [],
+    "lastMove": null,
+    "text": {
+     "hint": "HINT.",
+     "stepHints": [
+      "HINT.",
+      "SECOND.",
+      "THIRD."
+     ],
+     "look": null,
+     "correct": "CORRECT.",
+     "wrongGameMove": "GAME MOVE.",
+     "verified": false
+    }
+   },
+   "gameMove": "e4e5",
+   "events": [
+    "tick",
+    "hint",
+    "move e4f5",
+    "tick",
+    "retry",
+    "retry",
+    "move f3f2"
+   ],
+   "end": "graded",
+   "answers": "d47a2e3dc60bf410f331ab70a78e38a0c757f399d6ec6f6dd4997daa454d055f"
+  },
+  {
+   "item": {
+    "fen": "1r4k1/pp3pp1/1n5p/4Qbq1/8/2N3P1/PPP2PBP/1K1R4 b - - 1 21",
+    "kind": "review_position",
+    "setup": [],
+    "solution": [
+     "f5c2",
+     "b1c2",
+     "g5e5"
+    ],
+    "accept": [
+     "f5e4",
+     "f7f6",
+     "a1a1",
+     "f5c2"
+    ],
+    "lastMove": [
+     "e2",
+     "e5"
+    ],
+    "text": {
+     "hint": "HINT.",
+     "look": null,
+     "correct": "CORRECT.",
+     "wrongGameMove": "GAME MOVE.",
+     "verified": true
+    }
+   },
+   "gameMove": "g5d2",
+   "events": [
+    "move g5c1",
+    "hint",
+    "move g7g6",
+    "hint",
+    "move f5c2",
+    "move g5d2",
+    "move e2e4",
+    "solution",
+    "tick",
+    "tick",
+    "tick"
+   ],
+   "end": "graded",
+   "answers": "ef60dc4a33c582e604bf461f15c469147931012dca849bed1c4ccfc241f48932"
+  },
+  {
+   "item": {
+    "fen": "2r2rk1/5pp1/8/7Q/3qP3/P1NP4/1PP2nPP/1R3R1K w - - 1 23",
+    "kind": "puzzle",
+    "setup": [
+     "h1g1"
+    ],
+    "solution": [
+     "f2h3",
+     "g1h1",
+     "d4g1",
+     "f1g1",
+     "h3f2"
+    ],
+    "accept": [],
+    "lastMove": null,
+    "text": {
+     "hint": "HINT.",
+     "stepHints": [
+      "HINT.",
+      "SECOND.",
+      "THIRD."
+     ],
+     "look": null,
+     "correct": "CORRECT.",
+     "wrongGameMove": "GAME MOVE.",
+     "verified": false
+    }
+   },
+   "gameMove": "f2h3",
+   "events": [
+    "tick",
+    "move f2h3",
+    "tick",
+    "move d4d5",
+    "retry",
+    "move d4g1",
+    "tick",
+    "move h3f2"
+   ],
+   "end": "graded",
+   "answers": "833f1512d32d8a0efae539b4eaa09a8bea14bf471fe66c0874869b15ce213823"
+  },
+  {
+   "item": {
+    "fen": "r2q1rk1/3nbpp1/b2p3p/p2PP1N1/1pp1QP2/P4N2/1PB3PP/R3K2R b KQ - 1 18",
+    "kind": "puzzle",
+    "setup": [
+     "f7f5"
+    ],
+    "solution": [
+     "e5f6",
+     "d7f6",
+     "e4e6"
+    ],
+    "accept": [],
+    "lastMove": null,
+    "text": {
+     "hint": "HINT.",
+     "look": null,
+     "correct": "CORRECT.",
+     "wrongGameMove": null,
+     "verified": true
+    }
+   },
+   "gameMove": "a1d1",
+   "events": [
+    "tick",
+    "move e1d2",
+    "move g5f7",
+    "move zz",
+    "move f3d4",
+    "move e5e6",
+    "hint",
+    "move a1d1",
+    "solution",
+    "tick",
+    "tick",
+    "tick"
+   ],
+   "end": "graded",
+   "answers": "788824deffe5947f7464ed7648bdf05dff7331d45ec7433d82fa833db5c8f737"
+  },
+  {
+   "item": {
+    "fen": "1k1r3r/1bqnbppp/4p3/pp1NP3/3n1B1P/PP3PP1/3N2B1/2RQ1RK1 b - - 0 18",
+    "kind": "review_position",
+    "setup": [],
+    "solution": [
+     "c7c1",
+     "d1c1",
+     "d4e2",
+     "g1h2",
+     "e2c1"
+    ],
+    "accept": [
+     "f7f6",
+     "h7h6",
+     "a1a1",
+     "c7c1"
+    ],
+    "lastMove": [
+     "c3",
+     "d5"
+    ],
+    "text": {
+     "hint": "HINT.",
+     "stepHints": [
+      "HINT.",
+      "SECOND.",
+      "THIRD."
+     ],
+     "look": null,
+     "correct": "CORRECT.",
+     "wrongGameMove": "GAME MOVE.",
+     "verified": false
+    }
+   },
+   "gameMove": "d4f5",
+   "events": [
+    "move d8g8",
+    "hint",
+    "move e7g5",
+    "move d8g8",
+    "move c7c1",
+    "move h8e8",
+    "move c7c1",
+    "move c7e5",
+    "move e7h4",
+    "move b8c8",
+    "move c7c1",
+    "move c7c1",
+    "move c7c1",
+    "move c7c1",
+    "move d8e8",
+    "solution",
+    "tick",
+    "tick",
+    "tick",
+    "tick",
+    "tick"
+   ],
+   "end": "graded",
+   "answers": "a51d220b1545c183e3d22d77f58ff8dc54e3e4ca216aa5880074abb617f9c91f"
+  },
+  {
+   "item": {
+    "fen": "r1b3k1/p3bBp1/2p4p/B3N3/p2r4/8/PP3PPP/R5K1 b - - 0 21",
+    "kind": "puzzle",
+    "setup": [
+     "g8h8"
+    ],
+    "solution": [
+     "e5g6",
+     "h8h7",
+     "g6e7"
+    ],
+    "accept": [],
+    "lastMove": null,
+    "text": {
+     "hint": "HINT.",
+     "look": null,
+     "correct": "CORRECT.",
+     "wrongGameMove": "GAME MOVE.",
+     "verified": true
+    }
+   },
+   "gameMove": "h2h3",
+   "events": [
+    "tick",
+    "hint",
+    "solution",
+    "tick",
+    "tick",
+    "tick"
+   ],
+   "end": "graded",
+   "answers": "bc7a0bc56d4317e5c91ea7dc301be6c2b7b1a9b4e8fb63c878635c8f4cccf39d"
+  },
+  {
+   "item": {
+    "fen": "2K5/P2R4/r5pk/7p/7P/8/8/8 b - - 64 114",
+    "kind": "puzzle",
+    "setup": [
+     "a6a7"
+    ],
+    "solution": [
+     "d7a7",
+     "g6g5",
+     "a7a6"
+    ],
+    "accept": [],
+    "lastMove": null,
+    "text": {
+     "hint": "HINT.",
+     "stepHints": [
+      "HINT.",
+      "SECOND.",
+      "THIRD."
+     ],
+     "look": null,
+     "correct": "CORRECT.",
+     "wrongGameMove": "GAME MOVE.",
+     "verified": false
+    }
+   },
+   "gameMove": "d7d4",
+   "events": [
+    "tick",
+    "move d7d8",
+    "move d7a7",
+    "move d7a7",
+    "move d7f7",
+    "move d7a7",
+    "retry",
+    "move d7d2",
+    "retry",
+    "retry",
+    "move d7d5",
+    "hint",
+    "move d7d6",
+    "move d7g7",
+    "move d7f7",
+    "move d7d8",
+    "move d7a7",
+    "retry",
+    "move d7a7",
+    "tick",
+    "move c8b7",
+    "move a7a2",
+    "move a7a6",
+    "move zz",
+    "move a7a6",
+    "move a7f7",
+    "retry",
+    "move a7a6"
+   ],
+   "end": "graded",
+   "answers": "9ed6d0331f22e4ab89426ea67b9ac8c4375f6013c482a41b34daf4ba920ef9ee"
+  },
+  {
+   "item": {
+    "fen": "8/p7/2N5/3p4/2PPk3/1P3pp1/P7/5K2 b - - 0 52",
+    "kind": "review_position",
+    "setup": [],
+    "solution": [
+     "e4e3",
+     "c6e5",
+     "g3g2",
+     "f1g1",
+     "f3f2",
+     "g1g2",
+     "e3e2"
+    ],
+    "accept": [
+     "g3g2",
+     "f3f2",
+     "a1a1",
+     "e4e3"
+    ],
+    "lastMove": [
+     "e5",
+     "c6"
+    ],
+    "text": {
+     "hint": "HINT.",
+     "look": null,
+     "correct": "CORRECT.",
+     "wrongGameMove": null,
+     "verified": true
+    }
+   },
+   "gameMove": "e4f4",
+   "events": [
+    "hint",
+    "move e4e3",
+    "tick",
+    "move e2e4",
+    "move d5c4",
+    "move e2e4",
+    "move a7a6",
+    "move f3f2",
+    "move g3g2",
+    "retry",
+    "retry",
+    "move e4f4",
+    "move g3g2",
+    "tick",
+    "move e3f4",
+    "move e2e4",
+    "move f3f2",
+    "move e3e2",
+    "move e3e2",
+    "move a7a5",
+    "hint",
+    "move f3f2",
+    "move e3d2",
+    "move f3f2",
+    "move a7a5",
+    "move e3d4",
+    "move e4f4",
+    "retry",
+    "move f3f2",
+    "tick",
+    "move e3e2"
+   ],
+   "end": "graded",
+   "answers": "61b6e8c06163794e749760629f4029ff0c9bb1d674f24ccc430e3de06a0afc0f"
+  },
+  {
+   "item": {
+    "fen": "8/8/1p1k1qn1/pPpPp3/P1P3K1/3BQ3/8/8 w - - 0 48",
+    "kind": "puzzle",
+    "setup": [
+     "e3h6"
+    ],
+    "solution": [
+     "e5e4",
+     "d3e4",
+     "g6e5",
+     "g4h5",
+     "f6h6"
+    ],
+    "accept": [],
+    "lastMove": null,
+    "text": {
+     "hint": "HINT.",
+     "stepHints": [
+      "HINT.",
+      "SECOND.",
+      "THIRD."
+     ],
+     "look": null,
+     "correct": "CORRECT.",
+     "wrongGameMove": "GAME MOVE.",
+     "verified": false
+    }
+   },
+   "gameMove": "f6f4",
+   "events": [
+    "tick",
+    "move g6h4",
+    "move f6e7",
+    "move g6h4",
+    "move f6f4",
+    "hint",
+    "solution",
+    "tick",
+    "tick",
+    "tick",
+    "tick",
+    "tick"
+   ],
+   "end": "graded",
+   "answers": "107368d7638ccc76f27352bd5e865d0b62e8d91d7c20b47a5ef7b38ce49bf95e"
+  },
+  {
+   "item": {
+    "fen": "5r1k/p1q2pp1/4p2p/2prP3/6R1/4QPP1/P4PK1/7R b - - 6 27",
+    "kind": "puzzle",
+    "setup": [
+     "c7e5"
+    ],
+    "solution": [
+     "e3h6",
+     "g7h6",
+     "h1h6"
+    ],
+    "accept": [],
+    "lastMove": null,
+    "text": {
+     "hint": "HINT.",
+     "look": null,
+     "correct": "CORRECT.",
+     "wrongGameMove": "GAME MOVE.",
+     "verified": true
+    }
+   },
+   "gameMove": "g4g5",
+   "events": [
+    "tick",
+    "solution",
+    "tick",
+    "tick",
+    "tick"
+   ],
+   "end": "graded",
+   "answers": "a68ea6328dd49787ef66f210603a493d649c240c2282468708016ae5d74c7822"
+  },
+  {
+   "item": {
+    "fen": "6k1/1p3npp/4Rp2/8/1p6/1P1b1N1P/P1rP1PP1/6K1 w - - 3 25",
+    "kind": "review_position",
+    "setup": [],
+    "solution": [
+     "e6e8"
+    ],
+    "accept": [
+     "f3g5",
+     "f3d4",
+     "a1a1",
+     "e6e8"
+    ],
+    "lastMove": [
+     "d6",
+     "f7"
+    ],
+    "text": {
+     "hint": "HINT.",
+     "stepHints": [
+      "HINT.",
+      "SECOND.",
+      "THIRD."
+     ],
+     "look": null,
+     "correct": "CORRECT.",
+     "wrongGameMove": "GAME MOVE.",
+     "verified": false
+    }
+   },
+   "gameMove": "h3h4",
+   "events": [
+    "move e6e8"
+   ],
+   "end": "graded",
+   "answers": "b92022c4b3ff617e8c292b73368d909502fb08c26411fc0ed1bb57d2583a4cff"
+  },
+  {
+   "item": {
+    "fen": "rnb1k1nr/ppp2ppp/8/3p4/5b2/5N2/PPPPB1PP/RNB1R1K1 b kq - 1 8",
+    "kind": "puzzle",
+    "setup": [
+     "f4d6"
+    ],
+    "solution": [
+     "e2b5",
+     "e8f8",
+     "e1e8"
+    ],
+    "accept": [],
+    "lastMove": null,
+    "text": {
+     "hint": "HINT.",
+     "look": null,
+     "correct": "CORRECT.",
+     "wrongGameMove": null,
+     "verified": true
+    }
+   },
+   "gameMove": "f3h4",
+   "events": [
+    "tick",
+    "move b2b3",
+    "retry",
+    "move zz",
+    "move e2f1",
+    "hint",
+    "solution",
+    "tick",
+    "tick",
+    "tick"
+   ],
+   "end": "graded",
+   "answers": "0ff9aa279fcae8fa7209b45dd66d93206f6116968385505e178af0cd5b7d5e8c"
+  },
+  {
+   "item": {
+    "fen": "k5qr/pp6/3Q1p2/2pPp3/5b2/N1PP4/PP3PP1/1R1R1K2 w - - 1 25",
+    "kind": "puzzle",
+    "setup": [
+     "a3b5"
+    ],
+    "solution": [
+     "h8h1",
+     "f1e2",
+     "g8g4",
+     "f2f3",
+     "g4g2"
+    ],
+    "accept": [],
+    "lastMove": null,
+    "text": {
+     "hint": "HINT.",
+     "stepHints": [
+      "HINT.",
+      "SECOND.",
+      "THIRD."
+     ],
+     "look": null,
+     "correct": "CORRECT.",
+     "wrongGameMove": "GAME MOVE.",
+     "verified": false
+    }
+   },
+   "gameMove": "h8h7",
+   "events": [
+    "tick",
+    "move h8h1",
+    "tick",
+    "move h1h4",
+    "move f4g5",
+    "move h1e1",
+    "move h1d1",
+    "move g8h8",
+    "move h1h6",
+    "move g8g4",
+    "move g8g4",
+    "move h1h7",
+    "move g8g4",
+    "move g8f8",
+    "move e2e4",
+    "move g8g4",
+    "move g8g4",
+    "retry",
+    "hint",
+    "retry",
+    "move e2e4",
+    "move h1g1",
+    "move g8h8",
+    "move h8h7",
+    "move g8g4",
+    "retry",
+    "hint",
+    "move g8g4",
+    "solution",
+    "tick",
+    "tick"
+   ],
+   "end": "graded",
+   "answers": "7bd8a7375c099c815fde4e9a8aca00185b32a972bfe7159a2cafc60bf8eece5d"
+  },
+  {
+   "item": {
+    "fen": "8/8/8/p7/P2K4/8/2k5/8 w - - 2 50",
+    "kind": "review_position",
+    "setup": [],
+    "solution": [
+     "d4c4",
+     "c2b2",
+     "c4b5"
+    ],
+    "accept": [
+     "d4d5",
+     "d4e5",
+     "a1a1",
+     "d4c4"
+    ],
+    "lastMove": [
+     "d1",
+     "c2"
+    ],
+    "text": {
+     "hint": "HINT.",
+     "look": null,
+     "correct": "CORRECT.",
+     "wrongGameMove": "GAME MOVE.",
+     "verified": true
+    }
+   },
+   "gameMove": "d4e4",
+   "events": [
+    "move d4c4",
+    "tick",
+    "hint",
+    "move c4b5"
+   ],
+   "end": "graded",
+   "answers": "b84b79ab20b77714c7bfe059fb90a9cfe29fdc78586b66d80a9e5db5a6ef9ff0"
+  },
+  {
+   "item": {
+    "fen": "4r1rk/pp2Pqp1/4R2p/5P2/3Q4/2p4P/P5PK/5R2 b - - 0 33",
+    "kind": "puzzle",
+    "setup": [
+     "e8e7"
+    ],
+    "solution": [
+     "e6h6"
+    ],
+    "accept": [],
+    "lastMove": null,
+    "text": {
+     "hint": "HINT.",
+     "stepHints": [
+      "HINT.",
+      "SECOND.",
+      "THIRD."
+     ],
+     "look": null,
+     "correct": "CORRECT.",
+     "wrongGameMove": "GAME MOVE.",
+     "verified": false
+    }
+   },
+   "gameMove": "d4f6",
+   "events": [
+    "tick",
+    "solution",
+    "tick"
+   ],
+   "end": "graded",
+   "answers": "d4f7d2f8dd859ad4c20467ee93bbf5db3c9f6389c3e4a643ca45aab34e08b110"
+  },
+  {
+   "item": {
+    "fen": "r5k1/5p2/2Pqp2p/3p1bp1/2pPn3/2p1PN2/1Q1NBPPP/5RK1 w - - 0 21",
+    "kind": "puzzle",
+    "setup": [
+     "d2e4"
+    ],
+    "solution": [
+     "c3b2",
+     "e4d6",
+     "c4c3",
+     "f3e1",
+     "b2b1q"
+    ],
+    "accept": [],
+    "lastMove": null,
+    "text": {
+     "hint": "HINT.",
+     "look": null,
+     "correct": "CORRECT.",
+     "wrongGameMove": null,
+     "verified": true
+    }
+   },
+   "gameMove": "g8h7",
+   "events": [
+    "tick",
+    "move e2e4",
+    "move c3b2",
+    "tick",
+    "move f5c2",
+    "move g8h7",
+    "move c4c3",
+    "move f5d3",
+    "move b2b1b",
+    "move f5g4",
+    "move e2e4",
+    "move c4c3",
+    "move a8a2",
+    "move c4c3",
+    "move f5e4",
+    "move g5g4",
+    "hint",
+    "hint",
+    "move c4c3",
+    "move c4c3",
+    "move f5c2",
+    "move c4c3",
+    "move a8c8",
+    "move a8f8",
+    "move c4c3",
+    "move c4c3",
+    "move c4c3",
+    "hint",
+    "move c4c3",
+    "move a8a4",
+    "move f7f6",
+    "move a8a4",
+    "move c4c3",
+    "move f5e4",
+    "move b2b1q",
+    "move a8a2",
+    "move e2e4",
+    "move c4c3",
+    "move a8a5",
+    "move c4c3"
+   ],
+   "end": "wrong",
+   "answers": "798a94578e417bbe8614acfa6144208a50b6376c41f0c4bc375738d375b675c6"
+  },
+  {
+   "item": {
+    "fen": "8/1k6/8/3q4/1pp2p2/8/PP2QP2/K7 b - - 3 47",
+    "kind": "review_position",
+    "setup": [],
+    "solution": [
+     "d5h1",
+     "e2d1",
+     "h1d1"
+    ],
+    "accept": [
+     "d5g8",
+     "b7a6",
+     "a1a1",
+     "d5h1"
+    ],
+    "lastMove": [
+     "g4",
+     "e2"
+    ],
+    "text": {
+     "hint": "HINT.",
+     "stepHints": [
+      "HINT.",
+      "SECOND.",
+      "THIRD."
+     ],
+     "look": null,
+     "correct": "CORRECT.",
+     "wrongGameMove": "GAME MOVE.",
+     "verified": false
+    }
+   },
+   "gameMove": "b7a8",
+   "events": [
+    "solution",
+    "hint",
+    "tick",
+    "tick",
+    "tick"
+   ],
+   "end": "graded",
+   "answers": "51b69965876e305c9162d0fdcdcc78dd1bfc3d2301e511a54facf3bd441eed78"
+  },
+  {
+   "item": {
+    "fen": "8/4r2p/p3P1k1/1p4p1/4Q3/8/PP4PK/5r2 b - - 2 50",
+    "kind": "puzzle",
+    "setup": [
+     "g6h5"
+    ],
+    "solution": [
+     "e4e2",
+     "h5h6",
+     "e2f1"
+    ],
+    "accept": [],
+    "lastMove": null,
+    "text": {
+     "hint": "HINT.",
+     "look": null,
+     "correct": "CORRECT.",
+     "wrongGameMove": "GAME MOVE.",
+     "verified": true
+    }
+   },
+   "gameMove": "e4d4",
+   "events": [
+    "tick",
+    "move e4d5",
+    "retry",
+    "move e4a8",
+    "move e4c4",
+    "move e4f5",
+    "move e4e2",
+    "move zz",
+    "move e4f3",
+    "hint",
+    "move e4e2",
+    "move e4e2",
+    "hint",
+    "move e4e3",
+    "move e4c4",
+    "move zz",
+    "hint",
+    "move e4e2",
+    "retry",
+    "move e4d4",
+    "move e4e2",
+    "move a2a4",
+    "move e4e2",
+    "move e4e2",
+    "move e4e2",
+    "move e4e2",
+    "retry",
+    "move e4e2",
+    "solution",
+    "tick",
+    "tick"
+   ],
+   "end": "graded",
+   "answers": "0d73aed4930f44e3da05320a70616833871a6a8461461d781b9a1d0bf6d34005"
+  },
+  {
+   "item": {
+    "fen": "3k3r/p2np1b1/1p1p3p/8/1P6/4P1B1/PK2QP1P/R6b w - - 1 28",
+    "kind": "puzzle",
+    "setup": [
+     "b2b1"
+    ],
+    "solution": [
+     "h1e4",
+     "b1c1",
+     "g7a1"
+    ],
+    "accept": [],
+    "lastMove": null,
+    "text": {
+     "hint": "HINT.",
+     "stepHints": [
+      "HINT.",
+      "SECOND.",
+      "THIRD."
+     ],
+     "look": null,
+     "correct": "CORRECT.",
+     "wrongGameMove": "GAME MOVE.",
+     "verified": false
+    }
+   },
+   "gameMove": "g7e5",
+   "events": [
+    "tick",
+    "move h1e4",
+    "tick",
+    "hint",
+    "move h8f8",
+    "move g7e5",
+    "retry",
+    "move e4c6",
+    "retry",
+    "retry",
+    "move g7a1"
+   ],
+   "end": "graded",
+   "answers": "50479ae4fb6e9ec8441e85859b862882eb0253b0511f7c8b61f223b637169b75"
+  },
+  {
+   "item": {
+    "fen": "r3q1k1/p4p2/4pPpR/3p4/5Q1P/2r1n3/P5P1/R5K1 w - - 0 28",
+    "kind": "review_position",
+    "setup": [],
+    "solution": [
+     "h6h8",
+     "g8h8",
+     "f4h6",
+     "h8g8",
+     "h6g7"
+    ],
+    "accept": [
+     "f4g5",
+     "f4b4",
+     "a1a1",
+     "h6h8"
+    ],
+    "lastMove": [
+     "c8",
+     "c3"
+    ],
+    "text": {
+     "hint": "HINT.",
+     "look": null,
+     "correct": "CORRECT.",
+     "wrongGameMove": null,
+     "verified": true
+    }
+   },
+   "gameMove": "a2a4",
+   "events": [
+    "move g2g4",
+    "move g2g4",
+    "move h6h8",
+    "move a1c1",
+    "retry",
+    "move f4f3",
+    "retry",
+    "move a2a4",
+    "move f4d6",
+    "hint",
+    "move f4e3",
+    "move a1e1",
+    "retry",
+    "move e2e4",
+    "move h6h8",
+    "tick",
+    "hint",
+    "move zz",
+    "move e2e4",
+    "move f4h6",
+    "tick",
+    "retry",
+    "move a1f1",
+    "move h6g7",
+    "retry",
+    "retry",
+    "move g1h1",
+    "move h6g7",
+    "move zz",
+    "move h6g7",
+    "move h6g7",
+    "move h6g7",
+    "move h6g7",
+    "move h6g7",
+    "move h6g7",
+    "move h6h7",
+    "move a1e1",
+    "hint",
+    "retry",
+    "move e2e4"
+   ],
+   "end": "solve",
+   "answers": "dc9de5209d8c281925c85999a9f40272d2c3176cb8960ce69be889c23422c93b"
+  },
+  {
+   "item": {
+    "fen": "5R1R/1r2pk2/r7/5p1P/p4P2/8/8/6K1 b - - 4 41",
+    "kind": "puzzle",
+    "setup": [
+     "f7e6"
+    ],
+    "solution": [
+     "h8h6",
+     "e6d5",
+     "h6a6"
+    ],
+    "accept": [],
+    "lastMove": null,
+    "text": {
+     "hint": "HINT.",
+     "stepHints": [
+      "HINT.",
+      "SECOND.",
+      "THIRD."
+     ],
+     "look": null,
+     "correct": "CORRECT.",
+     "wrongGameMove": "GAME MOVE.",
+     "verified": false
+    }
+   },
+   "gameMove": "g1h1",
+   "events": [
+    "tick",
+    "hint",
+    "hint",
+    "move g1h1",
+    "move f8e8",
+    "move h8h6",
+    "move zz",
+    "hint",
+    "move g1h1",
+    "hint",
+    "move h8h6",
+    "move h8h6",
+    "hint",
+    "move h8h6",
+    "move h8h6",
+    "move h8h6",
+    "move h8h6",
+    "move f8g8",
+    "move e2e4",
+    "move f8f6",
+    "move zz",
+    "move h5h6",
+    "hint",
+    "move h8h7",
+    "move zz",
+    "retry",
+    "move h8h6",
+    "tick",
+    "move h6a6"
+   ],
+   "end": "graded",
+   "answers": "9593768d00a4fbc9ce19c76992036b21fe2d06f793ebc13be5375d9ffeb9dea6"
+  },
+  {
+   "item": {
+    "fen": "8/8/8/4pB2/8/k3r2P/p1P3P1/R1K5 w - - 6 59",
+    "kind": "puzzle",
+    "setup": [
+     "f5e6"
+    ],
+    "solution": [
+     "e3e1",
+     "c1d2",
+     "e1a1"
+    ],
+    "accept": [],
+    "lastMove": null,
+    "text": {
+     "hint": "HINT.",
+     "look": null,
+     "correct": "CORRECT.",
+     "wrongGameMove": "GAME MOVE.",
+     "verified": true
+    }
+   },
+   "gameMove": "e3e1",
+   "events": [
+    "tick",
+    "move e3e1",
+    "tick",
+    "move e5e4",
+    "move e1d1",
+    "hint",
+    "retry",
+    "move e1a1"
+   ],
+   "end": "graded",
+   "answers": "aef99683153b9bde36804635a407a0b1a3a7a95a8bf5436be19526b45b405102"
+  },
+  {
+   "item": {
+    "fen": "1q4rk/6bp/3R2pN/4p3/4P3/4B2P/1P1N1PP1/6K1 w - - 0 33",
+    "kind": "review_position",
+    "setup": [],
+    "solution": [
+     "h6f7"
+    ],
+    "accept": [
+     "d6b6",
+     "e3a7",
+     "a1a1",
+     "h6f7"
+    ],
+    "lastMove": [
+     "e8",
+     "g8"
+    ],
+    "text": {
+     "hint": "HINT.",
+     "stepHints": [
+      "HINT.",
+      "SECOND.",
+      "THIRD."
+     ],
+     "look": null,
+     "correct": "CORRECT.",
+     "wrongGameMove": "GAME MOVE.",
+     "verified": false
+    }
+   },
+   "gameMove": "d6e6",
+   "events": [
+    "move h6f7"
+   ],
+   "end": "graded",
+   "answers": "01c1c378ffea01a3b6648581535c1d31fa4f804980f5e9cba7f2379df471c65a"
+  },
+  {
+   "item": {
+    "fen": "r2qr3/pp3kpQ/2p2b2/3p4/5Bb1/5N2/PPP2PPP/2KR3R w - - 1 16",
+    "kind": "puzzle",
+    "setup": [
+     "d1d3"
+    ],
+    "solution": [
+     "e8h8",
+     "h7h8",
+     "d8h8"
+    ],
+    "accept": [],
+    "lastMove": null,
+    "text": {
+     "hint": "HINT.",
+     "look": null,
+     "correct": "CORRECT.",
+     "wrongGameMove": null,
+     "verified": true
+    }
+   },
+   "gameMove": "f6g5",
+   "events": [
+    "tick",
+    "move e8h8",
+    "tick",
+    "move d5d4",
+    "move g4f3",
+    "move e2e4",
+    "move d8b6",
+    "move d8h8",
+    "move f6g5",
+    "move d8h8",
+    "move g7g6",
+    "move f6g5",
+    "move g4e6",
+    "move d8c7",
+    "retry",
+    "move d8e8",
+    "retry",
+    "hint",
+    "move d8h8"
+   ],
+   "end": "graded",
+   "answers": "116be8f9d9bd48086992a1e37d1b90b5583701238bbbdd5e89c7ea5d5d70c200"
+  },
+  {
+   "item": {
+    "fen": "8/p7/3K4/4pk2/5n2/2P5/P1PB4/8 w - - 3 46",
+    "kind": "puzzle",
+    "setup": [
+     "d2f4"
+    ],
+    "solution": [
+     "e5f4",
+     "c3c4",
+     "f4f3",
+     "c4c5",
+     "f3f2",
+     "c5c6",
+     "f2f1q"
+    ],
+    "accept": [],
+    "lastMove": null,
+    "text": {
+     "hint": "HINT.",
+     "stepHints": [
+      "HINT.",
+      "SECOND.",
+      "THIRD."
+     ],
+     "look": null,
+     "correct": "CORRECT.",
+     "wrongGameMove": "GAME MOVE.",
+     "verified": false
+    }
+   },
+   "gameMove": "e5e4",
+   "events": [
+    "tick",
+    "move e5f4",
+    "tick",
+    "move e2e4",
+    "move f5g6",
+    "move f4f3",
+    "move f5g4",
+    "retry",
+    "move f4f3",
+    "tick",
+    "move f3f2",
+    "solution",
+    "hint",
+    "tick",
+    "tick"
+   ],
+   "end": "graded",
+   "answers": "60475e687ff1e05175a592d7ec200b4ec009d1f279c6470b96c4d66cc830b2ef"
+  },
+  {
+   "item": {
+    "fen": "6k1/pR3ppp/1p1r4/8/4r3/P2n4/1P3PPP/6K1 w - - 0 30",
+    "kind": "review_position",
+    "setup": [],
+    "solution": [
+     "b7b8",
+     "d6d8",
+     "b8d8",
+     "e4e8",
+     "d8e8"
+    ],
+    "accept": [
+     "h2h3",
+     "f2f4",
+     "a1a1",
+     "b7b8"
+    ],
+    "lastMove": [
+     "e8",
+     "e4"
+    ],
+    "text": {
+     "hint": "HINT.",
+     "look": null,
+     "correct": "CORRECT.",
+     "wrongGameMove": "GAME MOVE.",
+     "verified": true
+    }
+   },
+   "gameMove": "h2h3",
+   "events": [
+    "move b7f7",
+    "move b7b8",
+    "move h2h4",
+    "move g2g4",
+    "move b2b3",
+    "retry",
+    "retry",
+    "move zz",
+    "move b7b8",
+    "tick",
+    "retry",
+    "move b8d8",
+    "tick",
+    "move d8b8",
+    "move d8e8",
+    "retry",
+    "move g1f1",
+    "retry",
+    "hint",
+    "move d8e8"
+   ],
+   "end": "graded",
+   "answers": "06d1fd84cedf94c5f696279ef812a33eb37513410d99a0e7b9aa47db78ef5f3f"
+  },
+  {
+   "item": {
+    "fen": "8/8/2bk4/2p1ppp1/P1B5/1P1K1P2/6P1/8 w - - 0 35",
+    "kind": "puzzle",
+    "setup": [
+     "c4b5"
+    ],
+    "solution": [
+     "e5e4",
+     "f3e4",
+     "c6e4"
+    ],
+    "accept": [],
+    "lastMove": null,
+    "text": {
+     "hint": "HINT.",
+     "stepHints": [
+      "HINT.",
+      "SECOND.",
+      "THIRD."
+     ],
+     "look": null,
+     "correct": "CORRECT.",
+     "wrongGameMove": "GAME MOVE.",
+     "verified": false
+    }
+   },
+   "gameMove": "c6d7",
+   "events": [
+    "tick",
+    "move c6f3",
+    "retry",
+    "move c6b5",
+    "move zz",
+    "retry",
+    "move e5e4",
+    "tick",
+    "move g5g4",
+    "retry",
+    "hint",
+    "hint",
+    "retry",
+    "move c6a8",
+    "move c6d7",
+    "hint",
+    "move c6e4",
+    "move c6d7",
+    "retry",
+    "move f5e4",
+    "solution",
+    "tick"
+   ],
+   "end": "graded",
+   "answers": "66072b5370173a036245f56c75f6625374a1544ed167954a45c8f3af8a457c0f"
+  },
+  {
+   "item": {
+    "fen": "r2qkbnr/ppp3pp/2n5/3p4/4p1bB/4PN2/PPPN1PPP/R2QKB1R b KQkq - 1 8",
+    "kind": "puzzle",
+    "setup": [
+     "e4f3"
+    ],
+    "solution": [
+     "h4d8",
+     "f3g2",
+     "d1g4",
+     "g2h1q",
+     "d8c7",
+     "g8f6",
+     "g4e6",
+     "f8e7",
+     "e1c1"
+    ],
+    "accept": [],
+    "lastMove": null,
+    "text": {
+     "hint": "HINT.",
+     "look": null,
+     "correct": "CORRECT.",
+     "wrongGameMove": null,
+     "verified": true
+    }
+   },
+   "gameMove": "f1e2",
+   "events": [
+    "tick",
+    "move h4d8",
+    "tick",
+    "hint",
+    "move f1b5",
+    "move d1g4",
+    "move zz",
+    "move f1d3",
+    "move zz",
+    "move d1g4",
+    "hint",
+    "move f1e2",
+    "retry",
+    "retry",
+    "retry",
+    "move d1g4",
+    "tick",
+    "move d8f6",
+    "solution",
+    "tick",
+    "tick",
+    "tick",
+    "tick",
+    "tick"
+   ],
+   "end": "graded",
+   "answers": "1b647259fa84225fe60bd8d903aaf37764c5a7320538b052e6e2a84f006357fb"
+  },
+  {
+   "item": {
+    "fen": "1nkr2r1/ppp4q/3b1p2/3PpN2/4Q3/P1B1P2P/1PP2P2/2KR4 w - - 2 21",
+    "kind": "review_position",
+    "setup": [],
+    "solution": [
+     "f5d6",
+     "d8d6",
+     "e4h7"
+    ],
+    "accept": [
+     "c3a5",
+     "d1d3",
+     "a1a1",
+     "f5d6"
+    ],
+    "lastMove": [
+     "e7",
+     "h7"
+    ],
+    "text": {
+     "hint": "HINT.",
+     "stepHints": [
+      "HINT.",
+      "SECOND.",
+      "THIRD."
+     ],
+     "look": null,
+     "correct": "CORRECT.",
+     "wrongGameMove": "GAME MOVE.",
+     "verified": false
+    }
+   },
+   "gameMove": "d1d2",
+   "events": [
+    "move f5g3",
+    "hint",
+    "move c3b4",
+    "move f5d6",
+    "hint",
+    "hint",
+    "move zz",
+    "move e4h1",
+    "retry",
+    "move d1d2",
+    "move c3b4",
+    "move f5d6",
+    "hint",
+    "retry",
+    "move f5d6",
+    "tick",
+    "move e4d4",
+    "move e4h4",
+    "hint",
+    "move c3d2",
+    "move e4h7",
+    "move e4b4",
+    "move c3d4",
+    "move e4h7",
+    "retry",
+    "retry",
+    "move e4h7"
+   ],
+   "end": "graded",
+   "answers": "24e37455fa4cb4eccd0895155d1e8ffdd549bd722c97655d161c1703f0c1d011"
+  },
+  {
+   "item": {
+    "fen": "4r1k1/3n1b1p/2B3p1/2Pp4/P2q4/8/2QNrRPP/5RK1 w - - 0 27",
+    "kind": "puzzle",
+    "setup": [
+     "c6d7"
+    ],
+    "solution": [
+     "e2f2",
+     "d2b3",
+     "f2f1"
+    ],
+    "accept": [],
+    "lastMove": null,
+    "text": {
+     "hint": "HINT.",
+     "look": null,
+     "correct": "CORRECT.",
+     "wrongGameMove": "GAME MOVE.",
+     "verified": true
+    }
+   },
+   "gameMove": "d4g4",
+   "events": [
+    "tick",
+    "move d4f2",
+    "move e2f2",
+    "move d4e4",
+    "hint",
+    "move e2f2",
+    "move d4c4",
+    "hint",
+    "move e2f2",
+    "move d4g4",
+    "move e2f2",
+    "move e2f2",
+    "retry",
+    "move e2f2",
+    "tick",
+    "retry",
+    "move d4d3",
+    "move d4g4",
+    "move f2f1",
+    "move zz",
+    "move f2f1",
+    "hint",
+    "move f2f1",
+    "move f2f1",
+    "move f2f1",
+    "move f2f1",
+    "move f2f1",
+    "move d4g4",
+    "move d4f4",
+    "retry",
+    "move f2f1"
+   ],
+   "end": "graded",
+   "answers": "77cedf1d8d41671319f9c5f0058656682b6f3e682be18dbe07b0bf4ff17c9ed2"
+  },
+  {
+   "item": {
+    "fen": "1k4r1/2p5/1p4rp/pP1QPq2/P2P3p/7P/5PP1/R4R1K w - - 3 31",
+    "kind": "puzzle",
+    "setup": [
+     "g2g4"
+    ],
+    "solution": [
+     "h4g3",
+     "d5g2",
+     "g3f2"
+    ],
+    "accept": [],
+    "lastMove": null,
+    "text": {
+     "hint": "HINT.",
+     "stepHints": [
+      "HINT.",
+      "SECOND.",
+      "THIRD."
+     ],
+     "look": null,
+     "correct": "CORRECT.",
+     "wrongGameMove": "GAME MOVE.",
+     "verified": false
+    }
+   },
+   "gameMove": "h6h5",
+   "events": [
+    "tick",
+    "retry",
+    "hint",
+    "move zz",
+    "move h6h5",
+    "move h4g3",
+    "move zz",
+    "move h4g3",
+    "retry",
+    "hint",
+    "move h4g3",
+    "tick",
+    "move g3f2"
+   ],
+   "end": "graded",
+   "answers": "e94ede31ae66b25902119721e8c82261d0e09d4d03fc7f5c09ba0c0705acfde6"
+  },
+  {
+   "item": {
+    "fen": "3r2k1/pbQ2p2/1p2pqp1/6R1/7r/6R1/PPB2PP1/6K1 w - - 1 27",
+    "kind": "review_position",
+    "setup": [],
+    "solution": [
+     "g5g6",
+     "f7g6",
+     "g3g6",
+     "f6g6",
+     "c7d8"
+    ],
+    "accept": [
+     "c2d3",
+     "c2f5",
+     "a1a1",
+     "g5g6"
+    ],
+    "lastMove": [
+     "d4",
+     "h4"
+    ],
+    "text": {
+     "hint": "HINT.",
+     "look": null,
+     "correct": "CORRECT.",
+     "wrongGameMove": null,
+     "verified": true
+    }
+   },
+   "gameMove": "g1f1",
+   "events": [
+    "move g3f3",
+    "move g3h3",
+    "move g5g6",
+    "retry",
+    "move c7e5",
+    "move f2f3",
+    "move g5g6",
+    "move c7c3",
+    "retry",
+    "move c7d7",
+    "retry",
+    "hint",
+    "move a2a3",
+    "move g3b3",
+    "move g5g6",
+    "hint",
+    "move a2a4",
+    "move c7b8",
+    "hint",
+    "move g5g6",
+    "hint",
+    "move g3f3",
+    "move g5g6",
+    "move g5g6",
+    "retry",
+    "move g5e5",
+    "retry",
+    "retry",
+    "move g5g6",
+    "tick",
+    "move e2e4",
+    "hint",
+    "move g3g6",
+    "tick",
+    "move c7d8"
+   ],
+   "end": "graded",
+   "answers": "f0f063402a9b163dde58baed4eda85679b6fb0a37c7996b712c21a96cd5ec904"
+  },
+  {
+   "item": {
+    "fen": "rn3rk1/5q1p/p3R3/1p1P3Q/2p5/2N4P/1P3PP1/R5K1 w - - 1 23",
+    "kind": "puzzle",
+    "setup": [
+     "c3e4"
+    ],
+    "solution": [
+     "f7h5",
+     "e4f6",
+     "f8f6"
+    ],
+    "accept": [],
+    "lastMove": null,
+    "text": {
+     "hint": "HINT.",
+     "stepHints": [
+      "HINT.",
+      "SECOND.",
+      "THIRD."
+     ],
+     "look": null,
+     "correct": "CORRECT.",
+     "wrongGameMove": "GAME MOVE.",
+     "verified": false
+    }
+   },
+   "gameMove": "f7c7",
+   "events": [
+    "tick",
+    "move f7h5",
+    "solution",
+    "hint",
+    "tick",
+    "tick"
+   ],
+   "end": "graded",
+   "answers": "d0a18bfd7a90bb1638f3741592ba89f9de72b3b44df4a0bd33163d04959912c1"
+  },
+  {
+   "item": {
+    "fen": "3r1rk1/pppqbppp/3p1n2/4n2b/4P1P1/2NBBN1P/PPP1QP2/3R1RK1 b - - 0 14",
+    "kind": "puzzle",
+    "setup": [
+     "h5g4"
+    ],
+    "solution": [
+     "f3e5",
+     "g4e2",
+     "e5d7",
+     "e2f1",
+     "d7f6"
+    ],
+    "accept": [],
+    "lastMove": null,
+    "text": {
+     "hint": "HINT.",
+     "look": null,
+     "correct": "CORRECT.",
+     "wrongGameMove": "GAME MOVE.",
+     "verified": true
+    }
+   },
+   "gameMove": "d1e1",
+   "events": [
+    "tick",
+    "move f3e5",
+    "tick",
+    "solution",
+    "tick",
+    "tick",
+    "tick"
+   ],
+   "end": "graded",
+   "answers": "838dfb3d83289799523454bfb71836d8cda55502de5186a4187d5d018f1cbfab"
+  },
+  {
+   "item": {
+    "fen": "8/8/6np/6k1/8/6NK/7P/8 b - - 7 78",
+    "kind": "review_position",
+    "setup": [],
+    "solution": [
+     "g6f4"
+    ],
+    "accept": [
+     "g6f8",
+     "g6e5",
+     "a1a1",
+     "g6f4"
+    ],
+    "lastMove": [
+     "h5",
+     "g3"
+    ],
+    "text": {
+     "hint": "HINT.",
+     "stepHints": [
+      "HINT.",
+      "SECOND.",
+      "THIRD."
+     ],
+     "look": null,
+     "correct": "CORRECT.",
+     "wrongGameMove": "GAME MOVE.",
+     "verified": false
+    }
+   },
+   "gameMove": "g6f4",
+   "events": [
+    "retry",
+    "move g6h4",
+    "hint",
+    "move g5f6",
+    "retry",
+    "move g6f4"
+   ],
+   "end": "graded",
+   "answers": "4eacc4b4fb2899fbc42e2858c02d0ae323e7917bd90648b9c74a777d09d07339"
+  },
+  {
+   "item": {
+    "fen": "8/1p1k4/p6R/2P1p2P/2K1P3/8/7r/8 b - - 2 57",
+    "kind": "puzzle",
+    "setup": [
+     "h2d2"
+    ],
+    "solution": [
+     "h6d6",
+     "d2d6",
+     "c5d6",
+     "d7d6",
+     "h5h6"
+    ],
+    "accept": [],
+    "lastMove": null,
+    "text": {
+     "hint": "HINT.",
+     "look": null,
+     "correct": "CORRECT.",
+     "wrongGameMove": null,
+     "verified": true
+    }
+   },
+   "gameMove": "c4b4",
+   "events": [
+    "tick",
+    "move c5c6",
+    "move h6f6",
+    "hint",
+    "move h6d6",
+    "move h6f6",
+    "move h6d6",
+    "retry",
+    "move h6d6",
+    "tick",
+    "retry",
+    "move c5d6",
+    "tick",
+    "move h5h6"
+   ],
+   "end": "graded",
+   "answers": "79a3f55e1960be1ca8c9feedd8f668054a0561d5c2129d1e10d664b7928bf64c"
+  },
+  {
+   "item": {
+    "fen": "6rk/5R2/R6P/1p2P3/3P4/2r5/8/7K w - - 1 46",
+    "kind": "puzzle",
+    "setup": [
+     "a6a7"
+    ],
+    "solution": [
+     "c3h3"
+    ],
+    "accept": [],
+    "lastMove": null,
+    "text": {
+     "hint": "HINT.",
+     "stepHints": [
+      "HINT.",
+      "SECOND.",
+      "THIRD."
+     ],
+     "look": null,
+     "correct": "CORRECT.",
+     "wrongGameMove": "GAME MOVE.",
+     "verified": false
+    }
+   },
+   "gameMove": "c3e3",
+   "events": [
+    "tick",
+    "retry",
+    "move c3h3"
+   ],
+   "end": "graded",
+   "answers": "99457244d1296df824a4b8a64792de047b63cae2b9c7184f222eadf05b59363a"
+  },
+  {
+   "item": {
+    "fen": "8/5p1k/4b1p1/2p5/5P2/6P1/7P/3B2BK b - - 0 50",
+    "kind": "review_position",
+    "setup": [],
+    "solution": [
+     "e6d5",
+     "d1f3",
+     "d5f3"
+    ],
+    "accept": [
+     "h7h8",
+     "h7h8",
+     "a1a1",
+     "e6d5"
+    ],
+    "lastMove": [
+     "f3",
+     "d1"
+    ],
+    "text": {
+     "hint": "HINT.",
+     "look": null,
+     "correct": "CORRECT.",
+     "wrongGameMove": "GAME MOVE.",
+     "verified": true
+    }
+   },
+   "gameMove": "e6d5",
+   "events": [
+    "move e6d5",
+    "tick",
+    "move h7h6",
+    "move f7f6",
+    "move d5f3",
+    "retry",
+    "hint",
+    "move e6d5",
+    "retry",
+    "move d5f3"
+   ],
+   "end": "graded",
+   "answers": "87e1d699b3dce058794ef8275b052b65698d0fe9aebf67bbe483f6c02e5b64d1"
+  },
+  {
+   "item": {
+    "fen": "8/4bpk1/p3p1p1/8/3PKP2/Pr4P1/1PR1N3/8 w - - 0 33",
+    "kind": "puzzle",
+    "setup": [
+     "g3g4"
+    ],
+    "solution": [
+     "f7f5",
+     "g4f5",
+     "g6f5",
+     "e4e5",
+     "b3e3"
+    ],
+    "accept": [],
+    "lastMove": null,
+    "text": {
+     "hint": "HINT.",
+     "stepHints": [
+      "HINT.",
+      "SECOND.",
+      "THIRD."
+     ],
+     "look": null,
+     "correct": "CORRECT.",
+     "wrongGameMove": "GAME MOVE.",
+     "verified": false
+    }
+   },
+   "gameMove": "e7f6",
+   "events": [
+    "tick",
+    "move f7f5",
+    "tick",
+    "move b3b2",
+    "move zz",
+    "hint",
+    "retry",
+    "move e2e4",
+    "move g6f5",
+    "tick",
+    "move b3e3"
+   ],
+   "end": "graded",
+   "answers": "e13c828d182a287409f01e0755d9b9943b2eb3d7766d1036e1ae09f52e94713c"
+  },
+  {
+   "item": {
+    "fen": "5r2/pp4k1/nqp1B3/3P2Q1/5r2/2NP1Nb1/PP5P/R4K2 b - - 2 22",
+    "kind": "puzzle",
+    "setup": [
+     "g7h8"
+    ],
+    "solution": [
+     "g5h6"
+    ],
+    "accept": [],
+    "lastMove": null,
+    "text": {
+     "hint": "HINT.",
+     "look": null,
+     "correct": "CORRECT.",
+     "wrongGameMove": null,
+     "verified": true
+    }
+   },
+   "gameMove": "g5g4",
+   "events": [
+    "solution",
+    "tick",
+    "move g5h6"
+   ],
+   "end": "graded",
+   "answers": "ed9782dfbc62d8ad8c4ccf300a0073b1a74b6f2f3ef0cf0e2f40ba150096e5db"
+  },
+  {
+   "item": {
+    "fen": "8/5kp1/7p/3K1P1P/8/8/8/8 b - - 9 72",
+    "kind": "review_position",
+    "setup": [],
+    "solution": [
+     "f7f6",
+     "d5e4",
+     "f6g5",
+     "f5f6",
+     "g7f6"
+    ],
+    "accept": [
+     "g7g5",
+     "f7e7",
+     "a1a1",
+     "f7f6"
+    ],
+    "lastMove": [
+     "e5",
+     "d5"
+    ],
+    "text": {
+     "hint": "HINT.",
+     "stepHints": [
+      "HINT.",
+      "SECOND.",
+      "THIRD."
+     ],
+     "look": null,
+     "correct": "CORRECT.",
+     "wrongGameMove": "GAME MOVE.",
+     "verified": false
+    }
+   },
+   "gameMove": "g7g5",
+   "events": [
+    "move f7f6",
+    "solution",
+    "tick",
+    "tick",
+    "tick",
+    "tick"
+   ],
+   "end": "graded",
+   "answers": "4b68c3e1fae1dc7077329e13bcde69fca94cad1d158ed73de60196ee5e4d0659"
+  },
+  {
+   "item": {
+    "fen": "r2q2k1/1bp2p2/p2p2rp/4P1n1/3P3B/PQP4P/6P1/3R1RK1 w - - 0 26",
+    "kind": "puzzle",
+    "setup": [
+     "b3b7"
+    ],
+    "solution": [
+     "g5h3",
+     "g1h1",
+     "d8h4",
+     "b7a8",
+     "g8g7"
+    ],
+    "accept": [],
+    "lastMove": null,
+    "text": {
+     "hint": "HINT.",
+     "look": null,
+     "correct": "CORRECT.",
+     "wrongGameMove": "GAME MOVE.",
+     "verified": true
+    }
+   },
+   "gameMove": "g5e6",
+   "events": [
+    "tick",
+    "move a8a7",
+    "move g5h3",
+    "retry",
+    "move d8b8",
+    "move g5h3",
+    "retry",
+    "move a8c8",
+    "move g5h3",
+    "retry",
+    "move g5h3",
+    "tick",
+    "hint",
+    "move f7f6",
+    "move d8h4",
+    "move d8c8",
+    "move d8h4",
+    "move g5e6",
+    "move d8d7",
+    "move e2e4",
+    "hint",
+    "retry",
+    "move a8b8",
+    "move d8h4",
+    "move e2e4",
+    "move d8h4",
+    "move c7c5",
+    "move d8h4",
+    "move d8h4",
+    "retry",
+    "move d8h4",
+    "tick",
+    "retry",
+    "move g8h7",
+    "hint",
+    "move g8g7",
+    "move g8g7",
+    "retry",
+    "hint",
+    "move g8g7"
+   ],
+   "end": "graded",
+   "answers": "c64b37027db167a3716dce073c6e7b8710be7af940d29979c0f60eddf6df0c99"
+  },
+  {
+   "item": {
+    "fen": "4k3/P1Q2p2/8/1q6/8/6P1/2p2P2/4nK2 w - - 7 49",
+    "kind": "puzzle",
+    "setup": [
+     "f1e1"
+    ],
+    "solution": [
+     "b5b1",
+     "e1e2",
+     "b1d1",
+     "e2e3",
+     "c2c1q",
+     "c7c1",
+     "d1c1"
+    ],
+    "accept": [],
+    "lastMove": null,
+    "text": {
+     "hint": "HINT.",
+     "stepHints": [
+      "HINT.",
+      "SECOND.",
+      "THIRD."
+     ],
+     "look": null,
+     "correct": "CORRECT.",
+     "wrongGameMove": "GAME MOVE.",
+     "verified": false
+    }
+   },
+   "gameMove": "b5b4",
+   "events": [
+    "tick",
+    "move e2e4",
+    "retry",
+    "move b5b1",
+    "tick",
+    "retry",
+    "move e2e4",
+    "move b1a2",
+    "move b5b4",
+    "move b1a1",
+    "move b1d1",
+    "retry",
+    "retry",
+    "retry",
+    "hint",
+    "move b1d1",
+    "tick",
+    "move zz",
+    "move d1d3",
+    "move d1h1",
+    "move c2c1q",
+    "move zz",
+    "move c2c1q",
+    "move d1d5",
+    "move d1f3",
+    "move d1d3",
+    "move c2c1q",
+    "move e8f8",
+    "move f7f6",
+    "retry",
+    "move e8f8",
+    "move d1b1",
+    "move c2c1r",
+    "move d1g1",
+    "retry",
+    "move d1b1",
+    "move zz",
+    "hint",
+    "move zz",
+    "move d1d4"
+   ],
+   "end": "wrong",
+   "answers": "ec66d974a0e065f2058af35f1af22bf311fc0113c26007a3f057aff8e7174c14"
+  },
+  {
+   "item": {
+    "fen": "7Q/kp3r1p/8/8/8/2P3P1/5r1P/6K1 w - - 3 36",
+    "kind": "review_position",
+    "setup": [],
+    "solution": [
+     "h8d4",
+     "a7a6",
+     "d4f2",
+     "f7f2",
+     "g1f2"
+    ],
+    "accept": [
+     "h8f6",
+     "h8f6",
+     "a1a1",
+     "h8d4"
+    ],
+    "lastMove": [
+     "a8",
+     "a7"
+    ],
+    "text": {
+     "hint": "HINT.",
+     "look": null,
+     "correct": "CORRECT.",
+     "wrongGameMove": null,
+     "verified": true
+    }
+   },
+   "gameMove": "h2h4",
+   "events": [
+    "move h8d4",
+    "tick",
+    "move d4d2",
+    "move d4a4",
+    "move d4f2",
+    "move d4e3",
+    "move d4f2",
+    "move d4f2",
+    "move d4c5",
+    "move d4f2",
+    "move d4f2",
+    "move d4f2",
+    "move d4d6",
+    "move d4f2",
+    "move zz",
+    "move d4f2",
+    "move d4b4",
+    "move zz",
+    "move d4e5",
+    "move d4d1",
+    "move d4a4",
+    "move d4f2",
+    "move h2h3",
+    "move d4c5",
+    "move h2h4",
+    "move d4f2",
+    "move g1h1",
+    "retry",
+    "move d4d3",
+    "move h2h4",
+    "move d4f2",
+    "move d4e5",
+    "move d4d3",
+    "move d4d6",
+    "move d4c5",
+    "move d4g4",
+    "hint",
+    "move c3c4",
+    "move e2e4",
+    "retry"
+   ],
+   "end": "solve",
+   "answers": "58adcf6263c9d9c61734d6fcb40d951b506b2a05c5716da4188db6453b84866f"
+  },
+  {
+   "item": {
+    "fen": "rn1q2k1/pQ3ppp/8/8/8/5N2/PPP2bPP/2K2B1R w - - 0 16",
+    "kind": "puzzle",
+    "setup": [
+     "b7a8"
+    ],
+    "solution": [
+     "f2e3",
+     "f3d2",
+     "d8d2",
+     "c1b1",
+     "d2d1"
+    ],
+    "accept": [],
+    "lastMove": null,
+    "text": {
+     "hint": "HINT.",
+     "stepHints": [
+      "HINT.",
+      "SECOND.",
+      "THIRD."
+     ],
+     "look": null,
+     "correct": "CORRECT.",
+     "wrongGameMove": "GAME MOVE.",
+     "verified": false
+    }
+   },
+   "gameMove": "g8h8",
+   "events": [
+    "tick",
+    "move zz",
+    "hint",
+    "move f2e3",
+    "tick",
+    "move d8e7",
+    "move g8h8",
+    "move d8a5",
+    "move d8d2",
+    "move d8d2",
+    "move d8b6",
+    "move d8d3",
+    "move g8h8",
+    "move g8f8",
+    "move d8d6",
+    "move g8h8",
+    "move e3b6",
+    "move b8d7",
+    "move d8d2",
+    "move g8h8",
+    "retry",
+    "move d8e8",
+    "move d8d2",
+    "move h7h5",
+    "move e3g1",
+    "move g7g5",
+    "move d8d2",
+    "move d8d5",
+    "move d8d2",
+    "move d8d2",
+    "move e3g5",
+    "move d8d2",
+    "move d8d5",
+    "move d8d2",
+    "move f7f5",
+    "move g8h8",
+    "retry",
+    "move d8d2",
+    "tick",
+    "move d2d1"
+   ],
+   "end": "graded",
+   "answers": "7aa498c13a79285f898f66beff8b6a7f68a1390443b8051ad00d25728f5a4629"
+  },
+  {
+   "item": {
+    "fen": "8/8/4R1p1/P7/1K6/5k2/5r2/8 b - - 2 50",
+    "kind": "puzzle",
+    "setup": [
+     "g6g5"
+    ],
+    "solution": [
+     "e6f6",
+     "f3g2",
+     "f6f2",
+     "g2f2",
+     "a5a6",
+     "g5g4",
+     "a6a7",
+     "g4g3",
+     "a7a8q"
+    ],
+    "accept": [],
+    "lastMove": null,
+    "text": {
+     "hint": "HINT.",
+     "look": null,
+     "correct": "CORRECT.",
+     "wrongGameMove": "GAME MOVE.",
+     "verified": true
+    }
+   },
+   "gameMove": "e6c6",
+   "events": [
+    "tick",
+    "hint",
+    "move e6e4",
+    "move e6f6",
+    "move e6f6",
+    "move e6f6",
+    "move e6f6",
+    "move e6e7",
+    "move e6g6",
+    "move e6f6",
+    "retry",
+    "move b4b3",
+    "move b4c3",
+    "move e6f6",
+    "retry",
+    "move e6f6",
+    "tick",
+    "move e6c6",
+    "move f6f2",
+    "tick",
+    "move zz",
+    "move a5a6",
+    "tick",
+    "move a6a7",
+    "tick",
+    "move a7a8b",
+    "move b4a3",
+    "move a7a8q",
+    "move a7a8n",
+    "retry",
+    "move a7a8q"
+   ],
+   "end": "graded",
+   "answers": "f40e4c127fa52c69a3e1cb9706f93fb33a410b69d83cbe4eb7e384a554713065"
+  },
+  {
+   "item": {
+    "fen": "r4r1k/pb2q1p1/1p1R3p/2n3b1/8/P1N4P/1PQ2PPB/R4BK1 b - - 4 21",
+    "kind": "review_position",
+    "setup": [],
+    "solution": [
+     "f8f2",
+     "c2f2",
+     "g5e3"
+    ],
+    "accept": [
+     "g7g6",
+     "a8d8",
+     "a1a1",
+     "f8f2"
+    ],
+    "lastMove": [
+     "d3",
+     "f1"
+    ],
+    "text": {
+     "hint": "HINT.",
+     "stepHints": [
+      "HINT.",
+      "SECOND.",
+      "THIRD."
+     ],
+     "look": null,
+     "correct": "CORRECT.",
+     "wrongGameMove": "GAME MOVE.",
+     "verified": false
+    }
+   },
+   "gameMove": "e7e3",
+   "events": [
+    "move g5h4",
+    "move f8f2",
+    "move f8f2",
+    "move g5f6",
+    "move f8f2",
+    "hint",
+    "move f8f2",
+    "move f8f2",
+    "retry",
+    "retry",
+    "hint",
+    "move g5h4",
+    "retry",
+    "move f8f2",
+    "tick",
+    "move g5e3"
+   ],
+   "end": "graded",
+   "answers": "12071986e77277dbec3bba2ea0b0d621845486081088d860542fb6ded4907070"
+  },
+  {
+   "item": {
+    "fen": "8/p7/3R1pk1/4p1p1/bP4Bp/K1P2PrP/8/8 b - - 3 44",
+    "kind": "puzzle",
+    "setup": [
+     "a4d1"
+    ],
+    "solution": [
+     "d6d1",
+     "f6f5",
+     "d1d6"
+    ],
+    "accept": [],
+    "lastMove": null,
+    "text": {
+     "hint": "HINT.",
+     "look": null,
+     "correct": "CORRECT.",
+     "wrongGameMove": null,
+     "verified": true
+    }
+   },
+   "gameMove": "d6b6",
+   "events": [
+    "tick",
+    "move d6e6",
+    "move f3f4",
+    "move d6b6",
+    "move d6b6",
+    "retry",
+    "retry",
+    "retry",
+    "retry",
+    "move d6d1",
+    "tick",
+    "move d1d6"
+   ],
+   "end": "graded",
+   "answers": "dda57e082a95cbb2cf0d4d5e67bcca002fb4621a7c236f6fb07966ea86e49e8c"
+  },
+  {
+   "item": {
+    "fen": "1k1r3r/8/ppB2p2/8/4Q2p/2P1KRp1/PP4q1/R7 w - - 0 33",
+    "kind": "puzzle",
+    "setup": [
+     "f3f6"
+    ],
+    "solution": [
+     "g2d2",
+     "e3f3",
+     "d2f2",
+     "f3g4",
+     "f2f6"
+    ],
+    "accept": [],
+    "lastMove": null,
+    "text": {
+     "hint": "HINT.",
+     "stepHints": [
+      "HINT.",
+      "SECOND.",
+      "THIRD."
+     ],
+     "look": null,
+     "correct": "CORRECT.",
+     "wrongGameMove": "GAME MOVE.",
+     "verified": false
+    }
+   },
+   "gameMove": "g2e2",
+   "events": [
+    "tick",
+    "move d8d2",
+    "retry",
+    "move d8d1",
+    "retry",
+    "hint",
+    "move g2d2",
+    "tick",
+    "solution",
+    "tick",
+    "tick",
+    "tick"
+   ],
+   "end": "graded",
+   "answers": "d68dc4675ba1b4a275fe995408fdeadd9da9327bc251cab6406fc55a9e55b421"
+  },
+  {
+   "item": {
+    "fen": "2n3k1/1qB3bp/3p2pn/RNPPp3/4p3/1N5P/5PP1/6K1 w - - 0 27",
+    "kind": "review_position",
+    "setup": [],
+    "solution": [
+     "c5c6",
+     "b7c7",
+     "b5c7"
+    ],
+    "accept": [
+     "g1h2",
+     "b5a3",
+     "a1a1",
+     "c5c6"
+    ],
+    "lastMove": [
+     "f5",
+     "e4"
+    ],
+    "text": {
+     "hint": "HINT.",
+     "look": null,
+     "correct": "CORRECT.",
+     "wrongGameMove": "GAME MOVE.",
+     "verified": true
+    }
+   },
+   "gameMove": "c7d8",
+   "events": [
+    "move b5a3"
+   ],
+   "end": "graded",
+   "answers": "98ffda732589f97ea233df0caf73b8ede9f057844e35234ce276bed368adcb53"
+  },
+  {
+   "item": {
+    "fen": "r2qr1k1/1bpp1pp1/p1n2n1p/1pb1P3/3p3B/1BP2N1P/PP3PP1/RN1Q1RK1 b - - 2 12",
+    "kind": "puzzle",
+    "setup": [
+     "c6e5"
+    ],
+    "solution": [
+     "f3e5",
+     "e8e5",
+     "c3d4",
+     "c5d4",
+     "d1d4",
+     "e5e4",
+     "h4f6",
+     "e4d4",
+     "f6d8"
+    ],
+    "accept": [],
+    "lastMove": null,
+    "text": {
+     "hint": "HINT.",
+     "stepHints": [
+      "HINT.",
+      "SECOND.",
+      "THIRD."
+     ],
+     "look": null,
+     "correct": "CORRECT.",
+     "wrongGameMove": "GAME MOVE.",
+     "verified": false
+    }
+   },
+   "gameMove": "b3f7",
+   "events": [
+    "tick",
+    "move a2a3",
+    "hint",
+    "move f3e5",
+    "hint",
+    "retry",
+    "retry",
+    "retry",
+    "retry",
+    "move zz",
+    "move c3c4",
+    "hint",
+    "move f3e5",
+    "hint",
+    "move f3e5",
+    "move h4f6",
+    "hint",
+    "solution",
+    "solution",
+    "tick",
+    "tick",
+    "tick",
+    "tick",
+    "tick",
+    "tick",
+    "solution",
+    "tick",
+    "tick",
+    "tick"
+   ],
+   "end": "graded",
+   "answers": "35b4c9507882e2255644f1f659d476808da40c1167759c61a2217c1cd5ef8744"
+  },
+  {
+   "item": {
+    "fen": "R7/4K2p/4P3/3k1P2/8/8/p7/5r2 w - - 0 65",
+    "kind": "puzzle",
+    "setup": [
+     "f5f6"
+    ],
+    "solution": [
+     "a2a1q",
+     "a8a1",
+     "f1a1"
+    ],
+    "accept": [],
+    "lastMove": null,
+    "text": {
+     "hint": "HINT.",
+     "look": null,
+     "correct": "CORRECT.",
+     "wrongGameMove": null,
+     "verified": true
+    }
+   },
+   "gameMove": "f1a1",
+   "events": [
+    "tick",
+    "move a2a1q",
+    "tick",
+    "move f1a1"
+   ],
+   "end": "graded",
+   "answers": "ee1633ba1d3bb5aa9fc6d59d27b4c9a17de20fe68a38ecdcb4689343669caf12"
+  },
+  {
+   "item": {
+    "fen": "4r2k/bpB3pp/8/1P1n2q1/4Q3/4P3/5PPP/5RK1 w - - 0 33",
+    "kind": "review_position",
+    "setup": [],
+    "solution": [
+     "e4e8"
+    ],
+    "accept": [
+     "c7b8",
+     "e4d4",
+     "a1a1",
+     "e4e8"
+    ],
+    "lastMove": [
+     "e7",
+     "d5"
+    ],
+    "text": {
+     "hint": "HINT.",
+     "stepHints": [
+      "HINT.",
+      "SECOND.",
+      "THIRD."
+     ],
+     "look": null,
+     "correct": "CORRECT.",
+     "wrongGameMove": "GAME MOVE.",
+     "verified": false
+    }
+   },
+   "gameMove": "e4d5",
+   "events": [
+    "move e4g6",
+    "move c7b8",
+    "move e4a4",
+    "hint",
+    "move e2e4",
+    "solution",
+    "tick"
+   ],
+   "end": "graded",
+   "answers": "c54bc071bf988800c9e20ba2555f42ab8d00b77fc1e05cb42f2634f5c7d1e439"
+  },
+  {
+   "item": {
+    "fen": "8/2k5/8/2Pbp1p1/1K5p/7P/6P1/5B2 w - - 2 52",
+    "kind": "puzzle",
+    "setup": [
+     "b4b5"
+    ],
+    "solution": [
+     "e5e4",
+     "b5b4",
+     "e4e3",
+     "b4c3",
+     "d5e4",
+     "f1d3",
+     "e4g2"
+    ],
+    "accept": [],
+    "lastMove": null,
+    "text": {
+     "hint": "HINT.",
+     "look": null,
+     "correct": "CORRECT.",
+     "wrongGameMove": "GAME MOVE.",
+     "verified": true
+    }
+   },
+   "gameMove": "d5g8",
+   "events": [
+    "tick",
+    "move d5e4",
+    "move c7d8",
+    "hint",
+    "move e5e4",
+    "hint",
+    "move d5c6",
+    "move e5e4",
+    "move e5e4",
+    "move d5b3",
+    "move c7c8",
+    "hint",
+    "move d5b3",
+    "hint",
+    "move e5e4",
+    "move d5a2",
+    "move e2e4",
+    "solution",
+    "tick",
+    "tick",
+    "tick",
+    "tick",
+    "tick",
+    "tick",
+    "tick"
+   ],
+   "end": "graded",
+   "answers": "6bc89eec8adc40784c24e5b2e4aecc7ebb3ee636c4a427baef561be1c99d64d4"
+  },
+  {
+   "item": {
+    "fen": "r3kb1r/ppp3pp/5pb1/2q1p3/3n2P1/2N2N1P/PPP2P2/R1BQR1K1 w kq - 0 13",
+    "kind": "puzzle",
+    "setup": [
+     "f3d4"
+    ],
+    "solution": [
+     "e8c8",
+     "d4e6",
+     "d8d1",
+     "e1d1",
+     "c5e7",
+     "d1d8",
+     "e7d8",
+     "e6d8",
+     "c8d8"
+    ],
+    "accept": [],
+    "lastMove": null,
+    "text": {
+     "hint": "HINT.",
+     "stepHints": [
+      "HINT.",
+      "SECOND.",
+      "THIRD."
+     ],
+     "look": null,
+     "correct": "CORRECT.",
+     "wrongGameMove": "GAME MOVE.",
+     "verified": false
+    }
+   },
+   "gameMove": "g6h5",
+   "events": [
+    "tick",
+    "move a8d8",
+    "move a8c8",
+    "move e8c8",
+    "move e8c8",
+    "retry",
+    "move c5b4",
+    "retry",
+    "hint",
+    "move a7a5",
+    "move e5e4",
+    "retry",
+    "hint",
+    "move c5c4",
+    "move e8c8",
+    "move zz",
+    "move g6d3",
+    "move e8c8",
+    "hint",
+    "retry",
+    "hint",
+    "move e8e7",
+    "move e2e4",
+    "retry",
+    "move e8c8",
+    "tick",
+    "move d8d1",
+    "tick",
+    "hint",
+    "move c5e7",
+    "tick",
+    "move e7d8",
+    "tick",
+    "move c8d8"
+   ],
+   "end": "graded",
+   "answers": "6a0c039045e81012b2f61c03fca0cc58e881966f9e50c147ac47ca416dbd6801"
+  },
+  {
+   "item": {
+    "fen": "5rk1/pp1N2p1/1q2p2p/7n/8/2NPn2P/PPPQ2P1/R5K1 b - - 1 20",
+    "kind": "review_position",
+    "setup": [],
+    "solution": [
+     "b6d4",
+     "c3e2",
+     "f8f2",
+     "g1f2",
+     "e3g4",
+     "f2e1",
+     "d4f2",
+     "e1d1",
+     "g4e3",
+     "d2e3",
+     "f2e3"
+    ],
+    "accept": [
+     "f8f3",
+     "e3d1",
+     "a1a1",
+     "b6d4"
+    ],
+    "lastMove": [
+     "e5",
+     "d7"
+    ],
+    "text": {
+     "hint": "HINT.",
+     "look": null,
+     "correct": "CORRECT.",
+     "wrongGameMove": null,
+     "verified": true
+    }
+   },
+   "gameMove": "g8h8",
+   "events": [
+    "move b6d4",
+    "tick",
+    "retry",
+    "move f8b8",
+    "move f8f2",
+    "retry",
+    "move f8f5",
+    "move f8f2",
+    "retry",
+    "move zz",
+    "hint",
+    "retry",
+    "move zz",
+    "move g8h8",
+    "move e2e4",
+    "move f8f2",
+    "move f8a8",
+    "move f8d8",
+    "move f8f2",
+    "retry",
+    "move f8f2",
+    "tick",
+    "retry",
+    "move e3g4",
+    "tick",
+    "move zz",
+    "move d4f2",
+    "hint",
+    "tick",
+    "move f2f4",
+    "retry",
+    "move zz",
+    "move f2g3",
+    "move f2c5",
+    "move g4e3",
+    "hint",
+    "move h5f6",
+    "retry",
+    "move e2e4",
+    "move e2e4"
+   ],
+   "end": "solve",
+   "answers": "b327a58239bf8c5850427c7509711ade95d96ef796bddaf7cdd546c4f047c1e6"
+  },
+  {
+   "item": {
+    "fen": "1r1r3k/2q2pp1/4p3/4P3/1b1PB3/2pQB3/5PPP/2R3K1 b - - 2 34",
+    "kind": "puzzle",
+    "setup": [
+     "d8c8"
+    ],
+    "solution": [
+     "e3g5",
+     "h8g8",
+     "d3h3",
+     "f7f5",
+     "e5f6"
+    ],
+    "accept": [],
+    "lastMove": null,
+    "text": {
+     "hint": "HINT.",
+     "stepHints": [
+      "HINT.",
+      "SECOND.",
+      "THIRD."
+     ],
+     "look": null,
+     "correct": "CORRECT.",
+     "wrongGameMove": "GAME MOVE.",
+     "verified": false
+    }
+   },
+   "gameMove": "d3e2",
+   "events": [
+    "tick",
+    "move e3g5",
+    "tick",
+    "move d3h3",
+    "tick",
+    "move e5f6"
+   ],
+   "end": "graded",
+   "answers": "958d1d7ebf72b81e0f31aa3e497ac1308e6b0c083bc5431c40e0b7da5e688230"
+  },
+  {
+   "item": {
+    "fen": "r4b1r/pp3p1p/2k1pnp1/4pb2/8/2N1B3/PPP1BPPP/2KR3R b - - 1 14",
+    "kind": "puzzle",
+    "setup": [
+     "f8c5"
+    ],
+    "solution": [
+     "e2b5",
+     "c6b6",
+     "d1d6",
+     "b6c7",
+     "e3c5"
+    ],
+    "accept": [],
+    "lastMove": null,
+    "text": {
+     "hint": "HINT.",
+     "look": null,
+     "correct": "CORRECT.",
+     "wrongGameMove": "GAME MOVE.",
+     "verified": true
+    }
+   },
+   "gameMove": "e3d2",
+   "events": [
+    "tick",
+    "move c3e4",
+    "move e2b5",
+    "hint",
+    "retry",
+    "move g2g4",
+    "retry",
+    "move f2f4",
+    "move e2b5",
+    "move d1d8",
+    "hint",
+    "move e2b5",
+    "move h1g1",
+    "retry",
+    "move d1f1",
+    "move e2a6",
+    "solution",
+    "tick",
+    "solution",
+    "tick",
+    "tick",
+    "tick",
+    "tick"
+   ],
+   "end": "graded",
+   "answers": "f3ac3a9719b757cb970bb94da162d5df37ae3fdd097b305e85744d0185b3ab67"
+  },
+  {
+   "item": {
+    "fen": "r2qk2r/nppbbppp/p4n2/4N3/B4B2/2NP4/PPP3PP/R2Q1RK1 b kq - 0 11",
+    "kind": "review_position",
+    "setup": [],
+    "solution": [
+     "d7a4",
+     "c3a4",
+     "d8d4",
+     "g1h1",
+     "d4a4"
+    ],
+    "accept": [
+     "d7a4",
+     "f6g8",
+     "a1a1",
+     "d7a4"
+    ],
+    "lastMove": [
+     "f3",
+     "e5"
+    ],
+    "text": {
+     "hint": "HINT.",
+     "stepHints": [
+      "HINT.",
+      "SECOND.",
+      "THIRD."
+     ],
+     "look": null,
+     "correct": "CORRECT.",
+     "wrongGameMove": "GAME MOVE.",
+     "verified": false
+    }
+   },
+   "gameMove": "d7a4",
+   "events": [
+    "move f6h5",
+    "move d8c8",
+    "move d7a4",
+    "move e2e4",
+    "move d7a4",
+    "retry",
+    "move e7a3",
+    "move h8f8",
+    "move a7c6",
+    "move f6d5",
+    "hint",
+    "move f6g8",
+    "move e7a3",
+    "move h7h5",
+    "move d7a4",
+    "move e2e4",
+    "move d7a4",
+    "move d7a4",
+    "retry",
+    "move d7a4",
+    "tick",
+    "move d8d4",
+    "tick",
+    "move d4a4"
+   ],
+   "end": "graded",
+   "answers": "4a36b22dbca4eaf3a4002a077568e452db4f3dcd59a4a84fec0665dbef84526d"
+  },
+  {
+   "item": {
+    "fen": "8/1p6/p1p1B3/4pp2/P4k2/1PP2P2/bKP5/8 b - - 7 39",
+    "kind": "puzzle",
+    "setup": [
+     "a2b3"
+    ],
+    "solution": [
+     "c2b3",
+     "f4f3",
+     "e6f5"
+    ],
+    "accept": [],
+    "lastMove": null,
+    "text": {
+     "hint": "HINT.",
+     "look": null,
+     "correct": "CORRECT.",
+     "wrongGameMove": null,
+     "verified": true
+    }
+   },
+   "gameMove": "e6d7",
+   "events": [
+    "tick",
+    "hint",
+    "move e6g8",
+    "move e6f5",
+    "move c2b3",
+    "retry",
+    "move b2a1",
+    "move e6c8",
+    "move c2b3",
+    "move e6d7",
+    "move e2e4",
+    "move c2b3",
+    "move c2b3",
+    "move c2b3",
+    "move zz",
+    "move c2b3",
+    "move c2b3",
+    "retry",
+    "hint",
+    "move e6d7",
+    "retry",
+    "move c2b3",
+    "tick",
+    "move e6f5"
+   ],
+   "end": "graded",
+   "answers": "4ebb3793c2d0e04a349ca7211c1e655ddcca0927f214d1eb3eb7e80d12696b9c"
+  },
+  {
+   "item": {
+    "fen": "2kr3r/pbpn1pb1/1p1p1np1/3P4/2Pq1B2/2NB2N1/PP4PP/R2Q1RK1 w - - 3 16",
+    "kind": "puzzle",
+    "setup": [
+     "g1h1"
+    ],
+    "solution": [
+     "h8h2",
+     "h1h2",
+     "d8h8"
+    ],
+    "accept": [],
+    "lastMove": null,
+    "text": {
+     "hint": "HINT.",
+     "stepHints": [
+      "HINT.",
+      "SECOND.",
+      "THIRD."
+     ],
+     "look": null,
+     "correct": "CORRECT.",
+     "wrongGameMove": "GAME MOVE.",
+     "verified": false
+    }
+   },
+   "gameMove": "b7d5",
+   "events": [
+    "tick",
+    "move h8h2",
+    "tick",
+    "hint",
+    "retry",
+    "retry",
+    "hint",
+    "move d8h8"
+   ],
+   "end": "graded",
+   "answers": "b970fa60a9fefd9b88150ac3eb1a81cf379486bbc4612c5978b58bcebe720841"
+  },
+  {
+   "item": {
+    "fen": "8/8/7K/2r3P1/8/8/pk3P2/7R b - - 1 58",
+    "kind": "review_position",
+    "setup": [],
+    "solution": [
+     "c5c1",
+     "h1c1",
+     "b2c1",
+     "g5g6",
+     "a2a1q"
+    ],
+    "accept": [
+     "c5c6",
+     "c5c7",
+     "a1a1",
+     "c5c1"
+    ],
+    "lastMove": [
+     "h5",
+     "h6"
+    ],
+    "text": {
+     "hint": "HINT.",
+     "look": null,
+     "correct": "CORRECT.",
+     "wrongGameMove": "GAME MOVE.",
+     "verified": true
+    }
+   },
+   "gameMove": "c5b5",
+   "events": [
+    "solution",
+    "tick",
+    "tick",
+    "tick",
+    "tick",
+    "tick"
+   ],
+   "end": "graded",
+   "answers": "f83965c2aa3b11e7e73100e64becadd6a55d19f0cc104771e485542a8ac1a610"
+  },
+  {
+   "item": {
+    "fen": "3r4/8/1p3kp1/p1n3P1/3p1P2/5K2/P7/4R3 b - - 0 33",
+    "kind": "puzzle",
+    "setup": [
+     "f6f5"
+    ],
+    "solution": [
+     "e1e5"
+    ],
+    "accept": [],
+    "lastMove": null,
+    "text": {
+     "hint": "HINT.",
+     "stepHints": [
+      "HINT.",
+      "SECOND.",
+      "THIRD."
+     ],
+     "look": null,
+     "correct": "CORRECT.",
+     "wrongGameMove": "GAME MOVE.",
+     "verified": false
+    }
+   },
+   "gameMove": "e1e6",
+   "events": [
+    "tick",
+    "move a2a4",
+    "move e1a1",
+    "move e2e4",
+    "solution",
+    "tick"
+   ],
+   "end": "graded",
+   "answers": "35c2233a8962aa5d5e0e37f16543da283c8f09e9c9278df5a9944c49e51dc992"
+  },
+  {
+   "item": {
+    "fen": "2r2rk1/4bppp/pq2p3/1b1n4/2p1Q3/2B2N2/P4PPP/1BR1R1K1 b - - 1 22",
+    "kind": "puzzle",
+    "setup": [
+     "d5c3"
+    ],
+    "solution": [
+     "e4h7"
+    ],
+    "accept": [],
+    "lastMove": null,
+    "text": {
+     "hint": "HINT.",
+     "look": null,
+     "correct": "CORRECT.",
+     "wrongGameMove": null,
+     "verified": true
+    }
+   },
+   "gameMove": "f3h4",
+   "events": [
+    "tick",
+    "move e4f4",
+    "retry",
+    "retry",
+    "retry",
+    "move e2e4",
+    "move zz",
+    "solution",
+    "tick"
+   ],
+   "end": "graded",
+   "answers": "d1bdcbf88fe5b6872afb0a5a059ad6b7ccca04bc77a6495072cf59602a74aa76"
+  },
+  {
+   "item": {
+    "fen": "6rk/1b1q2rp/1p1p4/p1pPp3/2P1QbR1/5P2/PPB4P/6RK w - - 4 29",
+    "kind": "review_position",
+    "setup": [],
+    "solution": [
+     "e4h7",
+     "g7h7",
+     "g4g8"
+    ],
+    "accept": [
+     "e4e3",
+     "g1g3",
+     "a1a1",
+     "e4h7"
+    ],
+    "lastMove": [
+     "f7",
+     "g7"
+    ],
+    "text": {
+     "hint": "HINT.",
+     "stepHints": [
+      "HINT.",
+      "SECOND.",
+      "THIRD."
+     ],
+     "look": null,
+     "correct": "CORRECT.",
+     "wrongGameMove": "GAME MOVE.",
+     "verified": false
+    }
+   },
+   "gameMove": "e4f4",
+   "events": [
+    "move g4g2",
+    "move g1g3",
+    "move c2b1",
+    "move e4h7",
+    "retry",
+    "move e4h7",
+    "tick",
+    "move h2h4",
+    "retry",
+    "move g4g8"
+   ],
+   "end": "graded",
+   "answers": "52ab49e29cbf51b1cc537e641fca1f06d9a5622d74bfb655e0814ed55ede1e0d"
+  },
+  {
+   "item": {
+    "fen": "6kR/1bp3p1/p1qp4/4pQ2/8/3P1PP1/Pp4K1/R7 b - - 5 31",
+    "kind": "puzzle",
+    "setup": [
+     "g8h8"
+    ],
+    "solution": [
+     "a1h1",
+     "h8g8",
+     "f5e6",
+     "g8f8",
+     "h1h8"
+    ],
+    "accept": [],
+    "lastMove": null,
+    "text": {
+     "hint": "HINT.",
+     "look": null,
+     "correct": "CORRECT.",
+     "wrongGameMove": "GAME MOVE.",
+     "verified": true
+    }
+   },
+   "gameMove": "f5h7",
+   "events": [
+    "tick",
+    "move f5f4",
+    "move a1h1",
+    "move f5g6",
+    "move a2a3",
+    "move a1c1",
+    "move a1h1",
+    "move a1h1",
+    "move g2h2",
+    "move f5h7",
+    "move g2f1",
+    "move f5h7",
+    "move f5d7",
+    "move f5f8",
+    "move f5f8",
+    "move a1h1",
+    "move f5g5",
+    "move f5f4",
+    "move a1c1",
+    "hint",
+    "hint",
+    "move a1c1",
+    "move a1g1",
+    "move a1f1",
+    "move a1h1",
+    "move a1h1",
+    "move zz",
+    "move a1h1",
+    "move a1h1",
+    "move g2g1",
+    "move a1h1",
+    "retry",
+    "move f5d7",
+    "move g2f2",
+    "move a1h1",
+    "move a1d1",
+    "move a1h1",
+    "move a1h1",
+    "retry",
+    "move f5e5"
+   ],
+   "end": "wrong",
+   "answers": "3cfc957f0b971abaf27aacf434b53460176384b69d05084ca44879f7ec02a85a"
+  },
+  {
+   "item": {
+    "fen": "8/3n4/4Rr1p/2R5/4pkp1/pPPrN3/P1K2PPP/8 b - - 12 40",
+    "kind": "puzzle",
+    "setup": [
+     "f6e6"
+    ],
+    "solution": [
+     "c5f5"
+    ],
+    "accept": [],
+    "lastMove": null,
+    "text": {
+     "hint": "HINT.",
+     "stepHints": [
+      "HINT.",
+      "SECOND.",
+      "THIRD."
+     ],
+     "look": null,
+     "correct": "CORRECT.",
+     "wrongGameMove": "GAME MOVE.",
+     "verified": false
+    }
+   },
+   "gameMove": "e3f1",
+   "events": [
+    "tick",
+    "retry",
+    "move zz",
+    "move c5f5"
+   ],
+   "end": "graded",
+   "answers": "adc1b4e34218d88f37b015ceeb7f9ebe63e3f9ca78210d8e4876df1c6223fd9d"
+  },
+  {
+   "item": {
+    "fen": "3r3r/1k3pbp/pn3pp1/1pQ5/3q4/2N5/PP3PPP/R3R1K1 w - - 0 26",
+    "kind": "review_position",
+    "setup": [],
+    "solution": [
+     "e1e7",
+     "d8d7",
+     "c5d4"
+    ],
+    "accept": [
+     "b2b4",
+     "c3b1",
+     "a1a1",
+     "e1e7"
+    ],
+    "lastMove": [
+     "e4",
+     "d4"
+    ],
+    "text": {
+     "hint": "HINT.",
+     "look": null,
+     "correct": "CORRECT.",
+     "wrongGameMove": null,
+     "verified": true
+    }
+   },
+   "gameMove": "e1e5",
+   "events": [
+    "retry",
+    "move a1c1",
+    "move c3b5",
+    "move e1c1",
+    "move e1e4",
+    "move e1e5",
+    "hint",
+    "move e1e7",
+    "move a2a4",
+    "move e1e7",
+    "move c5b6",
+    "move e1e7",
+    "hint",
+    "move c5a3",
+    "move zz",
+    "hint",
+    "move e1e7",
+    "move zz",
+    "move e1e7",
+    "retry",
+    "hint",
+    "move c5d6",
+    "move e1e7",
+    "retry",
+    "move e1e7",
+    "tick",
+    "move zz",
+    "move c5h5",
+    "move e7f7",
+    "move c5d4",
+    "move c5d4",
+    "move a1e1",
+    "retry",
+    "move c5d4"
+   ],
+   "end": "graded",
+   "answers": "9f5c6cdd65b713983a0a4af3666f96e7d3e15f9bdd0910c3f34066d1b5ecfe4b"
+  },
+  {
+   "item": {
+    "fen": "8/3P4/8/1Bp1kp2/1pP2p2/1P6/3r3p/7K b - - 3 58",
+    "kind": "puzzle",
+    "setup": [
+     "e5e4"
+    ],
+    "solution": [
+     "b5c6",
+     "e4e3",
+     "c6d5",
+     "f4f3",
+     "d7d8q"
+    ],
+    "accept": [],
+    "lastMove": null,
+    "text": {
+     "hint": "HINT.",
+     "stepHints": [
+      "HINT.",
+      "SECOND.",
+      "THIRD."
+     ],
+     "look": null,
+     "correct": "CORRECT.",
+     "wrongGameMove": "GAME MOVE.",
+     "verified": false
+    }
+   },
+   "gameMove": "b5a4",
+   "events": [
+    "tick",
+    "move b5c6",
+    "tick",
+    "move d7d8q",
+    "move c6d5",
+    "move c6d5",
+    "move d7d8b",
+    "move d7d8n",
+    "move c6d5",
+    "hint",
+    "move c6d5",
+    "move c6f3",
+    "move c6d5",
+    "move zz",
+    "move c6d5",
+    "move e2e4",
+    "retry",
+    "move c6d5",
+    "tick",
+    "hint",
+    "retry",
+    "move d7d8b",
+    "move d7d8q",
+    "move d5b7",
+    "move d7d8q",
+    "move d7d8q",
+    "retry",
+    "move d5b7",
+    "move d5f3",
+    "move d7d8q",
+    "move d7d8q",
+    "move d7d8q",
+    "retry",
+    "move d7d8q"
+   ],
+   "end": "graded",
+   "answers": "3623cc6ad91fd69eb44230ef9cebb11407d4566871b34483a361fbaee20e8546"
+  },
+  {
+   "item": {
+    "fen": "8/p7/1p6/8/4p1P1/8/P2Q1k1q/1K6 b - - 1 51",
+    "kind": "puzzle",
+    "setup": [
+     "f2g1"
+    ],
+    "solution": [
+     "d2e1",
+     "g1g2",
+     "e1e4",
+     "g2h3",
+     "e4h7"
+    ],
+    "accept": [],
+    "lastMove": null,
+    "text": {
+     "hint": "HINT.",
+     "look": null,
+     "correct": "CORRECT.",
+     "wrongGameMove": "GAME MOVE.",
+     "verified": true
+    }
+   },
+   "gameMove": "a2a3",
+   "events": [
+    "tick",
+    "move d2e1",
+    "tick",
+    "move zz",
+    "move e1d1",
+    "move e1e4",
+    "move e1c3",
+    "move e1e4",
+    "move g4g5",
+    "move e1e4",
+    "move g4g5",
+    "retry",
+    "retry",
+    "move e1e4",
+    "hint",
+    "tick",
+    "move e4e5",
+    "hint",
+    "move zz",
+    "move e4g2",
+    "move a2a4",
+    "move e4g2",
+    "move e2e4",
+    "move e4a8",
+    "move e4h7",
+    "move e4h7",
+    "move e4h7",
+    "hint",
+    "retry",
+    "move e2e4",
+    "move e4g6",
+    "retry",
+    "move e4g6",
+    "retry",
+    "move a2a3",
+    "move zz",
+    "move e4e7",
+    "move e4h7",
+    "move e4h7",
+    "hint"
+   ],
+   "end": "wrong",
+   "answers": "f9ada0c088d74ea77e576a16769a488c00912a7fda00003d6877d06de6b73efd"
+  },
+  {
+   "item": {
+    "fen": "6k1/8/P4p2/1QP1r2p/6pK/6PP/1P2r3/8 b - - 0 44",
+    "kind": "review_position",
+    "setup": [],
+    "solution": [
+     "e2h2",
+     "b5f1",
+     "h2h3",
+     "f1h3",
+     "g4h3"
+    ],
+    "accept": [
+     "e5c5",
+     "e5e4",
+     "a1a1",
+     "e2h2"
+    ],
+    "lastMove": [
+     "a5",
+     "a6"
+    ],
+    "text": {
+     "hint": "HINT.",
+     "stepHints": [
+      "HINT.",
+      "SECOND.",
+      "THIRD."
+     ],
+     "look": null,
+     "correct": "CORRECT.",
+     "wrongGameMove": "GAME MOVE.",
+     "verified": false
+    }
+   },
+   "gameMove": "e2h2",
+   "events": [
+    "move e2h2",
+    "tick",
+    "retry",
+    "move h2f2",
+    "move e2h2",
+    "move h2h3",
+    "retry",
+    "move e5e3",
+    "move g8f8",
+    "move h2h3",
+    "retry",
+    "move g4h3",
+    "move h2b2",
+    "move h2h3",
+    "move h2h3",
+    "retry",
+    "move zz",
+    "move h2h3",
+    "tick",
+    "move e2h2",
+    "move e5e7",
+    "move g8g7",
+    "move g4h3",
+    "solution",
+    "tick"
+   ],
+   "end": "graded",
+   "answers": "3ee4583b036218b43d4f238b9ae5b26ae5c63d9ddb297b24243617a5b4655894"
+  },
+  {
+   "item": {
+    "fen": "2kr1br1/ppp4p/2n1pP2/8/8/2P2B1P/PP3PP1/3R1RK1 b - - 0 18",
+    "kind": "puzzle",
+    "setup": [
+     "c6e5"
+    ],
+    "solution": [
+     "f3b7",
+     "c8b7",
+     "d1d8"
+    ],
+    "accept": [],
+    "lastMove": null,
+    "text": {
+     "hint": "HINT.",
+     "look": null,
+     "correct": "CORRECT.",
+     "wrongGameMove": null,
+     "verified": true
+    }
+   },
+   "gameMove": "d1d8",
+   "events": [
+    "tick",
+    "move f3b7",
+    "solution",
+    "tick",
+    "tick"
+   ],
+   "end": "graded",
+   "answers": "54724802efc919f7d228abb2cf3e5d1c7e71478c565600e4296d3f2e8e8108df"
+  },
+  {
+   "item": {
+    "fen": "8/6k1/1P6/5p2/1R4p1/P4pP1/r7/5K2 b - - 0 44",
+    "kind": "puzzle",
+    "setup": [
+     "f5f4"
+    ],
+    "solution": [
+     "b6b7",
+     "a2a1",
+     "f1f2"
+    ],
+    "accept": [],
+    "lastMove": null,
+    "text": {
+     "hint": "HINT.",
+     "stepHints": [
+      "HINT.",
+      "SECOND.",
+      "THIRD."
+     ],
+     "look": null,
+     "correct": "CORRECT.",
+     "wrongGameMove": "GAME MOVE.",
+     "verified": false
+    }
+   },
+   "gameMove": "b4e4",
+   "events": [
+    "tick",
+    "hint",
+    "solution",
+    "tick",
+    "tick",
+    "tick"
+   ],
+   "end": "graded",
+   "answers": "f4d29740605349967049bc21c987955a0986d3c7ca8ef2d48bed4276af06284c"
+  },
+  {
+   "item": {
+    "fen": "8/5k2/3K4/p1p1P1p1/1pP5/1P6/P4b2/8 w - - 0 46",
+    "kind": "review_position",
+    "setup": [],
+    "solution": [
+     "d6d7",
+     "f2e3",
+     "e5e6"
+    ],
+    "accept": [
+     "d6d5",
+     "a2a4",
+     "a1a1",
+     "d6d7"
+    ],
+    "lastMove": [
+     "g6",
+     "g5"
+    ],
+    "text": {
+     "hint": "HINT.",
+     "look": null,
+     "correct": "CORRECT.",
+     "wrongGameMove": "GAME MOVE.",
+     "verified": true
+    }
+   },
+   "gameMove": "e5e6",
+   "events": [
+    "move d6d7",
+    "tick",
+    "move e5e6"
+   ],
+   "end": "graded",
+   "answers": "6402eb24b70b7a6318f185f2a6c8e2846e7ba970f809d7192b9436064638e6c1"
+  },
+  {
+   "item": {
+    "fen": "r7/pp3pkp/1qp1p1p1/4P3/1P1b1P2/6PP/P4QB1/3R2K1 w - - 0 26",
+    "kind": "puzzle",
+    "setup": [
+     "f2d4"
+    ],
+    "solution": [
+     "a8d8",
+     "d4b6",
+     "d8d1",
+     "g1f2",
+     "a7b6"
+    ],
+    "accept": [],
+    "lastMove": null,
+    "text": {
+     "hint": "HINT.",
+     "stepHints": [
+      "HINT.",
+      "SECOND.",
+      "THIRD."
+     ],
+     "look": null,
+     "correct": "CORRECT.",
+     "wrongGameMove": "GAME MOVE.",
+     "verified": false
+    }
+   },
+   "gameMove": "b6c7",
+   "events": [
+    "tick",
+    "move a8b8",
+    "move f7f6",
+    "move a7a5",
+    "move g7f8",
+    "move f7f5",
+    "move a8d8",
+    "move a7a5",
+    "hint",
+    "hint",
+    "move h7h6",
+    "move b6b5",
+    "move a7a5",
+    "move a8d8",
+    "move a8d8",
+    "solution",
+    "tick",
+    "tick",
+    "tick",
+    "tick",
+    "tick"
+   ],
+   "end": "graded",
+   "answers": "fc20a2a1b1897d585e611494b7889250e2dc7362de51f14852162fd56958dfa9"
+  },
+  {
+   "item": {
+    "fen": "r4k1r/p1p2ppp/8/2pp4/Q7/2Nnq3/PPP1B1PP/R3R1K1 w - - 6 19",
+    "kind": "puzzle",
+    "setup": [
+     "g1h1"
+    ],
+    "solution": [
+     "d3f2",
+     "h1g1",
+     "f2h3",
+     "g1h1",
+     "e3g1",
+     "e1g1",
+     "h3f2"
+    ],
+    "accept": [],
+    "lastMove": null,
+    "text": {
+     "hint": "HINT.",
+     "look": null,
+     "correct": "CORRECT.",
+     "wrongGameMove": null,
+     "verified": true
+    }
+   },
+   "gameMove": "a8c8",
+   "events": [
+    "solution",
+    "tick",
+    "move c7c6",
+    "move e3d4",
+    "move d3f2",
+    "retry",
+    "move e3e5",
+    "move f7f6",
+    "move d3f2",
+    "move e3c1",
+    "move e3e7",
+    "move e2e4",
+    "move d3f2",
+    "move g7g5",
+    "move e2e4",
+    "move d3e1",
+    "move d3f2",
+    "retry",
+    "move d3f2",
+    "tick",
+    "move e3h6",
+    "retry",
+    "move e3h6",
+    "move e3c3",
+    "move a8e8",
+    "move e3d2",
+    "move f2h3",
+    "solution",
+    "tick",
+    "hint",
+    "tick",
+    "tick",
+    "solution",
+    "tick",
+    "tick"
+   ],
+   "end": "graded",
+   "answers": "68ad6715a3d28ddf484b534a055b286b5eed6007b3cd7f81014879101db85269"
+  },
+  {
+   "item": {
+    "fen": "r3k2r/1ppqnppp/p2bp3/3pnb2/1P1P4/2P1P1B1/P2N1PPP/R2QKB1R w KQkq - 0 10",
+    "kind": "review_position",
+    "setup": [],
+    "solution": [
+     "d4e5",
+     "d6e5",
+     "g3e5"
+    ],
+    "accept": [
+     "h2h3",
+     "f2f4",
+     "a1a1",
+     "d4e5"
+    ],
+    "lastMove": [
+     "c6",
+     "e5"
+    ],
+    "text": {
+     "hint": "HINT.",
+     "stepHints": [
+      "HINT.",
+      "SECOND.",
+      "THIRD."
+     ],
+     "look": null,
+     "correct": "CORRECT.",
+     "wrongGameMove": "GAME MOVE.",
+     "verified": false
+    }
+   },
+   "gameMove": "d1c1",
+   "events": [
+    "move f1d3",
+    "retry",
+    "move d1f3",
+    "move h1g1",
+    "move d4e5",
+    "move d1c1",
+    "move d4e5",
+    "move f1e2",
+    "move d1h5",
+    "move zz",
+    "hint",
+    "move d2e4",
+    "retry",
+    "move d4e5",
+    "tick",
+    "move e2e4",
+    "hint",
+    "move g3e5"
+   ],
+   "end": "graded",
+   "answers": "bb088c2e17cb8ed0fd7317cf5f25db0b54519ea67d1624c30c718b091dc2e087"
+  },
+  {
+   "item": {
+    "fen": "3r2k1/5pp1/pq5p/4R3/3P4/5Q1P/1r3PP1/3R2K1 b - - 0 30",
+    "kind": "puzzle",
+    "setup": [
+     "d8d4"
+    ],
+    "solution": [
+     "e5e8",
+     "g8h7",
+     "f3f5",
+     "b6g6",
+     "f5g6",
+     "h7g6",
+     "d1d4"
+    ],
+    "accept": [],
+    "lastMove": null,
+    "text": {
+     "hint": "HINT.",
+     "look": null,
+     "correct": "CORRECT.",
+     "wrongGameMove": "GAME MOVE.",
+     "verified": true
+    }
+   },
+   "gameMove": "e5e7",
+   "events": [
+    "tick",
+    "move e5e7",
+    "move e5e8",
+    "move f3d3",
+    "move f3d3",
+    "move e5e2",
+    "move e5b5",
+    "move h3h4",
+    "move e5e8",
+    "move e5e7",
+    "move f3e2",
+    "hint",
+    "move g1h1",
+    "move e2e4",
+    "move e5e8",
+    "move e5e8",
+    "solution",
+    "solution",
+    "tick",
+    "tick",
+    "solution",
+    "tick",
+    "solution",
+    "tick",
+    "tick",
+    "tick",
+    "tick"
+   ],
+   "end": "graded",
+   "answers": "7a4191b2aceb4f4a4f9057f13527964c0b431d072a30a4088840a64a1f1c2838"
+  },
+  {
+   "item": {
+    "fen": "6k1/1pp3p1/1P1p1r1p/3P4/1P2p3/2Pn3P/1B4P1/R5K1 b - - 0 25",
+    "kind": "puzzle",
+    "setup": [
+     "d3b2"
+    ],
+    "solution": [
+     "a1a8",
+     "g8h7",
+     "b6c7"
+    ],
+    "accept": [],
+    "lastMove": null,
+    "text": {
+     "hint": "HINT.",
+     "stepHints": [
+      "HINT.",
+      "SECOND.",
+      "THIRD."
+     ],
+     "look": null,
+     "correct": "CORRECT.",
+     "wrongGameMove": "GAME MOVE.",
+     "verified": false
+    }
+   },
+   "gameMove": "b6c7",
+   "events": [
+    "tick",
+    "move zz",
+    "move a1c1",
+    "move a1e1",
+    "hint",
+    "retry",
+    "retry",
+    "move e2e4",
+    "move a1a8",
+    "tick",
+    "move a8a5",
+    "move zz",
+    "move b6c7",
+    "move a8b8",
+    "move a8d8",
+    "move b6c7",
+    "move g1h2",
+    "move a8d8",
+    "move b6c7",
+    "move a8g8",
+    "move b6c7",
+    "hint",
+    "move g2g4",
+    "move a8g8",
+    "move b6c7",
+    "move g2g4",
+    "move b6c7",
+    "hint",
+    "hint",
+    "move a8a4",
+    "move a8c8",
+    "move a8d8",
+    "retry",
+    "hint",
+    "move g1h2",
+    "move c3c4",
+    "retry",
+    "move g2g3",
+    "move b6c7",
+    "move g2g3"
+   ],
+   "end": "wrong",
+   "answers": "1cca7cb40c94dab07c341595bcd322e7b002c58f08e33b4df1b7f2c94cf64398"
+  },
+  {
+   "item": {
+    "fen": "8/1p6/1k1p4/1b1P4/4P3/2KB4/8/8 b - - 1 53",
+    "kind": "review_position",
+    "setup": [],
+    "solution": [
+     "b5d3",
+     "c3d3",
+     "b6c5",
+     "d3c3",
+     "b7b5",
+     "c3d3",
+     "b5b4",
+     "d3e3",
+     "b4b3",
+     "e3d2",
+     "c5d4"
+    ],
+    "accept": [
+     "b5a4",
+     "b6a5",
+     "a1a1",
+     "b5d3"
+    ],
+    "lastMove": [
+     "b2",
+     "c3"
+    ],
+    "text": {
+     "hint": "HINT.",
+     "look": null,
+     "correct": "CORRECT.",
+     "wrongGameMove": null,
+     "verified": true
+    }
+   },
+   "gameMove": "b5e8",
+   "events": [
+    "retry",
+    "move b6a5"
+   ],
+   "end": "graded",
+   "answers": "e6383b503f35677a0ed9fdc548884c94a09b8fc8a468c309aa5e272cc96cf34a"
+  },
+  {
+   "item": {
+    "fen": "r2qr3/p4kp1/b1pb1n1p/8/1Pn5/1BPQB3/P4PPP/RN2K2R b KQ - 2 17",
+    "kind": "puzzle",
+    "setup": [
+     "d6f4"
+    ],
+    "solution": [
+     "b3c4",
+     "a6c4",
+     "d3c4",
+     "f6d5",
+     "e1g1"
+    ],
+    "accept": [],
+    "lastMove": null,
+    "text": {
+     "hint": "HINT.",
+     "stepHints": [
+      "HINT.",
+      "SECOND.",
+      "THIRD."
+     ],
+     "look": null,
+     "correct": "CORRECT.",
+     "wrongGameMove": "GAME MOVE.",
+     "verified": false
+    }
+   },
+   "gameMove": "b3a4",
+   "events": [
+    "tick",
+    "move d3e4",
+    "retry",
+    "move b3a4",
+    "hint",
+    "move b3c4",
+    "move b3c4",
+    "move b3c4",
+    "move d3d2",
+    "move d3f1",
+    "move b3c4",
+    "move b3a4",
+    "move e1e2",
+    "move b3c4",
+    "move b3c4",
+    "move b3a4",
+    "move d3d6",
+    "hint",
+    "move e1d1",
+    "move b3c4",
+    "move b3c4",
+    "hint",
+    "move b1d2",
+    "move zz",
+    "hint",
+    "hint",
+    "retry",
+    "hint",
+    "move b3a4",
+    "move d3d7",
+    "move d3d1",
+    "move b3c4",
+    "move b3c4",
+    "move d3f1",
+    "move b3c4",
+    "move b3c4",
+    "move b4b5",
+    "move b3c4",
+    "move b3c4",
+    "move b3c4"
+   ],
+   "end": "wrong",
+   "answers": "963a285b5998325ff0327a040808db4df518a03d7c41ac3891759e4f820029b7"
+  },
+  {
+   "item": {
+    "fen": "rn4rk/1p4q1/p1pN1p1p/5Qb1/P2P4/2PB4/1P4PP/4RRK1 w - - 4 24",
+    "kind": "puzzle",
+    "setup": [
+     "d6e8"
+    ],
+    "solution": [
+     "g5e3",
+     "g1h1",
+     "g7g2"
+    ],
+    "accept": [],
+    "lastMove": null,
+    "text": {
+     "hint": "HINT.",
+     "look": null,
+     "correct": "CORRECT.",
+     "wrongGameMove": "GAME MOVE.",
+     "verified": true
+    }
+   },
+   "gameMove": "g5e3",
+   "events": [
+    "tick",
+    "move g5c1",
+    "move g8e8",
+    "move g5e3",
+    "move g5e3",
+    "retry",
+    "move g5f4",
+    "move a8a7",
+    "move c6c5",
+    "hint",
+    "move g5e3",
+    "hint",
+    "move g5e3",
+    "retry",
+    "move g7e7",
+    "retry",
+    "solution",
+    "tick",
+    "tick",
+    "tick"
+   ],
+   "end": "graded",
+   "answers": "8d4991970fbb268d9fd358d28add3659cf293b6aecafa616994480aecc0a298d"
+  },
+  {
+   "item": {
+    "fen": "r4rk1/1p3Npp/1qn5/p1p5/P1Q2p2/2P5/1Pb2PPP/3RR1K1 w - - 2 22",
+    "kind": "review_position",
+    "setup": [],
+    "solution": [
+     "f7h6",
+     "g8h8",
+     "c4g8",
+     "f8g8",
+     "h6f7"
+    ],
+    "accept": [
+     "d1a1",
+     "e1e8",
+     "a1a1",
+     "f7h6"
+    ],
+    "lastMove": [
+     "h8",
+     "g8"
+    ],
+    "text": {
+     "hint": "HINT.",
+     "stepHints": [
+      "HINT.",
+      "SECOND.",
+      "THIRD."
+     ],
+     "look": null,
+     "correct": "CORRECT.",
+     "wrongGameMove": "GAME MOVE.",
+     "verified": false
+    }
+   },
+   "gameMove": "c4e6",
+   "events": [
+    "move f7h6",
+    "tick",
+    "move c4g8",
+    "tick",
+    "move h6f7"
+   ],
+   "end": "graded",
+   "answers": "ea9d1059cb57a9791f1e80b82bedbf8f5d543a85fbbc8b4a2b2d7673fd77ccd9"
+  },
+  {
+   "item": {
+    "fen": "4r3/1p5p/p1pp1k2/3P4/1PP1p3/6P1/P4PKP/4R3 w - - 4 27",
+    "kind": "puzzle",
+    "setup": [
+     "f2f4"
+    ],
+    "solution": [
+     "e4f3",
+     "g2f2",
+     "e8e1",
+     "f2e1",
+     "c6d5"
+    ],
+    "accept": [],
+    "lastMove": null,
+    "text": {
+     "hint": "HINT.",
+     "look": null,
+     "correct": "CORRECT.",
+     "wrongGameMove": null,
+     "verified": true
+    }
+   },
+   "gameMove": "e8g8",
+   "events": [
+    "tick",
+    "move h7h5",
+    "move f6f5",
+    "move e8e6",
+    "hint",
+    "move e4f3",
+    "move e8e5",
+    "move e4f3",
+    "move e8b8",
+    "hint",
+    "move e4f3",
+    "move e8c8",
+    "move e4f3",
+    "hint",
+    "hint",
+    "move h7h6",
+    "hint",
+    "move e4f3",
+    "move e8h8",
+    "move b7b5",
+    "move e4f3",
+    "move e2e4",
+    "move b7b6",
+    "move e4f3",
+    "retry",
+    "hint",
+    "move c6d5",
+    "move e4f3",
+    "move e4f3",
+    "hint",
+    "move e8e7",
+    "retry",
+    "move e8b8",
+    "move e8d8",
+    "retry",
+    "move e8e5",
+    "hint",
+    "move e8b8",
+    "move e8g8",
+    "move e4f3"
+   ],
+   "end": "wrong",
+   "answers": "b82f32ff911c72c99fb96a3b979cb56e8baa6a24c48c44f245ca48cc619ca295"
+  },
+  {
+   "item": {
+    "fen": "5r2/7k/6pb/3QPb2/8/3p2RP/3K4/8 w - - 1 35",
+    "kind": "puzzle",
+    "setup": [
+     "d2d1"
+    ],
+    "solution": [
+     "f5g4",
+     "d1e1",
+     "d3d2",
+     "d5d2",
+     "h6d2"
+    ],
+    "accept": [],
+    "lastMove": null,
+    "text": {
+     "hint": "HINT.",
+     "stepHints": [
+      "HINT.",
+      "SECOND.",
+      "THIRD."
+     ],
+     "look": null,
+     "correct": "CORRECT.",
+     "wrongGameMove": "GAME MOVE.",
+     "verified": false
+    }
+   },
+   "gameMove": "d3d2",
+   "events": [
+    "tick",
+    "move f8f7",
+    "move f8c8",
+    "move h6g5",
+    "move f5g4",
+    "move f5g4",
+    "move e2e4",
+    "move f8b8",
+    "move f5g4",
+    "hint",
+    "move d3d2",
+    "retry",
+    "move e2e4",
+    "move f5g4",
+    "tick",
+    "retry",
+    "hint",
+    "retry",
+    "move f8f7",
+    "move h6e3",
+    "move g4d7",
+    "hint",
+    "hint",
+    "move g4e2",
+    "move d3d2",
+    "move d3d2",
+    "move e2e4",
+    "move d3d2",
+    "move zz",
+    "move g4c8",
+    "hint",
+    "move d3d2",
+    "move d3d2",
+    "move d3d2",
+    "move g4d7",
+    "move d3d2",
+    "move d3d2",
+    "retry",
+    "move d3d2",
+    "tick"
+   ],
+   "end": "solve",
+   "answers": "cf9d767951d1c634ecaaf6f54f2e02bfa95e77cfc3d1c60a13ce91070ad9cb62"
+  },
+  {
+   "item": {
+    "fen": "r4r2/1p1R4/2p1pk2/p1P1p2Q/4P3/P3P2q/1P6/7K w - - 0 33",
+    "kind": "review_position",
+    "setup": [],
+    "solution": [
+     "h5h3",
+     "f8h8",
+     "d7h7",
+     "h8h7",
+     "h3h7"
+    ],
+    "accept": [
+     "h5h3",
+     "h1g1",
+     "a1a1",
+     "h5h3"
+    ],
+    "lastMove": [
+     "g3",
+     "h3"
+    ],
+    "text": {
+     "hint": "HINT.",
+     "look": null,
+     "correct": "CORRECT.",
+     "wrongGameMove": "GAME MOVE.",
+     "verified": true
+    }
+   },
+   "gameMove": "h1g1",
+   "events": [
+    "move h5h3",
+    "solution",
+    "tick",
+    "tick",
+    "tick",
+    "tick"
+   ],
+   "end": "graded",
+   "answers": "a5e5854638814f3ecccd99bf445633529b2fb0c0bcaf0b8fe56d75ecb9f65b06"
+  },
+  {
+   "item": {
+    "fen": "r4rk1/p5pp/3P3q/2p2bRn/2p5/2N5/PPPQ1PPP/4R1K1 b - - 0 22",
+    "kind": "puzzle",
+    "setup": [
+     "a8d8"
+    ],
+    "solution": [
+     "d2d5",
+     "g8h8",
+     "g5f5"
+    ],
+    "accept": [],
+    "lastMove": null,
+    "text": {
+     "hint": "HINT.",
+     "stepHints": [
+      "HINT.",
+      "SECOND.",
+      "THIRD."
+     ],
+     "look": null,
+     "correct": "CORRECT.",
+     "wrongGameMove": "GAME MOVE.",
+     "verified": false
+    }
+   },
+   "gameMove": "d2f4",
+   "events": [
+    "tick",
+    "move c3e4",
+    "move d2d5",
+    "move g5g3",
+    "move g2g4",
+    "hint",
+    "move e2e4",
+    "move zz",
+    "hint",
+    "retry",
+    "move e1a1",
+    "move d2d5",
+    "retry",
+    "move d2d5",
+    "tick",
+    "move e2e4",
+    "move e1f1",
+    "move d5e5",
+    "move d6d7",
+    "move g5h5",
+    "hint",
+    "hint",
+    "hint",
+    "move g1h1",
+    "move c3a4",
+    "hint",
+    "retry",
+    "move e1b1",
+    "move d5b7",
+    "move e2e4",
+    "retry",
+    "move e1e7",
+    "move d5c4",
+    "hint",
+    "move c3e4",
+    "retry",
+    "move zz",
+    "move c3b5",
+    "hint",
+    "hint"
+   ],
+   "end": "wrong",
+   "answers": "e8e215dec59eb6e26cbc297470b477af8f27b904ad6b452df8825353ec3ee7c3"
+  },
+  {
+   "item": {
+    "fen": "8/2p5/N7/1p2pkp1/8/8/5KP1/8 b - - 1 37",
+    "kind": "puzzle",
+    "setup": [
+     "f5e4"
+    ],
+    "solution": [
+     "a6c7",
+     "b5b4",
+     "c7a6",
+     "e4d4",
+     "a6b4"
+    ],
+    "accept": [],
+    "lastMove": null,
+    "text": {
+     "hint": "HINT.",
+     "look": null,
+     "correct": "CORRECT.",
+     "wrongGameMove": null,
+     "verified": true
+    }
+   },
+   "gameMove": "a6c5",
+   "events": [
+    "solution",
+    "tick",
+    "move a6b8",
+    "move a6c7",
+    "retry",
+    "move zz",
+    "move f2g3",
+    "move zz",
+    "retry",
+    "move a6c7",
+    "tick",
+    "solution",
+    "tick",
+    "tick",
+    "tick"
+   ],
+   "end": "graded",
+   "answers": "ca41a7eb16d9ae2c0504b041442b8170c06e5da20ee73723e42a26a9cd9453d8"
+  },
+  {
+   "item": {
+    "fen": "3r4/p6P/8/PP3K1B/8/6P1/3p4/2k5 b - - 2 51",
+    "kind": "review_position",
+    "setup": [],
+    "solution": [
+     "d8d5",
+     "f5g6",
+     "d5h5",
+     "g6h5",
+     "d2d1q"
+    ],
+    "accept": [
+     "d2d1q",
+     "c1c2",
+     "a1a1",
+     "d8d5"
+    ],
+    "lastMove": [
+     "d1",
+     "h5"
+    ],
+    "text": {
+     "hint": "HINT.",
+     "stepHints": [
+      "HINT.",
+      "SECOND.",
+      "THIRD."
+     ],
+     "look": null,
+     "correct": "CORRECT.",
+     "wrongGameMove": "GAME MOVE.",
+     "verified": false
+    }
+   },
+   "gameMove": "d2d1r",
+   "events": [
+    "move a7a6",
+    "move d8d5",
+    "move d8d5",
+    "move d8d5",
+    "move d8d5",
+    "move d8g8",
+    "hint",
+    "hint",
+    "hint",
+    "hint",
+    "move d8d5",
+    "move d8d5",
+    "move d8d5",
+    "hint",
+    "move d8d5",
+    "move e2e4",
+    "retry",
+    "move d2d1n",
+    "move c1b1",
+    "hint",
+    "move d8d5",
+    "move d8d3",
+    "move d8d5",
+    "retry",
+    "move d8d5",
+    "tick",
+    "move d5h5",
+    "tick",
+    "move d2d1n",
+    "retry",
+    "move c1d1",
+    "move d2d1q",
+    "move d2d1r",
+    "move d2d1q",
+    "solution",
+    "tick"
+   ],
+   "end": "graded",
+   "answers": "2b285b779d2b686ad9f615f95397bdba2d531648884ab685adc70b5dde4f21ca"
+  },
+  {
+   "item": {
+    "fen": "R3b3/1pB1kpp1/1Pp5/3pQ2p/4n2P/6PB/1q2rPK1/8 b - - 15 33",
+    "kind": "puzzle",
+    "setup": [
+     "e7f8"
+    ],
+    "solution": [
+     "a8e8"
+    ],
+    "accept": [],
+    "lastMove": null,
+    "text": {
+     "hint": "HINT.",
+     "look": null,
+     "correct": "CORRECT.",
+     "wrongGameMove": "GAME MOVE.",
+     "verified": true
+    }
+   },
+   "gameMove": "e5e6",
+   "events": [
+    "tick",
+    "move e5g5",
+    "move e5e6",
+    "move e5d6",
+    "move a8e8",
+    "move a8a6",
+    "move e5e4",
+    "move a8e8",
+    "move g2h1",
+    "hint",
+    "hint",
+    "move e5e7",
+    "move e5d4",
+    "move a8e8",
+    "move a8e8",
+    "hint",
+    "move g2f3",
+    "hint",
+    "move e5f5",
+    "move a8e8",
+    "hint",
+    "move a8e8",
+    "move a8d8",
+    "retry",
+    "move zz",
+    "hint",
+    "move a8d8",
+    "move g2h1",
+    "move a8a2",
+    "hint",
+    "move e5e6",
+    "move a8e8",
+    "move a8e8",
+    "move e5f4",
+    "move g2g1",
+    "retry",
+    "move c7b8",
+    "move a8a2",
+    "hint",
+    "retry"
+   ],
+   "end": "solve",
+   "answers": "66b827c10818c6a648b0325d1f224780da0ed893c7ac7d6c5dd8aa797114f179"
+  },
+  {
+   "item": {
+    "fen": "2r2r1k/4bppp/1p6/p1pnQN2/q5P1/P4P1P/1P1B4/2R1R1K1 b - - 0 25",
+    "kind": "puzzle",
+    "setup": [
+     "c8d8"
+    ],
+    "solution": [
+     "e5g7"
+    ],
+    "accept": [],
+    "lastMove": null,
+    "text": {
+     "hint": "HINT.",
+     "stepHints": [
+      "HINT.",
+      "SECOND.",
+      "THIRD."
+     ],
+     "look": null,
+     "correct": "CORRECT.",
+     "wrongGameMove": "GAME MOVE.",
+     "verified": false
+    }
+   },
+   "gameMove": "c1c5",
+   "events": [
+    "tick",
+    "move e1f1",
+    "move d2c3",
+    "solution",
+    "solution",
+    "tick"
+   ],
+   "end": "graded",
+   "answers": "df5e3f03a9cbc0c2a1166db34a89cd303210b90aa45630b7aef93da3383f37cc"
+  }
+ ]
+}
