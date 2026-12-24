@@ -1,6 +1,7 @@
 import RCBoard
 import RCData
 import RCDesign
+import RCFeatureAuth
 import SwiftUI
 
 /// The window: the screen that `RootScreen` names, the sheets and covers above it, and everything that every screen
@@ -19,6 +20,7 @@ struct RootView: View {
             .modifier(Browser(navigator: navigator))
             .environment(\.services, app.services)
             .environment(\.navigator, navigator)
+            .environment(\.stepUp, AuthFeature.stepUp)
             .modifier(DesignSettings(services: app.services))
             .tint(RCColor.accent)
             .preferredColorScheme(colorScheme)

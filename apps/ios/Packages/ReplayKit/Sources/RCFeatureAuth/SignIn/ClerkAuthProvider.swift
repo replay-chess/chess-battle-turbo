@@ -36,14 +36,30 @@ public final class ClerkAuthProvider: AuthProviding {
         }
     }
 
-    /// Another person's session, without a sign-out in between, comes as false and then true.
+    /// While true, a new session is not told to the app: the sign-in screen still has something to say about it ("You’re all
+    /// set." after a new password).
+    static var holdsNewSession = false {
+        didSet { if !holdsNewSession { released.continuation.yield() } }
+    }
+    private static let released = AsyncStream<Void>.makeStream(bufferingPolicy: .bufferingNewest(1))
+
+    /// Another person's session, without a sign-out in between, comes as false and then true. For one reader: the session
+    /// store.
     public nonisolated func signedInStates() -> AsyncStream<Bool> {
         AsyncStream { reader in
             let task = Task { @MainActor in
+                let (changes, change) = AsyncStream<Void>.makeStream(bufferingPolicy: .bufferingNewest(1))
                 let events = Clerk.shared.auth.events
+                let clerk = Task { for await _ in events { change.yield() } }
+                let screens = Task { for await _ in Self.released.stream { change.yield() } }
+                defer {
+                    clerk.cancel()
+                    screens.cancel()
+                }
                 var user = Self.activeUserID
                 reader.yield(user != nil)
-                for await _ in events {
+                for await _ in changes {
+                    if Self.holdsNewSession { continue }
                     let next = Self.activeUserID
                     guard next != user else { continue }
                     if user != nil { reader.yield(false) }

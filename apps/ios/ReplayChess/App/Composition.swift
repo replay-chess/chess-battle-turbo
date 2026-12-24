@@ -49,7 +49,7 @@ enum Composition {
             config: config, api: data.api, session: data.session, prefs: data.prefs, realtime: realtime, engine: engine,
             sounds: feedback.sounds, haptics: feedback.haptics, outbox: data.outbox, writes: data.writes,
             analytics: Telemetry(config: config), clock: realtime.serverClock, push: push, system: data.system,
-            files: data.files)
+            files: data.files, store: AppStoreClient(bundleID: config.bundleID))
 
         // The first answer sets the server clock, until the socket measures it.
         let (clock, time) = (realtime.serverClock, realtime.time)
@@ -94,9 +94,11 @@ enum Composition {
         // A scenario that does not exist is a mistake in the launch arguments.
         do { data = try FixtureData(scenario, config: config) } catch { fatalError("-RCFixtures \(scenario): \(error)") }
         if asksConsent { data.layer.prefs.updateDevice { $0.consent = nil } }
+        AuthFeature.useFixtures(data)
         let realtime = RealtimeConnection.fixtures(scenario)
         let services = AppServices(
-            data, config: config, engine: engine, realtime: realtime, sounds: feedback.sounds, haptics: feedback.haptics, push: FixturePush())
+            data, config: config, engine: engine, realtime: realtime, sounds: feedback.sounds, haptics: feedback.haptics, push: FixturePush(),
+            store: FixtureStore(ProcessInfo.processInfo.environment["RC_STORE"].flatMap(FixtureStore.Behaviour.init(rawValue:)) ?? .buys))
         Pictures.useFixtures()
         data.layer.listen(to: realtime)
         data.start()
