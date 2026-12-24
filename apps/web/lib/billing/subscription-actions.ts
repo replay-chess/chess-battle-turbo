@@ -13,6 +13,7 @@ import {
 } from "./entitlement";
 import { LIFETIME_INTERVAL } from "./entitlement-rules";
 import { linkBillingCustomer, meteredBillingProvider } from "./membership-actions.server";
+import { budgetedBillingProvider } from "./provider-budget";
 import { resolvePlanFromProductId } from "./plans";
 import { BillingNotConfiguredError, getProductCatalog } from "./products";
 import { BillingConfigError, BillingProviderError, type BillingProvider, type SubscriptionSnapshot } from "./providers/types";
@@ -64,11 +65,11 @@ export function summarizeScheduledChange(
 
 const NOT_CONFIGURED: ActionError = { status: 503, message: "Billing is not available right now." };
 
-/** The provider, or the 503 the legacy handlers answer without one. */
+/** The provider, or the 503 the legacy handlers answer without one. Members' calls: budgeted (security review M4). */
 export function legacyBillingProvider(): { ok: true; api: BillingProvider } | { ok: false; error: ActionError } {
   try {
     const api = meteredBillingProvider();
-    return api ? { ok: true, api } : { ok: false, error: NOT_CONFIGURED };
+    return api ? { ok: true, api: budgetedBillingProvider(api) } : { ok: false, error: NOT_CONFIGURED };
   } catch (err) {
     if (err instanceof BillingConfigError) {
       logger.error(`[billing] ${err.message}`);

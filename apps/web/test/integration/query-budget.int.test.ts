@@ -8,7 +8,7 @@
 // | GET /api/socket-token (viewer stubbed)       | 0      | 1B·F1        |
 // | (app) layout viewer read                     | 1      | 1B·J         |
 // | GET /api/me                                  | 1      | 1B·F4a       |
-// | POST /api/billing/refresh                    | ≤ 4    | 1B·F4a       |
+// | POST /api/billing/refresh                    | ≤ 6    | 1B·F4a + review M4 (1 budget upsert per provider call) |
 // | billing webhook happy path (duplicate: 1)    | ≤ 4    | 1B·F4b       |
 // P8: the catalogue routes read volumes that start with `import "server-only"` (resolvable only by Next.js).
 import "../helpers/server-only-stub";
@@ -186,7 +186,7 @@ describe("query budgets", { skip: url ? false : "TEST_DATABASE_URL not set" }, (
       }
     });
 
-    it("POST /api/billing/refresh ≤ 4 statements (viewer, customer link, compare-and-set read + write)", async () => {
+    it("POST /api/billing/refresh ≤ 6 statements (viewer, customer link, compare-and-set read + write, the global provider-call budget once per provider call)", async () => {
       const [{ setBillingProviderForTests }, { createMemoryProvider }] = await Promise.all([
         import("@/lib/billing/providers"),
         import("@/lib/billing/providers/memory"),
@@ -224,7 +224,9 @@ describe("query budgets", { skip: url ? false : "TEST_DATABASE_URL not set" }, (
         const res = await refresh(request("/api/billing/refresh", { method: "POST" }), noParams());
         assert.equal(res.status, 200, await res.clone().text());
         const statements = routeStatements(t.recorded);
-        assert.ok(statements <= 4, `statements: ${statements}`);
+        // Security review M4: each provider call first spends one unit of the global provider-call budget (one upsert on
+        // rate_limit_buckets); refresh makes two calls (the customer by reference, its subscriptions).
+        assert.ok(statements <= 6, `statements: ${statements}`);
         const body = (await res.json()) as { data: { refreshed: boolean; entitlement: { entitled: boolean; hasBillingPortal: boolean } } };
         assert.equal(body.data.refreshed, true);
         assert.equal(body.data.entitlement.entitled, true);

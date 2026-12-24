@@ -127,6 +127,9 @@ export const PRIVACY: LegalDoc = {
             [`Contact messages: ${SUPPORT_RETENTION_DAYS} days, and deleted with your account.`],
             ["Consent records: 24 months; when you delete your account they are kept without the link to it."],
             ["Trial hashes: kept so the one-trial rule holds after an account is deleted. ", { owner: "legal-clause", note: "Retention period of the trial hashes" }],
+            [
+              `Payment records: ${BILLING_PROVIDER_INFO.legalName} keeps your orders and invoices as tax and accounting records. When you delete your account we delete your customer record there, and the name, email and address on those records are replaced by one-way hashes.`,
+            ],
           ],
         },
       ],

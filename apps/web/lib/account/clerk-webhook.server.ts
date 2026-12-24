@@ -111,7 +111,7 @@ async function pushCustomerEmail(row: Row, now: Date): Promise<void> {
   if (!customer[0]?.c) return;
   try {
     const { requireBillingApi, syncCustomerEmail } = await import("@/lib/billing/membership-actions.server");
-    await syncCustomerEmail(row.ref, { api: await requireBillingApi(), db: prisma as never });
+    await syncCustomerEmail(row.ref, { api: await requireBillingApi({ budget: false }), db: prisma as never });
   } catch {
     try {
       await runJobSql(prisma, accountSyncJobSql(row.id, now));

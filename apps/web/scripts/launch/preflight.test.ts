@@ -21,7 +21,7 @@ import { PREFLIGHT_CHECKS, PREFLIGHT_STAGES } from "./lib/preflight/index";
 import { REQUIRED_RECORDS } from "./lib/preflight/p09-dns";
 import { main, parseArgs, renderReport, runPreflight, type PreflightReport } from "./preflight";
 import { REPO_ROOT } from "./lib/variant";
-import { WEBHOOK_EVENTS } from "../billing/polar-setup";
+import { ORG_SETTINGS, WEBHOOK_EVENTS } from "../billing/polar-setup";
 
 // The repository root is a CommonJS package: its scripts/ops modules are imported dynamically (a static named import of
 // them from this ESM package fails at link time).
@@ -78,6 +78,10 @@ describe("the check registry", () => {
     assert.equal(await main(["--only", "P99"], (s) => out.push(s)), 2);
     assert.equal(await main(["--launch-date", "tomorrow"], (s) => out.push(s)), 2);
     assert.equal(await main(["--fake-base", "https://api.vercel.com"], (s) => out.push(s)), 2);
+    // P6's retired-billing acknowledgement names the exact count (security review H1).
+    assert.doesNotThrow(() => parseArgs(["--ack-retired-billing=3"]));
+    assert.equal(await main(["--ack-retired-billing=many"], (s) => out.push(s)), 2);
+    assert.equal(await main(["--ack-retired-billing"], (s) => out.push(s)), 2);
   });
 
   it("--list-ticks prints every tick id with what it confirms", async () => {
@@ -184,7 +188,7 @@ const HOSTS = [
   "api.polar.sh",
 ];
 
-function installVendors(fake: FakeApi, state: { plan: string; branches: string[] }): void {
+function installVendors(fake: FakeApi, state: { plan: string; branches: string[]; deployment: Record<string, string> }): void {
   const bearer = (h: Record<string, string>, t: string) => h.authorization === `Bearer ${t}`;
   fake.on("GET", "/rdap.org/domain/playchess.tech", () => ({ status: 302, headers: { location: "https://rdap.centralnic.com/tech/domain/playchess.tech" } }));
   fake.on("GET", "/rdap.centralnic.com/tech/domain/playchess.tech", () => ({
@@ -225,8 +229,25 @@ function installVendors(fake: FakeApi, state: { plan: string; branches: string[]
     reader(r.headers) ? { body: { items: [{ id: "we1", url: "https://www.playchess.tech/api/webhook/billing", enabled: true, api_version: "2027-01", format: "raw", events: [...WEBHOOK_EVENTS] }], pagination: { total_count: 1, max_page: 1 } } } : { status: 403, body: { error: "NotPermitted" } },
   );
   fake.on("GET", "/api.polar.sh/v1/organizations/", (r) =>
-    reader(r.headers) ? { body: { items: [{ id: "org1", default_tax_behavior: "inclusive", subscription_settings: { allow_multiple_subscriptions: false } }], pagination: { total_count: 1, max_page: 1 } } } : { status: 403, body: { error: "NotPermitted" } },
+    reader(r.headers)
+      ? {
+          body: {
+            items: [{ id: "org1", default_tax_behavior: "inclusive", subscription_settings: { ...ORG_SETTINGS.subscription }, customer_portal_settings: { subscription: { ...ORG_SETTINGS.portalSubscription } } }],
+            pagination: { total_count: 1, max_page: 1 },
+          },
+        }
+      : { status: 403, body: { error: "NotPermitted" } },
   );
+  // The production project's env (P6 deployment env, security review L2): the list, then one value per name.
+  fake.on("GET", "/api.vercel.com/v10/projects/:id/env", (r) =>
+    bearer(r.headers, TOKENS.VERCEL_API_TOKEN) && r.query.teamId === "team_rc"
+      ? { body: { envs: Object.entries(state.deployment).map(([key], i) => ({ id: `env${i}`, key, type: "encrypted", target: ["production"], value: "encrypted-blob" })).concat([{ id: "envS", key: "POLAR_ACCESS_TOKEN", type: "sensitive", target: ["production"], value: "" }]) } }
+      : { status: 403, body: {} },
+  );
+  fake.on("GET", "/api.vercel.com/v1/projects/:id/env/:envId", (r) => {
+    const entry = Object.entries(state.deployment)[Number((r.params.envId ?? "").replace("env", ""))];
+    return bearer(r.headers, TOKENS.VERCEL_API_TOKEN) && entry ? { body: { key: entry[0], value: entry[1], decrypted: true } } : { status: 404, body: {} };
+  });
   const cf = (result: unknown, info?: unknown) => ({ body: { success: true, errors: [], messages: [], result, ...(info ? { result_info: info } : {}) } });
   fake.on("GET", "/client/v4/zones", (r) => (bearer(r.headers, TOKENS.CLOUDFLARE_DNS_TOKEN) ? cf([{ id: "zone1", name: "playchess.tech" }]) : { status: 403, body: { success: false, errors: [] } }));
   fake.on("GET", "/client/v4/zones/:zone/dns_records", () =>
@@ -240,7 +261,7 @@ function installVendors(fake: FakeApi, state: { plan: string; branches: string[]
 describe("a live run against the loopback fake API", () => {
   let fake: FakeApi;
   let guard: FetchGuard;
-  const state = { plan: "hobby", branches: ["production", "dev"] };
+  const state = { plan: "hobby", branches: ["production", "dev"], deployment: { APP_ENV: "production", POLAR_SERVER: "production", BILLING_RETURN_ORIGIN: "https://www.playchess.tech" } as Record<string, string> };
   let env: Record<string, string>;
   const ctxFor = (e: Record<string, string>): PreflightContext => createContext({ env: e, argv: [], now: NOW, exec, ticksFile: allTicksFile, fakeBase: fake.url, inputs: { launchDate: new Date("2027-01-10T00:00:00Z") } });
 
@@ -312,7 +333,10 @@ describe("a live run against the loopback fake API", () => {
   it("P6: the provider's production server, products, webhook endpoint and organization through the read-only token", async () => {
     fake.clearRequests();
     const r = await runPreflight(ctxFor({ ...env, ...BILLING_ENV }), ["P6"]);
-    for (const name of ["provider", "server", "access token", "products", "webhook", "organization"]) assert.equal(part(r, "P6", name)?.status, "pass", `${name}: ${part(r, "P6", name)?.detail}`);
+    for (const name of ["provider", "server", "access token", "deployment env", "products", "webhook", "organization"]) assert.equal(part(r, "P6", name)?.status, "pass", `${name}: ${part(r, "P6", name)?.detail}`);
+    // The retired-billing count needs the old database (preflight.int.test.ts): without OLD_DIRECT_URL it waits.
+    assert.equal(part(r, "P6", "retired billing")?.status, "needs-owner");
+    assert.equal(part(r, "P6", "retired billing")?.group, "not-live");
     const text = renderReport(r);
     for (const v of [TOKENS.POLAR_ACCESS_TOKEN, TOKENS.POLAR_PREFLIGHT_READ_TOKEN]) assert.ok(!text.includes(v), "no token in the table");
     const polar = fake.requests.filter((q) => q.path.startsWith("/api.polar.sh/"));
@@ -332,6 +356,34 @@ describe("a live run against the loopback fake API", () => {
     for (const name of ["products", "webhook", "organization"]) assert.equal(part(ticked, "P6", name)?.status, "pass", `${name}: the manual tick stands in`);
     const sandbox = await runPreflight(ctxFor({ ...env, ...BILLING_ENV, POLAR_SERVER: "sandbox" }), ["P6"]);
     assert.equal(part(sandbox, "P6", "server")?.status, "fail");
+  });
+
+  it("P6 deployment env (security review L2): the production project's own values are judged by the app's guard, not the shell's", async () => {
+    const saved = { ...state.deployment };
+    try {
+      // The review's scenario: APP_ENV missing on the production project and POLAR_SERVER "fixed" to sandbox. The launch
+      // shell's env is fine; the deployment's is not.
+      state.deployment = { POLAR_SERVER: "sandbox", BILLING_RETURN_ORIGIN: "https://www.playchess.tech" };
+      const r = await runPreflight(ctxFor({ ...env, ...BILLING_ENV }), ["P6"]);
+      assert.equal(part(r, "P6", "server")?.status, "pass", "the shell");
+      const dep = part(r, "P6", "deployment env")!;
+      assert.equal(dep.status, "fail");
+      assert.match(dep.detail, /APP_ENV=production/);
+      assert.ok(!renderReport(r).includes(TOKENS.VERCEL_API_TOKEN));
+      // Only the names P6 needs were read back, one GET each; never the sensitive token.
+      const reads = fake.requests.filter((q) => q.path.startsWith("/api.vercel.com/v1/projects/"));
+      assert.ok(reads.every((q) => q.method === "GET" && !q.path.endsWith("/envS")));
+      // Without the Vercel token the part is a manual owner tick (ticked in allTicksFile → pass).
+      const rest = Object.fromEntries(Object.entries({ ...env, ...BILLING_ENV }).filter(([k]) => k !== "VERCEL_API_TOKEN"));
+      const none = createContext({ env: rest, argv: [], now: NOW, exec, ticksFile: noTicksFile, fakeBase: fake.url });
+      assert.match(part(await runPreflight(none, ["P6"]), "P6", "deployment env")!.detail, /manual: .*P6\.polar-deployment-env-manual/);
+      assert.equal(part(await runPreflight(ctxFor(rest), ["P6"]), "P6", "deployment env")?.status, "pass");
+      // A rehearsal judges the sandbox lane, not the production deployment.
+      const rehearsal = createContext({ env: { ...env, ...BILLING_ENV, APP_ENV: "dev", POLAR_SERVER: "sandbox" }, argv: ["--rehearsal"], now: NOW, exec, ticksFile: allTicksFile, fakeBase: fake.url });
+      assert.equal(part(await runPreflight(rehearsal, ["P6"]), "P6", "deployment env"), undefined);
+    } finally {
+      state.deployment = saved;
+    }
   });
 
   it("a missing token is needs-owner, not a crash", async () => {

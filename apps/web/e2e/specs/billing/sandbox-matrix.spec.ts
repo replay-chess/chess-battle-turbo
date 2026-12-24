@@ -199,6 +199,31 @@ test.describe("provider sandbox matrix", () => {
     const lifetimeEvents = await waitForEvents(t3, ["order.paid", "subscription.revoked"], 120_000);
     record("4b-lifetime-by-subscriber", { row: lifetime && rowView(lifetime), events: lifetimeEvents });
     expect(lifetime, "the lifetime purchase is on the row").not.toBeNull();
+
+    // Refund burst (the 500s seen on 2026-12-23 when several refunds landed at once): every paid charge of this customer
+    // refunded in parallel, as the guarantee script does. Every delivery must end applied/ignored/stale, none in error;
+    // the lifetime refund revokes lifetime.
+    const t4 = new Date();
+    const customerId = (await billingRow(me.email)).billingCustomerId;
+    const headers = { authorization: `Bearer ${process.env.POLAR_SANDBOX_ACCESS_TOKEN}`, "polar-version": "2027-01", "content-type": "application/json" };
+    const orders = (await (await fetch(`https://sandbox-api.polar.sh/v1/orders/?customer_id=${customerId}&limit=20`, { headers })).json()) as {
+      items: { id: string; refundable_amount: number; status: string }[];
+    };
+    const refundable = orders.items.filter((o) => o.refundable_amount > 0);
+    const refunds = await Promise.all(
+      refundable.map((o) => fetch("https://sandbox-api.polar.sh/v1/refunds/", { method: "POST", headers, body: JSON.stringify({ order_id: o.id, reason: "customer_request", amount: o.refundable_amount }) }).then((r) => r.status)),
+    );
+    const revoked = await expectRow(me.email, (r) => r.planInterval === "lifetime" && r.subscriptionStatus !== "active", "the lifetime refund revoked lifetime", 120_000).catch(() => null);
+    await new Promise((r) => setTimeout(r, 20_000));
+    const burstEvents = await eventsSince(t4);
+    record("8-refund-burst", { refunds, row: revoked ? rowView(revoked) : rowView(await billingRow(me.email)), events: burstEvents });
+    expect(refunds.every((s) => s === 201 || s === 200), `refunds created: ${refunds.join(",")}`).toBe(true);
+    // A sibling that met a shared effect still in flight answers 503 (stored as WebhookInFlightError): Polar retries it,
+    // the CLI forwarder does not. Anything else in error is a real failure.
+    expect(
+      burstEvents.filter((e) => e.status === "error" && e.error !== "WebhookInFlightError").map((e) => `${e.type}:${e.error}`),
+      "no delivery left in error (other than in flight)",
+    ).toEqual([]);
   });
 
   test("yearly without a trial (trial used) → guarantee refund ends access", { tag: ["@p4", "@provider-hosted"] }, async ({ page, leasePersona }) => {

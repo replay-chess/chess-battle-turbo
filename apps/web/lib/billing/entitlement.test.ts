@@ -556,6 +556,49 @@ describe("applyLifetimeOrder", () => {
     assert.equal(store.row.subscriptionStatus, "active");
   });
 
+  it("L4: a paid lifetime order with a zero total grants nothing: its own outcome, an error log with ids only", async () => {
+    const store = new FakeStore([userRow()]);
+    const logs: { level: string; message: string; context: Record<string, string> }[] = [];
+    const out = await applyLifetimeOrder(order({ totalCents: 0, netCents: 0, refundableCents: 0 }), { source: "webhook", now: NOW }, {
+      store,
+      log: (level, message, context) => void logs.push({ level, message, context }),
+    });
+    assert.deepEqual(out, { status: "zero_amount", changed: false });
+    assert.equal(store.attemptedWrites, 0);
+    assert.equal(store.row.planInterval, null);
+    assert.deepEqual(logs.map((l) => [l.level, l.context]), [["error", { source: "webhook", order: "ord_life" }]]);
+  });
+
+  it("M3b: the lifetime grant clears a scheduled or running pause window and drops its edge jobs", async () => {
+    const from = new Date(NOW.getTime() + 5 * DAY);
+    const until = new Date(NOW.getTime() + 35 * DAY);
+    const store = new FakeStore([
+      userRow({ plan: "player", subscriptionId: "sub_X", subscriptionStatus: "active", subscriptionProductId: "pdt_m", planInterval: "month", currentPeriodEnd: from, subscriptionSourceAt: T0, pausedFrom: from, pausedUntil: until }),
+    ]);
+    const cleared: bigint[] = [];
+    const out = await applyLifetimeOrder(order({ providerTime: T1 }), { source: "webhook", now: NOW }, { store, log: () => {}, clearPauseJobs: async (id) => void cleared.push(id) });
+    assert.equal(out.status, "applied");
+    assert.deepEqual([store.row.pausedFrom, store.row.pausedUntil], [null, null]);
+    assert.deepEqual(cleared, [1n]);
+    // Inside the window (the paid lifetime must give access now).
+    const inside = new FakeStore([userRow({ pausedFrom: new Date(NOW.getTime() - DAY), pausedUntil: until, subscriptionSourceAt: T0 })]);
+    const out2 = await applyLifetimeOrder(order({ providerTime: T1 }), { source: "webhook", now: NOW }, { store: inside, log: () => {}, clearPauseJobs: async () => undefined });
+    assert.equal(out2.status === "applied" && out2.entitlement.entitled, true);
+    // No window: no job statement.
+    const plain = new FakeStore([userRow()]);
+    const none: bigint[] = [];
+    await applyLifetimeOrder(order(), { source: "webhook", now: NOW }, { store: plain, log: () => {}, clearPauseJobs: async (id) => void none.push(id) });
+    assert.deepEqual(none, []);
+  });
+
+  it("M3a: a subscription superseded by lifetime names the lifetime order (the pipeline needs its time)", async () => {
+    const store = new FakeStore([userRow()]);
+    await applyOrder(store, order({ providerTime: T1 }));
+    const out = await apply(store, snap({ subscriptionId: "sub_Y", status: "past_due", currentPeriodEnd: PERIOD_END }), { eventTime: T2 });
+    assert.equal(out.status, "superseded");
+    assert.equal(out.status === "superseded" && out.lifetimeOrderId, "ord_life");
+  });
+
   it("`replaced` is not set when the row already held a lifetime order", async () => {
     const store = new FakeStore([
       userRow({ plan: "player", subscriptionId: "ord_A", subscriptionStatus: "active", subscriptionProductId: "pdt_life", planInterval: "lifetime", subscriptionSourceAt: T0 }),

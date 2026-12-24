@@ -21,7 +21,8 @@
 import { createHash, createHmac } from "node:crypto";
 
 export type RateLimitStore = "burst" | "durable";
-export type RateLimitBy = "user" | "ip" | "user+ip";
+/** `global`: one key for every caller (a budget shared by all members and instances, e.g. billing provider calls). */
+export type RateLimitBy = "user" | "ip" | "user+ip" | "global";
 
 /** Structurally identical to `RateLimitSpec` in `@repo/contracts/http/endpoint`. */
 export type RateLimitSpec = {
@@ -65,7 +66,7 @@ export function assertRateLimitSpec(spec: RateLimitSpec): void {
   if (!Number.isInteger(spec.windowSec) || spec.windowSec < 1) {
     throw new RateLimitSpecError(`rate limit "${spec.bucket}": windowSec must be a positive integer`);
   }
-  if (spec.by !== "user" && spec.by !== "ip" && spec.by !== "user+ip") {
+  if (spec.by !== "user" && spec.by !== "ip" && spec.by !== "user+ip" && spec.by !== "global") {
     throw new RateLimitSpecError(`rate limit "${spec.bucket}": unknown by "${String(spec.by)}"`);
   }
   const store = storeFor(spec);
@@ -183,6 +184,11 @@ export function userKey(bucket: string, clerkUserId: string): string {
   return `rl:${bucket}:c:${clerkUserId}`;
 }
 
+/** The one key of a `global` spec, whoever calls. */
+export function globalKey(bucket: string): string {
+  return `rl:${bucket}:g`;
+}
+
 export function ipKey(bucket: string, ip: string, pepper: string): string {
   return `rl:${bucket}:ip:${hashIp(ip, pepper)}`;
 }
@@ -190,9 +196,11 @@ export function ipKey(bucket: string, ip: string, pepper: string): string {
 /**
  * Keys a spec checks for a subject. `user` falls back to the IP when there is no
  * Clerk user (an anonymous caller is still limited); `user+ip` checks both and is
- * denied when either is. No key at all → nothing to check (allowed).
+ * denied when either is; `global` is one key whoever calls. No key at all → nothing
+ * to check (allowed).
  */
 export function keysFor(spec: RateLimitSpec, subject: RateLimitSubject, pepper: string): string[] {
+  if (spec.by === "global") return [globalKey(spec.bucket)];
   const user = subject.clerkUserId?.trim() || null;
   const ip = subject.ip?.trim() || null;
   const keys: string[] = [];

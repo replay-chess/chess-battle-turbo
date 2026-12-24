@@ -76,6 +76,8 @@ describe("ACCOUNT_PURGE (Postgres + web, S3, PostHog fakes + dry-run email)", { 
   /** INT-P1 as the web answers it; `fail[step]` = how many next calls answer 503. */
   const webCalls: { deletionId: string; step: string; verified: boolean }[] = [];
   const webFail: Record<string, number> = {};
+  /** `billing_cancel` answers as the web does for a retired provider's subscription (H1): recorded, not cancelled. */
+  let webRetired = false;
   /** PostHog: what it saw and the next failures. */
   const posthogCalls: { method: string; path: string; distinctId: string | null; auth: boolean }[] = [];
   let posthogFail = 0;
@@ -88,7 +90,7 @@ describe("ACCOUNT_PURGE (Postgres + web, S3, PostHog fakes + dry-run email)", { 
     web = await listen(async (req, res) => {
       const body = await readAll(req);
       const url = new URL(req.url ?? "/", "http://web");
-      const m = /^\/api\/internal\/account-purge\/([a-z0-9]+)\/(billing_cancel|clerk_delete)$/.exec(url.pathname);
+      const m = /^\/api\/internal\/account-purge\/([a-z0-9]+)\/(billing_cancel|billing_customer_delete|clerk_delete)$/.exec(url.pathname);
       const verified = verifyInternal({ headers: req.headers as Record<string, string>, method: req.method ?? "", path: url.pathname, body, keys, nowMs: Date.now() }).ok;
       if (!m || req.method !== "POST") return void res.writeHead(404).end();
       webCalls.push({ deletionId: m[1]!, step: m[2]!, verified });
@@ -98,7 +100,17 @@ describe("ACCOUNT_PURGE (Postgres + web, S3, PostHog fakes + dry-run email)", { 
         res.writeHead(503, { "content-type": "application/json" });
         return void res.end(JSON.stringify({ error: { code: "upstream_unavailable" } }));
       }
-      const column = m[2] === "clerk_delete" ? `"clerkUserId"` : `"billingSubscriptionId"`;
+      if (webRetired && m[2] === "billing_cancel") {
+        await env.owner.query(
+          `UPDATE account_deletions SET steps = jsonb_set(steps, '{billing_cancel}', jsonb_build_object('status', 'retired_provider',
+                  'attempts', COALESCE((steps -> 'billing_cancel' ->> 'attempts')::int, 0) + 1, 'lastError', 'retired_provider', 'doneAt', NULL))
+            WHERE id = $1`,
+          [m[1]],
+        );
+        res.writeHead(200, { "content-type": "application/json" });
+        return void res.end(JSON.stringify({ data: { status: "retired_provider" } }));
+      }
+      const column = m[2] === "clerk_delete" ? `"clerkUserId"` : m[2] === "billing_customer_delete" ? `"billingCustomerId"` : `"billingSubscriptionId"`;
       await env.owner.query(
         `UPDATE account_deletions
             SET steps = jsonb_set(steps, ARRAY[$2::text], jsonb_build_object('status', 'done',
@@ -161,17 +173,20 @@ describe("ACCOUNT_PURGE (Postgres + web, S3, PostHog fakes + dry-run email)", { 
   }
 
   /** The row the web's deletion transaction writes (account-deletion service, phase b). */
-  async function makeDeletion(o: { source?: "user" | "clerk"; subscription?: boolean; email?: boolean; steps?: Partial<PurgeSteps> } = {}): Promise<Deletion> {
+  async function makeDeletion(o: { source?: "user" | "clerk"; subscription?: boolean; customer?: boolean; email?: boolean; steps?: Partial<PurgeSteps> } = {}): Promise<Deletion> {
     seq++;
     const id = `cd${run}${String(seq).padStart(3, "0")}`.padEnd(25, "0").slice(0, 25);
     const ref = `cu${run}${String(seq).padStart(3, "0")}`.padEnd(25, "0").slice(0, 25);
     const email = `deleted-${run}-${seq}@test.invalid`;
     const source = o.source ?? "user";
-    const steps = { ...initialPurgeSteps({ source, subscriptionId: o.subscription === false ? null : "sub_x", subscriptionStatus: "active", hasLichessToken: false, hasEmail: o.email !== false }), ...o.steps };
+    const steps = {
+      ...initialPurgeSteps({ source, subscriptionId: o.subscription === false ? null : "sub_x", subscriptionStatus: "active", hasBillingCustomer: o.customer !== false, hasLichessToken: false, hasEmail: o.email !== false }),
+      ...o.steps,
+    };
     await env.owner.query(
       `INSERT INTO account_deletions (id, "userRefHash", "emailHash", "clerkUserId", "billingCustomerId", "billingSubscriptionId", "emailEnc",
                                       "r2Prefixes", "posthogDistinctId", source, steps)
-       VALUES ($1, repeat('a', 64), repeat('b', 64), $2, 'cus_x', $3, $4, $5, $6, $7, $8::jsonb)`,
+       VALUES ($1, repeat('a', 64), repeat('b', 64), $2, $9, $3, $4, $5, $6, $7, $8::jsonb)`,
       [
         id,
         source === "clerk" ? null : `user_${run}${seq}`,
@@ -181,6 +196,7 @@ describe("ACCOUNT_PURGE (Postgres + web, S3, PostHog fakes + dry-run email)", { 
         ref,
         source,
         JSON.stringify(steps),
+        o.customer === false ? null : "cus_x",
       ],
     );
     s3.objects.set(`media/avatars/${ref}/a.webp`, { body: Buffer.from("img"), contentType: "image/webp", lastModified: new Date() });
@@ -217,6 +233,7 @@ describe("ACCOUNT_PURGE (Postgres + web, S3, PostHog fakes + dry-run email)", { 
     const row = await deletionRow(d.id);
     assert.deepEqual(statuses(row.steps), {
       billing_cancel: "done",
+      billing_customer_delete: "done",
       clerk_delete: "done",
       lichess_revoke: "skipped",
       r2_delete: "done",
@@ -231,7 +248,7 @@ describe("ACCOUNT_PURGE (Postgres + web, S3, PostHog fakes + dry-run email)", { 
     assert.equal(job.status, "DONE");
     assert.equal((job.result as { complete: boolean }).complete, true);
 
-    assert.deepEqual(webCalls.map((c) => [c.step, c.verified]), [["billing_cancel", true], ["clerk_delete", true]]);
+    assert.deepEqual(webCalls.map((c) => [c.step, c.verified]), [["billing_cancel", true], ["billing_customer_delete", true], ["clerk_delete", true]]);
     assert.deepEqual(s3.keys("media", `avatars/${d.ref}/`), []);
     assert.deepEqual(s3.keys("private", `exports/${d.ref}/`), []);
     assert.ok(s3.objects.has(`media/${other}`), "another member's avatar survives");
@@ -260,6 +277,7 @@ describe("ACCOUNT_PURGE (Postgres + web, S3, PostHog fakes + dry-run email)", { 
     let row = await deletionRow(d.id);
     assert.deepEqual(statuses(row.steps), {
       billing_cancel: "done",
+      billing_customer_delete: "done",
       clerk_delete: "pending",
       lichess_revoke: "skipped",
       r2_delete: "done",
@@ -321,14 +339,38 @@ describe("ACCOUNT_PURGE (Postgres + web, S3, PostHog fakes + dry-run email)", { 
     }
   });
 
+  it("security review H1: a retired provider's subscription is read back as retired_provider: not done, no fatal, the deletion stays open, never retried", async () => {
+    const d = await makeDeletion();
+    webCalls.length = 0;
+    webRetired = true;
+    try {
+      const { jobId, telemetry } = await runPurge(d);
+      let row = await deletionRow(d.id);
+      assert.equal(row.steps.billing_cancel.status, "retired_provider");
+      assert.equal(row.steps.billing_cancel.attempts, 1, "the web's own write, not counted again");
+      assert.equal(row.billingSubscriptionId, "sub_x", "the id stays for the owner");
+      assert.equal(row.completed, false);
+      assert.equal(telemetry.exceptions.length, 0, "the web raised the alert; no fatal from the worker");
+      assert.equal((await jobOutcome(env, jobId)).status, "DONE");
+      webCalls.length = 0;
+      await runPurge(d);
+      row = await deletionRow(d.id);
+      assert.equal(row.steps.billing_cancel.status, "retired_provider");
+      assert.ok(!webCalls.some((c) => c.step === "billing_cancel"), "never sent again");
+    } finally {
+      webRetired = false;
+    }
+  });
+
   it("clerk deletions skip clerk_delete; no R2, no PostHog key and no address skip their steps; an unknown deletion is skipped", async () => {
-    const d = await makeDeletion({ source: "clerk", subscription: false, email: false });
+    const d = await makeDeletion({ source: "clerk", subscription: false, customer: false, email: false });
     webCalls.length = 0;
     const bare = parseAccountSettings({ WEB_APP_URL: web.url }, "test");
     const { jobId } = await runPurge(d, { settingsOverride: bare });
     const row = await deletionRow(d.id);
     assert.deepEqual(statuses(row.steps), {
       billing_cancel: "skipped",
+      billing_customer_delete: "skipped",
       clerk_delete: "skipped",
       lichess_revoke: "skipped",
       r2_delete: "skipped",

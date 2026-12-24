@@ -120,7 +120,7 @@ describe("P10 internal contracts", () => {
   });
 
   it("INT-P1…P3 bodies are strict and versioned; the web runs the provider and Clerk steps only", () => {
-    assert.deepEqual([...WEB_PURGE_STEPS], ["billing_cancel", "clerk_delete"]);
+    assert.deepEqual([...WEB_PURGE_STEPS], ["billing_cancel", "billing_customer_delete", "clerk_delete"]);
     assert.equal(AccountPurgeParams.safeParse({ deletionId: USER, step: "billing_cancel" }).success, true);
     assert.equal(AccountPurgeParams.safeParse({ deletionId: USER, step: "provider_cancel" }).success, false, "provider-neutral name only");
     assert.equal(AccountPurgeBody.safeParse({ v: 1 }).success, true);

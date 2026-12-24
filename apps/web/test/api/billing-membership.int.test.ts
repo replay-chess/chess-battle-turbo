@@ -17,6 +17,7 @@
  */
 import "../helpers/server-only-stub";
 import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
 import { after, before, describe, it } from "node:test";
 import { BillingDetails, MembershipView } from "@repo/contracts/http/billing";
 import { ok } from "@repo/contracts/http/envelope";
@@ -36,6 +37,7 @@ describe("P10 membership reads and provider routes (Postgres + in-memory provide
     H.portal = (await import("@/app/api/billing/portal/route")).POST as RouteHandler;
     H.alias = (await import("@/app/api/customer-portal/route")).GET as unknown as RouteHandler;
     H.refresh = (await import("@/app/api/billing/refresh/route")).POST as RouteHandler;
+    H.card = (await import("@/app/api/subscription/payment-method/route")).POST as RouteHandler;
   });
 
   after(async () => {
@@ -159,6 +161,30 @@ describe("P10 membership reads and provider routes (Postgres + in-memory provide
     assert.deepEqual(w.requestsSince(mark).map((c) => c.method), ["retrieveOrder"], "no invoice URL for another customer's order");
   });
 
+  it("BIL-5: an invoice the provider has not generated yet answers a retryable 503 (Retry-After), not a 502", async () => {
+    const a = await w.member();
+    const original = w.provider.invoiceUrl;
+    try {
+      for (const kind of ["not_found", "bad_response"] as const) {
+        w.provider.invoiceUrl = async () => {
+          throw new BillingProviderError("invoice not generated yet", kind);
+        };
+        const r = await w.call(H.invoice!, await w.viewerOf(a.id), { path: `/api/billing/invoices/${a.orderId}`, params: { paymentId: a.orderId } });
+        assert.equal(r.res.status, 503, kind);
+        assert.ok(Number(r.res.headers.get("retry-after")) > 0, `${kind}: Retry-After`);
+        assert.equal((r.json as { error: { code: string; details?: { reason?: string } } }).error.details?.reason, "invoice_pending", kind);
+      }
+      // A provider outage stays a 502.
+      w.provider.invoiceUrl = async () => {
+        throw new BillingProviderError("down", "unavailable");
+      };
+      const down = await w.call(H.invoice!, await w.viewerOf(a.id), { path: `/api/billing/invoices/${a.orderId}`, params: { paymentId: a.orderId } });
+      assert.equal(down.res.status, 502);
+    } finally {
+      w.provider.invoiceUrl = original;
+    }
+  });
+
   it("reconcile (§7.7): a stale row (refreshed > 24 h ago) is re-read through the seam and applied by the compare-and-set", async () => {
     const m = await w.member({ plan: "monthly" });
     await w.db.$executeRawUnsafe(`UPDATE users SET "subscriptionUpdatedAt" = (now() AT TIME ZONE 'UTC') - interval '3 days' WHERE id = $1`, m.id);
@@ -249,5 +275,82 @@ describe("P10 membership reads and provider routes (Postgres + in-memory provide
     const aliasNone = await w.call(H.alias!, await w.viewerOf(fresh.id), { path: "/api/customer-portal" });
     assert.equal(aliasNone.res.status, 302);
     assert.match(aliasNone.res.headers.get("location") ?? "", /\/settings\/membership$/);
+  });
+
+  it("security review M4: a spent global provider-call budget answers 429 before any provider call; reconcile is not counted", async () => {
+    const { PROVIDER_CALL_BUDGET } = await import("@repo/contracts/http/billing");
+    const { globalKey } = await import("@/lib/rate-limit-db");
+    const key = globalKey(PROVIDER_CALL_BUDGET.bucket);
+    const m = await w.member({ plan: "monthly" });
+    const spend = (count: number) =>
+      w.db.$executeRawUnsafe(
+        `INSERT INTO rate_limit_buckets ("key", "count", "resetAt") VALUES ($1, $2, (now() AT TIME ZONE 'UTC') + interval '50 seconds')
+         ON CONFLICT ("key") DO UPDATE SET "count" = EXCLUDED."count", "resetAt" = EXCLUDED."resetAt"`,
+        key,
+        count,
+      );
+    try {
+      await spend(PROVIDER_CALL_BUDGET.limit);
+      let mark = w.state.calls.length;
+      const portal = await w.call(H.portal!, await w.viewerOf(m.id), { method: "POST", path: "/api/billing/portal", body: {} });
+      assert.equal(portal.res.status, 429);
+      assert.ok(Number(portal.res.headers.get("retry-after")) > 0, "Retry-After");
+      const invoice = await w.call(H.invoice!, await w.viewerOf(m.id), { path: `/api/billing/invoices/${m.orderId}`, params: { paymentId: m.orderId } });
+      assert.equal(invoice.res.status, 429);
+      assert.deepEqual(w.requestsSince(mark), [], "no provider call once the budget is spent");
+
+      // The reconcile cron keeps its headroom: it reads the provider whatever the members' budget says.
+      const { createMembershipReconcile } = await import("@/lib/cron/tasks/membership-reconcile");
+      const task = createMembershipReconcile({
+        listCandidates: async () => [{ id: m.id, subscriptionId: m.subscriptionId, planInterval: "month" }],
+        syncClaims: async () => undefined,
+        reenqueuePurges: async () => 0,
+      });
+      mark = w.state.calls.length;
+      const now = Date.now();
+      const result = await task.run({ now: new Date(now), clock: () => Date.now(), sleep: async () => undefined, after: () => undefined, deadlineMs: now + 60_000 });
+      assert.equal((result.detail as { checked: number; failed: number }).failed, 0);
+      assert.ok(w.requestsSince(mark).length > 0, "the reconcile read the provider");
+
+      // A fresh window: the member's call goes through and spends exactly one.
+      await spend(0);
+      mark = w.state.calls.length;
+      const ok = await w.call(H.portal!, await w.viewerOf(m.id), { method: "POST", path: "/api/billing/portal", body: {} });
+      assert.equal(ok.res.status, 200);
+      const [row] = await w.db.$queryRawUnsafe<{ count: number }[]>(`SELECT "count" FROM rate_limit_buckets WHERE "key" = $1`, key);
+      assert.equal(Number(row?.count), 1, "one provider call, one unit");
+    } finally {
+      await w.db.$executeRawUnsafe(`DELETE FROM rate_limit_buckets WHERE "key" = $1`, key);
+    }
+  });
+
+  it("security review L9: the portal and card return URLs use BILLING_RETURN_ORIGIN (as the checkout does), never the request's origin", async () => {
+    const saved = process.env.BILLING_RETURN_ORIGIN;
+    process.env.BILLING_RETURN_ORIGIN = "https://return.example.test/ignored-path";
+    try {
+      const m = await w.member();
+      const returnUrls = (mark: number) =>
+        w.requestsSince(mark).filter((c) => c.method === "portalSession").map((c) => String(c.args[1]));
+      let mark = w.state.calls.length;
+      const r = await w.call(H.portal!, await w.viewerOf(m.id), { method: "POST", path: "/api/billing/portal", body: {} });
+      assert.equal(r.res.status, 200);
+      assert.deepEqual(returnUrls(mark), ["https://return.example.test/settings/membership"]);
+      mark = w.state.calls.length;
+      const alias = await w.call(H.alias!, await w.viewerOf(m.id), { path: "/api/customer-portal" });
+      assert.equal(alias.res.status, 302);
+      assert.deepEqual(returnUrls(mark), ["https://return.example.test/settings/membership"]);
+      mark = w.state.calls.length;
+      const card = await w.call(H.card!, await w.viewerOf(m.id), {
+        method: "POST",
+        path: "/api/subscription/payment-method",
+        body: {},
+        headers: { "idempotency-key": randomUUID() },
+      });
+      assert.equal(card.res.status, 200, JSON.stringify(card.json));
+      assert.deepEqual(returnUrls(mark), ["https://return.example.test/settings/membership?payment=updated"]);
+    } finally {
+      if (saved === undefined) delete process.env.BILLING_RETURN_ORIGIN;
+      else process.env.BILLING_RETURN_ORIGIN = saved;
+    }
   });
 });

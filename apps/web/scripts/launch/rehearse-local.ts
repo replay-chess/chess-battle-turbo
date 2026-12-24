@@ -51,6 +51,7 @@ import { LAUNCH_QUEUE_SQL, LAUNCH_HEALTH_MIN_PRIORITY, probeReady } from "../../
 import { LaunchGuardError, hostOfUrl, isLoopbackHost } from "./lib/guard";
 import { databaseOf, ident, openDb, publicTables, redactUrls, rows, scalarInt, withDatabase } from "./lib/db-target";
 import { assertOutsideRepo, pgTools, sha256File } from "./lib/pg-tools";
+import { reconcileGate } from "./lib/reconcile-gate";
 import { askYes, assertNoRowValues, isoNow, safeText } from "./lib/report";
 import { REPO_ROOT, migrationFolders } from "./lib/variant";
 
@@ -108,7 +109,7 @@ export const RUN_STEPS: readonly StepMeta[] = [
   { id: "w11-snapshot-postlaunch", part: "window", window: 11, title: "snapshot postlaunch-ready (CREATE DATABASE … TEMPLATE)", writes: "server" },
   { id: "w12-deploy-worker", part: "window", window: 12, title: "deploy: start the worker on new production; /ready", writes: "worker" },
   { id: "w12-seed-recurring", part: "window", window: 12, title: "seed-recurring.ts --apply + kick; one future HOUSEKEEPING and BACKUP row", writes: "new" },
-  { id: "w16-reconcile", part: "window", window: 16, title: "reconcile-billing re-run: 0 differences", writes: "new", confirm: true },
+  { id: "w16-reconcile", part: "window", window: 16, title: "reconcile-billing re-run: 0 differences, 0 failed reads", writes: "new", confirm: true },
   { id: "a16-19-backfills", part: "after-open", window: 16, title: "backfill-all.ts --apply --phase after-open (steps 16-19)", writes: "new", confirm: true },
   { id: "a17-real-engine", part: "after-open", window: 17, title: "ONE real-Stockfish pass over a handful of legacy games", writes: "worker", when: "stockfish" },
   { id: "a17-drain", part: "after-open", window: 17, title: "the worker drains every due job; queue_stale silent", writes: "worker" },
@@ -1038,7 +1039,9 @@ const IMPL: Record<string, Impl> = {
     ctx.facts.reconcileRerun = s;
     const step = (s?.steps as Record<string, { verify?: Record<string, number> }> | undefined)?.["reconcile-billing"];
     const diffs = step?.verify?.differences ?? -1;
-    return { ...r, ok: r.ok && diffs === 0, detail: `reconcile re-run: ${diffs} differences` };
+    // Security review H1: 0 failed reads as well (lib/reconcile-gate.ts), not only 0 differences.
+    const gate = reconcileGate(step?.verify);
+    return { ...r, ok: r.ok && gate.ok, detail: `reconcile re-run: ${diffs} differences, ${step?.verify?.failedReads ?? "?"} failed reads` };
   },
   "a16-19-backfills": async (ctx) => {
     const r = await command("a16-19-backfills", ctx);

@@ -21,6 +21,7 @@ import { BACKFILL_STEP_IDS, REPO_ROOT, type BackfillStepId, type LaunchVariant }
 import { openDb, rows, scalarInt, type DbTarget } from "./db-target";
 import { isLocalBillingEnv } from "./billing-reconcile";
 import { WINDOW_CONSENT_FLAG } from "./guard";
+import { reconcileGate } from "./reconcile-gate";
 
 type Db = ReturnType<typeof openDb>;
 type Env = Record<string, string | undefined>;
@@ -391,7 +392,9 @@ export const BACKFILL_STEPS: readonly BackfillStep[] = [
       const { compareAll } = await import("../reconcile-billing");
       const provider = await openReconcileProvider(ctx.env, ctx.window ? [WINDOW_CONSENT_FLAG] : []);
       const r = await compareAll(db, provider);
-      return ok({ checked: r.checked, differences: r.differences.length, failedReads: r.failedReads, ended: r.ended }, r.differences.length === 0 && r.failedReads === 0, "stored subscriptions still differ from the provider");
+      // Security review H1: failedReads = 0 is a hard gate (lib/reconcile-gate.ts); a failed verification stops backfill-all.
+      const gate = reconcileGate({ differences: r.differences.length, failedReads: r.failedReads });
+      return ok({ checked: r.checked, differences: r.differences.length, failedReads: r.failedReads, ended: r.ended }, gate.ok, gate.reason ?? undefined);
     },
   },
   {

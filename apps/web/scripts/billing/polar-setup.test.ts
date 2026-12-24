@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
+import { chmodSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import { describe, it } from "node:test";
-import { allowedHost, productBody, PRODUCTS, SANDBOX_HOST, WEBHOOK_EVENTS } from "./polar-setup";
+import { allowedHost, ORG_SETTINGS, orgSettingsPatch, productBody, PRODUCTS, SANDBOX_HOST, WEBHOOK_EVENTS, writeSecretFile } from "./polar-setup";
 
 describe("polar-setup safety and catalogue", () => {
   it("allows only the sandbox API host and refuses production", () => {
@@ -25,5 +28,45 @@ describe("polar-setup safety and catalogue", () => {
 
   it("subscribes the endpoint to every event the pipeline maps", () => {
     for (const e of ["subscription.past_due", "order.paid", "order.refunded", "refund.updated", "dispute.updated", "checkout.updated"]) assert.ok((WEBHOOK_EVENTS as readonly string[]).includes(e), e);
+  });
+});
+
+describe("polar-setup --secret-out (security review L7)", () => {
+  it("the secret file is mode 0600 even when it already existed with wider permissions, and holds only the one line", () => {
+    const dir = mkdtempSync(path.join(tmpdir(), "polar-setup-secret-"));
+    try {
+      const fresh = path.join(dir, "fresh.env");
+      writeSecretFile(fresh, "whsec_canary_fresh");
+      assert.equal(statSync(fresh).mode & 0o777, 0o600, "a new file");
+      const existing = path.join(dir, "existing.env");
+      writeFileSync(existing, "OLD=1\n", { mode: 0o644 });
+      chmodSync(existing, 0o644);
+      writeSecretFile(existing, "whsec_canary_existing");
+      assert.equal(statSync(existing).mode & 0o777, 0o600, "an existing world-readable file is narrowed");
+      assert.equal(readFileSync(existing, "utf8"), "POLAR_WEBHOOK_SECRET=whsec_canary_existing\n");
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("polar-setup organization settings (security review L8: the values P6 checks in production)", () => {
+  it("exports the expected settings and builds the PATCH from them, keeping the org's other settings", () => {
+    assert.deepEqual(ORG_SETTINGS, {
+      defaultTaxBehavior: "inclusive",
+      subscription: { allow_multiple_subscriptions: false, prevent_trial_abuse: true, proration_behavior: "invoice", benefit_revocation_grace_period: 7 },
+      portalSubscription: { update_plan: false, pause: false },
+    });
+    const patch = orgSettingsPatch({
+      subscription_settings: { allow_multiple_subscriptions: true, allow_customer_updates: true },
+      customer_portal_settings: { usage: { show: true }, subscription: { update_plan: true, update_seats: true } },
+      customer_email_settings: { order_confirmation: false, subscription_cycled: true },
+    });
+    assert.deepEqual(patch, {
+      default_tax_behavior: "inclusive",
+      subscription_settings: { allow_multiple_subscriptions: false, allow_customer_updates: true, prevent_trial_abuse: true, proration_behavior: "invoice", benefit_revocation_grace_period: 7 },
+      customer_portal_settings: { usage: { show: true }, subscription: { update_plan: false, update_seats: true, pause: false } },
+      customer_email_settings: { order_confirmation: true, subscription_cycled: true },
+    });
   });
 });

@@ -1,4 +1,4 @@
-// Preflight's database parts against a real Postgres (P13-D3; plan §8.1 P3, P4, P10, P26). Needs TEST_DATABASE_URL (a
+// Preflight's database parts against a real Postgres (P13-D3; plan §8.1 P3, P4, P6, P10, P26). Needs TEST_DATABASE_URL (a
 // LOOPBACK database migrated with every migration, as the harness and CI provide) and a psql (`psql` on PATH or
 // LAUNCH_PSQL: locally the container's psql through docker exec); skips without either (repo convention).
 //
@@ -6,6 +6,7 @@
 //     _prisma_migrations rows, then the T-3 d role set of packages/db/sql/production (extension, roles asserted,
 //     settings, default privileges) → P3 green except the owner ticks; one user row → P3's target check red;
 //   - the same scratch database as the "old" one → P4's probe clean; a dropped column → drift → red until the tick;
+//     P6's retired-billing count (security review H1): entitled rows with a subscription id → red until acknowledged;
 //   - the fully migrated test database → P26 reads today's email budget, P10's AD-2 health reads the queue (and the
 //     socket/worker /ready of the loopback fake) → green; `preflight.ts --health` prints the line and exits 0;
 //   - a non-loopback, non-listed database host is never connected to (needs-owner).
@@ -101,6 +102,33 @@ describe("preflight database parts", { skip }, () => {
     } finally {
       sql(scratch, `DELETE FROM users WHERE "referenceId" = 'd3-ref-1';`);
     }
+  });
+
+  it("P6 retired billing on the old schema (security review H1): entitled rows holding a subscription id fail until the exact count is acknowledged", async () => {
+    const future = "now() + interval '20 days'";
+    sql(
+      scratch,
+      `INSERT INTO users ("referenceId", code, "googleId", email, name, "updatedAt", role, "subscriptionId", "subscriptionStatus", "cancelAtPeriodEnd", "currentPeriodEnd") VALUES
+         ('h1-ref-1', 'H1C1', 'h1-g-1', 'h1-1@example.test', 'H1', now(), 'USER', 'sub_old_1', 'active', false, ${future}),
+         ('h1-ref-2', 'H1C2', 'h1-g-2', 'h1-2@example.test', 'H1', now(), 'USER', 'sub_old_2', 'cancelled', true, ${future}),
+         ('h1-ref-3', 'H1C3', 'h1-g-3', 'h1-3@example.test', 'H1', now(), 'USER', 'sub_old_3', 'expired', false, now() - interval '5 days'),
+         ('h1-ref-4', 'H1C4', 'h1-g-4', 'h1-4@example.test', 'H1', now(), 'USER', NULL, 'active', false, NULL);`,
+    );
+    try {
+      const at = (argv: string[]) => createContext({ env: live({ OLD_DIRECT_URL: scratch }), argv, ticksFile: none, fakeBase: fake.url });
+      const red = part(await runPreflight(at([]), ["P6"]), "P6", "retired billing")!;
+      assert.equal(red.status, "fail", red.detail);
+      assert.match(red.detail, /^2 entitled member\(s\)/, "the active one and the scheduled cancellation; not the expired one, not the one without a reference");
+      assert.match(red.detail, /--ack-retired-billing=2/);
+      assert.doesNotMatch(red.detail, /h1-|sub_old|example\.test/, "a count only, never a row");
+      assert.equal(part(await runPreflight(at(["--ack-retired-billing=2"]), ["P6"]), "P6", "retired billing")?.status, "pass");
+      const changed = part(await runPreflight(at(["--ack-retired-billing=1"]), ["P6"]), "P6", "retired billing")!;
+      assert.equal(changed.status, "fail");
+      assert.match(changed.detail, /acknowledged 1 but the count is now 2/);
+    } finally {
+      sql(scratch, `DELETE FROM users WHERE "referenceId" LIKE 'h1-ref-%';`);
+    }
+    assert.equal(part(await runPreflight(ctx(live({ OLD_DIRECT_URL: scratch })), ["P6"]), "P6", "retired billing")?.status, "pass");
   });
 
   it("P4 on the 17-migration schema: clean probe; a dropped column is drift, red until the owner's tick", async () => {

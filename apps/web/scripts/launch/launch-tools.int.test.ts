@@ -10,7 +10,7 @@
 // and backfill-all applies real backfill scripts with a scripted loopback yes. Scratch databases are dropped at the end.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { after, before, describe, it } from "node:test";
@@ -102,7 +102,11 @@ describe("launch data path and tools (real databases)", { skip: BASE ? false : "
     assert.deepEqual(restored.result.failures, []);
     migrateDeploy(T("new"), "all");
     const head = await withDb(DB.new, (c) => rows<{ head: string }>(c, `SELECT head FROM schema_head()`));
-    assert.match(head[0]!.head, /^2026\d+_m13b_schema_head_fn$/);
+    // migrate deploy applies every folder: the head is the newest one (M13b, or a later branch's such as the billing
+    // migrations of 2026-12-23).
+    const folders = readdirSync(path.join(REPO_ROOT, "packages/db/prisma/migrations"), { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name).sort();
+    assert.equal(head[0]!.head, folders.at(-1));
+    assert.ok(head[0]!.head >= "20261216100100_m13b_schema_head_fn");
   });
 
   it("system-users (B-L1) applies once, verifies, and a second run changes nothing", async () => {

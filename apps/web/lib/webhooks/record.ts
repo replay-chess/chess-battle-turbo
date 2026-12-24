@@ -1,11 +1,14 @@
 /**
  * Webhook idempotency (plan phase-01 §7.7, API §8.1; table `webhook_events`, migration M1).
  *
- * Every webhook route verifies the signature first, then calls `recordWebhook()`: that INSERT is the
- * first database statement. No row back means another delivery of the same event already claimed it,
- * and the route answers `200 { duplicate: true }` with no other work. After handling, `finishWebhook()`
- * writes the outcome. The claim re-admits only failed deliveries and ones stuck without an outcome for
- * more than 2 minutes (a crashed or timed-out attempt), so a provider retry after a 500 is processed.
+ * Every webhook route verifies the signature first, then calls `claimWebhook()`: that INSERT is the
+ * first database statement. After handling, `finishWebhook()` writes the outcome. A delivery that is not
+ * claimed is either a DUPLICATE (the row has an outcome: the route answers `200 { duplicate: true }` with
+ * no other work) or IN FLIGHT (another attempt claimed it less than one lease ago and has no outcome yet:
+ * the route answers a retryable 503, so a provider retry finishes the work if that attempt was killed).
+ * The claim re-admits failed deliveries and ones left without an outcome for longer than the lease (a
+ * crashed or timed-out attempt). The lease is the caller's: just over the route's maxDuration, so a live
+ * attempt is never run twice and a dead one is re-admitted soon (security review M1).
  *
  * Clerk payloads are never stored (PII); billing payloads are stored trimmed by the provider adapter (ids, statuses,
  * times, amounts) and kept 180 days (cron `webhook-retention`). `effect` rows are the billing pipeline's exactly-once
@@ -27,14 +30,28 @@ export interface WebhookOutcome {
   error?: string | null;
 }
 
-/** The claim statement, verbatim from plan §7.7 (times stored as UTC `timestamp(3)`). */
-export const CLAIM_SQL = `INSERT INTO webhook_events (provider, "eventId", type, "eventTime", payload)
-VALUES ($1, $2, $3, ($4::timestamptz AT TIME ZONE 'UTC'), $5::jsonb)
-ON CONFLICT (provider, "eventId") DO UPDATE
-  SET "receivedAt" = (now() AT TIME ZONE 'UTC'), status = NULL, error = NULL
-  WHERE webhook_events.status = 'error'
-     OR (webhook_events.status IS NULL AND webhook_events."receivedAt" < (now() AT TIME ZONE 'UTC') - interval '2 minutes')
-RETURNING 1 AS claimed`;
+/**
+ * The claim statement of plan §7.7 (times stored as UTC `timestamp(3)`), with the lease ($6, seconds) and, in the same
+ * statement, the status of a row it did not claim: an outcome = a duplicate; NULL = in flight. A row a concurrent
+ * delivery inserted after this statement's snapshot reads as NULL too (in flight, the retryable answer).
+ */
+export const CLAIM_SQL = `WITH claim AS (
+  INSERT INTO webhook_events (provider, "eventId", type, "eventTime", payload)
+  VALUES ($1, $2, $3, ($4::timestamptz AT TIME ZONE 'UTC'), $5::jsonb)
+  ON CONFLICT (provider, "eventId") DO UPDATE
+    SET "receivedAt" = (now() AT TIME ZONE 'UTC'), status = NULL, error = NULL
+    WHERE webhook_events.status = 'error'
+       OR (webhook_events.status IS NULL AND webhook_events."receivedAt" < (now() AT TIME ZONE 'UTC') - ($6::int * interval '1 second'))
+  RETURNING 1 AS claimed
+)
+SELECT EXISTS (SELECT 1 FROM claim) AS claimed,
+  (SELECT w.status FROM webhook_events w WHERE w.provider = $1 AND w."eventId" = $2) AS status`;
+
+/** The lease when a caller names none (the plan's original 2 minutes). Routes pass maxDuration + 15 s. */
+export const DEFAULT_LEASE_SEC = 120;
+
+/** What a claim found: this caller owns the event, it already has an outcome, or another attempt is running it. */
+export type ClaimResult = "claimed" | "duplicate" | "in_flight";
 
 /** The outcome statement (plan §6.3: PK index scan). */
 export const FINISH_SQL = `UPDATE webhook_events
@@ -66,19 +83,41 @@ export function claimParams(
   type: string,
   eventTime: Date | null,
   payload: unknown,
-): [string, string, string, string | null, string | null] {
+  leaseSec: number = DEFAULT_LEASE_SEC,
+): [string, string, string, string | null, string | null, number] {
   if (!eventId || eventId.length > EVENT_ID_MAX) throw new Error(`webhook event id must be 1..${EVENT_ID_MAX} characters`);
   const time = eventTime && !Number.isNaN(eventTime.getTime()) ? eventTime.toISOString() : null;
   if (!provider || provider.length > 16) throw new Error("webhook provider must be 1..16 characters");
   // Clerk payloads carry names and emails: never stored, whatever the caller passes. Effect claims carry none.
   const body = provider === "clerk" || provider === "effect" || payload === undefined || payload === null ? null : JSON.stringify(payload);
-  return [provider, eventId, (type || "unknown").slice(0, TYPE_MAX), time, body];
+  const lease = Math.max(1, Math.round(Number.isFinite(leaseSec) ? leaseSec : DEFAULT_LEASE_SEC));
+  return [provider, eventId, (type || "unknown").slice(0, TYPE_MAX), time, body, lease];
 }
 
 /**
- * Claims an event. True: this delivery owns it and must process it. False: a duplicate (already
- * processed, or being processed by a concurrent delivery for less than 2 minutes).
+ * Claims an event: `claimed` (this caller owns it and must process it), `duplicate` (it has an outcome) or `in_flight`
+ * (another attempt claimed it less than `leaseSec` ago and has not finished: answer something the sender retries).
  */
+export async function claimWebhook(
+  provider: WebhookProvider,
+  eventId: string,
+  type: string,
+  eventTime: Date | null,
+  payload: unknown,
+  options: { sql?: WebhookSql; leaseSec?: number } = {},
+): Promise<ClaimResult> {
+  const db = options.sql ?? (await defaultSql());
+  const rows = (await db.query(CLAIM_SQL, ...claimParams(provider, eventId, type, eventTime, payload, options.leaseSec))) as {
+    claimed?: unknown;
+    status?: unknown;
+  }[];
+  const row = rows[0];
+  if (row?.claimed === true || row?.claimed === 1) return "claimed";
+  // No row, or no outcome yet: someone is (or was, until the lease runs out) working on it.
+  return row && typeof row.status === "string" && row.status !== "error" ? "duplicate" : "in_flight";
+}
+
+/** `claimWebhook` as a boolean: true only when this caller owns the event (default lease). */
 export async function recordWebhook(
   provider: WebhookProvider,
   eventId: string,
@@ -87,9 +126,7 @@ export async function recordWebhook(
   payload: unknown,
   sql?: WebhookSql,
 ): Promise<boolean> {
-  const db = sql ?? (await defaultSql());
-  const rows = await db.query(CLAIM_SQL, ...claimParams(provider, eventId, type, eventTime, payload));
-  return rows.length > 0;
+  return (await claimWebhook(provider, eventId, type, eventTime, payload, { sql })) === "claimed";
 }
 
 /** The parameters of the outcome statement, in order. Pure, for tests. */
@@ -203,6 +240,17 @@ export class WebhookHandlerError extends Error {
   }
 }
 
+/**
+ * The event (or one of its effects) is being processed by another attempt that has not finished: the route answers a
+ * retryable 503 (Retry-After = the lease) so the sender's retry completes the work if that attempt died.
+ */
+export class WebhookInFlightError extends Error {
+  constructor(readonly provider: WebhookProvider, readonly retryAfterSec: number) {
+    super(`${provider} webhook is in flight`);
+    this.name = "WebhookInFlightError";
+  }
+}
+
 export interface ProcessWebhookInput<O extends WebhookOutcome> {
   provider: WebhookProvider;
   eventId: string;
@@ -213,6 +261,8 @@ export interface ProcessWebhookInput<O extends WebhookOutcome> {
   /** Request time (ctx.now), for `lag_ms`. */
   receivedAt: Date;
   handle: () => Promise<O>;
+  /** Seconds an unfinished claim keeps other deliveries out: just over the route's maxDuration. */
+  leaseSec: number;
   /** route()'s `after()`: side effects run after the response. */
   after: (task: () => unknown) => void;
   /** Extra side effect for a processed (non-duplicate) event, run inside after(). */
@@ -225,19 +275,22 @@ export interface ProcessWebhookInput<O extends WebhookOutcome> {
 
 /**
  * Claim → handle → record the outcome → side effects in after() (plan §7.7 shared rules).
- * Returns `{ duplicate: true }` with no other work when the claim returns no row. A handler
- * exception marks the event `error` and throws `WebhookHandlerError` (the route answers 500, so the
- * provider retries and the claim re-admits the retry).
+ * Returns `{ duplicate: true }` with no other work when the event already has an outcome. An event another attempt
+ * is still running (inside the lease) throws `WebhookInFlightError` with no other work (the route answers 503). A
+ * handler exception marks the event `error` and throws `WebhookHandlerError` (the route answers 500, so the provider
+ * retries and the claim re-admits the retry); a handler that hit an effect in flight (`WebhookInFlightError`) marks it
+ * `error` the same way and rethrows that error (503).
  */
 export async function processWebhook<O extends WebhookOutcome>(input: ProcessWebhookInput<O>): Promise<{ duplicate: boolean }> {
   const { provider, eventId, type, eventTime, receivedAt } = input;
   const capture = input.capture ?? captureWebhookProcessed;
 
-  const claimed = await recordWebhook(provider, eventId, type, eventTime, input.payload, input.sql);
-  if (!claimed) {
+  const claim = await claimWebhook(provider, eventId, type, eventTime, input.payload, { sql: input.sql, leaseSec: input.leaseSec });
+  if (claim === "duplicate") {
     input.after(() => capture(webhookProcessedProps(provider, type, "duplicate", false, eventTime, receivedAt)));
     return { duplicate: true };
   }
+  if (claim === "in_flight") throw new WebhookInFlightError(provider, input.leaseSec);
 
   let outcome: O;
   try {
@@ -245,6 +298,7 @@ export async function processWebhook<O extends WebhookOutcome>(input: ProcessWeb
   } catch (err) {
     await finishWebhook(provider, eventId, { status: "error", error: safeErrorMessage(err) }, input.sql);
     input.after(() => capture(webhookProcessedProps(provider, type, "error", false, eventTime, receivedAt)));
+    if (err instanceof WebhookInFlightError) throw err;
     throw new WebhookHandlerError(provider, err);
   }
 

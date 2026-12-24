@@ -15,12 +15,14 @@
  * trial; lifetime US$200.00 one-time. A product whose price or interval differs is REPORTED, never changed (a Polar
  * price change creates a new price and grandfathers subscribers: an owner decision).
  * Webhook endpoint (`--webhook-url`): format raw, API version 2027-01, the event list below; created once per URL; its
- * generated secret is written to `--secret-out` (mode 600), never printed.
+ * generated secret is written to `--secret-out` (mode 600, also over an existing file: writeSecretFile), never printed.
  * Organization settings (`--org-settings`): one active subscription per customer, proration `invoice`, benefit
  * revocation grace 7 days (matches PAST_DUE_GRACE_DAYS), prevent trial abuse on, default tax behaviour inclusive,
  * portal plan changes off (the app owns plan switches), every customer email on.
  */
-import { writeFileSync } from "node:fs";
+import { randomBytes } from "node:crypto";
+import { chmodSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import path from "node:path";
 import { BILLING_PLANS, LIFETIME_PRODUCT } from "../../lib/billing/plans";
 
 export const SANDBOX_HOST = "https://sandbox-api.polar.sh";
@@ -63,6 +65,47 @@ export function productBody(key: Key) {
 }
 
 type Obj = Record<string, unknown>;
+
+/**
+ * The organization settings `--org-settings` applies, and preflight P6 (scripts/launch/lib/preflight/payments-polar.ts)
+ * reads back from the production organization (security review L8): one active subscription per customer, trial-abuse
+ * prevention on, proration `invoice`, benefit revocation grace 7 days (PAST_DUE_GRACE_DAYS), tax-inclusive prices, and
+ * the portal's plan change and pause off (the app owns both).
+ */
+export const ORG_SETTINGS = {
+  defaultTaxBehavior: "inclusive",
+  subscription: { allow_multiple_subscriptions: false, prevent_trial_abuse: true, proration_behavior: "invoice", benefit_revocation_grace_period: 7 },
+  portalSubscription: { update_plan: false, pause: false },
+} as const;
+
+/** The PATCH /v1/organizations/{id} body: ORG_SETTINGS over the organization's current settings, every customer email on. */
+export function orgSettingsPatch(org: Obj): Obj {
+  const portal = { ...((org.customer_portal_settings as Obj | undefined) ?? {}) };
+  return {
+    default_tax_behavior: ORG_SETTINGS.defaultTaxBehavior,
+    subscription_settings: { ...((org.subscription_settings as Obj | undefined) ?? {}), ...ORG_SETTINGS.subscription },
+    customer_portal_settings: { ...portal, subscription: { ...((portal.subscription as Obj | undefined) ?? {}), ...ORG_SETTINGS.portalSubscription } },
+    customer_email_settings: Object.fromEntries(Object.keys((org.customer_email_settings as Obj | undefined) ?? {}).map((k) => [k, true])),
+  };
+}
+
+/**
+ * Writes the webhook secret to `out`, readable by the owner only (security review L7: `writeFileSync`'s `mode` applies
+ * only when it creates the file, so an existing world-readable file kept its permissions). A new file in the same
+ * directory, created exclusively with mode 600, replaces `out` by rename: the secret is never in a wider file, even
+ * for a moment, and a symlink at `out` is replaced, not followed.
+ */
+export function writeSecretFile(out: string, secret: string): void {
+  const tmp = path.join(path.dirname(path.resolve(out)), `.${path.basename(out)}.${process.pid}.${randomBytes(6).toString("hex")}.tmp`);
+  try {
+    writeFileSync(tmp, `POLAR_WEBHOOK_SECRET=${secret}\n`, { mode: 0o600, flag: "wx" });
+    chmodSync(tmp, 0o600);
+    renameSync(tmp, out);
+  } catch (err) {
+    rmSync(tmp, { force: true });
+    throw err;
+  }
+}
 
 async function main(): Promise<void> {
   const args = process.argv.slice(2);
@@ -133,7 +176,7 @@ async function main(): Promise<void> {
       const out = opt("--secret-out");
       if (!out) throw new Error("--secret-out <file> is required to create the endpoint (its secret is written there, never printed)");
       const created = await call("POST", "/v1/webhooks/endpoints", { url: url.toString(), format: "raw", events: [...WEBHOOK_EVENTS], api_version: API_VERSION, name: "replay-chess billing" });
-      writeFileSync(out, `POLAR_WEBHOOK_SECRET=${String(created.secret ?? "")}\n`, { mode: 0o600 });
+      writeSecretFile(out, String(created.secret ?? ""));
       console.log(`webhook: created ${created.id} · secret written to the --secret-out file`);
     } else {
       console.log(`webhook: would create for ${url.host}${url.pathname} (${WEBHOOK_EVENTS.length} events, ${API_VERSION})`);
@@ -144,11 +187,7 @@ async function main(): Promise<void> {
     const orgs = await call("GET", "/v1/organizations/?limit=10");
     const org = (orgs.items as Obj[] | undefined)?.[0];
     if (!org) throw new Error("no organization visible to the token");
-    const sub = { ...(org.subscription_settings as Obj), allow_multiple_subscriptions: false, proration_behavior: "invoice", benefit_revocation_grace_period: 7, prevent_trial_abuse: true };
-    const portal = { ...(org.customer_portal_settings as Obj) } as Obj;
-    const portalSub = { ...((portal.subscription as Obj) ?? {}), update_plan: false, pause: false };
-    const emails = Object.fromEntries(Object.keys((org.customer_email_settings as Obj) ?? {}).map((k) => [k, true]));
-    const patch = { default_tax_behavior: "inclusive", subscription_settings: sub, customer_portal_settings: { ...portal, subscription: portalSub }, customer_email_settings: emails };
+    const patch = orgSettingsPatch(org);
     console.log(`organization ${org.slug}: ${apply ? "updating" : "would set"} tax inclusive, one subscription per customer, proration invoice, grace 7 d, trial-abuse prevention, portal plan changes off`);
     if (apply) await call("PATCH", `/v1/organizations/${org.id}`, patch);
   }

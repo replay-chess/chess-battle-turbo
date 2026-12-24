@@ -247,7 +247,7 @@ describe("account.ts, notifications.ts", () => {
       true,
     );
     assert.equal(DeleteAccountBody.safeParse({ confirm: "knightowl_88" }).success, true);
-    assert.deepEqual([...PURGE_STEPS], ["billing_cancel", "clerk_delete", "lichess_revoke", "r2_delete", "posthog_delete", "confirmation_email"]);
+    assert.deepEqual([...PURGE_STEPS], ["billing_cancel", "billing_customer_delete", "clerk_delete", "lichess_revoke", "r2_delete", "posthog_delete", "confirmation_email"]);
   });
 
   it("push subscription bodies: https only, strict, platform list", () => {

@@ -35,6 +35,7 @@ import { openSealed } from "@repo/domain/account/seal";
 import { patchPreferences } from "@repo/domain/prefs/patchPreferences";
 import { perfFixtures, runPerfSeed } from "@repo/db/seed/perf-archive";
 import { writeFixtures } from "@repo/db/seed/writer";
+import { BILLING_PROVIDER_INFO } from "@/lib/billing/providers/info";
 import { createMemoryProvider } from "@/lib/billing/providers/memory";
 import { installTestDeps } from "../helpers/route-harness";
 import { weaknessWorld, type Member } from "../api/weakness-world";
@@ -370,7 +371,7 @@ describe("P10 account deletion (Postgres)", { skip: url ? false : "TEST_DATABASE
     assert.equal(openSealed(row.emailEnc!, [{ kid: "t1", key: KEY }]), U.email, "the sealed address opens with ACCOUNT_DATA_KEYS");
     assert.deepEqual(
       Object.fromEntries(Object.entries(row.steps).map(([k, v]) => [k, v.status])),
-      { billing_cancel: "pending", clerk_delete: "pending", lichess_revoke: "skipped", r2_delete: "pending", posthog_delete: "pending", confirmation_email: "pending" },
+      { billing_cancel: "pending", billing_customer_delete: "pending", clerk_delete: "pending", lichess_revoke: "skipped", r2_delete: "pending", posthog_delete: "pending", confirmation_email: "pending" },
     );
     assert.equal(await count(Prisma.sql`SELECT count(*) AS n FROM jobs WHERE kind = 'ACCOUNT_PURGE' AND "dedupeKey" = ${`purge:${deletionId}`} AND status = 'QUEUED'`), 1);
     const audits = await db.$queryRaw<{ actorUserId: bigint | null; meta: Record<string, unknown> }[]>(
@@ -406,6 +407,7 @@ describe("P10 account deletion (Postgres)", { skip: url ? false : "TEST_DATABASE
     assert.equal(after1.billingSubscriptionId, null);
     assert.equal(after1.steps.billing_cancel!.status, "done");
     assert.equal(after1.steps.billing_cancel!.attempts, 1);
+    assert.equal(after1.steps.billing_customer_delete!.status, "done", "M5: the provider customer is deleted after the cancel");
     assert.equal(after1.steps.clerk_delete!.status, "done");
     assert.ok(kicks.some((k) => (k as { reason?: string; kinds?: string[] }).reason === "purge"), "the worker is kicked for the purge");
     const completed = events.filter((e) => e.event === "account_delete_completed");
@@ -480,5 +482,143 @@ describe("P10 account deletion timing on the 2,000-game persona (Postgres)", { s
     const p95 = sorted[Math.min(sorted.length - 1, Math.ceil(sorted.length * 0.95) - 1)]!;
     console.log(`[p10-deletion-timing] runs ms: ${times.map((t) => t.toFixed(0)).join(", ")}; p95 ${p95.toFixed(0)} ms`);
     assert.ok(p95 <= 1500, `p95 ${p95.toFixed(0)} ms > 1500 ms`);
+  });
+});
+
+/**
+ * Security review H1 and M5: the billing steps of the purge. A subscription the current provider does not hold (no
+ * provider customer on the row: a retired provider's) is recorded `retired_provider` and never sent to the current
+ * provider; the provider customer is deleted (anonymised) after the cancel — a lifetime buyer's too — and never
+ * before the cancel is settled.
+ */
+describe("P10 account deletion: the billing steps (security review H1, M5) (Postgres)", { skip: url ? false : "TEST_DATABASE_URL not set" }, () => {
+  let db!: PrismaClient;
+  const saved = new Map<string, string | undefined>();
+  const restores: (() => void)[] = [];
+  const created: bigint[] = [];
+  const calls: string[] = [];
+  let failCancel = false;
+  let exceptions: { err: unknown; context: unknown }[] = [];
+  const run = `${Date.now().toString(36)}${randomBytes(2).toString("hex")}`;
+  let seq = 0;
+
+  before(async () => {
+    for (const [k, v] of Object.entries(ENV)) {
+      saved.set(k, process.env[k]);
+      process.env[k] = v;
+    }
+    db = new PrismaClient({ datasourceUrl: url });
+    const [profile, deletion, billing] = await Promise.all([
+      import("@/lib/services/profile"),
+      import("@/lib/services/account-deletion"),
+      import("@/lib/billing/providers"),
+    ]);
+    restores.push(profile.setPlayerPurger({ page: () => undefined, cdn: async () => undefined }));
+    restores.push(deletion.setClerkUserDeleter(async () => undefined));
+    const provider = createMemoryProvider();
+    provider.cancelNow = async (id) => {
+      if (failCancel) throw new (await import("@/lib/billing/providers/types")).BillingProviderError("down", "unavailable");
+      calls.push(`cancelNow ${id}`);
+    };
+    provider.deleteCustomer = async (id) => void calls.push(`deleteCustomer ${id}`);
+    restores.push(billing.setBillingProviderForTests(provider));
+    const deps = installTestDeps({});
+    exceptions = deps.recorded.exceptions;
+    restores.push(deps.restore);
+  });
+  after(async () => {
+    for (const r of restores.reverse()) r();
+    if (db) {
+      if (created.length) await db.$executeRaw(Prisma.sql`DELETE FROM users WHERE id = ANY(${created.map(String)}::bigint[])`);
+      await db.$disconnect();
+    }
+    for (const [k, v] of saved) {
+      if (v === undefined) delete process.env[k];
+      else process.env[k] = v;
+    }
+  });
+
+  /** A bare member with the given billing columns; deleted through the product's deletion (source admin). */
+  async function deleteMember(billing: { subscriptionId: string | null; customerId: string | null; provider?: string | null; planInterval?: string | null }) {
+    seq++;
+    const ref = `cdelbill${run}${seq}`.padEnd(22, "0").slice(0, 25);
+    const [u] = await db.$queryRaw<{ id: bigint }[]>(Prisma.sql`INSERT INTO users ("referenceId", code, "googleId", email, name, "updatedAt",
+        "subscriptionId", "subscriptionStatus", "billingCustomerId", "billingProvider", "planInterval", "currentPeriodEnd")
+      VALUES (${ref}, ${`db${run}${seq}`.slice(0, 20)}, ${`g-delbill-${run}-${seq}`}, ${`p10-delbill-${run}-${seq}@test.invalid`}, 'Bill Member', now(),
+        ${billing.subscriptionId}, 'active', ${billing.customerId}, ${billing.provider === undefined ? (billing.customerId ? BILLING_PROVIDER_INFO.id : null) : billing.provider},
+        ${billing.planInterval ?? "month"}, ${billing.planInterval === "lifetime" ? null : new Date(Date.now() + 20 * 86_400_000)})
+      RETURNING id`);
+    created.push(u!.id);
+    const { deleteAccount } = await import("@/lib/services/account-deletion");
+    const tasks: (() => unknown)[] = [];
+    const result = await deleteAccount({ userId: u!.id, source: "admin", now: new Date(), after: (t) => void tasks.push(t) });
+    assert.ok(result);
+    calls.length = 0;
+    exceptions.length = 0;
+    for (const t of tasks) await t();
+    const row = (
+      await db.$queryRaw<{ billingCustomerId: string | null; billingSubscriptionId: string | null; steps: Record<string, { status: string; attempts: number }>; completedAt: Date | null }[]>(
+        Prisma.sql`SELECT "billingCustomerId", "billingSubscriptionId", steps, "completedAt" FROM account_deletions WHERE id = ${result.deletionId}`,
+      )
+    )[0]!;
+    return { deletionId: result.deletionId, row };
+  }
+
+  it("M5: after the cancel, the provider customer is deleted as its own step (ids nulled, idempotent)", async () => {
+    const { deletionId, row } = await deleteMember({ subscriptionId: `sub_b${run}`, customerId: `cus_b${run}` });
+    assert.deepEqual(calls, [`cancelNow sub_b${run}`, `deleteCustomer cus_b${run}`], "cancel first, then the customer");
+    assert.deepEqual([row.steps.billing_cancel?.status, row.steps.billing_customer_delete?.status], ["done", "done"]);
+    assert.deepEqual([row.billingSubscriptionId, row.billingCustomerId], [null, null]);
+    const { runWebPurgeStep } = await import("@/lib/services/account-deletion");
+    calls.length = 0;
+    assert.deepEqual(await runWebPurgeStep(deletionId, "billing_customer_delete", { now: new Date() }), { status: "done" });
+    assert.deepEqual(calls, [], "a settled step makes no call");
+  });
+
+  it("M5: a lifetime buyer has nothing to cancel but the customer is still deleted (the email is freed)", async () => {
+    const { row } = await deleteMember({ subscriptionId: `ord_l${run}`, customerId: `cus_l${run}`, planInterval: "lifetime" });
+    assert.deepEqual(calls, [`deleteCustomer cus_l${run}`]);
+    assert.deepEqual([row.steps.billing_cancel?.status, row.steps.billing_customer_delete?.status], ["skipped", "done"]);
+  });
+
+  it("M5: the customer is never deleted before the cancel is settled (the step fails and retries)", async () => {
+    failCancel = true;
+    try {
+      const { deletionId, row } = await deleteMember({ subscriptionId: `sub_w${run}`, customerId: `cus_w${run}` });
+      assert.deepEqual(calls, [], "no cancel landed, no customer delete");
+      assert.deepEqual([row.steps.billing_cancel?.status, row.steps.billing_customer_delete?.status], ["pending", "pending"]);
+      assert.equal(row.billingCustomerId, `cus_w${run}`);
+      failCancel = false;
+      const { runWebPurgeStep } = await import("@/lib/services/account-deletion");
+      assert.deepEqual(await runWebPurgeStep(deletionId, "billing_cancel", { now: new Date() }), { status: "done" });
+      assert.deepEqual(await runWebPurgeStep(deletionId, "billing_customer_delete", { now: new Date() }), { status: "done" });
+      assert.deepEqual(calls, [`cancelNow sub_w${run}`, `deleteCustomer cus_w${run}`]);
+    } finally {
+      failCancel = false;
+    }
+  });
+
+  it("H1: a subscription with no current-provider customer is recorded retired_provider, never sent to the provider, alerted with ids only", async () => {
+    for (const billing of [
+      { subscriptionId: `sub_r${run}`, customerId: null },
+      // A customer of another provider (billingProvider names a different adapter): not ours to cancel or delete.
+      { subscriptionId: `sub_o${run}`, customerId: `cus_o${run}`, provider: "previous" },
+    ]) {
+      const { deletionId, row } = await deleteMember(billing);
+      assert.deepEqual(calls, [], `${billing.subscriptionId}: no provider call`);
+      assert.equal(row.steps.billing_cancel?.status, "retired_provider", billing.subscriptionId);
+      assert.equal(row.steps.billing_customer_delete?.status, "skipped", "no current-provider customer to delete");
+      assert.equal(row.billingSubscriptionId, billing.subscriptionId, "the id stays for the owner");
+      assert.equal(row.completedAt, null, "the deletion stays open");
+      assert.equal(exceptions.length, 1, "one Sentry error");
+      const ctx = exceptions[0]!.context as { tags?: Record<string, string>; extra?: Record<string, unknown> };
+      assert.deepEqual(ctx.extra, { deletionId, subscriptionId: billing.subscriptionId });
+      assert.ok(!JSON.stringify(exceptions[0]).includes("@test.invalid"), "no email");
+      // Retried (the worker, the inline attempt again): settled, no call, no second alert.
+      const { runWebPurgeStep } = await import("@/lib/services/account-deletion");
+      assert.deepEqual(await runWebPurgeStep(deletionId, "billing_cancel", { now: new Date() }), { status: "retired_provider" });
+      assert.deepEqual(calls, []);
+      assert.equal(exceptions.length, 1);
+    }
   });
 });

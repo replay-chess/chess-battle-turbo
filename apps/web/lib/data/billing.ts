@@ -9,11 +9,15 @@
 //      that one waits for the lifetime grant like any other activation;
 //   2. read the billing columns (one statement);
 //   3. a payment failure recorded after the pending checkout started → failed {declined};
-//   4. the provider is asked only from the API (`provider: true`), only once the return has waited > 6 s, and only on
-//      `force=1` or when the per-user PROVIDER_ACTIVATION_LIMIT bucket allows one check per 5 s. The checkout is the
-//      URL's `checkout_id` (the provider appends it to our success URL) or the row's pending one, and it must be the
-//      viewer's: its customer's external id is our reference, or its customer is the row's provider customer. A
-//      foreign or unknown checkout is never acted on (pending, a warn log, no write). Then by its state:
+//   4. the provider is asked only from the API (`provider: true`), only once the return has waited > 6 s, and only when
+//      the per-user bucket allows it: PROVIDER_ACTIVATION_LIMIT (1 / 5 s) for a poll, PROVIDER_FORCE_ACTIVATION_LIMITS
+//      (1 / 5 s and 6 / min) for `force=1` (security review M4: Check Again is limited too); a throttled request answers
+//      the stored state. Only the row's own pending checkout is ever asked about (M4): a URL `checkout_id` that is not
+//      the row's `pendingCheckoutSessionId` is refused before any provider call, answered like a foreign checkout (a
+//      second tab's checkout then waits for its webhook). The checkout must also be the viewer's at the provider: its
+//      customer's external id is our reference, or its customer is the row's provider customer. A foreign or unknown
+//      checkout is never acted on (pending, a warn log, no write). Every provider call spends from the global budget
+//      (lib/billing/provider-budget.ts): spent → pending on a poll, 429 on `force=1`. Then by the checkout's state:
 //        - paid → the orders it created: a lifetime order → applyLifetimeOrder; else its subscription (the order's, else
 //          the customer's primary one) → applySubscriptionSnapshot. Both are the webhook's own compare-and-set (event
 //          time = the provider object's own time, never now()), so a self-heal and a late webhook agree; entitled →
@@ -24,7 +28,7 @@
 //   5. otherwise pending.
 // No URL parameter is ever proof of payment: only the provider's own checkout, read server-side.
 import type { ActivationData, ActivationQuery } from "@repo/contracts/http/billing";
-import { ACTIVATION_PROVIDER_AFTER_MS, PROVIDER_ACTIVATION_LIMIT } from "@repo/contracts/http/billing";
+import { ACTIVATION_PROVIDER_AFTER_MS, PROVIDER_ACTIVATION_LIMIT, PROVIDER_FORCE_ACTIVATION_LIMITS } from "@repo/contracts/http/billing";
 import type { Entitlement } from "@repo/contracts/http/me";
 import { ApiError } from "@/lib/api/api-error";
 import type { Viewer } from "@/lib/auth/viewer";
@@ -75,8 +79,11 @@ export interface ActivationDeps {
   readRow(userId: bigint): Promise<ActivationRow | null>;
   /** The configured billing provider (`billingProvider()`): null when not configured; throws BillingConfigError on an unsafe config. */
   provider(): BillingProvider | null;
-  /** PROVIDER_ACTIVATION_LIMIT (1 / 5 s per user): true when this request may ask the provider. */
-  allowProviderCheck(clerkUserId: string): Promise<boolean>;
+  /**
+   * True when this request may ask the provider: PROVIDER_ACTIVATION_LIMIT (1 / 5 s per user) for a poll,
+   * PROVIDER_FORCE_ACTIVATION_LIMITS (1 / 5 s and 6 / min per user) for `force=1`.
+   */
+  allowProviderCheck(clerkUserId: string, opts?: { force: boolean }): Promise<boolean>;
   /** entitlement.ts applySubscriptionSnapshot (the webhook's compare-and-set). */
   applySubscription(snapshot: SubscriptionSnapshot, options: ApplyOptions): Promise<ApplyOutcome>;
   /** entitlement.ts applyLifetimeOrder (the webhook's lifetime grant, same compare-and-set). */
@@ -226,7 +233,7 @@ export async function resolveActivation(
   const checkoutId = params.checkout_id ?? row?.pendingCheckoutSessionId ?? null;
   const waitedEnough = declined || !pendingAt || now.getTime() - pendingAt.getTime() > ACTIVATION_PROVIDER_AFTER_MS;
   if (!opts.provider || !row || !waitedEnough || !checkoutId) return notActive(false);
-  if (!force && !(await d.allowProviderCheck(viewer.clerkUserId))) return notActive(false);
+  if (!(await d.allowProviderCheck(viewer.clerkUserId, { force }))) return notActive(false);
 
   let provider: BillingProvider | null;
   try {
@@ -238,6 +245,11 @@ export async function resolveActivation(
   }
   if (!provider) {
     if (force) throw notConfigured();
+    return notActive(false);
+  }
+  // M4: only the checkout this row recorded is ever looked up; any other id costs no provider call.
+  if (checkoutId !== row.pendingCheckoutSessionId) {
+    d.warn("billing.activation_foreign_checkout", { user: viewer.ref });
     return notActive(false);
   }
 
@@ -275,6 +287,8 @@ export async function resolveActivation(
     }
     return notActive(true);
   } catch (err) {
+    // The global provider budget is spent (lib/billing/provider-budget.ts): a poll keeps waiting, Check Again gets the 429.
+    if (err instanceof ApiError && err.code === "rate_limited" && !force) return notActive(false);
     if (err instanceof ApiError) throw err;
     if (force) throw err instanceof BillingConfigError ? notConfigured() : upstreamUnavailable(err);
     d.warn("billing.activation_check_failed", { user: viewer.ref, error: err instanceof BillingProviderError ? err.kind : err instanceof Error ? err.name : "unknown" });
@@ -293,11 +307,12 @@ export async function getActivation(
 }
 
 async function defaultActivationDeps(): Promise<ActivationDeps> {
-  const [{ prisma }, { logger }, { billingProvider }, { entitlementOf, isPaywallEnabled }] = await Promise.all([
+  const [{ prisma }, { logger }, { billingProvider }, { entitlementOf, isPaywallEnabled }, { budgetedBillingProvider }] = await Promise.all([
     import("@/lib/prisma"),
     import("@/lib/logger"),
     import("@/lib/billing/providers"),
     import("@/lib/auth/membership"),
+    import("@/lib/billing/provider-budget"),
   ]);
   return {
     async readRow(userId) {
@@ -316,10 +331,13 @@ async function defaultActivationDeps(): Promise<ActivationDeps> {
         lastPaymentFailedAt: r.lastPaymentFailedAt ?? null,
       };
     },
-    provider: () => billingProvider(),
-    async allowProviderCheck(clerkUserId) {
+    provider: () => {
+      const provider = billingProvider();
+      return provider ? budgetedBillingProvider(provider) : null;
+    },
+    async allowProviderCheck(clerkUserId, opts) {
       const { checkRateLimit } = await import("@/lib/rate-limit-db");
-      return (await checkRateLimit([PROVIDER_ACTIVATION_LIMIT], { clerkUserId, ip: null })).allowed;
+      return (await checkRateLimit(opts?.force ? PROVIDER_FORCE_ACTIVATION_LIMITS : [PROVIDER_ACTIVATION_LIMIT], { clerkUserId, ip: null })).allowed;
     },
     applySubscription: async (snapshot, options) => (await import("@/lib/billing/entitlement")).applySubscriptionSnapshot(snapshot, options),
     applyLifetime: async (order, options) => (await import("@/lib/billing/entitlement")).applyLifetimeOrder(order, options),

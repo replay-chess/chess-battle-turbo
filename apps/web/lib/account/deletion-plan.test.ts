@@ -12,6 +12,7 @@ import {
   isPurgeComplete,
   maskEmail,
   nextPurgeStep,
+  normalisePurgeSteps,
   PURGE_MAX_ATTEMPTS,
   PURGE_STEPS,
   purgeJobDedupeKey,
@@ -54,14 +55,15 @@ describe("confirmation and masking", () => {
 });
 
 describe("initial purge steps by source (§8.12 2b)", () => {
-  const facts = { source: "user" as const, subscriptionId: "sub_1", subscriptionStatus: "active", hasLichessToken: false, hasEmail: true };
+  const facts = { source: "user" as const, subscriptionId: "sub_1", subscriptionStatus: "active", hasBillingCustomer: true, hasLichessToken: false, hasEmail: true };
 
-  it("a member with a live subscription: cancel and Clerk delete pending, no token to revoke", () => {
+  it("a member with a live subscription: cancel, the billing customer's delete and Clerk delete pending, no token to revoke", () => {
     const s = initialPurgeSteps(facts);
     assert.deepEqual(
       PURGE_STEPS.map((k) => [k, s[k].status]),
       [
         ["billing_cancel", "pending"],
+        ["billing_customer_delete", "pending"],
         ["clerk_delete", "pending"],
         ["lichess_revoke", "skipped"],
         ["r2_delete", "pending"],
@@ -81,6 +83,23 @@ describe("initial purge steps by source (§8.12 2b)", () => {
     assert.equal(initialPurgeSteps({ ...facts, subscriptionStatus: "on_hold" }).billing_cancel.status, "pending");
     assert.equal(initialPurgeSteps({ ...facts, hasLichessToken: true }).lichess_revoke.status, "pending");
     assert.equal(initialPurgeSteps({ ...facts, hasEmail: false }).confirmation_email.status, "skipped");
+  });
+
+  it("security review M5: the billing customer is deleted whenever the row holds one (a lifetime buyer too: nothing to cancel, the email still freed)", () => {
+    const lifetime = initialPurgeSteps({ ...facts, subscriptionId: null, subscriptionStatus: "active" });
+    assert.deepEqual([lifetime.billing_cancel.status, lifetime.billing_customer_delete.status], ["skipped", "pending"]);
+    assert.equal(initialPurgeSteps({ ...facts, hasBillingCustomer: false }).billing_customer_delete.status, "skipped");
+    // A deletion opened before this step existed: pending, run against the stored customer id (NULL → skipped).
+    assert.equal(normalisePurgeSteps({ billing_cancel: { status: "done", attempts: 1, lastError: null, doneAt: now.toISOString() } }).billing_customer_delete.status, "pending");
+  });
+
+  it("security review H1: a retired provider's subscription is its own settled-but-open status: read back, never retried, never complete", () => {
+    const retired = { status: "retired_provider" as const, attempts: 1, lastError: "retired_provider", doneAt: null };
+    const steps = normalisePurgeSteps({ ...initialPurgeSteps(facts), billing_cancel: retired });
+    assert.deepEqual(steps.billing_cancel, retired);
+    assert.notEqual(nextPurgeStep(steps), "billing_cancel", "never picked up again");
+    const rest = Object.fromEntries(Object.entries(steps).map(([k, v]) => [k, k === "billing_cancel" ? v : { ...v, status: "done" }])) as PurgeSteps;
+    assert.equal(isPurgeComplete(rest), false, "the owner must cancel it at the old provider");
   });
 
   it("the web-run steps and the attempt limit agree with the internal contract (INT-P1)", () => {
@@ -124,13 +143,13 @@ describe("step machine", () => {
   });
 
   it("runs the steps in order and completes when every one is done or skipped", () => {
-    let steps: PurgeSteps = initialPurgeSteps({ source: "clerk", subscriptionId: "sub_1", subscriptionStatus: "active", hasLichessToken: false, hasEmail: true });
+    let steps: PurgeSteps = initialPurgeSteps({ source: "clerk", subscriptionId: "sub_1", subscriptionStatus: "active", hasBillingCustomer: true, hasLichessToken: false, hasEmail: true });
     const order: string[] = [];
     for (let step = nextPurgeStep(steps); step; step = nextPurgeStep(steps)) {
       order.push(step);
       steps = { ...steps, [step]: applyStepResult(steps[step], { ok: true }, now).state };
     }
-    assert.deepEqual(order, ["billing_cancel", "r2_delete", "posthog_delete", "confirmation_email"]);
+    assert.deepEqual(order, ["billing_cancel", "billing_customer_delete", "r2_delete", "posthog_delete", "confirmation_email"]);
     assert.equal(isPurgeComplete(steps), true);
     assert.equal(isPurgeComplete({ ...steps, r2_delete: { status: "failed", attempts: 10, lastError: "x", doneAt: null } }), false);
   });

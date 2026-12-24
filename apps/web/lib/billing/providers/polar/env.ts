@@ -9,8 +9,11 @@
 //   POLAR_API_BASE_URL             test builds only (APP_ENV=test): the local fake (e.g. http://127.0.0.1:4010/polar);
 //                                  refused (thrown) anywhere else and for any non-loopback host
 //
-// A token without a server, a sandbox server in production, a production server outside production, or an override
-// outside a test build throws BillingConfigError at first use: the routes answer 503, the webhook refuses deliveries.
+// A token without a server, a sandbox server in production, a production server outside production, a sandbox server
+// returning buyers to the production site, APP_ENV disagreeing with the Vercel deployment (polarServerProblems), or an
+// override outside a test build throws BillingConfigError at first use: the routes answer 503, the webhook refuses
+// deliveries.
+import { BASE_URL } from "../../../seo";
 import { BillingConfigError } from "../types";
 
 type Env = Readonly<Record<string, string | undefined>>;
@@ -61,14 +64,55 @@ export function polarBaseOverride(env: Env): string | null {
   return `${url.origin}${url.pathname}`.replace(/\/+$/, "");
 }
 
-/** The server this environment must use; throws on a missing or mismatched POLAR_SERVER. */
-export function polarServer(env: Env): PolarServer {
+/** The production site's hosts (lib/seo BASE_URL and its apex): a sandbox server must never take payments there. */
+export const PRODUCTION_HOSTS: ReadonlySet<string> = new Set([new URL(BASE_URL).hostname, new URL(BASE_URL).hostname.replace(/^www\./, "")]);
+
+function hostOf(raw: string | undefined): string | null {
+  const v = raw?.trim();
+  if (!v) return null;
+  try {
+    // VERCEL_PROJECT_PRODUCTION_URL is a bare host ("www.example.com"); BILLING_RETURN_ORIGIN is a URL.
+    return new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(v) ? v : `https://${v}`).hostname.toLowerCase();
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Every reason this environment's server setting is unsafe (empty when it is safe). Pure, so the launch preflight can
+ * judge a deployment's env (read from the hosting project) with the same rule the app applies at first use.
+ *
+ * Security review L2: APP_ENV alone is not trusted. Vercel's own signal (`VERCEL_ENV`, set by the platform, not the
+ * owner) and the production domain back it up:
+ *   - APP_ENV production on a Vercel deployment that is not `production` (a preview of the prod project) is refused;
+ *   - a Vercel `production` deployment that serves the production domain (`VERCEL_PROJECT_PRODUCTION_URL`) or returns
+ *     buyers to it (`BILLING_RETURN_ORIGIN`) must be APP_ENV production. VERCEL_ENV=production alone is not enough:
+ *     the dev project's production branch is `dev`, so the dev deployment is a Vercel `production` one too;
+ *   - POLAR_SERVER=sandbox is refused whenever buyers return to the production domain (a test card must never grant
+ *     access on the real site), whatever APP_ENV says.
+ */
+export function polarServerProblems(env: Env): string[] {
+  const problems: string[] = [];
   const raw = env.POLAR_SERVER?.trim();
-  if (raw !== "sandbox" && raw !== "production") throw new BillingConfigError('POLAR_SERVER must be "sandbox" or "production"');
+  if (raw !== "sandbox" && raw !== "production") problems.push('POLAR_SERVER must be "sandbox" or "production"');
   const prod = isProductionApp(env);
-  if (prod && raw !== "production") throw new BillingConfigError("a production app must use POLAR_SERVER=production");
-  if (!prod && raw === "production") throw new BillingConfigError("only a production app may use POLAR_SERVER=production");
-  return raw;
+  const vercelEnv = env.VERCEL_ENV?.trim() || null;
+  const returnHost = hostOf(env.BILLING_RETURN_ORIGIN);
+  const returnsToProduction = returnHost !== null && PRODUCTION_HOSTS.has(returnHost);
+  const servesProduction = returnsToProduction || PRODUCTION_HOSTS.has(hostOf(env.VERCEL_PROJECT_PRODUCTION_URL) ?? "");
+  if (prod && vercelEnv !== null && vercelEnv !== "production") problems.push(`APP_ENV is production on a Vercel "${vercelEnv}" deployment`);
+  if (!prod && vercelEnv === "production" && servesProduction) problems.push("the production deployment must set APP_ENV=production");
+  if (raw === "sandbox" && returnsToProduction) problems.push("POLAR_SERVER=sandbox is refused when BILLING_RETURN_ORIGIN is the production site");
+  if (prod && raw === "sandbox") problems.push("a production app must use POLAR_SERVER=production");
+  if (!prod && raw === "production") problems.push("only a production app may use POLAR_SERVER=production");
+  return problems;
+}
+
+/** The server this environment must use; throws on a missing or mismatched POLAR_SERVER (polarServerProblems). */
+export function polarServer(env: Env): PolarServer {
+  const problems = polarServerProblems(env);
+  if (problems.length > 0) throw new BillingConfigError(problems[0]!);
+  return env.POLAR_SERVER!.trim() as PolarServer;
 }
 
 function id(env: Env, name: string): string | null {

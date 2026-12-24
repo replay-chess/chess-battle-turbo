@@ -3,7 +3,11 @@
 // wrote `account_deletions` with the hashes, the sealed address and the step states, and queued this job); what is left
 // lives at outside parties, one step each (@repo/domain/account/deletion-plan PURGE_STEPS, in order):
 //
-//   billing_cancel    web (INT-P1): cancels the subscription through the provider seam; the web nulls the subscription id
+//   billing_cancel    web (INT-P1): cancels the subscription through the provider seam; the web nulls the subscription id.
+//                     A subscription of a retired billing provider is recorded `retired_provider` by the web (never
+//                     sent to the current provider; Sentry there): settled here, the deletion stays open for the owner
+//   billing_customer_delete web (INT-P1): deletes and anonymises the provider's customer once the cancel is settled
+//                     (the email is free again for a later account); the web nulls the customer id
 //   clerk_delete      web (INT-P1): deletes the Clerk user (a fake below production); the web nulls clerkUserId
 //   lichess_revoke    worker: P4 keeps no Lichess token (F-API-3), so this is `skipped` at creation; a pending one with
 //                     no token left settles `skipped` here too
@@ -29,6 +33,7 @@ import {
   applyStepResult,
   isPurgeComplete,
   normalisePurgeSteps,
+  purgeStepStateOf,
   PURGE_STEPS,
   type PurgeStep,
   type PurgeSteps,
@@ -132,17 +137,8 @@ export function normaliseSteps(raw: unknown): PurgeSteps {
   return normalisePurgeSteps(raw);
 }
 
-function stateOf(v: unknown): StepState | null {
-  if (!v || typeof v !== "object") return null;
-  const s = v as Partial<StepState>;
-  if (s.status !== "pending" && s.status !== "done" && s.status !== "skipped" && s.status !== "failed") return null;
-  return {
-    status: s.status,
-    attempts: typeof s.attempts === "number" ? s.attempts : 0,
-    lastError: typeof s.lastError === "string" ? s.lastError : null,
-    doneAt: typeof s.doneAt === "string" ? s.doneAt : null,
-  };
-}
+/** The domain's reader: every status this build knows (`retired_provider` included, never mistaken for missing). */
+const stateOf = purgeStepStateOf;
 
 const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e)).replace(/\s+/g, " ").slice(0, 300);
 const isWebStep = (s: PurgeStep): s is WebPurgeStep => (WEB_PURGE_STEPS as readonly string[]).includes(s);

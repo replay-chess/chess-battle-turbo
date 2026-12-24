@@ -162,8 +162,12 @@ export interface PaymentMethodSnapshot {
   lastUsedAt: string | null;
 }
 
-/** Per-call options (the routes' own deadlines). */
-export type CallOptions = { timeoutMs?: number; signal?: AbortSignal };
+/**
+ * Per-call options (the routes' own deadlines). `retry: false` turns off the adapter's one retry of a read: the
+ * webhook answers within the provider's 10 s window, so its calls get one short attempt each and a failure is retried
+ * by the provider's redelivery instead (security review M1).
+ */
+export type CallOptions = { timeoutMs?: number; signal?: AbortSignal; retry?: boolean };
 
 /** A verified webhook delivery (signature, timestamp and size checked by the adapter). */
 export interface VerifiedDelivery {
@@ -267,16 +271,20 @@ export interface BillingProvider {
   /** The customer whose external id is `customerRef`, or null. */
   findCustomerByRef(customerRef: string, options?: CallOptions): Promise<string | null>;
   updateCustomerEmail(customerId: string, email: string): Promise<void>;
+  /** Account deletion (M5): delete the customer and anonymise its personal data at the provider, which also ends its
+   *  live subscriptions and frees its email and external id for a later sign-up. Idempotent: an unknown or already
+   *  deleted customer is done. */
+  deleteCustomer(customerId: string): Promise<void>;
 
   // subscriptions
   listSubscriptions(customerId: string, options?: CallOptions): Promise<SubscriptionSnapshot[]>;
   retrieveSubscription(subscriptionId: string, options?: CallOptions): Promise<SubscriptionSnapshot>;
   /** Cancel at the end of the current period (or the trial): no further charge. */
-  scheduleCancel(subscriptionId: string, input: { reason?: string | null; comment?: string | null }): Promise<void>;
+  scheduleCancel(subscriptionId: string, input: { reason?: string | null; comment?: string | null }, options?: CallOptions): Promise<void>;
   /** Undo a period-end cancellation. */
   undoScheduledCancel(subscriptionId: string): Promise<void>;
   /** End the subscription now (no refund): account deletion, refunds, lifetime upgrade, duplicates. Idempotent. */
-  cancelNow(subscriptionId: string): Promise<void>;
+  cancelNow(subscriptionId: string, options?: CallOptions): Promise<void>;
   changePlan(subscriptionId: string, request: { productId: string; timing: PlanChangeTiming }): Promise<void>;
   /** Drop a plan change scheduled for the period end. */
   cancelPlanChange(subscriptionId: string): Promise<void>;
@@ -294,7 +302,11 @@ export interface BillingProvider {
   invoiceUrl(orderId: string): Promise<string>;
   listPaymentMethods(customerId: string, options?: CallOptions): Promise<PaymentMethodSnapshot[]>;
   /** Refund (part of) a paid order. Server-side callers only (admin, support script, the lifetime-upgrade rule). */
-  refund(orderId: string, input: { amountCents: number; reason: Exclude<RefundReason, "dispute_prevention">; comment: string | null }): Promise<{ refundId: string }>;
+  refund(
+    orderId: string,
+    input: { amountCents: number; reason: Exclude<RefundReason, "dispute_prevention">; comment: string | null },
+    options?: CallOptions,
+  ): Promise<{ refundId: string }>;
 
   // portal
   /** A short-lived customer portal URL for this customer only. */

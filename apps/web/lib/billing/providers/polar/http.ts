@@ -3,7 +3,11 @@
 //   - carries `Authorization: Bearer <token>` and `Polar-Version: <POLAR_API_VERSION>` (polar-api-notes §1);
 //   - is bounded by a timeout (AbortSignal), default 5 s;
 //   - is retried once only when it is a GET and the failure is a timeout, a network error, a 5xx or a 429 whose
-//     Retry-After is ≤ 2 s (never a write: Polar has no idempotency keys, a retried POST could charge or refund twice);
+//     Retry-After is ≤ 2 s, or a DELETE whose connection failed before any response (a reused keep-alive socket the
+//     server had closed); never a POST or PATCH (Polar has no idempotency keys, a retried POST could refund twice).
+//     `retry: false` (the webhook's calls: the provider's 10 s answer window) turns the retry off;
+//   - a connection failure carries the runtime's error code (`UND_ERR_SOCKET`, `ECONNRESET`) as the error's code, for
+//     the logs (never the message or the URL);
 //   - maps failures to BillingProviderError (kind + status + Polar's error name), never echoing a response body (it can
 //     hold names and emails) into an error message or a log.
 import { BillingProviderError, type CallOptions } from "../types";
@@ -74,6 +78,17 @@ async function toError(res: Response): Promise<BillingProviderError> {
   return new BillingProviderError(`provider rejected the request (${s}${code ? ` ${code}` : ""})`, "rejected", s, code);
 }
 
+/** The runtime's code of a failed connection (`fetch failed` → cause.code), when it is a short code token. */
+export function connectionCode(err: unknown): string | null {
+  const code = (err as { cause?: { code?: unknown } } | null)?.cause?.code;
+  return typeof code === "string" && /^[A-Z0-9_]{1,40}$/.test(code) ? code : null;
+}
+
+/** A failure before any response arrived (the request may never have reached the provider). */
+function beforeResponse(err: unknown): boolean {
+  return err instanceof BillingProviderError && err.kind === "unavailable" && err.status === null;
+}
+
 function isRetryable(err: unknown): boolean {
   if (err instanceof BillingProviderError) {
     if (err.kind === "unavailable" || err.kind === "timeout") return true;
@@ -107,7 +122,8 @@ export function createHttp(config: HttpConfig) {
     } catch (err) {
       const name = err instanceof Error ? err.name : "";
       if (name === "TimeoutError" || name === "AbortError") throw new BillingProviderError("provider timed out", "timeout");
-      throw new BillingProviderError("provider unreachable", "unavailable");
+      // No response at all (status null): the connection failed. Only the cause's code is kept.
+      throw new BillingProviderError("provider unreachable", "unavailable", null, connectionCode(err));
     }
     if (!res.ok) throw await toError(res);
     if (options.expect === "none" || res.status === 204) return undefined as T;
@@ -122,7 +138,9 @@ export function createHttp(config: HttpConfig) {
     try {
       return await once<T>(method, path, options);
     } catch (err) {
-      if (method !== "GET" || !isRetryable(err)) throw err;
+      if (options.retry === false) throw err;
+      const again = method === "GET" ? isRetryable(err) : method === "DELETE" && beforeResponse(err);
+      if (!again) throw err;
       const wait = err instanceof BillingProviderError && err.retryAfterSec ? err.retryAfterSec * 1000 : 250;
       await new Promise((r) => setTimeout(r, wait));
       return once<T>(method, path, options);

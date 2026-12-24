@@ -24,7 +24,7 @@ import { entitlementOf, isPaywallEnabled } from "@/lib/auth/membership";
 import type { Viewer, ViewerBillingRow } from "@/lib/auth/viewer";
 import { kickAt, pauseEdgeJobSql, utcDay } from "@/lib/notify/jobs.server";
 import { recordBillingProviderLatency } from "@/lib/p10/metrics.server";
-import { appUrl } from "@/lib/site-url";
+import { BASE_URL } from "@/lib/seo";
 import { applyLifetimeOrder, applySubscriptionSnapshot, summarizeUserEntitlement } from "./entitlement";
 import { LIFETIME_INTERVAL, pickPrimarySubscription } from "./entitlement-rules";
 import { captureMembershipEvent } from "./membership-events.server";
@@ -34,8 +34,9 @@ import { BILLING_PLANS, resolvePlanFromProductId, type PlanKey } from "./plans";
 import { BillingNotConfiguredError, getProductCatalog, getProductIdForPlan } from "./products";
 import { billingProvider } from "./providers";
 import { BillingConfigError, BillingProviderError, type BillingProvider, type SubscriptionSnapshot } from "./providers/types";
-import { safeActivationPath } from "./return-url";
+import { resolveAppOrigin, safeActivationPath } from "./return-url";
 import { decidePlanChange, isPlanChangeRejection, type CurrentPlanKey, type PlanChangePreview } from "./subscription-action-rules";
+import { budgetedBillingProvider } from "./provider-budget";
 import { timedBillingProvider } from "./timed-api";
 import { isSubscriptionInTrial } from "./trial-rules";
 import { estimateProration } from "./proration-estimate";
@@ -77,8 +78,12 @@ export function meteredBillingProvider(): BillingProvider | null {
   return provider ? timedBillingProvider(provider, recordBillingProviderLatency) : null;
 }
 
-/** The provider, or 503 `not_configured` (no provider here, or an unsafe configuration). */
-export async function requireBillingApi(): Promise<BillingProvider> {
+/**
+ * The provider, or 503 `not_configured` (no provider here, or an unsafe configuration). By default every call spends
+ * from the global provider-call budget (security review M4, lib/billing/provider-budget.ts: spent → 429): the member's
+ * own routes. Internal callers (the worker's pause edge and customer sync, the Clerk webhook) pass `budget: false`.
+ */
+export async function requireBillingApi(opts: { budget?: boolean } = {}): Promise<BillingProvider> {
   let provider: BillingProvider | null;
   try {
     provider = meteredBillingProvider();
@@ -87,12 +92,12 @@ export async function requireBillingApi(): Promise<BillingProvider> {
     throw err;
   }
   if (!provider) throw notConfigured();
-  return provider;
+  return opts.budget === false ? provider : budgetedBillingProvider(provider);
 }
 
-/** Production deps for a route (prisma, route()'s after, the request clock). */
-export async function actionDeps(now: Date): Promise<ActionDeps> {
-  const [{ prisma }, api] = await Promise.all([import("@/lib/prisma"), requireBillingApi()]);
+/** Production deps for a route (prisma, route()'s after, the request clock); `budget` as requireBillingApi. */
+export async function actionDeps(now: Date, opts: { budget?: boolean } = {}): Promise<ActionDeps> {
+  const [{ prisma }, api] = await Promise.all([import("@/lib/prisma"), requireBillingApi(opts)]);
   const routeDeps = getRouteDeps();
   return { api, db: prisma as unknown as Db, now, after: routeDeps.after, env: routeDeps.env };
 }
@@ -569,9 +574,12 @@ async function unpause(viewer: Viewer, deps: ActionDeps): Promise<{ membership: 
 }
 
 // ── BIL-13 payment method, BIL-14 portal ─────────────────────────────────────────────────────────────────────────
-/** The absolute return URL of a provider page: this request's origin (dev, prod, a test build), else the site URL. */
-function returnUrlOf(path: string, origin?: string | null): string {
-  return origin ? `${origin}${path}` : appUrl(path);
+/**
+ * The absolute return URL of a provider page (security review L9): BILLING_RETURN_ORIGIN's origin, else the canonical
+ * site — the checkout's own rule (lib/billing/checkout.ts `origin`), never the request's Host.
+ */
+export function billingReturnUrl(path: string, env: Readonly<Record<string, string | undefined>>): string {
+  return `${resolveAppOrigin({ BILLING_RETURN_ORIGIN: env.BILLING_RETURN_ORIGIN }, BASE_URL)}${path}`;
 }
 
 /**
@@ -579,11 +587,11 @@ function returnUrlOf(path: string, origin?: string | null): string {
  * for the member's own customer that returns to `/settings/membership?payment=updated` (the page then makes one
  * `POST /api/billing/refresh`). No expiry is reported (null).
  */
-export async function paymentMethodLink(viewer: Viewer, deps: ActionDeps, origin?: string | null): Promise<{ paymentLink: string; expiresOn: string | null }> {
+export async function paymentMethodLink(viewer: Viewer, deps: ActionDeps): Promise<{ paymentLink: string; expiresOn: string | null }> {
   const customerId = viewer.billing.billingCustomerId;
   if (!customerId) throw new ApiError("not_found", { message: "You do not have a membership yet.", details: { reason: "no_subscription" } });
   try {
-    const { url } = await deps.api.portalSession(customerId, returnUrlOf(PAYMENT_RETURN_PATH, origin));
+    const { url } = await deps.api.portalSession(customerId, billingReturnUrl(PAYMENT_RETURN_PATH, deps.env));
     return { paymentLink: url, expiresOn: null };
   } catch (err) {
     throw providerError(err, "error");
@@ -592,14 +600,18 @@ export async function paymentMethodLink(viewer: Viewer, deps: ActionDeps, origin
 
 /**
  * BIL-14: a portal session for the viewer's own customer (from the users row, never the request). The return URL is an
- * allow-listed path on our origin (`returnPath` when it is one, else the membership page).
+ * allow-listed path (`returnPath` when it is one, else the membership page) on the billing return origin.
  */
-export async function portalUrl(viewer: Viewer, api: BillingProvider, options: { origin?: string | null; returnPath?: string | null } = {}): Promise<string> {
+export async function portalUrl(
+  viewer: Viewer,
+  api: BillingProvider,
+  options: { env: Readonly<Record<string, string | undefined>>; returnPath?: string | null },
+): Promise<string> {
   const customerId = viewer.billing.billingCustomerId;
   if (!customerId) throw new ApiError("not_found", { message: "There is no billing account yet.", details: { reason: "no_customer" } });
   const path = safeActivationPath(options.returnPath) ?? MEMBERSHIP_PATH;
   try {
-    return (await api.portalSession(customerId, returnUrlOf(path, options.origin))).url;
+    return (await api.portalSession(customerId, billingReturnUrl(path, options.env))).url;
   } catch (err) {
     throw providerError(err, "error");
   }

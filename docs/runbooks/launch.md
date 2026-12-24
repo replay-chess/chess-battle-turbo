@@ -165,6 +165,14 @@ pnpm --filter web exec tsx scripts/launch/check-env.ts --no-code --no-oci --verc
 pnpm --filter web exec tsx scripts/launch/check-env.ts --no-code --no-oci --env-file ~/replay-launch/worker.env --service worker --environment production
 ```
 
+P6's `retired billing` part (security review H1) counts, on `OLD_DIRECT_URL`, the members still entitled through a
+retired billing provider (a subscription id or the retired customer column, and no current billing customer). The owner
+confirmed there are none; above 0 the row is red. Cancel each at the old provider and end the row, or, only with a
+written reason in the window notes, acknowledge the exact count: `--ack-retired-billing=<n>` (a different count is red
+again). P6's `deployment env` part (security review L2) reads `APP_ENV`, `POLAR_SERVER` and `BILLING_RETURN_ORIGIN` of
+the Vercel `replay-chess` Production env (with `VERCEL_API_TOKEN`, `VERCEL_TEAM_ID`, `VERCEL_PROJECT_ID_PROD`) and judges
+them with the app's own guard; without the token it is the manual tick `P6.polar-deployment-env-manual`.
+
 Known reds to clear before G0 (from the stage-A build; each is an owner item in `accounts.md`): P0 (renewal ≥ launch +
 730 d, auto-renew), P2 rule 3 (owner tick `P2.rehearsal-0` after rehearsal 0 on the real dump; the local synthetic
 rehearsals report `rehearsal: "R0-local"` and deliberately do not count), P13 (legal text), P16 (Vercel Pro), P17 (dev
@@ -572,7 +580,8 @@ resume with `--from <step>`. Steps (variant `full`): `system-users`, `play-colum
 `--apply`: legacy tournaments get slugs and arena rows; from here the one-way rule of §2 holds; its silent
 `MILESTONES_EVALUATE` jobs for frozen podiums wait in the queue until the worker starts at step 12; reported
 `not-in-variant` under `early`),
-`clerk-claims` (step 13: the owner answers the 20-user claims sample), `reconcile-billing` (step 14, §13), `bank-weakness`.
+`clerk-claims` (step 13: the owner answers the 20-user claims sample), `reconcile-billing` (step 14, §13; a failed read
+stops the launch, no waiver: security review H1), `bank-weakness`.
 `--revalidate-url` purges the catalogue tags on the deployment serving production; when the deployment's own URL answers
 401 (Deployment Protection), leave it out: step 14's explicit purge on `www` covers every catalogue tag. A data fix
 needs a reviewed one-off SQL file and its own typed line (`I am running <file> on the Neon branch production of project
@@ -684,9 +693,12 @@ pnpm --filter web exec tsx scripts/launch/backfill-all.ts --only reconcile-billi
 Type before the `--apply` line:
 `I am applying the billing reconcile to the Neon branch production of project replay-chess`
 
-Pass: 0 differences after the re-read. Then, when the 20-user claims sample of step 9 passed, Vercel `replay-chess`
-Production env `MIDDLEWARE_MEMBER_GATE=on` and a redeploy of the same build (≈ 2 min). If not: keep the gate off (the
-page-level checks still hold) and fix later.
+Pass: 0 differences and 0 failed reads after the re-read. A failed read (a stored subscription the provider cannot
+account for, e.g. a row still entitled through a retired provider) is a hard stop (security review H1): `--apply`
+writes nothing while one exists, and step 17 does not start until the row is fixed (cancelled at the old provider and
+ended) and a re-run reads 0. Then, when the 20-user claims sample of step 9 passed, Vercel `replay-chess` Production env
+`MIDDLEWARE_MEMBER_GATE=on` and a redeploy of the same build (≈ 2 min). If only the member gate cannot go on: keep it
+off (the page-level checks still hold) and fix later.
 
 **Then, still before opening: B-L3 (the PostHog alias, plan step 19) runs now** (P13-D47; verify-1 re-run CD, "PostHog
 merge rule"). The old site identified people with their `googleId`, so their PostHog persons are identified; PostHog
@@ -942,7 +954,9 @@ the provider's API except through that module, preflight P6's read-only checks, 
   `POLAR_SERVER=production` with `APP_ENV=production`, the access token present (never printed), the three products
   (`GET /v1/products/{id}`: price, interval, trial, tax behaviour, not archived), the endpoint (`GET
   /v1/webhooks/endpoints`: the `www` URL exists once, enabled, `2027-01`, the 20 events) and the organization (`GET
-  /v1/organizations/`: tax inclusive, one subscription per customer). These three reads need `POLAR_PREFLIGHT_READ_TOKEN`;
+  /v1/organizations/`: the settings `polar-setup.ts --org-settings` applies (`ORG_SETTINGS`): tax inclusive, one
+  subscription per customer, prevent trial abuse, proration `invoice`, grace 7 days, portal plan changes and pausing
+  off). These three reads need `POLAR_PREFLIGHT_READ_TOKEN`;
   without it each is a **manual** owner tick (`P6.polar-products-manual`, `P6.polar-webhook-manual`,
   `P6.polar-org-manual`: the same facts confirmed in the dashboard). Rehearsals: `--rehearsal` checks the sandbox
   (`sandbox-api.polar.sh`) and the `next.` endpoint instead. The live checkout proof (`P6.polar-live-checkout`: one
@@ -951,8 +965,13 @@ the provider's API except through that module, preflight P6's read-only checks, 
   second; needs `APP_ENV=production`, the production `POLAR_*` names and `--i-am-in-the-window`) and writes differences
   through `applySubscriptionSnapshot(…, { source: "reconcile" })`. The old site's rows name no subscription of this
   provider (the previous provider had no customers to migrate; its customer column maps to nothing): a stored
-  subscription the provider does not hold is counted `ended` when the row grants nothing, and is a failed read (exit 1,
-  the owner explains it) when the row still claims access.
+  subscription the provider does not hold is counted `ended` when the row grants nothing, and is a failed read when the
+  row still claims access: exit 1, `--apply` writes nothing, and the launch stops until it is fixed (no override).
+- **Production deployment env** (P6 `deployment env`): the app refuses `POLAR_SERVER=sandbox` whenever
+  `BILLING_RETURN_ORIGIN` is the production site, and refuses a Vercel production deployment serving the production
+  domain without `APP_ENV=production` (lib/billing/providers/polar/env.ts `polarServerProblems`); P6 applies the same
+  rule to the values read back from the `replay-chess` project.
+- **`--secret-out`** of `polar-setup.ts` always leaves the file at mode 600 (a fresh file renamed over an existing one).
 - **Window step 18**: end the owner's trial now: `PATCH https://api.polar.sh/v1/subscriptions/<id>` with
   `{"trial_end": "now"}` (from the owner's own tooling with a token holding `subscriptions:write`, or the dashboard's
   "end trial now"); the charge appears as a paid order in the dashboard; the refund is `scripts/billing/refund.ts`

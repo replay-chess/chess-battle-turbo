@@ -1,5 +1,6 @@
 // BIL-13 `POST /api/subscription/payment-method` (phase-10 plan §7.1, §7.3): a provider link where the member saves a
-// new card, returning to `/settings/membership?payment=updated` (the page then makes one `POST /api/billing/refresh`).
+// new card, returning to `/settings/membership?payment=updated` on the billing return origin (BILLING_RETURN_ORIGIN, as
+// the checkout; security review L9) (the page then makes one `POST /api/billing/refresh`).
 // Idempotency-Key required. 404 `not_found {reason:"no_subscription"}`; 502 when the provider fails. 404 while
 // `account-v3` is off (a new route).
 import { accountEndpoints } from "@repo/contracts/http/registry";
@@ -21,7 +22,7 @@ export const POST = route({ ...accountEndpoints.subscriptionPaymentMethod, gate:
   const out = await withIdempotency<PaymentMethodData>(
     rawDb(prisma),
     { userId: viewer.id, key, route: accountEndpoints.subscriptionPaymentMethod.id, hash: requestHash(ctx.body ?? {}), now: ctx.now },
-    async () => ({ status: 200, body: await paymentMethodLink(viewer, deps, new URL(ctx.req.url).origin) }),
+    async () => ({ status: 200, body: await paymentMethodLink(viewer, deps) }),
   );
   return respondWith(out.body, out.replayed ? { headers: { [IDEMPOTENCY_REPLAYED_HEADER]: "true" } } : {});
 });

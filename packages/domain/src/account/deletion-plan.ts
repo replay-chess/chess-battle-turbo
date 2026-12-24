@@ -3,16 +3,24 @@
 // afterwards (every retry is a future-dated job row, never a sleep). Pure: the web's `account-deletion` service runs
 // the transaction plan and the worker's purge job applies `applyStepResult`; both read the same definitions.
 //
-// Provider-neutral step name: `billing_cancel` (CT/internal/account.ts WEB_PURGE_STEPS). A deletion opened before the
-// billing provider move may carry the previous provider's `<provider>_cancel` key instead: `normalisePurgeSteps` reads it.
+// Provider-neutral step names: `billing_cancel` and `billing_customer_delete` (CT/internal/account.ts WEB_PURGE_STEPS).
+// A deletion opened before the billing provider move may carry the previous provider's `<provider>_cancel` key instead:
+// `normalisePurgeSteps` reads it. A subscription the current provider does not hold (a retired provider's, security
+// review H1) ends `billing_cancel` in its own status, `retired_provider`: settled for the machine (never retried), but
+// the deletion stays open (never `completedAt`) until the owner cancels it at the old provider and marks the step done.
 // Imported by path (`@repo/domain/account/deletion-plan`). Pure, no `server-only` guard.
 
 export type DeletionSource = "user" | "clerk" | "admin";
 export type DeletionBlocker = "in_game" | "last_admin" | "hosting_tournament";
 
-/** The purge steps in execution order. `billing_cancel` and `clerk_delete` run on the web (INT-P1). */
+/**
+ * The purge steps in execution order. `billing_cancel`, `billing_customer_delete` and `clerk_delete` run on the web
+ * (INT-P1). `billing_customer_delete` (security review M5) deletes and anonymises the billing provider's customer after
+ * the cancel, so the address is free for a later account (the provider keeps the email unique per organization).
+ */
 export const PURGE_STEPS = [
   "billing_cancel",
+  "billing_customer_delete",
   "clerk_delete",
   "lichess_revoke",
   "r2_delete",
@@ -20,7 +28,8 @@ export const PURGE_STEPS = [
   "confirmation_email",
 ] as const;
 export type PurgeStep = (typeof PURGE_STEPS)[number];
-export type StepStatus = "pending" | "done" | "skipped" | "failed";
+/** `retired_provider`: `billing_cancel` only (H1): the subscription belongs to a retired billing provider; owner action. */
+export type StepStatus = "pending" | "done" | "skipped" | "failed" | "retired_provider";
 
 export interface StepState {
   status: StepStatus;
@@ -78,6 +87,8 @@ export interface StepFacts {
   source: DeletionSource;
   subscriptionId: string | null;
   subscriptionStatus: string | null;
+  /** The member's row holds a billing provider customer (deleted by `billing_customer_delete`). */
+  hasBillingCustomer: boolean;
   /** A third-party token to revoke (P4 keeps none today, so this is false and the step is skipped). */
   hasLichessToken: boolean;
   /** An address to send the confirmation to. */
@@ -88,11 +99,15 @@ function step(status: StepStatus): StepState {
   return { status, attempts: 0, lastError: null, doneAt: null };
 }
 
-/** §8.12 2b: `clerk` skips `clerk_delete` (Clerk already deleted the user); no live subscription skips the cancel. */
+/**
+ * §8.12 2b: `clerk` skips `clerk_delete` (Clerk already deleted the user); no live subscription skips the cancel; no
+ * billing customer skips its delete (a lifetime buyer has nothing to cancel but still has a customer to delete).
+ */
 export function initialPurgeSteps(f: StepFacts): PurgeSteps {
   const liveSubscription = !!f.subscriptionId && !TERMINAL.has(f.subscriptionStatus ?? "");
   return {
     billing_cancel: step(liveSubscription ? "pending" : "skipped"),
+    billing_customer_delete: step(f.hasBillingCustomer ? "pending" : "skipped"),
     clerk_delete: step(f.source === "clerk" ? "skipped" : "pending"),
     lichess_revoke: step(f.hasLichessToken ? "pending" : "skipped"),
     r2_delete: step("pending"),
@@ -144,10 +159,18 @@ export function nextPurgeStep(steps: PurgeSteps): PurgeStep | null {
   return PURGE_STEPS.find((s) => steps[s].status === "pending") ?? null;
 }
 
-function stateOf(v: unknown): StepState | null {
+const STEP_STATUSES: ReadonlySet<string> = new Set<StepStatus>(["pending", "done", "skipped", "failed", "retired_provider"]);
+
+/** A stored step status this build knows (the worker's read-back uses it too). */
+export function isStepStatus(v: unknown): v is StepStatus {
+  return typeof v === "string" && STEP_STATUSES.has(v);
+}
+
+/** One stored step state, or null when it is missing or malformed. */
+export function purgeStepStateOf(v: unknown): StepState | null {
   if (!v || typeof v !== "object") return null;
   const s = v as Partial<StepState>;
-  if (s.status !== "pending" && s.status !== "done" && s.status !== "skipped" && s.status !== "failed") return null;
+  if (!isStepStatus(s.status)) return null;
   return {
     status: s.status,
     attempts: typeof s.attempts === "number" ? s.attempts : 0,
@@ -173,10 +196,10 @@ export function isRetiredCancelKey(key: string): boolean {
 export function normalisePurgeSteps(raw: unknown): PurgeSteps {
   const o = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
   const out = {} as PurgeSteps;
-  for (const s of PURGE_STEPS) out[s] = stateOf(o[s]) ?? step("pending");
-  if (stateOf(o.billing_cancel) === null) {
+  for (const s of PURGE_STEPS) out[s] = purgeStepStateOf(o[s]) ?? step("pending");
+  if (purgeStepStateOf(o.billing_cancel) === null) {
     for (const [key, value] of Object.entries(o)) {
-      const retired = isRetiredCancelKey(key) ? stateOf(value) : null;
+      const retired = isRetiredCancelKey(key) ? purgeStepStateOf(value) : null;
       if (retired && (retired.status === "done" || retired.status === "skipped")) {
         out.billing_cancel = retired;
         break;
@@ -186,7 +209,7 @@ export function normalisePurgeSteps(raw: unknown): PurgeSteps {
   return out;
 }
 
-/** `completedAt` is set when every step is `done` or `skipped`. */
+/** `completedAt` is set when every step is `done` or `skipped` (`failed` and `retired_provider` keep it open). */
 export function isPurgeComplete(steps: PurgeSteps): boolean {
   return PURGE_STEPS.every((s) => steps[s].status === "done" || steps[s].status === "skipped");
 }
