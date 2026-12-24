@@ -32,7 +32,7 @@ import { jobContext, jobOutcome } from "../testing/p10";
 import { run, setupInt, TEST_URL, type IntEnv } from "../testing/pg";
 import { startS3Fake, type S3Fake } from "../testing/s3-fake";
 import { dailyKey, weeklyKey } from "./keys";
-import { META, missingTables, onPath, parseToc, pgEnvFromUrl, baseChildEnv } from "./pgdump";
+import { META, missingTables, onPath, parseToc, pgDumpVersion, pgEnvFromUrl, baseChildEnv } from "./pgdump";
 
 // Test-only names (ci.yml / the harness' p10db export them), never a build input.
 // eslint-disable-next-line turbo/no-undeclared-env-vars
@@ -130,6 +130,14 @@ describe("BACKUP job (Postgres 17 + pg_dump + age + S3 fake)", { skip }, () => {
   before(async () => {
     env = await setupInt("p13backup");
     owner = new pg.Pool({ connectionString: TEST_URL, max: 2 });
+    // pg_dump refuses a newer server ("aborting because of server version mismatch", exit 1). Said once here, with the
+    // versions, instead of every test failing on `pg_dump exited 1` (CI run 51594844270: the runner image's pg_dump
+    // 16 against the postgres:17 service; ci.yml installs postgresql-client-17 for this suite).
+    const dumpLine = await pgDumpVersion(DUMP_CMD.split(/\s+/), baseChildEnv());
+    const dumpMajor = Number(/\b(\d+)(?:\.\d+)*\b/.exec(dumpLine.replace(/^.*?\)\s*/, ""))?.[1]);
+    const serverNum = Number((await owner.query<{ v: string }>("SELECT current_setting('server_version_num') AS v")).rows[0]!.v);
+    const serverMajor = Math.floor(serverNum / 10_000);
+    assert.ok(dumpMajor >= serverMajor, `${dumpLine} cannot dump a PostgreSQL ${serverMajor} server: install postgresql-client-${serverMajor} (ci.yml does)`);
     s3 = await startS3Fake();
     identity = await generateX25519Identity();
     recipient = await identityToRecipient(identity);
