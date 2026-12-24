@@ -122,7 +122,7 @@ struct PositionsSection: View {
     @ViewBuilder private var preview: some View {
         if let position = model.selected(at: now) {
             VStack(alignment: .leading, spacing: RCSpacing.s12) {
-                RCBoardPicture(BoardModel(fen: position.fen, orientation: position.heroSide), label: position.label)
+                RCBoardPicture(BoardModel(fen: position.fen, orientation: position.heroSide), look: .live, label: position.label)
                     .id(position.slug)
                 VStack(alignment: .leading, spacing: RCSpacing.s12) {
                     HStack(alignment: .firstTextBaseline) {

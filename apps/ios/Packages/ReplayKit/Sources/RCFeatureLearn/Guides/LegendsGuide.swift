@@ -82,7 +82,7 @@ struct LegendsGuideSection: View {
     var body: some View {
         LearnPage(refresh: { await load(reload: true) }) {
             VStack(alignment: .leading, spacing: RCSpacing.s24) {
-                RCPageHeader("How to learn from the games that shaped chess", overline: "Guide · Learning from the legends")
+                LearnHeader("How to learn from the games that shaped chess", overline: "Guide · Learning from the legends")
                 if !path.isEmpty { steps }
                 eras
                 if !path.isEmpty { pathCard }

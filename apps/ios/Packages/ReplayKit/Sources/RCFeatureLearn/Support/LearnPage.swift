@@ -251,3 +251,20 @@ struct LearnTransport<Main: View, Leading: View, Trailing: View>: View {
         .toastsStayAbove()
     }
 }
+
+/// The page header on the left edge of a column that has the screen's margin already.
+struct LearnHeader: View {
+    let title: String
+    let overline: String
+
+    init(_ title: String, overline: String) {
+        self.title = title
+        self.overline = overline
+    }
+
+    var body: some View {
+        RCPageHeader(title, overline: overline)
+            .padding([.top, .horizontal], -RCSpacing.screenMargin)
+            .padding(.bottom, -RCSpacing.s8)
+    }
+}

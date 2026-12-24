@@ -179,12 +179,12 @@ struct OpeningsSection: View {
     @ViewBuilder private var header: some View {
         if let page {
             VStack(alignment: .leading, spacing: RCSpacing.s8) {
-                RCPageHeader("\(page.letter) · \(page.name)", overline: "Learn · Chess openings")
+                LearnHeader("\(page.letter) · \(page.name)", overline: "Learn · Chess openings")
                 Text(verbatim: page.intro).rcTextStyle(RCType.body).foregroundStyle(RCColor.textSoft)
             }
             .frame(maxWidth: 640, alignment: .leading)
         } else {
-            RCPageHeader("Openings, by family", overline: "Learn · Chess openings")
+            LearnHeader("Openings, by family", overline: "Learn · Chess openings")
         }
     }
 

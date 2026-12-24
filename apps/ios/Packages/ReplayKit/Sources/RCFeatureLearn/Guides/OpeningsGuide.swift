@@ -82,7 +82,7 @@ struct OpeningsGuideSection: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: RCSpacing.s32) {
                     VStack(alignment: .leading, spacing: RCSpacing.s20) {
-                        RCPageHeader("Learn plans, not move lists", overline: "Guide · Openings")
+                        LearnHeader("Learn plans, not move lists", overline: "Guide · Openings")
                         contents(reader)
                     }
                     .id(0)

@@ -216,14 +216,13 @@ struct LegendHead: View {
                 textSize.isAccessibilitySize
                 ? AnyLayout(VStackLayout(alignment: .leading, spacing: RCSpacing.s12)) : AnyLayout(HStackLayout(spacing: RCSpacing.s16))
             layout {
-                VStack(spacing: RCSpacing.s4) {
-                    LegendPortrait(name: legend.card.name, url: legend.card.portrait?.url256, size: RCSize.avatarXL)
-                }
+                LegendPortrait(name: legend.card.name, url: legend.card.portrait?.url256, size: RCSize.avatarXL)
                 Text(verbatim: legend.card.name).rcTextStyle(RCType.title).foregroundStyle(RCColor.text)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityAddTraits(.isHeader)
             }
-            Text(verbatim: LearnText.legendFacts(legend)).rcTextStyle(RCType.rating).foregroundStyle(RCColor.textSoft)
+            // A line never begins with the dot.
+            Text(verbatim: LearnText.legendFacts(legend).replacing(" · ", with: "\u{A0}· ")).rcTextStyle(RCType.rating).foregroundStyle(RCColor.textSoft)
             // The licence asks for it wherever the portrait is shown large.
             if let credit = legend.card.portrait?.credit.trimmed, !credit.isEmpty {
                 Text(verbatim: "Portrait: \(credit)").rcTextStyle(RCType.caption).foregroundStyle(RCColor.textSoft)

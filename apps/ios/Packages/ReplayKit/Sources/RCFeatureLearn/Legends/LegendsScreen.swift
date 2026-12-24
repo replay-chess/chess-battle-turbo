@@ -52,7 +52,7 @@ struct LegendsSection: View {
         LearnPage(refresh: { await load(reload: true) }) {
             if model.list.isOffline, model.list.value != nil { OfflineNote { await load(reload: true) } }
             VStack(alignment: .leading, spacing: RCSpacing.s16) {
-                RCPageHeader("Play through the games that shaped chess", overline: "Learn · Chess legends")
+                LearnHeader("Play through the games that shaped chess", overline: "Learn · Chess legends")
                 content
             }
             .padding(RCSpacing.screenMargin)

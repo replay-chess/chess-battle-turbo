@@ -76,7 +76,8 @@ final class LearnUITests: XCTestCase {
     }
 
     func testSearchFindsAPage() {
-        launch("/search")
+        launch("/legends")
+        tap("learn-search")
         let field = app.textFields["search-field"].firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: 15))
         field.tap()

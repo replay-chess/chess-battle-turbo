@@ -24,6 +24,7 @@ extension AppRoute {
         case "signIn": self = .signIn
         case "signUp": self = .signUp
         case "resetPassword": self = .resetPassword
+        case "search": self = .search
         case "onboarding": self = .onboarding(option.flatMap(OnboardingStep.init(rawValue:)))
         case "paywall": self = .paywall(option.flatMap(PaywallReason.init(rawValue:)) ?? .trialAvailable)
         default: return nil
