@@ -15,6 +15,15 @@ interface Props {
 
 export const dynamicParams = false;
 
+/** seo-r1: the <title> of each v3 category page (the page's h1 keeps the board's label). */
+const V3_CATEGORY_TITLES: Readonly<Record<string, string>> = {
+  "famous-games-players": "Famous Chess Games Explained",
+  openings: "Chess Opening Articles",
+  "strategy-improvement": "Chess Training and Improvement",
+  endgames: "Chess Endgame Articles",
+  "replaychess-news": "ReplayChess Product News",
+};
+
 export function generateStaticParams() {
   const slugs = PUBLIC_V3 ? V3_BLOG_CATEGORIES.map((c) => c.slug) : Object.keys(BLOG_CATEGORIES);
   return slugs.map((category) => ({ category }));
@@ -27,7 +36,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     if (!label) return { title: "Category Not Found", robots: { index: false, follow: false } };
     const count = (await getBlogPosts()).filter((p) => p.category === category).length;
     return createMetadata({
-      title: `${label} · Blog`,
+      // seo-r1: the search phrase of each category (≤ 60 characters with the suffix); unknown slugs keep the label.
+      title: V3_CATEGORY_TITLES[category] ?? `${label} · Blog`,
       description: isBlogCategory(category) ? BLOG_CATEGORIES[category].description : `ReplayChess posts about ${label.toLowerCase()}.`,
       path: `/blog/category/${category}`,
       // The sitemap lists categories with 2+ posts (app/sitemap.ts); an empty or thin one is not indexed.

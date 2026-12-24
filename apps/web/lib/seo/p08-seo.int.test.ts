@@ -134,8 +134,14 @@ describe("P8 sitemaps and the /position resolver (Postgres)", { skip: url ? fals
         assert.ok(paths(list).includes("/legends/paul-morphy"));
     }));
 
-    it("sitemap-openings: every active A–E opening by slug, narrated/mainline priorities", () => stillCatalog("openings", async () => {
-      const list = await on(async () => locsOf(await openingsRoute.GET()));
+    it("sitemap-openings: every active A–E opening by slug, narrated/mainline priorities, then the curated drills", () => stillCatalog("openings", async () => {
+      const all = await on(async () => locsOf(await openingsRoute.GET()));
+      // seo-r1: the curated (indexable) drill pages follow the openings: one per opening with an authored drill line.
+      const drills = all.filter((u) => u.loc.startsWith(`${BASE}/learn/openings/drill/`));
+      const expectedDrills = await rows<{ slug: string }>(Prisma.sql`
+        SELECT slug FROM openings WHERE "isActive" AND slug IS NOT NULL AND eco >= 'A' AND eco < 'F' AND "drillLine" IS NOT NULL`);
+      assert.deepEqual(new Set(drills.map((u) => u.loc.slice(`${BASE}/learn/openings/drill/`.length))), new Set(expectedDrills.map((r) => r.slug)));
+      const list = all.filter((u) => !drills.includes(u));
       const expected = await rows<{ slug: string; mainline: boolean; narrated: boolean }>(Prisma.sql`
         SELECT slug, "isMainline" AS mainline, ("hasExplanation" OR explanation IS NOT NULL) AS narrated FROM openings
          WHERE "isActive" AND slug IS NOT NULL AND eco >= 'A' AND eco < 'F'`);

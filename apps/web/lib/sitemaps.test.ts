@@ -5,6 +5,9 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
   catalogueSitemaps,
+  drillSitemapEntries,
+  latestModified,
+  postModified,
   legendSitemapEntries,
   openingSitemapEntries,
   parseSitemapXml,
@@ -107,5 +110,34 @@ describe("renderSitemap + parseSitemapXml", () => {
     const res = sitemapResponse([]);
     assert.match(res.headers.get("content-type") ?? "", /^application\/xml/);
     assert.match(res.headers.get("cache-control") ?? "", /s-maxage=3600/);
+  });
+});
+
+// seo-r1: the curated drills join the openings sitemap; blog listing pages carry their newest post's date.
+describe("drillSitemapEntries (seo-r1)", () => {
+  it("lists the openings with an authored drill line, by URL, and no other", () => {
+    const rows = [
+      { slug: "ruy-lopez", drillLine: "e4 e5 Nf3 Nc6 Bb5" },
+      { slug: "amar-opening", drillLine: null },
+      { slug: "italian-game", drillLine: "e4 e5 Nf3 Nc6 Bc4" },
+    ];
+    assert.deepEqual(
+      drillSitemapEntries(rows).map((e) => [e.loc, e.priority, e.lastmod]),
+      [
+        ["https://www.playchess.tech/learn/openings/drill/italian-game", 0.6, undefined],
+        ["https://www.playchess.tech/learn/openings/drill/ruy-lopez", 0.6, undefined],
+      ],
+    );
+    assert.deepEqual(parseSitemapXml(renderSitemap(drillSitemapEntries(rows))).length, 2);
+  });
+});
+
+describe("latestModified / postModified (seo-r1)", () => {
+  const post = (publishedAt: string, updatedAt?: string) => ({ publishedAt, updatedAt }) as Parameters<typeof postModified>[0];
+  it("a post's date is its update, else its publication; a list's is the newest; none without posts", () => {
+    assert.equal(postModified(post("2026-07-14")).toISOString(), "2026-07-14T00:00:00.000Z");
+    assert.equal(postModified(post("2026-07-14", "2026-08-01")).toISOString(), "2026-08-01T00:00:00.000Z");
+    assert.equal(latestModified([post("2026-07-14"), post("2026-12-24"), post("2026-08-01", "2026-09-01")])?.toISOString(), "2026-12-24T00:00:00.000Z");
+    assert.equal(latestModified([]), undefined);
   });
 });

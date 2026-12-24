@@ -28,3 +28,24 @@ describe("the footer's legal line", () => {
     assert.equal(footerLegalLine(2026, null), "♟ ReplayChess · 2026");
   });
 });
+
+// seo-r1: the footer links the openings catalogue and the featured article, and every link carries one class whose
+// definition (app/globals.css `@utility mkt-footer-link`) is the nine utilities each link used to carry.
+describe("the footer's links", () => {
+  it("Learn links the blog, legends, openings and the Game of the Century; every link uses mkt-footer-link", () => {
+    const html = renderToStaticMarkup(createElement(MarketingFooter));
+    for (const href of ["/blog", "/legends", "/openings", "/blog/game-of-the-century-byrne-vs-fischer-1956", "/help"]) {
+      assert.match(html, new RegExp(`<a class="mkt-footer-link" href="${href}"`), href);
+    }
+    const links = [...html.matchAll(/<a class="([^"]*)"/g)].map((m) => m[1]);
+    assert.ok(links.length >= 17);
+    assert.deepEqual([...new Set(links)], ["mkt-footer-link"]);
+  });
+
+  it("the class keeps the former utilities", async () => {
+    const { readFileSync } = await import("node:fs");
+    const css = readFileSync(new URL("../../app/globals.css", import.meta.url), "utf8");
+    const rule = /@utility mkt-footer-link \{\s*@apply ([^;]+);/.exec(css)?.[1]?.split(/\s+/).sort();
+    assert.deepEqual(rule, "tap-target text-sm text-cb-text-secondary no-underline hover:text-cb-text inline-flex min-h-11 items-center sm:pointer-fine:min-h-0".split(" ").sort());
+  });
+});

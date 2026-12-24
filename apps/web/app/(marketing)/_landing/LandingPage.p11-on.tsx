@@ -3,10 +3,11 @@
 // (Navbar, Hero with motion, PricingSection) and an off-build none of this. Static: no request data is read, so the
 // page is prerendered and served from the CDN (0 function invocations, D5).
 //
-// JSON-LD: `SoftwareApplication` (EducationalApplication, the two offers "Coaching Monthly" / "Coaching Yearly" from the
-// billing catalog, the trial in the description) linked to the root `Organization`.
+// JSON-LD: `SoftwareApplication` (EducationalApplication, the offers "Coaching Monthly" / "Coaching Yearly" and the
+// one-time "Coaching Lifetime" from the billing catalog, the trial in the description) linked to the root
+// `Organization`, and the `WebSite` (seo-r1: name and URL only; no SearchAction, the site has no search results page).
 import { BASE_URL, safeJsonLd } from "@/lib/seo";
-import { BILLING_PLANS, PLAN_KEYS, PLAN_NAME } from "@/lib/billing/plans";
+import { BILLING_PLANS, LIFETIME_PRODUCT, PLAN_KEYS, PLAN_NAME } from "@/lib/billing/plans";
 import { TRIAL_DAYS } from "@/lib/billing/trial-rules";
 import { LandingView } from "./LandingView";
 
@@ -19,20 +20,40 @@ const softwareApplicationJsonLd = {
   description: `Chess coaching built from your own games: ReplayChess analyses your Chess.com games, finds the mistakes you keep making and turns them into daily puzzles. Starts with a ${TRIAL_DAYS}-day free trial.`,
   applicationCategory: "EducationalApplication",
   operatingSystem: "Any",
-  offers: PLAN_KEYS.map((key) => ({
-    "@type": "Offer",
-    name: `${PLAN_NAME} ${BILLING_PLANS[key].label}`,
-    price: (BILLING_PLANS[key].priceCents / 100).toFixed(2),
-    priceCurrency: "USD",
-    availability: "https://schema.org/InStock",
-    url: `${BASE_URL}/pricing`,
-  })),
+  offers: [
+    ...PLAN_KEYS.map((key) => ({
+      "@type": "Offer",
+      name: `${PLAN_NAME} ${BILLING_PLANS[key].label}`,
+      price: (BILLING_PLANS[key].priceCents / 100).toFixed(2),
+      priceCurrency: "USD",
+      availability: "https://schema.org/InStock",
+      url: `${BASE_URL}/pricing`,
+    })),
+    {
+      "@type": "Offer",
+      name: `${PLAN_NAME} ${LIFETIME_PRODUCT.label}`,
+      price: (LIFETIME_PRODUCT.priceCents / 100).toFixed(2),
+      priceCurrency: "USD",
+      availability: "https://schema.org/InStock",
+      url: `${BASE_URL}/pricing`,
+    },
+  ],
+  publisher: { "@id": `${BASE_URL}/#organization` },
+};
+
+const webSiteJsonLd = {
+  "@context": "https://schema.org",
+  "@type": "WebSite",
+  "@id": `${BASE_URL}/#website`,
+  name: "ReplayChess",
+  url: BASE_URL,
   publisher: { "@id": `${BASE_URL}/#organization` },
 };
 
 export function LandingPage() {
   return (
     <>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: safeJsonLd(webSiteJsonLd) }} />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: safeJsonLd(softwareApplicationJsonLd) }} />
       <LandingView />
     </>

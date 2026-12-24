@@ -12,8 +12,9 @@ interface Props {
 
 export const metadata: Metadata = PUBLIC_V3
   ? createMetadata({
-      title: "Blog",
-      description: "Legend games explained, openings, training ideas and product notes from ReplayChess.",
+      // seo-r1: a title and description written for the searches the blog answers (≤ 60 / ≤ 160 characters).
+      title: "Chess Blog: Famous Games and Openings",
+      description: "Famous chess games explained move by move, opening ideas and training advice for club players, from the ReplayChess team.",
       path: "/blog",
       noFollow: false,
     })

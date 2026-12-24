@@ -10,7 +10,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { LazyArticleStockfishProvider } from "@/components/mdx/lazy-chess";
 import { MKT_LABEL } from "@/components/marketing/styles";
-import { getBlogAuthor, getBlogPostBySlug, getBlogPostHeadings, getRelatedPosts } from "@/lib/blog";
+import { authorJsonLd, getBlogAuthor, getBlogPostBySlug, getBlogPostHeadings, getRelatedPosts } from "@/lib/blog";
 import { TRIAL_DAYS } from "@/lib/billing/trial-rules";
 import { BASE_URL, safeJsonLd } from "@/lib/seo";
 import { cn } from "@/lib/utils";
@@ -64,7 +64,7 @@ export async function BlogPostPage({ params }: Props) {
       datePublished: `${post.publishedAt}T00:00:00+00:00`,
       dateModified: `${post.updatedAt ?? post.publishedAt}T00:00:00+00:00`,
       image: { "@type": "ImageObject", url: `${BASE_URL}${post.heroImage.src}`, width: post.heroImage.width, height: post.heroImage.height },
-      author: { "@type": "Person", name: author.name, url: `${BASE_URL}${author.profilePath}`, sameAs: [author.socialUrl] },
+      author: authorJsonLd(author),
       publisher: { "@id": `${BASE_URL}/#organization` },
       articleSection: label,
       keywords: post.tags.join(", "),

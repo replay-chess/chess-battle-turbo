@@ -4,7 +4,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ExternalLink } from "lucide-react";
 import { BlogCard } from "@/app/(marketing)/blog/_components/BlogCard";
-import { BLOG_AUTHORS, getBlogAuthor, getPostsByAuthor } from "@/lib/blog";
+import { BLOG_AUTHORS, getBlogAuthor, getPostsByAuthor, hasAuthorPage } from "@/lib/blog";
 import { BASE_URL, safeJsonLd } from "@/lib/seo";
 import { CHROME_HEADER_TOP, PublicPageChrome } from "@/components/marketing/PublicPageChrome.p11-off";
 
@@ -15,13 +15,16 @@ interface Props {
 export const dynamicParams = false;
 
 export function generateStaticParams() {
-  return Object.keys(BLOG_AUTHORS).map((authorId) => ({ authorId }));
+  // seo-r1: people only; the house byline (ReplayChess) links to /about instead.
+  return Object.values(BLOG_AUTHORS)
+    .filter(hasAuthorPage)
+    .map((author) => ({ authorId: author.id }));
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { authorId } = await params;
   const author = BLOG_AUTHORS[authorId];
-  if (!author) return { title: "Author Not Found", robots: { index: false } };
+  if (!author || !hasAuthorPage(author)) return { title: "Author Not Found", robots: { index: false } };
 
   const canonical = `${BASE_URL}${author.profilePath}`;
   return {
@@ -55,7 +58,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 async function AuthorPage({ params }: Props) {
   const { authorId } = await params;
-  if (!BLOG_AUTHORS[authorId]) notFound();
+  const listed = BLOG_AUTHORS[authorId];
+  if (!listed || !hasAuthorPage(listed)) notFound();
 
   const author = getBlogAuthor(authorId);
   const posts = await getPostsByAuthor(authorId);

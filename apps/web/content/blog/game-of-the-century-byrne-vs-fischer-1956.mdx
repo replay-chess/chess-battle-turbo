@@ -1,0 +1,128 @@
+export const metadata = {
+  title: "The Game of the Century: Byrne vs Fischer, 1956",
+  seoTitle: "Game of the Century: Byrne vs Fischer, 1956",
+  description: "The Game of the Century explained: how 13-year-old Bobby Fischer beat Donald Byrne in New York in 1956 with a queen sacrifice, a windmill and a mating net.",
+  publishedAt: "2026-12-24",
+  category: "famous-games-players",
+  authorId: "replay-chess",
+  heroImage: {
+    src: "/images/blog/game-of-the-century-byrne-vs-fischer-1956.webp",
+    alt: "Byrne vs Fischer, New York 1956: the position before Black's 17...Be6, with White's king on f1",
+    width: 1600,
+    height: 900,
+  },
+  tags: ["Bobby Fischer", "Donald Byrne", "Game of the Century", "queen sacrifice", "Grünfeld Defence", "attack"],
+  featured: false,
+  draft: false,
+  fen: "r3r1k1/pp3pbp/1qp3p1/2B5/2BP2b1/Q1n2N2/P4PPP/3R1K1R b - - 3 17",
+  orientation: "white",
+  positionSlug: "byrne-fischer-1956",
+};
+
+In October 1956, at the Rosenwald Memorial tournament in New York, a thirteen-year-old Bobby Fischer sat down with the black pieces against Donald Byrne, an established American master. Forty-one moves later Byrne's king stood on c1, boxed in by a rook, two bishops and a knight, and it was checkmate. White's queen was still on the board, too far away to help.
+
+The game has been called the Game of the Century ever since. The name sounds like marketing, but the game earns it: a quiet opening, one sudden queen sacrifice, a seesaw of discovered checks that strips White's position bare, and an ending in which the minor pieces hunt a king across the board. It is also one of the clearest lessons in chess on a single question every club player faces: when is activity worth more than material?
+
+This is the game move by move through its six key moments, with what each one teaches. Every move and position below comes from the game score, checked move by move with a chess library.
+
+## How the Game Began
+
+Byrne opened with 1.Nf3, and after <MoveSequencePreview fen={"rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"} moves={["g1f3","g8f6","c2c4","g7g6","b1c3","f8g7","d2d4","e8g8","c1f4","d7d5"]}>1.Nf3 Nf6 2.c4 g6 3.Nc3 Bg7 4.d4 O-O 5.Bf4 d5</MoveSequencePreview> the players had reached, by a different road, exactly the position of a [Grünfeld Defence](/openings/grunfeld-defense): Black lets White build a big pawn centre and then attacks it with pieces.
+
+White's next moves were all about the queen. It went to b3, took on c4 and then jumped to c5: three queen moves in the first ten. Byrne won some space with e4 and put a rook on d1, but by move 11 his king was still on e1 and his bishop still on f1. Black, meanwhile, had castled, brought both knights out and pinned the f3 knight with 10...Bg4. Only one pair of pawns had been exchanged. The difference was time, and Fischer was about to cash it in.
+
+## Moment 1: 11...Na4, a Knight Offered on the Edge
+
+<ArticleBoard
+  fen="r2q1rk1/pp2ppbp/2p2np1/2Q3B1/n2PP1b1/2N2N2/PP3PPP/3RKB1R w K - 7 12"
+  lastMove={["b6", "a4"]}
+  label="Byrne vs Fischer, New York 1956, after 11...Na4. White to move."
+  caption="After 11...Na4. White to move. The knight on a4 attacks the knight on c3 and is defended by nothing."
+/>
+
+After 11.Bg5, Fischer put his knight on the edge of the board, where a white knight could capture it. The point is what happens after 12.Nxa4: Black plays 12...Nxe4, and the knight on e4 attacks the queen on c5, the bishop on g5 and the pawn on f2 all at once, with White's king still in the middle.
+
+Byrne declined with 12.Qa3, keeping the queen out of the fork. Fischer took on c3 anyway, and after 12...Nxc3 13.bxc3 Nxe4 he had won the e4 pawn, and the e-file in front of the white king was opening up.
+
+**What to learn:** a piece offered on an undefended square is not a mistake if taking it opens a line for something worse. Before you take, ask what your opponent's other pieces can do once the capturing piece has gone.
+
+## Moment 2: 14...Qb6, Leaving a Rook Behind
+
+Byrne won his pawn back with 14.Bxe7, and the bishop on e7 now attacked both the black queen on d8 and the rook on f8. Fischer moved the queen to b6 and left the rook where it was.
+
+That looks careless, but count the white pieces that are actually playing. The king is on e1, the rook on h1 has never moved, and the bishop on f1 has not moved either. Byrne chose 15.Bc4 rather than taking the rook. Fischer replied 15...Nxc3, collecting a second pawn and hitting the rook on d1. After 16.Bc5, which attacked the queen on b6, came 16...Rfe8+, the check on the open e-file, and 17.Kf1. White's king had to give up castling for good.
+
+**What to learn:** when your opponent's king is stuck in the centre, every open file towards it is worth more than a pawn, and sometimes more than a rook. Checks and threats that keep the king from castling buy you the tempo you need.
+
+## Moment 3: 17...Be6, the Queen Sacrifice
+
+<ArticleBoard
+  fen="r3r1k1/pp3pbp/1qp3p1/2B5/2BP2b1/Q1n2N2/P4PPP/3R1K1R b - - 3 17"
+  lastMove={["e1", "f1"]}
+  label="Byrne vs Fischer, New York 1956, after 17.Kf1. Black to move."
+  caption="After 17.Kf1. Black to move. The bishop on c5 attacks Black's queen on b6. Fischer played 17...Be6."
+/>
+
+This is the position the game is remembered for. Black's queen on b6 is attacked by the bishop on c5. Almost anyone would move it. Fischer played 17...Be6 instead, attacking the bishop on c4 and offering the queen.
+
+The idea shows if White takes the bishop instead of the queen. After 18.Bxe6 Black's queen comes back into the game with 18...Qb5+, and if 19.Kg1 Ne2+ 20.Kf1 Ng3+, a double check from the knight and the queen, then 21.Kg1 Qf1+ 22.Rxf1 Ne2#. The white king is smothered by its own rook and pawns. With the king on f1 and the rook still on h1, White's king has almost no room, and Black's queen and knight are ready to give checks.
+
+Byrne took it: 18.Bxb6.
+
+**What to learn:** a sacrifice is not a gamble when you can see the forcing lines. Fischer's idea rests on checks that leave White's king with very few squares. When you look for a combination, start with checks, then captures, then threats, and follow each one to the end.
+
+## Moment 4: The Windmill
+
+What followed was a seesaw. After 18...Bxc4+ the bishop gave check from c4 along the diagonal to f1, and from there Black's knight and bishop took turns.
+
+<MoveSequencePreview fen={"r3r1k1/pp3pbp/1Bp1b1p1/8/2BP4/Q1n2N2/P4PPP/3R1K1R b - - 0 18"} moves={["e6c4","f1g1","c3e2","g1f1","e2d4","f1g1","d4e2","g1f1","e2c3","f1g1","a7b6"]}>18...Bxc4+ 19.Kg1 Ne2+ 20.Kf1 Nxd4+ 21.Kg1 Ne2+ 22.Kf1 Nc3+ 23.Kg1 axb6</MoveSequencePreview>
+
+When the king went to g1, the knight checked it from e2. When the king went back to f1, the knight moved away and the bishop on c4 gave check along the diagonal: a discovered check. White had no time for anything else. In the gaps Fischer picked up the d4 pawn, returned the knight to c3, where it attacks the rook on d1, and finally took back the bishop that had captured his queen with 23...axb6.
+
+**What to learn:** discovered checks are the most forcing moves in chess, because the piece that moves can do anything it likes while the piece behind it gives check. When two of your pieces line up on the enemy king, look for a way to make one of them move with a threat.
+
+## Moment 5: The Count After 25...Nxd1
+
+<ArticleBoard
+  fen="4r1k1/1p3pbp/1Qp3p1/8/r1b5/5N2/P4PPP/3n2KR w - - 0 26"
+  lastMove={["c3", "d1"]}
+  label="Byrne vs Fischer, New York 1956, after 25...Nxd1. White to move."
+  caption="After 25...Nxd1. White to move. Black has two rooks, two bishops and a knight against a queen, a rook and a knight."
+/>
+
+Byrne's queen went looking for counterplay with 24.Qb4, and Fischer met it with 24...Ra4, attacking the queen with the rook. After 25.Qxb6, taking a pawn, Black played 25...Nxd1 and took the rook.
+
+Now count. For his queen, Fischer has taken two bishops, a rook and a pawn. Black has two rooks, two bishops, a knight and five pawns. White has a queen, a rook that has not moved since the start of the game, a knight and four pawns. Every black piece is active; the white rook on h1 is still waiting to join in.
+
+**What to learn:** material is counted in pieces, but games are won by the pieces that play. A queen alone cannot cover everything, while several minor pieces that defend each other can attack in many places at once.
+
+## Moment 6: The Mating Net
+
+<ArticleBoard
+  fen="1Q6/5pk1/2p3p1/1p2N2p/1b5P/1bn5/2r3P1/2K5 w - - 16 42"
+  lastMove={["a2", "c2"]}
+  label="Byrne vs Fischer, New York 1956, final position after 41...Rc2#. White is checkmated."
+  caption="Final position after 41...Rc2#. The rook on c2 is protected by the bishop on b3; the knight on c3 covers b1 and d1."
+/>
+
+Black kept collecting. 26...Rxa2 and 27...Nxf2 took two more pawns, and after 28.Re1 Rxe1 29.Qd8+ Bf8 30.Nxe1 the last white rook had been exchanged. White's queen gave one check, on d8, and no more. Fischer tucked his king away on g7 and turned every remaining piece on the white king.
+
+<MoveSequencePreview fen={"1Q3b2/5pk1/2p3p1/1p1bN2p/4n2P/8/r5P1/6K1 b - - 3 35"} moves={["f8c5","g1f1","e4g3","f1e1","c5b4","e1d1","d5b3","d1c1","g3e2","c1b1","e2c3","b1c1","a2c2"]}>35...Bc5+ 36.Kf1 Ng3+ 37.Ke1 Bb4+ 38.Kd1 Bb3+ 39.Kc1 Ne2+ 40.Kb1 Nc3+ 41.Kc1 Rc2#</MoveSequencePreview>
+
+The king was driven from g1 to c1 by checks from the bishops and the knight, and White could not capture a single checking piece. In the final position the rook on c2 gives check and is covered by the bishop on b3; the knight on c3 covers b1 and d1, and the rook also controls b2 and d2. White's queen on b8 and knight on e5 are too far away to help.
+
+**What to learn:** when you are ahead, coordinate before you attack. Fischer did not rush: he chose checks that White could not answer with a capture, so each one pushed the king a step further without giving anything back.
+
+## What Club Players Can Take From This Game
+
+- **Count development, not just material.** By move 11 White had moved the queen three times while the king and kingside pieces stayed at home. That lost time is where Black's attack came from.
+- **Keep your king safe before you grab.** Byrne spent moves capturing pawns on e7 and b6 while his own king was still exposed.
+- **Look for forcing moves first.** Checks, captures and threats, in that order, are how Fischer found 11...Na4 and 17...Be6, and how he saw that the queen could be given up.
+- **Use discovered checks.** The windmill won material because White was forced to answer a check on every move.
+- **Coordinated pieces beat a lone queen.** At the end, rook, bishops and knight protected each other, and the queen could not stop them.
+
+## Replay the Game of the Century
+
+Reading a famous game is a good start; playing it is how the ideas stick. On ReplayChess you can open [Byrne vs Fischer, 1956](/legends/positions/byrne-fischer-1956) at the position before 17...Be6, with you playing Fischer's side. Members play it out against the engine, and the coach then compares their moves with Fischer's, so you find out whether you would have seen the queen sacrifice too.
+
+For more of his games and positions, see the [Bobby Fischer legend page](/legends/bobby-fischer), or browse every [chess legend](/legends) in the catalogue, from Paul Morphy to Garry Kasparov.

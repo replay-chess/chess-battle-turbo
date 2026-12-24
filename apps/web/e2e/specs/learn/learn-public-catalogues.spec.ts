@@ -21,7 +21,7 @@ const PAGES: PageCase[] = [
   { path: "/legends/paul-morphy", types: ["Person", "BreadcrumbList"], title: /Paul Morphy/ },
   { path: "/legends/positions", types: ["CollectionPage", "BreadcrumbList"], title: /Legend Positions/ },
   { path: "/legends/positions/kasparov-topalov-1999", types: ["CreativeWork", "BreadcrumbList"], title: /Kasparov vs Topalov/ },
-  { path: "/openings", types: ["CollectionPage", "BreadcrumbList"], title: /Chess Openings/ },
+  { path: "/openings", types: ["CollectionPage", "BreadcrumbList"], title: /Chess Opening Trainer/ },
   { path: "/openings/eco/c", types: ["CollectionPage", "BreadcrumbList"], title: /ECO C/ },
   { path: "/openings/italian-game", types: ["LearningResource", "BreadcrumbList"], title: /Italian Game \(C50\)/ },
   { path: "/learn/legends", types: ["Article", "BreadcrumbList"], title: /Learn From the Games/ },

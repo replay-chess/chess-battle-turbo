@@ -12,7 +12,8 @@ import { youPlayLine } from "@/components/learn/positions-view";
 import { sideName, tcLabel } from "@/components/learn/legend-format";
 import { Tag } from "@/components/ui/tag";
 import { catalogRedirect } from "@/lib/seo/redirect";
-import { createMetadata, safeJsonLd } from "@/lib/seo";
+import { articlesForPosition } from "@/lib/blog-related";
+import { createMetadata, fitTitle, metaDescription, safeJsonLd } from "@/lib/seo";
 import { getPositionPage, positionSlugForRef, positionStaticSlugs } from "../../../_lib/catalogue";
 import { breadcrumbJsonLd, eventLine, positionJsonLd, shortName, tcClass } from "../../../_lib/catalogue-view";
 import { LearnBoardFrame } from "../../../_lib/LearnFrame";
@@ -36,8 +37,10 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const data = await getPositionPage(slug);
   if (!data) return { title: "Position Not Found", robots: { index: false, follow: false } };
   const d = data.detail;
-  const title = `${heading(d)}${d.year ? ` (${d.year})` : ""}: Play the Legend Position`;
-  const description = `${d.blurb ? `${d.blurb} ` : ""}${youPlayLine(d.heroSide)} Play it against the engine.`.slice(0, 300);
+  // seo-r1: the title fits 60 characters with the suffix (the long form when the names allow), the description 160.
+  const year = d.year ? ` (${d.year})` : "";
+  const title = fitTitle([`${heading(d)}${year}: Play the Position`, `${heading(d)}${year}`, heading(d)]);
+  const description = metaDescription(`${d.blurb ? `${d.blurb} ` : ""}${youPlayLine(d.heroSide)} Play it against the engine.`);
   const og = new URLSearchParams({
     type: "position",
     fen: d.fen,
@@ -67,6 +70,7 @@ export default async function LegendPositionPage({ params }: Params) {
     ]),
   ];
   const eyebrow = eventLine(d);
+  const articles = articlesForPosition(d.slug);
   // The island gets the card fields only (no prefix SANs in the RSC payload: §9.4 HTML budget).
   const card = {
     slug: d.slug,
@@ -111,6 +115,18 @@ export default async function LegendPositionPage({ params }: Params) {
         {d.blurb ? `${d.blurb} ` : ""}
         {youPlayLine(d.heroSide)}
       </p>
+      {/* seo-r1: the blog article about this game, when there is one (lib/blog-related.ts). */}
+      {articles.map((a) => (
+        <Link
+          key={a.slug}
+          href={`/blog/${a.slug}`}
+          prefetch={false}
+          className="inline-flex min-h-11 items-center self-start text-ui text-cb-text underline decoration-current/25 underline-offset-3 hover:decoration-current"
+          data-testid="position-article"
+        >
+          Read the story: {a.title}
+        </Link>
+      ))}
     </>
   );
 

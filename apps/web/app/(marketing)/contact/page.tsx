@@ -9,8 +9,8 @@ import { ContactPage } from "./ContactPage.p11-off";
 
 export const metadata: Metadata = PUBLIC_V3
   ? createMetadata({
-      title: "Contact",
-      description: "Questions about your games, billing or the coach. We reply within one working day.",
+      title: "Contact Us",
+      description: "Questions about your games, the coach, billing or your account? Write to the ReplayChess team: we reply within one working day.",
       path: "/contact",
     })
   : {};

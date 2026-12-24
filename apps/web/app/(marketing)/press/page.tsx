@@ -8,7 +8,7 @@ import { PressPage } from "./PressPage.p11-off";
 export const metadata: Metadata = PUBLIC_V3
   ? createMetadata({
       title: "Press Kit",
-      description: "Facts, boilerplate and logos for writing about ReplayChess, chess coaching built from your own games.",
+      description: "Facts, boilerplate and logos for journalists and creators writing about ReplayChess, the AI chess coach built from your own games.",
       path: "/press",
     })
   : createMetadata({

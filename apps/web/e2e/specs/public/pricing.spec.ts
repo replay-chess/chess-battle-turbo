@@ -178,7 +178,7 @@ test.describe("pricing v3 signed out @p11 @public @smoke", () => {
     await openPricing(page);
     const docs = (await page.locator('script[type="application/ld+json"]').allTextContents()).map((t) => JSON.parse(t) as Record<string, unknown>);
     const app = docs.find((d) => d["@type"] === "SoftwareApplication") as { offers: { name: string }[] } | undefined;
-    expect(app?.offers.map((o) => o.name)).toEqual(["Coaching Monthly", "Coaching Yearly"]);
+    expect(app?.offers.map((o) => o.name)).toEqual(["Coaching Monthly", "Coaching Yearly", "Coaching Lifetime"]);
     const faq = docs.find((d) => d["@type"] === "FAQPage") as { mainEntity: { name: string }[] } | undefined;
     expect(faq?.mainEntity.map((q) => q.name)).toEqual(["Can I cancel any time?", "Is there a free trial?", "Who handles payment?", "Switching monthly ↔ yearly?"]);
   });

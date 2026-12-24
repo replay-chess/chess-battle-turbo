@@ -3,6 +3,7 @@ import type { OpeningVolumeRow } from "@/lib/catalog/openings";
 import type { PositionVolumeRow } from "@/lib/catalog/positions";
 import { BASE_URL } from "@/lib/seo";
 import { learnPublicOn } from "@/lib/seo/redirect";
+import type { BlogPostSummary } from "@/lib/blog-types";
 
 /**
  * Catalogue sitemaps are served as plain route handlers rather than through
@@ -15,6 +16,25 @@ import { learnPublicOn } from "@/lib/seo/redirect";
  * (`/legends/positions/<slug>`); with the switch off the two sitemaps are exactly today's (cuid URLs, one query each)
  * and there is no positions sitemap.
  */
+/** The day a post last changed (its updatedAt, else publishedAt), as the sitemap's lastmod. */
+export function postModified(post: BlogPostSummary): Date {
+  return new Date(`${post.updatedAt ?? post.publishedAt}T00:00:00Z`);
+}
+
+/**
+ * seo-r1: a listing page changes when one of its posts does, so its lastmod is the newest of theirs (none without posts).
+ * The catalogue and product pages have no recorded modification date and keep no lastmod (optional in the protocol)
+ * rather than a made-up one.
+ */
+export function latestModified(posts: readonly BlogPostSummary[]): Date | undefined {
+  let latest: Date | undefined;
+  for (const post of posts) {
+    const d = postModified(post);
+    if (!latest || d > latest) latest = d;
+  }
+  return latest;
+}
+
 export const LEGENDS_SITEMAP = `${BASE_URL}/sitemap-legends.xml`;
 export const OPENINGS_SITEMAP = `${BASE_URL}/sitemap-openings.xml`;
 export const POSITIONS_SITEMAP = `${BASE_URL}/sitemap-positions.xml`;
@@ -51,6 +71,17 @@ export function openingSitemapEntries(
       changefreq: "monthly" as const,
       priority: row.hasExplanation ? 0.7 : row.isMainline ? 0.6 : 0.5,
     }));
+}
+
+/**
+ * seo-r1: the indexable opening drills, `/learn/openings/drill/<slug>`: the curated ones (an authored drill line; the
+ * drill page marks every other drill `noindex`). They were in no sitemap.
+ */
+export function drillSitemapEntries(rows: readonly Pick<OpeningVolumeRow, "slug" | "drillLine">[]): SitemapEntry[] {
+  return rows
+    .filter((row) => row.drillLine !== null)
+    .map((row) => ({ loc: `${BASE_URL}/learn/openings/drill/${row.slug}`, changefreq: "monthly" as const, priority: 0.6 }))
+    .sort((a, b) => (a.loc < b.loc ? -1 : 1));
 }
 
 /**

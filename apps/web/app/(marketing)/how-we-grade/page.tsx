@@ -30,7 +30,7 @@ export const dynamic = "force-static";
 export const metadata: Metadata = createMetadata({
   title: "How We Grade Your Chess Moves",
   description:
-    "The formulas behind every move label and accuracy score on Replay Chess: win% from the engine’s evaluation, the 12 move labels and their thresholds, and the accuracy formula.",
+    "How ReplayChess labels every move and scores accuracy: win% from the engine’s evaluation, the 12 move labels and their thresholds, and the accuracy formula.",
   path: "/how-we-grade",
 });
 

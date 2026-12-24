@@ -29,7 +29,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
   const canonical = `${BASE_URL}/blog/${post.slug}`;
   return {
-    title: post.title,
+    // seo-r1: the shorter seoTitle when the h1 would push the <title> past 60 characters.
+    title: post.seoTitle ?? post.title,
     description: post.description,
     authors: [
       {
