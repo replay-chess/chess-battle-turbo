@@ -5,13 +5,12 @@
 // RSC round trip), loads an unseeded tab with the previous rows dimmed, merges "YOU'RE IN", re-derives every pill on the
 // shared ticker and refetches the tab once, 3 s after a visible row crosses a phase boundary (no polling, §5.9).
 import { useEffect, useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { keepPreviousData, useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link2, Trophy } from "lucide-react";
 import type { MyTournamentsData, TournamentCard } from "@repo/contracts/http/tournaments";
-import { Banner } from "@/components/ui/banner";
 import { Button } from "@/components/ui/button";
-import { EmptyState } from "@/components/ui/empty-state";
 import { IconButton } from "@/components/ui/icon-button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -30,6 +29,11 @@ import { gatedCta, TournamentAside } from "../components/TournamentAside";
 import { TournamentRow } from "../components/TournamentRow";
 import type { TournamentViewer } from "./types";
 import "../tournaments.css";
+
+// Off the default path (the cancelled-arena notice, an empty tab): loaded when shown, server-rendered when the page
+// opens in that state (ci-resume, the §9.5 /tournaments route JS ≤ 25 kB).
+const Banner = dynamic(() => import("@/components/ui/banner").then((m) => m.Banner));
+const EmptyState = dynamic(() => import("@/components/ui/empty-state").then((m) => m.EmptyState));
 
 
 /** Refetch a tab this long after a visible row crossed a phase boundary (the server has caught up by then, §5.2). */

@@ -24,7 +24,7 @@ import { refreshRealtimeToken } from "@/lib/realtime/handlers/entitlement";
 import { markQueueingHere, matchedGameRef } from "@/lib/realtime/handlers/queue";
 import { useConnection } from "@/lib/realtime/useConnection";
 import { loadFrameValidator } from "@/lib/realtime/validate.dev";
-import { useOnline } from "@/components/shell/OnlineChip";
+import { useOnline } from "@/components/shell/use-online";
 import { claimGameOpen } from "./open-once";
 import {
   CONNECT_GIVE_UP_MS,

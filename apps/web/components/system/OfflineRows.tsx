@@ -3,7 +3,6 @@
 // row whose data is missing is not rendered, D12) and "Needs a connection" (disabled rows: not links, not focusable,
 // the reason through aria-describedby). Presentational: OfflineView reads the snapshots; the dev route passes states.
 import { BookOpen, Bot, ChevronRight, Crosshair, MessageCircle, RotateCcw, Swords, Users } from "lucide-react";
-import { StaticBoard } from "@/components/board/StaticBoard";
 import type { BankThumb } from "@/lib/offline/idb";
 import { NEEDS_CONNECTION } from "@/lib/offline/useOnline";
 import { cn } from "@/lib/utils";
@@ -142,30 +141,6 @@ export function OfflineAvailableList({ data, onOpen }: { data: OfflineRowsData; 
         </div>
       ) : null}
     </div>
-  );
-}
-
-/** iPad portrait (and taller screens): the bank's due positions saved on this device. */
-export function OfflineBankThumbs({ bank, onOpen, className }: { bank: OfflineRowsData["bank"]; onOpen?: () => void; className?: string }) {
-  if (!bank || bank.thumbs.length === 0) return null;
-  const savedCap = bank.saved.replace(/^saved/, "Saved");
-  return (
-    <section aria-labelledby="offline-bank-thumbs" data-testid="offline-bank-thumbs" className={cn("flex w-full flex-col gap-2.5 text-left", className)}>
-      <h2 id="offline-bank-thumbs" className="m-0 font-mono text-[0.6875rem] font-medium tracking-[0.12em] text-cb-text-secondary uppercase">
-        {OFFLINE_COPY.saved}
-      </h2>
-      <a href="/train/bank" onClick={onOpen} className="flex flex-col gap-2.5 border border-cb-border bg-cb-surface p-3.5 text-cb-text hover:bg-cb-surface-elevated focus-visible:-outline-offset-2">
-        <span className="flex items-baseline justify-between gap-2">
-          <span className="font-medium">{OFFLINE_COPY.bankCard}</span>
-          <span className="text-[0.8125rem] text-cb-text-secondary">{savedCap}</span>
-        </span>
-        <span className="grid grid-cols-4 gap-2.5">
-          {bank.thumbs.map((t, i) => (
-            <StaticBoard key={`${t.fen}-${i}`} fen={t.fen} orientation={t.orient} label={t.label} variant="article" className="w-full" />
-          ))}
-        </span>
-      </a>
-    </section>
   );
 }
 

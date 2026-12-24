@@ -32,6 +32,12 @@ name: CI
 on:
   push:
     branches: [dev]
+    # A push that changes only documentation or blog articles runs no CI (Vercel still builds the site; the e2e and
+    # devices suites run on pull requests). Any other file in the push runs the push pipeline below.
+    paths-ignore:
+      - "**/*.md"
+      - "docs/**"
+      - "apps/web/content/blog/**/*.mdx"
   pull_request:
     branches: [dev]
 
@@ -202,8 +208,11 @@ jobs:
 
   integration:
     needs: verify
-    runs-on: blacksmith-4vcpu-ubuntu-2404
-    timeout-minutes: 20
+    # 2 vCPU: migrations, seeds and the int suites are mostly I/O and Postgres bound (Blacksmith bills per vCPU-minute).
+    runs-on: blacksmith-2vcpu-ubuntu-2404
+    # The int suites run one package (and, for the worker and socket, one file) at a time: ~12 min locally on Apple
+    # silicon (ci-resume 2026-12-24), so a 2 vCPU runner needs room; more vCPUs would not speed up a serial run.
+    timeout-minutes: 45
     services:
       db:
         image: postgres:17-alpine
@@ -316,7 +325,14 @@ jobs:
         # Incremental Sort. `--check-indexes` alone is the fast index-existence half.
         run: pnpm --filter web exec tsx scripts/explain-hot-queries.ts
       - name: Integration tests (every *.int.test.ts in every package)
-        run: pnpm -r test:int
+        # One package at a time: the suites share this one database, and some count rows or statements across it (the
+        # coach budget's entitled members, pg_stat_statements, the worker's job queue), so a parallel package or file
+        # changes their numbers (ci-resume 2026-12-24: every such red passed alone). The worker and the socket also run
+        # their files one at a time (their package.json). INT_DEFER_SEEDED: the suites that need the perf-archive seed
+        # skip here and run by name after it (below).
+        run: pnpm -r --workspace-concurrency=1 test:int
+        env:
+          INT_DEFER_SEEDED: "1"
       - name: Root ops and db integration tests (phase-13 launch tooling, one file at a time)
         # scripts/{ops,db}/*.int.test.ts live outside the packages (pnpm -r does not see them). psql is on PATH (above);
         # the Caddy test uses a local caddy binary or an already-present caddy:2-alpine image and says so when neither.
@@ -341,6 +357,12 @@ jobs:
           path: perf/results/p03-explain-*.json
           retention-days: 30
           if-no-files-found: ignore
+      - name: Integration tests that need the perf-archive seed (P9 ratings, prefs, shares; run after the seed above)
+        # The files the whole-repo run skipped (INT_DEFER_SEEDED); each asserts the perf-archive member exists.
+        run: |
+          (cd packages/db && pnpm exec tsx --test --test-concurrency=1 test/m9.int.test.ts test/p09-personas.int.test.ts)
+          (cd packages/domain && pnpm exec tsx --test --test-concurrency=1 test/prefs.int.test.ts test/ratings.int.test.ts test/shares.int.test.ts)
+          (cd apps/web && pnpm exec tsx --test --test-concurrency=1 test/api/preferences.int.test.ts test/api/shared-positions.int.test.ts)
       - name: P6 volume gate (EXPLAIN ANALYZE limits at 20 members × 2,000 games, 500 mistakes, 3,000 attempts; phase-06 plan §9.1)
         # FIX-2: a template member built by the product's pipelines (CC0 games graded as the worker writes them, B-W1,
         # the A6 bank, W1 attempts, computeWeakness) cloned to the plan's volume; the Weakness Profile's hot statements
@@ -370,6 +392,9 @@ jobs:
 
   e2e-smoke:
     needs: verify
+    # Pull requests only, or a push whose head commit message contains [full ci] (Blacksmith minutes: a push runs
+    # verify + integration only).
+    if: github.event_name == 'pull_request' || contains(github.event.head_commit.message, '[full ci]')
     runs-on: blacksmith-4vcpu-ubuntu-2404
     # 45 + the P5 step (≈ 25 min on 4 workers: three bot/analysis games, the puzzle sessions, the day rollover)
     # + the P9 step (≈ 20 min: two-player queue and challenge games, the shared-position flows)
@@ -873,6 +898,9 @@ jobs:
     # P2 plan 12.7 tiering: the game's one-viewport suite on the 4 PR projects (desktop-1440@100, desktop-1280@125,
     # iphone@100, ipad-portrait@100) against a CI-local production build; nightly runs all 40 projects.
     needs: verify
+    # Pull requests only, or a push whose head commit message contains [full ci] (Blacksmith minutes: a push runs
+    # verify + integration only).
+    if: github.event_name == 'pull_request' || contains(github.event.head_commit.message, '[full ci]')
     runs-on: blacksmith-4vcpu-ubuntu-2404
     timeout-minutes: 40
     env:
@@ -937,6 +965,9 @@ jobs:
     # CLS ≤ 0.05 lab gate of onboarding and the checkout return (plan §9.1), and axe on every P4 demo state in both
     # themes (ui-desktop, ui-iphone). Demo routes only: no database rows are read.
     needs: verify
+    # Pull requests only, or a push whose head commit message contains [full ci] (Blacksmith minutes: a push runs
+    # verify + integration only).
+    if: github.event_name == 'pull_request' || contains(github.event.head_commit.message, '[full ci]')
     runs-on: blacksmith-4vcpu-ubuntu-2404
     timeout-minutes: 45
     env:
@@ -1006,6 +1037,9 @@ jobs:
     # real routes need the Docker database and the CI shard server (playwright.devices.config.ts starts it with the
     # build; never R2).
     needs: verify
+    # Pull requests only, or a push whose head commit message contains [full ci] (Blacksmith minutes: a push runs
+    # verify + integration only).
+    if: github.event_name == 'pull_request' || contains(github.event.head_commit.message, '[full ci]')
     runs-on: blacksmith-4vcpu-ubuntu-2404
     # 45 + the P6 steps (≈ 10 min: the demo states and one weak-member persona graded by the worker).
     timeout-minutes: 60
@@ -1135,6 +1169,9 @@ jobs:
     # (coach.visual.spec.ts) skip here: they run in the official image only (update-snapshots.yml). Only on pull requests
     # that touch the coach (the path gate below) and on pushes; the MOCK provider (COACH_LLM_PROVIDER=mock).
     needs: verify
+    # Pull requests only, or a push whose head commit message contains [full ci] (Blacksmith minutes: a push runs
+    # verify + integration only).
+    if: github.event_name == 'pull_request' || contains(github.event.head_commit.message, '[full ci]')
     runs-on: blacksmith-4vcpu-ubuntu-2404
     timeout-minutes: 45
     services:
@@ -1243,6 +1280,9 @@ jobs:
     # (desktop-1440@100, desktop-1280@125, iphone@100, ipad-portrait@100; nightly devices-full runs all 40). The pages read
     # the catalogue the P8 pipelines build on the Docker database (seed-content, B11, B3, the openings seed, J8, J7).
     needs: verify
+    # Pull requests only, or a push whose head commit message contains [full ci] (Blacksmith minutes: a push runs
+    # verify + integration only).
+    if: github.event_name == 'pull_request' || contains(github.event.head_commit.message, '[full ci]')
     runs-on: blacksmith-4vcpu-ubuntu-2404
     timeout-minutes: 45
     services:
@@ -1339,6 +1379,9 @@ jobs:
     # seed, written through the product's own code). Not run in stage A (no CI); its local twin is
     # build/phase9/bin/devices.sh p9.
     needs: verify
+    # Pull requests only, or a push whose head commit message contains [full ci] (Blacksmith minutes: a push runs
+    # verify + integration only).
+    if: github.event_name == 'pull_request' || contains(github.event.head_commit.message, '[full ci]')
     runs-on: blacksmith-4vcpu-ubuntu-2404
     timeout-minutes: 45
     services:
@@ -1447,6 +1490,9 @@ jobs:
     # on the PR tier (nightly devices-full runs all 40 projects). Not run in stage A (no CI); its local twin is
     # build/phase10/bin/regress.sh devices (DEVICES_ONLY=p10).
     needs: verify
+    # Pull requests only, or a push whose head commit message contains [full ci] (Blacksmith minutes: a push runs
+    # verify + integration only).
+    if: github.event_name == 'pull_request' || contains(github.event.head_commit.message, '[full ci]')
     runs-on: blacksmith-4vcpu-ubuntu-2404
     timeout-minutes: 45
     services:
@@ -1576,6 +1622,9 @@ jobs:
     # desktop projects. PR tier here (nightly devices-full runs all 40 projects). Not run in stage A (no CI); its local
     # twin is build/phase12/bin/regress.sh devices (DEVICES_ONLY=p12).
     needs: verify
+    # Pull requests only, or a push whose head commit message contains [full ci] (Blacksmith minutes: a push runs
+    # verify + integration only).
+    if: github.event_name == 'pull_request' || contains(github.event.head_commit.message, '[full ci]')
     runs-on: blacksmith-4vcpu-ubuntu-2404
     timeout-minutes: 45
     services:
@@ -1703,6 +1752,9 @@ jobs:
     # ipad-portrait@100); nightly devices-full runs all 40 projects. /r/<code> needs the review seed, so a Docker
     # database backs the production build here.
     needs: verify
+    # Pull requests only, or a push whose head commit message contains [full ci] (Blacksmith minutes: a push runs
+    # verify + integration only).
+    if: github.event_name == 'pull_request' || contains(github.event.head_commit.message, '[full ci]')
     runs-on: blacksmith-4vcpu-ubuntu-2404
     timeout-minutes: 40
     services:
@@ -1782,6 +1834,9 @@ jobs:
     # targets, the consent bar never over a board; users R and Q on /pricing; member A's P3 review seed). Nightly
     # devices-full runs the layout spec on all 40 projects. The v3 build switches are on (as the e2e build).
     needs: verify
+    # Pull requests only, or a push whose head commit message contains [full ci] (Blacksmith minutes: a push runs
+    # verify + integration only).
+    if: github.event_name == 'pull_request' || contains(github.event.head_commit.message, '[full ci]')
     runs-on: blacksmith-4vcpu-ubuntu-2404
     timeout-minutes: 45
     services:

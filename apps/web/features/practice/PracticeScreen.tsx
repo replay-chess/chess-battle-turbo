@@ -19,7 +19,7 @@ import { initialsOf } from "@repo/game-core/rules/describe";
 import { Board } from "@/components/board/Board";
 import type { BoardMove, Sq } from "@/components/board/types";
 import { BoardStage } from "@/components/layout/BoardStage";
-import { useOnline } from "@/components/shell/OnlineChip";
+import { useOnline } from "@/components/shell/use-online";
 import { ShellBackOverride } from "@/components/shell/back-override";
 import { TopBarTitle } from "@/components/shell/TopBarTitle";
 import { Banner } from "@/components/ui/banner";

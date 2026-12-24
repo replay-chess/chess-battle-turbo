@@ -1,0 +1,34 @@
+/*
+ * The /openings catalogue card (CatalogueOpeningCard in OpeningsSearch.tsx): OpeningCard's look as short shared class
+ * names. The card repeats 48 times in the page's HTML, and its Tailwind class lists were ~560 bytes a card (~27 KB of
+ * the §9.4 HTML budget of 200 KB; ci-resume measured 209 KB). The rules are the same utilities, applied here.
+ */
+@reference "../../app/globals.css";
+
+@layer components {
+  .rc-oc {
+    @apply flex flex-col gap-2 border border-cb-border bg-cb-surface p-3 text-cb-text no-underline hover:bg-cb-fill tabbar:flex-row tabbar:items-center tabbar:gap-3;
+  }
+  .rc-oc-bd {
+    @apply w-[min(100%,22vh)] tabbar:w-14 tabbar:shrink-0;
+  }
+  .rc-oc-bd > svg {
+    @apply block aspect-square w-full;
+  }
+  .rc-oc-tx {
+    @apply flex min-w-0 flex-1 flex-col gap-1;
+  }
+  .rc-oc-hd {
+    @apply flex items-start justify-between gap-1.5;
+  }
+  .rc-oc-nm {
+    @apply text-body font-medium;
+  }
+  /* The kit Tag's neutral outline look (components/ui/tag.tsx). */
+  .rc-oc-eco {
+    @apply shrink-0 border border-cb-border-strong px-1.5 py-0.5 font-mono text-2xs font-medium tracking-label text-cb-text-soft uppercase;
+  }
+  .rc-oc-ln {
+    @apply truncate font-mono text-xs text-cb-text-soft;
+  }
+}

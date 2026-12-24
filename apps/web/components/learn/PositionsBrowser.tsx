@@ -30,10 +30,8 @@ import type { PositionCard } from "@repo/contracts/http/catalog";
 import { BoardStage } from "@/components/layout/BoardStage";
 import { ScrollRegion } from "@/components/layout/ScrollRegion";
 import { StaticBoard } from "@/components/board/StaticBoard";
-import { useOnline } from "@/components/shell/OnlineChip";
-import { Banner } from "@/components/ui/banner";
+import { useOnline } from "@/components/shell/use-online";
 import { Button } from "@/components/ui/button";
-import { EmptyState } from "@/components/ui/empty-state";
 import { EnginePrefetch } from "./EnginePrefetch";
 import { sideName, tcLabel, themeLabel } from "./legend-format";
 import { trackCtaClick, trackLearn, visitorNow } from "./learn-telemetry";
@@ -53,6 +51,10 @@ import {
 
 // The filter popover (Radix Popover + Toggle) loads in its own chunk: it is SSR'd as usual, but stays out of the
 // page's first-load JS (§9.5 public-page budget, ≤ 40 kB page-specific).
+// Off the default path (offline or a failed load; no position matches the filter): loaded when shown, server-rendered
+// when the page opens in that state (ci-resume, the §9.5 page-specific budget).
+const Banner = dynamic(() => import("@/components/ui/banner").then((m) => m.Banner));
+const EmptyState = dynamic(() => import("@/components/ui/empty-state").then((m) => m.EmptyState));
 const FilterPopover = dynamic(() => import("@/components/ui/filter-popover").then((m) => m.FilterPopover));
 const Chip = dynamic(() => import("@/components/ui/chip").then((m) => m.Chip));
 

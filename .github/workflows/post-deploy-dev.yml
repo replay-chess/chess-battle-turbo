@@ -178,13 +178,33 @@ jobs:
     runs-on: blacksmith-2vcpu-ubuntu-2404
     timeout-minutes: 10
     steps:
+      # Without the two secrets (or while the dev worker has no POSTHOG_PROJECT_KEY, so the event can never arrive) the
+      # check cannot pass: skip it with a notice instead of a red run. Names only; the values are never echoed.
+      - name: PostHog read secrets present?
+        id: secrets
+        env:
+          POSTHOG_PERSONAL_API_KEY: ${{ secrets.POSTHOG_PERSONAL_API_KEY }}
+          POSTHOG_PROJECT_ID: ${{ secrets.POSTHOG_DEV_PROJECT_ID }}
+        run: |
+          if [ -n "$POSTHOG_PERSONAL_API_KEY" ] && [ -n "$POSTHOG_PROJECT_ID" ]; then
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+            echo "::notice title=worker-smoke-telemetry skipped::secrets POSTHOG_PERSONAL_API_KEY and POSTHOG_DEV_PROJECT_ID are not both set"
+            echo "worker-smoke-telemetry skipped: POSTHOG_PERSONAL_API_KEY / POSTHOG_DEV_PROJECT_ID not set" >> "$GITHUB_STEP_SUMMARY"
+          fi
       - uses: actions/checkout@v5
+        if: steps.secrets.outputs.ok == 'true'
         with: { ref: "${{ github.event.workflow_run.head_sha }}" }
       - uses: pnpm/action-setup@v5
+        if: steps.secrets.outputs.ok == 'true'
       - uses: actions/setup-node@v5
+        if: steps.secrets.outputs.ok == 'true'
         with: { node-version: 22, cache: pnpm }
       - run: pnpm install --frozen-lockfile
+        if: steps.secrets.outputs.ok == 'true'
       - name: analysis_ready of the worker smoke reached the dev PostHog project (≤ 180 s)
+        if: steps.secrets.outputs.ok == 'true'
         env:
           POSTHOG_PERSONAL_API_KEY: ${{ secrets.POSTHOG_PERSONAL_API_KEY }}
           POSTHOG_PROJECT_ID: ${{ secrets.POSTHOG_DEV_PROJECT_ID }}

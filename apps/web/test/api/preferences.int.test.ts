@@ -45,7 +45,11 @@ type Member = { id: bigint; ref: string; name: string };
 const run = `${Date.now().toString(36)}${randomBytes(3).toString("hex")}`;
 let n = 0;
 
-describe("ME-3a/b preferences (Postgres)", { skip: TEST_URL ? false : "TEST_DATABASE_URL not set" }, () => {
+// Needs the perf-archive seed (seed/perf-archive.ts --apply). ci.yml writes it after the whole-repo int run, because
+// suites that count their own rows go red with it loaded first; that run sets INT_DEFER_SEEDED=1 and the step after the
+// seed runs this file by name (ci.yml "Integration tests that need the perf-archive seed").
+const DEFERRED = "INT_DEFER_SEEDED=1: runs after the perf-archive seed (ci.yml)";
+describe("ME-3a/b preferences (Postgres)", { skip: !TEST_URL ? "TEST_DATABASE_URL not set" : process.env.INT_DEFER_SEEDED === "1" ? DEFERRED : false }, () => {
   let H!: Handlers;
   let owner!: import("@repo/db").PrismaClient;
   let Prisma!: typeof import("@repo/db").Prisma;

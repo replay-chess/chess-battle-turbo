@@ -25,7 +25,7 @@ import type { SubscriptionReason } from "@repo/contracts/http/codes";
 import { ratingText } from "@repo/game-core/rating/display";
 import { presetPool, presetSeconds } from "@repo/game-core/rules/timeClass";
 import { BoardStage } from "@/components/layout/BoardStage";
-import { useOnline } from "@/components/shell/OnlineChip";
+import { useOnline } from "@/components/shell/use-online";
 import { Banner } from "@/components/ui/banner";
 import { Button } from "@/components/ui/button";
 import { conflictGameRef, useCreateChallenge } from "@/features/play/api/challenges";

@@ -16,27 +16,14 @@ import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { ArrowRight, Check, RotateCw } from "lucide-react";
 import type { ActivationData } from "@repo/contracts/http/billing";
-import { TrialTermsLine } from "@/components/billing/TrialTermsLine";
 import { useRetryCountdown } from "@/components/system/useRetryCountdown";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Segmented } from "@/components/ui/segmented";
 import { isApiError } from "@/lib/api/errors";
 import { useStartCheckout } from "@/lib/api/mutations/billing";
-import { BILLING_PLANS, type ProductKey } from "@/lib/billing/plans";
-import {
-  CHECKOUT_HINT,
-  CTA_LOADING,
-  PLAN_STEP_FEATURES,
-  checkoutErrorView,
-  planCard,
-  planChoices,
-  planCopy,
-  planTermsText,
-  planTimeline,
-  trialOffered,
-  yearlyDiscountLabel,
-  type PlanBanner,
-} from "@/lib/onboarding/plan-view";
+import type { ProductKey } from "@/lib/billing/plans";
+import { CTA_LOADING, PLAN_STEP_FEATURES, checkoutErrorView, type PlanBanner } from "@/lib/onboarding/plan-checkout";
+import type { PlanStepViews } from "@/lib/onboarding/plan-view";
 import { stepPath } from "@/lib/onboarding/steps";
 import { trackOnboarding } from "@/lib/onboarding/telemetry";
 import { cn } from "@/lib/utils";
@@ -57,13 +44,11 @@ export type PlanStepProps = {
   initialPlan: ProductKey;
   /** From `?status=failed` / `?resume=abandoned` (planBanner()). */
   banner: PlanBanner | null;
-  /** "6 Nov": today + 7 days in the viewer's zone (server). */
-  chargeDateLabel: string | null;
-  /** "Chess.com", "Chess.com and Lichess" or null (the timeline's first row). */
-  providers: string | null;
-  timeZone: string;
-  /** The request clock (ISO), so TrialTermsLine renders the same date on the server and the client. */
-  nowIso: string;
+  /**
+   * Every option's strings, formatted on the server (plan-view.ts planStepViews: the charge date in the viewer's zone,
+   * the linked providers, the catalogue's prices), so this chunk carries no billing copy (ci-resume, bundle budgets).
+   */
+  views: PlanStepViews;
   /** After a failed card: the server's activation answer (the passive watcher's seed); null otherwise. */
   watch: ActivationData | null;
   demo?: boolean;
@@ -71,22 +56,26 @@ export type PlanStepProps = {
   demoState?: "loading" | "start_error" | "not_configured";
 };
 
-const PLAN_LABELS: Record<ProductKey, React.ReactNode> = {
-  monthly: "Monthly",
-  yearly: (
+const planLabel = (value: ProductKey, yearlyDiscount: string): React.ReactNode =>
+  value === "yearly" ? (
     <>
-      Yearly <span className="onb-mono onb-seg__off">{yearlyDiscountLabel()}</span>
+      Yearly <span className="onb-mono onb-seg__off">{yearlyDiscount}</span>
     </>
-  ),
-  lifetime: "Lifetime",
-};
+  ) : value === "lifetime" ? (
+    "Lifetime"
+  ) : (
+    "Monthly"
+  );
 
 export function PlanStep(props: PlanStepProps) {
   const { trialEligible, demo = false, demoState } = props;
   const router = useRouter();
   const [plan, setPlan] = useState<ProductKey>(props.initialPlan);
   // Fixed for the page view: toggling away from Lifetime (router.replace re-renders with the new `?plan=`) keeps the option.
-  const [items] = useState(() => planChoices(props.initialPlan).map((value) => ({ value, label: PLAN_LABELS[value] })));
+  const { views } = props;
+  const [items] = useState(() =>
+    (Object.keys(views.plans) as ProductKey[]).map((value) => ({ value, label: planLabel(value, views.yearlyDiscount) })),
+  );
   const checkout = useStartCheckout();
   const limit = useRetryCountdown(checkout, { routeId: "billing.checkout" });
   const shownAt = useRef(0);
@@ -115,11 +104,9 @@ export function PlanStep(props: PlanStepProps) {
     if (toDone) router.replace(stepPath("done"));
   }, [toDone, router]);
 
-  const copy = planCopy(trialEligible, plan);
-  const card = planCard(plan);
-  const trial = trialOffered(trialEligible, plan);
-  const timeline = planTimeline({ trialEligible: trial, chargeDateLabel: props.chargeDateLabel, providers: props.providers });
-  const lifetimeTerms = planTermsText(plan);
+  // A `?plan=` the server did not format (cannot happen: the options are its keys) falls back to the first option.
+  const view = views.plans[plan] ?? Object.values(views.plans)[0]!;
+  const { copy, card, timeline } = view;
   // Pending until the browser has left for the hosted checkout (a success navigates; the bfcache Back resets the mutation).
   const loading = demoState === "loading" || checkout.isPending || checkout.isSuccess;
   const state = loading ? "loading" : "default";
@@ -156,7 +143,7 @@ export function PlanStep(props: PlanStepProps) {
   const aside = (
     <div className="onb-card onb-tl-card">
       <PlanTimeline rows={timeline} variant="full" />
-      <p className="onb-hint onb-tl-card__hint">{CHECKOUT_HINT}</p>
+      <p className="onb-hint onb-tl-card__hint">{views.checkoutHint}</p>
     </div>
   );
 
@@ -173,7 +160,7 @@ export function PlanStep(props: PlanStepProps) {
           <>
             <div className="onb-card onb-tl-card onb-only-tablet">
               <PlanTimeline rows={timeline} variant="full" />
-              <p className="onb-hint onb-tl-card__hint">{CHECKOUT_HINT}</p>
+              <p className="onb-hint onb-tl-card__hint">{views.checkoutHint}</p>
             </div>
             <div className="onb-card onb-only-phone">
               <PlanTimeline rows={timeline} variant="mini" />
@@ -203,19 +190,10 @@ export function PlanStep(props: PlanStepProps) {
                 {copy.cta}
               </Button>
               <RetryCountdown countdown={limit} data-testid="onb-plan-countdown" />
-              {plan === "lifetime" ? (
-                <p className="onb-plan-terms m-0 text-xs text-cb-text-soft" data-testid="trial-terms-line">
-                  {lifetimeTerms}
-                </p>
-              ) : (
-                <TrialTermsLine
-                  trial={trialEligible}
-                  interval={BILLING_PLANS[plan].interval}
-                  timeZone={props.timeZone}
-                  now={new Date(props.nowIso)}
-                  className="onb-plan-terms"
-                />
-              )}
+              {/* TrialTermsLine's markup, its text from the server (the lifetime line for a lifetime purchase). */}
+              <p className="onb-plan-terms m-0 text-xs text-cb-text-soft" data-testid="trial-terms-line">
+                {view.terms}
+              </p>
             </span>
           }
         />

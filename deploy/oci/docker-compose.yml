@@ -115,6 +115,12 @@ services:
 
   caddy:
     image: caddy:2-alpine
+    # The Caddyfile's sha256 (deploy-oci.yml writes CADDYFILE_SHA into .env). The single-file bind mount below keeps
+    # the inode it was created with and Caddy does not watch the file, so a new Caddyfile alone never reached the
+    # running Caddy (dev box, 2026-12-03 to 12-16: /engine/* stayed 404). A changed file changes this label, and
+    # `docker compose up -d` then recreates the container, which loads the new file.
+    labels:
+      - "chess.replay.caddyfile-sha=${CADDYFILE_SHA:-}"
     ports:
       - "80:80"
       - "443:443"

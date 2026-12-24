@@ -68,7 +68,7 @@ const ROUTES = [
   "/(marketing)/p/[username]/page",
   "/(app)/profile/edit/page",
   ...["(all)", "board", "pieces", "appearance", "sounds", "notifications", "training", "account", "membership"].map((s) => `/(app)/settings/${s}/page`),  // Phase 12 (§9.5)
-  ...["tournaments", "t/[slug]/(room)", "t/[slug]/join", "t/[slug]/results"].map((p) => `/(app)/${p}/page`),
+  ...["tournaments/(list)", "t/[slug]/(room)", "t/[slug]/join", "t/[slug]/results"].map((p) => `/(app)/${p}/page`),
 ];
 
 /** One webpack chunk file holding one module of about `kb` kB gzipped. */
@@ -141,10 +141,11 @@ describe("check-bundle-budgets", () => {
     }
   });
 
-  it("fails the build for a P4 route over its budget (steps ≤ 140, activation ≤ 165, Connected ≤ 230)", () => {
+  it("fails the build for a P4 route over its budget (steps ≤ 140, activating ≤ 168, done and checkout ≤ 165, Connected ≤ 230)", () => {
     for (const [route, label, kb] of [
       ["/onboarding/(flow)/link/page", "/onboarding/link", 100],
       ["/onboarding/(flow)/done/page", "/onboarding/done", 125],
+      ["/onboarding/(flow)/activating/page", "/onboarding/activating", 128],
       ["/checkout/activating/page", "/checkout/activating", 125],
       ["/(app)/settings/connected/page", "/settings/connected", 190],
     ] as const) {
@@ -207,7 +208,7 @@ describe("check-bundle-budgets", () => {
 
   it("fails the build for a P12 route over its budget (§9.5: shared ≤ 200 kB + /tournaments ≤ 25, /t/[slug] ≤ 45, join and results ≤ 20)", () => {
     const P12 = [
-      ["/(app)/tournaments/page", "/tournaments", 25],
+      ["/(app)/tournaments/(list)/page", "/tournaments", 25],
       ["/(app)/t/[slug]/(room)/page", "/t/[slug]", 45],
       ["/(app)/t/[slug]/join/page", "/t/[slug]/join", 20],
       ["/(app)/t/[slug]/results/page", "/t/[slug]/results", 20],
@@ -239,7 +240,7 @@ describe("check-bundle-budgets", () => {
     // /tournaments, the join and the results pages refuse chess.js; the room may load it (P2's read-only board).
     const chessJs = 'throw new Error("Invalid FEN: piece data is invalid; \'/\'-delimited rows")';
     for (const [route, label, refused] of [
-      ["/(app)/tournaments/page", "/tournaments", true],
+      ["/(app)/tournaments/(list)/page", "/tournaments", true],
       ["/(app)/t/[slug]/join/page", "/t/[slug]/join", true],
       ["/(app)/t/[slug]/results/page", "/t/[slug]/results", true],
       ["/(app)/t/[slug]/(room)/page", "/t/[slug]", false],
@@ -406,14 +407,14 @@ describe("check-bundle-budgets", () => {
     assert.match(gone.stdout, /route \/r\/\[code\] \(\/r\/\[code\]\/page\) is not in app-build-manifest\.json/);
   });
 
-  it("fails the build for a P7 coach route over 35 kB route-specific, beyond what the review route already loads", () => {
+  it("fails the build for a P7 coach route over 38 kB route-specific, beyond what the review route already loads", () => {
     for (const [route, label] of [
       ["/(app)/review/[ref]/coach/page", "/review/[ref]/coach"],
       ["/(app)/coach/page", "/coach"],
     ] as const) {
       const out = run(dist({ [route]: 40 }));
       assert.equal(out.status, 1, `${label}: ${out.stdout}`);
-      assert.ok(out.stdout.includes(`${label} route-specific JS`) && out.stdout.includes("over its budget 35 kB"), out.stdout);
+      assert.ok(out.stdout.includes(`${label} route-specific JS`) && out.stdout.includes("over its budget 38 kB"), out.stdout);
     }
     // The shell, the kit and the board come with the review route: a 120 kB module both load is not the coach's cost,
     // even when webpack puts it in a different file for each route set (module ids, not files, are compared).
@@ -427,7 +428,7 @@ describe("check-bundle-budgets", () => {
     writeFileSync(path.join(dir, "app-build-manifest.json"), JSON.stringify(manifest));
     const ok = run(dir);
     assert.equal(ok.status, 0, ok.stdout);
-    assert.match(ok.stdout, /\/review\/\[ref\]\/coach First Load JS \| [\d.]+ kB \(budget 300 kB; route-specific 2\d\.\d kB of 35 kB/);
+    assert.match(ok.stdout, /\/review\/\[ref\]\/coach First Load JS \| [\d.]+ kB \(budget 300 kB; route-specific 2\d\.\d kB of 38 kB/);
   });
 
   it("zod is refused in every client chunk except one only /admin/** or /dev/** routes load (P12 §9.5, AP-12)", () => {
@@ -446,7 +447,7 @@ describe("check-bundle-budgets", () => {
     const admin = withZod(["/admin/tournaments/page", "/admin/tournaments/new/page", "/dev/ui/admin/page"]);
     assert.equal(admin.status, 0, admin.stdout + admin.stderr);
     assert.match(admin.stdout, /\(\+1 on \/dev\/\*\* or \/admin\/\*\* only, exempt\)/);
-    const member = withZod(["/admin/tournaments/page", "/(app)/tournaments/page"]);
+    const member = withZod(["/admin/tournaments/page", "/(app)/tournaments/(list)/page"]);
     assert.equal(member.status, 1, member.stdout);
     assert.match(member.stdout, /zod \(ZodError\) in client chunk static\/chunks\/zod-1\.js, loaded by 2 route\(s\)/);
     const lazy = withZod([]);

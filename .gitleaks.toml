@@ -146,3 +146,13 @@ condition = "AND"
 paths = ['''^apps/web/e2e/fixtures/legacy-bundle/app\.js$''', '''^apps/web/scripts/launch/lib/preflight/checks\.test\.ts$''', '''^apps/web/scripts/launch/lib/launch-libs\.test\.ts$''']
 regexTarget = "match"
 regexes = ['''^token: "legacy\.v1\.synthetic"$''', '''^key_moments, m10_billing_order ''', '''^postgresql://[^:@/]+:[^@/]+@(db|ep)\.example\.test$''']
+
+[[allowlists]]
+# Billing (53b3d2a4, 2026-12-23): the Standard Webhooks verifier's unit test signs the PUBLISHED test vector of the
+# Standard Webhooks reference libraries (a `whsec_` secret anyone can read in github.com/standard-webhooks). The line's
+# inline gitleaks:allow covers the working tree, not the history scan. Path AND secret shape must both hold.
+description = "Public Standard Webhooks test vector in the verifier's unit test"
+condition = "AND"
+paths = ['''^apps/web/lib/billing/providers/standard-webhooks\.test\.ts$''']
+regexTarget = "secret"
+regexes = ['''^whsec_[A-Za-z0-9+/=]{30,}$''']

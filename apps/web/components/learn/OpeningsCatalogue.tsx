@@ -20,6 +20,9 @@ import { getCatalogVersion, openingRows } from "@/lib/data/catalog/volumes";
 import { BASE_URL, safeJsonLd } from "@/lib/seo";
 import { OpeningsSearch, type OpeningsPageData } from "./OpeningsSearch";
 import { readCatalog } from "./read-catalog";
+// The catalogue card's short class names (CatalogueOpeningCard); imported here, not by the client island, which the
+// unit tests load under node.
+import "./openings-catalogue.css";
 
 /** The attribution the Lichess CC0 data asks for (plan §7.7, §11 "Third-party content"). */
 export const LICHESS_ATTRIBUTION = "Opening names and lines from the Lichess chess-openings database (CC0). Opening popularity from the Lichess open database (CC0).";

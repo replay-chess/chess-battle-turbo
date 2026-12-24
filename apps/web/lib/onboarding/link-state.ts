@@ -3,6 +3,7 @@
 // Lichess errors, Lichess pending). Pure and zod-free: the step component maps the lookup mutation through these.
 import type { LookupData } from "@repo/contracts/http/accounts";
 import { CHESSCOM_USERNAME_MESSAGE, CHESSCOM_USERNAME_RE, type TimeClassSlug } from "@repo/contracts/http/p04-plain";
+import { formatCount } from "./format-count";
 
 /** What the "Found …" line shows (a fresh lookup, or the account the member already linked). */
 export type FoundSummary = {
@@ -110,10 +111,8 @@ export function timeClassName(tc: TimeClassSlug): string {
   return TIME_CLASS_LABEL[tc];
 }
 
-/** 12345 → "12,345". */
-export function formatCount(n: number): string {
-  return Math.max(0, Math.round(n)).toLocaleString("en-US");
-}
+// formatCount lives in format-count.ts so the Confirm step does not load this module for it.
+export { formatCount };
 
 /** The "Found …" line without the name: " · Rapid 1184 · 480 rated games" / " · no rated games yet". */
 export function foundDetail(f: FoundSummary): string {

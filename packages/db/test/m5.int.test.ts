@@ -216,11 +216,13 @@ describe("M5 schema (Postgres)", { skip: TEST_URL ? false : "TEST_DATABASE_URL n
     await attempt(db, u.id, uuid(), "00Q7c");
     await db.$executeRaw(Prisma.sql`
       INSERT INTO training_sessions ("referenceId", "userId", kind, source, "filterKey", size, items, day)
-      VALUES (${`cs5${run}${seq}`.slice(0, 25)}, ${u.id}, 'BANK', 'hub', 'k', 3, '{"v":1,"items":[]}', '2026-11-12')`);
+      VALUES (${`cs5${run}${String(seq).padStart(5, "0")}`.slice(0, 25)}, ${u.id}, 'BANK', 'hub', 'k', 3, '{"v":1,"items":[]}', '2026-11-12')`);
     await db.$executeRaw(Prisma.sql`INSERT INTO training_days ("userId", day, "updatedAt") VALUES (${u.id}, '2026-11-12', now())`);
     await db.$executeRaw(Prisma.sql`INSERT INTO theme_mastery ("userId", theme) VALUES (${u.id}, 'fork')`);
     await db.$executeRaw(Prisma.sql`INSERT INTO training_profiles ("userId", "updatedAt") VALUES (${u.id}, now())`);
-    const rep = `cr5${run}${seq}`.slice(0, 25);
+    // Padded like game(): a short seq made a 20-character ref, which the contract's Ref (c + 20–31) refuses, and the
+    // admin reports list (ADM-12, apps/web admin.contract.int.test.ts) answered 500 for every open report on the page.
+    const rep = `cr5${run}${String(seq).padStart(5, "0")}`.slice(0, 25);
     await db.$executeRaw(Prisma.sql`
       INSERT INTO reports ("referenceId", "reporterId", "targetType", "targetRef", reason) VALUES (${rep}, ${u.id}, 'MISTAKE', 'cx', 'BETTER_MOVE')`);
     await db.$executeRaw(Prisma.sql`DELETE FROM user_stats WHERE "userId" = ${u.id}`);
@@ -314,7 +316,7 @@ describe("M5 schema (Postgres)", { skip: TEST_URL ? false : "TEST_DATABASE_URL n
         INSERT INTO training_days ("userId", day, "bankReviewed", "updatedAt") VALUES (${u.id}, '2026-11-12', 1, now())
         ON CONFLICT ("userId", day) DO UPDATE SET "bankReviewed" = training_days."bankReviewed" + EXCLUDED."bankReviewed"`);
       await app.$executeRaw(Prisma.sql`
-        INSERT INTO reports ("referenceId", "reporterId", "targetType", "targetRef", reason) VALUES (${`cr5a${run}${seq}`.slice(0, 25)}, ${u.id}, 'PUZZLE', '0009B', 'OTHER')`);
+        INSERT INTO reports ("referenceId", "reporterId", "targetType", "targetRef", reason) VALUES (${`cr5a${run}${String(seq).padStart(5, "0")}`.slice(0, 25)}, ${u.id}, 'PUZZLE', '0009B', 'OTHER')`);
       const occ = await app.$queryRaw<{ n: bigint }[]>(Prisma.sql`SELECT count(*)::bigint AS n FROM mistake_occurrences WHERE "mistakeId" = ${m.id}`);
       assert.equal(occ[0]!.n, 0n);
     } finally {
