@@ -243,7 +243,7 @@ jobs:
             exit 1
           fi
 
-  # ── dev box: unchanged behaviour (one bundle, websocket + Caddy + the co-located worker) ─────────────────────────
+  # ── dev box: one bundle, websocket + Caddy + the co-located worker; the bundle it replaces stays in previous/ ─────
   deploy:
     needs: [plan, build, build-worker]
     if: ${{ !cancelled() && needs.plan.outputs.environment == 'dev' && (needs.build.result == 'success' || needs.build.result == 'skipped') && (needs.build-worker.result == 'success' || needs.build-worker.result == 'skipped') }}
@@ -268,6 +268,8 @@ jobs:
             echo "WORKER_IMAGE=$WORKER_IMAGE"
             # The Caddyfile proxies the worker routes to WORKER_UPSTREAM (P13; before P13 it keyed on COMPOSE_PROFILES).
             echo "WORKER_UPSTREAM=analysis-worker:3003"
+            # A changed Caddyfile changes the caddy container's label, so `up -d` recreates Caddy (docker-compose.yml).
+            echo "CADDYFILE_SHA=$(sha256sum bundle/Caddyfile | cut -d' ' -f1)"
           } >> bundle/.env
           printf '%s\n' "$WORKER_ENV_FILE" > bundle/.env.worker
         env:
@@ -286,7 +288,7 @@ jobs:
           username: deploy
           key: ${{ secrets.OCI_SSH_KEY }}
           source: "bundle/docker-compose.yml,bundle/Caddyfile,bundle/.env,bundle/.env.worker"
-          target: /opt/replay-chess
+          target: /opt/replay-chess/incoming
           strip_components: 1
 
       - name: Restart stack with drain
@@ -305,6 +307,16 @@ jobs:
           script_stop: true
           script: |
             cd /opt/replay-chess
+            # Keep the running bundle in previous/ (its .env holds the image tags it ran), then put the new one in place.
+            # Rollback by hand: cd /opt/replay-chess && for f in docker-compose.yml Caddyfile .env .env.worker; do
+            #   cp -p previous/$f $f; done && docker compose up -d --remove-orphans
+            FILES="docker-compose.yml Caddyfile .env .env.worker"
+            rm -rf previous
+            mkdir previous
+            for f in $FILES; do if [ -f "$f" ]; then cp -p "$f" previous/; fi; done
+            for f in $FILES; do cp incoming/"$f" "$f"; done
+            rm -rf incoming
+            chmod 700 previous
             chmod 600 .env .env.worker
             echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GHCR_USER" --password-stdin
             # The old container keeps serving while the new image downloads.
@@ -350,6 +362,14 @@ jobs:
             docker image prune -f
             docker compose ps
             if [ "$READY" != 1 ]; then echo "websocket did not report /ready within 90 s"; exit 1; fi
+            # The running Caddy must serve the Caddyfile just copied (the CADDYFILE_SHA label recreates it on a change;
+            # this catches anything that slips past the label, e.g. a hand edit of .env).
+            WANT="$(sha256sum Caddyfile | cut -d' ' -f1)"
+            GOT="$(docker compose exec -T caddy sha256sum /etc/caddy/Caddyfile | cut -d' ' -f1)"
+            if [ "$WANT" != "$GOT" ]; then
+              echo "caddy serves an older Caddyfile: recreating it"
+              docker compose up -d --force-recreate --no-deps caddy
+            fi
             if grep -q '^COMPOSE_PROFILES=worker$' .env; then
               # The analysis worker (dev only): healthcheck (/ready) within 120 s, the idle CPU slice, then the
               # real-engine smoke inside the container (phase-03 plan §12.8, owner test T22).
@@ -419,6 +439,8 @@ jobs:
             echo "WS_IMAGE=$WS_IMAGE"
             echo "WS_HOST=$WS_HOST"
             echo "WORKER_UPSTREAM=$WORKER_UPSTREAM"
+            # A changed Caddyfile changes the caddy container's label, so `up -d` recreates Caddy (docker-compose.yml).
+            echo "CADDYFILE_SHA=$(sha256sum bundle/Caddyfile | cut -d' ' -f1)"
           } > bundle/.env
           # Names only, never values: what production needs and what it must not have.
           for name in APP_ENV DATABASE_URL SOCKET_TOKEN_SECRET INTERNAL_API_SECRET ALLOWED_ORIGINS WS_PRIVATE_BIND DRAIN_NOTICE_SECONDS; do

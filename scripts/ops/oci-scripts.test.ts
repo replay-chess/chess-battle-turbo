@@ -444,6 +444,7 @@ describe("both compose stacks render (docker compose config: no pull, no up)", {
         "WS_IMAGE=ghcr.io/example/replay-chess-websocket:abc",
         "WS_HOST=ws-chess.playchess.tech",
         "WORKER_UPSTREAM=10.42.0.30:3003",
+        "CADDYFILE_SHA=prodsha",
       ].join("\n"),
       ".env.worker": "",
     });
@@ -457,6 +458,8 @@ describe("both compose stacks render (docker compose config: no pull, no up)", {
     assert.equal(caddy.WS_ALT_HOST, "ws-next.playchess.tech");
     assert.equal(caddy.WS_HOST, "ws-chess.playchess.tech");
     assert.equal("COMPOSE_PROFILES" in caddy, false);
+    // A changed Caddyfile changes this label, so `up -d` recreates Caddy (a single-file bind mount never reloads).
+    assert.equal((r.json.services.caddy.labels as Record<string, string>)["chess.replay.caddyfile-sha"], "prodsha");
   });
 
   test("dev box (profile worker): 3002 on loopback, Caddy → analysis-worker:3003, the worker in its idle slice", () => {
@@ -471,6 +474,7 @@ describe("both compose stacks render (docker compose config: no pull, no up)", {
           "COMPOSE_PROFILES=worker",
           "WORKER_IMAGE=ghcr.io/example/replay-chess-analysis-worker:abc",
           "WORKER_UPSTREAM=analysis-worker:3003",
+          "CADDYFILE_SHA=devsha",
         ].join("\n"),
         ".env.worker": "APP_ENV=dev",
       },
@@ -482,6 +486,7 @@ describe("both compose stacks render (docker compose config: no pull, no up)", {
     assert.deepEqual((r.json.services.websocket.ports as Port[]).map((p) => p.host_ip), ["127.0.0.1"]);
     assert.equal(envOf(r.json.services.caddy).WORKER_UPSTREAM, "analysis-worker:3003");
     assert.equal(envOf(r.json.services.caddy).WS_ALT_HOST, "");
+    assert.equal((r.json.services.caddy.labels as Record<string, string>)["chess.replay.caddyfile-sha"], "devsha");
     assert.equal(r.json.services["analysis-worker"].cgroup_parent, "worker-idle.slice");
   });
 

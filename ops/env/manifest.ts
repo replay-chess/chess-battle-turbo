@@ -260,6 +260,7 @@ const MAIN_ENTRIES: readonly EnvEntry[] = [
   pub("WORKER_UPSTREAM", ["socket"], "10.42.0.30:3003 in production (dev: analysis-worker:3003); unset = worker routes 404", { req: ["socket"], turbo: false }),
   pub("COMPOSE_PROFILES", ["socket"], "`worker` on the dev box only; empty in production", { turbo: false }),
   pub("WS_IMAGE", ["socket"], "socket image tag (deploy-oci.yml writes it)", { turbo: false }),
+  pub("CADDYFILE_SHA", ["socket"], "sha256 of the deployed Caddyfile (deploy-oci.yml writes it; a change recreates Caddy)", { turbo: false }),
   pub("WORKER_IMAGE", ["socket", "worker"], "worker image tag (deploy-oci.yml writes it)", { turbo: false }),
 
   // Analysis worker
