@@ -5,7 +5,7 @@
 //   cookie covers it, ClaimRefresh re-syncs the claims first, so middleware does not send them straight back here.
 // - With `onboarding-v3` off, everyone else gets the legacy page (kept until the parity check, §12.6).
 // - Otherwise: redirect to the step `resolveOnboardingRoute()` picks (the step is stored monotonically, so returning
-//   at any time resumes where the member stopped).
+//   at any time resumes where the member stopped). A catalogue `?plan=` (the pricing CTAs) rides to the plan step.
 // Cookies are only read here: middleware sets rc_onb_next (D4-29).
 import { auth } from "@clerk/nextjs/server";
 import { cookies } from "next/headers";
@@ -57,5 +57,7 @@ export default async function OnboardingResolver({ searchParams }: { searchParam
 
   const flags = await getFlags(viewer);
   if (!flags["onboarding-v3"]) return <LegacyOnboarding />;
-  redirect(resolveOnboardingRoute(onb, now));
+  // `?plan=` from /pricing (tester 6c9fb11e F1/F2): the plan step opens on the plan chosen there; the resolver keeps
+  // only catalogue values.
+  redirect(resolveOnboardingRoute(onb, now, { plan: one(sp.plan) }));
 }

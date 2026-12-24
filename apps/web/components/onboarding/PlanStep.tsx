@@ -2,10 +2,13 @@
 
 // Plan `/onboarding/plan` (phase-04 plan §4.6; V3OnbPlan, V3iPhoneOnbPlan, V3iPadOnbPlan).
 // Board states: `default` and `loading` (the checkout POST until the browser leaves for the provider: "Opening secure
-// checkout…" + spinner); prop `plan` monthly | yearly (`?plan=`, router.replace: no history entry). Not drawn:
+// checkout…" + spinner); prop `plan` monthly | yearly (`?plan=`, router.replace: no history entry), or lifetime: a third
+// option only for a member who chose Lifetime on /pricing (`?plan=lifetime`, tester 6c9fb11e F2; owner: the step does not
+// advertise it otherwise), paid once with no trial. Not drawn:
 // trial used, a failed card (`?status=failed`, with the passive activation watcher), an abandoned checkout
 // (`?resume=abandoned`), a start error (inline banner with Retry and the request id), 503 not_configured and 429
-// (RetryCountdown under the button). Start = useStartCheckout({plan, source: "onboarding"}) → the hosted checkout;
+// (RetryCountdown under the button). Start = useStartCheckout({plan, source: "onboarding"}) → the hosted checkout, which
+// returns to /onboarding/activating?checkout=success&plan=… (lib/billing/return-url.ts);
 // 409 already_subscribed → Done; 402 → the billing portal (the hook). Enter = Start; Alt+← = Back (Goals).
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
@@ -19,15 +22,18 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { Segmented } from "@/components/ui/segmented";
 import { isApiError } from "@/lib/api/errors";
 import { useStartCheckout } from "@/lib/api/mutations/billing";
-import { ACTIVATION_FEATURES } from "@/lib/billing/activation-copy";
-import { BILLING_PLANS, type PlanKey } from "@/lib/billing/plans";
+import { BILLING_PLANS, type ProductKey } from "@/lib/billing/plans";
 import {
   CHECKOUT_HINT,
   CTA_LOADING,
+  PLAN_STEP_FEATURES,
   checkoutErrorView,
   planCard,
+  planChoices,
   planCopy,
+  planTermsText,
   planTimeline,
+  trialOffered,
   yearlyDiscountLabel,
   type PlanBanner,
 } from "@/lib/onboarding/plan-view";
@@ -47,7 +53,8 @@ const RetryCountdown = dynamic(() => import("@/components/system/RetryCountdown"
 
 export type PlanStepProps = {
   trialEligible: boolean;
-  initialPlan: PlanKey;
+  /** `?plan=` (planChoiceParam): `lifetime` adds the Lifetime option, selected. */
+  initialPlan: ProductKey;
   /** From `?status=failed` / `?resume=abandoned` (planBanner()). */
   banner: PlanBanner | null;
   /** "6 Nov": today + 7 days in the viewer's zone (server). */
@@ -64,22 +71,22 @@ export type PlanStepProps = {
   demoState?: "loading" | "start_error" | "not_configured";
 };
 
-const PLAN_ITEMS: { value: PlanKey; label: React.ReactNode }[] = [
-  { value: "monthly", label: "Monthly" },
-  {
-    value: "yearly",
-    label: (
-      <>
-        Yearly <span className="onb-mono onb-seg__off">{yearlyDiscountLabel()}</span>
-      </>
-    ),
-  },
-];
+const PLAN_LABELS: Record<ProductKey, React.ReactNode> = {
+  monthly: "Monthly",
+  yearly: (
+    <>
+      Yearly <span className="onb-mono onb-seg__off">{yearlyDiscountLabel()}</span>
+    </>
+  ),
+  lifetime: "Lifetime",
+};
 
 export function PlanStep(props: PlanStepProps) {
   const { trialEligible, demo = false, demoState } = props;
   const router = useRouter();
-  const [plan, setPlan] = useState<PlanKey>(props.initialPlan);
+  const [plan, setPlan] = useState<ProductKey>(props.initialPlan);
+  // Fixed for the page view: toggling away from Lifetime (router.replace re-renders with the new `?plan=`) keeps the option.
+  const [items] = useState(() => planChoices(props.initialPlan).map((value) => ({ value, label: PLAN_LABELS[value] })));
   const checkout = useStartCheckout();
   const limit = useRetryCountdown(checkout, { routeId: "billing.checkout" });
   const shownAt = useRef(0);
@@ -108,14 +115,16 @@ export function PlanStep(props: PlanStepProps) {
     if (toDone) router.replace(stepPath("done"));
   }, [toDone, router]);
 
-  const copy = planCopy(trialEligible);
+  const copy = planCopy(trialEligible, plan);
   const card = planCard(plan);
-  const timeline = planTimeline({ trialEligible, chargeDateLabel: props.chargeDateLabel, providers: props.providers });
+  const trial = trialOffered(trialEligible, plan);
+  const timeline = planTimeline({ trialEligible: trial, chargeDateLabel: props.chargeDateLabel, providers: props.providers });
+  const lifetimeTerms = planTermsText(plan);
   // Pending until the browser has left for the hosted checkout (a success navigates; the bfcache Back resets the mutation).
   const loading = demoState === "loading" || checkout.isPending || checkout.isSuccess;
   const state = loading ? "loading" : "default";
 
-  const choosePlan = (value: PlanKey) => {
+  const choosePlan = (value: ProductKey) => {
     setPlan(value);
     if (demo) return;
     trackOnboarding("onb_plan_toggled", { plan: value });
@@ -194,13 +203,19 @@ export function PlanStep(props: PlanStepProps) {
                 {copy.cta}
               </Button>
               <RetryCountdown countdown={limit} data-testid="onb-plan-countdown" />
-              <TrialTermsLine
-                trial={trialEligible}
-                interval={BILLING_PLANS[plan].interval}
-                timeZone={props.timeZone}
-                now={new Date(props.nowIso)}
-                className="onb-plan-terms"
-              />
+              {plan === "lifetime" ? (
+                <p className="onb-plan-terms m-0 text-xs text-cb-text-soft" data-testid="trial-terms-line">
+                  {lifetimeTerms}
+                </p>
+              ) : (
+                <TrialTermsLine
+                  trial={trialEligible}
+                  interval={BILLING_PLANS[plan].interval}
+                  timeZone={props.timeZone}
+                  now={new Date(props.nowIso)}
+                  className="onb-plan-terms"
+                />
+              )}
             </span>
           }
         />
@@ -211,7 +226,7 @@ export function PlanStep(props: PlanStepProps) {
       <p className="onb-p onb-only-wide">{copy.lead}</p>
       <p className="onb-p onb-only-phone">{copy.leadShort}</p>
       <div onKeyDown={submitOnEnter} className="onb-seg-wrap">
-        <Segmented aria-label="Billing period" value={plan} onValueChange={choosePlan} items={PLAN_ITEMS} className="onb-seg" data-testid="onb-plan-period" />
+        <Segmented aria-label="Billing period" value={plan} onValueChange={choosePlan} items={items} className="onb-seg" data-testid="onb-plan-period" />
       </div>
       {props.banner ? (
         <Banner tone={props.banner.tone} live="off" data-testid={props.banner.testId}>
@@ -255,7 +270,7 @@ export function PlanStep(props: PlanStepProps) {
           <span className="onb-plancard__per"> {card.per}</span>
         </span>
         <ul className="onb-check onb-plancard__list">
-          {ACTIVATION_FEATURES.map((f) => (
+          {PLAN_STEP_FEATURES.map((f) => (
             <li key={f}>
               <Check aria-hidden="true" />
               <span>{f}</span>

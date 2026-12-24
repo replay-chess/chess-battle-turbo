@@ -89,6 +89,12 @@ describe("onboarding events (phase-04 plan 10.1)", () => {
     assert.ok(DAILY_MINUTES.every((m) => onboardingClientEvents.onb_minutes_changed.safeParse({ minutes: m }).success));
   });
 
+  it("tester 6c9fb11e F2: the plan step's Lifetime option (arrived from /pricing with plan=lifetime) is a plan value", () => {
+    assert.ok(onboardingClientEvents.onb_plan_viewed.safeParse({ plan_default: "lifetime", is_trial_eligible: true }).success);
+    assert.ok(onboardingClientEvents.onb_plan_toggled.safeParse({ plan: "lifetime" }).success);
+    assert.equal(onboardingClientEvents.onb_plan_toggled.safeParse({ plan: "weekly" }).success, false);
+  });
+
   it("names are unique across the registry and server events are not client ones", () => {
     const others = { ...shellEvents, ...systemEvents, ...gameEvents, ...reviewEvents, ...billingEvents };
     for (const name of Object.keys(onboardingEvents)) assert.ok(!(name in others), name);

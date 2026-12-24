@@ -1,5 +1,6 @@
 // /onboarding/plan (phase-04 plan §4.6, §5.4 "Plan"). Server: the guard (members, admins and paywall-off viewers
-// never see it: → done), trial eligibility, `?plan` (default monthly), the banners of `?status=failed` and
+// never see it: → done), trial eligibility, `?plan` (default monthly; `lifetime` from /pricing adds that option, tester
+// 6c9fb11e F2), the banners of `?status=failed` and
 // `?resume=abandoned`, and the charge date "today + 7 days" in the viewer's zone (`users."timeZone"`). After a
 // failed card the server's activation answer (database only, no provider call) seeds the passive watcher.
 import { PlanStep } from "@/components/onboarding/PlanStep";
@@ -9,7 +10,7 @@ import { ledgerAwareViewer } from "@/lib/billing/ledger-viewer";
 import { getActivation } from "@/lib/data/billing";
 import { activeProviders, loadStepPage } from "@/lib/data/onboarding";
 import { logger } from "@/lib/logger";
-import { planBanner, planParam, providersLabel } from "@/lib/onboarding/plan-view";
+import { planBanner, planChoiceParam, providersLabel } from "@/lib/onboarding/plan-view";
 
 export const dynamic = "force-dynamic";
 
@@ -39,7 +40,7 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
   return (
     <PlanStep
       trialEligible={trialEligible}
-      initialPlan={planParam(one(sp.plan))}
+      initialPlan={planChoiceParam(one(sp.plan))}
       banner={planBanner({ status, resume: one(sp.resume) ?? null })}
       chargeDateLabel={trialEligible ? shortDateLabel(trialChargeDateFrom(nowDate), state.timeZone) : null}
       providers={providersLabel(activeProviders(state))}

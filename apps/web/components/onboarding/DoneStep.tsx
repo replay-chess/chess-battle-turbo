@@ -199,7 +199,7 @@ export function DoneStep(props: DoneStepProps) {
             rating_band: props.summary.ratingBand ? toWire(props.summary.ratingBand) : null,
             goals: props.summary.goals.map((g) => toWire(g)),
             daily_minutes: props.summary.dailyMinutes,
-            plan: e?.planKey === "monthly" || e?.planKey === "yearly" ? e.planKey : null,
+            plan: e?.planKey ?? null, // lifetime included (ONB_PLANS, tester 6c9fb11e F2)
             is_trial: e?.trial.active ?? props.trialActive,
           });
           clearOnboardingStart();

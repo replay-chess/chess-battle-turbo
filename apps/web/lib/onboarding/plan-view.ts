@@ -5,16 +5,61 @@
 // hosted checkout). Not drawn: trial used ("Start your membership."), a failed card (`?status=failed`), a checkout start error
 // (inline banner with Retry and the request id), an abandoned checkout (`?resume=abandoned`, the resolver's 30-min
 // rule), 503 not_configured ("This plan is not available right now.") and 429 (RetryCountdown on the button).
-import { BILLING_PLANS, DEFAULT_PLAN, PLAN_NAME, formatPrice, monthlyEquivalentCents, yearlySavings, type PlanKey } from "@/lib/billing/plans";
+import { trialTermsText } from "@/lib/billing/activation-copy";
+import { LIFETIME_COPY } from "@/lib/billing/copy";
+import {
+  BILLING_PLANS,
+  DEFAULT_PLAN,
+  LIFETIME_PRODUCT,
+  PLAN_NAME,
+  formatPrice,
+  isProductKey,
+  monthlyEquivalentCents,
+  yearlySavings,
+  type PlanKey,
+  type ProductKey,
+} from "@/lib/billing/plans";
 import { BILLING_PROVIDER_INFO } from "@/lib/billing/providers/info";
 
 // One default for every plan picker (phase-11 plan §8.1 `DEFAULT_PLAN`): the constant lives in lib/billing/plans.ts.
 export { DEFAULT_PLAN };
 
-/** `?plan=` → the plan (the board's default is monthly; inv-pub Q5). */
+/** `?plan=` → the subscription plan (the board's default is monthly; inv-pub Q5). The activating page's failed-card link. */
 export function planParam(value: string | null | undefined): PlanKey {
   return value === "yearly" ? "yearly" : DEFAULT_PLAN;
 }
+
+/**
+ * The plan step's `?plan=` (tester 6c9fb11e F2): a subscription plan, or `lifetime` when the member chose it on /pricing
+ * (`/onboarding?plan=lifetime`, carried by the resolver). Only catalogue keys; anything else is the default.
+ */
+export function planChoiceParam(value: string | null | undefined): ProductKey {
+  return isProductKey(value) ? value : DEFAULT_PLAN;
+}
+
+/**
+ * The billing-period picker's options. Owner decision: the plan step does not advertise Lifetime; it is a third option
+ * only for a member who picked it on /pricing (arrived with `plan=lifetime`), so that choice reaches its checkout.
+ */
+export function planChoices(initial: ProductKey): ProductKey[] {
+  return initial === "lifetime" ? ["monthly", "yearly", "lifetime"] : ["monthly", "yearly"];
+}
+
+/** A trial comes with this checkout: eligible, and a subscription (lifetime never has one; DESIGN "Lifetime"). */
+export function trialOffered(trialEligible: boolean, plan: ProductKey): boolean {
+  return trialEligible && plan !== "lifetime";
+}
+
+/**
+ * The plan card's rows (tester 6c9fb11e 1d): what /pricing says (copy.ts PLAN_FEATURE_ROWS), never "Unlimited questions":
+ * the coach has a fair-use cap (phase-11 plan D22).
+ */
+export const PLAN_STEP_FEATURES: readonly string[] = [
+  "Analysis of every Chess.com game you play",
+  "Your recurring mistakes, found and ranked",
+  "Daily puzzles built from your own mistakes",
+  "Ask the coach about any move, fair use applies",
+];
 
 export type PlanCopy = {
   h1: string;
@@ -29,7 +74,16 @@ export const CTA_LOADING = "Opening secure checkout…";
 /** The checkout hint under the CTA: the provider's name and how tax is shown come from the adapter's static facts. */
 export const CHECKOUT_HINT = `Secure checkout by ${BILLING_PROVIDER_INFO.displayName}. Prices in USD${BILLING_PROVIDER_INFO.pricesIncludeTax ? ", tax included" : "; tax added at checkout where it applies"}.`;
 
-export function planCopy(trialEligible: boolean): PlanCopy {
+export function planCopy(trialEligible: boolean, plan: ProductKey = DEFAULT_PLAN): PlanCopy {
+  if (plan === "lifetime") {
+    // "Pay once. Yours for life. No renewals." + "No free trial; the 15-day money-back guarantee applies." (copy.ts)
+    return {
+      h1: "Get lifetime access.",
+      lead: `Pay ${LIFETIME_COPY.price} once; nothing renews. ${LIFETIME_COPY.noTrial}`,
+      leadShort: `${LIFETIME_COPY.price} once. ${LIFETIME_COPY.noTrial}`,
+      cta: LIFETIME_COPY.cta,
+    };
+  }
   if (trialEligible) {
     return {
       h1: "Start your 7-day free trial.",
@@ -53,15 +107,18 @@ export function yearlyDiscountLabel(): string {
 
 export type PlanCardView = {
   name: string;
-  /** "Cancel any time" | "About $4.17 a month". */
+  /** "Cancel any time" | "About $4.17 a month" | "Pay once. Yours for life.". */
   note: string;
-  /** "$5" | "$50". */
+  /** "$5" | "$50" | "$200". */
   price: string;
-  /** "/ month" | "/ year". */
+  /** "/ month" | "/ year" | "once". */
   per: string;
 };
 
-export function planCard(plan: PlanKey): PlanCardView {
+export function planCard(plan: ProductKey): PlanCardView {
+  if (plan === "lifetime") {
+    return { name: PLAN_NAME, note: LIFETIME_PRODUCT.billingNote, price: formatPrice(LIFETIME_PRODUCT.priceCents), per: LIFETIME_COPY.per };
+  }
   const p = BILLING_PLANS[plan];
   return {
     name: PLAN_NAME,
@@ -69,6 +126,11 @@ export function planCard(plan: PlanKey): PlanCardView {
     price: formatPrice(p.priceCents),
     per: p.interval === "year" ? "/ year" : "/ month",
   };
+}
+
+/** The line under Start for the lifetime purchase ("Billed $200 once today. No renewals."); null = TrialTermsLine. */
+export function planTermsText(plan: ProductKey): string | null {
+  return plan === "lifetime" ? trialTermsText({ trial: false, interval: null, chargeDateLabel: null }) : null;
 }
 
 export type TimelineRow = {

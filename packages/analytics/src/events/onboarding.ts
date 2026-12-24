@@ -15,7 +15,8 @@ export const ONB_GAMES_BUCKETS = ["0", "1-49", "50-499", "500+"] as const;
 export const ONB_RATING_BANDS = ["new_to_chess", "under_800", "r800_1200", "r1200_1600", "r1600_2000", "r2000_plus"] as const;
 export const ONB_BAND_SOURCES = ["suggested", "changed", "manual"] as const;
 export const ONB_GOALS = ["stop_blundering", "learn_openings", "improve_endgames", "study_legends", "play_friends"] as const;
-export const ONB_PLANS = ["monthly", "yearly"] as const;
+/** `lifetime`: the plan step offers it to a member who chose it on /pricing (tester 6c9fb11e F2). */
+export const ONB_PLANS = ["monthly", "yearly", "lifetime"] as const;
 export const ONB_DONE_CTAS = ["home", "first_position"] as const;
 export const ONB_ACTIVATION_SOURCES = ["onboarding", "pricing", "paywall", "renew", "unknown"] as const;
 
