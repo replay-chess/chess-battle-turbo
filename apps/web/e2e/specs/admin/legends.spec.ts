@@ -184,4 +184,26 @@ test.describe("admin legends", { tag: [P12, "@state:V4AdminLegends.default", "@s
     expect({ bio: back.shortDescription, url: back.profilePhotoUrl }).toEqual({ bio: original!.shortDescription, url: original!.profilePhotoUrl });
     original = null;
   });
+
+  // fix-r16 item 4 (P12 dev tester pass: dev has no R2 token; ADM-9 answered 503 `not_configured` and the editor said
+  // "The portrait did not upload. Try again." with the button still on). The 503 is stubbed here (local runs have the
+  // S3 fake); the page's own check (portraitUploadsConfigured) disables it before any click on such a deployment.
+  test("storage not configured: the server's reason and Replace Portrait turned off", async ({ page, leasePersona }) => {
+    test.setTimeout(180_000);
+    const ref = (await legendRow())!.ref;
+    await signInAdmin(page, leasePersona, "/admin/legends");
+    await page.route("**/api/admin/uploads", (r) =>
+      r.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({ error: { code: "not_configured", message: "Portrait uploads are not available right now." } }) }),
+    );
+    await openAdmin(page, `/admin/legends?selected=${ref}`);
+    const editor = page.getByTestId("legend-editor");
+    await expect(editor.getByRole("textbox", { name: "Name" })).toHaveValue(NAME);
+    const button = editor.getByRole("button", { name: "Replace Portrait" });
+    await expect(button).toBeEnabled();
+    await editor.getByTestId("portrait-file").setInputFiles({ name: "p.png", mimeType: "image/png", buffer: colourPng(600, 600) });
+    await expect(editor.getByTestId("portrait-error")).toHaveText("Portrait uploads are not available right now.");
+    await expect(button).toBeDisabled();
+    await expect(editor.getByTestId("portrait-unavailable")).toHaveText("Portrait uploads are not available right now.");
+  });
 });
+

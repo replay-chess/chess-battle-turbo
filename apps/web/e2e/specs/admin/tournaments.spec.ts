@@ -42,6 +42,8 @@ const COPY = {
   four: "4 fields need attention.",
   ready: "Ready to publish.",
   created: "Created. It is in the Upcoming tab now.",
+  // fix-r16 item 4: an invite-only arena is never listed.
+  createdInvite: "Created. It is not listed: share the invite link from its lobby.",
   failed: "Failed to create tournament. Nothing was published.",
 };
 
@@ -221,7 +223,7 @@ test.describe("admin tournaments", { tag: [P12] }, () => {
     await expect(page.getByRole("button", { name: "Creating…" })).toHaveAttribute("aria-busy", "true");
     const req = await post;
     expect(req.headers()["idempotency-key"], "ADM-8b carries an Idempotency-Key").toMatch(/^[0-9a-f-]{36}$/);
-    await expect(page.getByTestId("tournament-created")).toContainText(COPY.created);
+    await expect(page.getByTestId("tournament-created")).toContainText(COPY.createdInvite);
     await expect(page.getByTestId("tournament-form-note")).toHaveText("Published.");
     await page.unroute("**/api/admin/tournaments");
 

@@ -10,6 +10,7 @@ import { getViewer } from "@/lib/auth/viewer";
 import { listAdminLegends } from "@/lib/data/admin/legends";
 import { rawDb } from "@/lib/games/snapshot.server";
 import { prisma } from "@/lib/prisma";
+import { portraitUploadsConfigured } from "@/lib/services/admin/uploads";
 
 export const dynamic = "force-dynamic";
 
@@ -30,5 +31,5 @@ export default async function AdminLegendsPage({ searchParams }: { searchParams:
   const legends = await listAdminLegends(rawDb(prisma));
   // A reload (412 → Reload) re-renders with fresh rows: the key changes with any row's version, so the screen resets.
   const key = `${legends.length}:${legends.reduce((m, l) => Math.max(m, l.version), 0)}`;
-  return <LegendsScreen key={key} legends={legends} initialSelected={selected} initialQuery={q} />;
+  return <LegendsScreen key={key} legends={legends} initialSelected={selected} initialQuery={q} uploadsAvailable={portraitUploadsConfigured()} />;
 }

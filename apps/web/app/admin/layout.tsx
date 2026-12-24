@@ -28,7 +28,14 @@ export default async function AdminLayout({ children }: { children: React.ReactN
             on Dark or Match system was switched to light on entering /admin (verify-1-cycle-2 UI 5). Nothing without
             `account-v3` or a session. */}
         <PrefsBootstrap />
-        <AdminShell>{access.admin ? children : <AdminForbidden username={access.username} />}</AdminShell>
+        {access.admin ? (
+          <AdminShell>{children}</AdminShell>
+        ) : (
+          // fix-r16 item 4 (P12 dev tester pass): a non-admin gets the forbidden card alone, never the admin nav.
+          <main id="main" data-testid="admin-forbidden-frame" className="flex min-h-dvh items-center justify-center bg-cb-bg px-4 py-8 text-cb-text">
+            <AdminForbidden username={access.username} />
+          </main>
+        )}
       </AppProviders>
     );
   }

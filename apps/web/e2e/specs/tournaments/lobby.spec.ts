@@ -143,7 +143,14 @@ test.describe("lobby", { tag: ["@p12"] }, () => {
       // A hard load of the cancelled tournament lands on the list with the same explanation (verify-1 UI finding 7).
       await k.page.goto(`/t/${arena.slug}`, { waitUntil: "domcontentloaded" });
       await expect(k.page).toHaveURL(new RegExp(`/tournaments\\?cancelled=${arena.slug}`), { timeout: 30_000 });
-      await expect(k.page.getByText(/This tournament was cancelled/)).toBeVisible({ timeout: 30_000 });
+      // fix-r16 item 4: a notice on the page that outlives the toast (the dev tester saw none after the toast went).
+      const notice = k.page.getByTestId("tournaments-cancelled-notice");
+      await expect(notice).toContainText("This tournament was cancelled.", { timeout: 30_000 });
+      await k.page.waitForTimeout(10_000);
+      await expect(notice).toBeVisible();
+      await notice.getByRole("button", { name: "Dismiss" }).click();
+      await expect(notice).toHaveCount(0);
+      await expect(k.page).toHaveURL(/\/tournaments$/);
     });
   }
 });
