@@ -218,7 +218,12 @@ test.describe("provider sandbox matrix", () => {
     const burstEvents = await eventsSince(t4);
     record("8-refund-burst", { refunds, row: revoked ? rowView(revoked) : rowView(await billingRow(me.email)), events: burstEvents });
     expect(refunds.every((s) => s === 201 || s === 200), `refunds created: ${refunds.join(",")}`).toBe(true);
-    expect(burstEvents.filter((e) => e.status === "error").map((e) => `${e.type}:${e.error}`), "no delivery left in error").toEqual([]);
+    // A sibling that met a shared effect still in flight answers 503 (stored as WebhookInFlightError): Polar retries it,
+    // the CLI forwarder does not. Anything else in error is a real failure.
+    expect(
+      burstEvents.filter((e) => e.status === "error" && e.error !== "WebhookInFlightError").map((e) => `${e.type}:${e.error}`),
+      "no delivery left in error (other than in flight)",
+    ).toEqual([]);
   });
 
   test("yearly without a trial (trial used) → guarantee refund ends access", { tag: ["@p4", "@provider-hosted"] }, async ({ page, leasePersona }) => {
