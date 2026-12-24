@@ -11,54 +11,52 @@ struct BoardSheet: View {
 
     var body: some View {
         let board = services.prefs.value.board
-        ScrollView {
-            VStack(alignment: .leading, spacing: RCSpacing.s24) {
-                if isClockRunning {
-                    RCBanner("Your clock is running.", kind: .warn, style: .note).padding(.horizontal, RCSpacing.sheetPadding)
-                }
-                VStack(alignment: .leading, spacing: RCSpacing.s8) {
-                    label("Theme")
-                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: RCSpacing.s8), count: textSize.isAccessibilitySize ? 1 : 2), spacing: RCSpacing.s8) {
-                        ForEach(BoardPreferences.Theme.allCases, id: \.self) { theme in
-                            if let id = RCBoardThemeID(rawValue: theme.rawValue) {
-                                RCSwatch(id.theme.label, isOn: board.theme == theme) { change { $0.theme = theme } } preview: { RCThemePreview(id) }
-                            }
+        VStack(alignment: .leading, spacing: RCSpacing.s24) {
+            if isClockRunning { RCBanner("Your clock is running.", kind: .warn, style: .note) }
+            section("Theme") {
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: RCSpacing.s8), count: textSize.isAccessibilitySize ? 1 : 2), spacing: RCSpacing.s8) {
+                    ForEach(BoardPreferences.Theme.allCases, id: \.self) { theme in
+                        if let id = RCBoardThemeID(rawValue: theme.rawValue) {
+                            RCSwatch(id.theme.label, isOn: board.theme == theme) { change { $0.theme = theme } } preview: { RCThemePreview(id) }
                         }
                     }
-                    .padding(.horizontal, RCSpacing.sheetPadding)
                 }
-                RCRowGroup("Display") {
+            }
+            section("Display") {
+                rows {
                     RCSwitchRow("Coordinates", isOn: Binding { board.coords != .off } set: { isOn in change { $0.coords = isOn ? .inside : .off } })
                     RCSwitchRow("Highlight last move", isOn: binding(\.lastMove))
                     RCSwitchRow("Show legal moves", isOn: binding(\.legalMoves))
                 }
-                VStack(alignment: .leading, spacing: RCSpacing.s8) {
-                    label("Moving pieces")
-                    VStack(alignment: .leading, spacing: RCSpacing.s12) {
-                        RCSegmented([BoardPreferences.Input.both, .drag, .click], selection: Binding { board.input } set: { input in change { $0.input = input } }) {
-                            switch $0 {
-                            case .both: "Drag or Tap"
-                            case .drag: "Drag"
-                            case .click: "Tap"
-                            }
-                        }
+            }
+            section("Moving pieces") {
+                RCSegmented([BoardPreferences.Input.both, .drag, .click], selection: Binding { board.input } set: { input in change { $0.input = input } }) {
+                    switch $0 {
+                    case .both: "Drag or Tap"
+                    case .drag: "Drag"
+                    case .click: "Tap"
                     }
-                    .padding(.horizontal, RCSpacing.sheetPadding)
+                }
+                rows {
                     RCSwitchRow(
                         "Premoves", note: "Timed games against people only",
                         isOn: Binding { board.premove != .off } set: { isOn in change { $0.premove = isOn ? .one : .off } })
                 }
-                Text(verbatim: "More settings are in Settings after your game.").rcTextStyle(RCType.caption).foregroundStyle(RCColor.textSoft)
-                    .padding(.horizontal, RCSpacing.sheetPadding)
             }
-            .padding(.vertical, RCSpacing.s8)
+            Text(verbatim: "More settings are in Settings after your game.").rcTextStyle(RCType.caption).foregroundStyle(RCColor.textSoft)
         }
-        .scrollBounceBehavior(.basedOnSize)
     }
 
-    private func label(_ text: String) -> some View {
-        Text(verbatim: text).rcTextStyle(RCType.overline).foregroundStyle(RCColor.textSoft).padding(.horizontal, RCSpacing.sheetPadding)
-            .accessibilityAddTraits(.isHeader)
+    private func section(_ title: String, @ViewBuilder content: () -> some View) -> some View {
+        VStack(alignment: .leading, spacing: RCSpacing.s8) {
+            Text(verbatim: title).rcTextStyle(RCType.overline).foregroundStyle(RCColor.textSoft).accessibilityAddTraits(.isHeader)
+            content()
+        }
+    }
+
+    /// The rows have the margin of a page; in the sheet their words stand under the headings.
+    private func rows(@ViewBuilder _ content: () -> some View) -> some View {
+        RCStack(inset: RCSpacing.screenMargin) { content() }.padding(.horizontal, -RCSpacing.screenMargin)
     }
 
     private func change(_ change: (inout BoardPreferences) -> Void) { services.prefs.update { change(&$0.board) } }

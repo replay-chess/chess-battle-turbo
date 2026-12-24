@@ -10,6 +10,8 @@ struct StageZone: View {
     let stage: GameStage
     let game: ClientGame
     let view: GameViewState
+    /// A short screen: the board needs the room more than the words do.
+    var isCompact = false
     @Environment(\.navigator) private var navigator
     @Environment(\.rcReduceMotion) private var reduceMotion
 
@@ -49,7 +51,7 @@ struct StageZone: View {
                 until: view.countdown.map { (stage.date($0.endsAt), 30) })
         case .error:
             RCGameZone(GameCopy.Zone.errorTitle, note: GameCopy.Zone.errorNote, button: .init("Reload Game", icon: .reload) { reload() })
-        case .ended: EndedZone(stage: stage, view: view)
+        case .ended: EndedZone(stage: stage, view: view, isCompact: isCompact)
         case .spectating:
             RCStatusLine("\(max(1, game.state.spectators)) watching · \(GameCopy.Zone.watchingNote)")
         case .coach: CoachZone(stage: stage, game: game)
@@ -82,8 +84,9 @@ struct StageZone: View {
     private func studyNote(_ me: Side) -> String {
         if let playsAs = stage.playsAs { return LegendCopy.study(playsAs, toMove: game.state.turn) }
         guard let position = game.state.position else { return GameCopy.Zone.studyNote }
+        if isCompact { return "\(position.name)\n\(GameCopy.Zone.studyNoteShort)" }
         let details = [position.event, position.year.map(String.init), position.afterLabel].compactMap { $0 }.joined(separator: " · ")
-        return "\(position.name)\(details.isEmpty ? "" : " · \(details)")\n\(GameCopy.Zone.studyNote)"
+        return "\(position.name)\(details.isEmpty ? "" : " · \(details)")\n\(GameCopy.Zone.studyNoteShort)"
     }
 
     private var firstMove: some View {
@@ -177,7 +180,7 @@ private struct CoachZone: View {
         guard plies < 2, let me = stage.mySide else { return nil }
         if !stage.isOnServer { return GameCopy.Zone.onThisPhone }
         if let legend = stage.legend, plies == 0 {
-            return LegendCopy.opening(legend, memberMovesFirst: game.state.turn == me, isHero: legend.heroSide == me)
+            return LegendCopy.opening(legend, memberMovesFirst: game.state.turn == me, isHero: legend.heroSide == me, isTimed: game.state.tc != nil)
         }
         return game.bot?.clocksPending == true ? GameCopy.Zone.clocksPending : nil
     }
@@ -187,6 +190,7 @@ private struct CoachZone: View {
 private struct EndedZone: View {
     let stage: GameStage
     let view: GameViewState
+    let isCompact: Bool
     @Environment(\.navigator) private var navigator
 
     var body: some View {
@@ -201,17 +205,29 @@ private struct EndedZone: View {
                     Text(verbatim: "Too short to review.").rcTextStyle(RCType.body).foregroundStyle(RCColor.textSoft)
                 }
             }
-            if stage.canHaveReview, let primary = stage.overModel.primary {
-                RCButton(reviewTitle(primary), size: .large, fills: true) { navigator.push(stage.reviewRoute) }
-            }
-            RCButton(stage.mySide == nil ? "Watch Another Game" : "New Game", kind: .secondary, fills: true) {
-                if stage.mySide == nil { stage.sheet = .watch } else { navigator.replace(stage.newGameRoute) }
+            if isCompact {
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: RCSpacing.s8) { buttons(fills: false) }
+                    VStack(spacing: RCSpacing.s8) { buttons(fills: true) }
+                }
+            } else {
+                buttons(fills: true)
             }
         }
         .padding(.horizontal, RCSpacing.s16)
         .frame(maxWidth: RCSize.readableMaxWidth)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("game-ended")
+    }
+
+    @ViewBuilder
+    private func buttons(fills: Bool) -> some View {
+        if stage.canHaveReview, let primary = stage.overModel.primary {
+            RCButton(reviewTitle(primary), size: isCompact ? .medium : .large, fills: fills) { navigator.push(stage.reviewRoute) }
+        }
+        RCButton(stage.mySide == nil ? "Watch Another Game" : "New Game", kind: .secondary, fills: fills) {
+            if stage.mySide == nil { stage.sheet = .watch } else { navigator.replace(stage.newGameRoute) }
+        }
     }
 
     private func reviewTitle(_ primary: GameOverModel.Primary) -> String {

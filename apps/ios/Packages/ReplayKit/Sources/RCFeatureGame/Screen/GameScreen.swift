@@ -107,6 +107,8 @@ struct StageLayout: Equatable {
     let isCompact: Bool
 
     static let minPanel: CGFloat = 320
+    /// What the card of a finished game needs to show its result, its accuracy and its buttons without scrolling.
+    static let card: CGFloat = 316
 
     init(_ size: CGSize) {
         self.size = size

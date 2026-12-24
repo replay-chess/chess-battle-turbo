@@ -36,9 +36,9 @@ enum LegendCopy {
         "You play \(playsAs.me) · \(toMove.name) to move. Moves are locked: plan your first move."
     }
 
-    static func opening(_ legend: LegendGame, memberMovesFirst: Bool, isHero: Bool) -> String {
+    static func opening(_ legend: LegendGame, memberMovesFirst: Bool, isHero: Bool, isTimed: Bool) -> String {
         if isHero, memberMovesFirst {
-            return "You play \(legend.heroName) from here. Clocks start once both sides have moved; Rematch swaps colours."
+            return "You play \(legend.heroName) from here. " + (isTimed ? "Clocks start once both sides have moved; Rematch swaps colours." : "Rematch swaps colours.")
         }
         if isHero { return "You play \(legend.heroName) from here. The engine moves first." }
         return "You play against \(legend.heroName) this time: the engine plays \(legend.heroName)’s side"

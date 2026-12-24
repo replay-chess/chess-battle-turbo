@@ -33,22 +33,19 @@ struct ShareSheet: View {
                     Text(verbatim: "Preparing the PGN file…").rcTextStyle(RCType.ui).foregroundStyle(RCColor.textSoft)
                     Spacer(minLength: 0)
                 }
-                .padding(.horizontal, RCSpacing.sheetPadding)
                 .frame(minHeight: RCSize.menuItem)
             }
         }
-        .padding(.bottom, RCSpacing.s8)
         .task { await makeFile() }
     }
 
     private func row(_ title: String, icon: RCIcon) -> some View {
         HStack(spacing: RCSpacing.s12) {
             icon.scaled(size: RCSize.iconControlBar)
-            Text(verbatim: title).rcTextStyle(RCType.button)
+            Text(verbatim: title).rcTextStyle(RCType.body)
             Spacer(minLength: 0)
         }
         .foregroundStyle(RCColor.text)
-        .padding(.horizontal, RCSpacing.sheetPadding)
         .frame(minHeight: RCSize.menuItem)
         .contentShape(.rect)
     }

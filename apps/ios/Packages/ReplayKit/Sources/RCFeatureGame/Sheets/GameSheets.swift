@@ -16,22 +16,19 @@ struct GameSheets: ViewModifier {
     func body(content: Content) -> some View {
         content
             .rcSheet(isPresented: shown(.moves), title: "Moves", height: .medium) { moves }
-            .rcSheet(isPresented: shown(.more), height: .fit, onClosed: runNext) {
-                MoreMenu(stage: stage) { action in
-                    next = action
-                    stage.sheet = nil
-                }
+            .rcSheet(isPresented: shown(.more), title: "More", onClosed: runNext) {
+                MoreMenu(stage: stage, close: closeThen)
             }
-            .rcSheet(isPresented: shown(.board), title: "Board settings", height: .medium) { BoardSheet(isClockRunning: isClockRunning) }
+            .rcSheet(isPresented: shown(.board), title: "Board settings", height: .large) { BoardSheet(isClockRunning: isClockRunning) }
             .rcSheet(isPresented: shown(.share), title: "Share or Download This Game") { ShareSheet(stage: stage) }
-            .rcSheet(isPresented: shown(.watch), title: "Watch Another Game", height: .medium) {
-                LiveGamesSheet(current: stage.ref) { ref in
-                    stage.sheet = nil
-                    navigator.replace(.game(ref: ref))
-                }
+            .rcSheet(isPresented: shown(.watch), title: "Watch Another Game", height: .medium, onClosed: runNext) {
+                LiveGamesSheet(current: stage.ref, close: closeThen)
             }
-            .rcSheet(isPresented: shown(.result), height: .large) {
-                GameOverCard(stage: stage, view: stage.controller.view)
+            .rcSheet(isPresented: shown(.result), height: .large, onClosed: runNext) {
+                // The card scrolls inside and keeps its buttons in sight, so it takes the height of the sheet.
+                GameOverCard(stage: stage, view: stage.controller.view, leave: closeThen)
+                    .containerRelativeFrame(.vertical) { height, _ in max(0, height - RCSpacing.s8 - RCSpacing.s12) }
+                    .padding(.horizontal, -RCSpacing.sheetPadding)
             }
             .rcDialog(
                 isPresented: asks(.resign), title: "Resign this game?", message: GameCopy.resignMessage(stage.seats, stage.state, isReviewed: stage.isOnServer),
@@ -61,9 +58,15 @@ struct GameSheets: ViewModifier {
         Binding { stage.question == question } set: { if !$0, stage.question == question { stage.question = nil } }
     }
 
+    private func closeThen(_ action: @escaping @MainActor () -> Void) {
+        next = action
+        stage.sheet = nil
+    }
+
     private func runNext() {
-        next?()
+        let action = next
         next = nil
+        action?()
     }
 
     private var isClockRunning: Bool { stage.state.phase == .playing && stage.state.tc != nil && stage.state.clocks.run == stage.mySide }
@@ -113,7 +116,6 @@ private struct MoreMenu: View {
                 }
             }
         }
-        .padding(.bottom, RCSpacing.s8)
     }
 
     private var isShareable: Bool { stage.mySide == nil || stage.state.phase == .ended }
@@ -150,7 +152,6 @@ private struct MoreMenu: View {
             if !note.isEmpty { Text(verbatim: note).rcTextStyle(RCType.ui).foregroundStyle(RCColor.textSoft) }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, RCSpacing.sheetPadding)
         .padding(.bottom, RCSpacing.s12)
         .accessibilityElement(children: .combine)
     }

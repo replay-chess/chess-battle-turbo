@@ -59,6 +59,7 @@ struct GameStageView: View {
             VStack(spacing: 0) {
                 bar(top: true, game, view, layout)
                 board(game, view)
+                    .frame(maxWidth: showsCard(view) && !layout.isCompact ? layout.boardSide(zone: StageLayout.card) : nil)
                 bar(top: false, game, view, layout)
             }
             .frame(maxWidth: RCSize.maxBoardPlay)
@@ -68,7 +69,7 @@ struct GameStageView: View {
             } else {
                 VStack(spacing: 0) {
                     strip(game, view)
-                    StageZone(stage: stage, game: game, view: view)
+                    StageZone(stage: stage, game: game, view: view, isCompact: layout.isCompact)
                 }
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: RCSize.maxBoardPlay)
@@ -102,7 +103,7 @@ struct GameStageView: View {
                     MoveListPanel(stage: stage, game: game).frame(maxHeight: .infinity)
                     VStack(spacing: 0) {
                         if view.zone == .viewing { viewingBar(game) }
-                        StageZone(stage: stage, game: game, view: view)
+                        StageZone(stage: stage, game: game, view: view, isCompact: layout.isCompact)
                     }
                     .fixedSize(horizontal: false, vertical: true)
                     .layoutPriority(1)
@@ -180,9 +181,19 @@ private struct MoveListPanel: View {
         if sans.isEmpty {
             Color.clear
         } else {
-            RCMoveList(
-                RCMoveItem.list(sans, startPly: game.state.startPly), earlier: stage.earlierMoves, current: game.view ?? game.state.absolutePly,
-                onSelect: { stage.show(ply: $0) })
+            let current = game.view ?? game.state.absolutePly
+            ScrollViewReader { scroll in
+                ScrollView {
+                    RCMoveList(
+                        RCMoveItem.list(sans, startPly: game.state.startPly), earlier: stage.earlierMoves, current: current,
+                        onSelect: { stage.show(ply: $0) }
+                    )
+                    .padding(.horizontal, RCSpacing.s16).padding(.vertical, RCSpacing.s8)
+                }
+                .scrollBounceBehavior(.basedOnSize)
+                // A row of the list has the number of its move.
+                .onChange(of: current, initial: true) { withAnimation { scroll.scrollTo((current + 1) / 2) } }
+            }
         }
     }
 }

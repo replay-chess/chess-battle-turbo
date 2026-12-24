@@ -9,6 +9,8 @@ import SwiftUI
 struct GameOverCard: View {
     let stage: GameStage
     let view: GameViewState
+    /// Runs what a button opens. In a sheet the sheet has to close first.
+    var leave: (@escaping @MainActor () -> Void) -> Void = { $0() }
     @Environment(\.navigator) private var navigator
 
     var body: some View {
@@ -36,7 +38,7 @@ struct GameOverCard: View {
         guard hasReview, !stage.isSavedOffline, let primary = stage.overModel.primary else { return nil }
         let title = GameOverModel.button(primary, hasCoach: stage.hasCoach)
         if case .analysing = primary { return .init(title, isDisabled: true) {} }
-        return .init(title, icon: .forward) { navigator.push(stage.reviewRoute) }
+        return .init(title) { leave { navigator.push(stage.reviewRoute) } }
     }
 
     // MARK: Slots, in the order of the design: tournament, accuracy, coach, legend
@@ -57,7 +59,11 @@ struct GameOverCard: View {
             }
             if let legend = stage.legend, !isAborted { LegendTeaser(stage: stage, legend: legend) }
             if let comparison = stage.comparison, !isAborted {
-                LegendComparisonSlot(comparison: comparison) { navigator.push(.legendCompare(ref: stage.ref)) } replay: { navigator.open(path: $0) }
+                LegendComparisonSlot(comparison: comparison) {
+                    leave { navigator.push(.legendCompare(ref: stage.ref)) }
+                } replay: { path in
+                    leave { navigator.open(path: path) }
+                }
             }
             if let note = stage.rematchNote {
                 Text(verbatim: note).rcTextStyle(RCType.ui).foregroundStyle(RCColor.textSoft)
@@ -86,9 +92,9 @@ struct GameOverCard: View {
             RCButton("Restart", icon: .rematch, kind: .control, isLoading: stage.device?.creating == .restart) { again(.restart) }
             if !isAborted {
                 if legend.entry == .legend, let person = legend.legend {
-                    RCButton("Back to \(person.short)", kind: .control) { navigator.replace(.legend(slug: person.slug)) }
+                    RCButton("Back to \(person.short)", kind: .control) { leave { navigator.replace(.legend(slug: person.slug)) } }
                 } else {
-                    RCButton("All Positions", kind: .control) { navigator.replace(.legendPositions) }
+                    RCButton("All Positions", kind: .control) { leave { navigator.replace(.legendPositions) } }
                 }
             }
         }
@@ -100,15 +106,15 @@ struct GameOverCard: View {
         guard let me = stage.mySide else { return [watch, share] }
         let s = stage.state
         if s.mode == .tournament {
-            return [RCControl("Back to Tournament", icon: .tournaments) { navigator.replace(stage.newGameRoute) }] + (isAborted ? [] : [share])
+            return [RCControl("Back to Tournament", icon: .tournaments) { leave { navigator.replace(stage.newGameRoute) } }] + (isAborted ? [] : [share])
         }
         if view.result?.abortedBy == .stale, s.mode == .friend {
-            let back = RCControl("Back to Play", icon: .tabPlay) { navigator.replace(.play()) }
+            let back = RCControl("Back to Play", icon: .tabPlay) { leave { navigator.replace(.play()) } }
             return s.friendSide == me ? [back] : [freshLink, back]
         }
         if isAborted {
             if stage.isBot { return [rematch, newGame] }
-            return s.mode == .online ? [RCControl("Find Another Opponent", icon: .tabPlay) { navigator.replace(stage.newGameRoute) }] : [newGame]
+            return s.mode == .online ? [RCControl("Find Another Opponent", icon: .tabPlay) { leave { navigator.replace(stage.newGameRoute) } }] : [newGame]
         }
         if let legend = stage.legend {
             let next = stage.reveal?.next ?? legend.next
@@ -130,25 +136,27 @@ struct GameOverCard: View {
 
     private var challenge: RCControl {
         RCControl("Challenge", icon: .rematch, isLoading: stage.isChallenging, spoken: "New Challenge with \(stage.seats.opponent)") {
-            Task { if let route = await stage.challengeAgain() { navigator.replace(route) } }
+            Task { if let route = await stage.challengeAgain() { leave { navigator.replace(route) } } }
         }
     }
 
     private var freshLink: RCControl {
         RCControl("New Link", icon: .copyLink, isLoading: stage.isChallenging) {
-            Task { if let route = await stage.challengeAgain(isFreshLink: true) { navigator.replace(route) } }
+            Task { if let route = await stage.challengeAgain(isFreshLink: true) { leave { navigator.replace(route) } } }
         }
     }
 
-    private var newGame: RCControl { RCControl("New Game", icon: .tabPlay) { navigator.replace(stage.newGameRoute) } }
-    private var share: RCControl { RCControl("Share", icon: .share, spoken: "Share or Download This Game") { stage.sheet = .share } }
-    private var watch: RCControl { RCControl("Watch Another Game", icon: .spectate) { stage.sheet = .watch } }
+    private var newGame: RCControl { RCControl("New Game", icon: .tabPlay) { leave { navigator.replace(stage.newGameRoute) } } }
+    private var share: RCControl { RCControl("Share", icon: .share, spoken: "Share or Download This Game") { leave { stage.sheet = .share } } }
+    private var watch: RCControl { RCControl("Watch Another Game", icon: .spectate) { leave { stage.sheet = .watch } } }
 
     private func nextPosition(_ next: SlugTitle) -> RCControl {
-        RCControl("Next", icon: .forward, spoken: "Next Position: \(next.title)") { navigator.replace(.legendStart(slug: next.slug, entry: .next)) }
+        RCControl("Next", icon: .forward, spoken: "Next Position: \(next.title)") {
+            leave { navigator.replace(.legendStart(slug: next.slug, entry: .next)) }
+        }
     }
 
-    private func again(_ kind: BotGameView.Creating) { Task { await stage.playAgain(kind) { navigator.showPaywall($0) } } }
+    private func again(_ kind: BotGameView.Creating) { Task { await stage.playAgain(kind) { reason in leave { navigator.showPaywall(reason) } } } }
 }
 
 /// How far the analysis is, then what it found.

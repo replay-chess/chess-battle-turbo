@@ -164,7 +164,8 @@ enum GameCopy {
     // MARK: Zones
 
     enum Zone {
-        static let studyNote = "Moves are locked while you plan. Then each side gets 30 s for a first move; clocks start once both have moved."
+        static let studyNote = "Moves are locked while you plan. Then each side has 30 s for a first move."
+        static let studyNoteShort = "Moves are locked while you plan."
         static let ready = "I’m Ready · Start When Both Are"
         static let loading = "Loading game"
         static let waiting = "Waiting for opponent"
