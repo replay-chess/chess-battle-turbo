@@ -70,6 +70,13 @@ public struct RCMoveStrip: View {
                 .onChange(of: current) { show(current, in: scroll, isAnimated: true) }
                 .onChange(of: moves.count) { show(current, in: scroll, isAnimated: true) }
                 .onAppear { show(current, in: scroll, isAnimated: false) }
+                .task {
+                    // Cells get their real width only when they are drawn: the first jump can end beside the move.
+                    for _ in 0..<2 {
+                        try? await Task.sleep(for: .milliseconds(60))
+                        show(current, in: scroll, isAnimated: false)
+                    }
+                }
             }
             if let onList {
                 RCRule(RCColor.border, axis: .vertical)

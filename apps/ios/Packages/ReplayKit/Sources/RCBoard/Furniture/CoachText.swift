@@ -30,9 +30,10 @@ public struct RCMoveProse: View {
         self.pawnMoves = pawnMoves
     }
 
-    public var body: some View { Text(attributed).rcTextStyle(style) }
+    public var body: some View { Text(Self.attributed(text, style: style, pawnMoves: pawnMoves)).rcTextStyle(style) }
 
-    private var attributed: AttributedString {
+    /// The same text for joining with others: `Text(…) + Text(RCMoveProse.attributed(…))`.
+    public static func attributed(_ text: String, style: RCTextStyle = RCType.body, pawnMoves: Set<String> = []) -> AttributedString {
         // A little smaller: the mono face looks larger than the text around it.
         let mono = RCType.move.withSize(style.size * 0.94).font
         return MoveText.parts(text, pawnMoves: pawnMoves).reduce(into: AttributedString()) { whole, part in
@@ -40,5 +41,18 @@ public struct RCMoveProse: View {
             if part.san != nil { run.font = mono }
             whole += run
         }
+    }
+}
+
+/// A label in capitals whose chess moves keep their letters: "AFTER 18…Bg3 · VS TAL_FAN_77". "BG3" would be no move.
+public struct RCMoveOverline: View {
+    private let text: String
+    public init(_ text: String) { self.text = text }
+
+    public var body: some View {
+        Text(verbatim: MoveText.parts(text).map { $0.san == nil ? $0.text.uppercased() : $0.text }.joined())
+            .textCase(nil)
+            .rcTextStyle(RCType.overline)
+            .accessibilityLabel(text)
     }
 }
