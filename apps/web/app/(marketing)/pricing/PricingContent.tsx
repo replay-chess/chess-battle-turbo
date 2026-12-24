@@ -480,7 +480,7 @@ export function PricingContent({
                     className="text-sm text-amber-400 flex items-center justify-center gap-2"
                   >
                     <Loader2 className="w-4 h-4 animate-spin" />
-                    Card saved. Your membership is being activated.
+                    Checking your checkout. If you finished paying, your membership activates in a moment.
                   </p>
                 </div>
               </motion.div>
