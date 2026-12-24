@@ -24,4 +24,12 @@ public protocol PreferencesStoreProtocol: AnyObject, Observable, Sendable {
     func update(_ change: (inout Preferences) -> Void)
     func updateDevice(_ change: (inout DevicePreferences) -> Void)
     func retrySync()
+    /// Asks the server, for an answer that may have been given on another device. `version`: only when that is newer than
+    /// what is here.
+    func refresh(ifOlderThan version: Int?) async
+}
+
+extension PreferencesStoreProtocol {
+    /// A store without a server has nothing to ask.
+    public func refresh(ifOlderThan version: Int?) async {}
 }
