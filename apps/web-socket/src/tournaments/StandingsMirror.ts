@@ -143,6 +143,11 @@ export class StandingsMirror {
 
   constructor(private readonly deps: MirrorDeps) {}
 
+  /** fix-r16 item 1: true for an invite-only arena, false for a public one, null before the first read. */
+  get inviteOnlyArena(): boolean | null {
+    return this.inviteOnly;
+  }
+
   get isLoaded(): boolean {
     return this.loaded;
   }

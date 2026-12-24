@@ -710,6 +710,9 @@ export class TournamentRuntime {
         rating: e.player.rating,
         joinOrder: e.joinOrder,
       });
+      // fix-r16 item 1: an invite-only arena's watch refuses a non-participant, so a viewer who opened its lobby with
+      // the code and then joined is not in the room yet: their sockets join it now (a public arena's viewers are).
+      if (a.mirror.inviteOnlyArena !== false) this.deps.io.in(ROOM.user(e.player.ref)).socketsJoin(ROOM.tournament(e.slug));
     } else if (event === "tournament:player_left") {
       const e = data as unknown as TournamentPlayerLeftEvent;
       this.arenas.get(e.slug)?.mirror.applyLeave(e.playerRef);
