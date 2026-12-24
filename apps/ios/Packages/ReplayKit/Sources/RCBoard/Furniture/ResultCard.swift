@@ -3,6 +3,8 @@ import SwiftUI
 
 public enum RCResultOutcome: Sendable {
     case victory, defeat, draw, cancelled, watched
+    /// An aborted game: nobody won, and it is no draw.
+    case neutral
 
     var title: String {
         switch self {
@@ -11,6 +13,7 @@ public enum RCResultOutcome: Sendable {
         case .draw: "Draw"
         case .cancelled: "Cancelled"
         case .watched: "Spectating · result"
+        case .neutral: "Result"
         }
     }
 
@@ -18,7 +21,7 @@ public enum RCResultOutcome: Sendable {
         switch self {
         case .victory: RCColor.good
         case .defeat: RCColor.bad
-        case .draw, .cancelled, .watched: RCColor.textSoft
+        case .draw, .cancelled, .watched, .neutral: RCColor.textSoft
         }
     }
 }
