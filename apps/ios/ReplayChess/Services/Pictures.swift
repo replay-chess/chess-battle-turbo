@@ -3,10 +3,21 @@ import Nuke
 
 /// The pictures that views load from an address (`LazyImage`, `RCAvatarView`).
 enum Pictures {
-    /// At sign-out: the pictures that the last person saw.
-    static func forget() {
-        ImagePipeline.shared.cache.removeAll()
+    /// At sign-out: the pictures that the last person saw, and those that are still on their way. The next person gets a
+    /// pipeline of their own; the old one is stopped before the stores are emptied, so that nothing comes back into them.
+    static func forget() async {
+        let old = ImagePipeline.shared
+        ImagePipeline.shared = ImagePipeline(configuration: old.configuration)
+        await close(old)
         DataLoader.sharedUrlCache.removeAllCachedResponses()
+    }
+
+    /// Stops what is on its way and empties the cache.
+    static func close(_ pipeline: ImagePipeline) async {
+        pipeline.invalidate()
+        // After the invalidation, which runs on the same actor.
+        await Task { @ImagePipelineActor in }.value
+        pipeline.cache.removeAll()
     }
 
     #if DEBUG
