@@ -100,13 +100,13 @@ export function toPod(entry: LegendPoolEntry, card: HubPositionCard | null): Hub
   };
 }
 
-/** The hub's three pool ratings: the effective rating (1500 when nothing is known), and whether it is known. */
+/** The hub's three pool ratings: the effective rating as a whole number (1500 when nothing is known), and whether it is known. */
 export function hubRatings(
   ratings: readonly { pool: RatingPool; rating: number; games: number; source: "row" | "seed" | "default" }[] | undefined,
 ): Record<RatingPool, HubRating> {
   const of = (pool: RatingPool): HubRating => {
     const r = ratings?.find((x) => x.pool === pool);
-    return r ? { rating: r.rating, games: r.games, known: r.source !== "default" } : { rating: 1500, games: 0, known: false };
+    return r ? { rating: Math.round(r.rating), games: r.games, known: r.source !== "default" } : { rating: 1500, games: 0, known: false };
   };
   return { BULLET: of("BULLET"), BLITZ: of("BLITZ"), RAPID: of("RAPID") };
 }

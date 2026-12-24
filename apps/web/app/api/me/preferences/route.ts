@@ -1,6 +1,6 @@
 // ME-3a `GET /api/me/preferences` and ME-3b `PATCH /api/me/preferences` (phase-09 plan §7.1, §5.4 prefs row, §7.5).
 //
-// GET: `private-etag` with `ETag: "<prefsVersion>"`. A revalidation (If-None-Match) runs the version probe only and
+// GET: `private-etag` with `ETag: "<viewer ref>-<prefsVersion>"`. A revalidation (If-None-Match) runs the version probe only and
 // answers 304 when it matches (one statement, no body); otherwise the document (one statement), zod defaults and
 // version 0 for a member without a row.
 // PATCH: per-leaf last write wins, never 412 (`baseVersion` is informational); `"prefsVersion" + 1` and the upsert in
@@ -23,6 +23,7 @@ import { playEndpoints } from "@repo/contracts/http/registry";
 // authz walkers (test/api/contract.test.ts), where `server-only` does not resolve. This file is server code by itself.
 import { getPreferences, getPrefsVersion } from "@repo/domain/prefs/getPreferences";
 import { patchPreferences } from "@repo/domain/prefs/patchPreferences";
+import { viewerEtag } from "@/lib/api/etag";
 import { respondWith } from "@/lib/api/respond";
 import { route } from "@/lib/api/route";
 import { rawDb } from "@/lib/games/snapshot.server";
@@ -39,11 +40,11 @@ export const maxDuration = 10;
 export const GET = route(
   {
     ...playEndpoints.prefsGet,
-    etagProbe: async (ctx) => String(await getPrefsVersion(rawDb(prisma), ctx.viewer!.id)),
+    etagProbe: async (ctx) => viewerEtag(ctx.viewer!, String(await getPrefsVersion(rawDb(prisma), ctx.viewer!.id))),
   },
   async (ctx) => {
     const data = await getPreferences(rawDb(prisma), ctx.viewer!.id);
-    return respondWith(data, { etag: String(data.version) });
+    return respondWith(data, { etag: viewerEtag(ctx.viewer!, String(data.version)) });
   },
 );
 

@@ -8,6 +8,7 @@ import {
   type TrialColumns,
 } from "../billing/entitlement-rules";
 import type { ProductCatalog } from "../billing/plans";
+import { storeOf } from "../billing/stores/ids";
 import type { PaymentIssueState, ShellUser } from "./types";
 
 /** The columns `getShellSession` selects. Matches the Prisma `select` shape. */
@@ -100,6 +101,7 @@ export function toShellSession(record: ShellUserRecord, { now, paywallEnabled, c
   const isAdmin = record.role === "ADMIN";
   const member = !paywallEnabled || isAdmin || summary.entitled;
   const paymentFailed = summary.status === "past_due" || summary.status === "on_hold";
+  const store = storeOf(summary.subscriptionId);
 
   return {
     member,
@@ -114,6 +116,7 @@ export function toShellSession(record: ShellUserRecord, { now, paywallEnabled, c
       paymentFailedUntil: summary.currentPeriodEnd,
       paymentFailedUntilLabel: formatShellDate(summary.currentPeriodEnd),
       paymentIssueState: paymentIssueStateOf(summary, now),
+      ...(paymentFailed && store ? { paymentIssueStore: store } : {}),
       hasBillingPortal: Boolean(record.billingCustomerId),
     },
   };

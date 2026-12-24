@@ -1,7 +1,7 @@
 /**
  * ME-3a/b `GET`/`PATCH /api/me/preferences` on a real Postgres (phase-09 plan §12.2 "preferences.test.ts", §7.1, §5.4):
  * no row → the zod defaults and version 0; PATCH deep merge per leaf; the version increments; unknown keys stripped;
- * an invalid `botStrength` → 400 (nothing written); ETag `"<version>"` and 304 (the probe only); never 412; the real
+ * an invalid `botStrength` → 400 (nothing written); ETag `"<viewer ref>-<version>"` and 304 (the probe only); never 412; the real
  * fixed-window limiter (`rate_limit_buckets`) answers 429 at the 121st PATCH in 60 s; the `prefs:updated` emit after
  * the response, signed with kid `web`, checked through internalFetch's transport seam and
  * delivered by a real socket server to a real socket.io client in the member's user room (when the socket server's
@@ -187,11 +187,11 @@ describe("ME-3a/b preferences (Postgres)", { skip: !TEST_URL ? "TEST_DATABASE_UR
     return tasks.length;
   }
 
-  it("GET with no row: the zod defaults, version 0, ETag \"0\", private no-cache; the DAL reads the same", async () => {
+  it("GET with no row: the zod defaults, version 0, ETag \"<ref>-0\", private no-cache; the DAL reads the same", async () => {
     const m = await perfMember();
     await owner.$executeRaw(Prisma.sql`DELETE FROM user_settings WHERE "userId" = ${m.id}`);
     const { res, recorded } = await call("GET", m);
-    assert.equal(res.headers.get("etag"), '"0"');
+    assert.equal(res.headers.get("etag"), `"${m.ref}-0"`);
     assert.equal(res.headers.get("cache-control"), "private, no-cache");
     const d = await data(res);
     assert.deepEqual(d.prefs.play, {});
@@ -247,6 +247,29 @@ describe("ME-3a/b preferences (Postgres)", { skip: !TEST_URL ? "TEST_DATABASE_UR
     assert.deepEqual((await storedRow(m.id))!.prefs, { v: 1, play: { botStrength: 1200 }, board: { theme: "walnut" } });
   });
 
+  it("the native apps' leaves (docs/native 11 B12, R16): haptics, and the AI answer dated by the server", async () => {
+    const m = await member("native");
+    const before = await data((await call("GET", m)).res);
+    assert.equal(before.prefs.sound.haptics, true);
+    assert.deepEqual(before.prefs.ai, { permission: "unset", version: 0, at: null });
+    const started = Date.now();
+    const d = await data(
+      (await call("PATCH", m, { body: { patch: { sound: { haptics: false }, ai: { permission: "allowed", version: 1 } }, baseVersion: 0 } })).res,
+    );
+    assert.equal(d.prefs.sound.haptics, false);
+    assert.equal(d.prefs.sound.volume, before.prefs.sound.volume, "the section's other leaves stay");
+    assert.deepEqual([d.prefs.ai.permission, d.prefs.ai.version], ["allowed", 1]);
+    assert.ok(Math.abs(Date.parse(d.prefs.ai.at!) - started) < 60_000);
+    const forged = await data(
+      (await call("PATCH", m, { body: { patch: { ai: { permission: "declined", version: 1, at: "2001-01-01T00:00:00.000Z" } }, baseVersion: 1 } })).res,
+    );
+    assert.equal(forged.prefs.ai.permission, "declined");
+    assert.notEqual(forged.prefs.ai.at, "2001-01-01T00:00:00.000Z", "a client cannot date its answer");
+    for (const ai of [{ permission: "unset", version: 1 }, { permission: "allowed" }, { permission: "allowed", version: 99 }]) {
+      assert.equal((await call("PATCH", m, { body: { patch: { ai }, baseVersion: 2 } })).res.status, 400, JSON.stringify(ai));
+    }
+  });
+
   it("an invalid botStrength (or tc) → 400 validation_failed and nothing is written", async () => {
     const m = await member("bad");
     await call("PATCH", m, { body: { patch: { play: { botStrength: 800 } }, baseVersion: 0 } });
@@ -266,19 +289,27 @@ describe("ME-3a/b preferences (Postgres)", { skip: !TEST_URL ? "TEST_DATABASE_UR
     const m = await member("etag");
     await call("PATCH", m, { body: { patch: { play: { tc: "10+0" } }, baseVersion: 0 } });
     const first = await call("GET", m);
-    assert.equal(first.res.headers.get("etag"), '"1"');
-    const hit = await call("GET", m, { headers: { "if-none-match": '"1"' } });
+    const v1 = `"${m.ref}-1"`;
+    assert.equal(first.res.headers.get("etag"), v1);
+    const hit = await call("GET", m, { headers: { "if-none-match": v1 } });
     assert.equal(hit.res.status, 304);
-    assert.equal(hit.res.headers.get("etag"), '"1"');
+    assert.equal(hit.res.headers.get("etag"), v1);
     assert.equal(await hit.res.text(), "");
     assert.equal(counter.routeStatements(hit.recorded), 1, "the version probe only");
     await call("PATCH", m, { body: { patch: { play: { colorOnline: "white" } }, baseVersion: 1 } });
-    const miss = await call("GET", m, { headers: { "if-none-match": '"1"' } });
+    const miss = await call("GET", m, { headers: { "if-none-match": v1 } });
     assert.equal(miss.res.status, 200);
-    assert.equal(miss.res.headers.get("etag"), '"2"');
+    assert.equal(miss.res.headers.get("etag"), `"${m.ref}-2"`);
     assert.equal((await data(miss.res)).prefs.play.colorOnline, "white");
-    const weak = await call("GET", m, { headers: { "if-none-match": 'W/"2"' } });
+    const weak = await call("GET", m, { headers: { "if-none-match": `W/"${m.ref}-2"` } });
     assert.equal(weak.res.status, 304, "weak comparison (RFC 9110)");
+    // Native 01 B10: two members at the same version. On a shared browser or phone the second one's request carries the
+    // first one's tag; it must never be a 304 for the first one's document.
+    const other = await member("etagother");
+    await call("PATCH", other, { body: { patch: { play: { tc: "3+2" } }, baseVersion: 0 } });
+    const theirs = await call("GET", other, { headers: { "if-none-match": v1 } });
+    assert.equal(theirs.res.status, 200);
+    assert.equal((await data(theirs.res)).prefs.play.tc, "3+2");
   });
 
   it("auth user: signed out → 401; a signed-in non-member keeps their preferences (200)", async () => {

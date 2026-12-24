@@ -175,7 +175,7 @@ export function NotificationsSection({ timeZone, vapidPublicKey, trainingOn, deb
         </p>
         <SwitchRow
           label="Quiet hours"
-          description="22:00 to 08:00, nothing but tournament starts"
+          description="22:00 to 08:00, nothing but a game or tournament that is starting"
           checked={notifications.quietHours.enabled}
           onCheckedChange={(v) => {
             set("notifications.quietHours.enabled", v);

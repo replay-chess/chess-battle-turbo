@@ -61,6 +61,7 @@ describe("P5 auth matrix (Postgres)", { skip: url ? false : "TEST_DATABASE_URL n
       { id: "train.cards.skip", name: "skip", method: "POST", path: `/api/train/cards/${cardRef}/skip`, params: cp, body: { sessionRef: null }, maxBody: 1_024 },
       { id: "train.cards.remove", name: "card", method: "DELETE", path: `/api/train/cards/${cardRef}`, params: cp },
       { id: "train.prefs", name: "prefs", method: "PATCH", path: "/api/train/prefs", params: {}, body: { autoGrade: false }, maxBody: 1_024 },
+      { id: "train.prefs.get", name: "prefs", method: "GET", path: "/api/train/prefs", params: {} },
       { id: "home.get", name: "home", method: "GET", path: "/api/home", params: {} },
       { id: "me.badges", name: "badges", method: "GET", path: "/api/me/badges", params: {} },
       { id: "reports.create", name: "reports", method: "POST", path: "/api/reports", params: {}, body: { targetType: "mistake", targetRef: mistakeRef, reason: "other", fen }, maxBody: 4_096 },

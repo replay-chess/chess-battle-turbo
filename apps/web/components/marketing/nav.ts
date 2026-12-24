@@ -47,6 +47,7 @@ const PHONE_TITLES: readonly [RegExp, string][] = [
   [/^\/privacy$/, "Privacy"],
   [/^\/cookies$/, "Cookies"],
   [/^\/licenses$/, "Licences"],
+  [/^\/delete-account$/, "Delete Account"],
   [/^\/blog(\/|$)/, "Blog"],
   [/^\/press$/, "Press"],
   [/^\/careers$/, "Careers"],

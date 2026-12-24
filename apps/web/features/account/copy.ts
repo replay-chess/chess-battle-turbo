@@ -7,6 +7,8 @@
 // `DELETE_REFUND_NOTE`.
 import { USERNAME_COOLDOWN_DAYS } from "@repo/contracts/http/profile.rules";
 import { MONEY_BACK_DAYS, SUPPORT_EMAIL } from "@/lib/billing/copy";
+import { storeBillingCopy } from "@/lib/billing/stores/copy";
+import type { StoreId } from "@/lib/billing/stores/ids";
 
 /** The public profile host the Username row shows. */
 export const PROFILE_HOST = "playchess.tech";
@@ -105,6 +107,9 @@ export const ACCOUNT_COPY = {
   // Privacy (P11 consent bar)
   cookies: "Cookie settings",
   cookiesNote: "Choose which analytics and replay cookies we may use.",
+  ai: "AI coach",
+  aiNote: (provider: string) => `The coach may send your questions and game facts to ${provider}, which passes them to an AI model.`,
+  aiFailed: "Couldn't change the AI coach setting. Try again.",
   open: "Open",
   // Your data
   download: "Download your data",
@@ -136,6 +141,8 @@ export const DELETE_COPY = {
   activeSubNote: DELETE_REFUND_NOTE,
   trialStrong: "Your trial ends now",
   trialNote: "and you won't be charged.",
+  /** A store goes on billing after the deletion, a trial included; its page is where to cancel. */
+  inStore: (store: StoreId) => ({ ...storeBillingCopy(store).deletion, link: storeBillingCopy(store).manage, href: storeBillingCopy(store).href }),
   membershipLink: "Membership",
   blocker: {
     in_game: "Finish or resign your game first.",

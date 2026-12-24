@@ -25,6 +25,7 @@ import { verifyInternalRequest } from "@/lib/auth/internal";
 import { testHooksEnabled } from "@/lib/env-server";
 import { assertRateLimitSpec } from "@/lib/rate-limit-db";
 import { withLedgerEligibility } from "@/lib/billing/trial-eligibility";
+import { clientVersionGate } from "./client-version-gate";
 import { maintenanceError, noticeGate } from "./maintenance";
 import { ApiError, isApiError } from "./api-error";
 import { ETAG_TIERS, CacheHeaderError, isPublicTier, lifetimeViolation, requestTierHeaders, tierHeaders } from "./cache";
@@ -224,6 +225,22 @@ export function memberDenied(reason: SubscriptionReason): ApiError {
   return new ApiError("subscription_required", { details: { reason, upgradeUrl } });
 }
 
+/**
+ * The rule of `auth: "member"`: throws the 402 for a viewer without a membership or a trial. A handler whose rule
+ * depends on the body calls it itself (POST /api/reports: a position needs a membership, a player does not).
+ */
+export async function assertMember(req: NextRequest, viewer: Viewer, routeId: string, deps: RouteDeps = getRouteDeps()): Promise<void> {
+  if (viewer.entitlement.member || isPerfBypassRequest(req, deps.env)) return;
+  // The reason asks the trial ledger while the row says eligible (FIX-2: a ledger hit was told `trial_available` and
+  // sent to the trial offer the checkout then refused). Only on this deny path.
+  const asked = viewer.entitlement.trial.eligible
+    ? await withLedgerEligibility(viewer, deps.trialLedgerProbe, (err) =>
+        deps.log("warn", "route.trial_ledger_probe_failed", { route: routeId, error: err instanceof Error ? err.name : "unknown" }),
+      )
+    : viewer;
+  throw memberDenied(deps.memberDenialReason(asked));
+}
+
 /** The x-rc-fault answer, or null (hooks off or no/unknown fault). */
 function faultError(req: NextRequest, env: RouteDeps["env"]): ApiError | null {
   if (!testHooksEnabled(env)) return null;
@@ -379,6 +396,12 @@ export function route<const E extends EndpointDef>(
       }
       // Step 2a: an environment feature gate answers 404 before anything else of the route is revealed.
       if (spec.envGate && !spec.envGate(env)) throw new ApiError("not_found");
+      // Step 2a' (native apps, docs/native R10): an app below its minimum version → 426. Only requests with `x-rc-client`.
+      const outdated = await clientVersionGate(spec, req.headers);
+      if (outdated) {
+        deps.telemetry.count("client.upgrade_required", { route: spec.id });
+        return finish(apiErrorResponse(outdated, requestId), outdated.code);
+      }
       // Step 2b: the maintenance gate (lib/api/maintenance.ts): MAINTENANCE_AFFECTS takes an area down with a 503.
       const down = maintenanceError(spec, env, deps.clock());
       if (down) return finish(apiErrorResponse(down, requestId), down.code);
@@ -433,16 +456,7 @@ export function route<const E extends EndpointDef>(
         deps.telemetry.count("maintenance.gate_hit", { kind: "api" });
         throw noticeDown;
       }
-      if (spec.auth === "member" && viewer && !viewer.entitlement.member && !isPerfBypassRequest(req, env)) {
-        // The reason asks the trial ledger while the row says eligible (FIX-2: a ledger hit was told
-        // `trial_available` and sent to the trial offer the checkout then refused). Only on this deny path.
-        const asked = viewer.entitlement.trial.eligible
-          ? await withLedgerEligibility(viewer, deps.trialLedgerProbe, (err) =>
-              deps.log("warn", "route.trial_ledger_probe_failed", { route: spec.id, error: err instanceof Error ? err.name : "unknown" }),
-            )
-          : viewer;
-        throw memberDenied(deps.memberDenialReason(asked));
-      }
+      if (spec.auth === "member" && viewer) await assertMember(req, viewer, spec.id, deps);
       if (spec.auth === "admin" && viewerRole !== "admin") throw new ApiError("forbidden");
       if (spec.gate && viewer && !(await spec.gate(viewer))) throw new ApiError("not_found");
       if (decision && !decision.allowed) {

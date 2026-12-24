@@ -235,6 +235,15 @@ const nextConfig = {
           { key: "Referrer-Policy", value: "no-referrer" },
         ],
       },
+      // The apps' Lichess return page (docs/native R8): its URL holds an authorization code. The page itself is a route
+      // handler with its own no-store and Content-Security-Policy (lib/native/lichess-return.ts).
+      {
+        source: "/native/lichess",
+        headers: [
+          { key: "X-Robots-Tag", value: "noindex" },
+          { key: "Referrer-Policy", value: "no-referrer" },
+        ],
+      },
       // Non-production builds are never indexed (P1-17, SEC-3). The middleware sets this header on everything it
       // handles; these are the API routes its matcher skips (they never run Clerk), so they get it here instead,
       // with the same value as lib/auth/route-classes/rules.ts ROBOTS_VALUE.

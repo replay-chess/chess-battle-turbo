@@ -4,7 +4,8 @@
  * `scheduleTrialEnding`); a lost webhook would lose the reminder. Once a day this task finds the trials ending in
  * 24–72 h that are still running and not cancelled (`users_trial_ending_idx`) and calls the same producer for each,
  * which inserts only what is missing (`trial_ending:<ref>:<date>`, ON CONFLICT DO NOTHING) and checks `account-v3`
- * for each member. Returns `{ count: inserted, detail: { candidates, inserted, flagOff } }`.
+ * for each member. A trial the App Store or Google Play bills is not reminded: the reminder says what and when *we* charge,
+ * and the stores set the price and send their own renewal messages. Returns `{ count: inserted, detail: { candidates, inserted, flagOff } }`.
  */
 import { Prisma } from "@repo/db";
 import { trialBackstopWindow } from "@repo/domain/notify/trial-ending";
@@ -20,6 +21,7 @@ export function trialBackstopCandidatesSql(now: Date, limit = TRIAL_BACKSTOP_LIM
    WHERE "trialEndsAt" >= ${ts(from)} AND "trialEndsAt" <= ${ts(to)}
      AND "trialStartedAt" IS NOT NULL AND "trialStartedAt" <= ${ts(now)}
      AND NOT "cancelAtPeriodEnd" AND "isActive"
+     AND ("subscriptionId" IS NULL OR ("subscriptionId" NOT LIKE 'app!_store:%' ESCAPE '!' AND "subscriptionId" NOT LIKE 'google!_play:%' ESCAPE '!'))
    ORDER BY "trialEndsAt", id
    LIMIT ${limit}`;
 }

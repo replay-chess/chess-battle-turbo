@@ -181,6 +181,16 @@ describe("onEntitlementApplied", () => {
     assert.deepEqual(calls.ended, [[7n, NOW]]);
   });
 
+  it("lapse with store purchases on: the member's live store purchase may take the row, after the lapse is recorded", async () => {
+    const adopted: unknown[] = [];
+    const { deps } = fakeDeps({ adoptStorePurchase: async (id, ref) => void adopted.push([id, ref]) });
+    const lost = await onEntitlementApplied(input(paidAfterTrial, lapsed), deps);
+    assert.deepEqual(lost.ran, ["emit", "membership_ended", "store_purchase"]);
+    assert.equal(adopted.length, 1);
+    await onEntitlementApplied(input(none, trialing), deps);
+    assert.equal(adopted.length, 1, "only when access is lost");
+  });
+
   it("a failing step is logged and the rest still run; a refused emit counts as failed", async () => {
     const { deps, calls } = fakeDeps({
       emit: async () => false,

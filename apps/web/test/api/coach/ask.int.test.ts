@@ -91,6 +91,23 @@ describe("CO-3 ask (Postgres, SSE)", { skip: url ? false : "TEST_DATABASE_URL no
     assert.equal(row.questionId, user.id);
   });
 
+  it("the AI permission (docs/native R16): an app's question waits for the answer; the website's does not", async () => {
+    const m = await w.member("ai-permission");
+    const own = await w.games(m, ["GAME"]);
+    const app = { headers: { "x-rc-client": "ios/1.0.0 (1)" } };
+    const refused = await w.ask(m, g01Ask(own.GAME!), app);
+    assert.equal(refused.status, 403, refused.text);
+    const error = ErrorEnvelope.parse(refused.json).error;
+    assert.equal(error.code, "forbidden");
+    assert.deepEqual(error.details, { reason: "ai_permission_required", version: 1 });
+    assert.equal(await w.db.coachMessage.count({ where: { userId: m.id } }), 0, "nothing stored, nothing charged");
+    assert.equal((await w.ask(m, g01Ask(own.GAME!))).status, 200, "the website asks as before");
+    await w.db.userSettings.create({ data: { userId: m.id, prefs: { v: 1, ai: { permission: "allowed", version: 1, at: new Date().toISOString() } } } });
+    assert.equal((await w.ask(m, g01Ask(own.GAME!), app)).status, 200);
+    await w.db.userSettings.update({ where: { userId: m.id }, data: { prefs: { v: 1, ai: { permission: "declined", version: 1, at: null } } } });
+    assert.equal((await w.ask(m, g01Ask(own.GAME!), app)).status, 403);
+  });
+
   const code = (r: { json: unknown }) => ErrorEnvelope.parse(r.json).error;
 
   it("auth (§11.1): anonymous 401, non-member 402 trial_available, lapsed 402 expired, the flag off 404", async () => {

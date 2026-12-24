@@ -4,6 +4,8 @@ import { ArrowRight, CreditCard, LifeBuoy } from "lucide-react";
 import { LIFETIME_PRODUCT, PLAN_NAME, describePlanPrice } from "@/lib/billing/plans";
 import { BILLING_BY_SUPPORT_LEAD, SUPPORT_EMAIL, formatBillingDate, periodEndPassed, renewalLabel, RENEWAL_BEING_CONFIRMED, trialMembershipCopy } from "@/lib/billing/copy";
 import type { StoreSubscription } from "@/lib/stores/useUserStore";
+import { storeBillingCopy } from "@/lib/billing/stores/copy";
+import { storeOf } from "@/lib/billing/stores/ids";
 import { billingPortalAvailable } from "@/lib/stores/user-store-rules";
 
 type Badge = { label: string; tone: "active" | "warning" };
@@ -91,7 +93,9 @@ export function MembershipCard({
   // The portal route resolves the customer from the signed-in user itself. Without a provider customer it can only
   // bounce (tester F1): the tile then says who handles billing instead of linking there.
   const portalHref = "/api/customer-portal";
-  const portal = billingPortalAvailable(subscription);
+  const store = storeOf(details?.id);
+  const inStore = store ? storeBillingCopy(store) : null;
+  const portal = !inStore && billingPortalAvailable(subscription);
 
   return (
     <div data-testid="membership-card">
@@ -210,7 +214,7 @@ export function MembershipCard({
               Billing
             </p>
             <p style={{ fontFamily: "'Geist', sans-serif" }} className="text-xs text-cb-text-muted">
-              {BILLING_BY_SUPPORT_LEAD} {SUPPORT_EMAIL}
+              {inStore ? inStore.details : `${BILLING_BY_SUPPORT_LEAD} ${SUPPORT_EMAIL}`}
             </p>
           </div>
         )}

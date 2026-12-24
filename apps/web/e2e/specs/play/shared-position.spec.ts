@@ -115,6 +115,12 @@ test.describe("shared position @smoke @p9", () => {
       await expect(n.getByTestId("share-title")).toHaveText(/^From .+'s game$/);
       await expect(n.getByTestId("share-note")).toHaveText(`“${NOTE}”`);
       await expect(n.getByTestId("share-board")).toHaveAttribute("data-fen", fen);
+      // N reports the note (docs/native/BACKEND-COMPLIANCE.md C14): the dialog closes with thanks, one row is stored.
+      await clickUntil(n.getByTestId("share-report"), () => expect(n.getByTestId("share-report-dialog")).toBeVisible({ timeout: 5_000 }));
+      const reported = n.waitForResponse((res) => new URL(res.url()).pathname === "/api/reports" && res.request().method() === "POST");
+      await n.getByTestId("share-report-send").click();
+      expect((await reported).status()).toBe(201);
+      await expect(n.getByTestId("share-report-dialog")).toBeHidden();
       await n.getByTestId("share-play-bot").click();
       await n.waitForURL(/\/game\/c[a-z0-9]+/, { timeout: 60_000 });
       await telemetry.expect("shared_position_play", { mode: "bot" }, { source: "client", count: 1 });
@@ -154,6 +160,7 @@ test.describe("shared position @smoke @p9", () => {
         await expect(g.getByTestId("share-start-trial")).toHaveAttribute("href", `/pricing?reason=required&redirect_url=%2Fs%2F${code}`);
         await expect(g.getByTestId("share-sign-in")).toHaveAttribute("href", `/sign-in?redirect_url=%2Fs%2F${code}`);
         await expect(g.getByTestId("share-play-bot")).toHaveCount(0);
+        await expect(g.getByTestId("share-report"), "signed out: a mail with the link").toHaveAttribute("href", new RegExp(`^mailto:hello@playchess\\.tech\\?subject=.+${code}`));
         await expect(g.locator('meta[property="og:image"]')).toHaveAttribute("content", new RegExp(`/og/position/${code}\\?v=1$`));
       } finally {
         await guestContext.close();
@@ -162,6 +169,7 @@ test.describe("shared position @smoke @p9", () => {
       // A, the owner: Stop Sharing → not_found at once, with the toast.
       await page.goto(`/s/${code}`);
       await expect(page.getByTestId("share-eyebrow")).toHaveText("Shared by you");
+      await expect(page.getByTestId("share-report")).toHaveCount(0);
       // Side mode: the footer's `share-stop`; stack mode (phones): the card's `share-stop-stack` (ShareOwnerRow).
       await page.locator('[data-testid="share-stop"], [data-testid="share-stop-stack"]').filter({ visible: true }).first().click();
       await expect(page.getByTestId("shared-position")).toHaveAttribute("data-state", "not_found");

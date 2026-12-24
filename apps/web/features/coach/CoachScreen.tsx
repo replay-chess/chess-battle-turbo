@@ -37,6 +37,7 @@ import { useEntitlementEvents } from "@/lib/realtime/handlers/entitlement";
 import { coachBoardView, coachDests, whatIfAsk } from "./boardOverlay";
 import { drawableAnnotation } from "@/lib/coach/drawable";
 import type { Annotation } from "@repo/contracts/http/coach";
+import { saveAiPermission, type AiPermissionAnswer } from "./ai-permission";
 import { boardMover, boardState, canAsk, isBusy, liveRefs, type CoachInit } from "./coachMachine";
 import { bubbleOfMessage, bubbleOfTurn, type BubbleActions, type BubbleView } from "./CoachBubble";
 import { CoachPanel, contextLabel, GENERAL_LABEL, sheetLabel, type CoachBack } from "./CoachPanel";
@@ -49,6 +50,7 @@ import "./coach.css";
 
 // The empty and error states load when shown (§9.1 route budget): a member with games never needs them.
 const EmptyState = dynamic(() => import("@/components/ui/empty-state").then((m) => m.EmptyState));
+const AiPermissionDialog = dynamic(() => import("./AiPermissionDialog"), { ssr: false });
 
 function subscribeOnline(listener: () => void) {
   window.addEventListener("online", listener);
@@ -614,6 +616,13 @@ function CoachLoaded({
     },
   });
 
+  // The member's answer to "Let the Coach Use AI?" (./AiPermissionDialog): a failed save rejects, and the dialog says so.
+  const answerAi = async (answer: AiPermissionAnswer) => {
+    if (!runtime.demo) await saveAiPermission(answer);
+    if (answer === "allowed") stream.sendHeld();
+    else dispatch({ type: "CLEAR_HELD" });
+  };
+
   const reason = state.paywall?.reason ?? null;
   const renew = reason
     ? {
@@ -766,6 +775,7 @@ function CoachLoaded({
           />
         }
       />
+      {state.held ? <AiPermissionDialog open onClose={() => dispatch({ type: "CLEAR_HELD" })} onAnswer={answerAi} /> : null}
     </div>
   );
 }

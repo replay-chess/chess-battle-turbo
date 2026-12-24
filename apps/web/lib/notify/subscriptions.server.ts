@@ -2,8 +2,10 @@
 // 16-hex SHA-256 prefix so a device recognises its own row), upsert by endpoint (an endpoint moves to the caller; the
 // `pushsubscriptionchange` `oldEndpoint` row of the caller is removed first), delete one, and the next local reminder
 // time for the answer. At most 20 devices per member: the oldest beyond that are removed by the upsert.
+// The native apps' installs (docs/native R9, `/api/me/push-devices`) are rows of the same table: upsertDevice() keeps one
+// row per install, deleteDevice() removes it by the install's own id.
 import { createHash } from "node:crypto";
-import type { PushSubscriptionBody, PushSubscriptionItem } from "@repo/contracts/http/notifications";
+import type { PushDeviceBody, PushSubscriptionBody, PushSubscriptionItem } from "@repo/contracts/http/notifications";
 import { Prisma } from "@repo/db";
 import { nextLocalTime, zoneOrUtc } from "@repo/domain/notify/zone";
 import { newNotificationRef } from "./producers.server";
@@ -74,6 +76,59 @@ export async function upsertSubscription(
   const rows = await db.$queryRaw<{ ref: string; created: boolean }[]>(upsertSubscriptionSql(userId, body, newNotificationRef(now.getTime()), now));
   await db.$executeRaw(trimDevicesSql(userId));
   return { ref: rows[0]!.ref, created: rows[0]!.created === true };
+}
+
+// ── Native apps (docs/native R9) ─────────────────────────────────────────────────────────────────────────────────
+
+/** The stored address of a native token: unique per app install, never a URL. */
+export function deviceEndpoint(body: PushDeviceBody): string {
+  return body.transport === "apns" ? `apns:${body.apnsEnv}:${body.token}` : `fcm:${body.token}`;
+}
+
+export function nativePlatformOf(transport: PushDeviceBody["transport"]): "ios_app" | "android_app" {
+  return transport === "apns" ? "ios_app" : "android_app";
+}
+
+/**
+ * The upsert of an install (one statement): the row this install had under an older token goes, whoever it belonged to
+ * (a phone belongs to the account signed in on it), then the token is inserted, or moved to the caller, with the
+ * failures reset and the device enabled.
+ */
+export function upsertDeviceSql(userId: bigint, body: PushDeviceBody, ref: string, now: Date): Prisma.Sql {
+  const at = Prisma.sql`(${now.toISOString()}::timestamptz AT TIME ZONE 'UTC')`;
+  const endpoint = deviceEndpoint(body);
+  return Prisma.sql`WITH old AS (
+    DELETE FROM push_subscriptions WHERE "deviceId" = ${body.deviceId}::varchar(64) AND endpoint <> ${endpoint}::varchar(1024)
+    RETURNING "userId"
+  ), up AS (
+    INSERT INTO push_subscriptions ("referenceId", "userId", endpoint, transport, "apnsEnv", "appId", "deviceId", "appVersion",
+      platform, failures, "createdAt")
+    VALUES (${ref}, ${userId}, ${endpoint}, ${body.transport}, ${body.transport === "apns" ? body.apnsEnv : null}, ${body.appId},
+      ${body.deviceId}, ${body.appVersion}, ${nativePlatformOf(body.transport)}, 0, ${at})
+    ON CONFLICT (endpoint) DO UPDATE SET "userId" = EXCLUDED."userId", "appId" = EXCLUDED."appId",
+      "deviceId" = EXCLUDED."deviceId", "appVersion" = EXCLUDED."appVersion", failures = 0, "disabledAt" = NULL
+    RETURNING id, "referenceId" AS ref, (xmax = 0) AS created
+  )
+  SELECT up.ref, up.created, EXISTS (SELECT 1 FROM old WHERE old."userId" = ${userId}) AS replaced FROM up`;
+}
+
+/** `created`: a new row; `replaced`: this install had another token of the same member before (a refresh). */
+export async function upsertDevice(
+  db: RawQueryClient & { $executeRaw(query: Prisma.Sql): Promise<number> },
+  userId: bigint,
+  body: PushDeviceBody,
+  now: Date,
+): Promise<{ ref: string; created: boolean; replaced: boolean }> {
+  const rows = await db.$queryRaw<{ ref: string; created: boolean; replaced: boolean }[]>(
+    upsertDeviceSql(userId, body, newNotificationRef(now.getTime()), now),
+  );
+  await db.$executeRaw(trimDevicesSql(userId));
+  return { ref: rows[0]!.ref, created: rows[0]!.created === true, replaced: rows[0]!.replaced === true };
+}
+
+/** Removes the viewer's row of an install (sign-out). Another member's row of the same phone is left alone. */
+export async function deleteDevice(db: { $executeRaw(query: Prisma.Sql): Promise<number> }, userId: bigint, deviceId: string): Promise<boolean> {
+  return (await db.$executeRaw(Prisma.sql`DELETE FROM push_subscriptions WHERE "userId" = ${userId} AND "deviceId" = ${deviceId}`)) > 0;
 }
 
 export async function findSubscription(db: RawQueryClient, userId: bigint, ref: string): Promise<{ ref: string; disabled: boolean } | null> {

@@ -11,6 +11,10 @@
  * read-only, from the private API: `POST <POSTHOG_API_HOST>/api/projects/<POSTHOG_PROJECT_ID>/query/` (HogQL over
  * `person_distinct_ids`, 100 ids a call, Bearer POSTHOG_PERSONAL_API_KEY). Without that read nothing is sent.
  *
+ * Only for people whose stored choice allows analytics (`user_settings.consent`; docs/native/BACKEND-COMPLIANCE.md C1):
+ * the alias and the `$set` name the account, so they follow the rule of every other server event. Right before opening
+ * nobody has chosen yet, so that run finds nobody; it can be repeated once people have.
+ *
  *   pnpm --filter web exec tsx scripts/launch/posthog-alias.ts            # dry run: who would be aliased (counts)
  *   pnpm --filter web exec tsx scripts/launch/posthog-alias.ts --apply    # sends, then one audit_logs row
  *   options: --target-env NAME (default PROD_DIRECT_URL), --i-am-in-the-window
@@ -44,10 +48,11 @@ export interface AliasUser {
   admin: boolean;
 }
 
-/** Non-system users with an old distinct id (system users carry `system:` after B-L1, and their codes). */
+/** Non-system users with an old distinct id who allow analytics (system users carry `system:` after B-L1, and their codes). */
 export const ALIAS_USERS_SQL = `SELECT "referenceId", "googleId", ("createdAt" AT TIME ZONE 'UTC') AS "createdAt", (role = 'ADMIN') AS admin
   FROM users
  WHERE "googleId" NOT LIKE 'system:%' AND code NOT IN ('CHESS_BOT_001', 'DEMO_PLAYER_001') AND "googleId" <> ''
+   AND EXISTS (SELECT 1 FROM user_settings s WHERE s."userId" = users.id AND s.consent @> '{"v":1,"analytics":true}'::jsonb)
  ORDER BY id`;
 
 /** Pure: the two capture events of one user. */
@@ -204,7 +209,7 @@ export async function main(argv: readonly string[], env: Env = process.env, log:
   const db = openDb(target);
   try {
     const r = await runAlias(db, { apply, origin: ph.origin, apiKey: env.POSTHOG_PROJECT_KEY?.trim(), lookup });
-    log(`users    ${r.users} non-system user(s); ${r.persons === null ? "persons not looked up" : `${r.persons} already PostHog persons`}; ${r.events} event(s)${apply ? `; sent ${r.sent}, failed batches ${r.failedBatches}` : ""}`);
+    log(`users    ${r.users} non-system user(s) who allow analytics; ${r.persons === null ? "persons not looked up" : `${r.persons} already PostHog persons`}; ${r.events} event(s)${apply ? `; sent ${r.sent}, failed batches ${r.failedBatches}` : ""}`);
     return apply && r.failedBatches > 0 ? 1 : 0;
   } finally {
     await db.$disconnect();

@@ -6,18 +6,13 @@
 import "server-only";
 import { adminServerEvents, type ADMIN_ACTIONS, type ADMIN_ENTITIES } from "@repo/analytics";
 import { revalidateCatalog } from "@/lib/catalog/revalidate";
+import { serverAppEnv, serverCapturer } from "@/lib/analytics/server-capture";
 
 export type AdminAction = (typeof ADMIN_ACTIONS)[number];
 export type AdminEntity = (typeof ADMIN_ENTITIES)[number];
 export type AdminActionProps = { action: AdminAction; entity: AdminEntity; fields: readonly string[]; ok: boolean };
 export type AdminActionSink = (props: AdminActionProps & { app_env: string }, distinctId: string) => void;
 
-type Capturer = {
-  capture(e: { distinctId: string; event: string; properties: Record<string, unknown> }): void;
-  flush(): Promise<void>;
-};
-
-let capturer: Capturer | null | undefined;
 let sink: AdminActionSink | null = null;
 
 /** Test seam: records the events instead of sending them; returns a restore function. */
@@ -27,23 +22,6 @@ export function setAdminActionSink(next: AdminActionSink | null): () => void {
   return () => {
     sink = previous;
   };
-}
-
-async function getCapturer(): Promise<Capturer | null> {
-  if (capturer !== undefined) return capturer;
-  const key = process.env.POSTHOG_PROJECT_KEY || process.env.NEXT_PUBLIC_POSTHOG_KEY;
-  if (!key) {
-    capturer = null;
-    return capturer;
-  }
-  const { PostHog } = await import("posthog-node");
-  capturer = new PostHog(key, { host: process.env.POSTHOG_HOST || "https://us.i.posthog.com", flushAt: 1, flushInterval: 0, disableGeoip: true });
-  return capturer;
-}
-
-function appEnv(): "local" | "dev" | "test" | "production" {
-  const env = process.env.NEXT_PUBLIC_APP_ENV;
-  return env === "dev" || env === "test" || env === "production" ? env : "local";
 }
 
 /** Field names only (camelCase keys), de-duplicated, at most 16 (the registry's bounds). */
@@ -56,12 +34,12 @@ export async function captureAdminAction(props: AdminActionProps, distinctId: st
   try {
     const parsed = adminServerEvents.admin_action.safeParse({ ...props, fields: fieldNames(props.fields) });
     if (!parsed.success) return;
-    const properties = { ...parsed.data, app_env: appEnv() };
+    const properties = { ...parsed.data, app_env: serverAppEnv() };
     if (sink) {
       sink(properties, distinctId);
       return;
     }
-    const client = await getCapturer();
+    const client = await serverCapturer();
     if (!client) return;
     client.capture({ distinctId, event: "admin_action", properties });
     await client.flush();

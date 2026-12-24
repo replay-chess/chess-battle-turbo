@@ -12,6 +12,7 @@ import {
   type PracticeItem,
 } from "@repo/game-core/legend/practice-set";
 import type { PositionCard, PositionCollection, PositionDetail, PositionLegendRef } from "@repo/contracts/http/catalog";
+import { articlesForPosition } from "@/lib/blog-related";
 import { foldText } from "./openings";
 
 /** One positions-volume row (active positions with a slug; built once per content version). */
@@ -63,9 +64,15 @@ export function positionLabel(row: Pick<PositionVolumeRow, "white" | "black" | "
   return `${who}${when ? `, ${when}` : ""}. ${SIDE_NAME[row.sideToMove]} to move.`.slice(0, 160);
 }
 
+/** The row's heading: the position's `title` ("Kasparov vs Topalov"), else "{white} vs {black}" (≤ 80). */
+export function positionTitle(row: Pick<PositionVolumeRow, "title" | "white" | "black">): string {
+  return (row.title?.trim() || `${row.white} vs ${row.black}`).slice(0, 80);
+}
+
 export function toPositionCard(row: PositionVolumeRow): PositionCard {
   return {
     slug: row.slug,
+    title: positionTitle(row),
     white: row.white.slice(0, 80),
     black: row.black.slice(0, 80),
     event: row.event ? row.event.slice(0, 120) : null,
@@ -92,6 +99,7 @@ export function toPositionDetail(row: PositionVolumeRow): PositionDetail {
     prefixSans: row.prefixSans,
     startPly: row.startPly,
     hasExplanation: row.hasExplanation,
+    articles: [...articlesForPosition(row.slug)],
   };
 }
 

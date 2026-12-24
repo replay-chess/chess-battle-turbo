@@ -320,7 +320,7 @@ const myLiveRow = (): StandingRow => demoStandings().find((r) => r.player.userna
 export function demoMe(kind: "participant" | "host" | "not_participant" | "in_game", phase: "lobby" | "live" = "live"): MyTournamentState {
   const inviteUrl = "https://playchess.tech/join-tournament/7Q2KX9MD";
   if (kind === "not_participant") {
-    return { participant: false, isHost: false, canLeave: false, seed: null, of: phase === "lobby" ? 18 : 24, row: null, state: "not_participant", currentGameRef: null, inviteUrl: null, entitled: true };
+    return { participant: false, isHost: false, canLeave: false, seed: null, of: phase === "lobby" ? 18 : 24, row: null, state: "not_participant", currentGameRef: null, inviteUrl: null, accessCode: null, entitled: true };
   }
   return {
     participant: true,
@@ -332,6 +332,7 @@ export function demoMe(kind: "participant" | "host" | "not_participant" | "in_ga
     state: kind === "in_game" ? "in_game" : "idle",
     currentGameRef: kind === "in_game" ? fixtureRef("game-opposite-sq") : null,
     inviteUrl,
+    accessCode: null,
     entitled: true,
   };
 }

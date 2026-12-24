@@ -16,7 +16,8 @@ import { COOKIES } from "@/content/legal/cookies";
 import { LICENSES } from "@/content/legal/licenses";
 import { PRIVACY } from "@/content/legal/privacy";
 import { TERMS } from "@/content/legal/terms";
-import { LegalLayout, visibleSections } from "./LegalLayout";
+import { visibleSections } from "@/content/legal/visible";
+import { LegalLayout } from "./LegalLayout";
 import { OWNER_CONTENT_SLOTS, OwnerContent, ownerContentOf } from "./OwnerContent";
 
 // tsconfig has jsx: "preserve", so tsx compiles the components' JSX to React.createElement (classic runtime).

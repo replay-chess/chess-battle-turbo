@@ -84,7 +84,7 @@ describe("hub-data", () => {
     legendPoolFlag: true,
     liveGame: null,
     prefs: { play: {}, version: 0, updatedAt: null },
-    viewer: { ref: "u1", name: "knightowl_88", avatarUrl: null, ratings: [{ pool: "BLITZ", rating: 1184, games: 42, source: "row" }], price: null },
+    viewer: { ref: "u1", name: "knightowl_88", avatarUrl: null, ratings: [{ pool: "BLITZ", rating: 1184.37, games: 42, source: "row" }], price: null },
     params: {},
     now: new Date("2026-11-18T12:00:00Z"),
     ...over,
@@ -129,9 +129,9 @@ describe("hub-data", () => {
     assert.ok(!a.positions.some((p) => p.slug === "later"));
   });
 
-  it("ratings: known rows and seeds, 1500 unknown defaults; the view source", () => {
+  it("ratings: known rows and seeds as whole numbers (a stored rating has decimals), 1500 unknown defaults; the view source", () => {
     const r = hubRatings([
-      { pool: "BLITZ", rating: 1184, games: 42, source: "row" },
+      { pool: "BLITZ", rating: 1184.37, games: 42, source: "row" },
       { pool: "RAPID", rating: 1500, games: 0, source: "default" },
       { pool: "BULLET", rating: 1320, games: 0, source: "seed" },
     ]);

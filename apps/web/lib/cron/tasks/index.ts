@@ -16,6 +16,7 @@ import { membershipReconcile } from "./membership-reconcile";
 import { rateLimitSweep } from "./rate-limit-sweep";
 import { staleBotGames } from "./stale-bot-games";
 import { staleCheckout } from "./stale-checkout";
+import { storePurchases } from "./store-purchases";
 import { trialLedgerSweep } from "./trial-ledger-sweep";
 import { consentPrune } from "./consent";
 import { supportPrune, supportRetry } from "./support";
@@ -89,6 +90,7 @@ export const CRON_TASKS: readonly CronTask[] = [
   consentPrune, // P11 (WP-G): consent proof rows older than 24 months
   trialReminderBackstop, // P10 (phase-10 §7.7, §8.17): missing TRIAL_ENDING rows for trials ending in 24–72 h
   tournamentsBackstop, // P12 (phase-12 §7.8): finalize overdue arenas, cancel stale lobbies (engine tournaments only)
+  storePurchases, // Native apps: App Store and Google Play purchases (BILLING_STORE_PURCHASES=on only)
   opsFreshness, // P13 (phase-13 §7.5): backup freshness, DB size, queue age, scheduler rows (OPS_FRESHNESS=on only)
 ];
 

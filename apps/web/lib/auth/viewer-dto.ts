@@ -241,6 +241,7 @@ export function meDataOf(viewer: MeSource, flags: Record<string, boolean>, build
       trial: { ...e.trial },
       paymentIssue: e.paymentIssue ? { ...e.paymentIssue } : null,
       hasBillingPortal: e.hasBillingPortal,
+      ...(e.managedBy ? { managedBy: e.managedBy } : {}),
     },
     flags: { ...flags },
     buildId,

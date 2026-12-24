@@ -1,5 +1,7 @@
 // Shell contracts (SPEC 3.4). Changes are additive only.
 
+import type { StoreId } from "../billing/stores/ids";
+
 export type DestinationKey =
   | "home" | "play" | "tournaments" | "train" | "learn" | "legends" | "openings" | "review" | "profile" | "settings"
   // P5 (phase-05 plan §3.2): the Train sections.
@@ -36,6 +38,8 @@ export type ShellUser = {
    * null: no payment issue.
    */
   paymentIssueState?: PaymentIssueState | null;
+  /** The App Store or Google Play bills the membership: its card is updated there. Absent for a web membership. */
+  paymentIssueStore?: StoreId;
   /** The user has a billing provider customer id, so "Manage Billing" (/api/customer-portal) works. */
   hasBillingPortal: boolean;
 };

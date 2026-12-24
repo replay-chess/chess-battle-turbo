@@ -35,8 +35,11 @@ type Plain<T> = {
   -readonly [K in keyof T]: T[K] extends boolean ? boolean : T[K] extends number ? number : T[K] extends string ? EnumOf<T[K]> : Plain<T[K]>;
 };
 
-/** Phase 10's sections as the store holds them (the zod-free mirror of PreferencesV1 minus `v` and `play`). */
-export type SectionPrefs = Plain<Loosen<Defaults>>;
+/**
+ * Phase 10's sections as the store holds them (the zod-free mirror of PreferencesV1 minus `v`, `play` and `ai`: the
+ * answer to the native apps' AI question has no control on the website, docs/native R16).
+ */
+export type SectionPrefs = Omit<Plain<Loosen<Defaults>>, "ai">;
 export type SectionName = keyof SectionPrefs;
 export const SECTION_NAMES = ["board", "pieces", "sound", "appearance", "notifications"] as const satisfies readonly SectionName[];
 
@@ -50,7 +53,8 @@ export type SectionsPatch = {
 
 /** Every section at its default (the store's first state without a server seed). */
 export function defaultSections(): SectionPrefs {
-  return JSON.parse(JSON.stringify(prefsSectionDefaults())) as SectionPrefs;
+  const { board, pieces, sound, appearance, notifications } = prefsSectionDefaults();
+  return JSON.parse(JSON.stringify({ board, pieces, sound, appearance, notifications })) as SectionPrefs;
 }
 
 /** What the server render hands a store (WEB/lib/data/prefs.ts), and what a fetch or PATCH answers. */

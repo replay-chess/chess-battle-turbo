@@ -38,6 +38,9 @@ const LEGACY_PAIRING: Record<string, string> = {
 };
 
 const NOW = Date.now();
+/** docs/native R10: the native app versions; nothing configured here. */
+const NO_VERSIONS = { min: null, latest: null, storeUrl: null };
+const CLIENTS = { ios: NO_VERSIONS, android: NO_VERSIONS };
 const notice = (patch: Partial<SystemNoticeV1> = {}): SystemNoticeV1 => ({
   v: 1,
   id: "2026-11-20-db-move",
@@ -88,19 +91,46 @@ describe("GET /api/system/notice (A6)", () => {
     restore.push(t.restore);
     let res = await getNotice(request("/api/system/notice"), noParams());
     assert.equal(res.status, 200);
-    assert.deepEqual((await jsonOf(res)).data, { notice: null });
+    assert.deepEqual((await jsonOf(res)).data, { notice: null, clients: CLIENTS });
     assert.match(res.headers.get("vercel-cdn-cache-control") ?? "", /s-maxage=30, stale-while-revalidate=60/);
     assert.equal(res.headers.get("vercel-cache-tag"), "system-notice");
 
     const n = notice({ statusUrl: "https://status.example.com" });
     setOverride(n);
     res = await getNotice(request("/api/system/notice"), noParams());
-    assert.deepEqual((await jsonOf(res)).data, { notice: n });
+    assert.deepEqual((await jsonOf(res)).data, { notice: n, clients: CLIENTS });
 
     setOverride('{"notice": {"v": 1, "id": "x"}}');
     res = await getNotice(request("/api/system/notice"), noParams());
-    assert.deepEqual((await jsonOf(res)).data, { notice: null }, "an override that is not a notice is ignored");
+    assert.deepEqual((await jsonOf(res)).data, { notice: null, clients: CLIENTS }, "an override that is not a notice is ignored");
     assert.equal(t.recorded.viewerCalls, 0);
+  });
+});
+
+describe("the native apps' minimum version (docs/native R10, A1)", () => {
+  const VERSIONS = { NATIVE_IOS_MIN_VERSION: "1.4.0", NATIVE_IOS_LATEST_VERSION: "1.6.0", IOS_APP_STORE_ID: "6480000001" } as const;
+  before(() => void Object.assign(process.env, VERSIONS));
+  after(() => {
+    for (const k of Object.keys(VERSIONS)) delete process.env[k];
+  });
+
+  it("an outdated app gets 426 before auth; a current one and the web are served; the notice names the versions", async () => {
+    const t = member();
+    restore.push(t.restore);
+    const old = await getMe(request("/api/me", { headers: { "x-rc-client": "ios/1.3.0 (12)" } }), noParams());
+    assert.equal(old.status, 426);
+    const error = (await jsonOf(old)).error as { code: string; message: string; details: unknown };
+    assert.equal(error.code, "client_upgrade_required");
+    assert.deepEqual(error.details, { minVersion: "1.4.0", storeUrl: "https://apps.apple.com/app/id6480000001" });
+    assert.equal(old.headers.get("cache-control"), "private, no-store");
+    assert.equal(t.recorded.viewerCalls, 0, "nothing was read for it");
+    for (const headers of [{ "x-rc-client": "ios/1.4.0 (13)" }, { "x-rc-client": "android/0.1.0 (1)" }, {}] as Record<string, string>[]) {
+      assert.equal((await getMe(request("/api/me", { headers }), noParams())).status, 200, JSON.stringify(headers));
+    }
+    const res = await getNotice(request("/api/system/notice", { headers: { "x-rc-client": "ios/1.3.0 (12)" } }), noParams());
+    assert.equal(res.status, 200, "an outdated app can read why");
+    const clients = ((await jsonOf(res)).data as { clients: { ios: unknown } }).clients;
+    assert.deepEqual(clients.ios, { min: "1.4.0", latest: "1.6.0", storeUrl: "https://apps.apple.com/app/id6480000001" });
   });
 });
 

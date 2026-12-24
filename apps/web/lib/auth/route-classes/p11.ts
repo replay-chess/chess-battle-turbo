@@ -48,7 +48,7 @@ export const memberPages: readonly string[] = [];
 
 export const signedInPages: readonly string[] = [];
 
-export const noClerkApi: readonly string[] = ["/api/search", "/api/return-target", "/api/system/notice"];
+export const noClerkApi: readonly string[] = ["/api/search", "/api/return-target", "/api/system/notice", "/api/help", "/api/content/legal(.*)"];
 
 /**
  * The API routes that take anonymous writes (plan §11 "CSRF": "covers contact, consent, feedback"). The middleware

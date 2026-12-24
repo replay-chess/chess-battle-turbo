@@ -42,7 +42,7 @@ describe("PUT/GET /api/consent (Postgres)", { skip: url ? false : "TEST_DATABASE
   const clerkId = `user_consentct_${run}`;
   let userId: bigint;
   const anon = (n: number) => `ct${run}`.padEnd(14, "x").slice(0, 14) + String(n).padStart(2, "0");
-  const anonIds = [anon(1), anon(2), anon(3), anon(4)];
+  const anonIds = [anon(1), anon(2), anon(3), anon(4), anon(5)];
 
   const put = (body: unknown, headers: Record<string, string> = {}, path = "/api/consent") =>
     PUT(
@@ -137,6 +137,18 @@ describe("PUT/GET /api/consent (Postgres)", { skip: url ? false : "TEST_DATABASE
       assert.equal(r.userId, null);
       assert.equal(r.version, "v1");
       assert.deepEqual([r.analytics, r.replay, r.marketing, r.method, r.source, r.country], [true, true, false, "accept_all", "banner", "IN"]);
+    } finally {
+      t.restore();
+    }
+  });
+
+  it("the native apps' settings (docs/native): source `app` is stored like the others", async () => {
+    const t = installTestDeps();
+    try {
+      const res = await put(body({ analytics: true, method: "save", source: "app", anonId: anonIds[4] }), { "x-rc-client": "ios/1.0.0 (1)" });
+      assert.equal(res.status, 200, await res.clone().text());
+      const rows = await db.consentRecord.findMany({ where: { anonId: anonIds[4] } });
+      assert.deepEqual(rows.map((r) => [r.analytics, r.replay, r.marketing, r.method, r.source]), [[true, false, false, "save", "app"]]);
     } finally {
       t.restore();
     }

@@ -71,12 +71,12 @@ describe("resolvePlanFromProductId", () => {
       priceCents: 500,
       lifetime: false,
     });
-    assert.equal(describePlanPrice(monthly!), "$5/mo");
+    assert.equal(describePlanPrice({ interval: monthly!.interval, priceCents: monthly!.priceCents! }), "$5/mo");
     const yearly = resolvePlanFromProductId("pdt_yearly", catalog);
     assert.equal(yearly?.planKey, "yearly");
     assert.equal(yearly?.interval, "year");
     assert.equal(yearly?.lifetime, false);
-    assert.equal(describePlanPrice(yearly!), "$50/yr");
+    assert.equal(describePlanPrice({ interval: yearly!.interval, priceCents: yearly!.priceCents! }), "$50/yr");
   });
 
   it("maps the lifetime product: no renewal interval, paid once", () => {
@@ -88,7 +88,7 @@ describe("resolvePlanFromProductId", () => {
       priceCents: 20000,
       lifetime: true,
     });
-    assert.equal(describePlanPrice(lifetime!), "$200 once");
+    assert.equal(describePlanPrice({ interval: lifetime!.interval, priceCents: lifetime!.priceCents! }), "$200 once");
   });
 
   it("returns null for unknown or missing products", () => {

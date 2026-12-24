@@ -6,7 +6,8 @@ import { test } from "node:test";
 import type { z } from "zod";
 import type { LessonEvent as TrnLessonEvent } from "@repo/chess-training/lesson/machine";
 import type { CheckpointResult as TrnCheckpointResult } from "@repo/chess-training/lesson/stars";
-import { LessonEvent, type CheckpointResult } from "@repo/contracts/http/learn";
+import { LESSON_FROM } from "@repo/analytics/events/learn";
+import { LESSON_ENTRIES, LessonEvent, type CheckpointResult } from "@repo/contracts/http/learn";
 
 /** Mutual assignability (each union member of one is a member of the other). */
 type Equal<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;
@@ -22,4 +23,8 @@ test("the lesson player's events parse as LRN-2 events, kind for kind", () => {
     { type: "complete", seq: 4, hints: 1, shown: 0, firstTry: 2, durationMs: 300_000 },
   ];
   for (const e of events) assert.deepEqual(LessonEvent.parse(e), e);
+});
+
+test("the entries LRN-2 accepts in `from` are the analytics entries (native N4)", () => {
+  assert.deepEqual([...LESSON_ENTRIES], [...LESSON_FROM]);
 });

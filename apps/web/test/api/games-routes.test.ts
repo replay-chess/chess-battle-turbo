@@ -2,6 +2,7 @@
 // status and body parse with the contracts schemas, the registry spec matches, the cache headers are the tier's, and
 // the documented error codes come back in the envelope. The happy paths of these five endpoints live here instead of
 // test/api/contract.test.ts because they need game rows; the SQL itself runs in lib/games/games.int.test.ts.
+import "../helpers/server-only-stub";
 import assert from "node:assert/strict";
 import { before, describe, it } from "node:test";
 import { CompleteResponse, GameCreateResponse, GameDetailResponse, PgnText } from "@repo/contracts/http/games";
@@ -69,6 +70,7 @@ function gameRow(overrides: Partial<GameRow> = {}): GameRow {
 
 // The routes read lib/prisma, which reuses globalThis.prismaRc outside production: one fake that answers by SQL text.
 let current: GameRow & { pgn?: string | null } = gameRow();
+let capped = false;
 // Every web statement goes out as (text, ...values) (rawDb, lib/games/snapshot.server.ts).
 (globalThis as { prismaRc?: unknown }).prismaRc = {
   $queryRawUnsafe: async (text: string, ...values: unknown[]) => {
@@ -79,6 +81,13 @@ let current: GameRow & { pgn?: string | null } = gameRow();
       return [{ id: 10n, ref: values[0], players: 1 }];
     }
     if (text.includes("LEFT JOIN games r")) return (values[0] === current.referenceId ? [current] : []);
+    if (text.includes("meta->>'pairCap'")) return [{ capped, source: null, rated: false, w: 1n, b: 2n }];
+    if (text.includes("gp.\"ratingBefore\" AS before")) {
+      return [
+        { color: "w", before: 1200, after: 1192, delta: -8, pool: "rapid", games: 3 },
+        { color: "b", before: 1184, after: 1192, delta: 8, pool: "rapid", games: 40 },
+      ];
+    }
     if (text.includes("g.pgn")) return (values[0] === current.referenceId ? [current] : []);
     // The finish CTE with P3's jobs fragment columns (DB/src/live/finish.fragments.p3.ts).
     if (text.includes("status = 'COMPLETED'")) {
@@ -168,22 +177,57 @@ describe("P2 game routes (in-memory client)", () => {
     const live = await call(detail.GET!, `/api/games/${REF}`, { ref: REF });
     assert.equal(live.status, 200);
     assert.equal(live.headers.get("cache-control"), "private, no-store");
-    assert.equal(ok(GameDetailResponse).parse(await live.json()).data.snapshot.ref, REF);
+    const liveData = ok(GameDetailResponse).parse(await live.json()).data;
+    assert.equal(liveData.snapshot.ref, REF);
+    assert.deepEqual([liveData.ratings, liveData.pairCapped, liveData.positionSlug], [null, false, null], "a casual bot game from the initial position");
 
     current = gameRow({ status: "COMPLETED", phase: "ENDED", endMethod: "RESIGNATION", outcome: "BLACK", completedAt: new Date(2_000) });
     const done = await call(detail.GET!, `/api/games/${REF}`, { ref: REF });
     assert.equal(done.status, 200);
-    assert.equal(done.headers.get("etag"), `"g-${REF}-1000-p"`);
+    // The viewer's own ref is in the tag: both players read "p", and their bodies differ (native 01 B10).
+    const etag = `"${viewerFixture().ref}-g-${REF}-1000-p"`;
+    assert.equal(done.headers.get("etag"), etag);
     assert.match(done.headers.get("cache-control") ?? "", /^private/);
     const snap = ok(GameDetailResponse).parse(await done.json()).data.snapshot;
     assert.deepEqual(snap.result && { winner: snap.result.winner, method: snap.result.method }, { winner: "b", method: "resignation" });
-    const again = await call(detail.GET!, `/api/games/${REF}`, { ref: REF, headers: { "if-none-match": `"g-${REF}-1000-p"` } });
+    const again = await call(detail.GET!, `/api/games/${REF}`, { ref: REF, headers: { "if-none-match": etag } });
     assert.equal(again.status, 304);
+    const other = await call(detail.GET!, `/api/games/${REF}`, { ref: REF, headers: { "if-none-match": etag.replace(viewerFixture().ref, "cotherviewer00000000000000") } });
+    assert.equal(other.status, 200, "another member's tag never matches");
 
     const unknown = await call(detail.GET!, "/api/games/cunknownunknownunknown00", { ref: "cunknownunknownunknown00" });
     assert.equal(unknown.status, 404);
     const bad = await call(detail.GET!, "/api/games/nope", { ref: "nope" });
     assert.equal(bad.status, 400);
+  });
+
+  it("GET /api/games/[ref] (native 03 §22.1 #4): a finished rated game's changes, the pair-cap flag, the position slug", async (t) => {
+    // The two reads run while `play-hub-v3` is on, as on the web page. getFlags() honours the override with test hooks on.
+    const saved = { ...process.env };
+    Object.assign(process.env, { ALLOW_TEST_HOOKS: "1", NEXT_PUBLIC_APP_ENV: "test", FLAGS_OVERRIDE: "play-hub-v3:on" });
+    t.after(() => {
+      for (const k of ["ALLOW_TEST_HOOKS", "NEXT_PUBLIC_APP_ENV", "FLAGS_OVERRIDE"]) {
+        if (saved[k] === undefined) delete process.env[k];
+        else process.env[k] = saved[k];
+      }
+    });
+    const pair = (over: Partial<GameRow>) =>
+      gameRow({ mode: "FRIEND", bRef: "cother000000000000000000000", bName: "Other", ...over } as Partial<GameRow>);
+    // An open casual game with a person: the pair cap's note (`meta.pairCap`).
+    current = pair({ rated: false, positionSlug: "opera-game" });
+    capped = true;
+    const open = ok(GameDetailResponse).parse(await (await call(detail.GET!, `/api/games/${REF}`, { ref: REF })).json()).data;
+    assert.deepEqual([open.ratings, open.pairCapped, open.positionSlug], [null, true, "opera-game"]);
+
+    current = pair({ rated: true, status: "COMPLETED", phase: "ENDED", endMethod: "RESIGNATION", outcome: "BLACK", completedAt: new Date(2_000) });
+    const res = await call(detail.GET!, `/api/games/${REF}`, { ref: REF });
+    const done = ok(GameDetailResponse).parse(await res.json()).data;
+    assert.deepEqual(done.ratings, {
+      w: { pool: "rapid", before: 1200, after: 1192, delta: -8, provisional: true },
+      b: { pool: "rapid", before: 1184, after: 1192, delta: 8, provisional: false },
+    });
+    assert.equal(done.pairCapped, false, "rated: nothing made it casual");
+    assert.match(res.headers.get("etag") ?? "", new RegExp(`^"${viewerFixture().ref}-g-${REF}-1000-p-[0-9a-f]{16}"$`));
   });
 
   it("GET /api/games/[ref] (plan 11.1): a lapsed player may load an IN_PROGRESS game; otherwise a non-member gets 402", async () => {

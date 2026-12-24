@@ -14,6 +14,7 @@
 // override outside a test build throws BillingConfigError at first use: the routes answer 503, the webhook refuses
 // deliveries.
 import { BASE_URL } from "../../../seo";
+import { isProductionApp } from "../../app-env";
 import { BillingConfigError } from "../types";
 
 type Env = Readonly<Record<string, string | undefined>>;
@@ -38,10 +39,6 @@ export type PolarConfig = {
 
 function appEnvOf(env: Env): string | undefined {
   return env.APP_ENV?.trim() || env.NEXT_PUBLIC_APP_ENV?.trim() || undefined;
-}
-
-export function isProductionApp(env: Env): boolean {
-  return env.APP_ENV?.trim() === "production" || env.NEXT_PUBLIC_APP_ENV?.trim() === "production";
 }
 
 const LOOPBACK = new Set(["127.0.0.1", "localhost", "[::1]", "::1"]);

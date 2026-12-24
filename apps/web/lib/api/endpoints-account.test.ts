@@ -17,8 +17,10 @@ test("every account path equals its registry entry's path", () => {
 test("every client-callable P10 registry path is covered (internal routes and the one-release aliases are not)", () => {
   const covered = new Set<string>(Object.values(accountPaths));
   const serverOnly = new Set(["internal.accountPurge", "internal.billing.pauseEdge", "internal.billing.customerSync", "customerPortal.get", "profile.alias"]);
+  // Only the native apps call these (docs/native): the web renders the overview on the server and subscribes browsers with me.push.create.
+  const nativeOnly = new Set(["me.profile.overview", "me.pushDevices.create", "me.pushDevices.delete"]);
   for (const e of Object.values(accountEndpoints)) {
-    if (serverOnly.has(e.id)) continue;
+    if (serverOnly.has(e.id) || nativeOnly.has(e.id)) continue;
     assert.ok(covered.has(e.path), `${e.id} ${e.path}`);
   }
 });

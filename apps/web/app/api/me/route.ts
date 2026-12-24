@@ -11,6 +11,7 @@ import { ApiError } from "@/lib/api/api-error";
 import { getRouteDeps, serverBuildId } from "@/lib/api/context";
 import { readBodyBounded, route } from "@/lib/api/route";
 import { meDataOf } from "@/lib/auth/viewer-dto";
+import { storeTokenFor } from "@/lib/billing/stores/token";
 import { withLedgerEligibility } from "@/lib/billing/trial-eligibility";
 import { getFlags } from "@/lib/flags";
 
@@ -27,9 +28,19 @@ export const GET = route(meEndpoints.get, async (ctx) => {
   const viewer = await withLedgerEligibility(ctx.viewer!, deps.trialLedgerProbe, (err) =>
     deps.log("warn", "me.trial_ledger_probe_failed", { requestId: ctx.requestId, error: err instanceof Error ? err.name : "unknown" }),
   );
-  const flags = await getFlags(viewer);
+  // Native 01 B8: `catalogVersion` for the clients that read the catalogue as JSON. The viewer must never fail on it.
+  const [flags, catalogVersion] = await Promise.all([
+    getFlags(viewer),
+    deps.catalogVersion().catch((err: unknown) => {
+      deps.log("warn", "me.catalog_version_failed", { requestId: ctx.requestId, error: err instanceof Error ? err.name : "unknown" });
+      return null;
+    }),
+  ]);
   ctx.timing.mark("flags");
-  return meDataOf(viewer, flags, serverBuildId());
+  const me = meDataOf(viewer, flags, serverBuildId());
+  // Native 02 §9.3: the member's id for App Store and Google Play purchases; absent while the server takes none.
+  const storeToken = storeTokenFor(viewer.ref, deps.env);
+  return { ...me, ...(storeToken ? { user: { ...me.user, storeToken } } : {}), ...(catalogVersion ? { catalogVersion } : {}) };
 });
 
 /**
@@ -55,7 +66,10 @@ export const DELETE = route(
       throw new ApiError("invalid_json");
     }
     const body = DeleteAccountBody.safeParse(json);
-    if (!body.success) throw new ApiError("validation_failed", { details: { reason: "confirm_mismatch" } });
+    if (!body.success) {
+      const confirmOk = body.error.issues.every((i) => i.path[0] === "appleAuthorizationCode");
+      throw new ApiError("validation_failed", { details: confirmOk ? { field: "appleAuthorizationCode" } : { reason: "confirm_mismatch" } });
+    }
     const { deleteAccount, requireRecentVerification } = await import("@/lib/services/account-deletion");
     await requireRecentVerification("Confirm it's you to delete your account.");
     let result: Awaited<ReturnType<typeof deleteAccount>>;
@@ -64,6 +78,7 @@ export const DELETE = route(
         userId: ctx.viewer!.id,
         source: "user",
         confirm: body.data.confirm,
+        appleAuthorizationCode: body.data.appleAuthorizationCode,
         now: ctx.now,
         requestId: ctx.requestId,
         after: ctx.after,

@@ -78,7 +78,7 @@ export function writeShareCaches(qc: QueryClient, ref: string, share: ShareDTO |
     d
       ? {
           ...d,
-          share: share ? { code: share.code, url: share.url, expiresAt: share.expiresAt, showUsername: share.showUsername } : null,
+          share: share ? { code: share.code, url: share.url, imageUrl: share.imageUrl, expiresAt: share.expiresAt, showUsername: share.showUsername } : null,
         }
       : d,
   );

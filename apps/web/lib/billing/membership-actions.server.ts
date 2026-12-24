@@ -16,7 +16,7 @@
 // provider's own message never reaches the member.
 import "server-only";
 import type { MembershipView } from "@repo/contracts/http/billing";
-import { MEMBERSHIP_PATH, type CancelFeedback, type CancelOffer, type PauseMode } from "@repo/contracts/http/billing.plain";
+import { MEMBERSHIP_PATH, STORE_IN_SENTENCE, type CancelFeedback, type CancelOffer, type PauseMode } from "@repo/contracts/http/billing.plain";
 import { Prisma } from "@repo/db";
 import { ApiError } from "@/lib/api/api-error";
 import { getRouteDeps } from "@/lib/api/context";
@@ -35,6 +35,7 @@ import { BillingNotConfiguredError, getProductCatalog, getProductIdForPlan } fro
 import { billingProvider } from "./providers";
 import { BillingConfigError, BillingProviderError, type BillingProvider, type SubscriptionSnapshot } from "./providers/types";
 import { resolveAppOrigin, safeActivationPath } from "./return-url";
+import { storeOf, type StoreId } from "./stores/ids";
 import { decidePlanChange, isPlanChangeRejection, type CurrentPlanKey, type PlanChangePreview } from "./subscription-action-rules";
 import { budgetedBillingProvider } from "./provider-budget";
 import { timedBillingProvider } from "./timed-api";
@@ -177,6 +178,21 @@ export async function linkBillingCustomer(db: Pick<Db, "$executeRaw">, userId: b
   return linked === 1;
 }
 
+/** 409 `managed_by_store`: the App Store or Google Play bills this membership; only the buyer can change it, there. */
+export function managedByStoreRefusal(store: StoreId): ApiError {
+  return new ApiError("conflict", {
+    message: `Your membership is billed by ${STORE_IN_SENTENCE[store]}. Manage it there.`,
+    details: { reason: "managed_by_store", managedBy: store },
+  });
+}
+
+/** Refuses the memberships our payment provider has no subscription for: a store's, and a lifetime purchase. */
+function requireWebSubscription(viewer: Viewer): void {
+  const store = storeOf(viewer.billing.subscriptionId);
+  if (store) throw managedByStoreRefusal(store);
+  if (isLifetimeViewer(viewer)) throw lifetimeRefusal();
+}
+
 export type Owned = { subscription: SubscriptionSnapshot; planKey: CurrentPlanKey; customerId: string };
 
 /**
@@ -184,7 +200,7 @@ export type Owned = { subscription: SubscriptionSnapshot; planKey: CurrentPlanKe
  * row. A row without a customer yet links the subscription's customer when the provider names our reference for it.
  */
 export async function loadOwned(viewer: Viewer, deps: ActionDeps): Promise<Owned> {
-  if (isLifetimeViewer(viewer)) throw lifetimeRefusal();
+  requireWebSubscription(viewer);
   const subscriptionId = viewer.billing.subscriptionId;
   const noSubscription = () => new ApiError("not_found", { message: "You do not have a membership yet.", details: { reason: "no_subscription" } });
   if (!subscriptionId) throw noSubscription();
@@ -274,7 +290,8 @@ type ProviderRead =
  * viewer's reference (linked to the row, never looked up by email) and its primary subscription.
  */
 async function readMembershipAtProvider(viewer: Viewer, deps: ActionDeps): Promise<ProviderRead> {
-  const subscriptionId = viewer.billing.subscriptionId;
+  // A store's id is not the provider's: such a member may still hold a web customer (their earlier membership).
+  const subscriptionId = storeOf(viewer.billing.subscriptionId) ? null : viewer.billing.subscriptionId;
   if (subscriptionId && viewer.billing.row?.planInterval === LIFETIME_INTERVAL) {
     return { kind: "order", order: await deps.api.retrieveOrder(subscriptionId, { timeoutMs: RETRIEVE_TIMEOUT_MS }) };
   }
@@ -377,7 +394,7 @@ export function upgradeEstimate(owned: Pick<Owned, "subscription">, decision: { 
   const periodEnd = owned.subscription.currentPeriodEnd;
   const resolved = resolvePlanFromProductId(owned.subscription.productId, getProductCatalog());
   const interval = resolved?.interval ?? owned.subscription.interval;
-  if (decision.timing !== "now" || !periodEnd || !resolved || !interval) return null;
+  if (decision.timing !== "now" || !periodEnd || !resolved || resolved.priceCents === null || !interval) return null;
   const e = estimateProration({
     targetPriceCents: BILLING_PLANS[decision.target].priceCents,
     currentPriceCents: resolved.priceCents,
@@ -457,7 +474,7 @@ export async function cancelMembership(
 }
 
 export async function resumeMembership(viewer: Viewer, what: "cancellation" | "pause", deps: ActionDeps): Promise<{ membership: MembershipView; message: string }> {
-  if (isLifetimeViewer(viewer)) throw lifetimeRefusal();
+  requireWebSubscription(viewer);
   if (what === "pause") return unpause(viewer, deps);
   const owned = await loadOwned(viewer, deps);
   const s = owned.subscription;
@@ -588,6 +605,8 @@ export function billingReturnUrl(path: string, env: Readonly<Record<string, stri
  * `POST /api/billing/refresh`). No expiry is reported (null).
  */
 export async function paymentMethodLink(viewer: Viewer, deps: ActionDeps): Promise<{ paymentLink: string; expiresOn: string | null }> {
+  const store = storeOf(viewer.billing.subscriptionId);
+  if (store) throw managedByStoreRefusal(store);
   const customerId = viewer.billing.billingCustomerId;
   if (!customerId) throw new ApiError("not_found", { message: "You do not have a membership yet.", details: { reason: "no_subscription" } });
   try {
@@ -634,8 +653,9 @@ export async function applyPauseEdge(userRef: string, edge: "start" | "end", dep
     // Cancelled or already cleared by a renewal: nothing to do.
     return { state: membershipViewOf(row, deps.now, deps.env).state };
   }
-  // A lifetime purchase has no subscription at the provider (its subscriptionId is an order): only the local window.
-  const subscriptionId = row.planInterval === LIFETIME_INTERVAL ? null : row.subscriptionId;
+  // A lifetime purchase has no subscription at the provider (its subscriptionId is an order), nor has a store's: only
+  // the local window.
+  const subscriptionId = row.planInterval === LIFETIME_INTERVAL || storeOf(row.subscriptionId) ? null : row.subscriptionId;
   if (edge === "start") {
     if (mode === "provider" && subscriptionId) {
       try {

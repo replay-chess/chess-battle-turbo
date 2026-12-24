@@ -100,6 +100,16 @@ describe("CO-1 coach context (Postgres)", { skip: url ? false : "TEST_DATABASE_U
     assert.equal(ctx.plyView?.explain?.cached, false, "the review text is still the template");
   });
 
+  it("native 08 B3: view=1 answers the per-ply view of the ply the page opens at; without it the context stays ply-free", async () => {
+    const page = (await w.ctx.getCoachPage(w.viewerOf(owner), { scope: "game", gameRef: refs.GAME! }, { now: new Date(), db: w.rawDb, flags: { coach: true } as never }))!;
+    const ctx = Ok.parse(await (await get(owner, { scope: "game", gameRef: refs.GAME!, view: "1" })).json()).data;
+    assert.ok(ctx.plyView, "a view without naming a ply");
+    assert.equal(ctx.plyView.ply, page.plyView!.ply);
+    assert.deepEqual(ctx.plyView.position, page.plyView!.position);
+    assert.equal(Ok.parse(await (await get(owner, { scope: "game", gameRef: refs.GAME!, view: "0" })).json()).data.plyView, undefined);
+    assert.equal((await get(owner, { scope: "game", gameRef: refs.GAME!, view: "yes" })).res.status, 400);
+  });
+
   it("an LLM-verified review (written through @repo/db/review-text) makes the explain card answer from storage", async () => {
     const game = await w.coachGame(owner, refs.GAME!);
     const sentences = await w.verifiedG01(owner, refs.GAME!);

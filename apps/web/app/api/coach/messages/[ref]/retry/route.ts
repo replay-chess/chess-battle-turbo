@@ -5,12 +5,14 @@
 import { coachEndpoints } from "@repo/contracts/http/registry";
 import { coachEnabled } from "@/lib/coach/context.server";
 import { route } from "@/lib/api/route";
+import { assertAiPermission } from "@/lib/coach/ai-permission.server";
 import { askDeps, handleRetry } from "@/lib/coach/ask.server";
 import { coachBurstRateLimit } from "@/lib/coach/limits.server";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
-export const POST = route({ ...coachEndpoints.retry, rateLimit: coachBurstRateLimit(), gate: coachEnabled }, async (ctx) =>
-  handleRetry({ req: ctx.req, viewer: ctx.viewer!, now: ctx.now, requestId: ctx.requestId, after: ctx.after }, ctx.params.ref, askDeps()),
-);
+export const POST = route({ ...coachEndpoints.retry, rateLimit: coachBurstRateLimit(), gate: coachEnabled }, async (ctx) => {
+  await assertAiPermission(ctx);
+  return handleRetry({ req: ctx.req, viewer: ctx.viewer!, now: ctx.now, requestId: ctx.requestId, after: ctx.after }, ctx.params.ref, askDeps());
+});

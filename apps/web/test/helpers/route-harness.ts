@@ -77,6 +77,7 @@ export function installTestDeps(options: TestDepsOptions = {}): { recorded: Reco
     },
     clientIp: (headers) => headers.get("x-forwarded-for")?.split(",")[0]?.trim() || null,
     dataCache: (fn) => fn,
+    catalogVersion: async () => "0a1b2c3d",
     after: (task) => {
       recorded.afterTasks.push(task);
     },

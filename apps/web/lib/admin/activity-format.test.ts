@@ -80,6 +80,14 @@ describe("formatActivity (§4.10 activity rows)", () => {
       { kind: "moderation", message: "Report on a position dismissed", href: "/admin/reports" },
     ],
     [
+      { category: "MODERATION", action: "moderation.profile_cleared", targetUsername: "quiet_rook", meta: { fields: "bio" } },
+      { kind: "moderation", message: "Profile details of quiet_rook were cleared", href: null },
+    ],
+    [
+      { category: "MODERATION", action: "moderation.share_taken_down", meta: {} },
+      { kind: "moderation", message: "A shared position was taken down", href: null },
+    ],
+    [
       { category: "MODERATION", action: "moderation.user_renamed", targetUsername: "quiet_rook", meta: {} },
       { kind: "moderation", message: "A member was renamed to quiet_rook", href: null },
     ],

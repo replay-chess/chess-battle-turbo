@@ -5,10 +5,13 @@
 // not configured → 503 not_configured. When the users row changed, the Clerk claims are synced after the response. The
 // response also carries the primary subscription's scheduled plan change (MembershipSection), from the same read.
 import { billingEndpoints } from "@repo/contracts/http/registry";
+import { getRouteDeps } from "@/lib/api/context";
 import { route } from "@/lib/api/route";
 import { entitlementOf, isPaywallEnabled } from "@/lib/auth/membership";
 import { toLegacySubscription } from "@/lib/auth/viewer-dto";
 import { defaultRefreshDeps, refreshMembership } from "@/lib/billing/refresh";
+import { storePurchasesOn } from "@/lib/billing/stores/config";
+import { storeOf } from "@/lib/billing/stores/ids";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 30; // phase-10 plan §7.1 BIL-15
@@ -16,6 +19,14 @@ export const maxDuration = 30; // phase-10 plan §7.1 BIL-15
 export const POST = route(billingEndpoints.refresh, async (ctx) => {
   // auth "user": route() answered 401 already when there is no viewer.
   const viewer = ctx.viewer!;
+  // Native store purchases (docs/runbooks/store-billing.md): while they are on, or for a row a store bills, the stores are
+  // asked first. An answer means a store holds the membership; null leaves everything below as it is.
+  const { env, syncClaims } = getRouteDeps();
+  if (storePurchasesOn(env) || storeOf(viewer.billing.subscriptionId)) {
+    const { refreshStoreMembership } = await import("@/lib/billing/stores/refresh.server");
+    const answer = await refreshStoreMembership({ viewer, now: ctx.now, after: ctx.after, syncClaims, env });
+    if (answer) return answer;
+  }
   // P10 BIL-15 (phase-10 plan §7.1, §7.3): with `account-v3` on, the one subscription is read through the provider seam
   // and applied with its own time as the event time; the answer also carries the re-derived `membership`.
   // The flag read goes straight to lib/flags (no server-only service module on this P1 route's import path).

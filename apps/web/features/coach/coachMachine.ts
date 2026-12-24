@@ -152,6 +152,12 @@ export type CoachRequest =
 
 export type CoachNotice = "illegal_move" | "gone" | null;
 
+/**
+ * What the server held back until the member allows the AI coach (403 `ai_permission_required`; the website only with
+ * COACH_AI_PERMISSION=everyone). The screen asks (./AiPermissionDialog.tsx) and, after "Allow", sends it again.
+ */
+export type CoachHeld = { type: "ask"; ask: CoachAsk } | { type: "retry"; ref: string; kind: CoachKind; question: string };
+
 export interface CoachState {
   phase: CoachPhase;
   scope: CoachScope;
@@ -177,6 +183,7 @@ export interface CoachState {
   offlineFrom: CoachPhase | null;
   analysis: { status: "done" | "running" | "failed" | "none"; pct: number | null };
   notice: CoachNotice;
+  held: CoachHeld | null;
   /** The what-if move on the board (WhatIfMarker) until the next question or "Back to position". */
   whatIf: { uci: string; question: string } | null;
   /** "Show on board": the answer whose annotation is drawn (a turn id or a cached message ref). */
@@ -244,6 +251,8 @@ export type CoachAction =
   | { type: "SHOW_ON_BOARD"; key: string; annotation: Annotation | null }
   | { type: "CLEAR_WHATIF" }
   | { type: "CLEAR_NOTICE" }
+  /** The AI permission was answered or closed: nothing is held any more. */
+  | { type: "CLEAR_HELD" }
   | { type: "RESET"; init: CoachInit };
 
 // ── Pure helpers ────────────────────────────────────────────────────────────────────────────────────────────────
@@ -417,6 +426,7 @@ export function initCoach(init: CoachInit): CoachState {
     offlineFrom: null,
     analysis: { status: init.analysisStatus, pct: init.analysisPct ?? null },
     notice: null,
+    held: null,
     whatIf: null,
     shown: null,
     request: null,
@@ -793,6 +803,9 @@ export function coachReducer(s: CoachState, a: CoachAction): CoachState {
     case "CLEAR_NOTICE":
       return s.notice ? { ...s, notice: null } : s;
 
+    case "CLEAR_HELD":
+      return s.held ? { ...s, held: null } : s;
+
     case "RESET":
       return initCoach(a.init);
   }
@@ -832,6 +845,14 @@ function httpError(s: CoachState, index: number, e: CoachHttpFailure, now: numbe
       const entries = withTurn(s, index, { status: "failed", error: { code: "conflict", retryable: false }, endedAt: now });
       return afterIdle({ ...s, entries, active: null, request: null }, "stream_error");
     }
+    case "forbidden": {
+      if ((e.reason ?? e.details?.reason) !== "ai_permission_required") return failedTurn(s, index, e, now);
+      const next = dropTurn(s, index);
+      const held: CoachHeld = turn.retryOf
+        ? { type: "retry", ref: turn.retryOf, kind: turn.kind, question: turn.question }
+        : { type: "ask", ask: { kind: turn.kind, question: turn.question, chipKey: turn.chipKey ?? undefined, whatIfUci: turn.whatIfUci ?? undefined } };
+      return afterIdle({ ...next, held, whatIf: null }, resting(next));
+    }
     case "illegal_moves":
     case "illegal_position": {
       const next = dropTurn(s, index);
@@ -850,17 +871,20 @@ function httpError(s: CoachState, index: number, e: CoachHttpFailure, now: numbe
       const next = dropTurn(s, index);
       return { ...next, phase: "ratelimit", limit: fairUseLimit(e.details?.scope, e.details?.resetsAt, e.retryAfterSec, now) };
     }
-    default: {
-      // 5xx, network, timeout, a validation error: the question stays with "Try again" (same clientId).
-      const network = e.code === "network" || e.code === "timeout" || e.code === "offline";
-      const entries = withTurn(s, index, {
-        status: "failed",
-        error: { code: network ? "network" : "http", retryable: true },
-        endedAt: now,
-      });
-      return afterIdle({ ...s, entries, active: null, request: null }, "stream_error");
-    }
+    default:
+      return failedTurn(s, index, e, now);
   }
+}
+
+/** 5xx, network, timeout, a validation error: the question stays with "Try again" (same clientId). */
+function failedTurn(s: CoachState, index: number, e: CoachHttpFailure, now: number): CoachState {
+  const network = e.code === "network" || e.code === "timeout" || e.code === "offline";
+  const entries = withTurn(s, index, {
+    status: "failed",
+    error: { code: network ? "network" : "http", retryable: true },
+    endedAt: now,
+  });
+  return afterIdle({ ...s, entries, active: null, request: null }, "stream_error");
 }
 
 // ── SSE → actions ───────────────────────────────────────────────────────────────────────────────────────────────

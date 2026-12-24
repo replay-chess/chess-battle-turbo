@@ -15,6 +15,7 @@
  * claims for provider calls (lib/billing/webhook-apply.ts), kept 180 days, never with a payload.
  */
 import type { EventProps } from "@repo/analytics";
+import { serverAppEnv, serverCapturer } from "@/lib/analytics/server-capture";
 
 /** `clerk`, `effect` (billing effect claims), or the billing adapter id (e.g. the provider's `info.id`). ≤ 16 chars. */
 export type WebhookProvider = string;
@@ -183,46 +184,18 @@ export function webhookProcessedProps(
   return { provider: provider === "clerk" ? "clerk" : "billing", type: safeType, outcome, changed, lag_ms: lag };
 }
 
-type Capturer = {
-  capture(e: { distinctId: string; event: string; properties: Record<string, unknown> }): void;
-  flush(): Promise<void>;
-};
-let capturer: Capturer | null | undefined;
-
-async function getCapturer(): Promise<Capturer | null> {
-  if (capturer !== undefined) return capturer;
-  const key = process.env.POSTHOG_PROJECT_KEY || process.env.NEXT_PUBLIC_POSTHOG_KEY;
-  if (!key) {
-    capturer = null;
-    return capturer;
-  }
-  const { PostHog } = await import("posthog-node");
-  capturer = new PostHog(key, {
-    host: process.env.POSTHOG_HOST || "https://us.i.posthog.com",
-    flushAt: 1,
-    flushInterval: 0,
-    disableGeoip: true,
-  });
-  return capturer;
-}
-
-function appEnv(): "local" | "dev" | "test" | "production" {
-  const env = process.env.NEXT_PUBLIC_APP_ENV;
-  return env === "dev" || env === "test" || env === "production" ? env : "local";
-}
-
 /**
  * Sends `webhook_processed` to PostHog. Call it inside `after()`. Never throws. `distinctId` is the
  * user's public reference id when known, else a fixed system id (never an email or a Clerk id).
  */
 export async function captureWebhookProcessed(props: WebhookProcessedProps, distinctId?: string | null): Promise<void> {
   try {
-    const client = await getCapturer();
+    const client = await serverCapturer();
     if (!client) return;
     client.capture({
       distinctId: distinctId || `system:webhook:${props.provider}`,
       event: "webhook_processed",
-      properties: { ...props, app_env: appEnv() },
+      properties: { ...props, app_env: serverAppEnv() },
     });
     await client.flush();
   } catch {

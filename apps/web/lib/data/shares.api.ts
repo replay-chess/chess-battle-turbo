@@ -12,10 +12,11 @@
 // Test seams (setPositionShare*): the flag, the purger and the catalogue reader; tests pass the uncached real reader.
 import { revalidateTag } from "next/cache";
 import { shareCacheTag } from "@repo/contracts/http/share";
+import type { SqlClient } from "@repo/db/live";
 import { createPositionShare, type CreatePositionShareResult, type ShareSourceInput } from "@repo/domain/shares/createPositionShare";
 import { isShareError } from "@repo/domain/shares/errors";
 import { getSharePublic, type SharePublicRead } from "@repo/domain/shares/getSharePublic";
-import { revokeShare, type RevokeShareResult } from "@repo/domain/shares/revokeShare";
+import { revokeShare, takeDownShare, type RevokeShareResult } from "@repo/domain/shares/revokeShare";
 import { catalogueHeading } from "@repo/domain/shares/shareTitle";
 import { ApiError } from "@/lib/api/api-error";
 import type { Viewer } from "@/lib/auth/viewer";
@@ -151,4 +152,9 @@ export async function createShare(viewer: Viewer, body: CreateShareBody): Promis
 
 export function revokePositionShare(viewer: Pick<Viewer, "id">, code: string): Promise<RevokeShareResult> {
   return domain(() => revokeShare(rawDb(prisma), viewer.id, code));
+}
+
+/** The admin take-down of a reported position (in the caller's transaction, with its audit row). */
+export function takeDownPositionShare(db: SqlClient, code: string): Promise<RevokeShareResult> {
+  return domain(() => takeDownShare(db, code));
 }

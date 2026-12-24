@@ -53,7 +53,7 @@ type Db = Pick<GamesDb, "$queryRaw">;
 
 export type CoachScopeName = "game" | "general";
 export type CoachPageQuery = { scope: CoachScopeName; gameRef?: string; ply?: number; explain?: boolean };
-/** What the page needs beyond the context: the RSC always wants the per-ply view; CO-1 only when `ply` is named. */
+/** What the page needs beyond the context: the RSC always wants the per-ply view; CO-1 with `ply` or `view=1` only. */
 export type CoachPageParts = { plyView: boolean };
 export type CoachLoadOptions = {
   /** The request clock (ctx.now, or requestNow() in an RSC). */
@@ -589,11 +589,13 @@ export async function getCoachPage(
 }
 
 /**
- * CO-1: the ply-free context; with `ply` in the query, plus `plyView` (an analysed game only). Null → 404.
+ * CO-1: the ply-free context; with `ply`, or `view` (the page's default ply), plus `plyView` (an analysed game only).
+ * Null → 404.
  */
-export async function getCoachContext(viewer: Viewer, query: CoachPageQuery, opts: CoachLoadOptions): Promise<CoachContext | null> {
-  const page = await getCoachPage(viewer, query, opts, { plyView: query.ply !== undefined });
+export async function getCoachContext(viewer: Viewer, query: CoachPageQuery & { view?: boolean }, opts: CoachLoadOptions): Promise<CoachContext | null> {
+  const wanted = query.ply !== undefined || query.view === true;
+  const page = await getCoachPage(viewer, query, opts, { plyView: wanted });
   if (!page) return null;
-  if (query.ply === undefined || !page.plyView) return page.context;
+  if (!wanted || !page.plyView) return page.context;
   return { ...page.context, plyView: page.plyView };
 }

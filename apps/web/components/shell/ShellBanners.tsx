@@ -8,6 +8,8 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { MaintenanceBanner } from "@/components/system/MaintenanceBanner";
 import { notify } from "@/components/ui/toast";
 import { trackSystem } from "@/lib/analytics/system-events";
+import { storeBillingCopy, storePaymentBanner } from "@/lib/billing/stores/copy";
+import type { StoreId } from "@/lib/billing/stores/ids";
 import type { PaymentIssueState, ShellUser } from "@/lib/shell/types";
 import { openBillingPortal } from "./useAccountActions";
 
@@ -60,7 +62,8 @@ export function paymentBannerState(user: ShellUser): PaymentIssueState | null {
 }
 
 /** V3PaymentFailed copy (plan §4.5). The date label is preformatted on the server in UTC. */
-export function paymentBannerCopy(state: PaymentIssueState, dateLabel: string | null): string {
+export function paymentBannerCopy(state: PaymentIssueState, dateLabel: string | null, store: StoreId | null = null): string {
+  if (store) return storePaymentBanner(store, state === "expired", dateLabel);
   switch (state) {
     case "banner":
       return dateLabel
@@ -123,8 +126,21 @@ function PaymentBanner({ user, demo }: { user: ShellUser; demo: boolean }) {
     });
   };
 
+  const store = user.paymentIssueStore ?? null;
   const action =
-    visible === "expired" ? (
+    store ? (
+      <a
+        href={storeBillingCopy(store).href}
+        target="_blank"
+        rel="noopener noreferrer"
+        className={buttonVariants({ size: "sm", variant: "secondary" })}
+        onClick={() => {
+          if (!demo) trackSystem("payment_banner_cta", { state: visible });
+        }}
+      >
+        Update Payment
+      </a>
+    ) : visible === "expired" ? (
       <Link
         href={RENEW_HREF}
         className={buttonVariants({ size: "sm", variant: "secondary" })}
@@ -159,7 +175,7 @@ function PaymentBanner({ user, demo }: { user: ShellUser; demo: boolean }) {
       action={action}
       onDismiss={visible === "banner" ? onDismiss : undefined}
     >
-      {paymentBannerCopy(visible, user.paymentFailedUntilLabel)}
+      {paymentBannerCopy(visible, user.paymentFailedUntilLabel, store)}
     </Banner>
   );
 }

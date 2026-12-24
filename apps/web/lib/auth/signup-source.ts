@@ -12,7 +12,14 @@ export const SIGNUP_SOURCES = [
   "pricing",
   "challenge",
   "other",
+  // The native apps' (NATIVE_SIGNUP_SOURCES): set in Clerk's `unsafeMetadata.signupSource`, never by the web's `?source`.
+  "ios",
+  "android",
 ] as const;
+
+/** An account made in the iOS or Android app (docs/native, 02-auth-account-billing.md §13 item 3). */
+export const NATIVE_SIGNUP_SOURCES = ["ios", "android"] as const;
+export type NativeSignupSource = (typeof NATIVE_SIGNUP_SOURCES)[number];
 
 /** `account_created.signup_source` / `auth_signup_*.source` (the @repo/analytics enum). */
 export const SIGNUP_SOURCE_KIND_VALUES = [
@@ -26,6 +33,8 @@ export const SIGNUP_SOURCE_KIND_VALUES = [
   "blog",
   "other",
   "none",
+  "ios",
+  "android",
 ] as const;
 export type SignupSourceKind = (typeof SIGNUP_SOURCE_KIND_VALUES)[number];
 
@@ -57,9 +66,11 @@ export function normalisePlanIntent(raw: unknown): PlanIntent | null {
   return raw === "monthly" || raw === "yearly" ? raw : null;
 }
 
-/** Clerk `unsafeMetadata` for a sign-up (plan S12). */
+/** Clerk `unsafeMetadata` for a web sign-up (plan S12). The apps' own sources are not a web page's to claim. */
 export function signupMetadata(source: unknown, plan: unknown): { signupSource: string | null; planIntent: PlanIntent | null; v: 1 } {
-  return { signupSource: normaliseSignupSource(source), planIntent: normalisePlanIntent(plan), v: 1 };
+  const known = normaliseSignupSource(source);
+  const web = (NATIVE_SIGNUP_SOURCES as readonly (string | null)[]).includes(known) ? null : known;
+  return { signupSource: web, planIntent: normalisePlanIntent(plan), v: 1 };
 }
 
 /** The `signupSource` of a Clerk user's `unsafeMetadata` (webhook `unsafe_metadata`, Backend API `unsafeMetadata`). */

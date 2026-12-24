@@ -59,6 +59,7 @@ const REGISTRY_ROWS: [string, AuthMode][] = [
   ["POST /api/accounts/chesscom", "user"],
   ["GET /api/accounts/lichess/start", "optional"],
   ["GET /api/accounts/lichess/callback", "optional"],
+  ["POST /api/accounts/lichess/exchange", "user"],
   ["POST /api/accounts/{provider}/sync", "member"],
   ["PATCH /api/accounts/{provider}", "user"],
   ["DELETE /api/accounts/{provider}", "user"],
@@ -82,7 +83,8 @@ const REGISTRY_ROWS: [string, AuthMode][] = [
   ["PATCH /api/train/prefs", "member"],
   ["GET /api/home", "member"],
   ["GET /api/me/badges", "member"],
-  ["POST /api/reports", "member"],
+  // The member rule applies to positions and puzzles only (docs/native 11 B6); the handler answers its 402.
+  ["POST /api/reports", "user"],
   // Phase 6 (§7.1, §11 of the P6 plan): the weakness profile routes are member (402 subscription_required with
   // details.reason for a non-member; 404 while the `weakness` flag is off).
   ["GET /api/train/weakness", "member"],
@@ -219,6 +221,21 @@ const REGISTRY_ROWS: [string, AuthMode][] = [
   ["POST /api/admin/reports/{ref}/resolve", "admin"],
   ["POST /api/admin/users/{ref}/suspend", "admin"],
   ["POST /api/admin/users/{ref}/rename", "admin"],
+  ["POST /api/admin/users/{ref}/clear-profile", "admin"],
+  ["POST /api/admin/shares/{code}/take-down", "admin"],
+  // The native apps' reads (docs/native/analysis 01, 08-11): what an RSC page read with the same gate, as data.
+  ["GET /api/catalog/legends/{slug}", "public"],
+  ["GET /api/catalog/lessons", "public"],
+  ["GET /api/help", "public"],
+  ["GET /api/content/legal/{id}", "public"],
+  ["GET /api/share/{code}", "public"],
+  ["GET /api/learn/lessons/{slug}", "member"],
+  ["GET /api/play/hub", "member"],
+  ["GET /api/play/legend/{slug}/resume", "member"],
+  ["GET /api/train/prefs", "member"],
+  ["GET /api/accounts/{provider}/preview", "user"],
+  ["GET /api/me/profile/overview", "user"],
+  ["GET /api/review/{ref}/complete", "user"],
 ];
 
 /** §11.1 rows still served by legacy handlers: file + method → signed out / signed in non-admin. */

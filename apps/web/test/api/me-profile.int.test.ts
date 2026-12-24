@@ -17,7 +17,7 @@ import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
 import { after, before, describe, it } from "node:test";
 import { ErrorEnvelope, ok } from "@repo/contracts/http/envelope";
-import { MilestonesData, PlayerStatsDTO, RatingHistory } from "@repo/contracts/http/players";
+import { MilestonesData, PlayerPublic, PlayerStatsDTO, RatingHistory } from "@repo/contracts/http/players";
 import { AvatarUploadData, MSG, MyProfile } from "@repo/contracts/http/profile";
 import { Prisma, PrismaClient } from "@repo/db";
 import type { RouteHandler } from "@/lib/api/route";
@@ -80,6 +80,7 @@ describe("P10 own profile (Postgres + S3 fake)", { skip: url ? false : "TEST_DAT
     H.upload = (await import("@/app/api/me/avatar/upload-url/route")).POST as RouteHandler;
     H.history = (await import("@/app/api/me/rating-history/route")).GET as RouteHandler;
     H.stats = (await import("@/app/api/me/stats/route")).GET as RouteHandler;
+    H.overview = (await import("@/app/api/me/profile/overview/route")).GET as RouteHandler;
     H.milestones = (await import("@/app/api/me/milestones/route")).GET as RouteHandler;
   });
 
@@ -182,6 +183,25 @@ describe("P10 own profile (Postgres + S3 fake)", { skip: url ? false : "TEST_DAT
     assert.equal(cleared[0]!.avatarKey, null);
   });
 
+  it("ME-6b blocked words (docs/native 11 B13): refused by field; a name stored before the rule does not lock the profile", async () => {
+    for (const [body, field] of [
+      [{ displayName: "Fucking Owl" }, "displayName"],
+      [{ bio: "you are all wankers" }, "bio"],
+    ] as const) {
+      const r = await call(H.patch!, "PATCH", "/api/me/profile", body);
+      assert.equal(r.res.status, 400, r.text);
+      const error = (JSON.parse(r.text) as { error: { code: string; fields: Record<string, string> } }).error;
+      assert.equal(error.code, "validation_failed");
+      assert.deepEqual(Object.keys(error.fields), [field]);
+      assert.ok(!r.text.includes("wankers"), "the text is not echoed");
+    }
+    const [before] = await db.$queryRaw<{ displayName: string | null; countryCode: string | null }[]>(Prisma.sql`SELECT "displayName", "countryCode" FROM users WHERE id = ${me.id}`);
+    await db.$executeRaw(Prisma.sql`UPDATE users SET "displayName" = 'Shitty Owl' WHERE id = ${me.id}`);
+    const other = await call(H.patch!, "PATCH", "/api/me/profile", { displayName: "Shitty Owl", countryCode: "NO" });
+    assert.equal(other.res.status, 200, other.text);
+    await db.$executeRaw(Prisma.sql`UPDATE users SET "displayName" = ${before!.displayName}, "countryCode" = ${before!.countryCode} WHERE id = ${me.id}`);
+  });
+
   it("ME-6b fields: rules, audit (names only), purge, profile:updated, the P9 share flip on PRIVATE", async () => {
     purged.length = 0;
     emits.length = 0;
@@ -210,6 +230,26 @@ describe("P10 own profile (Postgres + S3 fake)", { skip: url ? false : "TEST_DAT
       emits.map((e) => [e.event, e.targets, e.data]),
       [["profile:updated", [{ userRef: me.ref }], { v: 1, fields: ["displayName", "bio", "country", "visibility"], private: true }]],
     );
+  });
+
+  it("native 11 B4: the own profile page as data, private profile included; private-etag; no_username before a name", async () => {
+    const r = await call(H.overview!, "GET", "/api/me/profile/overview");
+    assert.equal(r.res.status, 200, r.text);
+    assert.equal(r.res.headers.get("cache-control"), "private, no-cache");
+    assert.ok(r.res.headers.get("etag"));
+    const own = ok(PlayerPublic).parse(JSON.parse(r.text)).data;
+    const { loadOwnProfile } = await import("@/lib/data/players");
+    const { rawDb } = await import("@/lib/games/snapshot.server");
+    assert.deepEqual(own, ok(PlayerPublic).parse({ data: (await loadOwnProfile(rawDb(db), me.id, new Date()))!.body }).data, "what /u/<own name> renders");
+    assert.equal(own.access, "full", "a private profile is full to its owner");
+    await db.$executeRaw(Prisma.sql`UPDATE users SET username = NULL, "usernameKey" = NULL WHERE id = ${me.id}`);
+    try {
+      const none = await call(H.overview!, "GET", "/api/me/profile/overview");
+      assert.equal(none.res.status, 404);
+      assert.deepEqual(ErrorEnvelope.parse(JSON.parse(none.text)).error.details, { reason: "no_username" });
+    } finally {
+      await db.$executeRaw(Prisma.sql`UPDATE users SET username = ${me.username}, "usernameKey" = ${me.username!.toLowerCase()} WHERE id = ${me.id}`);
+    }
   });
 
   it("ME-19…21: the member's own history, stats and milestones (private profile allowed), private-etag", async () => {

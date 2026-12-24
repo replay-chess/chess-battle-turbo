@@ -9,7 +9,8 @@
 //   3. the first trialing snapshot: the trial ledger row (every linked handle) + PostHog `trial_started`;
 //   4. the first paid period (trial → paid, or a paid first subscription): release the analysis backlog
 //      (`@repo/db/import-backlog`, idempotent) + `subscription_activated`;
-//   5. entitled → not entitled: `membershipEndedAt = eventTime` (nothing is cancelled; the worker parks runs);
+//   5. entitled → not entitled: `membershipEndedAt = eventTime` (nothing is cancelled; the worker parks runs), and a
+//      live store purchase of the member beside it takes over (only while native store purchases are on);
 //   6. entitled: `pendingCheckout* = NULL`.
 //
 // Every step is independent and idempotent: a failure is logged and the next step still runs (the fan-out never
@@ -20,6 +21,7 @@ import type { EntitlementCauseName } from "@repo/contracts/http/billing.plain";
 import type { EntitlementChangedEvent } from "@repo/contracts/socket/user";
 import { entitlementOf, isPaywallEnabled } from "@/lib/auth/membership";
 import type { EntitlementSummary } from "./entitlement-rules";
+import { storePurchasesOn } from "./stores/config";
 import type { LedgerHandle } from "./trial-ledger";
 
 export type FanoutInput = {
@@ -55,6 +57,7 @@ export type FanoutStep =
   | "backlog"
   | "subscription_activated"
   | "membership_ended"
+  | "store_purchase"
   | "clear_pending";
 
 export interface FanoutDeps {
@@ -68,6 +71,11 @@ export interface FanoutDeps {
   recordLedger(input: { email: string; handles: LedgerHandle[]; firstTrialAt: Date | null }): Promise<void>;
   releaseBacklog(userId: bigint): Promise<{ queued: number; slices: number }>;
   setMembershipEnded(userId: bigint, at: Date): Promise<void>;
+  /**
+   * Native store purchases: a membership that ended may leave a live App Store or Google Play purchase of the member
+   * beside it, which now holds the row (stores/project.server.ts). Absent while store purchases are off.
+   */
+  adoptStorePurchase?(userId: bigint, userRef: string): Promise<void>;
   clearPendingCheckout(userId: bigint): Promise<void>;
   capture(
     event: "trial_started" | "subscription_activated",
@@ -213,6 +221,11 @@ export async function onEntitlementApplied(
 
   // 5. Lapse: remember when (a later return is a "returning member"); nothing is cancelled.
   if (plan.lostEntitlement) await step("membership_ended", () => d.setMembershipEnded(input.userId, input.eventTime));
+
+  if (plan.lostEntitlement && d.adoptStorePurchase) {
+    const adopt = d.adoptStorePurchase;
+    await step("store_purchase", () => adopt(input.userId, input.userRef));
+  }
 
   // 6. The pending checkout is done.
   if (input.after.entitled) await step("clear_pending", () => d.clearPendingCheckout(input.userId));
@@ -373,6 +386,23 @@ async function defaultFanoutDeps(): Promise<FanoutDeps> {
     async setMembershipEnded(userId, at) {
       await prisma.$executeRawUnsafe(MEMBERSHIP_ENDED_SQL, userId, utc(at));
     },
+    ...(storePurchasesOn()
+      ? {
+          async adoptStorePurchase(userId: bigint, userRef: string) {
+            const [{ adoptPurchases }, { followUp }, { syncClerkClaims }] = await Promise.all([
+              import("./stores/purchases.server"),
+              import("./stores/project.server"),
+              import("@/lib/auth/claims"),
+            ]);
+            const now = new Date();
+            const p = await adoptPurchases({ userId, userRef }, { now, source: "reconcile" });
+            // Already after the response: what follows is awaited here, one after the other.
+            const tasks: (() => unknown)[] = [];
+            if (p) followUp(p, { now, after: (task) => tasks.push(task), syncClaims: syncClerkClaims });
+            for (const task of tasks) await task();
+          },
+        }
+      : {}),
     async clearPendingCheckout(userId) {
       await prisma.$executeRawUnsafe(CLEAR_PENDING_SQL, userId);
     },

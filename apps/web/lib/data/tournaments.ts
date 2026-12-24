@@ -86,6 +86,7 @@ import { respondWith } from "@/lib/api/respond";
 import type { Viewer } from "@/lib/auth/viewer";
 import { tournamentInviteSecret, tournamentInviteSecretConfigured } from "@/lib/env-server";
 import { appOrigin } from "@/lib/site-url";
+import { serverAppEnv, serverCapturer } from "@/lib/analytics/server-capture";
 
 // ── Database access ─────────────────────────────────────────────────────────────────────────────────────────────────
 /** lib/prisma through rawDb (Next bundles @repo/db's Prisma.Sql apart from lib/prisma's runtime copy). */
@@ -572,7 +573,9 @@ function getMyTournamentStateWithPersonFromRow(viewer: Viewer, row: NonNullable<
     userId: viewer.id,
     allowed: (row.participant || viewer.role === "admin") && row.status !== "CANCELLED",
   });
-  const me = myTournamentState(row, { inviteUrl, entitled: viewer.entitlement.member });
+  // The same rule as arenaAccessFor(): only an invite-only arena has an access code, for those who are in or run it.
+  const accessCode = row.inviteOnly && (row.participant || row.isHost || viewer.role === "admin") ? row.inviteCode : null;
+  const me = myTournamentState(row, { inviteUrl, accessCode, entitled: viewer.entitlement.member });
   return {
     // Plan §4.3 `host`: `viewer.id = hostUserId` or `viewer.role = ADMIN` (TOU-9a lets either start the arena).
     me: viewer.role === "admin" && !me.isHost ? { ...me, isHost: true } : me,
@@ -773,11 +776,6 @@ type TournamentServerEvent = keyof typeof tournamentsServerEvents;
 type AdminServerEvent = keyof typeof adminServerEvents;
 type AnyServerEvent = TournamentServerEvent | AdminServerEvent;
 
-type Capturer = {
-  capture(e: { distinctId: string; event: string; properties: Record<string, unknown> }): void;
-  flush(): Promise<void>;
-};
-let capturer: Capturer | null | undefined;
 export type TournamentEventSink = (event: AnyServerEvent, properties: Record<string, unknown>, distinctId: string) => void;
 let sink: TournamentEventSink | null = null;
 
@@ -790,34 +788,17 @@ export function setTournamentEventSink(next: TournamentEventSink | null): () => 
   };
 }
 
-async function getCapturer(): Promise<Capturer | null> {
-  if (capturer !== undefined) return capturer;
-  const key = process.env.POSTHOG_PROJECT_KEY || process.env.NEXT_PUBLIC_POSTHOG_KEY;
-  if (!key) {
-    capturer = null;
-    return capturer;
-  }
-  const { PostHog } = await import("posthog-node");
-  capturer = new PostHog(key, { host: process.env.POSTHOG_HOST || "https://us.i.posthog.com", flushAt: 1, flushInterval: 0, disableGeoip: true });
-  return capturer;
-}
-
-function appEnv(): "local" | "dev" | "test" | "production" {
-  const env = process.env.NEXT_PUBLIC_APP_ENV;
-  return env === "dev" || env === "test" || env === "production" ? env : "local";
-}
-
 async function captureMany(events: readonly { event: AnyServerEvent; props: unknown; distinctId: string }[]): Promise<void> {
   if (!events.length) return;
   try {
-    const client = sink ? null : await getCapturer();
+    const client = sink ? null : await serverCapturer();
     for (const e of events) {
       const schema = (e.event in tournamentsServerEvents
         ? tournamentsServerEvents[e.event as TournamentServerEvent]
         : adminServerEvents[e.event as AdminServerEvent]) as { safeParse(v: unknown): { success: boolean; data?: unknown } };
       const parsed = schema.safeParse(e.props);
       if (!parsed.success) continue;
-      const properties = { ...(parsed.data as Record<string, unknown>), app_env: appEnv() };
+      const properties = { ...(parsed.data as Record<string, unknown>), app_env: serverAppEnv() };
       if (sink) sink(e.event, properties, e.distinctId);
       else client?.capture({ distinctId: e.distinctId, event: e.event, properties });
     }

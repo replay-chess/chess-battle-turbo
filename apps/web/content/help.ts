@@ -10,7 +10,7 @@
 // (R0.10, R0.12). The password answer describes the 6-digit code flow (S14); importing starts with the trial (pub Q13).
 import { GRACE_MS } from "@repo/game-core/constants";
 import { COACH_LIMITS } from "@/lib/billing/coach-limits";
-import { MONEY_BACK_DAYS, PRICES_TAX_LINE, SALES_FAQS } from "@/lib/billing/copy";
+import { MONEY_BACK_DAYS, PRICES_TAX_LINE, SALES_FAQS, SUPPORT_EMAIL } from "@/lib/billing/copy";
 import { BILLING_PLANS, LIFETIME_PRODUCT, formatPrice, monthlyEquivalentCents } from "@/lib/billing/plans";
 import { TRIAL_DAYS } from "@/lib/billing/trial-rules";
 
@@ -227,7 +227,7 @@ export const HELP_ANSWERS: readonly HelpAnswer[] = [
     id: "delete-account",
     topic: "account",
     q: "How do I delete my account?",
-    a: "Settings · Account · Delete account. If you have an active membership, cancel it first.",
+    a: `Settings · Account · Delete account. It cancels an active membership at once. If you paid in the last ${MONEY_BACK_DAYS} days and want a refund, write to ${SUPPORT_EMAIL} first.`,
   },
   {
     id: "disconnect-accounts",
@@ -252,7 +252,7 @@ export const HELP_ANSWERS: readonly HelpAnswer[] = [
     id: "change-email",
     topic: "account",
     q: "How do I change my email address?",
-    a: "Settings · Account. We send a confirmation link to the new address before the change applies.",
+    a: "Settings · Account. We send a 6-digit code to the new address; enter it and the change applies.",
   },
   {
     id: "sign-out",

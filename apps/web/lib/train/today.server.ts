@@ -351,6 +351,7 @@ export async function getTrainToday(viewer: Viewer, now: Date, deps: TrainDeps =
   const current = displayedStreak(profile, clock.today);
 
   return {
+    serverNow: now.toISOString(),
     dayKey: clock.today,
     // FIX-5 (item B, D-P6-FIX5-2): the header names the training day (plan §8.10); between local midnight and the
     // rollover (or while a zone change pins the day) that day is no longer today's date, so it reads "Wednesday's

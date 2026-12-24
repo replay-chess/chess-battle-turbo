@@ -7,6 +7,7 @@
  *     transport, after the response: `after()`), never to the blocked player;
  *   - a block hides Challenge both ways (PLY-7 for each side), and `isBlockedEitherWay` (P9's challenge accept check)
  *     sees it from both sides;
+ *   - `GET /api/me/blocks` (docs/native 11 B5): the caller's own blocks, newest first, in keyset pages;
  *   - `account-v3` off → 404.
  * The socket half (the matchmaker never pairs a blocked pair) is apps/web-socket/test/queue-blocks.int.test.ts.
  * Skipped unless TEST_DATABASE_URL is set.
@@ -17,7 +18,7 @@ import { randomBytes } from "node:crypto";
 import { after, before, describe, it } from "node:test";
 import { ErrorEnvelope, ok } from "@repo/contracts/http/envelope";
 import { PlayerViewer } from "@repo/contracts/http/players";
-import { BlockData } from "@repo/contracts/http/profile";
+import { BlockData, BlockListItem } from "@repo/contracts/http/profile";
 import { Prisma, PrismaClient } from "@repo/db";
 import type { RouteHandler } from "@/lib/api/route";
 import type { Viewer } from "@/lib/auth/viewer";
@@ -54,6 +55,7 @@ describe("P10 blocks (Postgres)", { skip: url ? false : "TEST_DATABASE_URL not s
       return new Response(JSON.stringify({ delivered: 1 }), { status: 202 });
     });
     H.create = (await import("@/app/api/me/blocks/route")).POST as RouteHandler;
+    H.list = (await import("@/app/api/me/blocks/route")).GET as RouteHandler;
     H.remove = (await import("@/app/api/me/blocks/[username]/route")).DELETE as RouteHandler;
     H.viewer = (await import("@/app/api/players/[username]/me/route")).GET as RouteHandler;
   });
@@ -143,6 +145,36 @@ describe("P10 blocks (Postgres)", { skip: url ? false : "TEST_DATABASE_URL not s
     assert.equal(emits.length, 1, "nothing removed, nothing emitted");
     const vb = await call(H.viewer!, { path: `/api/players/${a.username}/me`, method: "GET", params: { username: a.username } }, viewerOf(b));
     assert.equal(ok(PlayerViewer).parse(JSON.parse(vb.text)).data.canChallenge, true);
+  });
+
+  it("GET lists the caller's own blocks, newest first, in pages; a suspended player can still be unblocked", async () => {
+    const others: Player[] = [];
+    try {
+      for (const tag of ["l1", "l2", "l3"]) others.push(await makePlayer(db, tag, run));
+      for (const [i, p] of others.entries()) {
+        await db.$executeRaw(Prisma.sql`INSERT INTO user_blocks ("blockerId", "blockedId", "createdAt") VALUES (${a.id}, ${p.id}, ${new Date(Date.UTC(2026, 0, 1 + i))})`);
+      }
+      await db.$executeRaw(Prisma.sql`INSERT INTO user_blocks ("blockerId", "blockedId") VALUES (${b.id}, ${a.id})`);
+      await db.$executeRaw(Prisma.sql`UPDATE users SET "isActive" = false WHERE id = ${others[2]!.id}`);
+      const page = async (query: string, viewer = viewerOf(a)) => {
+        const r = await call(H.list!, { path: `/api/me/blocks${query}`, method: "GET" }, viewer);
+        assert.equal(r.res.status, 200, r.text);
+        const body = JSON.parse(r.text) as { data: unknown[]; meta: { nextCursor: string | null } };
+        return { items: body.data.map((x) => BlockListItem.parse(x)), next: body.meta.nextCursor };
+      };
+      const one = await page("?limit=2");
+      assert.deepEqual(one.items.map((i) => i.username), [others[2]!.username, others[1]!.username]);
+      assert.equal(one.items[0]!.blockedAt, "2026-01-03T00:00:00.000Z");
+      assert.ok(one.next);
+      const two = await page(`?limit=2&cursor=${encodeURIComponent(one.next)}`);
+      assert.deepEqual([two.items.map((i) => i.username), two.next], [[others[0]!.username], null]);
+      assert.deepEqual((await page("", viewerOf(b))).items.map((i) => i.username), [a.username], "b's list holds b's blocks only");
+      const bad = await call(H.list!, { path: "/api/me/blocks?cursor=nope", method: "GET" }, viewerOf(a));
+      assert.equal(bad.res.status, 400);
+    } finally {
+      await db.$executeRaw(Prisma.sql`DELETE FROM user_blocks WHERE "blockerId" IN (${a.id}, ${b.id})`);
+      await cleanPlayers(db, others);
+    }
   });
 
   it("account-v3 off → 404", async () => {

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { clockLabel, eyebrowOf, presetKeyOf, ratingNumber, shareViewerOf, signInHref, signUpHref, tagsOf, viewStateOf, type ViewerFacts } from "./share-state";
+import { canReportShare, clockLabel, eyebrowOf, presetKeyOf, ratingNumber, reportMailHref, shareViewerOf, signInHref, signUpHref, tagsOf, viewStateOf, type ViewerFacts } from "./share-state";
 
 const BASE: ViewerFacts = {
   signedIn: true,
@@ -48,6 +48,19 @@ describe("share-state (phase-09 plan §4.7, §11.1)", () => {
     assert.equal(ratingNumber("Rapid 1231?"), "1231?");
     assert.equal(ratingNumber(null), null);
     assert.equal(ratingNumber("No rating"), null);
+  });
+
+  it("report: what someone else wrote, never to the sharer; signed out it is a mail with the link", () => {
+    const sharer = { displayName: "lucena_now", username: null, ref: "c1" };
+    assert.equal(canReportShare({ note: "Find it", sharer: null }, { owner: false }), true, "also when the name is hidden");
+    assert.equal(canReportShare({ note: null, sharer }, { owner: false }), true, "a name can be offensive too");
+    assert.equal(canReportShare({ note: null, sharer: null }, { owner: false }), false, "only a position: nothing to report");
+    assert.equal(canReportShare({ note: "Find it", sharer }, { owner: true }), false);
+    const mail = new URL(reportMailHref("https://playchess.tech/s/8kq2xh4m"));
+    assert.equal(mail.protocol, "mailto:");
+    assert.equal(mail.pathname, "hello@playchess.tech");
+    assert.equal(mail.searchParams.get("subject"), "Report a shared position");
+    assert.match(mail.searchParams.get("body") ?? "", /https:\/\/playchess\.tech\/s\/8kq2xh4m/);
   });
 
   it("eyebrow: the sharer, an anonymous sharer, or 'Shared by you'", () => {

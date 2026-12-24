@@ -73,6 +73,15 @@ describe("CO-6 hint (Postgres)", { skip: url ? false : "TEST_DATABASE_URL not se
     assert.deepEqual(events.at(-1), { event: "coach_hint_served", properties: { level: 2, source: "template", cached: false, app_env: events.at(-1)?.properties.app_env } });
   });
 
+  it("without the AI permission an app's hint keeps the template text and calls no model (docs/native R16)", async () => {
+    const body = { fen: G01_36, level: 2, bestUci: "f1f5", pv: ["f1f5", "g3h2", "g1h1"] };
+    const r = await hint(body, { flags: LLM_FLAGS, headers: { "x-rc-client": "android/1.0.0 (1)" } });
+    assert.equal(r.res.status, 200);
+    assert.deepEqual(Ok.parse(await r.json()).data, { text: "Rxf5 wins the loose bishop on f5.", verified: true, highlight: ["f1", "f5"] });
+    await w.runAfter(r.recorded);
+    assert.deepEqual([events.at(-1)!.event, events.at(-1)!.properties.source], ["coach_hint_served", "template"]);
+  });
+
   it("422 illegal_position / illegal_moves; 400 on a bad body", async () => {
     const bad = await hint({ fen: "not a fen at all", level: 1, bestUci: "e2e4", pv: [] });
     assert.equal(bad.res.status, 422);

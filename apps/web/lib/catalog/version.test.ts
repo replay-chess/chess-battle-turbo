@@ -19,4 +19,11 @@ describe("catalogue version", () => {
     const other = { ...h("11111111"), openings: { a: "a", b: "b", c: "x", d: "d", e: "e" } };
     assert.notEqual(catalogVersionOf(other), catalogVersionOf(h("11111111")));
   });
+  it("what the answers hold besides the volumes (article links, their shape) counts too (native 01 B8)", () => {
+    const base = catalogVersionOf({ ...h("11111111"), static: "aaaaaaaa" });
+    assert.match(base, VERSION_RE);
+    assert.equal(base, catalogVersionOf({ ...h("11111111"), static: "aaaaaaaa" }));
+    assert.notEqual(base, catalogVersionOf({ ...h("11111111"), static: "bbbbbbbb" }));
+    assert.notEqual(base, catalogVersionOf(h("11111111")));
+  });
 });

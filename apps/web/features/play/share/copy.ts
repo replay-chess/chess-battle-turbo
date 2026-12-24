@@ -23,6 +23,7 @@ export const SHARE_COPY = {
   linkCopied: "Link Copied",
   copiedStatus: "Link copied to the clipboard.",
   stopSharing: "Stop Sharing",
+  report: "Report Position",
   opponent: "Opponent",
   opponentSub: "Friend or engine",
   you: "You",
@@ -42,6 +43,22 @@ export const PAYWALL_COPY = {
   payment_failed: { eyebrow: "Payment issue", body: "Your last payment didn't go through. Update your payment method to play this position." },
   // P10 (phase-10 §11.4): inside a pause window (only reachable with `account-v3` on).
   paused: { eyebrow: "Membership paused", body: "Your membership is paused. Resume it to play this position against a friend or the engine." },
+} as const;
+
+/** The report dialog (docs/native/BACKEND-COMPLIANCE.md C14) and the mail a signed-out visitor sends instead. */
+export const REPORT_COPY = {
+  title: "Report This Position",
+  reason: "What is wrong?",
+  reasons: { abuse: "The note is offensive", inappropriate_name: "The name is offensive", other: "Something else" },
+  note: "Note (optional)",
+  send: "Send Report",
+  cancel: "Cancel",
+  thanks: "Thanks. We review every report.",
+  failed: "Couldn't send the report. Try again.",
+  gone: "This position is no longer shared.",
+  limited: (minutes: number) => `Too many reports. Try again in ${minutes} min.`,
+  mailSubject: "Report a shared position",
+  mailBody: (link: string) => `I want to report this position: ${link}\n\nWhat is wrong with it:\n`,
 } as const;
 
 /** The Share Position dialog (§4.8). */

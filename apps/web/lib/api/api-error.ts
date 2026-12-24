@@ -38,6 +38,8 @@ export const DEFAULT_ERROR_MESSAGES: Readonly<Record<ErrorCode, string>> = {
   reverification_required: "Confirm it's you to continue.",
   // Phase 12 ledger row (@repo/contracts/http/codes): an admin edit's If-Match version is stale.
   precondition_failed: "Someone else changed this since you opened it. Reload and try again.",
+  // Native apps ledger row (@repo/contracts/http/codes): the app is older than the minimum version.
+  client_upgrade_required: "Update the app to continue.",
 };
 
 export type ApiErrorInit = {

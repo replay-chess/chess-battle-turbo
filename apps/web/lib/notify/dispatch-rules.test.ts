@@ -21,6 +21,12 @@ describe("dispatch table (§8.11)", () => {
     assert.equal(DISPATCH_RULES.TOURNAMENT_NEW.pushTtlSec, 24 * 3600);
   });
 
+  it("quiet hours never hold the pushes that say something starts now", () => {
+    const now = NOTIFICATION_KINDS.filter((k) => DISPATCH_RULES[k].push !== "never" && !DISPATCH_RULES[k].quiet.push);
+    assert.deepEqual([...now].sort(), ["CHALLENGE", "TEST", "TOURNAMENT_STARTING"]);
+    assert.equal(DISPATCH_RULES.CHALLENGE.quiet.email, true, "its email still waits for the morning");
+  });
+
   it("bulk emails: weekly, reminders, product news, review ready; transactional: account and billing", () => {
     for (const k of ["WEEKLY_PROGRESS", "MISTAKES_DUE", "PRODUCT_NEWS", "REVIEW_READY"] as const) assert.equal(isBulkEmail(k), true, k);
     for (const k of ["ACCOUNT", "PAYMENT_FAILED", "TRIAL_ENDING", "TEST"] as const) assert.equal(isBulkEmail(k), false, k);

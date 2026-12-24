@@ -43,7 +43,7 @@ const preview = (over: Partial<DeletionPreview> = {}): DeletionPreview => ({
   username: "Knight_Owl",
   emailMasked: "r••••@gmail.com",
   counts: { games: 412, mistakes: 41, linkedAccounts: 2 },
-  membership: { active: false, inTrial: false, periodEnd: null },
+  membership: { active: false, inTrial: false, periodEnd: null, managedBy: null },
   blockers: [],
   ...over,
 });
@@ -149,7 +149,7 @@ describe("delete modal", () => {
     assert.equal(deleteState({ ...base, preview: undefined }), "loading");
     assert.equal(deleteState({ ...base, preview: undefined, previewError: true }), "load_error");
     assert.equal(deleteState(base), "default");
-    assert.equal(deleteState({ ...base, preview: preview({ membership: { active: true, inTrial: false, periodEnd: null } }) }), "active_sub");
+    assert.equal(deleteState({ ...base, preview: preview({ membership: { active: true, inTrial: false, periodEnd: null, managedBy: "web" } }) }), "active_sub");
     assert.equal(deleteState({ ...base, match: "match" }), "typed");
     assert.equal(deleteState({ ...base, match: "match", preview: preview({ blockers: ["in_game"] }) }), "default");
     assert.equal(deleteState({ ...base, match: "match", submitting: true }), "deleting");

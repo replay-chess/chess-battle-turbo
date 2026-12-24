@@ -7,6 +7,7 @@
 // column (`chess_positions.explanation`) is used. The caller zod-parses the JSON (P3's `StaticExplanation`). An
 // object's URL changes whenever B4 rewrites it (versioned keys), so the fetch cache needs no per-position tag.
 import * as Sentry from "@sentry/nextjs";
+import { z } from "zod";
 import { Prisma } from "@repo/db";
 import { rawDb } from "@/lib/games/snapshot.server";
 import { prisma } from "@/lib/prisma";
@@ -35,6 +36,21 @@ export function isMediaUrl(url: string, mediaUrl: string | undefined): boolean {
     return u.protocol === "https:" && u.host === new URL(mediaUrl).host;
   } catch {
     return false;
+  }
+}
+
+/** The authored explanation of an opening (R2, B4); parsed before use (plan §11 "Content integrity"). */
+const OpeningExplanation = z.object({ segments: z.array(z.object({ narration: z.string().max(4000).optional() }).loose()).max(400) }).loose();
+
+/** An opening's explanation as plain paragraphs (S10, CAT-2); empty without one, or when it cannot be read. */
+export async function openingProse(url: string | null, slug: string, deps: ExplanationDeps = defaultDeps()): Promise<string[]> {
+  if (!url || !isMediaUrl(url, deps.mediaUrl)) return [];
+  try {
+    const parsed = OpeningExplanation.safeParse(await deps.fetchJson(url, ["openings", `opening:${slug}`]));
+    if (!parsed.success) return [];
+    return parsed.data.segments.map((s) => (s.narration ?? "").trim()).filter(Boolean);
+  } catch {
+    return [];
   }
 }
 

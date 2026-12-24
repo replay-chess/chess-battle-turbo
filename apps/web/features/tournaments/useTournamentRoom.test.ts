@@ -201,7 +201,7 @@ describe("subscribeTournamentRoom", () => {
 
   it("player_joined / player_left patch the lobby list, the counts and the JUST JOINED marks", async () => {
     qc.setQueryData<ParticipantsCache>(qk.tournaments.participants(slug, ""), { pages: [{ rows: [], nextCursor: null }], pageParams: [undefined] });
-    qc.setQueryData<MyTournamentState>(qk.tournaments.me(slug), { participant: true, isHost: false, canLeave: true, seed: 9, of: 30, row: null, state: "idle", currentGameRef: null, inviteUrl: null, entitled: true });
+    qc.setQueryData<MyTournamentState>(qk.tournaments.me(slug), { participant: true, isHost: false, canLeave: true, seed: 9, of: 30, row: null, state: "idle", currentGameRef: null, inviteUrl: null, accessCode: null, entitled: true });
     const stop = subscribeTournamentRoom(rt, qc, slug, { mode: "arena", myRef: null }, deps());
     rt.emit("tournament:player_joined", events["tournament:player_joined"]);
     rt.emit("tournament:player_joined", events["tournament:player_joined"]); // a duplicate emit
@@ -228,7 +228,7 @@ describe("subscribeTournamentRoom", () => {
       { player: person("cmxa0000000000000000000a4", "philidor_pos"), seed: 4, joinedAt: new Date(0).toISOString(), tags: [] },
     ];
     qc.setQueryData<ParticipantsCache>(qk.tournaments.participants(slug, ""), { pages: [{ rows, nextCursor: null }], pageParams: [undefined] });
-    qc.setQueryData<MyTournamentState>(qk.tournaments.me(slug), { participant: true, isHost: false, canLeave: true, seed: 3, of: 4, row: null, state: "idle", currentGameRef: null, inviteUrl: null, entitled: true });
+    qc.setQueryData<MyTournamentState>(qk.tournaments.me(slug), { participant: true, isHost: false, canLeave: true, seed: 3, of: 4, row: null, state: "idle", currentGameRef: null, inviteUrl: null, accessCode: null, entitled: true });
     const stop = subscribeTournamentRoom(rt, qc, slug, { mode: "arena", myRef: "cmxa0000000000000000000a3" }, deps());
     // B (1500) joins: the server seeds them 2nd (rating at join, descending).
     const joined = { ...events["tournament:player_joined"], player: person("cmxa0000000000000000000b1", "player_b"), seed: 2, count: 5 };
@@ -256,7 +256,7 @@ describe("subscribeTournamentRoom", () => {
     const rows = rowsOf(12);
     qc.setQueryData<StandingsCache>(qk.tournaments.standings(slug), standingsCacheOf({ version: 116, total: 31, rows }, 12));
     const mine = rows[11]!;
-    qc.setQueryData<MyTournamentState>(qk.tournaments.me(slug), { participant: true, isHost: false, canLeave: false, seed: 4, of: 31, row: mine, state: "idle", currentGameRef: null, inviteUrl: null, entitled: true });
+    qc.setQueryData<MyTournamentState>(qk.tournaments.me(slug), { participant: true, isHost: false, canLeave: false, seed: 4, of: 31, row: mine, state: "idle", currentGameRef: null, inviteUrl: null, accessCode: null, entitled: true });
     const stop = subscribeTournamentRoom(rt, qc, slug, { mode: "strip", myRef: mine.player.ref }, deps());
     const delta = { slug, version: 117, of: 31, rows: [{ ...mine, rank: 2, prevRank: 12, score: 30 }, { ...rows[1]!, rank: 3, prevRank: 2 }], at: 1 };
     rt.emit("tournament:standings_delta", delta);
@@ -279,7 +279,7 @@ describe("subscribeTournamentRoom", () => {
   });
 
   it("game_started for the viewer → in_game; game_ended → idle and `me` refetched; ending_soon patches endsAt", async () => {
-    qc.setQueryData<MyTournamentState>(qk.tournaments.me(slug), { participant: true, isHost: false, canLeave: false, seed: 4, of: 24, row: null, state: "in_game", currentGameRef: TOURNAMENT_GAME_REF, inviteUrl: null, entitled: true });
+    qc.setQueryData<MyTournamentState>(qk.tournaments.me(slug), { participant: true, isHost: false, canLeave: false, seed: 4, of: 24, row: null, state: "in_game", currentGameRef: TOURNAMENT_GAME_REF, inviteUrl: null, accessCode: null, entitled: true });
     const stop = subscribeTournamentRoom(rt, qc, slug, { mode: "arena", myRef: WHITE_REF }, deps());
     await flush();
     dispatchArena(slug, { type: "cancel" });

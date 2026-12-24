@@ -16,6 +16,7 @@ import { isEntitled, LIFETIME_INTERVAL } from "./entitlement-rules";
 import { DEFAULT_MEMBERSHIP_LOCALE, formatDateShort } from "./format";
 import { isPauseEligible, type PauseMode } from "./pause-rules";
 import { LIFETIME_PRODUCT, PLAN_NAME, resolvePlanFromProductId, type BillingInterval, type ProductCatalog, type ProductKey } from "./plans";
+import { managedByOf, storeMayStillCharge } from "./stores/ids";
 import { isInTrial, isTrialEligible, NEVER_STARTED_STATUSES, trialDayNumber, trialDaysLeft } from "./trial-rules";
 
 /** The server-derived states (= `MEMBERSHIP_VIEW_STATES` of CT/http/billing.plain.ts; the test asserts they agree). */
@@ -279,19 +280,27 @@ export function deriveMembershipView(row: MembershipRow, now: Date, options: Mem
   const heldSubscriptionId = NEVER_STARTED_STATUSES.has(row.subscriptionStatus ?? "") ? null : row.subscriptionId;
   const trialEligible = isTrialEligible({ ...trialCols, subscriptionId: heldSubscriptionId });
 
-  const actions = actionsFor(state, phase, {
+  const managedBy = managedByOf(row);
+  const inStore = managedBy === "app_store" || managedBy === "google_play";
+  const webActions = actionsFor(state, phase, {
     pauseEligible,
     portal: !!row.billingCustomerId,
     trialInterval: interval,
     trialEligible,
     knownPlan: planKey === "monthly" || planKey === "yearly",
   });
+  // Only the store can change what it bills; a membership that ended can be started again anywhere, unless the store may
+  // still collect its last payment (checkout.ts refuses a second membership then).
+  const actions: MembershipActions = inStore
+    ? { ...actionsFor("lifetime", null, { pauseEligible: false, portal: false, trialInterval: null, trialEligible: false, knownPlan: false }), renew: webActions.renew && !storeMayStillCharge(row.subscriptionStatus), startTrial: webActions.startTrial }
+    : webActions;
 
   const showPlan = state !== "free";
   const plan: MembershipView["plan"] = {
     key: showPlan ? planKey : null,
     name: !showPlan ? null : planKey === "lifetime" ? LIFETIME_PLAN_NAME : PLAN_NAME,
-    priceCents: !showPlan ? null : planKey === "lifetime" ? LIFETIME_PRODUCT.priceCents : (resolved?.priceCents ?? null),
+    // A store purchase has the store's own price, which only the store knows.
+    priceCents: !showPlan || inStore ? null : planKey === "lifetime" ? LIFETIME_PRODUCT.priceCents : (resolved?.priceCents ?? null),
     currency: "USD",
     interval: showPlan ? interval : null,
   };
@@ -335,6 +344,7 @@ export function deriveMembershipView(row: MembershipRow, now: Date, options: Mem
       nextRetryAt: iso(options.nextRetryAt),
     },
     actions,
+    managedBy,
     notes,
     freshness: { source: "db", subscriptionUpdatedAt: iso(row.subscriptionUpdatedAt) },
   };
@@ -351,8 +361,9 @@ export function canOpenSwitchPlan(view: Pick<MembershipView, "actions">): boolea
 
 /** The cancel flow's entry step (§8.5): offers for paid states, `trial_offer` for a trial, closed otherwise. */
 export function cancelFlowEntry(
-  view: Pick<MembershipView, "state" | "actions" | "plan">,
+  view: Pick<MembershipView, "state" | "actions" | "plan"> & Partial<Pick<MembershipView, "managedBy">>,
 ): { step: "offer" | "reason" | "trial_offer"; offers: { pause: boolean; yearly: boolean }; offerShown: "pause" | "yearly" | "both" | "none" } | null {
+  if (view.managedBy === "app_store" || view.managedBy === "google_play") return null; // cancelled in the store
   if (view.state === "trial") return { step: "trial_offer", offers: { pause: false, yearly: false }, offerShown: "none" };
   if (view.state !== "active" && view.state !== "active_yearly") return null;
   const pause = view.actions.pause;

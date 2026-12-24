@@ -17,6 +17,7 @@ import { pagelessSettings } from "@/lib/p11/settings-adapter";
 import type { Entitlement, MeUser } from "@repo/contracts/http/me";
 import { BILLING_BY_SUPPORT, LIFETIME_COPY, renewalPhrase } from "./copy";
 import { BILLING_PLANS, DEFAULT_PLAN, LIFETIME_PRODUCT, formatPrice, isPlanKey, type PlanKey } from "./plans";
+import { storeBillingCopy } from "./stores/copy";
 
 /** `lifetime`: the member holds the one-time lifetime purchase (DESIGN "Lifetime"). */
 export type PricingBase = "logged_out" | "logged_in" | "trial_used" | "member" | "lifetime";
@@ -39,6 +40,7 @@ export type PricingViewer = {
     | "trial"
     | "paymentIssue"
     | "hasBillingPortal"
+    | "managedBy"
   >;
 };
 
@@ -194,6 +196,9 @@ export const PAID_CTA_LABEL = "Start Coaching";
 export function pricingCta(state: PricingState, me: PricingViewer | null, redirectUrl: string | null, opts: { accountV3?: boolean } = {}): PricingCta {
   if (state.resolving) return { kind: "skeleton" };
   if (isMemberBase(state.base)) {
+    // Billed by the App Store or Google Play: its card, its cancel button and its price are there.
+    const store = me?.entitlement.managedBy;
+    if (store) return { kind: "manage", href: storeBillingCopy(store).href, label: storeBillingCopy(store).manage, external: true };
     const manage = memberManageBilling(opts.accountV3 === true, me?.entitlement.hasBillingPortal !== false);
     return manage ? { kind: "manage", href: manage.href, label: "Manage Billing", external: manage.external } : { kind: "billing_support", line: BILLING_BY_SUPPORT };
   }
@@ -217,6 +222,8 @@ export function pricingCta(state: PricingState, me: PricingViewer | null, redire
 export type LifetimeOffer =
   | { kind: "skeleton" }
   | { kind: "owned"; label: string }
+  /** A store bills their membership: we cannot end it, so nothing may be bought beside it (checkout.ts refuses it). */
+  | { kind: "in_store"; note: string }
   | { kind: "sign_up"; href: string; label: string; note: string }
   | { kind: "onboarding"; href: string; label: string; note: string }
   | { kind: "checkout"; label: string; note: string };
@@ -224,6 +231,10 @@ export type LifetimeOffer =
 export function lifetimeOffer(state: PricingState, me: PricingViewer | null, redirectUrl: string | null): LifetimeOffer {
   if (state.resolving) return { kind: "skeleton" };
   if (state.base === "lifetime") return { kind: "owned", label: LIFETIME_COPY.owned };
+  if (state.base === "member" && me?.entitlement.managedBy) {
+    const { inSentence } = storeBillingCopy(me.entitlement.managedBy);
+    return { kind: "in_store", note: `Your membership is billed by ${inSentence}. Once it has ended there, you can buy lifetime here.` };
+  }
   const label = LIFETIME_COPY.cta;
   if (state.base === "logged_out") {
     const params = new URLSearchParams({ plan: "lifetime", source: "pricing" });
@@ -334,14 +345,17 @@ export function membershipSummary(
   formatDate: (iso: string) => string | null,
   now: number = Date.now(),
 ): MembershipSummary {
+  const store = e.managedBy ? storeBillingCopy(e.managedBy) : null;
+  if (store && e.planKey === "lifetime") return { price: "Lifetime", per: "", line: `Paid once with ${store.inSentence}`, note: null };
   if (e.planKey === "lifetime") {
     // Nothing renews: no date, no trial line (lifetime has no trial).
     return { price: formatPrice(e.priceCents ?? LIFETIME_PRODUCT.priceCents), per: LIFETIME_COPY.per, line: "Lifetime · paid once", note: null };
   }
   const yearly = e.interval === "year" || e.planKey === "yearly";
   const cents = e.priceCents ?? (yearly ? BILLING_PLANS.yearly.priceCents : BILLING_PLANS.monthly.priceCents);
-  const price = formatPrice(cents);
-  const per = yearly ? "/ year" : "/ month";
+  // A store's price is known only to the store.
+  const price = store ? (yearly ? "Yearly" : "Monthly") : formatPrice(cents);
+  const per = store ? "" : yearly ? "/ year" : "/ month";
   const renewal = renewalPhrase(e.currentPeriodEnd, e.cancelAtPeriodEnd, formatDate, now);
   const when = renewal ? ` · ${renewal}` : "";
   if (e.trial.active && e.trial.daysLeft !== null) {
@@ -351,10 +365,10 @@ export function membershipSummary(
       price,
       per,
       line: `Trial · ${days} day${days === 1 ? "" : "s"} left`,
-      note: ends ? (e.cancelAtPeriodEnd ? `Trial ends ${ends}. You won't be charged.` : `First charge ${price} on ${ends}`) : null,
+      note: ends ? (e.cancelAtPeriodEnd ? `Trial ends ${ends}. You won't be charged.` : store ? `${store.billedBy} from ${ends}` : `First charge ${price} on ${ends}`) : null,
     };
   }
-  return { price, per, line: `${yearly ? "Yearly" : "Monthly"}${when}`, note: null };
+  return { price, per, line: `${store ? store.billedBy : yearly ? "Yearly" : "Monthly"}${when}`, note: null };
 }
 
 /** The ended banner's date ("12 Nov"), from the end of the last paid period; null when unknown. */

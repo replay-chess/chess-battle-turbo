@@ -161,7 +161,7 @@ describe("P6 weakness routes (Postgres, real games)", { skip: url && LOCAL.has(n
       assert.equal(r.res.status, 200, await r.res.clone().text());
       assert.equal(r.res.headers.get("cache-control"), "private, no-cache");
       const etag = r.res.headers.get("etag")!;
-      assert.match(etag, /^"wk1:\d{4}-\d{2}-\d{2}\.[0-9a-z]+:1:[0-9a-f]{16}:0:0"$/);
+      assert.match(etag, new RegExp(`^"${A.ref}-wk1:\\d{4}-\\d{2}-\\d{2}\\.[0-9a-z]+:1:[0-9a-f]{16}:0:0"$`));
       const text = await r.res.clone().text();
       assert.ok(Buffer.byteLength(text, "utf8") < WEAKNESS_PAYLOAD_MAX_BYTES, `${Buffer.byteLength(text)} B`);
       const p = ok(WeaknessPayload).parse(JSON.parse(text)).data;
@@ -195,7 +195,7 @@ describe("P6 weakness routes (Postgres, real games)", { skip: url && LOCAL.has(n
       assert.equal(again.res.status, 304);
       assert.equal(await again.res.text(), "");
       assert.equal(again.res.headers.get("etag"), etag);
-      const stale = await get(A, { headers: { "if-none-match": '"wk1:none:1:0000000000000000:0:0"' } });
+      const stale = await get(A, { headers: { "if-none-match": `"${A.ref}-wk1:none:1:0000000000000000:0:0"` } });
       assert.equal(stale.res.status, 200);
     });
 

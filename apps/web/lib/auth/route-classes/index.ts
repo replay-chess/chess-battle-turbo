@@ -14,6 +14,7 @@ import * as p09 from "./p09";
 import * as p10 from "./p10";
 import * as p11 from "./p11";
 import * as p12 from "./p12";
+import * as p14 from "./p14";
 
 export type RouteClass = "scanner" | "public" | "public_static" | "member" | "signed_in" | "api" | "api_no_clerk";
 
@@ -30,15 +31,15 @@ export interface RouteClassSet {
 }
 
 /** Oldest first; add one line per phase file. */
-const PHASES: readonly RouteClassSet[] = [p01, p03, p05, p08, p09, p10, p11, p12];
+const PHASES: readonly RouteClassSet[] = [p01, p03, p05, p08, p09, p10, p11, p12, p14];
 
 /**
  * Probe paths no real route uses (CA AP-33): answered 404 before Clerk. No route ends in .php/.env/.git/.asp(x)/.bak/
  * .sql or starts with these prefixes. P11 (phase-11 plan §7.4 step 2) adds `/.well-known/*` except `security.txt` and
- * `apple-app-site-association`, and `/vendor`.
+ * the apps' association files (`apple-app-site-association`, `assetlinks.json`: app/.well-known), and `/vendor`.
  */
 export const SCANNER =
-  /\.(php|env|git|aspx?|bak|sql)$|^\/(wp-|wordpress|\.git|\.env|cgi-bin|phpmyadmin)|^\/\.well-known\/(?!(security\.txt|apple-app-site-association)$)|^\/vendor\b/i;
+  /\.(php|env|git|aspx?|bak|sql)$|^\/(wp-|wordpress|\.git|\.env|cgi-bin|phpmyadmin)|^\/\.well-known\/(?!(security\.txt|apple-app-site-association|assetlinks\.json)$)|^\/vendor\b/i;
 
 const ESCAPE = /[.*+?^${}()|[\]\\]/g;
 const escape = (s: string) => s.replace(ESCAPE, "\\$&");

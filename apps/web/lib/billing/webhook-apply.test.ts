@@ -346,6 +346,17 @@ describe("handleBillingEvent", () => {
     assert.ok(h.log.reports.includes("billing.lifetime_late_charge_refunded"));
   });
 
+  it("a subscription event beside a store lifetime ends the subscription once and never looks the store's id up here", async () => {
+    const h = harness(p);
+    const { subscription } = await checkoutAndPay(p, "monthly");
+    h.onApply(() => ({ status: "superseded", changed: false, userId: USER.id, userRef: USER.referenceId, entitlement: SUMMARY, live: true, lifetimeOrderId: "app_store:200" }));
+    const event = { kind: "subscription" as const, snapshot: subscription!, paymentFailed: false };
+    for (let i = 0; i < 2; i++) await handleBillingEvent(event, h.deps);
+    assert.equal(callsOf("scheduleCancel").length, 1, "paid up: at its period end");
+    assert.deepEqual([callsOf("cancelNow").length, callsOf("retrieveOrder").length, p.state.refunds.length], [0, 0, 0]);
+    assert.ok(h.log.reports.includes("billing.store_purchase_replaces_web"));
+  });
+
   it("M3c: the pro-rata fraction uses the charge's own month, not a period end a deferred pause moved", async () => {
     const h = harness(p);
     const { subscription, order: charge } = await checkoutAndPay(p, "monthly");

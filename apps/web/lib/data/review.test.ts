@@ -58,6 +58,7 @@ function row(overrides: Partial<ReviewRow> = {}): ReviewRow {
     shareCode: null,
     shareShowUsername: null,
     shareExpiresAt: null,
+    shareImageVersion: null,
     comparisonStatus: null,
     comparisonUpdatedAt: null,
     mode: "ONLINE",
@@ -212,11 +213,12 @@ describe("buildReviewDTO", () => {
 
   it("the viewer's live share becomes an absolute /r/<code> URL", () => {
     const dto = ReviewDTO.parse(
-      buildReviewDTO(row({ shareCode: "8kq2xh4m", shareShowUsername: false, shareExpiresAt: new Date(NOW + 86_400_000) }), OPTS),
+      buildReviewDTO(row({ shareCode: "8kq2xh4m", shareShowUsername: false, shareExpiresAt: new Date(NOW + 86_400_000), shareImageVersion: 3 }), OPTS),
     );
     assert.deepEqual(dto.share, {
       code: "8kq2xh4m",
       url: "https://dev.example.test/r/8kq2xh4m",
+      imageUrl: "https://dev.example.test/r/8kq2xh4m/og?v=3",
       expiresAt: new Date(NOW + 86_400_000).toISOString(),
       showUsername: false,
     });
@@ -255,12 +257,12 @@ describe("ETags", () => {
     const {
       gameId, ref, analysisStatus, chessPositionId, memberId, color, isPlayer, version, gradedPlies, totalPlies, failedAtPly,
       analysisUpdatedAt, reviewUpdatedAt, jobStatus, attempts, maxAttempts, runAt, heartbeatAt, lastKickAt, lastError,
-      shareCode, shareShowUsername, shareExpiresAt, comparisonStatus, comparisonUpdatedAt,
+      shareCode, shareShowUsername, shareExpiresAt, shareImageVersion, comparisonStatus, comparisonUpdatedAt,
     } = r;
     return {
       gameId, ref, analysisStatus, chessPositionId, memberId, color, isPlayer, version, gradedPlies, totalPlies, failedAtPly,
       analysisUpdatedAt, reviewUpdatedAt, jobStatus, attempts, maxAttempts, runAt, heartbeatAt, lastKickAt, lastError,
-      shareCode, shareShowUsername, shareExpiresAt, comparisonStatus, comparisonUpdatedAt,
+      shareCode, shareShowUsername, shareExpiresAt, shareImageVersion, comparisonStatus, comparisonUpdatedAt,
     };
   };
 

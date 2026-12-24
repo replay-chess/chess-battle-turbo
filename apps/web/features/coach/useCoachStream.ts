@@ -430,6 +430,8 @@ export interface CoachStream {
   ask: (ask: CoachAsk) => void;
   retryTurn: (turnId: string) => void;
   retryMessage: (m: Pick<CoachMessageView, "ref" | "kind" | "status">, question: string) => void;
+  /** Sends the question the server held back for the AI permission (`state.held`). */
+  sendHeld: () => void;
   stop: () => void;
   now: () => number;
   /**
@@ -615,7 +617,16 @@ export function useCoachStream(opts: UseCoachStreamOptions): CoachStream {
     if (turn) trackCoach("coach_stopped", { afterMs: clampMs(now() - turn.startedAt), sentencesShown: Math.min(40, turn.sentences.length) });
   };
 
-  return { state, dispatch, ask, retryTurn, retryMessage, stop, now, clock };
+  // After "Allow": the question the server held back goes out. It was counted when the member sent it.
+  const sendHeld = () => {
+    const held = stateRef.current.held;
+    if (!held) return;
+    dispatch({ type: "CLEAR_HELD" });
+    if (held.type === "ask") dispatch({ type: "ASK", clientId: newClientId(), now: now(), ask: held.ask });
+    else dispatch({ type: "RETRY", clientId: newClientId(), now: now(), target: { ref: held.ref, kind: held.kind, question: held.question } });
+  };
+
+  return { state, dispatch, ask, retryTurn, retryMessage, sendHeld, stop, now, clock };
 }
 
 /**

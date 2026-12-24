@@ -2,17 +2,20 @@
 //
 // 1. route(): auth optional, 16 KB body, the `contact-burst` bucket (2 / 60 s per IP), the contract's body schema
 //    (400 `validation_failed` with the field map). CSRF: the P1 middleware refuses a cross-site POST.
-// 2. BotID (`checkBotId`, on Vercel only; the client protects this path in instrumentation-client.ts): a bot → 403.
+// 2. BotID (`checkBotId`, on Vercel only; the client protects this path in instrumentation-client.ts): a bot → 403. Not
+//    for a signed-in Bearer request without a session cookie (docs/native, 01-http-api.md B1): the native apps cannot run
+//    the browser check, and the per-user limit of step 4 bounds the account instead. The website is checked as before.
 // 3. `Idempotency-Key` required (P2's idempotency_keys): a replay answers the stored 202 with `Idempotent-Replayed`
 //    (the offline retry of the same draft never stores a second row); the same key with another body → 422.
 //    Scope: the viewer's id, or a negative number from the IP hash for an anonymous sender.
 // 4. Inside the idempotent run (lib/support/contact.server.ts): the durable hourly limits from support_requests
-//    (5 per IP hash, 3 per email; SPAM rows count) → 429 `rate_limited` with retryAfterSec; the honeypot stores a
+//    (5 per IP hash, 3 per email, 5 per signed-in user; SPAM rows count) → 429 `rate_limited` with retryAfterSec; the honeypot stores a
 //    SPAM row; otherwise a RECEIVED row → 202 `{ data: { reference } }`.
 // 5. after(): the email (Resend, or the dry-run hook) → SENT | FAILED. A replay or a SPAM row sends nothing.
 import { contactEndpoints } from "@repo/contracts/http/registry";
 import { ApiError } from "@/lib/api/api-error";
 import { getRouteDeps } from "@/lib/api/context";
+import { isBearerOnly } from "@/lib/api/native-client";
 import {
   IDEMPOTENCY_REPLAYED_HEADER,
   readIdempotencyKey,
@@ -42,9 +45,13 @@ export const POST = behindSwitch(
     const routeDeps = getRouteDeps();
     const deps = contactRouteDeps();
 
-    const verdict = await deps.botCheck();
-    if (verdict.isBot)
-      throw new ApiError("forbidden", { message: "Your message didn't send." });
+    if (!(ctx.viewer && isBearerOnly(ctx.req.headers))) {
+      const verdict = await deps.botCheck();
+      if (verdict.isBot)
+        throw new ApiError("forbidden", {
+          message: "Your message didn't send.",
+        });
+    }
 
     const ip = routeDeps.clientIp(ctx.req.headers);
     pepper ??= resolveIpPepper(routeDeps.env);

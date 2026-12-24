@@ -7,6 +7,7 @@ import { GAME_DEMO_STATES, LESSON_RESUME_PLY, lessonDemoProgress, p2StateOf, str
 // The first two rows of the practice set as the positions volume serves them (FIXTURE_POSITIONS, seed-content).
 const KT: PositionCard = {
   slug: "kasparov-topalov-1999",
+  title: "Kasparov vs Topalov",
   white: "Kasparov",
   black: "Topalov",
   event: "Wijk aan Zee",
@@ -23,6 +24,7 @@ const KT: PositionCard = {
 const BF: PositionCard = {
   ...KT,
   slug: "byrne-fischer-1956",
+  title: "D. Byrne vs Fischer",
   white: "D. Byrne",
   black: "Fischer",
   event: "Rosenwald Memorial, New York",

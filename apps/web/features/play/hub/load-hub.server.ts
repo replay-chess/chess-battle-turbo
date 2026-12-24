@@ -6,22 +6,27 @@ import "server-only";
 import { LEGEND_POOL } from "@repo/game-core/matchmaking/legend-pool";
 import { legendPoolUsable, positionOfTheDay } from "@repo/game-core/matchmaking/position-of-day";
 import type { Viewer } from "@/lib/auth/viewer";
-import { getLiveGameFor } from "@/lib/data/play";
+import { getLiveGameFor, type LiveGame } from "@/lib/data/play";
 import { getPlayPrefs } from "@/lib/data/prefs";
 import { hubPractice } from "@/lib/play/legend-source";
 import { buildHubInitial, type HubInitial } from "./hub-data";
 import { initialOverrides } from "./hub-state";
 
-export async function loadHub(
+export async function loadHub(...args: Parameters<typeof loadHubData>): Promise<HubInitial> {
+  return (await loadHubData(...args)).initial;
+}
+
+/** The page's props and the live game in full (GET /api/play/hub answers its mode, status and colour too). */
+export async function loadHubData(
   viewer: Viewer,
   flags: Readonly<Record<string, boolean>>,
   params: Record<string, string | string[] | undefined>,
   now: Date,
-): Promise<HubInitial> {
+): Promise<{ initial: HubInitial; liveGame: LiveGame | null }> {
   // The Legend list: Phase 8's verified practice set (P8 slugs, CTA → /play/legend/<slug>) with `learn-v3` on, else the
   // pre-P8 list (referenceIds, CTA → a bot game from the position).
   const [practice, liveGame, prefs] = await Promise.all([hubPractice(flags["learn-v3"] === true, now), getLiveGameFor(viewer), getPlayPrefs(viewer)]);
-  return buildHubInitial(
+  const initial = buildHubInitial(
     {
       practice: practice.items,
       legendPractice: practice.practice,
@@ -41,4 +46,5 @@ export async function loadHub(
     },
     { positionOfTheDay, usable: legendPoolUsable, overrides: initialOverrides(params, prefs.play) },
   );
+  return { initial, liveGame };
 }

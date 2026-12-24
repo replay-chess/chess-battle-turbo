@@ -470,10 +470,11 @@ async function createLegendGameUnspanned(
   assertLegalFen(position.fen);
   const positionId = BigInt(position.id);
 
-  // 2. Reuse an unstarted game of this member on this position (reason "new" only; S14 redirects to a started one).
-  if (reason === "new") {
+  // 2. Reuse this member's open game on this position, whatever its ply count (reasons "new" and "next"; native N7: the
+  //    web's S14 looks for one before it posts, an app does not). Rematch and Restart always make a new game.
+  if (reason === "new" || reason === "next") {
     const open = await findResumableLegendGame(raw, viewer.id, positionId);
-    if (open && open.plyCount < 2) {
+    if (open) {
       const read = await loadGameSnapshot(raw, open.ref, viewer.id, now.getTime());
       if (read) {
         const color = read.role.role === "player" && read.role.color ? read.role.color : position.heroSide;

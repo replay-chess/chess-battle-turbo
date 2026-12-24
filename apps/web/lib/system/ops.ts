@@ -1,8 +1,11 @@
 // Operations state (phase-11 plan D10, D15, §7.3 A6, §7.9-§7.10, §9.4 L5, §9.5): the maintenance notice and the
-// runtime kill switch `auth-v3`, read from the Edge Config store `replay-ops` (keys `notice` and `flags`) with ONE read
+// runtime kill switch `auth-v3`, read from the Edge Config store `replay-ops` (keys `notice`, `flags` and `clients`) with ONE read
 // per memo window per instance, so the Hobby quota (100k reads a month) holds (risk R4).
 //
-//   getOps() → { notice: SystemNoticeV1 | null, flags: { auth_custom_flows: boolean }, source }
+//   getOps() → { notice: SystemNoticeV1 | null, flags: { auth_custom_flows: boolean }, source, clients? }
+//
+// `clients` (native apps, docs/native R10) is the raw value of the store's `clients` key, present only when the key is
+// set; lib/system/client-versions.ts validates it and lays it over the NATIVE_* env names.
 //
 // Adaptive memo (D10): 300 s while there is no notice (or it is resolved), 120 s while one is `scheduled`, 60 s while
 // one is `active`; concurrent callers share the in-flight read. A failed read keeps the last good value (or the env
@@ -28,7 +31,7 @@ import { testHooksEnabled } from "@/lib/env-server";
 
 export type OpsFlags = { auth_custom_flows: boolean };
 export type OpsSource = "edge" | "env";
-export type Ops = { notice: SystemNoticeV1 | null; flags: OpsFlags; source: OpsSource };
+export type Ops = { notice: SystemNoticeV1 | null; flags: OpsFlags; source: OpsSource; clients?: unknown };
 
 /** Memo windows (D10). */
 export const OPS_MEMO_IDLE_MS = 300_000;
@@ -54,12 +57,12 @@ export const DEFAULT_OPS_FLAGS: OpsFlags = Object.freeze({ auth_custom_flows: fa
 type Env = Readonly<Record<string, string | undefined>>;
 
 /** The raw items of the `replay-ops` store (`undefined` = key absent). */
-export type EdgeOpsItems = { notice?: unknown; flags?: unknown };
+export type EdgeOpsItems = { notice?: unknown; flags?: unknown; clients?: unknown };
 
 export type OpsDeps = {
   env: () => Env;
   now: () => number;
-  /** One Edge Config read of both keys. */
+  /** One Edge Config read of every key. */
   readEdgeConfig: () => Promise<EdgeOpsItems>;
   testHooksEnabled: (env: Env) => boolean;
   /** Reported once per distinct problem (never a value, only what went wrong). */
@@ -171,7 +174,12 @@ export function createOps(deps: OpsDeps) {
       const items = await Promise.race([deps.readEdgeConfig(), timeout]).finally(() => clearTimeout(timer));
       const notice = parseNotice(items.notice);
       if (items.notice != null && !notice) warnOnce("ops: the Edge Config notice is not a valid SystemNoticeV1; ignored");
-      const value: Ops = { notice, flags: parseOpsFlags(items.flags), source: "edge" };
+      const value: Ops = {
+        notice,
+        flags: parseOpsFlags(items.flags),
+        source: "edge",
+        ...(items.clients != null ? { clients: items.clients } : {}),
+      };
       lastGood = value;
       return { value, ttl: memoWindowMs(notice) };
     } catch {
@@ -190,9 +198,9 @@ export function createOps(deps: OpsDeps) {
       return value;
     }
     return {
+      ...value,
       notice: "notice" in override ? (override.notice ?? null) : value.notice,
       flags: { ...value.flags, ...override.flags },
-      source: value.source,
     };
   }
 
@@ -225,8 +233,8 @@ export function createOps(deps: OpsDeps) {
 async function readEdgeConfig(): Promise<EdgeOpsItems> {
   // Loaded on the first read only: local and CI runs (no EDGE_CONFIG) never load the client.
   const { getAll } = await import("@vercel/edge-config");
-  const items = await getAll<{ notice?: unknown; flags?: unknown }>(["notice", "flags"]);
-  return { notice: items?.notice, flags: items?.flags };
+  const items = await getAll<{ notice?: unknown; flags?: unknown; clients?: unknown }>(["notice", "flags", "clients"]);
+  return { notice: items?.notice, flags: items?.flags, clients: items?.clients };
 }
 
 const instance = createOps({

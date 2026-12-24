@@ -35,6 +35,7 @@ describe("P5 HOME-1 (Postgres)", { skip: url ? false : "TEST_DATABASE_URL not se
     await w.persona(m, "bank-member");
     const h = await home(m);
     assert.equal(h.state, "populated");
+    assert.equal(h.serverNow, WORLD_NOW.toISOString(), "native 07: the server clock");
     assert.equal(h.greeting.part, "evening");
     assert.equal(h.greeting.name, m.name);
     assert.ok(h.continue);

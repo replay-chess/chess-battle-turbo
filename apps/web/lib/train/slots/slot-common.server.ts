@@ -17,6 +17,7 @@ import { learnServerEvents, type LESSON_SLOTS } from "@repo/analytics";
 import type { LessonCard as TrainLessonCard } from "@repo/contracts/http/train";
 import { scheduleAfter } from "@/lib/api/context";
 import { getFlags, type FlagViewer } from "@/lib/flags";
+import { serverAppEnv, serverCapturer } from "@/lib/analytics/server-capture";
 
 export type LessonSlot = (typeof LESSON_SLOTS)[number];
 
@@ -56,16 +57,11 @@ export function p5Card(card: { slug: string; title: string; minutes: number; hre
 }
 
 // ── learn_lesson_slot_shown ─────────────────────────────────────────────────────────────────────────────────────
-type Capturer = {
-  capture(e: { distinctId: string; event: string; properties: Record<string, unknown> }): void;
-  flush(): Promise<void>;
-};
 
 export type SlotShown = { slot: LessonSlot; slug: string; themeMatched: boolean };
 export type SlotEventSink = (properties: Record<string, unknown>, distinctId: string) => void;
 
 let sink: SlotEventSink | null = null;
-let capturer: Capturer | null | undefined;
 /** `<day>|<ref>|<slot>` keys sent today by this process; cleared when the UTC day changes. */
 const sent = new Set<string>();
 let sentDay = "";
@@ -95,32 +91,15 @@ export function firstSampleOfDay(userRef: string, slot: LessonSlot, now: Date): 
   return true;
 }
 
-async function getCapturer(): Promise<Capturer | null> {
-  if (capturer !== undefined) return capturer;
-  const key = process.env.POSTHOG_PROJECT_KEY || process.env.NEXT_PUBLIC_POSTHOG_KEY;
-  if (!key) {
-    capturer = null;
-    return capturer;
-  }
-  const { PostHog } = await import("posthog-node");
-  capturer = new PostHog(key, { host: process.env.POSTHOG_HOST || "https://us.i.posthog.com", flushAt: 1, flushInterval: 0, disableGeoip: true });
-  return capturer;
-}
-
-function appEnv(): "local" | "dev" | "test" | "production" {
-  const env = process.env.NEXT_PUBLIC_APP_ENV;
-  return env === "dev" || env === "test" || env === "production" ? env : "local";
-}
-
 async function send(shown: SlotShown, distinctId: string): Promise<void> {
   const parsed = learnServerEvents.learn_lesson_slot_shown.safeParse({ slot: shown.slot, slug: shown.slug, theme_matched: shown.themeMatched });
   if (!parsed.success) return;
-  const properties = { ...(parsed.data as Record<string, unknown>), app_env: appEnv() };
+  const properties = { ...(parsed.data as Record<string, unknown>), app_env: serverAppEnv() };
   if (sink) {
     sink(properties, distinctId);
     return;
   }
-  const client = await getCapturer();
+  const client = await serverCapturer();
   if (!client) return;
   client.capture({ distinctId, event: "learn_lesson_slot_shown", properties });
   await client.flush();

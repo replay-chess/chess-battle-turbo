@@ -12,6 +12,7 @@ import { legendSummary } from "@repo/chess-analysis/legend/summary";
 import { outcomeForMember } from "@repo/chess-analysis/legend/slice";
 import { ENGINE_PROFILE, GRADING_VERSION } from "@repo/chess-analysis/version";
 import { legendComparePath } from "@repo/contracts/http/legend";
+import { shareImagePath, sharePagePath } from "@repo/contracts/http/share";
 import {
   JUDGEMENT_CODE_COUNT,
   MAX_MOMENTS,
@@ -428,7 +429,8 @@ export function buildReviewDTO(row: ReviewRow, opts: BuildOptions): ReviewDTO {
       row.shareCode && row.shareExpiresAt
         ? {
             code: row.shareCode,
-            url: `${opts.siteOrigin}/r/${row.shareCode}`,
+            url: `${opts.siteOrigin}${sharePagePath(row.shareCode)}`,
+            imageUrl: `${opts.siteOrigin}${shareImagePath(row.shareCode, row.shareImageVersion ?? 1)}`,
             expiresAt: new Date(row.shareExpiresAt).toISOString(),
             showUsername: row.shareShowUsername ?? true,
           }
@@ -447,7 +449,8 @@ function statusToken(state: AnalysisState): string {
 export function reviewEtag(row: ProbeRow, nowMs: number): string {
   const state = analysisStateOf(row, nowMs);
   const updated = Math.max(epoch(row.reviewUpdatedAt), epoch(row.analysisUpdatedAt));
-  const share = row.shareCode ? `${row.shareCode}${row.shareShowUsername ? "u" : "n"}` : "0";
+  // The image version moves with every change of the link (A11), and `share.imageUrl` carries it.
+  const share = row.shareCode ? `${row.shareCode}${row.shareShowUsername ? "u" : "n"}${row.shareImageVersion ?? 1}` : "0";
   const bank = row.bankToken ? `-b${row.bankToken}` : "";
   // P7: a queued or running REVIEW_TEXT job changes the payload's `textJobQueued` (the row itself changes only later).
   const text = textJobQueuedOf(row) ? `-t${row.textJobStatus === "RUNNING" ? "r" : "q"}` : "";

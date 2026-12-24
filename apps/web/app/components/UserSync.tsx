@@ -28,6 +28,7 @@ const LEGACY_EXEMPT_PREFIXES: readonly string[] = [
   "/terms",
   "/privacy",
   "/cookies",
+  "/delete-account",
   "/pricing",
   "/sign-in",
 ];

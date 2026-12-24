@@ -4,7 +4,8 @@
 //
 //   1. entitled → 409 already_subscribed, except a subscriber buying `lifetime` (the lifetime grant then cancels the
 //      subscription now and refunds its unused part, entitlement.ts / webhook-apply.ts); a lifetime member → 409 for
-//      anything (the users row says planInterval "lifetime");
+//      anything (the users row says planInterval "lifetime"), and so does a membership the App Store or Google Play
+//      bills (./stores: we cannot end it, so nothing may be bought beside it);
 //   2. one read of the user: the email and name come from the users row, never from the request or Clerk;
 //   3. the live guard (listSubscriptions) runs only when the row has a provider customer AND a non-terminal status
 //      (saves a round trip on first checkouts), and not for a lifetime checkout: an entitled subscription → 409
@@ -33,6 +34,7 @@
 // D5: the hosted checkout locks its name field to what we send: a real name or none, never "Anonymous User".
 import { realName } from "@/lib/onboarding/display-name";
 import type { CheckoutBody, CheckoutData } from "@repo/contracts/http/billing";
+import { STORE_IN_SENTENCE } from "@repo/contracts/http/billing.plain";
 import { ONBOARDING_STEPS_DB, PENDING_CHECKOUT_TTL_MS } from "@repo/contracts/http/p04-plain";
 import { ApiError } from "@/lib/api/api-error";
 import type { Viewer } from "@/lib/auth/viewer";
@@ -40,6 +42,7 @@ import { LIFETIME_INTERVAL } from "./entitlement-rules";
 import { BILLING_PLANS, LIFETIME_PRODUCT, type ProductKey } from "./plans";
 import { BillingConfigError, BillingProviderError, type BillingProvider } from "./providers/types";
 import { buildActivationReturnUrl, buildCheckoutBackUrl } from "./return-url";
+import { storeMayStillCharge, storeOf } from "./stores/ids";
 import type { LedgerHandle, LedgerHit } from "./trial-ledger";
 import { TRIAL_DAYS, decideTrial } from "./trial-rules";
 
@@ -207,6 +210,12 @@ export async function startCheckout(viewer: Viewer, body: CheckoutBody, now: Dat
   const user = await deps.readUser(viewer.id);
   if (!user) throw new ApiError("unauthorized");
   if (viewer.entitlement.entitled && user.planInterval === LIFETIME_INTERVAL) throw new ApiError("already_subscribed");
+  // A membership billed by a store that is live, or that the store may still charge or resume: a purchase here would be a
+  // second one, and we cannot end the store's (not even for a lifetime purchase).
+  const store = storeOf(user.subscriptionId);
+  if (store && (viewer.entitlement.entitled || storeMayStillCharge(user.subscriptionStatus))) {
+    throw new ApiError("already_subscribed", { message: `Your membership is billed by ${STORE_IN_SENTENCE[store]}. Manage it there.`, details: { managedBy: store } });
+  }
 
   let provider: BillingProvider | null;
   try {

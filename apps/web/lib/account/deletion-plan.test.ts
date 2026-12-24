@@ -82,6 +82,8 @@ describe("initial purge steps by source (§8.12 2b)", () => {
     }
     assert.equal(initialPurgeSteps({ ...facts, subscriptionStatus: "on_hold" }).billing_cancel.status, "pending");
     assert.equal(initialPurgeSteps({ ...facts, hasLichessToken: true }).lichess_revoke.status, "pending");
+    const store = initialPurgeSteps({ ...facts, subscriptionId: "app_store:200", storeManaged: true });
+    assert.deepEqual([store.billing_cancel.status, store.billing_customer_delete.status], ["skipped", "pending"], "only the buyer can cancel a store subscription; the web customer is still deleted");
     assert.equal(initialPurgeSteps({ ...facts, hasEmail: false }).confirmation_email.status, "skipped");
   });
 
@@ -167,7 +169,7 @@ describe("transaction plan (§8.12 step 2)", () => {
 
   it("anonymises shared rows before deleting the user, and the user before the purge job", () => {
     const pos = (id: string) => ids.indexOf(id);
-    for (const id of ["games_white_name", "games_black_name", "game_players_opponent_name", "finished_participants_name", "reports_unlink_resolved", "reports_delete_open", "consent_records_unlink", "games_only_theirs", "shares"]) {
+    for (const id of ["games_white_name", "games_black_name", "game_players_opponent_name", "finished_participants_name", "reports_unlink_resolved", "reports_delete_open", "consent_records_unlink", "games_only_theirs", "shares", "store_purchases_release"]) {
       assert.ok(pos(id) >= 0 && pos(id) < pos("user"), id);
     }
     assert.ok(pos("account_deletions") < pos("user"));

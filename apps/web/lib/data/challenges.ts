@@ -30,6 +30,7 @@ import { clipDisplayName } from "@repo/contracts/socket/user";
 import { normaliseCode } from "@repo/game-core/codes/normalise";
 import { isChallengeError } from "@repo/domain/play/errors";
 import { getChallengePublic, type ChallengeReadDeps, type ChallengeRecord, type CreatorBilling, type LegendStart } from "@repo/domain/play/getChallengePublic";
+import { serverAppEnv, serverCapturer } from "@/lib/analytics/server-capture";
 import { ApiError } from "@/lib/api/api-error";
 import { isPaywallEnabled } from "@/lib/auth/membership";
 import type { Viewer } from "@/lib/auth/viewer";
@@ -253,14 +254,9 @@ export async function emitChallengeEvent(e: ChallengeEmit): Promise<boolean> {
 type PlayServerCapture = (event: PlayServerEventName, props: Record<string, unknown>, distinctId: string) => Promise<void>;
 
 async function posthogCapture(event: PlayServerEventName, props: Record<string, unknown>, distinctId: string): Promise<void> {
-  const key = process.env.POSTHOG_PROJECT_KEY || process.env.NEXT_PUBLIC_POSTHOG_KEY;
-  if (!key) return;
-  const { PostHog } = await import("posthog-node");
-  const client = new PostHog(key, { host: process.env.POSTHOG_HOST || "https://us.i.posthog.com", flushAt: 1, flushInterval: 0, disableGeoip: true });
-  const env = process.env.NEXT_PUBLIC_APP_ENV;
-  const appEnv = env === "dev" || env === "test" || env === "production" ? env : "local";
-  client.capture({ distinctId, event, properties: { ...props, app_env: appEnv } });
-  await client.shutdown();
+  const client = await serverCapturer();
+  client?.capture({ distinctId, event, properties: { ...props, app_env: serverAppEnv() } });
+  await client?.flush();
 }
 
 let capture: PlayServerCapture = posthogCapture;

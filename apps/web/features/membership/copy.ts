@@ -18,6 +18,7 @@ import {
   yearlyPerMonthCents,
   yearlySavePercent,
 } from "@/lib/billing/format";
+import { storeBillingCopy, type StoreBillingCopy } from "@/lib/billing/stores/copy";
 import { TRIAL_DAYS } from "@/lib/billing/trial-rules";
 import { LIFETIME_COPY, MONEY_BACK_DAYS, periodEndPassed, RENEWAL_UNCONFIRMED, SUPPORT_EMAIL } from "@/lib/billing/copy";
 
@@ -95,6 +96,41 @@ export function isLifetimeView(view: Pick<MembershipView, "state" | "plan">): bo
   return view.state === "lifetime" || (view.plan.key === "lifetime" && view.state !== "expired" && view.state !== "free");
 }
 
+/** The words for a membership a store bills, or null for ours. */
+export function storeCopyOf(view: { managedBy?: MembershipView["managedBy"] }): StoreBillingCopy | null {
+  return view.managedBy === "app_store" || view.managedBy === "google_play" ? storeBillingCopy(view.managedBy) : null;
+}
+
+/**
+ * The plan card of a store-managed membership: who bills it instead of a price (only the store knows it), and nothing
+ * promised that is the store's to decide (retries, refunds). An ended one reads like any other.
+ */
+function storePlanCard(view: MembershipView, store: StoreBillingCopy, ctx: DateCtx): PlanCardCopy | null {
+  const title = planTitle(view);
+  const end = longDate(view.periodEnd, ctx);
+  if (isLifetimeView(view)) return { title, line: "Paid once · yours for life", sub: `Bought with ${store.inSentence}. Your receipt and refunds are there.` };
+  switch (view.state) {
+    case "active":
+    case "active_yearly":
+      return { title, line: store.billedBy, sub: renewalSub(view.periodEnd, ctx) };
+    case "trial": {
+      const days = view.trial.daysLeft;
+      const charge = shortDate(view.trial.endsAt, ctx);
+      return {
+        title,
+        line: `Trial · ${days} ${days === 1 ? "day" : "days"} left`,
+        sub: `${store.billedBy} from ${charge}. Cancel there at least a day before and you won't be charged.`,
+      };
+    }
+    case "switching":
+      return { title, line: store.billedBy, sub: `Changes to ${view.scheduledChange?.planKey ?? "the new plan"} on ${longDate(view.scheduledChange?.effectiveAt ?? view.periodEnd, ctx)}.` };
+    case "past_due":
+      return { title, line: "Payment issue", sub: `Access until ${end} while ${store.inSentence} retries` };
+    default:
+      return null;
+  }
+}
+
 function priceLine(view: MembershipView): string {
   const cents = view.plan.priceCents;
   if (isLifetimeView(view)) return "Paid once · yours for life";
@@ -121,6 +157,9 @@ function renewalSub(end: string | null, ctx: DateCtx): string {
 
 /** The plan card's three lines per state (§4.15 table). */
 export function planCardCopy(view: MembershipView, ctx: DateCtx): PlanCardCopy {
+  const store = storeCopyOf(view);
+  const inStore = store && storePlanCard(view, store, ctx);
+  if (inStore) return inStore;
   const title = planTitle(view);
   const end = view.periodEnd;
   if (isLifetimeView(view)) return { title, line: priceLine(view), sub: LIFETIME_REFUND_NOTE };
@@ -201,6 +240,8 @@ export function trialStrip(view: MembershipView, ctx: DateCtx): { text: string; 
 /** The past-due banner (the retry date only when known, inv-acct Q22). */
 export function pastDueBanner(view: MembershipView, ctx: DateCtx): string | null {
   if (view.state !== "past_due") return null;
+  const store = storeCopyOf(view);
+  if (store) return `${store.paymentFailed} Update your payment method there. You keep your membership until ${shortDate(view.periodEnd, ctx)}.`;
   const declined = view.payment.lastFailedAt ? `Your card was declined on ${shortDate(view.payment.lastFailedAt, ctx)}.` : "Your last payment didn't go through.";
   const retry = view.payment.nextRetryAt ? ` We will retry on ${shortDate(view.payment.nextRetryAt, ctx)}.` : " We're retrying it.";
   return `${declined}${retry} You keep your membership until ${shortDate(view.periodEnd, ctx)}.`;
@@ -221,16 +262,18 @@ export type ActionKey =
   | "start_trial"
   | "see_included"
   | "history"
-  | "get_lifetime";
-export type PlanAction = { key: ActionKey; label: string; tone: "primary" | "secondary" | "text"; href?: string; to?: "monthly" | "yearly" };
+  | "get_lifetime"
+  | "manage_store";
+/** `external`: another site (the store's subscription page), opened in a new tab. */
+export type PlanAction = { key: ActionKey; label: string; tone: "primary" | "secondary" | "text"; href?: string; external?: true; to?: "monthly" | "yearly" };
 
 /** States whose card offers the lifetime purchase: an entitled monthly or yearly subscriber (a trial included). */
 const LIFETIME_OFFER_STATES: ReadonlySet<MembershipView["state"]> = new Set(["active", "active_yearly", "trial", "switching"]);
 const GET_LIFETIME: PlanAction = { key: "get_lifetime", label: LIFETIME_COPY.cta, tone: "secondary" };
 
 /** The note beside "Get lifetime" on a subscriber's card (DESIGN "Lifetime": the subscription ends now, unused days refunded). */
-export function lifetimeOfferNote(view: Pick<MembershipView, "state" | "plan">): string | null {
-  return LIFETIME_OFFER_STATES.has(view.state) && !isLifetimeView(view) ? LIFETIME_COPY.switchNote : null;
+export function lifetimeOfferNote(view: Pick<MembershipView, "state" | "plan"> & Partial<Pick<MembershipView, "managedBy">>): string | null {
+  return LIFETIME_OFFER_STATES.has(view.state) && !isLifetimeView(view) && !storeCopyOf(view) ? LIFETIME_COPY.switchNote : null;
 }
 
 /** A lifetime member's buttons: paid once, so no switch, no cancel, no pause; the billing portal holds the receipt. */
@@ -241,6 +284,10 @@ function lifetimeActions(manage: PlanAction | null): PlanAction[] {
 export function planActions(view: MembershipView, ctx: DateCtx = {}): PlanAction[] {
   const a = view.actions;
   const out: PlanAction[] = [];
+  const store = storeCopyOf(view);
+  // An ended store membership can be started again here (renew below); a live one, or one the store still tries to collect,
+  // only its store can change.
+  if (store && !a.renew && !a.startTrial) return isLifetimeView(view) ? [] : [{ key: "manage_store", label: store.manage, tone: "primary", href: store.href, external: true }];
   const manage: PlanAction | null = a.portal ? { key: "manage", label: PAGE.manageBilling, tone: "secondary" } : null;
   if (isLifetimeView(view)) return lifetimeActions(manage);
   // fix-r10 item 3: no plan switch while the renewal is unconfirmed (the period end has passed, access continues). The
@@ -303,11 +350,13 @@ export function planActions(view: MembershipView, ctx: DateCtx = {}): PlanAction
 
 /**
  * The analytics enum of a plan-card action (`membership_action_clicked.action`). `get_lifetime` has no value in that
- * enum: the checkout it starts is measured by the checkout hook's own events (plan `lifetime`), so it is null.
+ * enum: the checkout it starts is measured by the checkout hook's own events (plan `lifetime`), so it is null, and so is
+ * the link to a store's own page.
  */
 export function actionEventName(key: ActionKey): "switch_plan" | "cancel" | "resume" | "keep_yearly" | "pause" | "cancel_pause" | "resume_now" | "update_payment" | "portal" | "renew" | "start_trial" | "support" | null {
   switch (key) {
     case "get_lifetime":
+    case "manage_store":
       return null;
     case "manage":
     case "history":

@@ -41,6 +41,8 @@ import {
   AdminPositionsData,
   AdminReportsData,
   ReportRow,
+  ClearProfileData,
+  TakeDownShareData,
   RenameUserData,
   SuspendUserData,
   UploadTicket,
@@ -53,6 +55,7 @@ import type { Viewer } from "@/lib/auth/viewer";
 import { installTestDeps, noParams, request, viewerFixture } from "../helpers/route-harness";
 import { startS3Fake, type S3Fake } from "../helpers/s3-fake";
 import { cleanPlayers, makePlayer, playGames, runId, type Player } from "./players-world";
+import { makeCoachAnswer } from "./coach-answer.fixture";
 
 const url = process.env.TEST_DATABASE_URL;
 if (url) process.env.DATABASE_URL = url;
@@ -182,6 +185,9 @@ describe("P12 admin routes: contract (Postgres + S3 fake)", { skip: url ? false 
     H.suspend = (await import("@/app/api/admin/users/[ref]/suspend/route")).POST as RouteHandler;
     H.rename = (await import("@/app/api/admin/users/[ref]/rename/route")).POST as RouteHandler;
     H.report = (await import("@/app/api/reports/route")).POST as RouteHandler;
+    H.takeDown = (await import("@/app/api/admin/shares/[code]/take-down/route")).POST as RouteHandler;
+    H.sharedPosition = (await import("@/app/api/shared-positions/[code]/route")).GET as RouteHandler;
+    H.clearProfile = (await import("@/app/api/admin/users/[ref]/clear-profile/route")).POST as RouteHandler;
   });
 
   after(async () => {
@@ -284,6 +290,8 @@ describe("P12 admin routes: contract (Postgres + S3 fake)", { skip: url ? false 
       ["ADM-13", H.reportsResolve!, "POST", `/api/admin/reports/${someRef}/resolve`, { body: { action: "dismiss" }, params: { ref: someRef } }, true],
       ["ADM-14", H.suspend!, "POST", `/api/admin/users/${someRef}/suspend`, { body: { suspended: true, reason: "x" }, params: { ref: someRef } }, true],
       ["ADM-15", H.rename!, "POST", `/api/admin/users/${someRef}/rename`, { body: { username: "quiet_rook" }, params: { ref: someRef } }, true],
+      ["take-down", H.takeDown!, "POST", "/api/admin/shares/8kq2xh4m/take-down", { params: { code: "8kq2xh4m" } }, true],
+      ["clear-profile", H.clearProfile!, "POST", `/api/admin/users/${someRef}/clear-profile`, { body: { fields: ["bio"] }, params: { ref: someRef } }, true],
     ];
     for (const [id, handler, method, path, opts, gated] of cases) {
       const anon = await call(handler, method, path, null, opts);
@@ -579,6 +587,15 @@ describe("P12 admin routes: contract (Postgres + S3 fake)", { skip: url ? false 
     assert.ok(!g.targetLabel.includes(g.targetRef.slice(0, 10)));
     assert.ok(!open.text.includes("@"), "no email in the reports list");
 
+    // docs/native R16: a reported coach answer shows its first words, so a moderator can judge it from the list.
+    const { answerRef } = await makeCoachAnswer(db, member.id, `rep_${run}`, ["Your knight was loose.", "Defend it first."]);
+    const answerReport = await report(member, { targetType: "coach_answer", targetRef: answerRef, reason: "wrong" });
+    const withAnswer = ok(AdminReportsData).parse((await call(H.reportsList!, "GET", "/api/admin/reports?status=open&limit=100", asAdmin())).json).data;
+    const c = withAnswer.find((r) => r.ref === answerReport)!;
+    assert.equal(c.targetType, "coach_message");
+    assert.equal(c.reason, "text_wrong");
+    assert.equal(c.targetLabel, "Your knight was loose. Defend it first.");
+
     const resolve = (ref: string, action: "dismiss" | "actioned") =>
       call(H.reportsResolve!, "POST", `/api/admin/reports/${ref}/resolve`, asAdmin(), { body: { action }, params: { ref } });
     const dismissed = await resolve(userReport, "dismiss");
@@ -785,6 +802,89 @@ describe("P12 admin routes: contract (Postgres + S3 fake)", { skip: url ? false 
     // Back to the original handle (the member's own history row of it is replaced, A → B → A).
     const back = await rename(cheat.ref, before[0]!.username);
     assert.equal(back.res.status, 200, back.text);
+  });
+
+  it("clear-profile (docs/native 11 B13): the reported name, bio and photo go, once; audit names the fields only", async () => {
+    const clear = (ref: string, fields: string[]) =>
+      call(H.clearProfile!, "POST", `/api/admin/users/${ref}/clear-profile`, asAdmin(), { body: { fields }, params: { ref } });
+    const read = async () =>
+      (
+        await db.$queryRaw<{ username: string; displayName: string | null; bio: string | null; photo: string | null; key: string | null }[]>(
+          Prisma.sql`SELECT username, "displayName", bio, COALESCE("avatarUrl", "profilePictureUrl") AS photo, "avatarKey" AS key FROM users WHERE id = ${cheat.id}`,
+        )
+      )[0]!;
+    await db.$executeRaw(Prisma.sql`UPDATE users SET "displayName" = 'Rude Name', bio = 'Rude text', "avatarUrl" = 'https://media.example.test/a.png',
+      "profilePictureUrl" = 'https://img.example.test/b.png' WHERE id = ${cheat.id}`);
+    const purgesBefore = playerPurges.length;
+
+    // One field at a time: the rest stays.
+    const bio = await clear(cheat.ref, ["bio"]);
+    assert.equal(bio.res.status, 200, bio.text);
+    assert.deepEqual(ok(ClearProfileData).parse(bio.json).data, { ref: cheat.ref, cleared: ["bio"] });
+    let row = await read();
+    assert.equal(row.bio, null);
+    assert.equal(row.displayName, "Rude Name");
+    await assertWrite("moderation.profile_cleared", cheat.ref, "user", []);
+    assert.deepEqual((await auditRows("moderation.profile_cleared", cheat.ref))[0]!.meta, { fields: "bio" });
+    assert.ok(playerPurges.length > purgesBefore, "the public profile is purged");
+
+    const rest = await clear(cheat.ref, ["displayName", "bio", "avatar"]);
+    assert.deepEqual(ok(ClearProfileData).parse(rest.json).data.cleared, ["displayName", "avatar"], "the empty bio is not listed again");
+    row = await read();
+    assert.equal(row.displayName, row.username, "the name is the username, never the sign-in provider's name");
+    assert.equal(row.photo, null, "the provider's photo is gone too");
+
+    // Nothing left: 200, no third audit row. Bad bodies and unknown members are refused.
+    assert.deepEqual(ok(ClearProfileData).parse((await clear(cheat.ref, ["bio", "avatar"])).json).data.cleared, []);
+    assert.equal((await auditRows("moderation.profile_cleared", cheat.ref)).length, 2);
+    errorOf(await clear(cheat.ref, []), 400, "validation_failed");
+    errorOf(await clear(cheat.ref, ["username"]), 400, "validation_failed");
+    errorOf(await clear("cmissing000000000000000000", ["bio"]), 404, "not_found");
+  });
+
+  it("take-down: a reported shared position goes off for everybody, once in the audit log; its page is purged each time", async () => {
+    const { createPositionShare } = await import("@repo/domain/shares/createPositionShare");
+    const shares = await import("@/lib/data/shares.api");
+    const { rawDb, rawTransaction } = await import("@/lib/games/snapshot.server");
+    const purges: string[] = [];
+    const restorePurger = shares.setPositionSharePurger({ page: (tag) => void purges.push(`page:${tag}`), cdn: async (tag) => void purges.push(`cdn:${tag}`) });
+    try {
+      const made = await createPositionShare(
+        {
+          owner: { id: cheat.id, displayName: cheat.username },
+          source: { kind: "fen", fen: "rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2" },
+          note: "Rude words here",
+        },
+        { db: rawDb(db), transaction: rawTransaction(db) },
+      );
+      const code = made.code;
+      const open = () => call(H.sharedPosition!, "GET", `/api/shared-positions/${code}`, null, { params: { code } });
+      const takeDown = (c: string) => call(H.takeDown!, "POST", `/api/admin/shares/${c}/take-down`, asAdmin(), { params: { code: c } });
+      assert.equal((await open()).res.status, 200, "public before");
+
+      const first = await takeDown(code);
+      assert.equal(first.res.status, 200, first.text);
+      assert.deepEqual(ok(TakeDownShareData).parse(first.json).data, { code, takenDown: true });
+      errorOf(await open(), 410, "gone");
+      assert.deepEqual(purges, [`page:share:${code}`, `cdn:share:${code}`]);
+      await assertWrite("moderation.share_taken_down", code, "share", []);
+      const audited = (await auditRows("moderation.share_taken_down", code))[0]!;
+      assert.ok(!JSON.stringify(audited.meta ?? {}).includes("Rude"), "never the note");
+
+      const again = await takeDown(code);
+      assert.deepEqual(ok(TakeDownShareData).parse(again.json).data, { code, takenDown: false });
+      assert.equal(purges.length, 4, "a purge that failed once is repeated");
+      assert.equal((await auditRows("moderation.share_taken_down", code)).length, 1);
+
+      // Not a shared position: an unknown code, and the code of a shared review (the same table).
+      errorOf(await takeDown("zzzzzzzz"), 404, "not_found");
+      await db.$executeRaw(Prisma.sql`UPDATE shares SET kind = 'REVIEW', "revokedAt" = NULL WHERE code = ${code}`);
+      errorOf(await takeDown(code), 404, "not_found");
+      errorOf(await takeDown("not-a-code"), 400, "validation_failed");
+      await db.$executeRaw(Prisma.sql`DELETE FROM shares WHERE code = ${code}`);
+    } finally {
+      restorePurger();
+    }
   });
 
   it("ADM-1 metrics and ADM-11 health: the contract on this database; Unknown without probes; the §8.9 rules", async () => {

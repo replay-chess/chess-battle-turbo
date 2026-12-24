@@ -5,6 +5,7 @@
 // 422 `illegal_position`; a best move that is not legal in it → 422 `illegal_moves`.
 import { coachEndpoints } from "@repo/contracts/http/registry";
 import { route } from "@/lib/api/route";
+import { aiPermissionMissing } from "@/lib/coach/ai-permission.server";
 import { coachBreaker } from "@/lib/coach/breaker.server";
 import { assertCoachEnabled, coachEnabled } from "@/lib/coach/context.server";
 import { chargeHint, hintTelemetry, serveHint } from "@/lib/coach/hint.server";
@@ -17,7 +18,8 @@ export const dynamic = "force-dynamic";
 export const POST = route({ ...coachEndpoints.hint, gate: coachEnabled }, async (ctx) => {
   const viewer = ctx.viewer!;
   const flags = await assertCoachEnabled(viewer);
-  const wantsLlm = flags["coach-hint-llm"] === true && ctx.body.level === 2;
+  // Without the member's permission (native apps, docs/native R16) the hint keeps its template text.
+  const wantsLlm = flags["coach-hint-llm"] === true && ctx.body.level === 2 && !(await aiPermissionMissing(ctx));
   const [breaker, quota] = wantsLlm ? await Promise.all([coachBreaker.state(ctx.now), loadQuota(rawDb(prisma), viewer, ctx.now)]) : [null, null];
   const started = performance.now();
   const served = await serveHint(ctx.body, { llm: wantsLlm && breaker?.tripped !== true && !quota?.reached });

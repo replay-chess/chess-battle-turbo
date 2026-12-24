@@ -7,6 +7,8 @@
  * themselves come from the billing provider adapter (`products.ts`, server-only).
  */
 
+import { parseStoreProductId, type StoreId } from "./stores/ids";
+
 export const PLAN_NAME = "Coaching";
 
 export type BillingInterval = "month" | "year";
@@ -142,8 +144,11 @@ export interface ResolvedPlan {
   planKey: ProductKey;
   /** null for the lifetime purchase (no renewal interval). */
   interval: BillingInterval | null;
-  priceCents: number;
+  /** Our web price in cents; null for a store purchase (the App Store and Google Play set and show their own). */
+  priceCents: number | null;
   lifetime: boolean;
+  /** Set for a purchase made in a native app's store. */
+  store?: StoreId;
 }
 
 /**
@@ -164,6 +169,20 @@ export function resolvePlanFromProductId(
   if (productId === E2E_FIXTURE_PRODUCT_ID) {
     catalog.onFixtureRefused?.(productId);
     return null;
+  }
+
+  // A store purchase carries our own plan key (stores/ids.ts), so it needs no catalogue and has no web price.
+  const bought = parseStoreProductId(productId);
+  if (bought) {
+    const lifetime = bought.planKey === "lifetime";
+    return {
+      plan: "player",
+      planKey: bought.planKey,
+      interval: bought.planKey === "lifetime" ? null : BILLING_PLANS[bought.planKey].interval,
+      priceCents: null,
+      lifetime,
+      store: bought.store,
+    };
   }
 
   for (const key of PLAN_KEYS) {
@@ -187,7 +206,7 @@ export function resolvePlanFromProductId(
 }
 
 /** Human-readable price for a resolved plan, e.g. "$5/mo", "$50/yr" or "$200 once". */
-export function describePlanPrice(resolved: Pick<ResolvedPlan, "interval" | "priceCents">): string {
+export function describePlanPrice(resolved: { interval: BillingInterval | null; priceCents: number }): string {
   if (resolved.interval === null) return `${formatPrice(resolved.priceCents)} once`;
   return `${formatPrice(resolved.priceCents)}${resolved.interval === "year" ? "/yr" : "/mo"}`;
 }

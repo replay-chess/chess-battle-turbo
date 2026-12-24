@@ -11,6 +11,7 @@
 //   real Clerk deletes); every local `next dev` / `next start` and every test records the call instead, so no pool user
 //   of the shared Clerk development instance is ever banned from a workstation.
 import "server-only";
+import type { ClearableProfileField } from "@repo/contracts/http/admin";
 import { Prisma } from "@repo/db";
 import { ApiError } from "@/lib/api/api-error";
 import { requireRecentVerification } from "@/lib/services/account-deletion";
@@ -164,4 +165,41 @@ export async function renameUser(tx: Tx, ref: string, username: string, now: Dat
   }
   await tx.$executeRaw(Prisma.sql`UPDATE users SET username = ${username}, "usernameKey" = ${key}, "updatedAt" = ${now} WHERE id = ${target.id}`);
   return { id: target.id, ref: target.ref, username, oldKey: facts.callerKey, key, changed: true };
+}
+
+export type ClearProfileOutcome = { id: bigint; ref: string; usernameKey: string | null; cleared: ClearableProfileField[]; oldAvatarKey: string | null };
+
+/**
+ * A moderator's clear of a reported profile (docs/native, 11-profile-settings-onboarding.md B13; inside the caller's
+ * transaction). A cleared display name becomes the username, not NULL: a NULL falls back to the sign-in provider's
+ * name, which may be the reported one. The photo goes in both columns for the same reason. Only fields that held
+ * something are written and returned.
+ */
+export async function clearUserProfile(tx: Tx, ref: string, fields: readonly ClearableProfileField[], now: Date): Promise<ClearProfileOutcome> {
+  const rows = await tx.$queryRaw<
+    { id: bigint; ref: string; username: string | null; usernameKey: string | null; shown: string | null; bio: string | null; avatarKey: string | null; photo: string | null }[]
+  >(Prisma.sql`SELECT id, "referenceId" AS ref, username, "usernameKey", COALESCE("displayName", name) AS shown, bio, "avatarKey",
+                      COALESCE("avatarUrl", "profilePictureUrl") AS photo
+                 FROM users WHERE "referenceId" = ${ref} FOR UPDATE`);
+  const u = rows[0];
+  if (!u) throw new ApiError("not_found", { message: "That member does not exist." });
+  const plain = u.username ?? "Player";
+  const cleared: ClearableProfileField[] = [];
+  const sets: Prisma.Sql[] = [];
+  if (fields.includes("displayName") && u.shown !== plain) {
+    cleared.push("displayName");
+    sets.push(Prisma.sql`"displayName" = ${plain}`);
+  }
+  if (fields.includes("bio") && u.bio) {
+    cleared.push("bio");
+    sets.push(Prisma.sql`bio = NULL`);
+  }
+  if (fields.includes("avatar") && (u.photo || u.avatarKey)) {
+    cleared.push("avatar");
+    sets.push(Prisma.sql`"avatarKey" = NULL, "avatarUrl" = NULL, "profilePictureUrl" = NULL`);
+  }
+  if (sets.length > 0) {
+    await tx.$executeRaw(Prisma.sql`UPDATE users SET ${Prisma.join(sets, ", ")}, "updatedAt" = ${now} WHERE id = ${u.id}`);
+  }
+  return { id: u.id, ref: u.ref, usernameKey: u.usernameKey, cleared, oldAvatarKey: cleared.includes("avatar") ? u.avatarKey : null };
 }

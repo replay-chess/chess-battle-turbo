@@ -24,10 +24,11 @@ import { Prisma } from "@repo/db";
 import { formatLine, pgnSans } from "@repo/chess-training/opening/line";
 import type { EraKey, Letter } from "@repo/contracts/http/catalog";
 import { cachedData } from "@/lib/api/context";
+import { LEGEND_ARTICLES, POSITION_ARTICLES } from "@/lib/blog-related";
 import type { LegendVolumeRow } from "@/lib/catalog/legends";
 import { foldText, movesNormOf, type OpeningVolumeRow } from "@/lib/catalog/openings";
 import type { PositionVolumeRow } from "@/lib/catalog/positions";
-import { VOLUME_TAGS } from "@/lib/catalog/tags";
+import { CATALOG_VERSION_TAG, VOLUME_TAGS } from "@/lib/catalog/tags";
 import { catalogVersionOf, volumeHash } from "@/lib/catalog/version";
 import { rawDb, type GamesDb } from "@/lib/games/snapshot.server";
 import { prisma } from "@/lib/prisma";
@@ -35,6 +36,11 @@ import { prisma } from "@/lib/prisma";
 /** Bumped when a volume's row shape changes, so an old Data Cache entry is never read with the new code. */
 // v2: the legends volume carries `playableCount` (staging pass 8-9-11 m5).
 const VOLUME_SCHEMA = "v2";
+
+/** Bumped when a public catalogue answer's shape changes (the DTOs, not the volumes): it is part of the version. */
+// v2: card titles, article links, an opening's ref, line, legends and prose (native N5, N6, N8).
+const ANSWER_SCHEMA = "v2";
+const STATIC_HASH = volumeHash([ANSWER_SCHEMA, LEGEND_ARTICLES, POSITION_ARTICLES]);
 
 export const LETTERS: readonly Letter[] = ["a", "b", "c", "d", "e"];
 
@@ -454,8 +460,20 @@ export const getCatalogVersion = cache(async (): Promise<string> => {
     positions: positions.v,
     openings: { a: a!.v, b: b!.v, c: c!.v, d: d!.v, e: e!.v },
     lessons: lessons!.v,
+    static: STATIC_HASH,
   });
 });
+
+/**
+ * The same version from one small entry of its own, for a caller that needs nothing else of the catalogue (GET /api/me):
+ * a hit reads one Data Cache item instead of the eight volumes. Every catalogue change purges it with them.
+ */
+export function cachedCatalogVersion(): Promise<string> {
+  return cachedData(() => getCatalogVersion(), ["catalog-version", VOLUME_SCHEMA, STATIC_HASH], {
+    tags: ["legends", "positions", "openings", "lessons", CATALOG_VERSION_TAG],
+    revalidate: false,
+  })();
+}
 
 /** Positions by slug (memoised per version). */
 export async function positionsBySlug(): Promise<ReadonlyMap<string, PositionVolumeRow>> {

@@ -11,7 +11,7 @@
 import "../../helpers/server-only-stub";
 import assert from "node:assert/strict";
 import { after, before, beforeEach, describe, it } from "node:test";
-import { LessonProgressOut, LessonProgressSummary } from "@repo/contracts/http/learn";
+import { LessonDetail, LessonProgressOut, LessonProgressSummary } from "@repo/contracts/http/learn";
 import { ErrorEnvelope, ok } from "@repo/contracts/http/envelope";
 import { Prisma } from "@repo/db";
 import { buildDailyPlan, parseDailyPlan } from "@repo/db/json";
@@ -52,6 +52,7 @@ describe("P8 lessons: LRN-1, LRN-2 and the lesson slot resolvers (Postgres)", { 
   const saved: Record<string, string | undefined> = {};
   let progressGet: RouteHandler;
   let progressPost: RouteHandler;
+  let lessonGet: RouteHandler;
   const events: { event: string; props: Record<string, unknown>; who: string }[] = [];
   let restoreSink: () => void = () => undefined;
   let lessonId: bigint;
@@ -62,6 +63,7 @@ describe("P8 lessons: LRN-1, LRN-2 and the lesson slot resolvers (Postgres)", { 
     await w.setup();
     progressGet = (await import("@/app/api/learn/progress/route")).GET as RouteHandler;
     progressPost = (await import("@/app/api/learn/lessons/[slug]/progress/route")).POST as RouteHandler;
+    lessonGet = (await import("@/app/api/learn/lessons/[slug]/route")).GET as RouteHandler;
     const { setLearnEventSink } = await import("@/lib/learn/events.server");
     restoreSink = setLearnEventSink((event, props, who) => void events.push({ event, props, who }));
     const rows = await w.db.$queryRaw<{ id: bigint; pub: boolean }[]>(Prisma.sql`SELECT id, "isPublished" AS pub FROM lessons WHERE slug = ${SLUG}`);
@@ -129,6 +131,19 @@ describe("P8 lessons: LRN-1, LRN-2 and the lesson slot resolvers (Postgres)", { 
     const t = deps({ userId: `user_${m.ref}`, viewer: o.viewer ?? w.viewerOf(m), env: { ROUTE_VALIDATE_RESPONSES: "1" }, clock: WORLD_NOW.getTime() });
     try {
       const res = await progressGet(request(`/api/learn/progress?${query}`), noParams());
+      const line = [...t.recorded.logs].reverse().find((l) => l.message === "api");
+      return { res, json: await jsonOf(res), statements: Number(line?.context.dbStatements ?? NaN) };
+    } finally {
+      t.restore();
+    }
+  }
+
+  /** Native N3: the lesson and the viewer's progress in it. */
+  async function lesson(m: Member, o: { viewer?: Viewer; slug?: string } = {}) {
+    const slug = o.slug ?? SLUG;
+    const t = deps({ userId: `user_${m.ref}`, viewer: o.viewer ?? w.viewerOf(m), env: { ROUTE_VALIDATE_RESPONSES: "1" }, clock: WORLD_NOW.getTime() });
+    try {
+      const res = await lessonGet(request(`/api/learn/lessons/${slug}`), noParams({ slug }));
       const line = [...t.recorded.logs].reverse().find((l) => l.message === "api");
       return { res, json: await jsonOf(res), statements: Number(line?.context.dbStatements ?? NaN) };
     } finally {
@@ -339,6 +354,52 @@ describe("P8 lessons: LRN-1, LRN-2 and the lesson slot resolvers (Postgres)", { 
     assert.equal(unknown.res.status, 404);
     const both = await get(m, "legend=paul-morphy&scope=all");
     assert.equal(both.res.status, 400, "the query is one of the two forms (strict)");
+  });
+
+  it("native N3: GET /api/learn/lessons/{slug}: the whole lesson and the viewer's own progress; one statement warm; nothing written", async () => {
+    const m = await trainedMember("n3");
+    const first = await lesson(m);
+    assert.equal(first.res.status, 200, JSON.stringify(first.json));
+    assert.equal(first.res.headers.get("cache-control"), "private, no-store");
+    const data = ok(LessonDetail).parse(first.json).data;
+    assert.equal(data.progress, null, "never started");
+    const { getLessonPayload } = await import("@/lib/data/catalog/lessons");
+    const t = deps({});
+    try {
+      assert.deepEqual(data.lesson, await getLessonPayload(SLUG), "what the web player gets as a prop");
+    } finally {
+      t.restore();
+    }
+    assert.equal(data.lesson.steps.length, data.lesson.endPly - data.lesson.startPly);
+    assert.equal(await progressRow(m), undefined, "the read writes no progress row");
+
+    await post(m, { runId: w.uuid(), events: [start(1), pos(2, 24), cp(3, 25, "hint")] });
+    const mid = await lesson(m);
+    assert.deepEqual(ok(LessonDetail).parse(mid.json).data.progress, {
+      status: "in_progress", lastPly: 24, contentVersion: 1, bestStars: 0, lastStars: 0, attempts: 1, checkpoints: { "25": "hint" },
+    });
+    assert.equal(mid.statements, 1, "the progress read only (the lesson comes from the cache)");
+    const other = await trainedMember("n3other");
+    assert.equal(ok(LessonDetail).parse((await lesson(other)).json).data.progress, null, "another member's progress is never shown");
+  });
+
+  it("native N3: unknown lesson → 404; a non-member → 402; learn-v3 off → 404", async () => {
+    const m = await w.member("n3gate");
+    assert.equal((await lesson(m, { slug: "no-such-lesson" })).res.status, 404);
+    const lapsed = await lesson(m, { viewer: nonMember(w, m) });
+    assert.equal(lapsed.res.status, 402);
+    assert.ok(!JSON.stringify(lapsed.json).includes("steps"));
+    process.env.FLAGS_OVERRIDE = "learn-v3:off";
+    assert.equal((await lesson(m)).res.status, 404);
+  });
+
+  it("native N4: `from` in the body wins over the Referer (an app sends none) and is recorded as the entry", async () => {
+    const m = await trainedMember("n4");
+    const r = await post(m, { runId: w.uuid(), from: "guide", events: [start(1)] }, { referer: `http://localhost:3000/learn/lessons/${SLUG}?from=legend` });
+    assert.equal(r.res.status, 200, JSON.stringify(r.json));
+    assert.equal(events[0]!.props.from, "guide");
+    const bad = await post(m, { runId: w.uuid(), from: "ads", events: [start(1)] });
+    assert.equal(bad.res.status, 400);
   });
 
   it("Lesson slots (int): the resolvers on the published catalogue and the member's rows", async () => {

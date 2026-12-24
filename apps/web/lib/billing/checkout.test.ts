@@ -209,6 +209,24 @@ describe("startCheckout", () => {
     assert.equal(reads, 0);
   });
 
+  it("a store membership → 409 that names the store, lifetime included, also while the store may still collect; free again when it is over", async () => {
+    const row = (over: Partial<CheckoutUser> = {}) => user({ subscriptionId: "app_store:200", subscriptionStatus: "active", planInterval: "month", trialStartedAt: new Date(0), ...over });
+    for (const [viewer, r, plan] of [
+      [subscriber, row(), "lifetime"],
+      [nonMember, row({ subscriptionStatus: "past_due" }), "monthly"],
+      [nonMember, row({ subscriptionId: "google_play:h", subscriptionStatus: "on_hold" }), "yearly"],
+    ] as const) {
+      const t = deps(r);
+      await assert.rejects(startCheckout(viewer, body({ plan }), NOW, t.d), (err: unknown) => {
+        assert.ok(err instanceof ApiError && err.code === "already_subscribed", String(err));
+        assert.match(err.message, /App Store|Google Play/);
+        return true;
+      });
+      assert.equal(t.seen.sessions.length, 0);
+    }
+    assert.equal((await startCheckout(nonMember, body(), NOW, deps(row({ subscriptionStatus: "expired" })).d)).plan, "monthly");
+  });
+
   it("lifetime: no trial (never trialOfferedAt), no ledger probe, chargeDate and interval null, the lifetime product", async () => {
     let probes = 0;
     const { d, seen } = deps(user(), { checkLedger: async () => (probes++, { hit: false, kind: null }) });

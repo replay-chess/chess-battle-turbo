@@ -5,7 +5,9 @@
 //   - two concurrent provisionUser() calls for one new Clerk user → one row, one `account_created`, signupSource
 //     written once from `unsafeMetadata`;
 //   - the webhook's `user.created` and the first request racing → one row, one event (whichever insert won);
-//   - a second call after the row exists → no event.
+//   - a second call after the row exists → no event;
+//   - the native apps (docs/native 02 §13 item 3): an `ios` / `android` source marks the account (`prefs.ai.app`), and
+//     the first onboarding call claims a new account that has no source.
 // Each case uses its own Clerk id and email (a run never collides with an earlier one); the rows are deleted after.
 //
 // Skipped unless TEST_DATABASE_URL is set. Local Postgres only (the host is checked).
@@ -14,7 +16,7 @@ import { randomUUID } from "node:crypto";
 import { after, before, describe, it } from "node:test";
 import { authServerEvents } from "@repo/analytics/events/auth";
 import { handleClerkEvent } from "@/lib/webhooks/clerk-events";
-import { recordAccountCreated, writeSignupSource, type CreatedAccount } from "./account-created";
+import { claimNativeSignupSource, NATIVE_SIGNUP_CLAIM_MS, recordAccountCreated, writeSignupSource, type CreatedAccount } from "./account-created";
 import { provisionUser, toClerkPayload, type ClerkUserWithSignup } from "./provision-user";
 
 const url = process.env.TEST_DATABASE_URL;
@@ -116,6 +118,45 @@ describe("account_created exactly once (Postgres)", { skip: url ? false : "TEST_
     assert.deepEqual(events[0]!.props, { method: "password", signup_source: "landing_hero" });
     assert.equal(await db.user.count({ where: { googleId: id } }), 1);
     assert.equal((await db.user.findUnique({ where: { googleId: id }, select: { signupSource: true } }))?.signupSource, "landing_hero");
+  });
+
+  it("an app's sign-up: the source `ios`, and the mark that keeps review text from the AI until the member answers", async () => {
+    const id = `user_p11ac_${randomUUID().slice(0, 12)}`;
+    created.push(id);
+    const user = clerkUser(id, `${id}@example.test`, "ios");
+    events.length = 0;
+    await provisionUser(id, { findByGoogleId: (g: string) => db.user.findUnique({ where: { googleId: g }, select: { id: true, referenceId: true } }), loadClerkUser: async () => user, onCreated });
+    await settle();
+    assert.deepEqual(events.map((e) => e.props), [{ method: "password", signup_source: "ios" }]);
+    assert.equal(authServerEvents.account_created.safeParse(events[0]!.props).success, true);
+    const row = await db.user.findUniqueOrThrow({ where: { googleId: id }, select: { id: true, signupSource: true } });
+    assert.equal(row.signupSource, "ios");
+    const settings = await db.userSettings.findUniqueOrThrow({ where: { userId: row.id }, select: { prefs: true } });
+    assert.deepEqual(settings.prefs, { v: 1, ai: { app: true } });
+    const { aiBackgroundAllowed } = await import("@repo/contracts/http/preferences.plain");
+    assert.equal(aiBackgroundAllowed((settings.prefs as { ai: unknown }).ai, false), false);
+  });
+
+  it("claimNativeSignupSource: a new account without a source only, stored preferences kept", async () => {
+    const now = new Date();
+    const make = async (data: { signupSource?: string; createdAt?: Date }) => {
+      const id = `user_p11ac_${randomUUID().slice(0, 12)}`;
+      created.push(id);
+      const u = await db.user.create({
+        data: { googleId: id, email: `${id}@example.test`, name: "Claim", code: randomUUID().slice(0, 10), ...data },
+        select: { id: true },
+      });
+      await db.userSettings.create({ data: { userId: u.id, prefs: { v: 1, play: { tc: "5+0" } } } });
+      await claimNativeSignupSource(u.id, "android", now);
+      return db.user.findUniqueOrThrow({ where: { id: u.id }, select: { signupSource: true, settings: { select: { prefs: true } } } });
+    };
+    const fresh = await make({});
+    assert.equal(fresh.signupSource, "android");
+    assert.deepEqual(fresh.settings?.prefs, { v: 1, play: { tc: "5+0" }, ai: { app: true } });
+    const old = await make({ createdAt: new Date(now.getTime() - NATIVE_SIGNUP_CLAIM_MS - 60_000) });
+    assert.deepEqual([old.signupSource, old.settings?.prefs], [null, { v: 1, play: { tc: "5+0" } }]);
+    const web = await make({ signupSource: "nav" });
+    assert.deepEqual([web.signupSource, web.settings?.prefs], ["nav", { v: 1, play: { tc: "5+0" } }]);
   });
 
   it("a later call for an existing row sends nothing and never overwrites the source", async () => {

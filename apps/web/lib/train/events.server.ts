@@ -15,6 +15,7 @@ import { InternalFetchConfigError, internalFetch } from "@/lib/internal/fetch";
 import { capOf } from "./badges.server";
 import { loadTrainState } from "./day.server";
 import { trainDeps, type TrainDeps } from "./db.server";
+import { serverAppEnv, serverCapturer } from "@/lib/analytics/server-capture";
 
 let fetchImpl: typeof fetch | undefined;
 
@@ -68,15 +69,10 @@ export async function emitBankDueChanged(userRef: string, data: BankDueData, now
 }
 
 // ── Server telemetry (posthog-node, `distinct_id` = the member's ref; validated against the registry first) ────
-type Capturer = {
-  capture(e: { distinctId: string; event: string; properties: Record<string, unknown> }): void;
-  flush(): Promise<void>;
-};
 
 type TrainServerEventName = keyof typeof trainServerEvents;
 export type TrainEventSink = (event: TrainServerEventName, properties: Record<string, unknown>, distinctId: string) => void;
 
-let capturer: Capturer | null | undefined;
 let sink: TrainEventSink | null = null;
 
 /** Test seam: records events instead of sending them; returns a restore function. */
@@ -88,33 +84,16 @@ export function setTrainEventSink(next: TrainEventSink | null): () => void {
   };
 }
 
-async function getCapturer(): Promise<Capturer | null> {
-  if (capturer !== undefined) return capturer;
-  const key = process.env.POSTHOG_PROJECT_KEY || process.env.NEXT_PUBLIC_POSTHOG_KEY;
-  if (!key) {
-    capturer = null;
-    return capturer;
-  }
-  const { PostHog } = await import("posthog-node");
-  capturer = new PostHog(key, { host: process.env.POSTHOG_HOST || "https://us.i.posthog.com", flushAt: 1, flushInterval: 0, disableGeoip: true });
-  return capturer;
-}
-
-function appEnv(): "local" | "dev" | "test" | "production" {
-  const env = process.env.NEXT_PUBLIC_APP_ENV;
-  return env === "dev" || env === "test" || env === "production" ? env : "local";
-}
-
 export async function captureTrainServerEvent(event: "train_attempts_applied", props: Record<string, number>, distinctId: string): Promise<void> {
   try {
     const parsed = trainServerEvents[event].safeParse(props);
     if (!parsed.success) return;
-    const properties = { ...(parsed.data as Record<string, unknown>), app_env: appEnv() };
+    const properties = { ...(parsed.data as Record<string, unknown>), app_env: serverAppEnv() };
     if (sink) {
       sink(event, properties, distinctId);
       return;
     }
-    const client = await getCapturer();
+    const client = await serverCapturer();
     if (!client) return;
     client.capture({ distinctId, event, properties });
     await client.flush();

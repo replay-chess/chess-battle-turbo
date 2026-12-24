@@ -9,6 +9,7 @@
  *   legacy writes    join / find-match / cancel-search / start / end: 404 on an invite-only arena, 409 arena_managed on
  *                    a v3 arena, with no row written (the invite code, the cap, the counters and joinOrder stay the
  *                    engine's)
+ *   legacy create    docs/native/BACKEND-COMPLIANCE.md C14: a name or a description with a blocked word → 400, no row
  *   tournaments-v3   off for the viewer: every session route 404s (join, leave, my state, my results, mine, start, end);
  *                    off in the environment (FLAGS_OVERRIDE, the flags-off project): every route 404s, the public
  *                    reads included
@@ -60,6 +61,7 @@ describe("P12 legacy tournament routes and tournaments-v3 (Postgres)", { skip: T
     });
     legacy.list = (await import("@/app/api/tournament/route")) as unknown as Handlers;
     legacy.detail = (await import("@/app/api/tournament/[tournamentReferenceId]/route")) as unknown as Handlers;
+    legacy.create = (await import("@/app/api/tournament/create/route")) as unknown as Handlers;
     legacy.join = (await import("@/app/api/tournament/join/route")) as unknown as Handlers;
     legacy.findMatch = (await import("@/app/api/tournament/find-match/route")) as unknown as Handlers;
     legacy.cancel = (await import("@/app/api/tournament/cancel-search/route")) as unknown as Handlers;
@@ -135,6 +137,35 @@ describe("P12 legacy tournament routes and tournaments-v3 (Postgres)", { skip: T
       compared = true;
     }
     assert.ok(compared, "a quiet moment to compare the count came within 20 attempts");
+  });
+
+  it("legacy create: the word filter on the name and the description (400, no row); a clean one is created", async () => {
+    const create = (over: Loose) =>
+      w.call(legacy.create!, "POST", "/api/tournament/create", null, {
+        body: {
+          name: `Clean ${w.run}`,
+          description: "Friday blitz",
+          mode: "FREE",
+          durationMinutes: 30,
+          initialTimeSeconds: 300,
+          incrementSeconds: 5,
+          scheduledStartAt: new Date(Date.now() + 60 * MIN).toISOString(),
+          userReferenceId: m[0]!.ref,
+          ...over,
+        },
+        headers: { "x-perf-token": perfToken },
+      });
+    const mine = async () =>
+      (await w.db.$queryRawUnsafe<{ ref: string }[]>(`SELECT "referenceId" AS ref FROM tournaments WHERE "createdByUserId" = $1`, m[0]!.id)).map((r) => r.ref);
+    for (const over of [{ name: `Fucking ${w.run}` }, { description: "No bitches here" }]) {
+      const r = await create(over);
+      assert.equal(r.res.status, 400, JSON.stringify(r.json));
+    }
+    assert.deepEqual(await mine(), []);
+    const clean = await create({});
+    assert.equal(clean.res.status, 201, JSON.stringify(clean.json));
+    legacyRefs.push(...(await mine()));
+    assert.equal((await mine()).length, 1);
   });
 
   it("legacy detail: an invite-only arena is not found (search mode too)", async () => {

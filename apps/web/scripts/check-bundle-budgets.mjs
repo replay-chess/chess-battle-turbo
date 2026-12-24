@@ -283,6 +283,7 @@ const P11_ROUTE_BUDGETS = [
   p11Row("/(marketing)/privacy/page", "/privacy", P11_MARKETING_KB, P11_MARKETING_REFUSE),
   p11Row("/(marketing)/cookies/page", "/cookies", P11_MARKETING_KB, P11_MARKETING_REFUSE),
   p11Row("/(marketing)/licenses/page", "/licenses", P11_MARKETING_KB, P11_MARKETING_REFUSE),
+  p11Row("/(marketing)/delete-account/page", "/delete-account", P11_MARKETING_KB, P11_MARKETING_REFUSE),
   p11Row("/(marketing)/blog/page", "/blog", P11_MARKETING_KB, P11_MARKETING_REFUSE),
   p11Row("/(marketing)/blog/[slug]/page", "/blog/[slug]", P11_MARKETING_KB, P11_MARKETING_REFUSE),
   // FIX-1 (verify-1 plan m4): the category pages share the index's budget (§9.1 "blog First Load JS").

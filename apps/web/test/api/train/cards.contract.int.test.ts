@@ -389,6 +389,15 @@ describe("P5 W5/W6/A6/review bank fields/W7/W8 (Postgres)", { skip: url ? false 
     const m = await w.member("prefs");
     await w.persona(m, "home-new");
     const patch = (body: unknown) => w.call("prefs", "PATCH", "/api/train/prefs", m, { body });
+    // Native 01 B7: GET answers the six fields, the defaults for a member who never saved any.
+    const read = async () => {
+      m.timeZone = (await w.db.$queryRaw<{ tz: string }[]>(Prisma.sql`SELECT "timeZone" AS tz FROM users WHERE id = ${m.id}`))[0]!.tz;
+      const got = await w.call("prefs", "GET", "/api/train/prefs", m);
+      assert.equal(got.res.status, 200, await got.res.clone().text());
+      assert.equal(got.res.headers.get("cache-control"), "private, no-store");
+      return ok(TrainPrefs).parse(await got.json()).data;
+    };
+    assert.deepEqual(await read(), { timeZone: m.timeZone, dayStartHour: 4, releaseHour: 8, bankDailyCap: 10, newPerDay: 5, autoGrade: false });
     const r = await patch({ timeZone: "Asia/Kolkata", releaseHour: 9 });
     assert.equal(r.res.status, 200, await r.res.clone().text());
     assert.deepEqual(ok(TrainPrefs).parse(await r.json()).data, {
@@ -404,6 +413,7 @@ describe("P5 W5/W6/A6/review bank fields/W7/W8 (Postgres)", { skip: url ? false 
     assert.equal(above.res.status, 400);
     assert.equal((ErrorEnvelope.parse(await above.json()).error.details as { reason?: string }).reason, "new_per_day_above_cap");
     assert.equal((await patch({ bankDailyCap: 20, newPerDay: 12 })).res.status, 200);
+    assert.deepEqual(await read(), { timeZone: "Asia/Kolkata", dayStartHour: 4, releaseHour: 9, bankDailyCap: 20, newPerDay: 12, autoGrade: false }, "what PATCH wrote");
     assert.equal((await patch({ timeZone: "Mars/Olympus_Mons" })).res.status, 400);
     assert.equal((await patch({ dayStartHour: 9 })).res.status, 400);
     assert.equal((await patch({})).res.status, 400);

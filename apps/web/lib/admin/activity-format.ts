@@ -216,6 +216,10 @@ function line(row: ActivitySource): { kind: ActivityKind; message: string; href:
     }
     case "moderation.user_renamed":
       return { kind: "moderation", message: `A member was renamed to ${who(row.targetUsername, "a new username")}`, href: null };
+    case "moderation.profile_cleared":
+      return { kind: "moderation", message: `Profile details of ${who(row.targetUsername, "a member")} were cleared`, href: null };
+    case "moderation.share_taken_down":
+      return { kind: "moderation", message: "A shared position was taken down", href: null };
     default:
       break;
   }

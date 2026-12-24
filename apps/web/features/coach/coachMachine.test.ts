@@ -557,6 +557,34 @@ describe("HTTP_ERROR (pre-stream JSON errors)", () => {
     assert.equal(u.draft, "Is Rxf5 safe?");
   });
 
+  it("403 ai_permission_required → the question is held and back in the input; answered, it goes out once more", () => {
+    const denied = { status: 403, code: "forbidden", details: { reason: "ai_permission_required", version: 1 } };
+    const s = run(sent(), { type: "HTTP_ERROR", clientId: CID, now: T0, error: denied });
+    assert.equal(s.phase, "typing");
+    assert.equal(s.draft, "Is Rxf5 safe?");
+    assert.equal(s.entries.length, 0, "no failed answer on screen");
+    assert.ok(s.held?.type === "ask" && s.held.ask.question === "Is Rxf5 safe?");
+    // "Allow": CLEAR_HELD, then the held question with a new clientId (useCoachStream sendHeld).
+    const again = run(s, { type: "CLEAR_HELD" }, { type: "ASK", clientId: CID2, now: T0, ask: s.held.ask });
+    assert.equal(again.held, null);
+    assert.equal(again.phase, "sending");
+    assert.ok(again.request?.type === "ask" && again.request.clientId === CID2 && again.request.body.question === "Is Rxf5 safe?");
+    // "Not Now": nothing is sent and the question stays in the input.
+    const no = run(s, { type: "CLEAR_HELD" });
+    assert.deepEqual([no.held, no.phase, no.draft], [null, "typing", "Is Rxf5 safe?"]);
+
+    const w = run(init(), ask("What if Nd5?", { kind: "whatif", whatIfUci: "c3d5" }), { type: "HTTP_ERROR", clientId: CID, now: T0, error: denied });
+    assert.ok(w.held?.type === "ask" && w.held.ask.whatIfUci === "c3d5" && w.held.ask.kind === "whatif", "a what-if keeps its move");
+    const retry = run(init(), { type: "RETRY", clientId: CID, now: T0, target: { ref: "m1", kind: "typed", question: "Q" } }, { type: "HTTP_ERROR", clientId: CID, now: T0, error: denied });
+    assert.deepEqual(retry.held, { type: "retry", ref: "m1", kind: "typed", question: "Q" });
+  });
+
+  it("any other 403 is a failed answer, as before", () => {
+    const s = run(sent(), { type: "HTTP_ERROR", clientId: CID, now: T0, error: { status: 403, code: "forbidden" } });
+    assert.equal(s.phase, "stream_error");
+    assert.equal(s.held, null);
+  });
+
   it("5xx or network (after the hook's one retry) → stream_error with Try again; aborted is ignored", () => {
     const s = run(sent(), { type: "HTTP_ERROR", clientId: CID, now: T0, error: { status: 503, code: "unavailable" } });
     assert.equal(s.phase, "stream_error");

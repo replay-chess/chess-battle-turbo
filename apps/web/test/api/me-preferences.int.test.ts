@@ -206,13 +206,14 @@ describe("ME-3 with Phase 10's sections (Postgres)", { skip: TEST_URL ? false : 
   it("ETag: 304 for the current version after section writes; the old tag gets the new document", async () => {
     const m = await member("etag");
     await call("PATCH", m, { body: { patch: { appearance: { motion: "reduce" } }, baseVersion: 0 } });
-    const hit = await call("GET", m, { headers: { "if-none-match": '"1"' } });
+    const v1 = `"${m.ref}-1"`;
+    const hit = await call("GET", m, { headers: { "if-none-match": v1 } });
     assert.equal(hit.res.status, 304);
     assert.equal(counter.routeStatements(hit.recorded), 1);
     await call("PATCH", m, { body: { patch: { appearance: { dimBoardInDark: false } }, baseVersion: 1 } });
-    const miss = await call("GET", m, { headers: { "if-none-match": '"1"' } });
+    const miss = await call("GET", m, { headers: { "if-none-match": v1 } });
     assert.equal(miss.res.status, 200);
-    assert.equal(miss.res.headers.get("etag"), '"2"');
+    assert.equal(miss.res.headers.get("etag"), `"${m.ref}-2"`);
     assert.equal((await data(miss.res)).prefs.appearance.dimBoardInDark, false);
   });
 

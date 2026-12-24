@@ -18,17 +18,14 @@ import type { Viewer } from "@/lib/auth/viewer";
 import { lessonsIndex, lessonsIndexVolume, memoByVersion, type LessonIndexRow } from "@/lib/data/catalog/volumes";
 import { getCompletedLessonIds } from "@/lib/data/learn";
 import type { LessonFrom } from "./progress.server";
+import { lessonMinutes } from "./minutes";
 import { themesForPattern } from "./pattern-themes";
 
 export { getLessonProgressSummary } from "@/lib/data/learn";
+export { lessonMinutes };
 
 /** P5's `LessonCard.title` limit (the slots that receive P8 cards keep P5's shape). */
 const TITLE_MAX = 80;
-
-/** "~4 min" input: whole minutes, 1–60. */
-export function lessonMinutes(durationSec: number): number {
-  return Math.min(60, Math.max(1, Math.round(durationSec / 60)));
-}
 
 /** "Morphy vs Duke Karl / Count Isouard, 1858" (the card's second line, the weakness row's sub). */
 export function lessonSub(l: Pick<LessonIndexRow, "whiteName" | "blackName" | "year">): string {

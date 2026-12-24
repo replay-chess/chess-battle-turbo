@@ -15,8 +15,7 @@ import { getPrefs } from "@/lib/data/prefs";
 import { sectionsSeedOf } from "@/lib/prefs/seed";
 import type { SectionPrefs } from "@/lib/prefs/store";
 import { timeZoneOf } from "@/lib/train/day.server";
-import { trainDeps } from "@/lib/train/db.server";
-import { readProfile } from "@/lib/train/profile.server";
+import { readTrainPrefs } from "@/lib/train/prefs.server";
 import { connectedSummary, maskEmail, membershipRowSummary } from "@/features/settings/summaries";
 import { getMembership } from "@/lib/billing/membership.server";
 import { requestNow } from "@/lib/api/now";
@@ -64,14 +63,4 @@ function membershipListSummary(viewer: Viewer, now: Date): string {
   return getMembership(viewer, now).summary;
 }
 
-export const getTrainingSettings = cache(async (viewer: Viewer): Promise<TrainPrefs> => {
-  const profile = await readProfile(trainDeps().db, viewer);
-  return {
-    timeZone: timeZoneOf(viewer),
-    dayStartHour: profile.dayStartHour,
-    releaseHour: profile.releaseHour,
-    bankDailyCap: profile.bankDailyCap,
-    newPerDay: profile.newPerDay,
-    autoGrade: profile.autoGrade,
-  };
-});
+export const getTrainingSettings = cache((viewer: Viewer): Promise<TrainPrefs> => readTrainPrefs(viewer));

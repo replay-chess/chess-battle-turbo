@@ -330,6 +330,7 @@ export async function getHomeData(viewer: Viewer, now: Date, deps: TrainDeps = t
   };
 
   return {
+    serverNow: now.toISOString(),
     state: isNew ? "new_user" : "populated",
     greeting: { part: greetingPart(now, tz), name: (viewer.user.name || "").slice(0, 40) },
     // P9: the rating lines only while `play-hub-v3` is on (off: the P5 payload, unchanged).

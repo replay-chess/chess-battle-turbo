@@ -20,7 +20,8 @@ export type RecordConsentInput = {
   userId: bigint | null;
   choice: ConsentChoice;
   method: "accept_all" | "reject" | "save";
-  source: "banner" | "settings";
+  /** `app` = the native apps (docs/native, 11-profile-settings-onboarding.md B10). */
+  source: "banner" | "settings" | "app";
   /** Signed out only (signed-in rows carry the user id instead). */
   anonId: string | null;
   /** x-vercel-ip-country (2 letters) or null. */

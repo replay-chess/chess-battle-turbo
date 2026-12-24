@@ -32,7 +32,7 @@ export function demoPreview(state: string, stress: boolean): DeletionPreview {
     username: stress ? "knightowl_88_longest" : "knightowl_88",
     emailMasked: "r••••@gmail.com",
     counts: stress ? { games: 41_234, mistakes: 12_345, linkedAccounts: 2 } : { games: 412, mistakes: 41, linkedAccounts: 2 },
-    membership: { active: state === "active_sub", inTrial: false, periodEnd: state === "active_sub" ? "2026-11-30T10:00:00.000Z" : null },
+    membership: { active: state === "active_sub", inTrial: false, periodEnd: state === "active_sub" ? "2026-11-30T10:00:00.000Z" : null, managedBy: state === "active_sub" ? "web" : null },
     blockers: [],
   };
 }

@@ -8,7 +8,8 @@
 import type { SubscriptionReason } from "@repo/contracts/http/codes";
 import type { SharePublic } from "@repo/contracts/http/position-share";
 import { paywallUrlFor } from "@/lib/auth/membership";
-import { SHARE_COPY } from "./copy";
+import { SUPPORT_EMAIL } from "@/lib/billing/copy";
+import { REPORT_COPY, SHARE_COPY } from "./copy";
 
 export type ShareAccess = "signed_out" | "paywalled" | "member";
 
@@ -61,6 +62,15 @@ export function shareViewerOf(f: ViewerFacts): ShareViewer {
     rating: f.signedIn ? ratingNumber(f.ratingLabel) : null,
     price: f.price,
   };
+}
+
+/** "Report Position" shows on what someone else wrote: a note or a name (never to the sharer; BACKEND-COMPLIANCE.md C14). */
+export function canReportShare(share: Pick<SharePublic, "note" | "sharer">, viewer: Pick<ShareViewer, "owner">): boolean {
+  return !viewer.owner && (share.note !== null || share.sharer !== null);
+}
+/** The signed-out visitor's report: a mail to support with the link in it. */
+export function reportMailHref(link: string): string {
+  return `mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(REPORT_COPY.mailSubject)}&body=${encodeURIComponent(REPORT_COPY.mailBody(link))}`;
 }
 
 /** The aside's eyebrow. */

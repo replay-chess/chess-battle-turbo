@@ -14,8 +14,9 @@ import { after, before, describe, it } from "node:test";
 import { CONFLICT_REASONS } from "@repo/contracts/http/codes";
 import { ErrorEnvelope, ok } from "@repo/contracts/http/envelope";
 import { LegendCompareDTO } from "@repo/contracts/http/legend";
-import { AnalyseResponse, CompleteOut, RetryResponse, ReviewDTO, ReviewStatusDTO } from "@repo/contracts/http/review";
+import { AnalyseResponse, CompleteOut, RetryResponse, ReviewCompleteView, ReviewDTO, ReviewStatusDTO } from "@repo/contracts/http/review";
 import { JOB_PRIORITY } from "@repo/contracts/internal/jobs";
+import { rawDb } from "@/lib/games/snapshot.server";
 import { jsonOf } from "../helpers/route-harness";
 import { routeStatements } from "../helpers/query-counter";
 import { reviewWorld } from "./review-world";
@@ -346,6 +347,30 @@ describe("P3 review routes: contract (Postgres)", { skip: url ? false : "TEST_DA
     assert.equal(first.revealed, 1);
     assert.equal(first.bestThisMonth, true);
     const early = await call(H.complete, "POST", `/api/review/${games.running!.ref}/complete`, "a", { params: { ref: games.running!.ref } });
+    assert.equal((await errorOf(early.res, 409, "conflict")).reason, "analysis_not_done");
+  });
+
+  it("native 08 B1: GET …/complete is the Review Complete screen; private-etag with a 304; read only; the gates of A1", async () => {
+    const { ref } = games.done!;
+    const one = await get(H.complete, ref, "a", "/complete");
+    assert.equal(one.res.status, 200, await one.res.clone().text());
+    assert.equal(one.res.headers.get("cache-control"), "private, no-cache");
+    const view = ok(ReviewCompleteView).parse(await jsonOf(one.res)).data;
+    assert.equal(view.ref, ref);
+    const { getReviewComplete } = await import("@/lib/services/analysis/read");
+    const page = await getReviewComplete(rawDb(w.db), w.viewerOf("a"), ref, Date.now(), { shareEnabled: false });
+    assert.deepEqual({ ...view, shareEnabled: false }, ReviewCompleteView.parse(page), "what the page renders");
+    const again = await get(H.complete, ref, "a", "/complete", { "if-none-match": one.res.headers.get("etag")! });
+    assert.equal(again.res.status, 304);
+    // Reading it is not finishing it (A7 is): an unfinished review stays unfinished.
+    await w.db.playerReview.updateMany({ where: { gameId: games.done!.id }, data: { completedAt: null } });
+    const sides = () => w.db.playerReview.findMany({ where: { gameId: games.done!.id }, select: { color: true, completedAt: true, updatedAt: true }, orderBy: { color: "asc" } });
+    const before = await sides();
+    assert.ok(before.length > 0);
+    assert.equal((await get(H.complete, ref, "a", "/complete")).res.status, 200);
+    assert.deepEqual(await sides(), before);
+    await errorOf((await get(H.complete, ref, "b", "/complete")).res, 404, "not_found");
+    const early = await get(H.complete, games.running!.ref, "a", "/complete");
     assert.equal((await errorOf(early.res, 409, "conflict")).reason, "analysis_not_done");
   });
 

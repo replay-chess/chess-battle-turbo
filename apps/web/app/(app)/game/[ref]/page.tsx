@@ -11,10 +11,7 @@ import { getGameRead } from "@/lib/games/snapshot.server";
 import { withOwnProvisional } from "@/lib/games/displayed-rating";
 import { GameScreen } from "@/features/game/screen/GameScreen";
 import { SeedRatingResult } from "@/features/game/live/SeedRatingResult";
-import { gamePairCapped } from "@/lib/play/pair-cap.server";
-import { rawDb } from "@/lib/games/snapshot.server";
-import { readFinishedRatings } from "@/lib/play/finished-ratings";
-import { prisma } from "@/lib/prisma";
+import { readGameExtras } from "@/lib/play/game-extras.server";
 import { resumeGuardScript } from "@/features/game/local/resume-guard";
 
 export const dynamic = "force-dynamic";
@@ -36,22 +33,8 @@ export default async function GamePage({ params }: { params: Promise<{ ref: stri
   if (snapshot.you.role === "spectator" && !snapshot.watchable) notFound();
 
   const flags = await getFlags(viewer);
-  // P9 (plan §4.9, §8.8): a finished rated game read after a reload keeps its rating line (stored on game_players).
-  const ratings =
-    flags["play-hub-v3"] && snapshot.rated && snapshot.status === "COMPLETED" && snapshot.you.role === "player"
-      ? await readFinishedRatings(rawDb(prisma), ref)
-      : null;
-  // fix-r3: a rated pairing the pair cap made casual (a friend challenge or a queue match) says why on both players'
-  // screens (one statement, only for a casual human game in progress). fix-r5 F6: a rematch is read the moment it is
-  // made, often before both players joined (WAITING_FOR_OPPONENT), so the note depended on who loaded first.
-  const pairCapped =
-    flags["play-hub-v3"] &&
-    (snapshot.mode === "FRIEND" || snapshot.mode === "ONLINE") &&
-    !snapshot.rated &&
-    (snapshot.status === "IN_PROGRESS" || snapshot.status === "WAITING_FOR_OPPONENT") &&
-    snapshot.you.role === "player"
-      ? await gamePairCapped(ref)
-      : false;
+  // The rating line of a finished rated game, and why a rated pairing is casual (lib/play/game-extras.server.ts).
+  const { ratings, pairCapped, positionSlug } = await readGameExtras(read, viewer);
   // fix-r9 item 1: a bot (and legend) game this device is ahead on (a resign or moves the server has not got yet) is
   // hidden until the device's journal is read, so the server's older position never paints (resume-guard.ts).
   const guard = snapshot.mode === "BOT" && snapshot.you.role === "player" && snapshot.status === "IN_PROGRESS";
@@ -64,7 +47,7 @@ export default async function GamePage({ params }: { params: Promise<{ ref: stri
         flags={{ gameV3: flags["game-v3"], liveProtocolV2: flags["live-protocol-v2"] }}
         viewerRef={viewer.ref}
         pairCapped={pairCapped}
-        positionSlug={read.row.positionSlug ?? null}
+        positionSlug={positionSlug}
         challengesEnabled={flags["play-hub-v3"]}
       />
     </>

@@ -57,6 +57,7 @@ describe("posthog-alias (B-L3)", () => {
     assert.ok(!("is_internal" in ((eventsFor(u(2), new Date())[1]!.properties as { $set: object }).$set)));
     assert.deepEqual(batches([1, 2, 3, 4, 5], 2), [[1, 2], [3, 4], [5]]);
     assert.match(ALIAS_USERS_SQL, /NOT LIKE 'system:%'/);
+    assert.match(ALIAS_USERS_SQL, /s\.consent @> '\{"v":1,"analytics":true\}'::jsonb/, "only people whose stored choice allows analytics");
   });
 
   it("host rules: a loopback sink always; another host only to apply with the window flag and a listed host", () => {

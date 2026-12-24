@@ -28,7 +28,9 @@ const SEED = { play: {}, version: 3, updatedAt: null };
 
 describe("prefs store: Phase 10 sections", () => {
   it("defaults equal the contract's plain defaults; a server document is read leaf by leaf with defaults", () => {
-    assert.deepEqual(defaultSections(), prefsSectionDefaults());
+    const { ai, ...sections } = prefsSectionDefaults();
+    assert.deepEqual(defaultSections(), sections);
+    assert.equal(ai.permission, "unset", "the apps' AI answer has no control on the website, so the store leaves it out");
     const s = sectionsOfDoc({ board: { theme: "walnut", coords: 7 }, sound: "nope", extra: 1 });
     assert.equal(s.board.theme, "walnut");
     assert.equal(s.board.coords, "inside", "a mistyped leaf reads its default");

@@ -16,9 +16,11 @@ import {
   type InfiniteData,
 } from "@tanstack/react-query";
 import type {
+  ClearProfileData,
   RenameUserData,
   ReportRow,
   SuspendUserData,
+  TakeDownShareData,
 } from "@repo/contracts/http/admin";
 import { Banner } from "@/components/ui/banner";
 import { Button } from "@/components/ui/button";
@@ -41,6 +43,7 @@ import {
   REASON_LABEL,
   ReportsTable,
   TARGET_LABEL,
+  sharedPositionCode,
   targetHref,
 } from "./components/ReportsTable";
 
@@ -221,6 +224,49 @@ export function ReportsScreen({
     selected?.targetType === "user" &&
     selected.reason === "inappropriate_name" &&
     selected.targetRef !== viewerRef;
+  // Clear the name, bio and photo of a reported profile (docs/native 11 B13): offered on any player report.
+  const [clearOpen, setClearOpen] = useState(false);
+  const [clearError, setClearError] = useState<string | null>(null);
+  const confirmClear = async () => {
+    if (!selected) return;
+    setClearError(null);
+    try {
+      const res = await adminFetch<ClearProfileData>(
+        `/api/admin/users/${encodeURIComponent(selected.targetRef)}/clear-profile`,
+        { method: "POST", body: { fields: ["displayName", "bio", "avatar"] } },
+      );
+      const cleared =
+        (res as { data?: ClearProfileData } | undefined)?.data?.cleared ?? [];
+      notify.success(
+        cleared.length > 0 ? "Name, bio and photo cleared" : "Nothing to clear",
+      );
+    } catch (err) {
+      setClearError("Failed to clear the profile. Try again.");
+      throw err;
+    }
+  };
+  // Take a reported shared position down (docs/native/BACKEND-COMPLIANCE.md C14).
+  const shareCode = selected ? sharedPositionCode(selected) : null;
+  const [takeDownOpen, setTakeDownOpen] = useState(false);
+  const [takeDownError, setTakeDownError] = useState<string | null>(null);
+  const confirmTakeDown = async () => {
+    if (!shareCode) return;
+    setTakeDownError(null);
+    try {
+      const res = await adminFetch<TakeDownShareData>(
+        `/api/admin/shares/${encodeURIComponent(shareCode)}/take-down`,
+        { method: "POST" },
+      );
+      notify.success(
+        res.data.takenDown
+          ? "Shared position taken down"
+          : "This position was already off",
+      );
+    } catch (err) {
+      setTakeDownError("Failed to take the position down. Try again.");
+      throw err;
+    }
+  };
   const submitRename = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selected) return;
@@ -396,6 +442,25 @@ export function ReportsScreen({
                       Rename
                     </Button>
                   ) : null}
+                  {selected.targetType === "user" &&
+                  selected.targetRef !== viewerRef ? (
+                    <Button
+                      variant="secondary"
+                      onClick={() => setClearOpen(true)}
+                      data-testid="report-clear-profile"
+                    >
+                      Clear Profile
+                    </Button>
+                  ) : null}
+                  {shareCode ? (
+                    <Button
+                      variant="danger-outline"
+                      onClick={() => setTakeDownOpen(true)}
+                      data-testid="report-take-down"
+                    >
+                      Take Down
+                    </Button>
+                  ) : null}
                   {selected.targetType === "user" ? (
                     <Button
                       variant={isSuspended ? "secondary" : "danger-outline"}
@@ -498,6 +563,34 @@ export function ReportsScreen({
           </Button>
         </form>
       </ResponsiveDialog>
+      <ConfirmDialog
+        open={clearOpen}
+        onOpenChange={(open) => {
+          setClearOpen(open);
+          if (!open) setClearError(null);
+        }}
+        title="Clear this member's profile?"
+        description="Their display name becomes their username, and their bio and photo are removed. They can set them again."
+        confirmLabel="Clear Profile"
+        busyLabel="Clearing…"
+        tone="danger"
+        onConfirm={confirmClear}
+        error={clearError}
+      />
+      <ConfirmDialog
+        open={takeDownOpen}
+        onOpenChange={(open) => {
+          setTakeDownOpen(open);
+          if (!open) setTakeDownError(null);
+        }}
+        title="Take this shared position down?"
+        description="The link stops working for everybody. The member can't switch it on again, but can share the position under a new link."
+        confirmLabel="Take Down"
+        busyLabel="Taking down…"
+        tone="danger"
+        onConfirm={confirmTakeDown}
+        error={takeDownError}
+      />
       {stepUpDialog}
       <ConfirmDialog
         open={suspendOpen}

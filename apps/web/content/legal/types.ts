@@ -20,7 +20,8 @@ export const LEGAL_DOC_IDS = ["terms", "privacy", "cookies", "licenses"] as cons
 export type LegalDocId = (typeof LEGAL_DOC_IDS)[number];
 
 export type LegalDoc = {
-  id: LegalDocId;
+  /** `delete-account` (docs/native 12 §8) uses the same template but is not in the documents' switcher. */
+  id: LegalDocId | "delete-account";
   /** The h1 (V3Legal: "Terms of Service", "Privacy Policy", "Cookie Policy"). */
   title: string;
   /** The switcher label. */

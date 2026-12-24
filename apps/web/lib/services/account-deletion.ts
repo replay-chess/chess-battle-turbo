@@ -13,7 +13,8 @@
 //   `after()`: the two web purge steps inline (best effort), the worker kick, the `player:` purge, the server event.
 // - runWebPurgeStep (INT-P1, and the inline attempt): `billing_cancel` through the billing interface
 //   (lib/billing/providers `cancelNow`: the subscription ends now, no further charge; a lifetime purchase has nothing to
-//   cancel, so its step starts `skipped`), `billing_customer_delete` (security review M5: `deleteCustomer`, which
+//   cancel, and an App Store or Google Play subscription only its buyer can cancel, so the step starts `skipped`),
+//   `billing_customer_delete` (security review M5: `deleteCustomer`, which
 //   deletes the provider's customer and anonymises it, so the address is free for a later account; it runs only once
 //   the cancel is settled, a lifetime buyer's too) and `clerk_delete` through the Clerk seam below. On success it writes
 //   that step's state itself (attempts + 1, doneAt) and nulls the id it used; on failure it writes nothing and throws
@@ -52,6 +53,7 @@ import {
 } from "@repo/domain/account/deletion-plan";
 import { sealText } from "@repo/domain/account/seal";
 import { Prisma } from "@repo/db";
+import { revokeAppleSignIn } from "@/lib/account/apple-signin";
 import { captureAccountServerEvent } from "@/lib/account/telemetry.server";
 import { ApiError } from "@/lib/api/api-error";
 import { getRouteDeps } from "@/lib/api/context";
@@ -61,6 +63,9 @@ import { LIFETIME_INTERVAL } from "@/lib/billing/entitlement-rules";
 import { meteredBillingProvider } from "@/lib/billing/membership-actions.server";
 import { BILLING_PROVIDER_INFO } from "@/lib/billing/providers/info";
 import { BillingProviderError } from "@/lib/billing/providers/types";
+import { appleSignInConfig } from "@/lib/billing/stores/config";
+import { storeTokenOf } from "@/lib/billing/stores/facts";
+import { isStoreId, managedByOf, storeOf } from "@/lib/billing/stores/ids";
 import {
   HASH_PEPPER_MIN_LENGTH,
   HashPepperMissingError,
@@ -134,6 +139,8 @@ type FactsRow = {
   planInterval: string | null;
   billingCustomerId: string | null;
   billingProvider: string | null;
+  /** The store of a purchase that will charge the member again, shown on the row or beside a web membership. */
+  storeSubscription: string | null;
   liveGames: number;
   adminCount: number;
   hostedOpenTournaments: number;
@@ -155,6 +162,9 @@ export function deletionFactsSql(userId: bigint, lock = false): Prisma.Sql {
   return Prisma.sql`SELECT u.id, u."referenceId" AS ref, u.username, u."usernameKey", u.email, u."googleId", u.role::text AS role,
       u."trialStartedAt", u."trialEndsAt", u."subscriptionId", u."subscriptionStatus", u."planInterval", u."billingCustomerId",
       u."billingProvider",
+      (SELECT sp.store FROM store_purchases sp WHERE sp."userId" = u.id AND sp."planKey" <> 'lifetime'
+         AND sp.status IN ('active', 'past_due', 'on_hold', 'paused') AND NOT sp."cancelAtPeriodEnd"
+        ORDER BY sp."sourceAt" DESC LIMIT 1) AS "storeSubscription",
       (SELECT count(*)::int FROM games g WHERE g.status = 'IN_PROGRESS'
          AND (g."whitePlayerId" = u.id OR g."blackPlayerId" = u.id)) AS "liveGames",
       (SELECT count(*)::int FROM users a WHERE a.role = 'ADMIN' AND a."isActive") AS "adminCount",
@@ -179,13 +189,18 @@ function blockersOf(f: FactsRow): DeletionBlocker[] {
   });
 }
 
-/** The row's provider customer when it belongs to the configured provider (a NULL `billingProvider` predates the column). */
+/**
+ * The row's provider customer when it belongs to the configured provider (a NULL `billingProvider` predates the column).
+ * A store as `billingProvider` says who bills now; the customer is still the web provider's (lib/billing/stores: a store
+ * purchase keeps a retired provider's label, so such a customer never gets here).
+ */
 function currentProviderCustomer(
   f: Pick<FactsRow, "billingCustomerId" | "billingProvider">,
 ): string | null {
   if (!f.billingCustomerId) return null;
   return f.billingProvider === null ||
-    f.billingProvider === BILLING_PROVIDER_INFO.id
+    f.billingProvider === BILLING_PROVIDER_INFO.id ||
+    isStoreId(f.billingProvider)
     ? f.billingCustomerId
     : null;
 }
@@ -221,9 +236,16 @@ export async function getDeletionPreview(
       linkedAccounts: f.linkedAccounts,
     },
     membership: {
-      active: hasLiveSubscription(f),
+      active: hasLiveSubscription(f) || f.storeSubscription !== null,
       inTrial,
       periodEnd: viewer.entitlement.currentPeriodEnd,
+      // A store subscription goes on billing after the deletion: the dialogs say to cancel it there first. One beside a
+      // web membership (which the deletion does cancel) counts too.
+      managedBy: f.storeSubscription && isStoreId(f.storeSubscription)
+        ? f.storeSubscription
+        : f.subscriptionId && f.planInterval !== LIFETIME_INTERVAL
+          ? managedByOf({ subscriptionId: f.subscriptionId })
+          : null,
     },
     blockers: blockersOf(f),
   };
@@ -235,6 +257,8 @@ export type DeleteAccountInput = {
   source: DeletionSource;
   /** `source = user`: the typed username (exact). */
   confirm?: string | null;
+  /** A fresh Sign in with Apple authorization (the iOS app): its tokens are revoked after the deletion. */
+  appleAuthorizationCode?: string | null;
   now: Date;
   requestId?: string | null;
   after: (task: () => unknown) => void;
@@ -325,6 +349,7 @@ export async function deleteAccount(
         subscriptionId:
           f.planInterval === LIFETIME_INTERVAL ? null : f.subscriptionId,
         subscriptionStatus: f.subscriptionStatus,
+        storeManaged: storeOf(f.subscriptionId) !== null,
         hasBillingCustomer: customerId !== null,
         hasLichessToken: false,
         hasEmail: keys.length > 0 && f.email.length > 0,
@@ -353,6 +378,13 @@ export async function deleteAccount(
                 ${steps.billing_cancel.status === "pending" ? f.subscriptionId : null}, NULL, ${emailEnc},
                 ${r2Prefixes(f.ref)}::text[], ${f.ref}, ${input.source}, ${JSON.stringify(steps)}::jsonb, ${input.now})`);
             break;
+          case "store_purchases_release": {
+            // Claimed ones, and those the store told us about with the member's token that no app has claimed yet.
+            const token = storeTokenOf(f.ref, pepperValue);
+            await tx.$executeRaw(Prisma.sql`UPDATE store_purchases SET "userId" = NULL, "releasedAt" = ${input.now}, "updatedAt" = ${input.now}
+              WHERE "userId" = ${input.userId} OR ("userId" IS NULL AND "accountToken" = ${token} AND "releasedAt" IS NULL)`);
+            break;
+          }
           case "purge_job":
             await runJobSql(client, accountPurgeJobSql(deletionId, input.now));
             break;
@@ -445,6 +477,10 @@ export async function deleteAccount(
     }
     await kickAt(input.now, "purge").catch(() => undefined);
   });
+  if (input.appleAuthorizationCode) {
+    const code = input.appleAuthorizationCode;
+    input.after(() => revokeApple(code, committed.deletionId));
+  }
   input.after(() =>
     captureAccountServerEvent(
       "account_delete_completed",
@@ -462,6 +498,31 @@ export async function deleteAccount(
     emailMasked: committed.emailMasked,
     deletionId: committed.deletionId,
   };
+}
+
+/**
+ * Sign in with Apple (lib/account/apple-signin.ts). The code is never stored, so there is no later retry: a failure is
+ * logged with the deletion id, and the member can still remove the app under their Apple Account's sign-in settings.
+ */
+async function revokeApple(code: string, deletionId: string): Promise<void> {
+  let result: { outcome: string; reason: string | null };
+  try {
+    const config = appleSignInConfig();
+    result = config
+      ? await revokeAppleSignIn(code, config)
+      : { outcome: "failed", reason: "not_configured" };
+  } catch (err) {
+    result = {
+      outcome: "failed",
+      reason: err instanceof Error ? err.name : "unknown",
+    };
+  }
+  if (result.outcome !== "revoked")
+    logWarn("account.apple_revoke_failed", {
+      deletionId,
+      outcome: result.outcome,
+      reason: result.reason ?? "unknown",
+    });
 }
 
 /**

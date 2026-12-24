@@ -1,6 +1,7 @@
 // Legend positions (phase-08 plan §8.3, §7.2 CAT-4/CAT-5): DTOs, the practice set, "Next position", collections.
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import { POSITION_ARTICLES } from "@/lib/blog-related";
 import {
   legendPositions,
   nextInSet,
@@ -71,6 +72,15 @@ describe("DTOs", () => {
       assert.ok(!JSON.stringify(dto).includes("d1d4"));
     }
     assert.deepEqual(toPositionDetail(ROWS[1]!).legendRefs, { white: KASPAROV, black: null });
+  });
+  it("native 09 N5/N6: the heading is the row's title, else the names; the articles are the page's", () => {
+    assert.equal(toPositionCard(ROWS[1]!).title, "Garry Kasparov vs Veselin Topalov");
+    assert.equal(toPositionCard({ ...ROWS[1]!, title: "  " }).title, "Garry Kasparov vs Veselin Topalov");
+    assert.equal(toPositionCard({ ...ROWS[1]!, title: "Kasparov's Immortal" }).title, "Kasparov's Immortal");
+    assert.equal(toPositionCard({ ...ROWS[1]!, white: "W".repeat(60), black: "B".repeat(60) }).title.length, 80);
+    const [slug, articles] = Object.entries(POSITION_ARTICLES)[0]!;
+    assert.deepEqual(toPositionDetail({ ...ROWS[1]!, slug }).articles, articles);
+    assert.deepEqual(toPositionDetail({ ...ROWS[1]!, slug: "no-article" }).articles, []);
   });
 });
 

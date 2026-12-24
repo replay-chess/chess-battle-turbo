@@ -40,6 +40,7 @@ import {
   type OrderSnapshot,
   type SubscriptionSnapshot,
 } from "./providers/types";
+import { storeOf } from "./stores/ids";
 
 const DAY_MS = 86_400_000;
 
@@ -434,7 +435,19 @@ export async function handleBillingEvent(event: BillingEvent, deps: WebhookApply
       if (applied.status === "superseded") {
         // Not over yet (live, past due at any age, paused, pending): it could still charge a lifetime member. Settled like
         // the lifetime upgrade (the same claims, so nothing runs twice with it), with the lifetime order's own time.
-        if (!ENDED.has(snapshot.status)) {
+        if (!ENDED.has(snapshot.status) && storeOf(applied.lifetimeOrderId)) {
+          // The lifetime purchase is the App Store's or Google Play's: it is no order of this provider, so there is no
+          // order time to pro-rate from. The subscription ends as any web one a store purchase replaced
+          // (stores/project.server.ts endReplacedWebSubscription, the same claim, so it happens once).
+          if (!snapshot.cancelAtPeriodEnd) {
+            await once(deps, `store-replaces:${snapshot.subscriptionId}`, applied.userId, async () => {
+              const paidUp = snapshot.status === "active";
+              if (paidUp) await requireApi(deps).scheduleCancel(snapshot.subscriptionId, { reason: null, comment: null }, call(deps));
+              else await requireApi(deps).cancelNow(snapshot.subscriptionId, call(deps));
+              await deps.report("billing.store_purchase_replaces_web", applied.userId, snapshot.subscriptionId, { ended: paidUp ? "period_end" : "now" });
+            });
+          }
+        } else if (!ENDED.has(snapshot.status)) {
           const lifetime = applied.lifetimeOrderId
             ? { orderId: applied.lifetimeOrderId, at: (await requireApi(deps).retrieveOrder(applied.lifetimeOrderId, call(deps))).createdAt }
             : null;

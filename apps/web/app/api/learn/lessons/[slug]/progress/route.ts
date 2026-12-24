@@ -4,7 +4,8 @@
 // 400 `validation_failed` for a checkpoint ply that is not one of the lesson's or a position outside its plies; 409
 // `conflict {reason: content_version_mismatch, details: {contentVersion}}` when the lesson changed under the player.
 // After the commit (`after()`): the server events `learn_lesson_started`, `learn_lesson_checkpoint`,
-// `learn_lesson_completed` (the entry, `from`, is read from the player page's Referer; unknown → "legend").
+// `learn_lesson_completed`. The entry, `from`, is the body's (the apps, native N4), else `?from=` of the player page's
+// Referer (the web); unknown → "legend".
 import { learnEndpoints } from "@repo/contracts/http/registry";
 import { ApiError } from "@/lib/api/api-error";
 import { route } from "@/lib/api/route";
@@ -26,7 +27,7 @@ export const POST = route(learnEndpoints.lessonProgress, async (ctx) => {
     throw new ApiError("validation_failed", { fields: Object.fromEntries(issues.map((i) => [i.path, i.message])) });
   }
   const out = await applyLessonProgress(viewer, lesson, ctx.body, ctx.now);
-  const from = lessonFromOf(ctx.req.headers.get("referer"), new URL(ctx.req.url).origin);
+  const from = ctx.body.from ?? lessonFromOf(ctx.req.headers.get("referer"), new URL(ctx.req.url).origin);
   const stars = runStars(out.row, ctx.body.runId);
   const next = stars !== null ? await nextLesson(viewer, lesson, from) : null;
   const r = out.result;

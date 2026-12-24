@@ -10,9 +10,12 @@
 // - P9 (phase-09 plan 6.6, 8.7): a PATCH that saves the Level step's answer (`ratingBand` / `initialRating`) writes the
 //   member's game-rating seed rows in after() (@repo/domain/ratings seedPlayerRatings, ON CONFLICT DO NOTHING), so the
 //   step stays one statement (§9.1 W1) and a seed never overwrites a rating.
+// - Native apps (docs/native): a step saved from the iOS or Android app names the sign-up source of a new account that
+//   has none, in after() (lib/auth/account-created.ts claimNativeSignupSource).
 import { onboardingEndpoints } from "@repo/contracts/http/registry";
 import { fromWire } from "@repo/contracts/http/onboarding";
 import { ApiError } from "@/lib/api/api-error";
+import { nativeClientOf } from "@/lib/api/native-client";
 import { respondWith } from "@/lib/api/respond";
 import { route } from "@/lib/api/route";
 import {
@@ -23,6 +26,7 @@ import {
   runOnboardingWrite,
   type OnboardingPatch,
 } from "@/lib/data/onboarding";
+import { claimNativeSignupSource } from "@/lib/auth/account-created";
 import { claimCookieSecret, claimSetCookie, cookieSecureFor, signClaimCookie } from "@/lib/onboarding/claim-cookie";
 import { captureOnboardingServerEvent } from "@/lib/onboarding/server-events";
 import { rawDb } from "@/lib/games/snapshot.server";
@@ -113,6 +117,8 @@ export const PATCH = route(onboardingEndpoints.patch, async (ctx) => {
   const result = await runOnboardingWrite(rawDb(prisma), patchOnboardingSql(viewer.id, patch));
   if (!result) throw new ApiError("unauthorized");
   if (patch.timeZone !== undefined) ctx.after(() => rederiveAfterZoneWrite(viewer, ctx.now));
+  const app = nativeClientOf(ctx.req.headers);
+  if (app) ctx.after(() => claimNativeSignupSource(viewer.id, app.platform, ctx.now));
   if (patch.ratingBand !== undefined || patch.initialRating !== undefined) {
     ctx.after(async () => {
       const { seedPlayerRatings } = await import("@repo/domain/ratings/seedPlayerRatings");

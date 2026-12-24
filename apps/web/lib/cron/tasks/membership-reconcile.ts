@@ -36,11 +36,14 @@ const LIFETIME = "lifetime";
 /**
  * Served by `users_billing_reconcile_idx` (partial on the non-terminal statuses, on GREATEST(`subscriptionUpdatedAt`,
  * `billingCheckedAt`)): not confirmed for 24 h, or P1's "period ended an hour ago" heal; least recently confirmed first.
+ * Memberships billed by the App Store or Google Play (lib/billing/stores/ids.ts) are not this provider's: their own task
+ * is `store-purchases`.
  */
 export const RECONCILE_CANDIDATES_SQL = `SELECT "id", "subscriptionId", "planInterval" FROM "users"
 WHERE "subscriptionStatus" IN ('active', 'on_hold', 'past_due', 'paused', 'pending')
   AND "billingCustomerId" IS NOT NULL
   AND "subscriptionId" IS NOT NULL
+  AND "subscriptionId" NOT LIKE 'app!_store:%' ESCAPE '!' AND "subscriptionId" NOT LIKE 'google!_play:%' ESCAPE '!'
   AND (GREATEST("subscriptionUpdatedAt", "billingCheckedAt") IS NULL
        OR GREATEST("subscriptionUpdatedAt", "billingCheckedAt") < (now() AT TIME ZONE 'UTC') - interval '24 hours'
        OR "currentPeriodEnd" < (now() AT TIME ZONE 'UTC') - interval '1 hour')

@@ -90,6 +90,9 @@ describe("content/help.ts", () => {
     assert.ok(by("how-much").endsWith(PRICES_TAX_LINE));
     assert.match(by("how-do-i-cancel"), new RegExp(`within ${MONEY_BACK_DAYS} days of your first payment, once per person`));
     assert.match(by("reset-password"), /6-digit code/);
+    // DELETE /api/me cancels the membership itself; ME-11 sends a code, not a link (native 11 §10).
+    assert.match(by("delete-account"), new RegExp(`cancels an active membership at once.*last ${MONEY_BACK_DAYS} days`));
+    assert.match(by("change-email"), /6-digit code to the new address/);
     assert.match(by("importing-time"), /^Importing starts when your trial begins/);
     assert.match(by("disconnect"), new RegExp(`^You have ${GRACE_MS / 1000} seconds`));
   });

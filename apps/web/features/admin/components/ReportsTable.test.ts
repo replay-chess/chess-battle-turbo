@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { ReportRow } from "@repo/contracts/http/admin";
-import { ageOf, targetHref } from "./ReportsTable";
+import { ageOf, sharedPositionCode, targetHref } from "./ReportsTable";
 
 const REF = "cmxqozqls7000a1b2c3d4e5f6";
 const row = (targetType: ReportRow["targetType"], targetRef = REF) => ({ targetType, targetRef }) as ReportRow;
@@ -11,6 +11,9 @@ describe("admin reports", () => {
   it("links a player, a position and a game; other kinds have no page", () => {
     assert.equal(targetHref(row("user")), `/profile/${REF}`);
     assert.equal(targetHref(row("position")), `/admin/positions?selected=${REF}`);
+    assert.equal(targetHref(row("position", "8kq2xh4m")), "/s/8kq2xh4m", "a shared position");
+    assert.equal(sharedPositionCode(row("position", "8kq2xh4m")), "8kq2xh4m", "Take Down is offered");
+    assert.equal(sharedPositionCode(row("position")), null, "not for a catalogue position");
     assert.equal(targetHref(row("game")), `/game/${REF}`);
     assert.equal(targetHref(row("mistake")), null);
     assert.equal(targetHref(row("game", "../../admin")), null, "only a well-formed ref becomes a path");

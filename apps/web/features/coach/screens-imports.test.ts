@@ -28,6 +28,8 @@ const F2_CLIENT_MODULES = [
   "features/coach/CoachLimitNote.tsx",
   "features/coach/CoachAnswerActions.tsx",
   "features/coach/CoachReportMenu.tsx",
+  "features/coach/AiPermissionDialog.tsx",
+  "features/coach/ai-permission.ts",
   "features/coach/NewAnswerChip.tsx",
   "features/coach/WhatIfMarker.tsx",
   "features/coach/useCoachStream.ts",

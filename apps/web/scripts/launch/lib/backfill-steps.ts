@@ -494,7 +494,8 @@ export const BACKFILL_STEPS: readonly BackfillStep[] = [
       const { ALIAS_USERS_SQL } = await import("../posthog-alias");
       const users = (await rows(db, ALIAS_USERS_SQL)).length;
       const [a] = await rows<{ users: number | null }>(db, `SELECT (meta ->> 'users')::int AS users FROM audit_logs WHERE action = 'backfill.posthog_alias' ORDER BY id DESC LIMIT 1`);
-      return ok({ users, aliased: a?.users ?? 0 }, (a?.users ?? -1) === users, "the last alias run did not cover every non-system user");
+      // Only people whose stored choice allows analytics count (0 right before opening: nobody has chosen yet).
+      return ok({ users, aliased: a?.users ?? 0 }, (a?.users ?? -1) === users, "the last alias run did not cover every non-system user who allows analytics");
     },
   },
 ];

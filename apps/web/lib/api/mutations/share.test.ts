@@ -130,6 +130,7 @@ describe("cache writes", () => {
     assert.deepEqual(qc.getQueryData<ReviewDTO>(qk.review.detail(REF))?.share, {
       code: SHARE.code,
       url: SHARE.url,
+      imageUrl: SHARE.imageUrl,
       expiresAt: SHARE.expiresAt,
       showUsername: true,
     });

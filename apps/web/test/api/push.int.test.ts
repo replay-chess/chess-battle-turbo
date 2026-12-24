@@ -11,13 +11,14 @@
  *                       its NOTIFY_DISPATCH drain row, the worker kicked after the response with that runAt; a repeat in
  *                       the same minute answers the same notification; a disabled device → 409 subscription_disabled
  *   ME-10a              another member's device is 404; the own one is removed (204)
+ *   push-devices        the native apps' tokens (docs/native R9): one row per install, 503 while NATIVE_APP_IDS is unset
  *   ME-18               a valid signed click sets clickedAt once; a bad signature changes nothing (always 204)
  *
  * Members are real `users` rows. Skipped unless TEST_DATABASE_URL is set. Loopback hosts only.
  */
 import nodeModule from "node:module";
 import assert from "node:assert/strict";
-import { createHash, randomBytes } from "node:crypto";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { after, before, describe, it } from "node:test";
 
 const STUB = "data:text/javascript,export%20%7B%7D";
@@ -49,7 +50,7 @@ let n = 0;
 describe("ME-9/ME-10/ME-18 push subscriptions and clicks (Postgres)", { skip: TEST_URL ? false : "TEST_DATABASE_URL not set" }, () => {
   let owner!: import("@repo/db").PrismaClient;
   let harness!: typeof import("../helpers/route-harness");
-  let H!: { list: { GET: Route; POST: Route }; one: { DELETE: Route }; test: { POST: Route }; clicked: { POST: Route } };
+  let H!: { list: { GET: Route; POST: Route }; one: { DELETE: Route }; test: { POST: Route }; clicked: { POST: Route }; devices: { POST: Route; DELETE: Route } };
   let kicks: { url: string; body: unknown }[] = [];
   let restoreKick: (() => void) | null = null;
   const members: Member[] = [];
@@ -73,6 +74,7 @@ describe("ME-9/ME-10/ME-18 push subscriptions and clicks (Postgres)", { skip: TE
       one: (await import("@/app/api/me/push-subscriptions/[id]/route")) as unknown as typeof H.one,
       test: (await import("@/app/api/me/push-subscriptions/[id]/test/route")) as unknown as typeof H.test,
       clicked: (await import("@/app/api/push/clicked/route")) as unknown as typeof H.clicked,
+      devices: (await import("@/app/api/me/push-devices/route")) as unknown as typeof H.devices,
     };
     const { setKickTransport } = await import("@/lib/services/analysis/kick");
     restoreKick = setKickTransport(async (url, init) => {
@@ -116,10 +118,10 @@ describe("ME-9/ME-10/ME-18 push subscriptions and clicks (Postgres)", { skip: TE
     route: Route,
     m: Member | null,
     path: string,
-    init: { method: string; body?: unknown; raw?: string; params?: Record<string, string>; contentType?: string; appEnv?: string } = { method: "GET" },
+    init: { method: string; body?: unknown; raw?: string; params?: Record<string, string>; contentType?: string; appEnv?: string; env?: Record<string, string> } = { method: "GET" },
   ) {
     const viewer = m ? harness.viewerFixture({ id: m.id, ref: m.ref, user: { ref: m.ref, name: m.name } }) : null;
-    const t = harness.installTestDeps({ userId: m ? `user_${m.ref}` : null, viewer, env: { ROUTE_VALIDATE_RESPONSES: "1", NEXT_PUBLIC_APP_ENV: init.appEnv ?? "test" }, clock: Date.now() });
+    const t = harness.installTestDeps({ userId: m ? `user_${m.ref}` : null, viewer, env: { ROUTE_VALIDATE_RESPONSES: "1", NEXT_PUBLIC_APP_ENV: init.appEnv ?? "test", ...init.env }, clock: Date.now() });
     try {
       const body = init.raw ?? (init.body === undefined ? undefined : JSON.stringify(init.body));
       const res = await route(harness.request(path, { method: init.method, headers: { "content-type": init.contentType ?? "application/json" }, body }), harness.noParams(init.params ?? {}));
@@ -248,6 +250,121 @@ describe("ME-9/ME-10/ME-18 push subscriptions and clicks (Postgres)", { skip: TE
     assert.equal((await call(H.one.DELETE, b, `/api/me/push-subscriptions/${created.id}`, { method: "DELETE", params: { id: created.id } })).status, 404);
     assert.equal((await call(H.one.DELETE, a, `/api/me/push-subscriptions/${created.id}`, { method: "DELETE", params: { id: created.id } })).status, 204);
     assert.equal((await owner.$queryRawUnsafe<unknown[]>(`SELECT 1 FROM push_subscriptions WHERE "referenceId" = $1`, created.id)).length, 0);
+  });
+
+  describe("POST and DELETE /api/me/push-devices (docs/native R9)", () => {
+    const PATH = "/api/me/push-devices";
+    const IDS = { NATIVE_APP_IDS: "tech.playchess.app" };
+    // An iPhone writes its UUIDs in upper case; they are stored, and matched on sign-out, in lower case.
+    const install = (over: Record<string, unknown> = {}) => ({
+      transport: "apns",
+      token: randomBytes(32).toString("hex"),
+      apnsEnv: "production",
+      appId: "tech.playchess.app",
+      deviceId: randomUUID().toUpperCase(),
+      appVersion: "1.0.0",
+      ...over,
+    });
+    const post = (m: Member, body: unknown, env: Record<string, string> = IDS) => call(H.devices.POST, m, PATH, { method: "POST", body, env });
+    const rowsOf = (m: Member) =>
+      owner.$queryRawUnsafe<Record<string, unknown>[]>(
+        `SELECT "referenceId" AS ref, endpoint, transport, "apnsEnv", "appId", "deviceId", "appVersion", platform, p256dh, auth, failures, "disabledAt"
+           FROM push_subscriptions WHERE "userId" = $1 ORDER BY id`,
+        m.id,
+      );
+
+    it("201 with the row and nextReminderAt; the device list shows the platform and no token; send a test works", async () => {
+      const m = await member("Asia/Kolkata");
+      const ios = install();
+      const res = await post(m, ios);
+      assert.equal(res.status, 201, await res.clone().text());
+      const data = (await res.json()).data as { id: string; nextReminderAt: string | null };
+      assert.ok(data.nextReminderAt);
+      const android = install({ transport: "fcm", token: `fcm:${"A".repeat(140)}`, apnsEnv: undefined });
+      assert.equal((await post(m, android)).status, 201);
+      const rows = await rowsOf(m);
+      assert.deepEqual(rows[0], {
+        ref: data.id, endpoint: `apns:production:${ios.token}`, transport: "apns", apnsEnv: "production", appId: "tech.playchess.app",
+        deviceId: ios.deviceId.toLowerCase(), appVersion: "1.0.0", platform: "ios_app", p256dh: null, auth: null, failures: 0, disabledAt: null,
+      });
+      assert.deepEqual([rows[1]!.transport, rows[1]!.apnsEnv, rows[1]!.platform], ["fcm", null, "android_app"]);
+      const list = await (await call(H.list.GET, m, "/api/me/push-subscriptions")).text();
+      assert.ok(!list.includes(String(ios.token)) && !list.includes(String(android.token)), "a token never leaves the server");
+      assert.deepEqual((JSON.parse(list) as { data: { items: { platform: string }[] } }).data.items.map((i) => i.platform).sort(), ["android_app", "ios_app"]);
+      const sent = await call(H.test.POST, m, `/api/me/push-subscriptions/${data.id}/test`, { method: "POST", params: { id: data.id } });
+      assert.equal(sent.status, 202);
+      const { notificationId } = (await sent.json()).data as { notificationId: string };
+      await owner.$executeRawUnsafe(`DELETE FROM notifications WHERE "referenceId" = $1`, notificationId);
+    });
+
+    it("a refreshed token replaces the install's row; the same token again re-enables it", async () => {
+      const m = await member();
+      const first = install();
+      await post(m, first);
+      const second = { ...first, token: randomBytes(32).toString("hex"), appVersion: "1.1.0" };
+      assert.equal((await post(m, second)).status, 201);
+      let rows = await rowsOf(m);
+      assert.deepEqual(rows.map((r) => [r.endpoint, r.appVersion]), [[`apns:production:${second.token}`, "1.1.0"]]);
+      await owner.$executeRawUnsafe(`UPDATE push_subscriptions SET failures = 5, "disabledAt" = now() WHERE "userId" = $1`, m.id);
+      await post(m, second);
+      rows = await rowsOf(m);
+      assert.deepEqual([rows.length, rows[0]!.failures, rows[0]!.disabledAt], [1, 0, null]);
+    });
+
+    it("a phone belongs to the account signed in on it; sign-out removes only the caller's row", async () => {
+      const a = await member();
+      const b = await member();
+      const phone = install();
+      await post(a, phone);
+      await post(b, { ...phone, token: randomBytes(32).toString("hex") });
+      assert.equal((await rowsOf(a)).length, 0, "the earlier account no longer gets this phone's notifications");
+      assert.equal((await rowsOf(b)).length, 1);
+      const del = (m: Member) => call(H.devices.DELETE, m, `${PATH}?deviceId=${phone.deviceId}`, { method: "DELETE" });
+      assert.equal((await del(a)).status, 204);
+      assert.equal((await rowsOf(b)).length, 1, "another account's row stays");
+      assert.equal((await del(b)).status, 204);
+      assert.equal((await rowsOf(b)).length, 0);
+      assert.equal((await del(b)).status, 204, "idempotent");
+    });
+
+    it("keeps the 20 newest devices", async () => {
+      const m = await member();
+      for (let i = 0; i < 21; i++) assert.equal((await post(m, install())).status, 201);
+      assert.equal((await rowsOf(m)).length, 20);
+    });
+
+    it("refuses another app, a malformed token and a body with keys; 503 while no app id is configured; 404 with the flag off", async () => {
+      const m = await member();
+      const codeOf = async (res: Response) => ((await res.json()) as { error: { code: string } }).error.code;
+      const other = await post(m, install({ appId: "com.example.other" }));
+      assert.equal(other.status, 400);
+      assert.equal(await codeOf(other), "validation_failed");
+      for (const bad of [{ token: "nothex" }, { apnsEnv: "prod" }, { keys: {} }, { deviceId: "" }, { transport: "web" }]) {
+        assert.equal((await post(m, install(bad))).status, 400, JSON.stringify(bad));
+      }
+      const off = await post(m, install(), {});
+      assert.equal(off.status, 503);
+      assert.equal(await codeOf(off), "not_configured");
+      process.env.FLAGS_OVERRIDE = "account-v3:off";
+      try {
+        assert.equal((await post(m, install())).status, 404);
+      } finally {
+        process.env.FLAGS_OVERRIDE = "account-v3:on";
+      }
+      assert.equal((await rowsOf(m)).length, 0);
+    });
+
+    it("the database refuses a row of a mixed shape", async () => {
+      const m = await member();
+      await assert.rejects(
+        owner.$executeRawUnsafe(
+          `INSERT INTO push_subscriptions ("referenceId", "userId", endpoint, transport, platform) VALUES ($1, $2, 'apns:x', 'apns', 'ios_app')`,
+          `cbad${run}`.padEnd(25, "0").slice(0, 25),
+          m.id,
+        ),
+        /push_subscriptions_transport_check/,
+      );
+    });
   });
 
   it("ME-18: a valid signed click sets clickedAt once; a bad signature changes nothing; always 204", async () => {

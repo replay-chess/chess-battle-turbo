@@ -31,11 +31,11 @@ describe("PATCH /api/me/onboarding (Postgres)", { skip: url ? false : "TEST_DATA
   const emails = [`onb-ct-a-${run}@example.test`, `onb-ct-b-${run}@example.test`, `onb-ct-c-${run}@example.test`];
   const ids: bigint[] = [];
 
-  const patch = (body: unknown) =>
+  const patch = (body: unknown, headers: Record<string, string> = {}) =>
     PATCH(
       request("/api/me/onboarding", {
         method: "PATCH",
-        headers: { "content-type": "application/json", origin: "http://localhost:3000" },
+        headers: { "content-type": "application/json", origin: "http://localhost:3000", ...headers },
         body: JSON.stringify(body),
       }),
       noParams(),
@@ -89,6 +89,27 @@ describe("PATCH /api/me/onboarding (Postgres)", { skip: url ? false : "TEST_DATA
       assert.equal(routeStatements(t.recorded), 1);
     } finally {
       t.restore();
+    }
+  });
+
+  it("a step from an app names the sign-up source of a new account that has none, after the response (docs/native 02)", async () => {
+    const clerkUserId = `user_onbct_${run}_2`;
+    const source = async () => (await db.user.findUniqueOrThrow({ where: { id: ids[2]! }, select: { signupSource: true } })).signupSource;
+    for (const [headers, expected] of [
+      [{}, null],
+      [{ "x-rc-client": "ios/1.0.0 (1)" }, "ios"],
+      [{ "x-rc-client": "android/1.0.0 (1)" }, "ios"],
+    ] as [Record<string, string>, string | null][]) {
+      const t = installTestDeps({ userId: clerkUserId, viewer: viewerFixture({ id: ids[2]!, clerkUserId }), clock: Date.now() });
+      try {
+        const res = await patch({ step: "goals" }, headers);
+        assert.equal(res.status, 200);
+        assert.equal(routeStatements(t.recorded), 1, "the step stays one statement");
+        for (const task of t.recorded.afterTasks) await task();
+      } finally {
+        t.restore();
+      }
+      assert.equal(await source(), expected, JSON.stringify(headers));
     }
   });
 

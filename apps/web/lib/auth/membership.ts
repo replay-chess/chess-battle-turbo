@@ -18,6 +18,7 @@ import {
   type TrialColumns,
 } from "../billing/entitlement-rules";
 import type { ProductCatalog } from "../billing/plans";
+import { storeOf } from "../billing/stores/ids";
 import { formatShellDate, paymentIssueStateOf } from "../shell/shell-user";
 
 const DAY_MS = 86_400_000;
@@ -118,6 +119,7 @@ export function entitlementOf(
 ): Entitlement {
   const isAdmin = facts.role === "ADMIN";
   const status = summary.status && CONTRACT_STATUSES.has(summary.status) ? (summary.status as SubscriptionStatus) : null;
+  const store = storeOf(summary.subscriptionId);
   return {
     state: membershipStateOf(summary),
     member: !facts.paywallEnabled || isAdmin || summary.entitled,
@@ -138,7 +140,9 @@ export function entitlementOf(
       eligible: !summary.trial.used && !summary.subscriptionId,
     },
     paymentIssue: paymentIssueOf(summary, facts.now),
-    hasBillingPortal: Boolean(facts.billingCustomerId),
+    hasBillingPortal: Boolean(facts.billingCustomerId) && !store,
+    // Sent only for a store-managed membership: a web member's payload stays as it was.
+    ...(store ? { managedBy: store } : {}),
   };
 }
 

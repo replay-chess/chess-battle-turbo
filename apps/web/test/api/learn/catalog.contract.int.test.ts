@@ -17,7 +17,9 @@ import { after, before, beforeEach, describe, it } from "node:test";
 import {
   AdminLegendsData,
   LegacyPickersData,
+  LegendDetail,
   LegendsData,
+  LessonsData,
   OpeningDetail,
   OpeningIndexData,
   OpeningsData,
@@ -62,6 +64,8 @@ describe("P8 catalogue, admin and internal routes (Postgres)", { skip: url ? fal
       (await import(path.join(WEB, "app/api", rel, "route.ts")))[method] as RouteHandler;
     routes = {
       legends: await load("legends", "GET"),
+      legendDetail: await load("catalog/legends/[slug]", "GET"),
+      lessons: await load("catalog/lessons", "GET"),
       openings: await load("openings", "GET"),
       opening: await load("openings/[slug]", "GET"),
       openingIndex: await load("openings/index", "GET"),
@@ -200,6 +204,56 @@ describe("P8 catalogue, admin and internal routes (Postgres)", { skip: url ? fal
     });
   });
 
+  // ── The native apps' legend page and lesson list (N1, N2) ───────────────────────────────────────────────────────
+  describe("GET /api/catalog/legends/{slug} and /api/catalog/lessons", () => {
+    it("N1: a legend with its lessons and playable positions; CDN tags; immutable only with the current v; 0 statements warm", async () => {
+      const path = "/api/catalog/legends/paul-morphy";
+      const cold = await call(routes.legendDetail!, path, { params: { slug: "paul-morphy" } });
+      assert.equal(cold.res.status, 200, await cold.res.clone().text());
+      const text = await cold.res.clone().text();
+      for (const key of ["legendMoveUci", "legendMoveSan", "legendMateMove", '"pgn"']) assert.ok(!text.includes(key), key);
+      const d = ok(LegendDetail).parse(await cold.res.json()).data;
+      assert.equal(d.short, "Morphy");
+      const cards = ok(LegendsData).parse(await (await call(routes.legends!, "/api/legends")).res.json()).data;
+      assert.deepEqual(d.card, cards.find((c) => c.slug === "paul-morphy"), "the same card as CAT-1");
+      assert.equal(d.positions.length, d.card.positionsCount);
+      assert.ok(d.positions.every((p) => /^vs .+, move \d+$/.test(p.title)), d.positions.map((p) => p.title).join("; "));
+      assert.ok(d.positions.every((p) => p.position.title.length > 0), "N5: every card has a title");
+      const opera = d.lessons.find((l) => l.slug === "morphy-opera-game");
+      assert.equal(opera?.title, "The Opera Game");
+      assert.equal(opera?.orient, "w");
+      assert.equal(cold.res.headers.get("vercel-cache-tag"), "legends,lessons,positions,legend:paul-morphy");
+      assert.equal(cold.res.headers.get("cache-control"), "public, max-age=0, must-revalidate");
+      assertCdnSafe(cold.res);
+      const current = await call(routes.legendDetail!, `${path}?v=${await version()}`, { params: { slug: "paul-morphy" } });
+      assert.equal(current.statements, 0);
+      assert.equal(current.res.headers.get("cache-control"), "public, max-age=31536000, immutable");
+    });
+
+    it("N1: an unknown legend → 404, a bad slug or an unknown query key → 400; errors are never cached", async () => {
+      const missing = await call(routes.legendDetail!, "/api/catalog/legends/no-such-legend", { params: { slug: "no-such-legend" } });
+      assert.equal(missing.res.status, 404);
+      assert.equal(missing.res.headers.get("cache-control"), "private, no-store");
+      assert.equal((await call(routes.legendDetail!, "/api/catalog/legends/Not_A_Slug", { params: { slug: "Not_A_Slug" } })).res.status, 400);
+      assert.equal((await call(routes.legendDetail!, "/api/catalog/legends/paul-morphy?x=1", { params: { slug: "paul-morphy" } })).res.status, 400);
+    });
+
+    it("N2: every published lesson with the path first; tags; no lesson content", async () => {
+      const { res } = await call(routes.lessons!, "/api/catalog/lessons");
+      assert.equal(res.status, 200, await res.clone().text());
+      const text = await res.clone().text();
+      const data = ok(LessonsData).parse(await res.json()).data;
+      const published = await db.$queryRaw<{ slug: string }[]>(Prisma.sql`SELECT slug FROM lessons WHERE "isPublished"`);
+      assert.deepEqual(data.lessons.map((l) => l.slug).sort(), published.map((l) => l.slug).sort());
+      assert.ok(data.path.length <= 5 && data.path.every((p) => data.lessons.some((l) => l.slug === p.slug)));
+      const opera = data.lessons.find((l) => l.slug === "morphy-opera-game");
+      assert.deepEqual([opera?.title, opera?.legendShort, opera?.year, opera?.initials], ["The Opera Game", "Morphy", 1858, "PM"]);
+      for (const key of ["steps", "checkpoint", "alsoAccept"]) assert.ok(!text.includes(key), `${key}: a lesson's content is for members`);
+      assert.equal(res.headers.get("vercel-cache-tag"), "lessons,legends");
+      assertCdnSafe(res);
+    });
+  });
+
   // ── CAT-3 ──────────────────────────────────────────────────────────────────────────────────────────────────────
   describe("CAT-3 GET /api/openings", () => {
     it("browse: page 1 = 48 + cursor + total; page 2 has no duplicate; tags; immutable with v", async () => {
@@ -272,7 +326,18 @@ describe("P8 catalogue, admin and internal routes (Postgres)", { skip: url ? fal
       assert.equal(detail.eco, "C50");
       assert.equal(detail.userColor, "w");
       assert.deepEqual(detail.plies.uci.slice(0, 5), ["e2e4", "e7e5", "g1f3", "b8c6", "f1c4"]);
-      assert.equal(res.headers.get("vercel-cache-tag"), "openings,opening:italian-game,openings:c");
+      assert.equal(res.headers.get("vercel-cache-tag"), "openings,opening:italian-game,openings:c,positions");
+      // Native N6: the opening's ref starts a game from it; the line, the legends who played it, the explanation.
+      const ref = (await db.$queryRaw<{ ref: string }[]>(Prisma.sql`SELECT "referenceId" AS ref FROM openings WHERE slug = 'italian-game'`))[0]!.ref;
+      assert.equal(detail.ref, ref);
+      assert.equal(detail.line, "1.e4 e5 2.Nf3 Nc6 3.Bc4");
+      assert.ok(Array.isArray(detail.prose));
+      const played = (await db.$queryRaw<{ eco: string; slug: string }[]>(Prisma.sql`
+        SELECT o.slug, p."ecoCode" AS eco FROM chess_positions p JOIN openings o ON o.eco = p."ecoCode" AND o."isActive" AND o.slug IS NOT NULL
+         WHERE p.slug = 'kasparov-topalov-1999' LIMIT 1`))[0]!;
+      const kt = ok(OpeningDetail).parse(await (await call(routes.opening!, `/api/openings/${played.slug}`, { params: { slug: played.slug } })).res.json()).data;
+      assert.deepEqual(kt.legends.find((l) => l.slug === "garry-kasparov"), { slug: "garry-kasparov", label: "Kasparov vs Topalov, 1999", initials: "GK" });
+      for (const key of ["legendMoveUci", "legendMoveSan", "legendMateMove", "d1d4"]) assert.ok(!JSON.stringify(kt).includes(key), key);
       const missing = await call(routes.opening!, "/api/openings/no-such-opening", { params: { slug: "no-such-opening" } });
       assert.equal(missing.res.status, 404);
       const badSlug = await call(routes.opening!, "/api/openings/Not_A_Slug", { params: { slug: "Not_A_Slug" } });
@@ -348,6 +413,7 @@ describe("P8 catalogue, admin and internal routes (Postgres)", { skip: url ? fal
       for (const key of ["legendMoveUci", "legendMoveSan", "legendMateMove", '"pgn"', '"d1d4"']) assert.ok(!text.includes(key), key);
       const detail = ok(PositionDetail).parse(await res.json()).data;
       assert.equal(detail.heroSide, "w");
+      assert.ok(Array.isArray(detail.articles), "native N8: the articles about the position");
       assert.equal(detail.startPly, 46);
       assert.equal(detail.prefixSans.split(" ").length, 46);
       assert.equal(detail.legendRefs.white?.slug, "garry-kasparov");

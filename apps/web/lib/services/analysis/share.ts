@@ -99,7 +99,7 @@ export function shareDtoOf(row: ShareRow, origin: string = siteOrigin()): ShareD
 
 /** The review payload's `share` block for the same row (ReviewDTO.share, `qk.review.detail`). */
 export function reviewShareOf(dto: ShareDTO): NonNullable<ReviewDTO["share"]> {
-  return { code: dto.code, url: dto.url, expiresAt: dto.expiresAt, showUsername: dto.showUsername };
+  return { code: dto.code, url: dto.url, imageUrl: dto.imageUrl, expiresAt: dto.expiresAt, showUsername: dto.showUsername };
 }
 
 // ── A10 ──────────────────────────────────────────────────────────────────────────────────────────────────────────

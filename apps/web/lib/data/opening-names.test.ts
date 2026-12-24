@@ -132,6 +132,7 @@ function reviewRow(s: Stored): ReviewRow {
     shareCode: null,
     shareShowUsername: null,
     shareExpiresAt: null,
+    shareImageVersion: null,
     comparisonStatus: null,
     comparisonUpdatedAt: null,
     mode: "IMPORTED",

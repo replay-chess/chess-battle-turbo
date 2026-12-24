@@ -14,7 +14,8 @@ import Link from "next/link";
 import { CookieSettingsButton } from "@/components/consent/CookieSettingsButton";
 import { MarketingFooter } from "@/components/marketing/Footer";
 import { OwnerContent, ownerContentOf } from "@/components/marketing/OwnerContent";
-import { LEGAL_NAV, type Block, type Inline, type LegalDoc, type LegalSection } from "@/content/legal/types";
+import { LEGAL_NAV, type Block, type Inline, type LegalDoc } from "@/content/legal/types";
+import { blockShows, visibleSections } from "@/content/legal/visible";
 import { cn } from "@/lib/utils";
 
 const LINK = "text-cb-text underline decoration-current/25 underline-offset-3 hover:decoration-current";
@@ -114,16 +115,6 @@ function DocSwitcher({ current }: { current: LegalDoc["id"] }) {
       ))}
     </nav>
   );
-}
-
-/** A block that shows something: anything but an owner slot the owner has not written yet. */
-function blockShows(b: Block): boolean {
-  return b.kind !== "owner" || ownerContentOf(b.slot, b.note) !== null;
-}
-
-/** The sections a visitor sees: a section whose blocks are all missing owner content is left out. */
-export function visibleSections(doc: LegalDoc): LegalSection[] {
-  return doc.sections.filter((s) => s.blocks.some(blockShows));
 }
 
 function Contents({ doc }: { doc: LegalDoc }) {

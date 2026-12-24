@@ -121,5 +121,8 @@ describe("fetchStoredConsent", () => {
     assert.equal(consentOfResponse({ data: { consent: { ...DOC, source: "x" } } }), null);
     assert.equal(consentOfResponse(null), null);
     assert.deepEqual(consentOfResponse({ data: { consent: DOC } }), DOC);
+    // A choice made in an iOS or Android app counts on the web too: the bar must not ask again.
+    const app = { ...DOC, source: "app" };
+    assert.deepEqual(consentOfResponse({ data: { consent: app } }), app);
   });
 });

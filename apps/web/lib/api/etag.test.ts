@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { fnv1a64, ifNoneMatchHit, quoteEtag, strongEtag } from "./etag";
+import { fnv1a64, ifNoneMatchHit, quoteEtag, strongEtag, viewerEtag } from "./etag";
 
 describe("etag", () => {
   it("fnv1a64 matches the reference vectors", () => {
@@ -25,6 +25,11 @@ describe("etag", () => {
     assert.equal(ifNoneMatchHit("*", tag), true);
     assert.equal(ifNoneMatchHit('"abd"', tag), false);
     assert.equal(ifNoneMatchHit(null, tag), false);
+  });
+  it("viewerEtag: two members at the same version never share a tag (native 01 B10)", () => {
+    const a = quoteEtag(viewerEtag({ ref: "cmembera" }, "g7-abc"));
+    assert.equal(a, '"cmembera-g7-abc"');
+    assert.equal(ifNoneMatchHit(a, quoteEtag(viewerEtag({ ref: "cmemberb" }, "g7-abc"))), false);
   });
   it("quoteEtag quotes bare tags only", () => {
     assert.equal(quoteEtag("v1"), '"v1"');

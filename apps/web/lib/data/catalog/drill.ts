@@ -5,12 +5,15 @@
 import "server-only";
 import * as Sentry from "@sentry/nextjs";
 import { buildDrill, type OpeningDrill as TrnDrill } from "@repo/chess-training/opening/line";
-import type { Letter, OpeningDetail } from "@repo/contracts/http/catalog";
+import type { Letter, OpeningDetail, OpeningLegend } from "@repo/contracts/http/catalog";
 import type { OpeningDrill } from "@repo/contracts/http/learn";
 import { ecoCategory } from "@/lib/catalog/eco";
+import { initialsOf } from "@/lib/catalog/legends";
 import type { OpeningVolumeRow } from "@/lib/catalog/openings";
-import { isMediaUrl } from "./explanation";
-import { memoByVersion, openingSlugIndex, openingsVolume } from "./volumes";
+import { heroLegendOf, isPublicPosition, type PositionVolumeRow } from "@/lib/catalog/positions";
+import { shortName } from "@/lib/catalog/titles";
+import { isMediaUrl, openingProse } from "./explanation";
+import { memoByVersion, openingSlugIndex, openingsVolume, positionsVolume } from "./volumes";
 
 function lineOf(row: OpeningVolumeRow): TrnDrill | null {
   try {
@@ -38,21 +41,39 @@ const plies = (line: TrnDrill) => ({
   fens: line.plies.map((p) => p.fen),
 });
 
-/** CAT-2 / S10: one opening with its teaching line, or null for an unknown slug. */
+/** S10 "Legends who played it": the first three public legend positions with this ECO code. */
+export function openingLegends(positions: readonly PositionVolumeRow[], eco: string): OpeningLegend[] {
+  const out: OpeningLegend[] = [];
+  for (const p of positions) {
+    if (out.length === 3) break;
+    const hero = heroLegendOf(p);
+    if (p.ecoCode !== eco || !hero || !isPublicPosition(p)) continue;
+    const players = `${shortName(p.white)} vs ${shortName(p.black)}`;
+    out.push({ slug: hero.slug, label: p.year ? `${players}, ${p.year}` : players, initials: initialsOf(hero.name) });
+  }
+  return out;
+}
+
+/** CAT-2 / S10: one opening with its teaching line, its legends and its explanation, or null for an unknown slug. */
 export async function getOpeningDetail(slug: string): Promise<OpeningDetail | null> {
-  const found = await rowAndLine(slug);
+  const [found, positions] = await Promise.all([rowAndLine(slug), positionsVolume()]);
   if (!found) return null;
   const { row, line, letter } = found;
+  const explanationUrl = row.explanationUrl && isMediaUrl(row.explanationUrl, process.env.NEXT_PUBLIC_MEDIA_URL) ? row.explanationUrl : null;
   return {
     slug: row.slug,
+    ref: row.ref,
     eco: row.eco,
     name: row.name.slice(0, 200),
+    line: row.line,
     family: letter,
     fen: row.fen,
     plies: plies(line),
     ideas: line.ideas,
     userColor: line.userColor,
-    explanationUrl: row.explanationUrl && isMediaUrl(row.explanationUrl, process.env.NEXT_PUBLIC_MEDIA_URL) ? row.explanationUrl : null,
+    explanationUrl,
+    legends: openingLegends(positions.data, row.eco),
+    prose: await openingProse(explanationUrl, row.slug),
   };
 }
 

@@ -83,7 +83,7 @@ test.describe("sign up · custom flow @p11 @smoke", () => {
     await expect(page).toHaveURL(authUrlPattern("/sign-up/verify", ".*redirect_url=%2Ftrain"), { timeout: 45_000 });
   });
 
-  test("source and plan reach Clerk's unsafeMetadata; one account_created", async ({ page, telemetry }) => {
+  test("source and plan reach Clerk's unsafeMetadata; account_created is counted without the account", async ({ page, telemetry }) => {
     stageBOnly(test, "signUpMetadata");
     stageBOnly(test, "accountCreatedOnce");
     const email = signUpAttemptEmail("stageb");
@@ -97,13 +97,16 @@ test.describe("sign up · custom flow @p11 @smoke", () => {
     await page.keyboard.type(CLERK_TEST_CODE);
     await expect(page).toHaveURL(/\/onboarding/, { timeout: 60_000 });
     const me = (await page.evaluate(() => fetch("/api/me", { cache: "no-store" }).then((r) => r.json()))) as { data: { user: { ref: string } } };
+    const ref = me.data.user.ref;
     const { createClerkClient } = await import("@clerk/nextjs/server");
     const clerk = createClerkClient({ secretKey: process.env.CLERK_SECRET_KEY! });
     const { data: users } = await clerk.users.getUserList({ emailAddress: [email] });
     try {
       expect(users[0]?.unsafeMetadata).toMatchObject({ signupSource: "pricing", planIntent: "yearly", v: 1 });
-      // The webhook and the first /api/me both ran; the sink holds exactly one account_created for the new ref.
-      await telemetry.expect("account_created", { method: "password", signup_source: "pricing" }, { source: "server", count: 1, distinctId: me.data.user.ref });
+      // The webhook and the first /api/me both ran. Nobody was asked yet, so the event is a count without the account
+      // (@repo/analytics/service-events); that it is sent once is lib/auth/account-created.int.test.ts's.
+      await telemetry.expect("account_created", { method: "password", signup_source: "pricing" }, { source: "server", distinctId: "system:service" });
+      expect((await telemetry.events("server")).filter((e) => e.event === "account_created" && e.distinctId === ref)).toEqual([]);
     } finally {
       if (users[0]) await clerk.users.deleteUser(users[0].id);
     }

@@ -5,7 +5,7 @@
 // prunes old ones (`pruneSupportRequests`).
 //
 // - Durable limits (D20): one statement on support_requests_createdAt_idx counts the last hour's rows by the IP hash
-//   (5) and by the email (3), SPAM rows included, so they survive the UNLOGGED rate_limit_buckets table emptying.
+//   (5), by the email (3) and by the signed-in user (5), SPAM rows included, so they survive the UNLOGGED rate_limit_buckets table emptying.
 // - Honeypot: a filled `website` stores the row as SPAM and answers a real-looking reference; nothing is sent.
 // - Reference `RC-<20000 + id>` (contactReference): sequential, it reveals only message volume, never an access key.
 // - Delivery: the support copy (to SUPPORT_INBOX, reply-to the visitor) and, while fewer than 20 messages were sent
@@ -20,6 +20,7 @@ import { buildContactContext, type ContactContextV1 } from "@repo/db/json";
 import {
   CONTACT_LIMIT_PER_EMAIL_HOUR,
   CONTACT_LIMIT_PER_IP_HOUR,
+  CONTACT_LIMIT_PER_USER_HOUR,
   CONTACT_TOPIC_DB,
   contactReference,
   type ContactRequest,
@@ -124,29 +125,42 @@ export function emailLimitKey(email: string): string {
 const EMAIL_KEY_SQL = Prisma.sql`(split_part(split_part(email, '@', 1), '+', 1) || '@' || split_part(email, '@', 2))`;
 
 /**
- * Counts of the last hour by IP hash and by email key, and for each limit the row whose ageing out brings its count
+ * Counts of the last hour by IP hash, by email key and by signed-in user (`userId` null = signed out: no such limit),
+ * and for each limit the row whose ageing out brings its count
  * back under the limit (FIX-1, verify-1 correctness 3): the (count − limit + 1)-th oldest of THAT limit's rows, so the
  * Retry-After of a 429 is never shorter than the wait the tripped limit needs.
  */
-export function durableCountsSql(ipHash: string | null, email: string, now: Date): Prisma.Sql {
+export function durableCountsSql(ipHash: string | null, email: string, now: Date, userId: bigint | null = null): Prisma.Sql {
   const key = emailLimitKey(email);
   return Prisma.sql`
     WITH recent AS (
-      SELECT "ipHash" = ${ipHash} AS ip_hit, ${EMAIL_KEY_SQL} = ${key} AS email_hit, "createdAt"
+      SELECT "ipHash" = ${ipHash} AS ip_hit, ${EMAIL_KEY_SQL} = ${key} AS email_hit,
+             "userId" = ${userId}::bigint AS user_hit, "createdAt"
         FROM support_requests
        WHERE "createdAt" > ${now}::timestamp(3) - interval '1 hour'
     )
     SELECT count(*) FILTER (WHERE ip_hit)::int AS by_ip,
            count(*) FILTER (WHERE email_hit)::int AS by_email,
+           count(*) FILTER (WHERE user_hit)::int AS by_user,
            (array_agg("createdAt" ORDER BY "createdAt") FILTER (WHERE ip_hit))
              [greatest(count(*) FILTER (WHERE ip_hit) - ${CONTACT_LIMIT_PER_IP_HOUR}::int + 1, 1)] AS frees_ip,
            (array_agg("createdAt" ORDER BY "createdAt") FILTER (WHERE email_hit))
-             [greatest(count(*) FILTER (WHERE email_hit) - ${CONTACT_LIMIT_PER_EMAIL_HOUR}::int + 1, 1)] AS frees_email
+             [greatest(count(*) FILTER (WHERE email_hit) - ${CONTACT_LIMIT_PER_EMAIL_HOUR}::int + 1, 1)] AS frees_email,
+           (array_agg("createdAt" ORDER BY "createdAt") FILTER (WHERE user_hit))
+             [greatest(count(*) FILTER (WHERE user_hit) - ${CONTACT_LIMIT_PER_USER_HOUR}::int + 1, 1)] AS frees_user
       FROM recent
-     WHERE ip_hit OR email_hit`;
+     WHERE ip_hit OR email_hit OR user_hit`;
 }
 
-export type DurableCounts = { by_ip: number; by_email: number; frees_ip: Date | null; frees_email: Date | null };
+export type DurableCounts = {
+  by_ip: number;
+  by_email: number;
+  /** Rows of the signed-in sender (0 signed out). */
+  by_user?: number;
+  frees_ip: Date | null;
+  frees_email: Date | null;
+  frees_user?: Date | null;
+};
 
 /** Null when the request may go on; else the Retry-After of the limit(s) it tripped (the longest wait). */
 export function durableRetryAfter(counts: DurableCounts | undefined, now: Date): number | null {
@@ -154,6 +168,7 @@ export function durableRetryAfter(counts: DurableCounts | undefined, now: Date):
   const waits: number[] = [];
   if (counts.by_ip >= CONTACT_LIMIT_PER_IP_HOUR) waits.push(retryAfterFromOldest(counts.frees_ip ? new Date(counts.frees_ip) : null, now));
   if (counts.by_email >= CONTACT_LIMIT_PER_EMAIL_HOUR) waits.push(retryAfterFromOldest(counts.frees_email ? new Date(counts.frees_email) : null, now));
+  if ((counts.by_user ?? 0) >= CONTACT_LIMIT_PER_USER_HOUR) waits.push(retryAfterFromOldest(counts.frees_user ? new Date(counts.frees_user) : null, now));
   return waits.length ? Math.max(...waits) : null;
 }
 
@@ -219,7 +234,7 @@ export type CreateOutcome = {
 
 export async function createSupportRequest(db: SupportDb, input: CreateInput): Promise<CreateOutcome> {
   const { body, now } = input;
-  const [counts] = await db.$queryRaw<DurableCounts[]>(durableCountsSql(input.ipHash, body.email, now));
+  const [counts] = await db.$queryRaw<DurableCounts[]>(durableCountsSql(input.ipHash, body.email, now, input.viewer?.id ?? null));
   const retryAfterSec = durableRetryAfter(counts, now);
   if (retryAfterSec !== null) throw new ApiError("rate_limited", { retryAfterSec });
   const spam = !!body.website && body.website.trim().length > 0;

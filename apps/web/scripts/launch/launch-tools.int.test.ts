@@ -164,7 +164,7 @@ describe("launch data path and tools (real databases)", { skip: BASE ? false : "
     }
   });
 
-  it("posthog-alias (B-L3) sends one alias and one $set per non-system user to the sink, and one audit row", async () => {
+  it("posthog-alias (B-L3) sends one alias and one $set per non-system user who allows analytics to the sink, and one audit row", async () => {
     const sink = createPosthogSink();
     const port = await sink.listen(0, "127.0.0.1");
     try {
@@ -176,18 +176,30 @@ describe("launch data path and tools (real databases)", { skip: BASE ? false : "
       const old = await withDb(DB.new, (c) =>
         rows<{ g: string; admin: boolean }>(c, `SELECT "googleId" AS g, (role = 'ADMIN') AS admin FROM users WHERE "googleId" NOT LIKE 'system:%' AND "googleId" <> '' ORDER BY id`),
       );
-      const known = old.filter((x, i) => x.admin || i % 2 === 0);
-      await fetch(`${origin}/batch/`, { method: "POST", body: JSON.stringify({ api_key: "phc_old", batch: known.map((x) => ({ event: "$pageview", distinct_id: x.g })) }) });
+      const persons = old.filter((x, i) => x.admin || i % 2 === 0);
+      // Everyone allows analytics but one old PostHog person, who said no: nothing is sent for that account.
+      const refused = persons.find((x) => !x.admin)!;
+      await withDb(DB.new, (c) =>
+        rows(
+          c,
+          `INSERT INTO user_settings ("userId", consent, "updatedAt")
+           SELECT id, jsonb_build_object('v', 1, 'analytics', "googleId" <> '${refused.g}', 'replay', false, 'marketing', false, 'at', '2026-12-16T00:00:00.000Z', 'source', 'banner'), now()
+             FROM users WHERE "googleId" NOT LIKE 'system:%'
+           ON CONFLICT ("userId") DO UPDATE SET consent = EXCLUDED.consent RETURNING "userId"`,
+        ),
+      );
+      const known = persons.filter((x) => x.g !== refused.g);
+      await fetch(`${origin}/batch/`, { method: "POST", body: JSON.stringify({ api_key: "phc_old", batch: persons.map((x) => ({ event: "$pageview", distinct_id: x.g })) }) });
       assert.equal(await posthogMain(["--apply"], env, () => undefined), 0);
       const aliases = sink.events.filter((e) => e.event === "$create_alias");
-      assert.equal(aliases.length, known.length, "only users who already are PostHog persons");
+      assert.equal(aliases.length, known.length, "only users who already are PostHog persons and allow analytics");
       assert.ok(known.length < people);
       assert.deepEqual(new Set(aliases.map((e) => (e.properties as { alias: string }).alias)), new Set(known.map((x) => x.g)));
       assert.equal(sink.events.filter((e) => e.event === "$set" && (e.properties.$set as { is_internal?: boolean }).is_internal).length, 3, "the three admins are internal");
       const refs = new Set(await withDb(DB.new, (c) => rows<{ r: string }>(c, `SELECT "referenceId" AS r FROM users`)).then((x) => x.map((y) => y.r)));
       assert.ok(aliases.every((e) => refs.has(String(e.distinct_id))), "distinct ids are the new referenceIds");
       const [audit] = await withDb(DB.new, (c) => rows<{ meta: unknown }>(c, `SELECT meta FROM audit_logs WHERE action = 'backfill.posthog_alias' ORDER BY id DESC LIMIT 1`));
-      assert.deepEqual(audit!.meta, { users: people, persons: known.length, events: known.length * 2 });
+      assert.deepEqual(audit!.meta, { users: people - 1, persons: known.length, events: known.length * 2 });
     } finally {
       sink.server.close();
     }

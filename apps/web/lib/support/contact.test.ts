@@ -10,6 +10,7 @@ import {
   CONTACT_EMAIL_MAX,
   CONTACT_LIMIT_PER_EMAIL_HOUR,
   CONTACT_LIMIT_PER_IP_HOUR,
+  CONTACT_LIMIT_PER_USER_HOUR,
   CONTACT_MESSAGE_MAX,
   CONTACT_MESSAGE_MIN,
   CONTACT_NAME_MAX,
@@ -114,6 +115,14 @@ describe("reference and pure helpers", () => {
     assert.equal(durableRetryAfter({ by_ip: 5, by_email: 3, frees_ip: ago(40), frees_email: ago(10) }, NOW), 3000);
   });
 
+  it("a signed-in sender has a limit of their own (docs/native B1); the longest wait wins", () => {
+    const ago = (min: number) => new Date(NOW.getTime() - min * 60_000);
+    const base = { by_ip: 0, by_email: 0, frees_ip: null, frees_email: null };
+    assert.equal(durableRetryAfter({ ...base, by_user: CONTACT_LIMIT_PER_USER_HOUR - 1, frees_user: ago(50) }, NOW), null);
+    assert.equal(durableRetryAfter({ ...base, by_user: CONTACT_LIMIT_PER_USER_HOUR, frees_user: ago(50) }, NOW), 600);
+    assert.equal(durableRetryAfter({ ...base, by_user: CONTACT_LIMIT_PER_USER_HOUR, frees_user: ago(50), by_email: 3, frees_email: ago(20) }, NOW), 2400);
+  });
+
   it("retry-after counts to the oldest counted row's hour", () => {
     assert.equal(retryAfterFromOldest(new Date(NOW.getTime() - 50 * 60_000), NOW), 600);
     assert.equal(retryAfterFromOldest(new Date(NOW.getTime() - 3_600_000), NOW), 1);
@@ -205,6 +214,7 @@ describe("createSupportRequest", () => {
 
   for (const [label, counts] of [
     ["the IP hash", { by_ip: CONTACT_LIMIT_PER_IP_HOUR, by_email: 0, frees_ip: new Date(NOW.getTime() - 40 * 60_000), frees_email: null }],
+    ["the member", { by_ip: 0, by_email: 0, by_user: CONTACT_LIMIT_PER_USER_HOUR, frees_ip: null, frees_email: null, frees_user: new Date(NOW.getTime() - 40 * 60_000) }],
     ["the email", { by_ip: 0, by_email: CONTACT_LIMIT_PER_EMAIL_HOUR, frees_ip: null, frees_email: new Date(NOW.getTime() - 40 * 60_000) }],
   ] as const) {
     it(`durable limit by ${label}: 429 rate_limited with the seconds until that limit frees a slot, nothing inserted`, async () => {

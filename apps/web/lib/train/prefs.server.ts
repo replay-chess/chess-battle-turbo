@@ -30,6 +30,19 @@ export interface TrainPrefsEffects {
   reminder: { previous: number | null; next: number | null } | null;
 }
 
+/** The six fields as Settings › Training and GET /api/train/prefs show them (one PK read; defaults without a row). */
+export async function readTrainPrefs(viewer: Viewer, deps: TrainDeps = trainDeps()): Promise<TrainPrefs> {
+  const profile = await readProfile(deps.db, viewer);
+  return {
+    timeZone: timeZoneOf(viewer),
+    dayStartHour: profile.dayStartHour,
+    releaseHour: profile.releaseHour,
+    bankDailyCap: profile.bankDailyCap,
+    newPerDay: profile.newPerDay,
+    autoGrade: profile.autoGrade,
+  };
+}
+
 export async function updatePrefs(viewer: Viewer, patch: TrainPrefsPatch, deps: TrainDeps = trainDeps(), now?: Date): Promise<TrainPrefs> {
   return (await updatePrefsWithEffects(viewer, patch, deps, now)).prefs;
 }

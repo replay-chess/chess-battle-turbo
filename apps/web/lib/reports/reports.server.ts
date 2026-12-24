@@ -6,22 +6,36 @@
 // must be visible to the viewer: a mistake of theirs, or a puzzle in one of their cards, attempts or sessions; else 404.
 // A mistake is named by its referenceId or by the viewer's card key (`m_…`, what the runner holds: `TrainItem` carries
 // the card, not the mistake); both resolve to the mistake's referenceId, which is what is stored and deduplicated.
-// The note is stored as text (rendered escaped by P12's admin queue). P10 adds the `user` / `game` branches here.
+// The note is stored as text (rendered escaped by P12's admin queue). P10 adds the `user` / `game` branches here, the
+// native apps `coach_answer` (docs/native R16: one of the viewer's own coach answers, stored as COACH_MESSAGE) and
+// `shared_position` (a live share of someone else, stored as POSITION with the share code; BACKEND-COMPLIANCE.md C14).
 import { Prisma } from "@repo/db";
 import { newGameRef } from "@repo/db/games";
 import {
   REPORT_DAILY,
   isContentReport,
+  type CoachAnswerReportBody,
   type ContentReportBody,
   type GameReportBody,
   type ReportBody,
   type ReportResult,
+  type SharedPositionReportBody,
   type UserReportBody,
 } from "@repo/contracts/http/reports";
 import { ApiError } from "@/lib/api/api-error";
 import type { Viewer } from "@/lib/auth/viewer";
 import { DataError } from "@/lib/data/errors";
 import { asDate, at, LOCK_REPORT, memberLockSql, num, trainDeps, type TrainDeps } from "@/lib/train/db.server";
+
+type RecentReports = { n24: number; oldest: unknown; dupRef: string | null };
+
+/** The durable daily limit: 429 until the oldest report of the window is a day old. */
+function assertDailyReports(r: RecentReports | undefined, now: Date): void {
+  if (num(r?.n24) < REPORT_DAILY.limit) return;
+  const oldest = asDate(r?.oldest) ?? now;
+  const retryAfterSec = Math.max(1, Math.ceil((oldest.getTime() + REPORT_DAILY.windowSec * 1000 - now.getTime()) / 1000));
+  throw new ApiError("rate_limited", { retryAfterSec, details: { reason: "report_limit" } });
+}
 
 const TARGET_DB = { mistake: "MISTAKE", puzzle: "PUZZLE" } as const;
 
@@ -77,17 +91,89 @@ async function createPlayerReport(
   const reportedUserId = BigInt(found.id);
   return deps.tx(async (db) => {
     await db.$queryRaw(memberLockSql(LOCK_REPORT, viewer.id));
-    const r = (await db.$queryRaw<{ n24: number; oldest: unknown; dupRef: string | null }[]>(recentPlayerReportsSql(viewer.id, now, reportedUserId)))[0];
+    const r = (await db.$queryRaw<RecentReports[]>(recentPlayerReportsSql(viewer.id, now, reportedUserId)))[0];
     if (r?.dupRef) return { status: 200 as const, body: { ref: r.dupRef, duplicate: true } };
-    if (num(r?.n24) >= REPORT_DAILY.limit) {
-      const oldest = asDate(r?.oldest) ?? now;
-      const retryAfterSec = Math.max(1, Math.ceil((oldest.getTime() + REPORT_DAILY.windowSec * 1000 - now.getTime()) / 1000));
-      throw new ApiError("rate_limited", { retryAfterSec, details: { reason: "report_limit" } });
-    }
+    assertDailyReports(r, now);
     const ref = newGameRef(now.getTime());
     const targetType = body.targetType === "user" ? "USER" : "GAME";
     await db.$executeRaw(Prisma.sql`INSERT INTO reports ("referenceId", "reporterId", "targetType", "targetRef", "reportedUserId", reason, note, status, "createdAt")
       VALUES (${ref}, ${viewer.id}, ${targetType}::"ReportTarget", ${body.targetRef}, ${reportedUserId}, ${body.reason.toUpperCase()}::"ReportReason",
+              ${body.note ?? null}, 'OPEN', ${at(now)})`);
+    return { status: 201 as const, body: { ref, duplicate: false } };
+  });
+}
+
+// ── Coach answers (docs/native R16, 12-toolchain-and-stores.md §8 item 1) ──────────────────────────────────────────
+const COACH_REASON_DB = { offensive: "ABUSE", wrong: "TEXT_WRONG", other: "OTHER" } as const;
+
+/** The answer when it is one of the viewer's own conversations (`coach_messages_referenceId_key`). */
+export function coachAnswerTargetSql(userId: bigint, ref: string): Prisma.Sql {
+  return Prisma.sql`SELECT "referenceId" AS ref FROM coach_messages
+    WHERE "referenceId" = ${ref} AND "userId" = ${userId} AND role = 'COACH' LIMIT 1`;
+}
+
+/** The viewer's reports of the last 24 h (count, oldest) and an earlier report of the same answer. */
+export function recentCoachAnswerReportsSql(userId: bigint, now: Date, ref: string): Prisma.Sql {
+  return Prisma.sql`SELECT count(*)::int AS n24, min("createdAt") AS oldest,
+      (array_agg("referenceId" ORDER BY "createdAt") FILTER (WHERE "targetType" = 'COACH_MESSAGE'::"ReportTarget" AND "targetRef" = ${ref}))[1] AS "dupRef"
+    FROM reports WHERE "reporterId" = ${userId} AND "createdAt" > ${at(now)} - make_interval(secs => ${REPORT_DAILY.windowSec}::int)`;
+}
+
+async function createCoachAnswerReport(
+  viewer: Viewer,
+  body: CoachAnswerReportBody,
+  now: Date,
+  deps: TrainDeps,
+): Promise<{ status: 200 | 201; body: ReportResult }> {
+  const found = (await deps.db.$queryRaw<{ ref: string }[]>(coachAnswerTargetSql(viewer.id, body.targetRef)))[0];
+  if (!found) throw new DataError("not_found");
+  return deps.tx(async (db) => {
+    await db.$queryRaw(memberLockSql(LOCK_REPORT, viewer.id));
+    const r = (await db.$queryRaw<RecentReports[]>(recentCoachAnswerReportsSql(viewer.id, now, found.ref)))[0];
+    if (r?.dupRef) return { status: 200 as const, body: { ref: r.dupRef, duplicate: true } };
+    assertDailyReports(r, now);
+    const ref = newGameRef(now.getTime());
+    await db.$executeRaw(Prisma.sql`INSERT INTO reports ("referenceId", "reporterId", "targetType", "targetRef", reason, note, status, "createdAt")
+      VALUES (${ref}, ${viewer.id}, 'COACH_MESSAGE'::"ReportTarget", ${found.ref}, ${COACH_REASON_DB[body.reason]}::"ReportReason",
+              ${body.note ?? null}, 'OPEN', ${at(now)})`);
+    return { status: 201 as const, body: { ref, duplicate: false } };
+  });
+}
+
+// ── Shared positions (docs/native/BACKEND-COMPLIANCE.md C14) ───────────────────────────────────────────────────────
+// Stored as the enum's POSITION with the 8-character share code as `targetRef` (a catalogue position has a cuid there,
+// so the two never meet) and the sharer as `reportedUserId`, also when the page hides their name.
+
+/** A live shared position and who shares it (null when the account is gone). */
+export function sharedPositionTargetSql(code: string): Prisma.Sql {
+  return Prisma.sql`SELECT code, "ownerId" FROM shares WHERE code = ${code} AND kind = 'POSITION' AND "revokedAt" IS NULL LIMIT 1`;
+}
+
+/** The viewer's reports of the last 24 h (count, oldest) and an earlier report of the same shared position. */
+export function recentSharedPositionReportsSql(userId: bigint, now: Date, code: string): Prisma.Sql {
+  return Prisma.sql`SELECT count(*)::int AS n24, min("createdAt") AS oldest,
+      (array_agg("referenceId" ORDER BY "createdAt") FILTER (WHERE "targetType" = 'POSITION'::"ReportTarget" AND "targetRef" = ${code}))[1] AS "dupRef"
+    FROM reports WHERE "reporterId" = ${userId} AND "createdAt" > ${at(now)} - make_interval(secs => ${REPORT_DAILY.windowSec}::int)`;
+}
+
+async function createSharedPositionReport(
+  viewer: Viewer,
+  body: SharedPositionReportBody,
+  now: Date,
+  deps: TrainDeps,
+): Promise<{ status: 200 | 201; body: ReportResult }> {
+  const found = (await deps.db.$queryRaw<{ code: string; ownerId: bigint | null }[]>(sharedPositionTargetSql(body.targetRef)))[0];
+  if (!found) throw new DataError("not_found");
+  const ownerId = found.ownerId === null ? null : BigInt(found.ownerId);
+  if (ownerId === viewer.id) throw new ApiError("validation_failed", { message: "You can't report your own position.", details: { reason: "self" } });
+  return deps.tx(async (db) => {
+    await db.$queryRaw(memberLockSql(LOCK_REPORT, viewer.id));
+    const r = (await db.$queryRaw<RecentReports[]>(recentSharedPositionReportsSql(viewer.id, now, found.code)))[0];
+    if (r?.dupRef) return { status: 200 as const, body: { ref: r.dupRef, duplicate: true } };
+    assertDailyReports(r, now);
+    const ref = newGameRef(now.getTime());
+    await db.$executeRaw(Prisma.sql`INSERT INTO reports ("referenceId", "reporterId", "targetType", "targetRef", "reportedUserId", reason, note, status, "createdAt")
+      VALUES (${ref}, ${viewer.id}, 'POSITION'::"ReportTarget", ${found.code}, ${ownerId}, ${body.reason.toUpperCase()}::"ReportReason",
               ${body.note ?? null}, 'OPEN', ${at(now)})`);
     return { status: 201 as const, body: { ref, duplicate: false } };
   });
@@ -135,6 +221,8 @@ export async function createReport(
   playerFlag: PlayerReportFlag = defaultPlayerReportFlag,
 ): Promise<{ status: 200 | 201; body: ReportResult }> {
   // P10's `user` / `game` branches (phase-10 §7.3 SYS-6).
+  if (body.targetType === "coach_answer") return createCoachAnswerReport(viewer, body, now, deps);
+  if (body.targetType === "shared_position") return createSharedPositionReport(viewer, body, now, deps);
   if (!isContentReport(body)) return createPlayerReport(viewer, body, now, deps, playerFlag);
   const target = TARGET_DB[body.targetType];
   const visible = await deps.db.$queryRaw<{ ref: string | null }[]>(reportTargetSql(viewer.id, body));
@@ -145,13 +233,9 @@ export async function createReport(
   // (FIX-1; there is no unique key for "within 24 h").
   return deps.tx(async (db) => {
     await db.$queryRaw(memberLockSql(LOCK_REPORT, viewer.id));
-    const r = (await db.$queryRaw<{ n24: number; oldest: unknown; dupRef: string | null }[]>(recentReportsSql(viewer.id, now, body)))[0];
+    const r = (await db.$queryRaw<RecentReports[]>(recentReportsSql(viewer.id, now, body)))[0];
     if (r?.dupRef) return { status: 200 as const, body: { ref: r.dupRef, duplicate: true } };
-    if (num(r?.n24) >= REPORT_DAILY.limit) {
-      const oldest = asDate(r?.oldest) ?? now;
-      const retryAfterSec = Math.max(1, Math.ceil((oldest.getTime() + REPORT_DAILY.windowSec * 1000 - now.getTime()) / 1000));
-      throw new ApiError("rate_limited", { retryAfterSec, details: { reason: "report_limit" } });
-    }
+    assertDailyReports(r, now);
     const ref = newGameRef(now.getTime());
     await db.$executeRaw(Prisma.sql`INSERT INTO reports ("referenceId", "reporterId", "targetType", "targetRef", fen, reason, note, status, "createdAt")
       VALUES (${ref}, ${viewer.id}, ${target}::"ReportTarget", ${targetRef}, ${body.fen}, ${body.reason.toUpperCase()}::"ReportReason",

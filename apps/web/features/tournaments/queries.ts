@@ -362,6 +362,7 @@ export function useLeaveTournament(slug: string) {
         state: "not_participant",
         currentGameRef: null,
         inviteUrl: prev?.isHost ? prev.inviteUrl : null,
+        accessCode: prev?.isHost ? prev.accessCode : null,
         entitled: prev?.entitled ?? false,
       });
     },

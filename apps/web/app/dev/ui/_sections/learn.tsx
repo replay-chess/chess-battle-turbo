@@ -38,6 +38,7 @@ const TC_32 = { initialSeconds: 180, incrementSeconds: 2 };
 const POSITIONS: PositionCard[] = [
   {
     slug: "kasparov-topalov-1999",
+    title: "Kasparov vs Topalov",
     white: "Kasparov",
     black: "Topalov",
     event: "Wijk aan Zee",
@@ -53,6 +54,7 @@ const POSITIONS: PositionCard[] = [
   },
   {
     slug: "byrne-fischer-1956",
+    title: "D. Byrne vs Fischer",
     white: "D. Byrne",
     black: "Fischer",
     event: "Rosenwald Memorial, New York",
@@ -68,6 +70,7 @@ const POSITIONS: PositionCard[] = [
   },
   {
     slug: "anderssen-kieseritzky-1851",
+    title: "Anderssen vs Kieseritzky",
     white: "Anderssen",
     black: "Kieseritzky",
     event: "London",
@@ -83,6 +86,7 @@ const POSITIONS: PositionCard[] = [
   },
   {
     slug: "topalov-shirov-1998",
+    title: "Topalov vs Shirov",
     white: "Topalov",
     black: "Shirov",
     event: "Linares",
@@ -101,6 +105,7 @@ const POSITIONS: PositionCard[] = [
 const OPERA_FEN = "rn2kb1r/p3qppp/2p2n2/1p2p1B1/2B1P3/1QN5/PPP2PPP/R3K2R w KQkq - 0 10";
 const OPERA: PositionCard = {
   slug: "opera-game",
+  title: "The Opera Game",
   white: "Morphy",
   black: "Duke Karl of Brunswick and Count Isouard",
   event: "Paris Opera",

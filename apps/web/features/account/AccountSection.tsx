@@ -14,6 +14,7 @@ import { CONSENT_BAR } from "@/lib/p11/switches";
 import { useAccountEvents } from "@/lib/realtime/handlers/account";
 import { AccountLayout, DeleteRowView, DisplayRowView, GoogleRowView, PasswordRowView, PrivacyGroup, RaceBanner, type ClerkFacts } from "./AccountRows";
 import type { DateFmt } from "./copy";
+import { AiPermissionRow } from "./AiPermissionRow";
 import { deletionPreviewQuery, myProfileQuery } from "./data";
 import { EmailChange } from "./EmailChange";
 import { ExportRow } from "./ExportRow";
@@ -57,7 +58,15 @@ function useDeleteModal(): [boolean, () => void, () => void] {
   return [open, show, hide];
 }
 
-export function AccountSection({ emailMasked, fmt, consentBar = CONSENT_BAR }: { emailMasked: string; fmt: DateFmt; consentBar?: boolean }) {
+export type AccountSectionProps = {
+  emailMasked: string;
+  fmt: DateFmt;
+  consentBar?: boolean;
+  /** Whether the AI coach is allowed; null while the website does not ask (COACH_AI_PERMISSION, the default). */
+  aiAllowed?: boolean | null;
+};
+
+export function AccountSection({ emailMasked, fmt, consentBar = CONSENT_BAR, aiAllowed = null }: AccountSectionProps) {
   useAccountEvents();
   const qc = useQueryClient();
   const { user } = useUser();
@@ -94,7 +103,9 @@ export function AccountSection({ emailMasked, fmt, consentBar = CONSENT_BAR }: {
       username={<UsernameField fmt={fmt} onRace={setRace} />}
       display={<DisplayRowView summary={display} />}
       visibility={<VisibilityControl />}
-      privacy={consentBar ? <PrivacyGroup /> : null}
+      privacy={
+        consentBar || aiAllowed !== null ? <PrivacyGroup cookies={consentBar}>{aiAllowed !== null ? <AiPermissionRow allowed={aiAllowed} /> : null}</PrivacyGroup> : null
+      }
       exportRow={<ExportRow fmt={fmt} focusRef={exportRef} />}
       deleteRow={<DeleteRowView ref={deleteRef} onOpen={openDelete} onIntent={() => void qc.prefetchQuery(deletionPreviewQuery())} />}
       overlays={

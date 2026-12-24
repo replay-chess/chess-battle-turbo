@@ -59,6 +59,7 @@ describe("GET /api/me", () => {
     assert.equal(body.data.entitlement.trial.daysLeft, 3);
     assert.equal(typeof body.data.flags["shell-v3"], "boolean");
     assert.equal(body.data.buildId, "dev");
+    assert.equal(body.data.catalogVersion, "0a1b2c3d");
     assert.equal(t.recorded.viewerCalls, 1);
     // Nothing server-only leaks (billing facts, ids).
     const text = JSON.stringify(body);
@@ -66,6 +67,20 @@ describe("GET /api/me", () => {
 
     const again = await getMe(request("/api/me", { headers: { "if-none-match": etag! } }), noParams());
     assert.equal(again.status, 304);
+  });
+
+  it("native 01 B8: a new catalogue version changes the tag; when it cannot be read the viewer still answers, without it", async () => {
+    const member = { userId: "user_1", viewer: viewerFixture() };
+    deps(member);
+    const one = await getMe(request("/api/me"), noParams());
+    deps({ ...member, overrides: { catalogVersion: async () => "ffffffff" } });
+    const next = await getMe(request("/api/me", { headers: { "if-none-match": one.headers.get("etag")! } }), noParams());
+    assert.equal(next.status, 200);
+    assert.equal(ok(MeData).parse(await next.json()).data.catalogVersion, "ffffffff");
+    deps({ ...member, overrides: { catalogVersion: async () => Promise.reject(new Error("cache down")) } });
+    const without = await getMe(request("/api/me"), noParams());
+    assert.equal(without.status, 200);
+    assert.equal("catalogVersion" in ok(MeData).parse(await without.json()).data, false);
   });
 
   it("regression: trial-eligible-ignores-ledger (FIX-1): trial.eligible asks the trial ledger, only while the row says eligible", async () => {

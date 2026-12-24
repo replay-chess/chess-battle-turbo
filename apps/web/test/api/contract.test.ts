@@ -19,6 +19,9 @@ import type { RouteHandler } from "@/lib/api/route";
 import { route } from "@/lib/api/route";
 import { p11SwitchOf } from "@/lib/p11/api-gate";
 import { createMemoryProvider } from "@/lib/billing/providers/memory";
+import { appleNotification, appleTx, TEST_BUNDLE } from "@/lib/billing/stores/testing/apple";
+import { fakeGoogle, PLAY_PRODUCTS, PUSH_ACCOUNT, TEST_PACKAGE } from "@/lib/billing/stores/testing/google";
+import { testChain } from "@/lib/billing/stores/testing/x509";
 import { WORKER_SIGNED_ROUTE_IDS } from "@/lib/auth/internal-worker";
 import { SOCKET_SIGNED_ROUTE_IDS } from "@/lib/auth/internal-socket";
 import { parseKeyRing, signInternal } from "@repo/contracts/internal/auth";
@@ -92,6 +95,42 @@ function signedWebhook(def: EndpointDef): { headers: Record<string, string>; bod
   };
 }
 
+/**
+ * The stores' notifications carry their proof inside (Apple) or as Google's OIDC token, and "no secret" is the switch
+ * that is off. `forged`: a complete delivery signed by a certificate chain or a token that is not the store's.
+ */
+function storeWebhook(id: string): { on: Record<string, string>; forged: { headers: Record<string, string>; body: string }[] } | null {
+  const json = { "content-type": "application/json" };
+  if (id === "webhook.appStore") {
+    return {
+      on: { BILLING_STORE_PURCHASES: "on", APP_STORE_BUNDLE_ID: TEST_BUNDLE, APP_STORE_PRODUCT_ID_MONTHLY: "coaching.monthly" },
+      forged: [{ headers: json, body: JSON.stringify(appleNotification(testChain(), "SUBSCRIBED", appleTx())) }],
+    };
+  }
+  if (id === "webhook.googlePlay") {
+    const google = fakeGoogle(() => new Date(FIXED_NOW));
+    const push = google.push({ testNotification: { version: "1.0" } });
+    const unsigned = push.authorization.split(".").slice(0, 2).join(".");
+    return {
+      on: {
+        BILLING_STORE_PURCHASES: "on",
+        GOOGLE_PLAY_PACKAGE_NAME: TEST_PACKAGE,
+        GOOGLE_PLAY_PRODUCT_ID_MONTHLY: PLAY_PRODUCTS.monthly,
+        GOOGLE_PLAY_SERVICE_ACCOUNT: google.serviceAccountJson,
+        GOOGLE_PLAY_PUBSUB_AUDIENCE: "https://another.invalid/api/webhook/google-play",
+        GOOGLE_PLAY_PUBSUB_SERVICE_ACCOUNT: PUSH_ACCOUNT,
+        ACCOUNT_DATA_KEYS: `t:${randomBytes(32).toString("base64")}`,
+      },
+      forged: [
+        { headers: json, body: push.body },
+        { headers: { ...json, authorization: push.authorization }, body: push.body },
+        { headers: { ...json, authorization: `${unsigned}.` }, body: push.body },
+      ],
+    };
+  }
+  return null;
+}
+
 const ENV = { ROUTE_VALIDATE_RESPONSES: "1", CRON_SECRET: "contract-cron-secret", INTERNAL_API_SECRET: process.env.INTERNAL_API_SECRET };
 
 /**
@@ -99,6 +138,17 @@ const ENV = { ROUTE_VALIDATE_RESPONSES: "1", CRON_SECRET: "contract-cron-secret"
  * file (an in-memory client per SQL statement). Every other matrix row here (401/402/400/413/429) still runs for them.
  */
 const HAPPY_PATH_ELSEWHERE: Record<string, string> = {
+  // The native apps' read endpoints (docs/native/analysis 01, 08-11): real SQL on Docker Postgres, beside their area.
+  "catalog.legends.get": "test/api/learn/catalog.contract.int.test.ts",
+  "catalog.lessons.list": "test/api/learn/catalog.contract.int.test.ts",
+  "learn.lessons.get": "test/api/learn/lessons.contract.int.test.ts",
+  "play.hub": "test/api/play-hub.contract.int.test.ts",
+  "play.legend.resume": "test/api/play-hub.contract.int.test.ts",
+  "review.completeView": "test/api/review.contract.int.test.ts",
+  "share.get": "test/api/share.contract.int.test.ts",
+  "accounts.preview": "test/api/accounts.contract.int.test.ts",
+  "me.profile.overview": "test/api/me-profile.int.test.ts",
+  "train.prefs.get": "test/api/train/cards.contract.int.test.ts",
   "games.create": "test/api/games-routes.test.ts",
   "games.detail": "test/api/games-routes.test.ts",
   "games.checkpoint": "test/api/games-routes.test.ts",
@@ -122,12 +172,18 @@ const HAPPY_PATH_ELSEWHERE: Record<string, string> = {
   "practice.context": "test/api/archive.contract.int.test.ts",
   // P4 billing (phase-04 plan §12.3): the checkout needs a body + Idempotency-Key, the provider and the users row.
   "billing.checkout": "test/api/billing.contract.int.test.ts",
+  // Store purchases (docs/runbooks/store-billing.md): off by default (503); on, with generated certificates, on Postgres.
+  "billing.iap.apple": "test/api/store-billing.int.test.ts",
+  "billing.iap.google": "test/api/store-billing.int.test.ts",
+  "webhook.appStore": "test/api/store-billing.int.test.ts",
+  "webhook.googlePlay": "test/api/store-billing.int.test.ts",
   // P4 accounts and import (phase-04 plan §12.3): real SQL on Docker Postgres, behind the `import-v3` flag.
   "accounts.list": "test/api/accounts.contract.int.test.ts",
   "accounts.chesscom.lookup": "test/api/accounts.contract.int.test.ts",
   "accounts.chesscom.link": "test/api/accounts.contract.int.test.ts",
   "accounts.lichess.start": "test/api/accounts.contract.int.test.ts",
   "accounts.lichess.callback": "test/api/accounts.contract.int.test.ts",
+  "accounts.lichess.exchange": "test/api/accounts.contract.int.test.ts",
   "accounts.sync": "test/api/accounts.contract.int.test.ts",
   "accounts.update": "test/api/accounts.contract.int.test.ts",
   "accounts.unlink": "test/api/accounts.contract.int.test.ts",
@@ -197,6 +253,8 @@ const HAPPY_PATH_ELSEWHERE: Record<string, string> = {
   // P10 notifications (phase-10 plan §12.2 push/unsubscribe): real SQL on Docker Postgres, real members and devices.
   "me.push.list": "test/api/push.int.test.ts",
   "me.push.create": "test/api/push.int.test.ts",
+  "me.pushDevices.create": "test/api/push.int.test.ts",
+  "me.pushDevices.delete": "test/api/push.int.test.ts",
   "me.push.delete": "test/api/push.int.test.ts",
   "me.push.test": "test/api/push.int.test.ts",
   "email.unsubscribe": "test/api/unsubscribe.int.test.ts",
@@ -234,6 +292,7 @@ const HAPPY_PATH_ELSEWHERE: Record<string, string> = {
   "internal.billing.customerSync": "test/api/subscription-pause.int.test.ts",
   "me.avatar.uploadUrl": "test/api/me-profile.int.test.ts",
   "me.blocks.create": "test/api/blocks.int.test.ts",
+  "me.blocks.list": "test/api/blocks.int.test.ts",
   "me.blocks.delete": "test/api/blocks.int.test.ts",
   "me.games.reviewBatch": "test/api/review-batch.int.test.ts",
   "me.games.exportPgn": "test/api/review-batch.int.test.ts",
@@ -298,6 +357,8 @@ const HAPPY_PATH_ELSEWHERE: Record<string, string> = {
   "admin.reports.resolve": "test/api/admin.contract.int.test.ts",
   "admin.users.suspend": "test/api/admin.contract.int.test.ts",
   "admin.users.rename": "test/api/admin.contract.int.test.ts",
+  "admin.users.clearProfile": "test/api/admin.contract.int.test.ts",
+  "admin.shares.takeDown": "test/api/admin.contract.int.test.ts",
 };
 
 /**
@@ -318,7 +379,8 @@ const RATE_LIMIT_PROBE: Record<string, string> = {
 function samplePath(path: string): { url: string; params: Record<string, string> } {
   const params: Record<string, string> = {};
   const url = path.replace(/\{([A-Za-z][A-Za-z0-9]*)\}/g, (_, name: string) => {
-    params[name] = "cabcdefghijklmnopqrstuvwx";
+    // A legal document's id is one of a fixed list (docs/native R28); every other param is a ref, a code or a slug.
+    params[name] = path.startsWith("/api/content/legal/") ? "privacy" : "cabcdefghijklmnopqrstuvwx";
     return params[name];
   });
   return { url, params };
@@ -587,6 +649,22 @@ describe("contract: body, rate limit, responses", () => {
   it("webhooks: unsigned or forged → 401; a missing secret → 503 not_configured (1B·F4b)", async () => {
     await forEachEntry(loaded.values(), async (entry) => {
       if (entry.def.auth !== "webhook") return;
+      const store = storeWebhook(entry.def.id);
+      if (store) {
+        const on = installTestDeps({ env: { ...ENV, ...store.on } });
+        try {
+          for (const forged of store.forged) await assertErrorEnvelope(await call(entry, forged), 401, "unauthorized");
+        } finally {
+          on.restore();
+        }
+        const off = installTestDeps({ env: { ...ENV, ...store.on, BILLING_STORE_PURCHASES: "" } });
+        try {
+          await assertErrorEnvelope(await call(entry, store.forged[0]!), 503, "not_configured");
+        } finally {
+          off.restore();
+        }
+        return;
+      }
       const t = installTestDeps({ env: ENV });
       try {
         await assertErrorEnvelope(await call(entry, { body: "{}" }), 401, "unauthorized");

@@ -42,6 +42,7 @@ describe("P8 auth matrix (Postgres)", { skip: url ? false : "TEST_DATABASE_URL n
 
   const member: Case[] = [
     { id: "learn.progress", file: "app/api/learn/progress/route", method: "GET", path: "/api/learn/progress?scope=all", params: {} },
+    { id: "learn.lessons.get", file: "app/api/learn/lessons/[slug]/route", method: "GET", path: "/api/learn/lessons/morphy-opera-game", params: { slug: "morphy-opera-game" } },
     {
       id: "learn.lessons.progress",
       file: "app/api/learn/lessons/[slug]/progress/route",
@@ -67,6 +68,8 @@ describe("P8 auth matrix (Postgres)", { skip: url ? false : "TEST_DATABASE_URL n
   ];
   const internal: Case = { id: "learn.revalidate", file: "app/api/internal/revalidate/route", method: "POST", path: "/api/internal/revalidate", params: {}, body: { v: 1, tags: ["legends"] } };
   const pub: Case[] = [
+    { id: "catalog.legends.get", file: "app/api/catalog/legends/[slug]/route", method: "GET", path: "/api/catalog/legends/paul-morphy", params: { slug: "paul-morphy" } },
+    { id: "catalog.lessons.list", file: "app/api/catalog/lessons/route", method: "GET", path: "/api/catalog/lessons", params: {} },
     { id: "catalog.legends", file: "app/api/legends/route", method: "GET", path: "/api/legends", params: {} },
     { id: "catalog.openings.list", file: "app/api/openings/route", method: "GET", path: "/api/openings?q=c50", params: {} },
     { id: "catalog.openings.get", file: "app/api/openings/[slug]/route", method: "GET", path: "/api/openings/italian-game", params: { slug: "italian-game" } },

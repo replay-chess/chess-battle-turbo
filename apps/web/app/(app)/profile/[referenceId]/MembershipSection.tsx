@@ -16,6 +16,8 @@ import {
 import { cn } from "@/lib/utils";
 import { useUserStore } from "@/lib/stores";
 import type { StoreSubscription } from "@/lib/stores";
+import { storeBillingCopy } from "@/lib/billing/stores/copy";
+import { storeOf, type StoreId } from "@/lib/billing/stores/ids";
 import { billingPortalAvailable } from "@/lib/stores/user-store-rules";
 import {
   BILLING_PLANS,
@@ -66,6 +68,8 @@ const MONO = { fontFamily: "'Geist Mono', monospace" } as const;
 /** What the section needs from the store, flattened. */
 interface MembershipView {
   entitled: boolean;
+  /** The App Store or Google Play bills it: nothing here can change it. */
+  store: StoreId | null;
   planKey: CurrentPlanKey;
   interval: "month" | "year" | null;
   priceCents: number | null;
@@ -79,6 +83,7 @@ function viewFromStore(subscription: StoreSubscription | null): MembershipView {
   const details = subscription?.subscription;
   return {
     entitled: subscription?.entitled ?? subscription?.plan === "player",
+    store: storeOf(details?.id),
     planKey: details?.planKey ?? null,
     interval: details?.interval ?? null,
     priceCents: details?.priceCents ?? null,
@@ -320,6 +325,29 @@ export function MembershipSection() {
           <p style={SANS} className="text-xs tracking-[0.2em] uppercase text-cb-text-muted">
             Loading membership
           </p>
+        </div>
+      </section>
+    );
+  }
+
+  if (view.store && (view.entitled || paymentIssue)) {
+    const store = storeBillingCopy(view.store);
+    return (
+      <section id="membership" ref={rootRef} className={chromeClass(chrome, { marketing: "scroll-mt-24", shell: "scroll-mt-4" })} data-testid="membership-section">
+        <div data-testid="membership-in-store" className="border border-cb-border bg-cb-hover p-6 sm:p-8">
+          <p style={SANS} className="text-[10px] tracking-[0.3em] uppercase text-cb-text-muted mb-4">
+            Membership
+          </p>
+          <h2 style={SERIF} className="text-3xl sm:text-4xl text-cb-text mb-1">
+            {paymentIssue ? <>Payment didn&apos;t go through</> : PLAN_NAME}
+          </h2>
+          <p style={SANS} className="text-sm text-cb-text-muted max-w-md">
+            {paymentIssue ? `${store.paymentFailed} Update your payment method there.` : store.details}
+          </p>
+          <a href={store.href} target="_blank" rel="noopener noreferrer" style={SANS} className="mt-5 inline-flex items-center gap-2 text-sm font-medium text-cb-text underline underline-offset-3">
+            {store.manage}
+            <ArrowUpRight className="w-3.5 h-3.5" strokeWidth={1.5} aria-hidden="true" />
+          </a>
         </div>
       </section>
     );

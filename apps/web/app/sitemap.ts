@@ -51,6 +51,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${BASE_URL}/terms`, changeFrequency: "yearly", priority: 0.2 },
     { url: `${BASE_URL}/privacy`, changeFrequency: "yearly", priority: 0.2 },
     { url: `${BASE_URL}/cookies`, changeFrequency: "yearly", priority: 0.2 },
+    { url: `${BASE_URL}/delete-account`, changeFrequency: "yearly", priority: 0.2 },
     // Phase 11 (WP-B; NEXT_PUBLIC_PUBLIC_V3 builds only, so the switch-off sitemap is today's): the licences page
     // (D24) and How we grade (P3's indexable page, linked from the v3 footer).
     ...(PUBLIC_V3

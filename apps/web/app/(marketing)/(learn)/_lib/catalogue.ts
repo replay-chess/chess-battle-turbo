@@ -3,13 +3,13 @@
 // per-view Neon read (D8-6). No `headers()`, no `cookies()`, no session: the pages stay static (D8-17, AP-14).
 import "server-only";
 import { cache } from "react";
-import type { LegendCard, PositionCard, PositionDetail } from "@repo/contracts/http/catalog";
+import type { LegendCard, LessonBrief, PositionCard, PositionDetail } from "@repo/contracts/http/catalog";
 import { isCuid } from "@/lib/catalog/slug";
-import { isVisibleLegend, legendCards, legendMinPositions, toLegendCard, type LegendVolumeRow } from "@/lib/catalog/legends";
-import { heroLegendOf, isPublicPosition, legendPositions, practiceSet, toPositionCard, toPositionDetail } from "@/lib/catalog/positions";
-import { getLessonPayload } from "@/lib/data/catalog/lessons";
-import { lessonsIndexVolume, legendsVolume, positionsBySlug, positionsVolume, type LessonIndexRow } from "@/lib/data/catalog/volumes";
-import { fallBackAtBuild, lessonSubLine, pathLessons, positionRowTitle } from "./catalogue-view";
+import { legendCards, legendMinPositions, type LegendVolumeRow } from "@/lib/catalog/legends";
+import { heroLegendOf, isPublicPosition, positionTitle, practiceSet, toPositionCard, toPositionDetail } from "@/lib/catalog/positions";
+import { lessonsDataOf } from "@/lib/data/catalog/lesson-list";
+import { lessonsIndexVolume, legendsVolume, positionsBySlug, positionsVolume } from "@/lib/data/catalog/volumes";
+import { fallBackAtBuild } from "./catalogue-view";
 
 const mediaUrl = () => process.env.NEXT_PUBLIC_MEDIA_URL;
 
@@ -50,7 +50,7 @@ export const getPositionsPage = cache(async (): Promise<PositionsPageData> => {
   const set = practiceSet(entry.data);
   return {
     items: set.map(toPositionCard),
-    titles: Object.fromEntries(set.map((r) => [r.slug, (r.title?.trim() || `${r.white} vs ${r.black}`).slice(0, 80)])),
+    titles: Object.fromEntries(set.map((r) => [r.slug, positionTitle(r)])),
     v: entry.v,
   };
 });
@@ -94,53 +94,9 @@ export async function firstPracticePosition(): Promise<PositionCard | null> {
   return first ? toPositionCard(first) : null;
 }
 
-// ── S6 legend detail ─────────────────────────────────────────────────────────────────────────────────────────────
+// ── S6 legend detail (the loader is shared with GET /api/catalog/legends/{slug}) ─────────────────────────────────
 
-export type FamousGame = { slug: string; title: string; sub: string; fen: string; orient: "w" | "b" };
-export type PlayRow = { position: PositionCard; title: string };
-
-export type LegendPageData = {
-  row: LegendVolumeRow;
-  card: LegendCard;
-  /** Published lessons of the legend, in `legendOrder` (S6 "Famous games"). */
-  lessons: FamousGame[];
-  /** The legend's playable positions (hero side), in practice order. */
-  positions: PlayRow[];
-};
-
-/** The legend's published lessons from the lessons index, in `legendOrder`. */
-function lessonsOf(index: readonly LessonIndexRow[], legendSlug: string): LessonIndexRow[] {
-  return index.filter((l) => l.legendSlug === legendSlug).sort((a, b) => a.legendOrder - b.legendOrder || (a.slug < b.slug ? -1 : 1));
-}
-
-/** S6: a visible legend by slug, composed from the legends, lessons and positions volumes; null when hidden/unknown. */
-export const getLegendPage = cache(async (slug: string): Promise<LegendPageData | null> => {
-  const [legends, lessons, positions] = await Promise.all([legendsVolume(), lessonsIndexVolume(), positionsVolume()]);
-  const row = legends.data.find((r) => r.slug === slug);
-  if (!row || !isVisibleLegend(row, legendMinPositions())) return null;
-  const famous = await Promise.all(
-    lessonsOf(lessons.data, slug).map(async (l): Promise<FamousGame | null> => {
-      const payload = await getLessonPayload(l.slug);
-      if (!payload) return null;
-      return {
-        slug: l.slug,
-        title: l.title,
-        sub: lessonSubLine({ whiteName: l.whiteName, blackName: l.blackName, event: payload.event, year: l.year }),
-        fen: payload.startFen,
-        orient: payload.orient,
-      };
-    }),
-  );
-  return {
-    row,
-    card: toLegendCard(row, mediaUrl()),
-    lessons: famous.filter((f): f is FamousGame => f !== null),
-    positions: legendPositions(positions.data, slug).map((p) => ({
-      position: toPositionCard(p),
-      title: positionRowTitle({ ...p, title: p.title }, row.name),
-    })),
-  };
-});
+export { getLegendPage, type FamousGame, type LegendPageData, type PlayRow } from "@/lib/data/catalog/legend-page";
 
 /** S6 `generateStaticParams`: every visible legend (≤ 60). */
 export async function legendStaticSlugs(): Promise<string[]> {
@@ -156,26 +112,10 @@ export async function legendSlugForRef(ref: string): Promise<string | null> {
 
 // ── S12 guide ────────────────────────────────────────────────────────────────────────────────────────────────────
 
-export type GuidePageData = {
-  cards: LegendCard[];
-  path: { slug: string; title: string; idea: string; legendSlug: string; legendName: string; legendShort: string; year: number; initials: string }[];
-};
+export type GuidePageData = { cards: LegendCard[]; path: LessonBrief[] };
 
 /** S12: the visible legends (era names) and the learning path (published lessons with a `pathOrder`, ≤ 5). */
 export const getGuidePage = cache(async (): Promise<GuidePageData> => {
   const [{ cards }, lessons] = await Promise.all([getLegendsPage(), buildSafe(async () => (await lessonsIndexVolume()).data, [])]);
-  const initials = new Map(cards.map((c) => [c.slug, c.initials]));
-  return {
-    cards,
-    path: pathLessons(lessons).map((l) => ({
-      slug: l.slug,
-      title: l.title,
-      idea: l.idea,
-      legendSlug: l.legendSlug,
-      legendName: l.legendName,
-      legendShort: l.legendShort,
-      year: l.year,
-      initials: initials.get(l.legendSlug) ?? l.legendShort.slice(0, 2).toUpperCase(),
-    })),
-  };
+  return { cards, path: lessonsDataOf(lessons, cards).path };
 });

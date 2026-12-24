@@ -12,7 +12,6 @@ import { youPlayLine } from "@/components/learn/positions-view";
 import { sideName, tcLabel } from "@/components/learn/legend-format";
 import { Tag } from "@/components/ui/tag";
 import { catalogRedirect } from "@/lib/seo/redirect";
-import { articlesForPosition } from "@/lib/blog-related";
 import { createMetadata, fitTitle, metaDescription, safeJsonLd } from "@/lib/seo";
 import { getPositionPage, positionSlugForRef, positionStaticSlugs } from "../../../_lib/catalogue";
 import { breadcrumbJsonLd, eventLine, positionJsonLd, shortName, tcClass } from "../../../_lib/catalogue-view";
@@ -70,10 +69,10 @@ export default async function LegendPositionPage({ params }: Params) {
     ]),
   ];
   const eyebrow = eventLine(d);
-  const articles = articlesForPosition(d.slug);
   // The island gets the card fields only (no prefix SANs in the RSC payload: §9.4 HTML budget).
   const card = {
     slug: d.slug,
+    title: heading(d),
     white: d.white,
     black: d.black,
     event: d.event,
@@ -116,7 +115,7 @@ export default async function LegendPositionPage({ params }: Params) {
         {youPlayLine(d.heroSide)}
       </p>
       {/* seo-r1: the blog article about this game, when there is one (lib/blog-related.ts). */}
-      {articles.map((a) => (
+      {d.articles.map((a) => (
         <Link
           key={a.slug}
           href={`/blog/${a.slug}`}

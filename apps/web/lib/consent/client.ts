@@ -32,7 +32,7 @@ export type StoredConsent = {
   replay: boolean;
   marketing: boolean;
   at: string;
-  source: "banner" | "settings";
+  source: "banner" | "settings" | "app";
 };
 
 export type ClientDeps = {
@@ -71,7 +71,7 @@ function isStored(v: unknown): v is StoredConsent {
     typeof o.replay === "boolean" &&
     typeof o.marketing === "boolean" &&
     typeof o.at === "string" &&
-    (o.source === "banner" || o.source === "settings")
+    (o.source === "banner" || o.source === "settings" || o.source === "app")
   );
 }
 

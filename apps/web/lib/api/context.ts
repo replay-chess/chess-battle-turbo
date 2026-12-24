@@ -65,6 +65,8 @@ export type RouteDeps = {
   syncClaims(userId: bigint): Promise<void>;
   /** The trial-ledger probe behind `/api/me` `trial.eligible` (lib/billing/trial-eligibility.ts; one statement). */
   trialLedgerProbe: LedgerProbe;
+  /** The catalogue version of `/api/me` (lib/data/catalog/volumes.ts cachedCatalogVersion: one Data Cache read). */
+  catalogVersion(): Promise<string>;
 };
 
 // ---------------------------------------------------------------------------
@@ -138,6 +140,7 @@ function defaultDeps(): RouteDeps {
     perf: () => performance.now(),
     sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
     syncClaims: async (userId) => (await import("@/lib/auth/claims")).syncClerkClaims(userId),
+    catalogVersion: async () => (await import("@/lib/data/catalog/volumes")).cachedCatalogVersion(),
     trialLedgerProbe: async (input) => (await import("@/lib/billing/trial-eligibility")).defaultLedgerProbe(input),
   };
 }

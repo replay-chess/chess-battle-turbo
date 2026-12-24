@@ -22,6 +22,7 @@ const SAMPLE_ID = "cabcdefghijklmnopqrstuvwx";
  * endpoint is called with SAMPLE_ID in every path parameter and no query.
  */
 const PUBLIC_SAMPLES: Record<string, string> = {
+  "catalog.legends.get": "/api/catalog/legends/paul-morphy",
   "catalog.openings.get": "/api/openings/italian-game",
   "catalog.openings.index": "/api/openings/index?family=c",
   "catalog.positions.get": "/api/positions/kasparov-topalov-1999",

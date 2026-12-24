@@ -32,6 +32,7 @@ import { timeZoneOf } from "./day.server";
 import { asDate, at, dayParam, LOCK_TRAIN_ATTEMPTS, memberLockSql, NOW_UTC, num, trainDeps, type TrainDb, type TrainDeps } from "./db.server";
 import { CARD_COLUMNS, MISTAKE_COLUMNS, cardRowOf, gradeDb, type CardRowDb } from "./dto.server";
 import { defaultProfile, insertProfileSql, ratingsSql, seedOf, type RatingSource } from "./profile.server";
+import { serverAppEnv, serverCapturer } from "@/lib/analytics/server-capture";
 
 const DAY_MS = 86_400_000;
 /** P5's accepted `reviewedAt` window (attempts.server.ts `clampReviewedAt`): [now − 7 d, now + 5 min]. */
@@ -397,10 +398,8 @@ export async function openingDrillsFor(db: TrainDb, userId: bigint, cards: Itera
 
 // ── `opening_card_saved` (server, posthog-node; validated against the registry first) ─────────────────────────────
 
-type Capturer = { capture(e: { distinctId: string; event: string; properties: Record<string, unknown> }): void; flush(): Promise<void> };
 export type OpeningEventSink = (event: "opening_card_saved", properties: Record<string, unknown>, distinctId: string) => void;
 
-let capturer: Capturer | null | undefined;
 let sink: OpeningEventSink | null = null;
 
 /** Test seam: records events instead of sending them; returns a restore function. */
@@ -412,34 +411,17 @@ export function setOpeningEventSink(next: OpeningEventSink | null): () => void {
   };
 }
 
-async function getCapturer(): Promise<Capturer | null> {
-  if (capturer !== undefined) return capturer;
-  const key = process.env.POSTHOG_PROJECT_KEY || process.env.NEXT_PUBLIC_POSTHOG_KEY;
-  if (!key) {
-    capturer = null;
-    return capturer;
-  }
-  const { PostHog } = await import("posthog-node");
-  capturer = new PostHog(key, { host: process.env.POSTHOG_HOST || "https://us.i.posthog.com", flushAt: 1, flushInterval: 0, disableGeoip: true });
-  return capturer;
-}
-
-function appEnv(): "local" | "dev" | "test" | "production" {
-  const env = process.env.NEXT_PUBLIC_APP_ENV;
-  return env === "dev" || env === "test" || env === "production" ? env : "local";
-}
-
 /** Sends `opening_card_saved`. Call it inside `after()`. Never throws; props that fail the registry are dropped. */
 export async function captureOpeningCardSaved(props: OpeningCardSaved, distinctId: string): Promise<void> {
   try {
     const parsed = learnServerEvents.opening_card_saved.safeParse(props);
     if (!parsed.success) return;
-    const properties = { ...parsed.data, app_env: appEnv() };
+    const properties = { ...parsed.data, app_env: serverAppEnv() };
     if (sink) {
       sink("opening_card_saved", properties, distinctId);
       return;
     }
-    const client = await getCapturer();
+    const client = await serverCapturer();
     client?.capture({ distinctId, event: "opening_card_saved", properties });
     await client?.flush();
   } catch {

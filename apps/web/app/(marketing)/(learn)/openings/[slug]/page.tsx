@@ -7,7 +7,6 @@
 // `catalogRedirect`).
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { z } from "zod";
 import { BOOK_MOVE_IDEA, DRILL_MIN_PLIES, STANDARD_START_FEN } from "@repo/chess-training/opening/line";
 import { readCatalog } from "@/components/learn/read-catalog";
 import { OpeningStepper, type StepperLegend } from "@/components/learn/OpeningStepper";
@@ -15,12 +14,10 @@ import { ViewportStage } from "@/components/layout/ViewportStage";
 import { LearnSubNav } from "@/components/marketing/LearnSubNav";
 import { MarketingTopNav } from "@/components/learn/LearnTopNav";
 import { ecoCategory } from "@/lib/catalog/eco";
-import { initialsOf } from "@/lib/catalog/legends";
 import { browseOrder } from "@/lib/catalog/openings";
-import { heroLegendOf, isPublicPosition } from "@/lib/catalog/positions";
 import { isCuid } from "@/lib/catalog/slug";
 import { getOpeningDetail } from "@/lib/data/catalog/drill";
-import { openingRow, openingRows, positionsVolume } from "@/lib/data/catalog/volumes";
+import { openingRows } from "@/lib/data/catalog/volumes";
 import { BASE_URL, DESCRIPTION_MAX, createMetadata, fitTitle, metaDescription, safeJsonLd } from "@/lib/seo";
 import { catalogRedirect } from "@/lib/seo/redirect";
 
@@ -46,22 +43,6 @@ export async function generateStaticParams(): Promise<{ slug: string }[]> {
   }
 }
 
-/** The authored explanation (R2, B4) as plain paragraphs; parsed before use (plan §11 "Content integrity"). */
-const Explanation = z.object({ segments: z.array(z.object({ narration: z.string().max(4000).optional() }).loose()).max(400) }).loose();
-
-async function explanationProse(url: string | null, slug: string): Promise<string[]> {
-  if (!url) return [];
-  try {
-    const res = await fetch(url, { cache: "force-cache", next: { tags: ["openings", `opening:${slug}`] } });
-    if (!res.ok) return [];
-    const parsed = Explanation.safeParse(await res.json());
-    if (!parsed.success) return [];
-    return parsed.data.segments.map((s) => (s.narration ?? "").trim()).filter(Boolean);
-  } catch {
-    return [];
-  }
-}
-
 /** "Learn the <name> (<eco>): <line>." plus what the page offers, while it fits DESCRIPTION_MAX (seo-r1). */
 function openingDescription(name: string, eco: string, line: string): string {
   const head = `Learn the ${name} (${eco})${line ? `: ${line}` : ""}.`;
@@ -80,13 +61,11 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
   const detail = isCuid(slug) ? null : await readCatalog(() => getOpeningDetail(slug));
   if (!detail) return { title: "Opening Not Found", robots: { index: false, follow: false } };
-  const row = await openingRow(slug);
-  const line = row?.line ?? "";
   return createMetadata({
     // seo-r1: ≤ 60 characters with the suffix (the long form when the name allows), the description ≤ 160 (a long line
     // drops the closing sentence rather than being cut mid-move).
     title: fitTitle([`${detail.name} (${detail.eco}): Moves and Ideas`, `${detail.name} (${detail.eco})`, detail.name]),
-    description: openingDescription(detail.name, detail.eco, line),
+    description: openingDescription(detail.name, detail.eco, detail.line),
     path: `/openings/${detail.slug}`,
     ogType: "opening",
     ogTitle: detail.name,
@@ -101,25 +80,14 @@ export default async function OpeningDetailPage({ params }: Props) {
     if (target) catalogRedirect(`/openings/${target}`);
     notFound();
   }
-  const data = await readCatalog(async () => {
-    const [detail, row, positions] = await Promise.all([getOpeningDetail(slug), openingRow(slug), positionsVolume()]);
-    return { detail, row, positions: positions.data };
-  });
-  const { detail, row } = data;
-  if (!detail || !row) notFound();
+  const detail = await readCatalog(() => getOpeningDetail(slug));
+  if (!detail) notFound();
 
   const family = ecoCategory(detail.eco);
   const intro = family ? `${family.name}: ${family.description}.` : "";
   const hasNotes = detail.ideas.some((i) => i !== null && i !== BOOK_MOVE_IDEA);
-  const legends: StepperLegend[] = data.positions
-    .filter((p) => p.ecoCode === detail.eco && isPublicPosition(p) && heroLegendOf(p))
-    .slice(0, 3)
-    .map((p) => {
-      const hero = heroLegendOf(p)!;
-      const players = `${p.white.split(/\s+/).at(-1)} vs ${p.black.split(/\s+/).at(-1)}`;
-      return { href: `/legends/${hero.slug}`, label: p.year ? `${players}, ${p.year}` : players, initials: initialsOf(hero.name) };
-    });
-  const prose = await explanationProse(detail.explanationUrl, detail.slug);
+  const legends: StepperLegend[] = detail.legends.map((l) => ({ href: `/legends/${l.slug}`, label: l.label, initials: l.initials }));
+  const { prose } = detail;
   const pageUrl = `${BASE_URL}/openings/${detail.slug}`;
   const jsonLd = {
     "@context": "https://schema.org",
@@ -130,7 +98,7 @@ export default async function OpeningDetailPage({ params }: Props) {
         url: pageUrl,
         learningResourceType: "Chess opening",
         educationalLevel: "Beginner to intermediate",
-        teaches: `The ${detail.name} (ECO ${detail.eco}): ${row.line}`,
+        teaches: `The ${detail.name} (ECO ${detail.eco}): ${detail.line}`,
         isAccessibleForFree: true,
         ...(prose.length ? { description: prose[0] } : {}),
       },
@@ -154,14 +122,14 @@ export default async function OpeningDetailPage({ params }: Props) {
         name={detail.name}
         eco={detail.eco}
         familyLabel={family ? FAMILY_LABEL[family.letter] : "Opening"}
-        line={row.line}
+        line={detail.line}
         startFen={STANDARD_START_FEN}
         plies={detail.plies}
         ideas={detail.ideas}
         intro={intro}
         hasNotes={hasNotes}
         legends={legends}
-        playHref={`/play?opening=${encodeURIComponent(row.ref)}`}
+        playHref={`/play?opening=${encodeURIComponent(detail.ref)}`}
         drillHref={detail.plies.uci.length >= DRILL_MIN_PLIES ? `/learn/openings/drill/${detail.slug}` : null}
         prose={prose}
       />

@@ -5,7 +5,7 @@
  * - keyset pages over `game_players."endedAt"` (ties broken by gameId), newest first, finished games only, the viewer's
  *   rows only; page 1 carries `filteredTotal` + `counts`, page 2 only `nextCursor`; `limit=0` is counts only;
  * - the filters (result, time control, moments, search with `%`/`_` taken literally) and their totals;
- * - the ETag `g<gamesVersion>-<hash>`: a revalidation is a 304 with **0 statements** (the viewer is not a DB read here),
+ * - the ETag `<viewer ref>-g<gamesVersion>-<hash>`: a revalidation is a 304 with **0 statements** (the viewer is not a DB read here),
  *   a gamesVersion bump changes the tag; a tampered cursor is a 400 on `cursor`;
  * - the plan shape: with seq scans and sorts disabled the page statement still has an index path with no Sort node;
  * - PR1 for a game ply, a position and a FEN, with the player check, the ply range and the illegal-FEN 400.
@@ -217,7 +217,7 @@ describe("P3 archive and practice routes: contract (Postgres)", { skip: url ? fa
   it("page 1: 30 rows newest first, the viewer's finished games only, totals in meta, a strong g<version> ETag", async () => {
     const { res, rows, meta, recorded } = await page("");
     assert.equal(res.headers.get("cache-control"), "private, no-cache");
-    assert.match(res.headers.get("etag") ?? "", /^"g7-[0-9a-f]{16}"$/);
+    assert.match(res.headers.get("etag") ?? "", new RegExp(`^"${viewerE().ref}-g7-[0-9a-f]{16}"$`));
     assert.equal(rows.length, 30);
     assert.deepEqual(rows.map((r) => r.ref), expected.slice(0, 30).map((e) => e.ref));
     assert.equal(meta.filteredTotal, expected.length);
@@ -254,7 +254,9 @@ describe("P3 archive and practice routes: contract (Postgres)", { skip: url ? fa
     assert.equal(routeStatements(again.recorded), 0, "the G1 probe is the viewer only");
     const bumped = await get(G1, "/api/me/games?result=loss", viewerE({ gamesVersion: 8 }), { "if-none-match": etag });
     assert.equal(bumped.res.status, 200);
-    assert.match(bumped.res.headers.get("etag") ?? "", /^"g8-/);
+    assert.match(bumped.res.headers.get("etag") ?? "", new RegExp(`^"${viewerE().ref}-g8-`));
+    const other = await get(G1, "/api/me/games?result=loss", viewerE({ ref: "cotherviewer00000000000000" }), { "if-none-match": etag });
+    assert.equal(other.res.status, 200, "another member at the same games version never gets a 304 for this copy (native 01 B10)");
     const otherFilter = await page("result=win");
     assert.notEqual(otherFilter.res.headers.get("etag"), etag);
   });

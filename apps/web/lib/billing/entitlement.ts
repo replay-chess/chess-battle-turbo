@@ -20,6 +20,7 @@ import { BILLING_PROVIDER_INFO } from "./providers/info";
 import type { OrderSnapshot } from "./providers/types";
 import { LIFETIME_INTERVAL } from "./entitlement-rules";
 import { getProductCatalog, resolveCatalogPlan } from "./products";
+import { isStoreId } from "./stores/ids";
 import { earlyTrialEndFromSnapshot, trialFieldsFromSnapshot } from "./trial-rules";
 
 export type { EntitlementRecord, EntitlementSummary, SubscriptionSnapshot };
@@ -233,7 +234,7 @@ export interface ApplyDeps {
 }
 
 /** The queued MEMBERSHIP_PAUSE_EDGE jobs of a member (what an unpause deletes by dedupe key; a lifetime member has none). */
-const clearPauseJobsSql = async (userId: bigint): Promise<void> => {
+export const clearPauseJobsSql = async (userId: bigint): Promise<void> => {
   await prisma.$executeRawUnsafe(`DELETE FROM jobs WHERE "userId" = $1 AND kind = 'MEMBERSHIP_PAUSE_EDGE' AND status = 'QUEUED'`, userId);
 };
 
@@ -242,7 +243,7 @@ const clearPauseJobsSql = async (userId: bigint): Promise<void> => {
  * function alive for it); fanout.ts (the socket emit, the import release) loads inside the task. Outside a request
  * scope (a script) the fan-out runs detached.
  */
-const scheduleFanout = (change: AppliedChange): void => {
+export const scheduleFanout = (change: AppliedChange): void => {
   const run = async (): Promise<void> => {
     const { onEntitlementApplied } = await import("./fanout");
     await onEntitlementApplied(change);
@@ -425,7 +426,9 @@ export async function applySubscriptionSnapshot(
       ...(trial ?? {}),
       providerSubscriptionStatus: snapshot.providerStatus,
       // Link the provider customer only when the row has none (and only by our own reference or the caller's user id).
-      ...(customerId && !user.billingCustomerId ? { billingCustomerId: customerId, billingProvider: options.provider ?? BILLING_PROVIDER_INFO.id } : {}),
+      ...(customerId && !user.billingCustomerId ? { billingCustomerId: customerId } : {}),
+      // The adapter that bills the row: with its first customer link, and when it takes the row back from a store.
+      ...((customerId && !user.billingCustomerId) || isStoreId(user.billingProvider) ? { billingProvider: options.provider ?? BILLING_PROVIDER_INFO.id } : {}),
       // Never move the ordering key backwards (same-subscription stale events returned above; a
       // different subscription that wins on access keeps the newer of the two times).
       ...(sourceAt && (!storedAt || sourceAt.getTime() >= storedAt.getTime()) ? { subscriptionSourceAt: sourceAt } : {}),
@@ -542,7 +545,8 @@ export async function applyLifetimeOrder(order: OrderSnapshot, options: ApplyOpt
       scheduledPlanKey: null,
       scheduledChangeAt: null,
       ...(grant ? { pausedFrom: null, pausedUntil: null } : {}),
-      ...(order.customerId && !user.billingCustomerId ? { billingCustomerId: order.customerId, billingProvider: options.provider ?? BILLING_PROVIDER_INFO.id } : {}),
+      ...(order.customerId && !user.billingCustomerId ? { billingCustomerId: order.customerId } : {}),
+      ...((order.customerId && !user.billingCustomerId) || isStoreId(user.billingProvider) ? { billingProvider: options.provider ?? BILLING_PROVIDER_INFO.id } : {}),
       ...(sourceAt && (!storedAt || sourceAt.getTime() >= storedAt.getTime()) ? { subscriptionSourceAt: sourceAt } : {}),
     };
     if (!changesAnything(user, data)) {

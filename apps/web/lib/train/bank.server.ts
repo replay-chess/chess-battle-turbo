@@ -291,11 +291,12 @@ function pageHead(
   day: DayCounters,
   themes: readonly ThemeMasteryRow[],
   clock: TrainClock,
-): Pick<BankPage, "state" | "counts" | "nextBatch" | "upcoming" | "focusTheme" | "lesson"> {
+): Pick<BankPage, "serverNow" | "state" | "counts" | "nextBatch" | "upcoming" | "focusTheme" | "lesson"> {
   const cap = capOf(due, profile, day);
   const focus = focusTheme(planThemesOf(themes)).key;
   const batches = batchesOf(due, profile, day, clock);
   return {
+    serverNow: clock.now.toISOString(),
     state: due.total === 0 ? "empty" : cap.dueShown === 0 ? "caughtup" : "default",
     counts: { due: cap.dueShown, dueRaw: cap.dueRaw, all: due.total, capRemaining: cap.capRemaining, cap: profile.bankDailyCap },
     nextBatch: nextBatchOf(batches, clock),

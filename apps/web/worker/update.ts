@@ -24,7 +24,7 @@ export function wantsSkipWaiting(data: unknown): boolean {
 
 /** Pages a worker swap can never hurt: public, auth and system pages (no game, no drill, no form draft of a member). */
 export const SAFE_PAGE =
-  /^\/(?:$|(?:pricing|about|help|contact|terms|privacy|cookies|licenses|press|careers|community|how-we-grade|offline|maintenance|too-many-requests)\/?$|(?:blog|legends|openings|sign-in|sign-up|r)(?:\/|$))/;
+  /^\/(?:$|(?:pricing|about|help|contact|terms|privacy|cookies|licenses|delete-account|press|careers|community|how-we-grade|offline|maintenance|too-many-requests)\/?$|(?:blog|legends|openings|sign-in|sign-up|r)(?:\/|$))/;
 
 export function isSafePage(url: string): boolean {
   try {

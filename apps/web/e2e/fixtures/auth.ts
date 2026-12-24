@@ -110,6 +110,32 @@ async function provisionLetterOnboarded(page: Page, email: string): Promise<void
   await signInFresh(page, email);
 }
 
+/** A local Postgres or the Neon dev branch: the only databases the sign-in fixtures write to. */
+const provisioningHost = (host: string): boolean =>
+  ["localhost", "127.0.0.1", "::1", "postgres"].includes(host) || /^ep-fancy-dust-b8b3dp81(-pooler)?\./.test(host);
+
+/**
+ * Stores the analytics choice of one E2E user on the account (`user_settings.consent`). Server events are sent only for
+ * an account whose stored choice allows analytics (docs/native/BACKEND-COMPLIANCE.md C1), and the default consent cookie
+ * is this browser's answer, not the account's. Written to the database, not through PUT /api/consent, whose burst limit
+ * is per IP. Without a database of the run (a deployed site) it does nothing: the server sink is not there either.
+ */
+export async function storeAccountConsent(email: string, analytics: boolean): Promise<void> {
+  const url = process.env.DIRECT_URL || process.env.DATABASE_URL;
+  if (!url || !URL.canParse(url) || !provisioningHost(new URL(url).hostname)) return;
+  const { PrismaClient } = await import("@repo/db");
+  const db = new PrismaClient({ datasourceUrl: url });
+  const consent = JSON.stringify({ v: 1, analytics, replay: analytics, marketing: false, at: new Date().toISOString(), source: "banner" });
+  try {
+    await db.$executeRaw`
+      INSERT INTO user_settings ("userId", consent, "updatedAt")
+      SELECT id, ${consent}::jsonb, (now() AT TIME ZONE 'UTC') FROM users WHERE lower(email) = lower(${email})
+      ON CONFLICT ("userId") DO UPDATE SET consent = EXCLUDED.consent`;
+  } finally {
+    await db.$disconnect();
+  }
+}
+
 /**
  * Marks one E2E user onboarded through the database and Clerk (provision-test-users `provisionOnboarded`): for the
  * letter users, and for the throwaway users of flows that need an onboarded account without walking onboarding
@@ -121,7 +147,7 @@ export async function markOnboardedForE2E(email: string): Promise<void> {
   const url = process.env.DIRECT_URL || process.env.DATABASE_URL;
   if (!url) throw new Error("DIRECT_URL / DATABASE_URL is not set: source apps/web/.env.test (never production)");
   const host = new URL(url).hostname;
-  if (!["localhost", "127.0.0.1", "::1"].includes(host) && !/^ep-fancy-dust-b8b3dp81(-pooler)?\./.test(host)) {
+  if (!provisioningHost(host)) {
     throw new Error(`refusing to provision onboarding columns on ${host}: only a local Postgres or the Neon dev branch`);
   }
   const db = new PrismaClient({ datasourceUrl: url });
@@ -253,6 +279,9 @@ export async function signIn(page: Page, email: string, password: string, opts: 
   // Make sure the users row exists (GET /api/me provisions it): far more reliable than waiting for UI redirects
   // under parallel load. A letter user whose fresh row is not onboarded is provisioned onboarded (no onboarding call).
   const viewer = await ensureViewer(page);
+  // The account's own choice says what the browser's cookie says, so the server's events reach the sink (or do not).
+  const cookie = (await page.context().cookies()).find((c) => c.name === "rc_consent");
+  await storeAccountConsent(email, /^v1:1:/.test(cookie?.value ?? ""));
   if (!viewer.onboarded && (opts.onboarding ?? "letter") === "letter") await provisionLetterOnboarded(page, email);
 
   // A not-yet-onboarded letter user was sent to /onboarding by middleware before the provisioning: go on.

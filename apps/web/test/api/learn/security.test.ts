@@ -62,6 +62,7 @@ const P8_DIRS = [
   "app/(app)/learn",
   "app/(app)/play/legend",
   "app/api/learn",
+  "app/api/catalog",
   "app/api/positions",
   "app/api/legends",
   "app/api/openings",
@@ -77,7 +78,7 @@ const files = P8_DIRS.flatMap((d) => walk(d));
 describe("P8 security rules (plan §11)", () => {
   it("found the P8 endpoints and source", () => {
     assert.ok(catalog.length >= 8, `catalog endpoints: ${catalog.length}`);
-    assert.equal(learn.length, 3);
+    assert.equal(learn.length, 4, "LRN-1…3 and the native lesson read");
     assert.ok(files.length >= 60, `P8 source files: ${files.length}`);
   });
 

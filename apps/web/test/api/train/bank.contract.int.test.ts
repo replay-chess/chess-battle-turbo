@@ -86,6 +86,7 @@ describe("P5 R2 bank (Postgres)", { skip: url ? false : "TEST_DATABASE_URL not s
     assert.equal(empty.emptyCtas!.hasLinkedAccount, false);
     const c = await w.member("bankcaught");
     await w.persona(c, "bank-caughtup");
+    assert.ok(empty.serverNow, "native 07: the server clock of the due labels");
     const caught = ok(BankPage).parse(await (await w.call("bank", "GET", "/api/train/bank", c)).json()).data;
     assert.equal(caught.state, "caughtup");
     assert.equal(caught.counts.due, 0);

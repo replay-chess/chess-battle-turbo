@@ -25,6 +25,7 @@ function LifetimeCta({ model }: { model: LifetimeModel }) {
   const { offer } = model;
   switch (offer.kind) {
     case "owned":
+    case "in_store":
       return null;
     case "skeleton":
       return (

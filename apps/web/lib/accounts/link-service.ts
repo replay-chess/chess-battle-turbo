@@ -423,6 +423,24 @@ export async function linkLichess(input: {
   }
 }
 
+/**
+ * What a finished Lichess link answers the native apps (docs/native R8), in linkChessCom()'s terms: 201 and the new run,
+ * or 200 and the account's current one when it was linked already.
+ */
+export async function lichessLinkResult(
+  userId: bigint,
+  linked: { run: RunView | null },
+  context: "onboarding" | "settings",
+  now: Date,
+): Promise<{ status: 200 | 201; data: LinkData }> {
+  const account = await accountView(userId, "lichess", now);
+  const onboarding = context === "onboarding" ? await onboardingOf(await deps.db(), userId) : null;
+  return {
+    status: linked.run ? 201 : 200,
+    data: { account, run: linked.run ?? account.run, onboarding: onboarding ? toOnboardingView(onboarding) : null },
+  };
+}
+
 // ── Sync (ACC-4) and retry (ACC-8) ───────────────────────────────────────────────────────────────────────────────
 
 type SyncAccountRow = { id: bigint; nextAllowedSyncAt: Date | null; status: string };

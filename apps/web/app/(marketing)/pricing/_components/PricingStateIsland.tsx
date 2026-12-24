@@ -238,6 +238,7 @@ export function PricingStateIsland({ footer }: { footer?: React.ReactNode }) {
         continueHref: redirectUrl ?? "/home",
         // Update Payment opens the portal route only when there is a portal to open (tester F1).
         portalAvailable: me.data?.entitlement.hasBillingPortal !== false,
+        store: me.data?.entitlement.managedBy ?? null,
       }}
     />
   );

@@ -12,18 +12,13 @@
 import { coachServerEvents } from "@repo/analytics";
 import { loadedSentry, withSentry } from "@/lib/sentry/lazy";
 import type { z } from "zod";
+import { serverAppEnv, serverCapturer } from "@/lib/analytics/server-capture";
 
 type CoachServerEvents = typeof coachServerEvents;
 export type CoachServerEventName = keyof CoachServerEvents;
 
-type Capturer = {
-  capture(e: { distinctId: string; event: string; properties: Record<string, unknown> }): void;
-  flush(): Promise<void>;
-};
-
 export type CoachEventSink = (event: CoachServerEventName, properties: Record<string, unknown>, distinctId: string) => void;
 
-let capturer: Capturer | null | undefined;
 let sink: CoachEventSink | null = null;
 
 /** Test seam: records events instead of sending them; returns a restore function. */
@@ -33,28 +28,6 @@ export function setCoachEventSink(next: CoachEventSink | null): () => void {
   return () => {
     sink = previous;
   };
-}
-
-async function getCapturer(): Promise<Capturer | null> {
-  if (capturer !== undefined) return capturer;
-  const key = process.env.POSTHOG_PROJECT_KEY || process.env.NEXT_PUBLIC_POSTHOG_KEY;
-  if (!key) {
-    capturer = null;
-    return capturer;
-  }
-  const { PostHog } = await import("posthog-node");
-  capturer = new PostHog(key, {
-    host: process.env.POSTHOG_HOST || "https://us.i.posthog.com",
-    flushAt: 1,
-    flushInterval: 0,
-    disableGeoip: true,
-  });
-  return capturer;
-}
-
-function appEnv(): "local" | "dev" | "test" | "production" {
-  const env = process.env.NEXT_PUBLIC_APP_ENV;
-  return env === "dev" || env === "test" || env === "production" ? env : "local";
 }
 
 /**
@@ -72,12 +45,12 @@ export async function captureCoachServerEvent<N extends CoachServerEventName>(
       withSentry((Sentry) => Sentry.captureMessage("coach.telemetry_invalid", { level: "warning", tags: { event } }));
       return false;
     }
-    const properties = { ...(parsed.data as Record<string, unknown>), app_env: appEnv() };
+    const properties = { ...(parsed.data as Record<string, unknown>), app_env: serverAppEnv() };
     if (sink) {
       sink(event, properties, distinctId);
       return true;
     }
-    const client = await getCapturer();
+    const client = await serverCapturer();
     if (!client) return true;
     client.capture({ distinctId, event, properties });
     await client.flush();

@@ -96,6 +96,8 @@ export function DeleteAccountView(p: DeleteAccountViewProps) {
   const blockers = knownBlockers(p.preview?.blockers);
   const enabled = canDelete(p.state, p.preview, match);
   const membership = p.preview?.membership;
+  const managedBy = membership?.managedBy;
+  const inStore = managedBy === "app_store" || managedBy === "google_play" ? D.inStore(managedBy) : null;
 
   return (
     <DialogPrimitive.Root
@@ -201,13 +203,24 @@ export function DeleteAccountView(p: DeleteAccountViewProps) {
                     data-testid="delete-account-membership"
                     action={
                       <Button asChild size="sm" variant="text">
-                        <Link href="/settings/membership">
-                          {D.membershipLink}
-                        </Link>
+                        {inStore ? (
+                          <a href={inStore.href} target="_blank" rel="noopener noreferrer">
+                            {inStore.link}
+                          </a>
+                        ) : (
+                          <Link href="/settings/membership">
+                            {D.membershipLink}
+                          </Link>
+                        )}
                       </Button>
                     }
                   >
-                    {membership.inTrial ? (
+                    {inStore ? (
+                      <>
+                        <span className="font-medium">{inStore.strong}</span>{" "}
+                        {inStore.note}
+                      </>
+                    ) : membership.inTrial ? (
                       <>
                         <span className="font-medium">{D.trialStrong}</span>{" "}
                         {D.trialNote}

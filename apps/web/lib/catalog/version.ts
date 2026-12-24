@@ -17,10 +17,15 @@ export type VolumeHashes = {
   positions: string;
   openings: Readonly<Record<"a" | "b" | "c" | "d" | "e", string>>;
   lessons: string;
+  /**
+   * Hash of what the catalogue answers hold besides the volumes: the article links (code, not rows) and the answers'
+   * own shape. A deploy that changes either moves every `?v=` URL, so no immutable copy keeps the old answer.
+   */
+  static?: string;
 };
 
-/** `sha1(legends.v + positions.v + a..e.v + lessons.v).slice(0, 8)`. */
+/** `sha1(legends.v + positions.v + a..e.v + lessons.v + static).slice(0, 8)`. */
 export function catalogVersionOf(h: VolumeHashes): string {
-  const joined = h.legends + h.positions + h.openings.a + h.openings.b + h.openings.c + h.openings.d + h.openings.e + h.lessons;
+  const joined = h.legends + h.positions + h.openings.a + h.openings.b + h.openings.c + h.openings.d + h.openings.e + h.lessons + (h.static ?? "");
   return createHash("sha1").update(joined).digest("hex").slice(0, 8);
 }

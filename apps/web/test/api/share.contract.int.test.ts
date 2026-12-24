@@ -15,7 +15,7 @@ import { after, before, describe, it } from "node:test";
 import { CONFLICT_REASONS } from "@repo/contracts/http/codes";
 import { ErrorEnvelope, ok } from "@repo/contracts/http/envelope";
 import { ReviewDTO } from "@repo/contracts/http/review";
-import { SHARE_CODE_ALPHABET, SHARE_DAILY_CAP, ShareDTO, encodeShareCode } from "@repo/contracts/http/share";
+import { SHARE_CODE_ALPHABET, SHARE_DAILY_CAP, ShareDTO, SharedReviewData, encodeShareCode } from "@repo/contracts/http/share";
 import { parseShareSnapshot } from "@repo/db/json";
 import { rawDb, rawTransaction } from "@/lib/games/snapshot.server";
 import { createOrReuseShare, getActiveShare, getPublicShare, setSharePurger } from "@/lib/services/analysis/share";
@@ -155,6 +155,7 @@ describe("P3 share routes: contract (Postgres)", { skip: url ? false : "TEST_DAT
     const dto = ok(ReviewDTO).parse(await jsonOf(res)).data;
     assert.equal(dto.share?.code, first.code);
     assert.equal(dto.share?.showUsername, true);
+    assert.equal(dto.share?.imageUrl, first.imageUrl, "native 08 B2: the image URL A10 answered");
   });
 
   it("the toggle off or another moment is a different link (201), masked as §11.3 says", async () => {
@@ -277,6 +278,21 @@ describe("P3 share routes: contract (Postgres)", { skip: url ? false : "TEST_DAT
     assert.deepEqual(await getPublicShare(db, "zzzzzzzz"), { state: "not_found", code: "zzzzzzzz" });
     assert.deepEqual(await getPublicShare(db, "NOT-A-CODE"), { state: "not_found", code: "NOT-A-CODE" });
 
+    // Native 08 B7: GET /api/share/{code}, the same read as data. Signed out, on the CDN under the tag A11 purges.
+    const read = (code: string) => call(A11, "GET", `/api/share/${code}`, "a", { params: { code }, signedOut: true });
+    const open = await read(first.code);
+    assert.equal(open.res.status, 200, await open.res.clone().text());
+    assert.equal(open.recorded.viewerCalls, 0, "no session is read");
+    assert.equal(open.res.headers.get("cache-control"), "public, max-age=0, must-revalidate");
+    assert.equal(open.res.headers.get("vercel-cdn-cache-control"), "public, s-maxage=3600, stale-while-revalidate=300");
+    assert.equal(open.res.headers.get("vercel-cache-tag"), `shares,share:${first.code}`);
+    const shared = ok(SharedReviewData).parse(await jsonOf(open.res)).data;
+    assert.deepEqual(shared.review, live.state === "ok" ? live.snapshot : null, "the frozen snapshot, every field of it");
+    assert.equal(shared.imageUrl.endsWith(`/r/${first.code}/og?v=3`), true);
+    for (const secret of [games.done!.ref, users.a.ref, users.d.ref, users.d.name, "@example.test"]) assert.ok(!JSON.stringify(shared).includes(secret), secret);
+    await errorOf((await read("zzzzzzzz")).res, 404, "not_found");
+    await errorOf((await read("BAD")).res, 400, "validation_failed");
+
     pages.length = 0;
     const one = await revoke(first.code, "a");
     assert.equal(one.res.status, 204);
@@ -287,6 +303,7 @@ describe("P3 share routes: contract (Postgres)", { skip: url ? false : "TEST_DAT
     assert.equal(two.res.status, 204);
     assert.deepEqual((await row(first.code)).revokedAt, revokedAt, "a repeat keeps the first time");
     assert.deepEqual(await getPublicShare(db, first.code), { state: "gone", code: first.code });
+    await errorOf((await read(first.code)).res, 410, "gone");
     await errorOf((await patch(first.code, "a", false)).res, 410, "gone");
 
     const active = await getActiveShare(db, w.viewerOf("a"), games.done!.ref);

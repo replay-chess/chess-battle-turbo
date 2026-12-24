@@ -22,6 +22,8 @@ const CLIENT_MODULES = [
   "lib/api/keys/coach.ts",
   // The demo route's data (dev-only route, but it renders the same client components).
   "features/coach/fixtures.ts",
+  // The AI permission on the website (docs/native/BACKEND-COMPLIANCE.md C5).
+  "lib/coach/ai-provider.ts",
 ];
 
 /** Runtime import specifiers of a module (drops `import type`, `export type`, and type-only named lists). */

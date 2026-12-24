@@ -11,8 +11,7 @@
 //           every path that obtained a token. Conflicts → reason=linked_elsewhere | already_linked.
 //           Success: onboarding → /onboarding/confirm?provider=lichess; settings → /settings/connected?lichess=linked.
 import { LICHESS_RETURN_PATHS, type LichessErrorReason, type LichessReturnPath } from "@repo/contracts/http/p04-plain";
-import type { LinkEffect } from "./link-service";
-import { linkLichess } from "./link-service";
+import { linkLichess, type LichessLinkOutcome, type LinkEffect } from "./link-service";
 import { authorizeUrl, countryOf, exchangeCode, LichessOAuthError, ratedCountOf, readAccount, revokeToken } from "./lichess";
 import { newOAuthState, newPkceVerifier, pkceChallenge, timingSafeEqualText } from "./pkce";
 import type { Viewer } from "@/lib/auth/viewer";
@@ -145,59 +144,92 @@ export async function finishLichessLink(input: {
   }
   if (!timingSafeEqualText(input.query.state, state)) return out(errorTo(origin, returnTo, "state"), "state");
 
+  const context = returnTo === "/onboarding/link" ? "onboarding" : "settings";
+  const linked = await linkLichessWithCode({
+    code: input.query.code,
+    verifier,
+    redirectUri: to(origin, CALLBACK_PATH),
+    viewer: input.viewer,
+    context,
+    now: input.now,
+    onError: input.onError,
+  });
+  const extra = { tokenObtained: linked.tokenObtained, revoked: linked.revoked };
+  switch (linked.kind) {
+    case "upstream":
+    case "failed":
+      return out(errorTo(origin, returnTo, "upstream"), "upstream", extra);
+    case "conflict":
+      return out(errorTo(origin, returnTo, linked.reason), linked.reason, extra);
+    case "linked": {
+      const location =
+        context === "onboarding"
+          ? to(origin, "/onboarding/confirm", { provider: "lichess" })
+          : to(origin, "/settings/connected", { lichess: "linked" });
+      return out(location, "linked", { ...extra, effects: linked.effects });
+    }
+  }
+}
+
+/** `upstream`: Lichess refused the code or did not answer. `failed`: our own failure after it (already reported). */
+type CodeResult = LichessLinkOutcome | { kind: "upstream" } | { kind: "failed"; error: unknown };
+
+/** `revoked`: null when no token was obtained. */
+export type LichessCodeOutcome = CodeResult & { tokenObtained: boolean; revoked: boolean | null };
+
+/**
+ * The second half of the link, shared by the web callback and the native apps' `POST /api/accounts/lichess/exchange`
+ * (docs/native R8): the code exchange, the ownership proof and the link transaction. The token lives in this function
+ * only and is revoked in the `finally` on every path that obtained one. Never throws; nothing here logs the code, the
+ * verifier or the token.
+ */
+export async function linkLichessWithCode(input: {
+  code: string;
+  verifier: string;
+  redirectUri: string;
+  viewer: Pick<Viewer, "id" | "entitlement">;
+  context: "onboarding" | "settings";
+  now: Date;
+  /** Errors that are not Lichess's own refusals. */
+  onError: (err: unknown) => void;
+}): Promise<LichessCodeOutcome> {
   let token: string;
   try {
-    token = await exchangeCode({ code: input.query.code, verifier, redirectUri: to(origin, CALLBACK_PATH) });
+    token = await exchangeCode({ code: input.code, verifier: input.verifier, redirectUri: input.redirectUri });
   } catch (err) {
     if (!(err instanceof LichessOAuthError)) input.onError(err);
-    return out(errorTo(origin, returnTo, "upstream"), "upstream");
+    return { kind: "upstream", tokenObtained: false, revoked: null };
   }
-
-  // From here a token exists: it is revoked in the finally, before the redirect goes out, whatever happens.
-  let outcome: CallbackOutcome;
+  // From here a token exists: it is revoked in the finally, before any answer goes out, whatever happens.
+  let outcome: CodeResult;
   let revoked: boolean;
   try {
-    outcome = await linkWithToken(token, { ...input, returnTo, out });
+    outcome = await linkWithToken(token, input);
   } finally {
     revoked = await revokeToken(token);
   }
-  return { ...outcome, revoked };
+  return { ...outcome, tokenObtained: true, revoked };
 }
 
-async function linkWithToken(
-  token: string,
-  input: Parameters<typeof finishLichessLink>[0] & {
-    returnTo: LichessReturnPath;
-    out: (location: string, result: CallbackOutcome["result"], extra?: Partial<CallbackOutcome>) => CallbackOutcome;
-  },
-): Promise<CallbackOutcome> {
-  const { origin, returnTo, out } = input;
+async function linkWithToken(token: string, input: Parameters<typeof linkLichessWithCode>[0]): Promise<CodeResult> {
   let account;
   try {
     account = await readAccount(token);
   } catch (err) {
     if (!(err instanceof LichessOAuthError)) input.onError(err);
-    return out(errorTo(origin, returnTo, "upstream"), "upstream", { tokenObtained: true });
+    return { kind: "upstream" };
   }
-  const context = returnTo === "/onboarding/link" ? "onboarding" : "settings";
-  let linked;
   try {
-    linked = await linkLichess({
-      viewer: input.viewer!,
+    return await linkLichess({
+      viewer: input.viewer,
       account,
       ratedCount: ratedCountOf(account),
       countryCode: countryOf(account),
-      context,
+      context: input.context,
       now: input.now,
     });
-  } catch (err) {
-    input.onError(err);
-    return out(errorTo(origin, returnTo, "upstream"), "upstream", { tokenObtained: true });
+  } catch (error) {
+    input.onError(error);
+    return { kind: "failed", error };
   }
-  if (linked.kind === "conflict") return out(errorTo(origin, returnTo, linked.reason), linked.reason, { tokenObtained: true });
-  const location =
-    context === "onboarding"
-      ? to(origin, "/onboarding/confirm", { provider: "lichess" })
-      : to(origin, "/settings/connected", { lichess: "linked" });
-  return out(location, "linked", { tokenObtained: true, effects: linked.effects });
 }

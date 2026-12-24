@@ -17,6 +17,8 @@ import { Banner } from "@/components/ui/banner";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { BILLING_BY_SUPPORT_LEAD, PORTAL_UNAVAILABLE_LEAD, SUPPORT_EMAIL } from "@/lib/billing/copy";
 import type { PricingBanner as PricingBannerKind } from "@/lib/billing/pricing-state";
+import { storeBillingCopy } from "@/lib/billing/stores/copy";
+import type { StoreId } from "@/lib/billing/stores/ids";
 
 function LockIcon() {
   return (
@@ -45,6 +47,8 @@ export type PricingBannerProps = {
   continueHref: string;
   /** payment_issue: the viewer has a billing portal (Entitlement.hasBillingPortal); false → the support line. */
   portalAvailable: boolean;
+  /** payment_issue: the App Store or Google Play bills the membership; the payment method is there. */
+  store?: StoreId | null;
 };
 
 const ACTION_LINK = buttonVariants({ variant: "secondary", size: "sm" });
@@ -126,6 +130,24 @@ export function PricingBanner(props: PricingBannerProps) {
     return (
       <Banner tone="info" live="polite" data-testid="pricing-banner-portal-unavailable">
         {PORTAL_UNAVAILABLE_LEAD} {BILLING_BY_SUPPORT_LEAD} <SupportMail />
+      </Banner>
+    );
+  }
+
+  if (kind === "payment_issue" && props.store) {
+    const store = storeBillingCopy(props.store);
+    return (
+      <Banner
+        tone="warn"
+        live="polite"
+        data-testid="pricing-banner-payment"
+        action={
+          <a href={store.href} target="_blank" rel="noopener noreferrer" className={ACTION_LINK}>
+            Update Payment
+          </a>
+        }
+      >
+        {store.paymentFailed} Update your payment method there.
       </Banner>
     );
   }

@@ -62,6 +62,7 @@ describe("P12 tournament routes (Postgres)", { skip: TEST_URL ? false : "TEST_DA
     assert.equal(data.me.seed, 1);
     assert.equal(data.me.canLeave, true);
     assert.equal(data.lobbyUrl, `/t/${slug}`);
+    assert.equal(data.me.accessCode, null, "native 10 B3: an open arena has no access code");
     assert.match(data.me.inviteUrl!, /^https:\/\/replay\.example\.test\/join-tournament\/[0-9A-Z]{8}\?i=/);
     const t = await w.tRow(slug);
     assert.equal(t.participantCount, 1);
@@ -125,6 +126,14 @@ describe("P12 tournament routes (Postgres)", { skip: TEST_URL ? false : "TEST_DA
     const pasted = `${code.slice(0, 4).toLowerCase()}-${code.slice(4)}`;
     const ok = await w.join(slug, m[1]!, { body: { inviteCode: pasted } });
     assert.equal(ok.res.status, 201, JSON.stringify(ok.json));
+
+    // Native 10 B3: those who are in (or run) an invite-only arena get its code, which every public read of it needs.
+    assert.equal(JoinData.parse(ok.json.data).me.accessCode, code);
+    const host = await w.call(w.routes.me, "GET", `/api/tournaments/${slug}/me`, admin, P(slug));
+    assert.equal(host.json.data.accessCode, code);
+    const guest = await w.call(w.routes.me, "GET", `/api/tournaments/${slug}/me?c=${code}`, m[3]!, P(slug));
+    assert.equal(guest.res.status, 200, JSON.stringify(guest.json));
+    assert.equal(guest.json.data.accessCode, null, "a member who only holds the link is not told more");
 
     const inv = await w.call(w.routes.invite, "GET", `/api/tournament-invites/${code}?i=${encodeURIComponent(tag)}`, null, { params: { code } });
     assert.equal(inv.res.status, 200, JSON.stringify(inv.json));

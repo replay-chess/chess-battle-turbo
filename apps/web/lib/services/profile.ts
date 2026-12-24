@@ -6,6 +6,7 @@
 //   flip when the profile turns PRIVATE, one audit_logs row); after commit: the `player:{key}` purges (data cache and
 //   CDN), `profile:updated` to the member's own room and the old avatar's deletion (best effort; R2_SWEEP backstops).
 // - createAvatarUpload: ME-8, a presigned PUT bound to `avatars/{viewer.ref}/` with type and size signed (D11).
+// - listBlocks: `GET /api/me/blocks` (docs/native, 11-profile-settings-onboarding.md B5), a keyset page.
 // - blockPlayer / unblockPlayer: ME-12a/b (`blocks:changed` to the BLOCKER's room only; the blocked user is never told).
 // - reviewBatch: P10-1, P3's enqueue statement per game at JOB_PRIORITY.REVIEW_BATCH, after one classification read.
 // - exportPgn: P10-2, a ReadableStream of keyset pages of 200 that stops when the request is aborted.
@@ -13,6 +14,7 @@ import "server-only";
 import { randomUUID } from "node:crypto";
 import { revalidateTag } from "next/cache";
 import { ANALYSIS_MIN_PLIES, JOB_PRIORITY } from "@repo/contracts/internal/jobs";
+import { decodeCursor, encodeCursor } from "@repo/contracts/http/cursor";
 import { playerCacheTag } from "@repo/contracts/http/players";
 import {
   AVATAR_EXT,
@@ -26,6 +28,7 @@ import {
   type AvatarUploadBody,
   type AvatarUploadData,
   type BlockData,
+  type BlockListItem,
   type ExportPgnQuery,
   type MyProfile,
   type ReviewBatchData,
@@ -49,6 +52,7 @@ import { prisma } from "@/lib/prisma";
 import { deleteObject, headObject, presignPut } from "@/lib/r2/presign";
 import { kickWorker } from "@/lib/services/analysis/kick";
 import { headlineFactsColumns, headlineTextOfFacts, shownDisplayName, type HeadlineFacts } from "@/lib/data/players";
+import { containsBlockedText } from "@/lib/profile/blocked-words";
 import { RATING_HISTORY_WINDOW_DAYS } from "@/lib/profile/rating-history";
 
 const DAY_MS = 86_400_000;
@@ -226,6 +230,16 @@ export async function verifyAvatarObject(r2: R2Ready["r2"], userRef: string, key
   }
 }
 
+/** Deletes a replaced or cleared photo from storage; a failure is logged, never thrown (it runs after the response). */
+export async function deleteAvatarObject(key: string, storage?: R2Ready): Promise<void> {
+  try {
+    const store = storage ?? avatarStorage();
+    await deleteObject(store.r2, store.r2.bucket, key);
+  } catch (err) {
+    getRouteDeps().log("warn", "profile.avatar_delete_failed", { reason: err instanceof Error ? err.name : "unknown" });
+  }
+}
+
 // ── ME-6b ───────────────────────────────────────────────────────────────────────────────────────────────────────
 export type ProfileWriteCtx = { now: Date; requestId: string; after: (task: () => unknown) => void };
 
@@ -240,6 +254,17 @@ export function changedFields(body: UpdateProfileBody, before: ProfileRow): Prof
     out.push("avatar");
   }
   return out;
+}
+
+/**
+ * The blocked-word check of the free-text fields a body CHANGES (docs/native, 11-profile-settings-onboarding.md B13): a
+ * member whose stored name predates the rule can still edit their country. 400 `validation_failed` with `fields`.
+ */
+export function assertCleanProfileText(body: UpdateProfileBody, changed: readonly ProfileField[]): void {
+  const fields: Record<string, string> = {};
+  if (changed.includes("displayName") && body.displayName && containsBlockedText(body.displayName)) fields.displayName = "Choose a different name.";
+  if (changed.includes("bio") && body.bio && containsBlockedText(body.bio)) fields.bio = "Please leave out offensive words.";
+  if (Object.keys(fields).length) throw new ApiError("validation_failed", { fields });
 }
 
 export async function updateMyProfile(viewer: Viewer, body: UpdateProfileBody, ctx: ProfileWriteCtx): Promise<MyProfile> {
@@ -258,6 +283,7 @@ export async function updateMyProfile(viewer: Viewer, body: UpdateProfileBody, c
     const before = (await tx.$queryRaw<ProfileRow[]>(myProfileSql(viewer.id, true, ctx.now)))[0];
     if (!before) throw new ApiError("not_found");
     const fields = changedFields(body, before);
+    assertCleanProfileText(body, fields);
     const sets: Prisma.Sql[] = [];
     if (body.displayName !== undefined) sets.push(Prisma.sql`"displayName" = ${body.displayName}`);
     if (body.bio !== undefined) sets.push(Prisma.sql`bio = ${body.bio || null}`);
@@ -297,14 +323,7 @@ export async function updateMyProfile(viewer: Viewer, body: UpdateProfileBody, c
     ctx.after(() => emitProfileUpdated(viewer.ref, fields, ctx.now, visibility));
     const oldKey = before.avatarKey;
     if (fields.includes("avatar") && oldKey && oldKey !== after.avatarKey) {
-      ctx.after(async () => {
-        try {
-          const store = storage ?? avatarStorage();
-          await deleteObject(store.r2, store.r2.bucket, oldKey);
-        } catch (err) {
-          getRouteDeps().log("warn", "profile.avatar_delete_failed", { reason: err instanceof Error ? err.name : "unknown" });
-        }
-      });
+      ctx.after(() => deleteAvatarObject(oldKey, storage ?? undefined));
     }
   }
   return myProfileOf(after, viewer, ctx.now);
@@ -383,6 +402,59 @@ export async function blockPlayer(db: GamesDb, viewer: Pick<Viewer, "id" | "ref"
   SELECT "createdAt" FROM user_blocks WHERE "blockerId" = ${viewer.id} AND "blockedId" = ${target.id} AND NOT EXISTS (SELECT 1 FROM ins)`);
   ctx.after(() => emitBlocksChanged(viewer.ref, target.username, true, ctx.now));
   return { username: target.username, blockedAt: new Date(rows[0]?.createdAt ?? ctx.now).toISOString() };
+}
+
+type BlockListRow = {
+  blockedId: bigint;
+  createdAt: Date;
+  username: string | null;
+  displayName: string | null;
+  name: string;
+  avatarUrl: string | null;
+};
+
+/** One keyset page of the viewer's blocks, newest first (`user_blocks` primary key prefix `blockerId`). */
+export function blockListSql(viewerId: bigint, after: { createdAt: Date; blockedId: bigint } | null, limit: number): Prisma.Sql {
+  const keyset = after ? Prisma.sql`AND (b."createdAt", b."blockedId") < (${after.createdAt}, ${after.blockedId})` : Prisma.empty;
+  return Prisma.sql`SELECT b."blockedId", b."createdAt", u.username, u."displayName", u.name, u."avatarUrl"
+  FROM user_blocks b JOIN users u ON u.id = b."blockedId"
+ WHERE b."blockerId" = ${viewerId} ${keyset}
+ ORDER BY b."createdAt" DESC, b."blockedId" DESC
+ LIMIT ${limit}`;
+}
+
+function blockCursorOf(raw: string | undefined): { createdAt: Date; blockedId: bigint } | null {
+  if (!raw) return null;
+  const parts = decodeCursor<[string, string]>(raw, 2);
+  const at = typeof parts?.[0] === "string" ? new Date(parts[0]) : null;
+  if (!parts || !at || Number.isNaN(at.getTime()) || typeof parts[1] !== "string" || !/^\d{1,19}$/.test(parts[1])) {
+    throw new ApiError("validation_failed", { fields: { cursor: "Invalid cursor." } });
+  }
+  return { createdAt: at, blockedId: BigInt(parts[1]) };
+}
+
+/** The players the viewer blocked (a suspended or private player is still listed, so they can be unblocked). */
+export async function listBlocks(
+  db: GamesDb,
+  viewer: Pick<Viewer, "id">,
+  query: { cursor?: string; limit: number },
+): Promise<{ items: BlockListItem[]; nextCursor: string | null }> {
+  const rows = await db.$queryRaw<BlockListRow[]>(blockListSql(viewer.id, blockCursorOf(query.cursor), query.limit + 1));
+  const page = rows.slice(0, query.limit);
+  const last = page[page.length - 1];
+  return {
+    items: page.map((row) => {
+      const displayName = shownDisplayName(row).slice(0, 120);
+      return {
+        username: row.username,
+        displayName,
+        avatarUrl: row.avatarUrl,
+        initials: initialsOf(displayName, row.username) || "?",
+        blockedAt: new Date(row.createdAt).toISOString(),
+      };
+    }),
+    nextCursor: rows.length > query.limit && last ? encodeCursor([new Date(last.createdAt).toISOString(), last.blockedId.toString()]) : null,
+  };
 }
 
 /** ME-12b (204 whether or not a block existed; an unknown handle is a no-op too). */

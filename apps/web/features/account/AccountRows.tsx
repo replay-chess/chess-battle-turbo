@@ -1,7 +1,7 @@
 "use client";
 // The plain rows of Settings › Account (phase-10 plan §4.12; board V4SettingsAccount) and the page layout that orders
 // the groups: Sign-in (email, password, Google), Identity (username, display name and photo, visibility), Privacy
-// (cookie settings, only with P11's consent bar), Your data (export, delete). Pure views: the connected rows
+// (cookie settings, only with P11's consent bar; the AI coach, only when the website asks for it), Your data (export, delete). Pure views: the connected rows
 // (./EmailChange, ./UsernameField, ./VisibilityControl, ./ExportRow) and the demo (./AccountDemo) fill the slots.
 import Link from "next/link";
 import { Trash2, UserRound } from "lucide-react";
@@ -50,15 +50,21 @@ export function DisplayRowView({ summary }: { summary: string }) {
   );
 }
 
-/** Rendered only when NEXT_PUBLIC_CONSENT_BAR is on (P11's ConsentRoot renders what `openCookieSettings` asks for). */
-export function PrivacyGroup() {
+/**
+ * `cookies` only when NEXT_PUBLIC_CONSENT_BAR is on (P11's ConsentRoot renders what `openCookieSettings` asks for);
+ * `children`: ./AiPermissionRow, when the website asks for the AI permission.
+ */
+export function PrivacyGroup({ cookies = true, children }: { cookies?: boolean; children?: React.ReactNode }) {
   return (
     <SettingGroup title={C.groups.privacy}>
-      <SettingRow id="ac-cookies" label={C.cookies} description={C.cookiesNote}>
-        <Button variant="secondary" size="sm" onClick={() => openCookieSettings("settings")} data-testid="account-cookie-settings">
-          {C.open}
-        </Button>
-      </SettingRow>
+      {cookies ? (
+        <SettingRow id="ac-cookies" label={C.cookies} description={C.cookiesNote}>
+          <Button variant="secondary" size="sm" onClick={() => openCookieSettings("settings")} data-testid="account-cookie-settings">
+            {C.open}
+          </Button>
+        </SettingRow>
+      ) : null}
+      {children}
     </SettingGroup>
   );
 }

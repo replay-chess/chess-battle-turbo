@@ -6,11 +6,12 @@
 // recordAccountCreated(), from after(). So the event is sent once, and `User.signupSource` is written once:
 //   1. `UPDATE users SET "signupSource" = $1 WHERE id = $2 AND "signupSource" IS NULL` (allowlisted, ≤ 200 chars;
 //      nothing when the metadata has none);
-//   2. posthog-node `account_created { method, signup_source }`, distinct_id = the user's referenceId, no device
-//      properties (consent-exempt server event, plan Q10). Skipped without a PostHog key.
+//   2. `account_created { method, signup_source }`, no device properties, through the consent gate: nobody has been
+//      asked yet at this point, so it is a count without the account's reference. Skipped without a PostHog key.
 // Server code only (posthog-node, Prisma); never throws.
 import type { AuthServerEventName, EventProps } from "@repo/analytics";
-import { signupSourceFromMetadata, signupSourceKind } from "./signup-source";
+import { serverAppEnv, serverCapturer } from "@/lib/analytics/server-capture";
+import { NATIVE_SIGNUP_SOURCES, signupSourceFromMetadata, signupSourceKind, type NativeSignupSource } from "./signup-source";
 
 /** The Clerk user fields this reads: webhook `UserJSON` (snake case) or Backend API `User` (camel case). */
 export type SignupUserShape = {
@@ -56,43 +57,54 @@ export type AccountCreatedDeps = {
   capture(event: AuthServerEventName, props: AccountCreatedProps, distinctId: string): Promise<void>;
 };
 
-type Capturer = { capture(e: { distinctId: string; event: string; properties: Record<string, unknown> }): void; flush(): Promise<void> };
-let capturer: Capturer | null | undefined;
+const isNative = (source: string): source is NativeSignupSource => (NATIVE_SIGNUP_SOURCES as readonly string[]).includes(source);
 
-async function getCapturer(): Promise<Capturer | null> {
-  if (capturer !== undefined) return capturer;
-  const key = process.env.POSTHOG_PROJECT_KEY || process.env.NEXT_PUBLIC_POSTHOG_KEY;
-  if (!key) {
-    capturer = null;
-    return capturer;
-  }
-  const { PostHog } = await import("posthog-node");
-  capturer = new PostHog(key, {
-    host: process.env.POSTHOG_HOST || "https://us.i.posthog.com",
-    flushAt: 1,
-    flushInterval: 0,
-    disableGeoip: true,
-  });
-  return capturer;
+/**
+ * The stored mark `prefs.ai.app` of an account made in an app: the review-text job (which sees no client) then sends
+ * nothing to the AI provider before the member has answered the app's AI question (docs/native R16; contracts
+ * aiBackgroundAllowed). It is not on the wire, so the version stays; the first PATCH of preferences keeps it.
+ */
+export async function markNativeAccount(userId: bigint): Promise<void> {
+  const { prisma } = await import("@/lib/prisma");
+  await prisma.$executeRaw`
+    INSERT INTO user_settings ("userId", prefs, "updatedAt")
+    VALUES (${userId}, '{"v":1,"ai":{"app":true}}'::jsonb, (now() AT TIME ZONE 'UTC'))
+    ON CONFLICT ("userId") DO UPDATE SET prefs = jsonb_set(
+      CASE WHEN jsonb_typeof(user_settings.prefs) = 'object' THEN user_settings.prefs ELSE '{"v":1}'::jsonb END, '{ai}',
+      (CASE WHEN jsonb_typeof(user_settings.prefs -> 'ai') = 'object' THEN user_settings.prefs -> 'ai' ELSE '{}'::jsonb END)
+        || '{"app":true}'::jsonb, true)`;
 }
 
-function appEnv(): "local" | "dev" | "test" | "production" {
-  const env = process.env.NEXT_PUBLIC_APP_ENV;
-  return env === "dev" || env === "test" || env === "production" ? env : "local";
-}
-
-/** `UPDATE users SET "signupSource" = $1 WHERE id = $2 AND "signupSource" IS NULL` (one statement). */
+/** `UPDATE users SET "signupSource" = $1 WHERE id = $2 AND "signupSource" IS NULL`; an app's account is also marked. */
 export async function writeSignupSource(userId: bigint, source: string): Promise<void> {
   const { prisma } = await import("@/lib/prisma");
-  await prisma.user.updateMany({ where: { id: userId, signupSource: null }, data: { signupSource: source } });
+  const { count } = await prisma.user.updateMany({ where: { id: userId, signupSource: null }, data: { signupSource: source } });
+  if (count > 0 && isNative(source)) await markNativeAccount(userId);
+}
+
+/** How new an account must be for claimNativeSignupSource() to name its source. */
+export const NATIVE_SIGNUP_CLAIM_MS = 24 * 3_600_000;
+
+/**
+ * The native apps' fallback (docs/native, 02-auth-account-billing.md §13 item 3): "Continue with Google / Apple" in an
+ * app can create the Clerk user without `unsafeMetadata`, so the first onboarding call from an app names the source of an
+ * account that has none and is under a day old. An older or already attributed account never changes (one statement).
+ */
+export async function claimNativeSignupSource(userId: bigint, platform: NativeSignupSource, now: Date): Promise<void> {
+  const { prisma } = await import("@/lib/prisma");
+  const { count } = await prisma.user.updateMany({
+    where: { id: userId, signupSource: null, createdAt: { gt: new Date(now.getTime() - NATIVE_SIGNUP_CLAIM_MS) } },
+    data: { signupSource: platform },
+  });
+  if (count > 0) await markNativeAccount(userId);
 }
 
 const defaultDeps: AccountCreatedDeps = {
   writeSignupSource,
   async capture(event, props, distinctId) {
-    const client = await getCapturer();
+    const client = await serverCapturer();
     if (!client) return;
-    client.capture({ distinctId, event, properties: { ...props, app_env: appEnv() } });
+    client.capture({ distinctId, event, properties: { ...props, app_env: serverAppEnv() } });
     await client.flush();
   },
 };

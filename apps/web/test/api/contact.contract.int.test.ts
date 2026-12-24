@@ -10,6 +10,8 @@
  *   - 4th message from one email within an hour → 429 even after TRUNCATE rate_limit_buckets (durable, D20);
  *     6th from one IP → 429; retryAfterSec counts to the oldest row's hour;
  *   - signed in: the row carries the user id;
+ *   - the native apps (docs/native 01 B1): a signed-in Bearer request without a session cookie skips BotID; the 6th
+ *     message of one member in an hour → 429 whatever address or network it comes from;
  *   - the daily cron: support-retry sends a FAILED row (SENT, Resend id, attempts + 1) and skips old ones;
  *     support-prune deletes rows older than 180 days only; both idempotent.
  * Local Postgres only.
@@ -57,7 +59,7 @@ describe("POST /api/contact (Postgres)", { skip: url ? false : "TEST_DATABASE_UR
     ...over,
   });
 
-  const post = (b: unknown, opts: { ip?: string; key?: string | null; raw?: string } = {}) => {
+  const post = (b: unknown, opts: { ip?: string; key?: string | null; raw?: string; headers?: Record<string, string> } = {}) => {
     const key = opts.key === undefined ? randomUUID() : opts.key;
     if (key) keys.push(key);
     return POST(
@@ -69,6 +71,7 @@ describe("POST /api/contact (Postgres)", { skip: url ? false : "TEST_DATABASE_UR
           "user-agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15",
           "x-forwarded-for": opts.ip ?? ip(1),
           ...(key ? { "idempotency-key": key } : {}),
+          ...opts.headers,
         },
         body: opts.raw ?? JSON.stringify(b),
       }),
@@ -191,6 +194,51 @@ describe("POST /api/contact (Postgres)", { skip: url ? false : "TEST_DATABASE_UR
     } finally {
       t.restore();
       restore();
+    }
+  });
+
+  it("docs/native B1: a signed-in Bearer request without a session cookie skips BotID; nothing else does", async () => {
+    const { setContactRouteDeps } = await import("@/lib/support/contact-deps.server");
+    let checks = 0;
+    const restore = setContactRouteDeps({
+      botCheck: async () => {
+        checks += 1;
+        return { isBot: true };
+      },
+    });
+    const viewer = viewerFixture({ id: userId });
+    const app = { authorization: "Bearer header.payload.signature", "x-rc-client": "ios/1.0.0 (1)" };
+    const signedIn = () => installTestDeps({ env: HOOKS, userId: clerkId, viewer });
+    try {
+      let t = signedIn();
+      const ok = await post(body({ email: email("app") }), { ip: ip(80), headers: app });
+      t.restore();
+      assert.equal(ok.status, 202, await ok.clone().text());
+      assert.equal(checks, 0);
+      assert.equal((await rowsOf(email("app")))[0]!.userId, userId);
+
+      // A browser session (it always has the cookie), the client header alone, and a token nobody is signed in with.
+      t = signedIn();
+      const browser = await post(body({ email: email("app") }), { ip: ip(81), headers: { ...app, cookie: "__session=x.y.z" } });
+      const claimed = await post(body({ email: email("app") }), { ip: ip(82), headers: { "x-rc-client": app["x-rc-client"] } });
+      t.restore();
+      t = installTestDeps({ env: HOOKS });
+      const nobody = await post(body({ email: email("app") }), { ip: ip(83), headers: app });
+      t.restore();
+      assert.deepEqual([browser.status, claimed.status, nobody.status], [403, 403, 403]);
+      assert.equal(checks, 3);
+      assert.equal((await rowsOf(email("app"))).length, 1);
+
+      // 5 an hour per member: other addresses and networks do not help (one is stored above).
+      t = signedIn();
+      for (let i = 0; i < 4; i++) assert.equal((await post(body({ email: email(`app${i}`) }), { ip: ip(84 + i), headers: app })).status, 202, `message ${i + 2}`);
+      const sixth = await post(body({ email: email("app9") }), { ip: ip(90), headers: app });
+      t.restore();
+      assert.equal(sixth.status, 429);
+      assert.equal((await rowsOf(email("app9"))).length, 0);
+    } finally {
+      restore();
+      await db.supportRequest.deleteMany({ where: { userId } });
     }
   });
 

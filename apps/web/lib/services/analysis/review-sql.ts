@@ -40,6 +40,7 @@ const P3_PROBE_COLUMNS = Prisma.sql`
   pr."updatedAt" AS "reviewUpdatedAt",
   j.status::text AS "jobStatus", j.attempts, j."maxAttempts", j."runAt", j."heartbeatAt", j."lastKickAt", j."lastError",
   s.code AS "shareCode", s."showUsername" AS "shareShowUsername", s."expiresAt" AS "shareExpiresAt",
+  s."imageVersion" AS "shareImageVersion",
   lc.status::text AS "comparisonStatus", lc."updatedAt" AS "comparisonUpdatedAt"`;
 
 /** P3's probe columns plus the P5 bank token (null with the `train` flag off). */
@@ -121,7 +122,7 @@ const BASE_FROM = (args: ReadArgs) => Prisma.sql`
   LEFT JOIN legend_comparisons lc ON lc."gameId" = g.id AND lc."userId" = gp."userId"
   LEFT JOIN jobs rt ON rt."dedupeKey" = 'review_text:' || g.id || ':' || gp.color || ':v' || ${REVIEW_TEXT_PROMPT_VERSION}::int
   LEFT JOIN LATERAL (
-    SELECT code, "expiresAt", "showUsername" FROM shares
+    SELECT code, "expiresAt", "showUsername", "imageVersion" FROM shares
      WHERE "ownerId" = ${args.viewerId} AND kind = 'REVIEW' AND "gameId" = g.id AND "revokedAt" IS NULL
        AND "expiresAt" > ${NOW}
      ORDER BY "createdAt" DESC LIMIT 1) s ON true`;
@@ -203,6 +204,7 @@ export type ProbeRow = {
   shareCode: string | null;
   shareShowUsername: boolean | null;
   shareExpiresAt: Date | null;
+  shareImageVersion: number | null;
   comparisonStatus: "FACTS_READY" | "NARRATING" | "READY" | "FAILED" | null;
   comparisonUpdatedAt: Date | null;
   /** P5: the side's Mistake Bank extraction version (0 = not extracted). */

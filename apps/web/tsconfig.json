@@ -17,10 +17,13 @@
   "include": [
     "**/*.ts",
     "**/*.tsx",
+    "app/.well-known/**/*.ts",
     ".next-devices/types/**/*.ts",
     ".next-flagsoff/types/**/*.ts",
     ".next-gfinish/types/**/*.ts",
     ".next-int2/types/**/*.ts",
+    ".next-native-a/types/**/*.ts",
+    ".next-native-b/types/**/*.ts",
     ".next-prodcheck/types/**/*.ts",
     ".next-reg2/types/**/*.ts",
     ".next/types/**/*.ts",

@@ -9,6 +9,7 @@ import { HydrationBoundary } from "@tanstack/react-query";
 import { AccountSection } from "@/features/account/AccountSection";
 import { qk } from "@/lib/api/keys";
 import { requestNow } from "@/lib/api/now";
+import { websiteAiPermission } from "@/lib/coach/ai-permission.server";
 import { getSettingsShellData } from "@/lib/data/settings";
 import { rawDb } from "@/lib/games/snapshot.server";
 import { prisma } from "@/lib/prisma";
@@ -29,13 +30,18 @@ export default async function SettingsAccountPage() {
   const { viewer } = await settingsGate("/settings/account");
   const now = await requestNow();
   const db = rawDb(prisma);
-  const [shell, profile, exportStatus] = await Promise.all([getSettingsShellData(viewer), getMyProfile(db, viewer, now), getExportStatus(db, viewer, now)]);
+  const [shell, profile, exportStatus, aiAllowed] = await Promise.all([
+    getSettingsShellData(viewer),
+    getMyProfile(db, viewer, now),
+    getExportStatus(db, viewer, now),
+    websiteAiPermission(viewer.id),
+  ]);
   const qc = getServerQueryClient();
   qc.setQueryData(qk.profile.mine(), profile);
   qc.setQueryData(qk.account.exportStatus(), exportStatus);
   return (
     <HydrationBoundary state={dehydrateFor(qc)}>
-      <AccountSection emailMasked={shell.emailMasked} fmt={{ timeZone: shell.timeZone }} />
+      <AccountSection emailMasked={shell.emailMasked} fmt={{ timeZone: shell.timeZone }} aiAllowed={aiAllowed} />
     </HydrationBoundary>
   );
 }

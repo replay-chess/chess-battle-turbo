@@ -22,10 +22,12 @@ import {
   planActions,
   planCardCopy,
   shortDate,
+  storeCopyOf,
   trialStrip,
   type DateCtx,
   type PlanAction,
 } from "./copy";
+import type { StoreBillingCopy } from "@/lib/billing/stores/copy";
 
 export type DetailsState = { status: "loading" } | { status: "ready"; data: BillingDetails } | { status: "error" };
 
@@ -50,6 +52,13 @@ const TONE: Record<PlanAction["tone"], "primary" | "secondary" | "text"> = { pri
 
 function ActionButton({ action, busy, onAction, onSwitchIntent }: { action: PlanAction; busy: boolean; onAction: (a: PlanAction) => void; onSwitchIntent?: (to: "monthly" | "yearly") => void }) {
   const cls = buttonVariants({ variant: TONE[action.tone], size: "lg" });
+  if (action.href && action.external) {
+    return (
+      <a href={action.href} target="_blank" rel="noopener noreferrer" className={cls} data-testid={`mb-action-${action.key}`} onClick={() => onAction(action)}>
+        {action.label} <ArrowUpRight aria-hidden="true" />
+      </a>
+    );
+  }
   if (action.href) {
     return (
       <Link href={action.href} prefetch={false} className={cls} data-testid={`mb-action-${action.key}`} onClick={() => onAction(action)}>
@@ -153,6 +162,20 @@ function IncludedList({ view }: { view: MembershipView }) {
           </li>
         ))}
       </ul>
+    </section>
+  );
+}
+
+/** A store holds the card and the receipts: we have neither, so the card says where they are. */
+function StoreBillingCard({ store }: { store: StoreBillingCopy }) {
+  return (
+    <section className="mb-card" aria-labelledby="mb-bill-h" data-testid="mb-billing">
+      <h3 id="mb-bill-h" className="mb-label">
+        {PAGE.billing}
+      </h3>
+      <p className="mb-sub m-0" data-testid="mb-billing-store">
+        {store.details}
+      </p>
     </section>
   );
 }
@@ -290,6 +313,7 @@ export function MembershipBody(props: MembershipBodyProps) {
     );
   }
   const billing = view.state !== "free";
+  const store = storeCopyOf(view);
   return (
     <div className="flex flex-col gap-3.5">
       {props.refreshFailed ? (
@@ -320,7 +344,7 @@ export function MembershipBody(props: MembershipBodyProps) {
         </div>
         {billing ? (
           <div className="mb-col">
-            <BillingCard view={view} details={details} ctx={ctx} onAction={props.onAction} />
+            {store ? <StoreBillingCard store={store} /> : <BillingCard view={view} details={details} ctx={ctx} onAction={props.onAction} />}
           </div>
         ) : null}
       </div>

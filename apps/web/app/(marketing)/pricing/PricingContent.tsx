@@ -8,6 +8,8 @@ import { motion } from "motion/react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useUserStore } from "@/lib/stores";
+import { storeBillingCopy } from "@/lib/billing/stores/copy";
+import { storeOf } from "@/lib/billing/stores/ids";
 import { billingPortalAvailable } from "@/lib/stores/user-store-rules";
 import { BillingSupportLine } from "@/components/billing/BillingSupportLine";
 import Image from "next/image";
@@ -112,6 +114,7 @@ export function PricingContent({
   const isSubscribed = subscription?.entitled ?? subscription?.plan === "player";
   const paymentUpdateNeeded = needsPaymentUpdate(subscription);
   // Tester F1: the portal route can only open a portal for a provider customer; without one, say who handles billing.
+  const store = storeOf(subscription?.subscriptionId);
   const portalAvailable = billingPortalAvailable(subscription);
   const portalNotice =
     portal === "unavailable" && storeUser ? (
@@ -530,7 +533,17 @@ export function PricingContent({
                       </p>
                     </div>
                   </div>
-                  {portalAvailable ? (
+                  {store ? (
+                    <a
+                      href={storeBillingCopy(store).href}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      style={{ fontFamily: "'Geist', sans-serif" }}
+                      className="shrink-0 text-sm font-medium text-cb-text underline underline-offset-3"
+                    >
+                      {storeBillingCopy(store).manage}
+                    </a>
+                  ) : portalAvailable ? (
                     <a
                       href="/api/customer-portal"
                       data-testid="payment-update-link"

@@ -62,6 +62,7 @@ describe("runCronTasks", () => {
         "consent-prune",
         "trial-reminder-backstop",
         "tournaments-backstop",
+        "store-purchases", // native store purchases (docs/runbooks/store-billing.md)
         "opsFreshness", // P13 (phase-13 plan §7.5)
       ],
     );

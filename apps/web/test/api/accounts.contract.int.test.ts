@@ -11,7 +11,7 @@
  */
 import assert from "node:assert/strict";
 import { after, before, beforeEach, describe, it } from "node:test";
-import { AccountsData, LinkData, LinkedAccountView, LookupData, SyncData, UnlinkData } from "@repo/contracts/http/accounts";
+import { AccountPreviewData, AccountsData, LinkData, LinkedAccountView, LookupData, SyncData, UnlinkData } from "@repo/contracts/http/accounts";
 import { CONFLICT_REASONS } from "@repo/contracts/http/codes";
 import { ErrorEnvelope, ok } from "@repo/contracts/http/envelope";
 import { ImportStatusData, RetryImportData } from "@repo/contracts/http/import";
@@ -37,11 +37,12 @@ const uuid = () => globalThis.crypto.randomUUID();
 
 describe("P4 accounts and import routes: contract (Postgres)", { skip: url ? false : "TEST_DATABASE_URL not set" }, () => {
   const w = accountsWorld(url ?? "");
-  const H = {} as Record<"list" | "lookup" | "link" | "provider" | "sync" | "start" | "callback" | "status" | "retry", Handlers>;
+  const H = {} as Record<"list" | "preview" | "lookup" | "link" | "provider" | "sync" | "start" | "callback" | "exchange" | "status" | "retry", Handlers>;
 
   before(async () => {
     await w.setup();
     H.list = await import("@/app/api/accounts/route");
+    H.preview = await import("@/app/api/accounts/[provider]/preview/route");
     H.lookup = await import("@/app/api/accounts/chesscom/lookup/route");
     // PATCH / DELETE in this module are plain delegates to ../[provider] (no `.spec`); they are callable the same way.
     H.link = (await import("@/app/api/accounts/chesscom/route")) as unknown as Handlers;
@@ -49,6 +50,7 @@ describe("P4 accounts and import routes: contract (Postgres)", { skip: url ? fal
     H.sync = await import("@/app/api/accounts/[provider]/sync/route");
     H.start = await import("@/app/api/accounts/lichess/start/route");
     H.callback = await import("@/app/api/accounts/lichess/callback/route");
+    H.exchange = await import("@/app/api/accounts/lichess/exchange/route");
     H.status = await import("@/app/api/import/status/route");
     H.retry = await import("@/app/api/import/[ref]/retry/route");
   });
@@ -65,6 +67,10 @@ describe("P4 accounts and import routes: contract (Postgres)", { skip: url ? fal
 
   const link = (who: "m" | "o" | "n" | "l", username = CC_HANDLE, context: "onboarding" | "settings" = "settings", key = uuid()) =>
     w.call(H.link, "POST", "/api/accounts/chesscom", who, { body: { username, context }, headers: { "idempotency-key": key } });
+
+  /** Native 11 B3: the onboarding Confirm step as data. */
+  const preview = (who: "m" | "o" | "n" | "l" | null, provider: "chesscom" | "lichess", username?: string) =>
+    w.call(H.preview, "GET", `/api/accounts/${provider}/preview${username ? `?username=${encodeURIComponent(username)}` : ""}`, who, { params: { provider } });
 
   async function linkedAccountId(who: "m" | "o" | "n" | "l", provider: "CHESSCOM" | "LICHESS" = "CHESSCOM"): Promise<bigint> {
     const rows = await w.db.$queryRawUnsafe<{ id: bigint }[]>(
@@ -111,6 +117,7 @@ describe("P4 accounts and import routes: contract (Postgres)", { skip: url ? fal
       await errorOf((await w.call(H.list, "GET", "/api/accounts", "m")).res, 404, "not_found");
       await errorOf((await w.call(H.lookup, "POST", "/api/accounts/chesscom/lookup", "m", { body: { username: CC_HANDLE } })).res, 404, "not_found");
       await errorOf((await link("m")).res, 404, "not_found");
+      await errorOf((await preview("m", "chesscom", CC_HANDLE)).res, 404, "not_found");
       await errorOf((await w.call(H.status, "GET", "/api/import/status", "m")).res, 404, "not_found");
       await errorOf((await w.call(H.sync, "POST", "/api/accounts/chesscom/sync", "m", { body: {}, params: { provider: "chesscom" } })).res, 404, "not_found");
       await errorOf((await w.call(H.start, "GET", "/api/accounts/lichess/start", "m")).res, 404, "not_found");
@@ -156,6 +163,27 @@ describe("P4 accounts and import routes: contract (Postgres)", { skip: url ? fal
     );
     const { reason } = await errorOf((await w.call(H.lookup, "POST", "/api/accounts/chesscom/lookup", "n", { body: { username: CC_HANDLE } })).res, 409, "conflict");
     assert.equal(reason, "linked_elsewhere");
+  });
+
+  it("native 11 B3: the account preview: the profile card and ≤ 5 newest games; nothing is linked or written; the errors of ACC-2", async () => {
+    const found = await preview("n", "chesscom", CC_HANDLE);
+    assert.equal(found.res.status, 200, await found.res.clone().text());
+    assert.equal(found.res.headers.get("cache-control"), "private, no-store");
+    const data = ok(AccountPreviewData).parse(await jsonOf(found.res)).data;
+    const lookup = ok(LookupData).parse(await jsonOf((await w.call(H.lookup, "POST", "/api/accounts/chesscom/lookup", "n", { body: { username: CC_HANDLE } })).res)).data;
+    assert.deepEqual(data.account, lookup, "the card of ACC-2");
+    assert.deepEqual([data.provider, data.linked], ["chesscom", false]);
+    assert.ok(data.recent && data.recent.length > 0 && data.recent.length <= 5, JSON.stringify(data.recent));
+    const times = data.recent.map((g) => Date.parse(g.endedAt));
+    assert.deepEqual(times, [...times].sort((a, b) => b - a), "newest first");
+    assert.deepEqual(ok(AccountsData).parse(await jsonOf((await w.call(H.list, "GET", "/api/accounts", "n")).res)).data, { items: [] }, "a preview links nothing");
+
+    await errorOf((await preview("n", "chesscom", "nosuchplayer")).res, 404, "not_found");
+    await errorOf((await preview("n", "chesscom")).res, 400, "validation_failed");
+    await errorOf((await preview("n", "lichess")).res, 404, "not_found");
+    await errorOf((await preview(null, "chesscom", CC_HANDLE)).res, 401, "unauthorized");
+    await link("m");
+    assert.equal(ok(AccountPreviewData).parse(await jsonOf((await preview("m", "chesscom", CC_HANDLE)).res)).data.linked, true);
   });
 
   // ── ACC-3 ────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -705,6 +733,74 @@ describe("P4 accounts and import routes: contract (Postgres)", { skip: url ? fal
     assert.equal(r.res.headers.get("location"), "http://localhost:3000/settings/connected?lichess=linked");
     assert.equal(revokes().length, 7);
     assert.ok(r.recorded.messages.some((m) => m.message === "lichess.revoke_failed"));
+  });
+
+  // ── The native apps' exchange (docs/native R8) ───────────────────────────────────────────────────────────────
+  const REDIRECT = "https://www.playchess.tech/native/lichess";
+  const VERIFIER = "v".repeat(64);
+  const exchange = (who: "m" | "n" | "o" | null, body: Record<string, unknown> = {}, key: string | null = uuid()) =>
+    w.call(H.exchange, "POST", "/api/accounts/lichess/exchange", who, {
+      body: { code: "native123", codeVerifier: VERIFIER, redirectUri: REDIRECT, context: "settings", ...body },
+      headers: key ? { "idempotency-key": key } : {},
+    });
+
+  it("native exchange: links with the app's code and redirect, revokes the token, replays a lost answer", async () => {
+    const key = uuid();
+    const first = await exchange("m", {}, key);
+    assert.equal(first.res.status, 201);
+    const data = ok(LinkData).parse(await jsonOf(first.res)).data;
+    assert.deepEqual([data.account.provider, data.account.verified, data.onboarding], ["lichess", true, null]);
+    assert.ok(data.run);
+    const form = new URLSearchParams(w.lichessCalls.find((c) => c.method === "POST")!.body!);
+    assert.deepEqual([form.get("code"), form.get("code_verifier"), form.get("redirect_uri")], ["native123", VERIFIER, REDIRECT]);
+    assert.deepEqual(revokes().map((c) => c.auth), [`Bearer lio_secret_${w.run}_${w.lichess.issued}`]);
+    await w.runAfter(first.recorded);
+    for (const secret of ["lio_secret", "native123", VERIFIER]) {
+      assert.ok(!JSON.stringify([first.recorded.logs, first.recorded.exceptions, first.recorded.messages]).includes(secret), "nothing about the code or the token is logged");
+    }
+    const stored = await w.db.$queryRawUnsafe<{ t: string }[]>(`SELECT row_to_json(i)::text AS t FROM idempotency_keys i WHERE key = $1`, key);
+    assert.ok(stored.length === 1 && !/native123|vvvv|lio_secret/.test(stored[0]!.t));
+
+    const again = await exchange("m", {}, key);
+    assert.equal(again.res.status, 201);
+    assert.equal(again.res.headers.get("idempotent-replayed"), "true");
+    assert.equal(revokes().length, 1, "the code is not sent to Lichess twice");
+    await errorOf((await exchange("m", { code: "another" }, key)).res, 422, "idempotency_key_reused");
+
+    const same = await exchange("m", { code: "native456" });
+    assert.equal(same.res.status, 200, "the same account again");
+    assert.equal(ok(LinkData).parse(await jsonOf(same.res)).data.account.username, data.account.username);
+  });
+
+  it("native exchange (onboarding): the step moves to confirm and comes back with the answer", async () => {
+    const { res } = await exchange("n", { context: "onboarding" });
+    assert.equal(res.status, 201);
+    assert.equal(ok(LinkData).parse(await jsonOf(res)).data.onboarding?.step, "confirm");
+  });
+
+  it("native exchange refusals: signed out, no key, a foreign redirect, Lichess down, linked elsewhere, already linked", async () => {
+    await errorOf((await exchange(null)).res, 401, "unauthorized");
+    await errorOf((await exchange("m", {}, null)).res, 400, "validation_failed");
+    for (const redirectUri of ["https://evil.example/native/lichess", "http://www.playchess.tech/native/lichess", `${REDIRECT}?x=1`]) {
+      await errorOf((await exchange("m", { redirectUri })).res, 400, "validation_failed");
+    }
+    assert.equal(w.lichessCalls.length, 0);
+    w.lichess.token.status = 400;
+    const down = await errorOf((await exchange("m")).res, 502, "upstream_unavailable");
+    assert.equal((down.details as { provider?: string } | undefined)?.provider, "lichess");
+    w.lichess.token.status = 200;
+    w.lichess.account.status = 500;
+    await errorOf((await exchange("m")).res, 502, "upstream_unavailable");
+    assert.equal(revokes().length, 1, "a token that was issued is revoked");
+    w.lichess.account.status = 200;
+
+    assert.equal((await exchange("o")).res.status, 201);
+    const elsewhere = await errorOf((await exchange("m")).res, 409, "conflict");
+    assert.equal((elsewhere.details as { reason?: string } | undefined)?.reason, "linked_elsewhere");
+    w.lichess.account.body = { ...LI_ACCOUNT, id: "someoneelse", username: "SomeoneElse" };
+    const already = await errorOf((await exchange("o")).res, 409, "conflict");
+    assert.equal((already.details as { reason?: string } | undefined)?.reason, "already_linked");
+    assert.equal(revokes().length, 4, "every token that was issued is revoked");
   });
 
   // ── import-prune (CRON-1) ────────────────────────────────────────────────────────────────────────────────────

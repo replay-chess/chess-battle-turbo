@@ -8,6 +8,7 @@
  * Skipped unless TEST_DATABASE_URL is set. Run it against a throwaway Docker Postgres ONLY (it creates users and
  * games): never Neon, never production.
  */
+import "../../test/helpers/server-only-stub";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { after, before, describe, it } from "node:test";

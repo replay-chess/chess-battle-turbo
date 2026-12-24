@@ -28,6 +28,15 @@ export function quoteEtag(tag: string): string {
 }
 
 /**
+ * A version tag (a counter, not a hash of the body) made unique to one member. Two members whose counters agree have
+ * different bodies: without their ref in the tag, a browser or an app that a second member signs in to gets a 304 for
+ * the first member's copy (native 01 B10).
+ */
+export function viewerEtag(viewer: { ref: string }, tag: string): string {
+  return `${viewer.ref}-${tag}`;
+}
+
+/**
  * True when If-None-Match matches the tag (RFC 9110 §13.1.2: weak comparison, so W/"x" matches "x"; `*` matches any).
  */
 export function ifNoneMatchHit(ifNoneMatch: string | null | undefined, etag: string): boolean {

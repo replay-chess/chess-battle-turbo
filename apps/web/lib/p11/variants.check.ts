@@ -35,6 +35,8 @@ import type * as ContactOff from "@/app/(marketing)/contact/ContactPage.p11-off"
 import type * as ContactOn from "@/app/(marketing)/contact/ContactPage.p11-on";
 import type * as TermsOff from "@/app/(marketing)/terms/TermsPage.p11-off";
 import type * as TermsOn from "@/app/(marketing)/terms/TermsPage.p11-on";
+import type * as DeleteAccountOff from "@/app/(marketing)/delete-account/DeleteAccountPage.p11-off";
+import type * as DeleteAccountOn from "@/app/(marketing)/delete-account/DeleteAccountPage.p11-on";
 import type * as PrivacyOff from "@/app/(marketing)/privacy/PrivacyPage.p11-off";
 import type * as PrivacyOn from "@/app/(marketing)/privacy/PrivacyPage.p11-on";
 import type * as CookiesOff from "@/app/(marketing)/cookies/CookiesPage.p11-off";
@@ -87,6 +89,7 @@ export const VARIANT_PAIRS = [
   "app/(marketing)/help/HelpPage.p11-off.tsx",
   "app/(marketing)/contact/ContactPage.p11-off.tsx",
   "app/(marketing)/terms/TermsPage.p11-off.tsx",
+  "app/(marketing)/delete-account/DeleteAccountPage.p11-off.tsx",
   "app/(marketing)/privacy/PrivacyPage.p11-off.tsx",
   "app/(marketing)/cookies/CookiesPage.p11-off.tsx",
   "app/(marketing)/press/PressPage.p11-off.tsx",
@@ -172,6 +175,11 @@ export const VARIANTS_MATCH: [
     Parameters<typeof TermsOff.TermsPage>,
     Parameters<typeof TermsOn.TermsPage>
   >,
+  Same<keyof typeof DeleteAccountOff, keyof typeof DeleteAccountOn>,
+  Same<
+    Parameters<typeof DeleteAccountOff.DeleteAccountPage>,
+    Parameters<typeof DeleteAccountOn.DeleteAccountPage>
+  >,
   Same<keyof typeof PrivacyOff, keyof typeof PrivacyOn>,
   Same<
     Parameters<typeof PrivacyOff.PrivacyPage>,
@@ -253,6 +261,8 @@ export const VARIANTS_MATCH: [
   >,
   Same<typeof NotFoundOff.notFoundMetadata, typeof NotFoundOn.notFoundMetadata>,
 ] = [
+  true,
+  true,
   true,
   true,
   true,

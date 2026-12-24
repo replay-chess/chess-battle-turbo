@@ -3,6 +3,7 @@
 // `{ error, code? }` shape. A provider's own message never reaches the member.
 import "server-only";
 import { NextResponse } from "next/server";
+import { STORE_IN_SENTENCE } from "@repo/contracts/http/billing.plain";
 import { prisma } from "@/lib/prisma";
 import { logger } from "@/lib/logger";
 import {
@@ -17,6 +18,7 @@ import { budgetedBillingProvider } from "./provider-budget";
 import { resolvePlanFromProductId } from "./plans";
 import { BillingNotConfiguredError, getProductCatalog } from "./products";
 import { BillingConfigError, BillingProviderError, type BillingProvider, type SubscriptionSnapshot } from "./providers/types";
+import { storeOf } from "./stores/ids";
 import type { CurrentPlanKey } from "./subscription-action-rules";
 
 export type { SubscriptionSnapshot };
@@ -92,6 +94,10 @@ export async function getOwnedSubscription(clerkUserId: string): Promise<OwnedSu
   });
   if (!user) {
     return { ok: false, error: { status: 404, message: "User not found" } };
+  }
+  const store = storeOf(user.subscriptionId);
+  if (store) {
+    return { ok: false, error: { status: 409, code: "managed_by_store", message: `Your membership is billed by ${STORE_IN_SENTENCE[store]}. Manage it there.` } };
   }
   if (user.planInterval === LIFETIME_INTERVAL) {
     return { ok: false, error: { status: 409, code: "lifetime_member", message: "A lifetime membership has no renewals to change." } };

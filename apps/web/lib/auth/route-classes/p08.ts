@@ -7,6 +7,7 @@
 //   and `/<id>` are P1's admin routes and keep Clerk (class `api`) until P12 deletes them. Every `/api/openings/*` and
 //   `/api/positions/*` route is a public CAT read, so Clerk never runs there and no auth cookie or `Vary: Cookie`
 //   reaches a CDN-cached response. `/api/legacy/pickers` (FIX-1, the legacy /play pickers' public read) is exact too. (P1's `/api/position/<ref>`, singular, is not matched: segment boundary.)
+//   `/api/catalog/*` (native N1, N2: a legend's detail, the lesson list) holds public catalogue reads only.
 // - `staticPages` (class `public_static`, middleware skips Clerk as for P3's `/r/<code>`): the static public Learn
 //   pages, which read no session (`revalidate = false`, no `headers()`/`cookies()`; member data comes from islands
 //   calling Clerk-backed APIs). **Only while `LEARN_PUBLIC_V3=on`**: with the switch off the same URLs are rewritten
@@ -39,7 +40,7 @@ export function p08RouteClasses(learnPublicOn: boolean): RouteClassSet {
     publicPages: ["/legacy(.*)"],
     memberPages: ["/play/legend(.*)", "/learn/lessons(.*)", "/legacy/position(.*)"],
     signedInPages: [],
-    noClerkApi: ["/api/legends", "/api/openings(.*)", "/api/positions(.*)", "/api/legacy/pickers"],
+    noClerkApi: ["/api/legends", "/api/openings(.*)", "/api/positions(.*)", "/api/catalog(.*)", "/api/legacy/pickers"],
     staticPages: ["/sitemap-positions.xml", ...(learnPublicOn ? LEARN_STATIC_PAGES : [])],
   };
 }

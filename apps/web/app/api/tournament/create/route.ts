@@ -3,10 +3,17 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { logger } from "@/lib/logger";
 import { requireSubscribedUser } from "@/lib/auth/require-subscription";
+import { containsBlockedText } from "@/lib/profile/blocked-words";
+
+// Any member can call this old route and everyone sees the name and the description, so both pass the word filter of
+// display names and bios (docs/native/BACKEND-COMPLIANCE.md C14). The route stays while the old admin form and its e2e
+// fixture use it.
+const CLEAN_TEXT = "Please leave out offensive words.";
+const cleanText = (text: string) => !containsBlockedText(text);
 
 const createTournamentSchema = z.object({
-  name: z.string().min(1, "Tournament name is required").max(100),
-  description: z.string().min(1, "Description is required").max(50),
+  name: z.string().min(1, "Tournament name is required").max(100).refine(cleanText, CLEAN_TEXT),
+  description: z.string().min(1, "Description is required").max(50).refine(cleanText, CLEAN_TEXT),
   mode: z.enum(["OPENING", "LEGEND", "ENDGAME", "FREE"]),
   durationMinutes: z.number().int().min(5).max(480),
   initialTimeSeconds: z.number().int().positive(),

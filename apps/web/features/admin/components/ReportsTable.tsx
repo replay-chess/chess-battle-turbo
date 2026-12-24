@@ -25,10 +25,18 @@ export const TARGET_LABEL: Record<ReportRow["targetType"], string> = {
   coach_message: "Coach message",
 };
 
+/** The share code of a reported shared position (a catalogue position is reported by its ref); null for anything else. */
+export function sharedPositionCode(r: Pick<ReportRow, "targetType" | "targetRef">): string | null {
+  return r.targetType === "position" && /^[0-9a-hjkmnp-tv-z]{8}$/.test(r.targetRef) ? r.targetRef : null;
+}
+
 /** Where the edit panel's Reported link goes; null when the target has no page. */
 export function targetHref(r: ReportRow): string | null {
   if (r.targetType === "user" && /^c[a-z0-9]{20,31}$/.test(r.targetRef)) return `/profile/${r.targetRef}`;
   if (r.targetType === "position" && /^c[a-z0-9]{20,31}$/.test(r.targetRef)) return `/admin/positions?selected=${r.targetRef}`;
+  // A shared position opens on its public page, with the note as others see it.
+  const code = sharedPositionCode(r);
+  if (code) return `/s/${code}`;
   // A reported game opens on the game screen (its replay once it ended; verify-1 UI finding 13).
   if (r.targetType === "game" && /^c[a-z0-9]{20,31}$/.test(r.targetRef)) return `/game/${r.targetRef}`;
   return null;

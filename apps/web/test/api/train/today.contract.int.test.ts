@@ -52,6 +52,7 @@ describe("P5 R1 today, R4 themes, R8 badges (Postgres)", { skip: url ? false : "
 
     const today = ok(TrainToday).parse(await (await w.call("today", "GET", "/api/train/today", m)).json()).data;
     assert.equal(today.state, "nothingdue");
+    assert.ok(today.serverNow, "native 07: the server clock");
     assert.equal(today.due.shown, 0);
     assert.equal(today.allTraining.bank.due, 0, "the Mistake Bank row agrees with \"Nothing is due\"");
     assert.equal(today.streak.current, 5, "yesterday's streak of 4 plus today");

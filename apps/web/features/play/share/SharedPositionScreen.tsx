@@ -6,7 +6,7 @@
 //   board   the share's FEN, static (no input: the position is played in a game, not here)
 //   aside   eyebrow "Shared position · from lucena_now" (anonymous: "from a Replay Chess player"; owner: "Shared by
 //           you"), serif title, tags (side to move · "After 23…Qd6" · themes), the note as a quote and "Play it out…",
-//           the paywalled card, then the actions (ShareActions)
+//           Report Position (not to the owner; signed out: a mail), the paywalled card, then the actions (ShareActions)
 //   stack   phones and iPad portrait: bars 44, a full-width board, the card scrolls, the actions in the bottom bar,
 //           no tab bar (share.css)
 //   not_found  the start position dimmed and `aria-hidden` (a revoked share's FEN is never shown), "Not found", "This
@@ -27,8 +27,9 @@ import { Button } from "@/components/ui/button";
 import { Tag } from "@/components/ui/tag";
 import { cn } from "@/lib/utils";
 import { BROWSE_POSITIONS_HREF, PAYWALL_COPY, SHARE_COPY } from "./copy";
+import { ReportShare } from "./ReportShare";
 import { ShareActions, ShareOwnerRow, ShareStatus, useShareActions, type ShareDemo } from "./ShareActions";
-import { clockLabel, eyebrowOf, signInHref, signUpHref, tagsOf, viewStateOf, type ShareViewer } from "./share-state";
+import { canReportShare, clockLabel, eyebrowOf, signInHref, signUpHref, tagsOf, viewStateOf, type ShareViewer } from "./share-state";
 import { trackShare } from "./telemetry";
 import "./share.css";
 
@@ -235,6 +236,9 @@ export function SharedPositionScreen({ share, viewer, link, demo = null }: Share
                   <p className={cn("sp-p", share.note ? "sp-short-hide" : "")}>
                     {viewer.access === "signed_out" ? SHARE_COPY.signedOutLine : SHARE_COPY.explain}
                   </p>
+                  {canReportShare(share, viewer) ? (
+                    <ReportShare code={share.code} link={link} signedIn={viewer.access !== "signed_out"} demo={demo !== null} />
+                  ) : null}
                 </div>
                 {paywall ? (
                   <div className="sp-pay" data-testid="share-paywall" data-reason={viewer.reason ?? undefined}>
