@@ -185,10 +185,10 @@ extension AppRoute {
 
         case .play: .root(.play, .play)
         case .queue: .immersive(.play, "Find Opponent", tab: .play, access: .member)
-        case .challenge: RouteTraits(.play, "Challenge", tab: .play, access: .member)
-        case .join: RouteTraits(.play, "Challenge", tab: .play, access: .anyone)
-        case .legendStart: RouteTraits(.play, "Legend Practice", tab: .play, access: .member)
-        case .sharedPosition: RouteTraits(.play, "Shared Position", tab: .play, access: .anyone)
+        case .challenge: RouteTraits(.play, "Challenge", tab: .play, access: .member, hidesTabBar: true)
+        case .join: RouteTraits(.play, "Challenge", tab: .play, access: .anyone, hidesTabBar: true)
+        case .legendStart: RouteTraits(.play, "Legend Practice", tab: .play, access: .member, hidesTabBar: true)
+        case .sharedPosition: RouteTraits(.play, "Shared Position", tab: .play, access: .anyone, hidesTabBar: true)
 
         case .game: .immersive(.game, "Game", tab: .play, access: .user)
 

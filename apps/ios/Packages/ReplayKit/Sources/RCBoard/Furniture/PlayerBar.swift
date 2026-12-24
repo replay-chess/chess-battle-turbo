@@ -11,13 +11,19 @@ public struct RCPlayer: Hashable, Sendable {
     /// The reference id; decides the avatar's colours.
     public var seed: String?
     public var look: RCAvatarView.Look
+    /// Stands in the avatar instead of the first letters of the name: "?" for a place that nobody has taken yet.
+    public var initials: String?
 
-    public init(_ name: String, rating: String? = nil, avatar: URL? = nil, seed: String? = nil, look: RCAvatarView.Look = .person) {
+    public init(
+        _ name: String, rating: String? = nil, avatar: URL? = nil, seed: String? = nil, look: RCAvatarView.Look = .person,
+        initials: String? = nil
+    ) {
         self.name = name
         self.rating = rating
         self.avatar = avatar
         self.seed = seed
         self.look = look
+        self.initials = initials
     }
 }
 
@@ -110,7 +116,7 @@ public struct RCPlayerBar<Accessory: View>: View {
         HStack(spacing: RCSpacing.sheetGap) {
             HStack(spacing: RCSpacing.sheetGap) {
                 if !isNarrow {
-                    RCAvatarView(player.name, seed: player.seed, url: player.avatar, size: RCSize.avatarS, look: player.look)
+                    RCAvatarView(player.initials ?? player.name, seed: player.seed ?? player.name, url: player.avatar, size: RCSize.avatarS, look: player.look)
                         .accessibilityHidden(true)
                 }
                 who
