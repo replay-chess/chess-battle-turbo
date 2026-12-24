@@ -67,6 +67,7 @@ public struct RCMoveStrip: View {
                 }
                 .scrollIndicators(.hidden)
                 .defaultScrollAnchor(style == .game ? .trailing : .center)
+                .modifier(ShortLineStartsAtTheLeft())
                 .onChange(of: current) { show(current, in: scroll, isAnimated: true) }
                 .onChange(of: moves.count) { show(current, in: scroll, isAnimated: true) }
                 .onAppear { show(current, in: scroll, isAnimated: false) }
@@ -112,6 +113,13 @@ public struct RCMoveStrip: View {
         .buttonStyle(.plain)
         .accessibilityLabel(move.spoken)
         .accessibilityAddTraits(isCurrent ? .isSelected : [])
+    }
+}
+
+/// The first moves of a game stand at the beginning of the line, not at its end.
+private struct ShortLineStartsAtTheLeft: ViewModifier {
+    func body(content: Content) -> some View {
+        if #available(iOS 18, macOS 15, *) { content.defaultScrollAnchor(.leading, for: .alignment) } else { content }
     }
 }
 
