@@ -99,6 +99,11 @@ public enum AppRoute: Hashable, Sendable {
     case maintenance
     /// This build is too old.
     case updateRequired
+    /// A link that leads nowhere. `path` as it was opened, for the person to compare.
+    case notFound(path: String? = nil)
+    /// The app's own question before the system's one about notifications. Screens present it whenever the moment is right;
+    /// the shell drops it when it was asked already or the answer is known.
+    case notificationPrompt(NotificationPromptEntry)
 
     // MARK: Membership
     case membership
@@ -243,6 +248,8 @@ extension AppRoute {
         case .legal(let page): RouteTraits(.settings, page.title, access: .anyone)
         case .maintenance: .cover(.settings, "Maintenance")
         case .updateRequired: .cover(.settings, "Update")
+        case .notFound: RouteTraits(.settings, "Not Found", access: .anyone)
+        case .notificationPrompt: RouteTraits(.settings, "Notifications", presentation: .sheet, topBar: .none)
 
         case .membership: RouteTraits(.membership, "Membership")
         case .paywall: .cover(.membership, "Membership")

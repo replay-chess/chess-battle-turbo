@@ -247,3 +247,14 @@ public enum PaywallReason: String, CaseIterable, Codable, Hashable, Sendable {
 public enum PaywallContext: String, CaseIterable, Hashable, Sendable {
     case coaching, tournaments
 }
+
+/// What the person did when the question about notifications came up (`docs/native/analysis/11` §7.3).
+public enum NotificationPromptEntry: String, CaseIterable, Hashable, Sendable {
+    /// Finished a review, or put a mistake into the bank: asked once on this device.
+    case reviewComplete = "review_complete"
+    case bankAdd = "bank_add"
+    /// Sent a challenge: asked as long as the system's question is open.
+    case challenge
+    /// Pressed the button in Settings: always.
+    case settings
+}

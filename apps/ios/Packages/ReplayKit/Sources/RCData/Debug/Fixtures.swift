@@ -157,10 +157,15 @@ public final class FixtureData {
 public final class FixturePush: PushProtocol {
     public private(set) var permission = PushPermission.notDetermined
     public private(set) var isRegistered = false
-    public init() {}
+    /// Today at 19:00 in London.
+    public var nextReminderAt: Date? { isRegistered ? FrozenClock.fixtures.now.addingTimeInterval(1800) : nil }
+    private let answer: PushPermission
+
+    /// `answer`: what the person says to the system's question.
+    public init(answer: PushPermission = .allowed) { self.answer = answer }
 
     public func enable() async -> PushPermission {
-        (permission, isRegistered) = (.allowed, true)
+        (permission, isRegistered) = (answer, answer == .allowed)
         return permission
     }
     public func disable() async { isRegistered = false }

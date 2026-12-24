@@ -16,6 +16,9 @@ public protocol SessionStoreProtocol: AnyObject, Observable, Sendable {
     var me: Me? { get }
     /// Set when `me` could not be loaded and nothing is cached.
     var loadError: APIError? { get }
+    /// Nobody is signed in because the session ended by itself: it expired, or another device ended it. False after the
+    /// person signed out, and from the next sign-in on.
+    var endedElsewhere: Bool { get }
 
     /// Fetches `/api/me` again: at launch, on foreground when older than 5 minutes, after every 402.
     func refresh() async throws(APIError)
@@ -28,6 +31,7 @@ public protocol SessionStoreProtocol: AnyObject, Observable, Sendable {
 }
 
 extension SessionStoreProtocol {
+    public var endedElsewhere: Bool { false }
     public var isSignedIn: Bool { state == .signedIn }
     public var isMember: Bool { me?.entitlement.member ?? false }
 

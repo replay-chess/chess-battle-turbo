@@ -253,7 +253,10 @@ struct AppRouteTests {
 
 @Test("every screen without a web path has a debug name")
 func debugNames() {
-    let routes: [AppRoute] = [.account, .blockedPlayers, .privacyChoices, .maintenance, .updateRequired, .paywall(.trialUsed)]
+    let routes: [AppRoute] = [
+        .account, .blockedPlayers, .privacyChoices, .maintenance, .updateRequired, .notFound(), .notificationPrompt(.settings),
+        .paywall(.trialUsed),
+    ]
     for route in routes {
         #expect(route.webPath == nil)
         #expect(AppRoute(debugName: "app:\(route.name)")?.name == route.name)

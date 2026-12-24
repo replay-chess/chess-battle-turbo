@@ -7,6 +7,7 @@ public final class SessionStore: SessionStoreProtocol {
     public private(set) var state = SessionState.restoring
     public private(set) var me: Me?
     public private(set) var loadError: APIError?
+    public private(set) var endedElsewhere = false
 
     /// How old `me` may be when the app comes back to the front.
     public static let freshFor = Duration.seconds(300)
@@ -110,6 +111,7 @@ public final class SessionStore: SessionStoreProtocol {
         if let stored = await api.cached(.me()), now == epoch { await show(stored.value) }
         guard now == epoch else { return }
         loadError = nil
+        endedElsewhere = false
         state = .signedIn
         // Not awaited: the next change of the session must not wait for the network.
         Task { try? await refresh() }
@@ -124,6 +126,7 @@ public final class SessionStore: SessionStoreProtocol {
             state = .signedOut
             return
         }
+        endedElsewhere = true
         await leave()
         await run(afterSignOut)
         await api.forgetPeople()
@@ -215,6 +218,7 @@ public final class SessionStore: SessionStoreProtocol {
         guard state == .signedIn, !isEnding else { return }
         isEnding = true
         defer { isEnding = false }
+        endedElsewhere = !sendsFirst
         let ref = me?.user.ref
         let user = await auth.userID()
         if sendsFirst {

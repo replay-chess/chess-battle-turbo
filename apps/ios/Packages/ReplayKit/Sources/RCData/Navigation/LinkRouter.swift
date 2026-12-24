@@ -3,7 +3,7 @@ import Foundation
 /// Where a link leads.
 public enum LinkTarget: Hashable, Sendable {
     case route(AppRoute)
-    /// A page of our own site that the app has no screen for: the in-app browser.
+    /// A page of our own site that the app has no screen for.
     case web(URL)
     /// Somebody else's site: the system browser.
     case external(URL)
@@ -12,7 +12,7 @@ public enum LinkTarget: Hashable, Sendable {
 /// The one mapper from web paths, universal links, pushes and `replaychess://` links to `AppRoute`
 /// (ARCHITECTURE §2.2; docs/native/analysis/01 §6.3, 07 §14, 10 §11, 11 §1).
 ///
-/// Bad parameters are ignored one by one, as on the web. An unknown path on our own hosts opens in the in-app browser.
+/// Bad parameters are ignored one by one, as on the web. An unknown path on our own hosts is `.web`.
 public struct LinkRouter: Sendable {
     public let base: URL
     public let hosts: Set<String>

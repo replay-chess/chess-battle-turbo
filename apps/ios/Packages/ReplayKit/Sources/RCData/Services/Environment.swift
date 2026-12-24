@@ -15,6 +15,10 @@ private struct ScreenActiveKey: EnvironmentKey {
     static let defaultValue = true
 }
 
+private struct OfflineKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
 private struct TabReselectKey: EnvironmentKey {
     static let defaultValue = 0
 }
@@ -30,6 +34,12 @@ extension EnvironmentValues {
     public var navigator: any Navigator {
         get { self[NavigatorKey.self] }
         set { self[NavigatorKey.self] = newValue }
+    }
+
+    /// The device has no connection. For words and disabled buttons only: whether a request works, the request says.
+    public var isOffline: Bool {
+        get { self[OfflineKey.self] }
+        set { self[OfflineKey.self] = newValue }
     }
 
     /// Grows each time the current tab is tapped while its first screen shows: scroll to the top on a change.
