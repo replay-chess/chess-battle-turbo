@@ -12,11 +12,15 @@ import { AuthHint } from "./LearnAuthHint";
 (globalThis as { React?: typeof React }).React = React;
 
 describe("Learn AuthHint", () => {
-  it("signed in: the avatar is a named link to the own profile", () => {
+  // fix-r16 item 3: the disc opens the account menu (Your Profile, Sign Out) instead of linking to the profile only.
+  it("signed in: the avatar is a named button opening the account menu (Your Profile, Sign Out)", () => {
     const html = renderToStaticMarkup(createElement(AuthHint, { preview: "signed-in" }));
-    const avatar = /<a [^>]*data-testid="mkt-auth-avatar"[^>]*>/.exec(html)?.[0] ?? "";
-    assert.match(avatar, /href="\/profile"/);
-    assert.match(avatar, /aria-label="Your profile"/);
+    const button = /<button [^>]*data-testid="mkt-account"[^>]*>/.exec(html)?.[0] ?? "";
+    assert.match(button, /aria-label="Account menu"/);
+    assert.match(button, /aria-expanded="false"/);
+    assert.match(html, /data-testid="mkt-auth-avatar"/);
+    assert.match(/<a [^>]*data-testid="mkt-account-profile"[^>]*>/.exec(html)?.[0] ?? "", /href="\/profile"/);
+    assert.match(/<a [^>]*data-testid="mkt-account-sign-out"[^>]*>/.exec(html)?.[0] ?? "", /href="\/sign-out"/);
     assert.match(html, /data-testid="mkt-auth-primary"/);
   });
 
