@@ -254,6 +254,8 @@ export function mapCheckout(raw: unknown): CheckoutSnapshot | null {
     subscriptionId: null,
     orderId: null,
     providerTime: date(o.modified_at) ?? date(o.created_at),
+    url: str(o.url),
+    expiresAt: date(o.expires_at),
   };
 }
 

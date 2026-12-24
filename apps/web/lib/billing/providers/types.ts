@@ -125,6 +125,10 @@ export interface CheckoutSnapshot {
   /** The order it created (once paid), when the provider says. */
   orderId: string | null;
   providerTime: Date | null;
+  /** The provider's hosted page of this checkout while it can still be paid (tester ff067f6b: Finish Checkout). */
+  url?: string | null;
+  /** When the provider expires the checkout (unpaid). */
+  expiresAt?: Date | null;
 }
 
 /** The input of a checkout session. Every value comes from the server (the users row, the catalogue, the ledger). */

@@ -162,6 +162,8 @@ export function activationData(
   params: ActivationQuery,
   now: Date,
   heldRef?: string | null,
+  /** The provider's own page of an open checkout (it said open and not expired), preferred to the row's stored one. */
+  providerPage?: string | null,
 ): ActivationData {
   if (state === "not_found") {
     // Tester F2: nothing about a checkout we cannot find — no plan, price, charge date, reference or wait.
@@ -198,7 +200,7 @@ export function activationData(
     plan: planOf(state, entitlement, row),
     emailMasked: maskEmail(row?.email ?? viewer.billing.email),
     reference: shortReference(held ?? params.checkout_id ?? row?.pendingCheckoutSessionId ?? null),
-    resumeUrl: state === "pending" && reason === "unpaid" ? resumableUrl(row, now) : null,
+    resumeUrl: state === "pending" && reason === "unpaid" ? (safePage(providerPage) ?? resumableUrl(row, now)) : null,
     waitedMs: pendingAt ? Math.max(0, Math.round(now.getTime() - pendingAt.getTime())) : 0,
   };
 }
@@ -208,7 +210,12 @@ function resumableUrl(row: ActivationRow | null, now: Date): string | null {
   const url = row?.pendingCheckoutUrl;
   const at = row?.pendingCheckoutAt;
   if (!url || !at || now.getTime() - at.getTime() > PENDING_CHECKOUT_TTL_MS) return null;
-  return /^https?:\/\//.test(url) && url.length <= 512 ? url : null;
+  return safePage(url);
+}
+
+/** Only an http(s) page of sane length is ever handed to the browser. */
+function safePage(url: string | null | undefined): string | null {
+  return url && /^https?:\/\//.test(url) && url.length <= 512 ? url : null;
 }
 
 function upstreamUnavailable(err: unknown): ApiError {
@@ -263,8 +270,9 @@ export async function resolveActivation(
     via: ActivationVia,
     providerCalled: boolean,
     heldRef?: string | null,
+    providerPage?: string | null,
   ): ActivationResult => ({
-    data: activationData(state, reason, entitlement, viewer, row, params, now, heldRef),
+    data: activationData(state, reason, entitlement, viewer, row, params, now, heldRef, providerPage),
     via,
     providerCalled,
   });
@@ -276,8 +284,8 @@ export async function resolveActivation(
   const declined = !!(row?.lastPaymentFailedAt && pendingAt && row.lastPaymentFailedAt.getTime() > pendingAt.getTime());
   const force = params.force === "1";
   // `pending` names what the provider said (null: not asked); a recorded decline wins over an open checkout.
-  const notActive = (providerCalled: boolean, pending: "unpaid" | "processing" | null = null) =>
-    declined ? answer("failed", "declined", viewer.entitlement, null, providerCalled) : answer("pending", pending, viewer.entitlement, null, providerCalled);
+  const notActive = (providerCalled: boolean, pending: "unpaid" | "processing" | null = null, providerPage: string | null = null) =>
+    declined ? answer("failed", "declined", viewer.entitlement, null, providerCalled) : answer("pending", pending, viewer.entitlement, null, providerCalled, null, providerPage);
   const notFound = (providerCalled: boolean) => answer("not_found", null, viewer.entitlement, null, providerCalled);
   if (declined && !(force || params.checkout_id)) return notActive(false);
 
@@ -306,8 +314,11 @@ export async function resolveActivation(
       return notFound(true);
     }
     if (checkout.state === "failed") return answer("failed", "declined", viewer.entitlement, null, true);
-    if (checkout.state === "expired") return answer("failed", "cancelled", viewer.entitlement, null, true);
-    if (checkout.state === "open") return notActive(true, "unpaid");
+    // Past its expiry while the provider's status has not flipped yet: expired all the same.
+    const expired = checkout.state === "expired" || (checkout.state === "open" && !!checkout.expiresAt && checkout.expiresAt.getTime() <= now.getTime());
+    if (expired) return answer("failed", "cancelled", viewer.entitlement, null, true);
+    // Tester ff067f6b: Finish Checkout whenever the provider reports it open (and not expired), on the page it returns.
+    if (checkout.state === "open") return notActive(true, "unpaid", checkout.url ?? null);
     if (checkout.state !== "paid") return notActive(true, "processing");
 
     const options: ApplyOptions = { source: "api", userId: viewer.id };

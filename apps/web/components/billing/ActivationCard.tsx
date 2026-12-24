@@ -21,7 +21,9 @@ export const PAID_SUCCESS_BODY = "Thanks for joining. Continue to finish setting
 export type ActivationCardPhase = "polling" | "stalled" | "success" | "failed" | "not_found" | "unpaid";
 
 /** Tester F2: the activating page's `checkout_id` is not one of the viewer's checkouts. */
-export const NOT_FOUND_TITLE = "We couldn't find that checkout.";
+// Tester ff067f6b: only the member's latest checkout is recognised (no provider call for any other id, M4), so the copy
+// must be true both for a made-up id and for the member's own older checkout that a newer one replaced.
+export const NOT_FOUND_TITLE = "No open checkout for this link.";
 
 export type ActivationCardProps = {
   kind: "checkout" | "onboarding";
@@ -292,7 +294,7 @@ export function ActivationCard(props: ActivationCardProps) {
       </Tag>
     );
     title = NOT_FOUND_TITLE;
-    body = "This link doesn't match a checkout on your account, so there is nothing to activate here. If you've just paid in another tab, this page updates by itself once it's confirmed.";
+    body = "This link isn't the checkout you started most recently, so there is nothing to finish here. If you paid with it, this page updates by itself once the payment is confirmed; otherwise, pick a plan to start again.";
     actions = (
       <div className={ROW}>
         {props.pricingHref ? (

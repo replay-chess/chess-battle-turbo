@@ -100,6 +100,7 @@ export function createMemoryProvider(opts: { now?: Date; products?: Partial<Reco
       return {
         sessionId: c.sessionId, state: c.state, customerId: c.customerId, customerRef: c.customerRef, productId: c.productId,
         metadata: c.metadata, subscriptionId: c.subscriptionId, orderId: c.orderId, providerTime: c.providerTime,
+        url: c.state === "open" ? `https://pay.memory.invalid/${c.sessionId}` : null, expiresAt: null,
       };
     },
     async ordersOfCheckout(sessionId) {

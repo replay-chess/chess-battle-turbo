@@ -31,7 +31,7 @@ describe("ActivationCard success copy", () => {
 });
 
 describe("ActivationCard not_found (tester F2, 975dac41)", () => {
-  it("a checkout_id that is not the viewer's: 'We couldn't find that checkout', a way back to /pricing, never a plan or a saved card", () => {
+  it("a checkout_id that is not the viewer's latest: 'No open checkout for this link', a way back to /pricing, never a plan or a saved card", () => {
     for (const kind of ["checkout", "onboarding"] as const) {
       for (const isTrial of [true, false]) {
         const html = renderToStaticMarkup(
@@ -48,7 +48,9 @@ describe("ActivationCard not_found (tester F2, 975dac41)", () => {
           }),
         );
         const t = text(html).replace(/&#x27;/g, "'");
-        assert.ok(t.includes("We couldn't find that checkout."), t);
+        // Tester ff067f6b: true for a made-up id and for the member's own superseded checkout alike.
+        assert.ok(t.includes("No open checkout for this link."), t);
+        assert.ok(!/doesn't match a checkout on your account/i.test(t), t);
         assert.ok(!/card was saved|card saved|\$|19 Nov|chk_|Still activating|Activating|Confirming/i.test(t), `${kind}/${isTrial}: ${t}`);
         assert.match(html, /data-state="not_found"/);
         if (kind === "checkout") assert.match(html, /href="\/pricing"/);
