@@ -30,7 +30,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return createMetadata({
     // seo-r1: ≤ 60 characters with the suffix, the description ≤ 160.
     title: `ECO ${letter.toUpperCase()} Openings: ${category.name}`,
-    description: metaDescription(`Chess openings ${category.description}. Browse every ECO ${letter.toUpperCase()} mainline and drill it from memory.`),
+    description: metaDescription(`Chess openings ${category.description}. Browse and drill every ECO ${letter.toUpperCase()} mainline.`),
     path: `/openings/eco/${letter}`,
     ogType: "opening",
     ogTitle: category.name,

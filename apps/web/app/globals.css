@@ -552,6 +552,13 @@ body {
   }
 }
 
+/* The marketing footer's link (components/marketing/Footer.tsx; seo-r1): the nine utilities every footer link carried,
+   as one class. They were repeated on each link in the HTML and again in the RSC payload (about 4 KB of every
+   marketing and Learn page, /openings included, which is over its 200 KB HTML budget). Same declarations. */
+@utility mkt-footer-link {
+  @apply tap-target inline-flex min-h-11 items-center text-sm text-cb-text-secondary no-underline hover:text-cb-text sm:pointer-fine:min-h-0;
+}
+
 /* Dynamic viewport height for mobile Safari */
 @supports (min-height: 100dvh) {
   .min-h-screen {

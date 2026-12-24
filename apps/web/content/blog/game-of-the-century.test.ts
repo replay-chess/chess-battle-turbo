@@ -140,6 +140,17 @@ describe("Game of the Century article: boards and move previews", () => {
     }
   });
 
+  it("the search phrase is in the title, the slug, the description; the <title> and description fit the result snippet", () => {
+    const title = /^\s*title: "([^"]+)"/m.exec(SOURCE)![1]!;
+    const seoTitle = /^\s*seoTitle: "([^"]+)"/m.exec(SOURCE)![1]!;
+    const description = /^\s*description: "([^"]+)"/m.exec(SOURCE)![1]!;
+    for (const s of [title, seoTitle, description]) assert.match(s, /Game of the Century/);
+    assert.match(SLUG, /^game-of-the-century-/);
+    assert.ok(`${seoTitle} | ReplayChess`.length <= 60, seoTitle);
+    assert.ok(description.length >= 120 && description.length <= 160, `${description.length}`);
+    assert.match(SOURCE, /authorId: "replay-chess"/);
+  });
+
   it("the post's metadata board is the position before 17...Be6, and its positionSlug is that curated position", () => {
     const { moves } = game();
     const fen = /fen: "([^"]+)"/.exec(SOURCE)![1]!;

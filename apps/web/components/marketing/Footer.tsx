@@ -17,7 +17,9 @@ import { CookieSettingsButton } from "./CookieSettingsButton";
 import { COMPACT_FOOTER_LINKS, FOOTER_COLUMNS, FOOTER_MORE, PROVIDER_ROUTE } from "./nav";
 import { MKT_LABEL } from "./styles";
 
-const LINK = "tap-target text-sm text-cb-text-secondary no-underline hover:text-cb-text inline-flex min-h-11 items-center sm:pointer-fine:min-h-0";
+// seo-r1: one class (app/globals.css `mkt-footer-link`) for what were nine utilities on every link: the same styles,
+// about 4 KB less HTML and RSC payload on every page that carries the full footer.
+const LINK = "mkt-footer-link";
 const BUILD_YEAR = new Date().getUTCFullYear();
 
 export function MarketingFooter({ variant = "full", className }: { variant?: "full" | "compact"; className?: string }) {
