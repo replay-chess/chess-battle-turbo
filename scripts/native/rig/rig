@@ -1,0 +1,31 @@
+#!/bin/bash
+# The native test rig's one entry command. See README.md next to this file.
+set -euo pipefail
+src="${BASH_SOURCE[0]}"
+while [ -L "$src" ]; do
+  dir="$(cd -P "$(dirname "$src")" && pwd)"
+  src="$(readlink "$src")"
+  [[ "$src" != /* ]] && src="$dir/$src"
+done
+here="$(cd -P "$(dirname "$src")" && pwd)"
+root="$(cd "$here/../../.." && pwd)"
+# A feature worktree without node_modules borrows them from the base worktree.
+for candidate in "$root" "$HOME/open_source/cbt-wt/native"; do
+  if [ -x "$candidate/node_modules/.bin/tsx" ] && [ -d "$candidate/apps/web/node_modules/chess.js" ]; then
+    export RIG_DEPS_ROOT="$candidate"
+    break
+  fi
+done
+if [ -z "${RIG_DEPS_ROOT:-}" ]; then
+  echo "rig: no node_modules with tsx and chess.js in $root or in the base worktree; run pnpm install there" >&2
+  exit 1
+fi
+# reset loads the web app's own scripts, which use its path aliases
+export TSX_TSCONFIG_PATH="$RIG_DEPS_ROOT/apps/web/tsconfig.json"
+export NODE_NO_WARNINGS=1
+# --local anywhere: this worktree's own backend on port 3100 (scripts/native/dev-server.sh)
+args=()
+for a in "$@"; do
+  if [ "$a" = "--local" ]; then export RIG_TARGET=local; else args+=("$a"); fi
+done
+exec "$RIG_DEPS_ROOT/node_modules/.bin/tsx" "$here/src/cli.ts" ${args[@]+"${args[@]}"}

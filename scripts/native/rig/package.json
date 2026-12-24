@@ -1,0 +1,5 @@
+{
+  "name": "native-test-rig",
+  "private": true,
+  "type": "module"
+}
