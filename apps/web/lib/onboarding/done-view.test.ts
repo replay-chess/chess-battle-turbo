@@ -13,6 +13,8 @@ describe("doneTag", () => {
   });
   it("not confirmed yet: Trial starting… (no day count)", () => {
     assert.deepEqual(doneTag({ entitled: false, trialActive: false, daysLeft: null }), { tone: "starting", text: "Trial starting…" });
+    // Tester ff067f6b: a lifetime purchase on its way has no trial: the tag says the payment is being confirmed.
+    assert.deepEqual(doneTag({ entitled: false, trialActive: false, daysLeft: null, lifetime: true }), { tone: "starting", text: "Payment being confirmed…" });
   });
 });
 

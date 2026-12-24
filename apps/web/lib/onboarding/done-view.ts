@@ -16,10 +16,12 @@ export type DoneEntitlement = {
   entitled: boolean;
   trialActive: boolean;
   daysLeft: number | null;
+  /** The checkout on its way is the lifetime purchase (no trial): tester ff067f6b. */
+  lifetime?: boolean;
 };
 
 export function doneTag(e: DoneEntitlement): DoneTag | null {
-  if (!e.entitled) return { tone: "starting", text: "Trial starting…" };
+  if (!e.entitled) return { tone: "starting", text: e.lifetime ? "Payment being confirmed…" : "Trial starting…" };
   if (!e.trialActive) return null;
   if (e.daysLeft === null) return { tone: "trial", text: "Trial" };
   return { tone: "trial", text: `Trial · ${e.daysLeft} ${e.daysLeft === 1 ? "day" : "days"} left` };

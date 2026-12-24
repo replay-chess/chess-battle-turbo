@@ -44,6 +44,8 @@ export type DonePanelProps = {
   entitled: boolean;
   trialActive: boolean;
   daysLeft: number | null;
+  /** The purchase on its way is lifetime (the activation watch's plan): "Payment being confirmed…", not a trial. */
+  lifetime?: boolean;
   /** "Chess.com", "Chess.com and Lichess" or null. */
   providers: string | null;
   /** The import card (live, or a fixture on the demo routes). */
@@ -59,7 +61,7 @@ export type DonePanelProps = {
 
 /** The step without data: the live step and the demo routes render it. */
 export function DonePanel(p: DonePanelProps) {
-  const tag = doneTag({ entitled: p.entitled, trialActive: p.trialActive, daysLeft: p.daysLeft });
+  const tag = doneTag({ entitled: p.entitled, trialActive: p.trialActive, daysLeft: p.daysLeft, lifetime: p.lifetime });
   const hintId = "onb-done-almost";
   const onSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -244,6 +246,7 @@ export function DoneStep(props: DoneStepProps) {
         entitled={entitled}
         trialActive={meEntitlement?.trial.active ?? props.trialActive}
         daysLeft={meEntitlement?.trial.daysLeft ?? props.daysLeft}
+        lifetime={props.watch?.plan?.lifetime === true}
         providers={props.providers}
         board={props.board}
         legendHref={props.legendHref}

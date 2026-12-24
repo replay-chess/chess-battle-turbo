@@ -322,14 +322,25 @@ describe("resolveActivation", () => {
     // Account D: the checkout was abandoned at the card form (provider status open), with or without the return's id.
     for (const params of [{ checkout_id: sessionId }, {}]) {
       const open = await resolveActivation(viewer, params, opts, deps(row, withState("open")).d);
-      assert.deepEqual([open.data.state, open.data.reason, open.data.resumeUrl, open.providerCalled], ["pending", "unpaid", row.pendingCheckoutUrl, true], JSON.stringify(params));
+      // The provider's own page of the open checkout (preferred to the row's stored copy of it).
+      assert.deepEqual([open.data.state, open.data.reason, open.data.resumeUrl, open.providerCalled], ["pending", "unpaid", `https://pay.memory.invalid/${sessionId}`, true], JSON.stringify(params));
     }
-    // An open checkout older than the reuse window: no way back to that page (the plans instead).
+    // Tester ff067f6b: an open checkout older than the 30-minute reuse window still offers Finish Checkout while the
+    // provider reports it open and not expired — the page the provider itself returns (its checkouts live 24 h).
     const old = { ...row, pendingCheckoutAt: new Date(NOW.getTime() - PENDING_CHECKOUT_TTL_MS - 1) };
-    const stale = await resolveActivation(viewer, {}, opts, deps(old, withState("open")).d);
+    const live = (over: { url?: string | null; expiresAt?: Date | null }): BillingProvider => ({ ...memory, retrieveCheckout: async (id) => ({ ...(await memory.retrieveCheckout(id)), state: "open", ...over }) });
+    const later = await resolveActivation(viewer, {}, opts, deps(old, live({ url: "https://pay.example.invalid/checkout/polar_c_A", expiresAt: new Date(NOW.getTime() + 3_600_000) })).d);
+    assert.deepEqual([later.data.reason, later.data.resumeUrl], ["unpaid", "https://pay.example.invalid/checkout/polar_c_A"]);
+    // Past its expiry (the provider's status not flipped yet): expired, the plans instead.
+    const over = await resolveActivation(viewer, {}, opts, deps(old, live({ url: "https://pay.example.invalid/checkout/polar_c_A", expiresAt: new Date(NOW.getTime() - 1) })).d);
+    assert.deepEqual([over.data.state, over.data.reason, over.data.resumeUrl], ["failed", "cancelled", null]);
+    // The provider gave no page: the row's stored one within the reuse window only.
+    const stale = await resolveActivation(viewer, {}, opts, deps(old, live({ url: null, expiresAt: null })).d);
     assert.deepEqual([stale.data.reason, stale.data.resumeUrl], ["unpaid", null]);
+    const unsafe = await resolveActivation(viewer, {}, opts, deps(old, live({ url: "javascript:alert(1)", expiresAt: null })).d);
+    assert.equal(unsafe.data.resumeUrl, null);
     // Only an http(s) page is ever handed back.
-    const odd = await resolveActivation(viewer, {}, opts, deps({ ...row, pendingCheckoutUrl: "javascript:alert(1)" }, withState("open")).d);
+    const odd = await resolveActivation(viewer, {}, opts, deps({ ...row, pendingCheckoutUrl: "javascript:alert(1)" }, live({ url: null, expiresAt: null })).d);
     assert.equal(odd.data.resumeUrl, null);
     // Pay clicked, outcome not known yet (provider "confirmed" → processing): the only honest "confirming".
     const busy = await resolveActivation(viewer, {}, opts, deps(row, withState("processing")).d);

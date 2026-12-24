@@ -45,7 +45,8 @@ describe("Activating not_found (tester F2, 975dac41)", () => {
     assert.equal(activatingFormAction("not_found"), undefined);
     const html = renderToStaticMarkup(createElement(ActivatingPanel, { ...base, phase: "not_found" }));
     const t = html.replace(/<[^>]+>/g, " ").replace(/&#x27;/g, "'").replace(/\s+/g, " ");
-    assert.ok(t.includes("We couldn't find that checkout."), t);
+    assert.ok(t.includes("No open checkout for this link."), t);
+    assert.ok(!/doesn't match a checkout on your account/i.test(t), t);
     assert.match(html, /data-testid="onb-activating-see-plans"[^>]*|href="\/onboarding\/plan"/);
     assert.match(html, /href="\/onboarding\/plan"/);
     assert.doesNotMatch(html, /<form[^>]*action=/);

@@ -328,7 +328,7 @@ test.describe("pricing v3 leased personas @p11", () => {
     const card = page.getByTestId("activation-card");
     // The RSC first paint already answers it (database only): it never shows "Confirming your payment" first.
     await expect(card).toHaveAttribute("data-state", "not_found");
-    await expect(card).toContainText("We couldn't find that checkout.");
+    await expect(card).toContainText("No open checkout for this link.");
     await expect(card.getByTestId("activation-see-plans")).toHaveAttribute("href", "/pricing");
     await expect(page.getByTestId("plan-summary-aside")).toHaveCount(0);
     await expect(card).not.toContainText(/card was saved|\$\d/i);
