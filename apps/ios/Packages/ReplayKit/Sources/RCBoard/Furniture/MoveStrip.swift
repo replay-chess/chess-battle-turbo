@@ -66,7 +66,7 @@ public struct RCMoveStrip: View {
                     .padding(.horizontal, RCSpacing.s8)
                 }
                 .scrollIndicators(.hidden)
-                .defaultScrollAnchor(style == .game ? .trailing : .center)
+                .defaultScrollAnchor(isBeforeStart ? .leading : style == .game ? .trailing : .center)
                 .onChange(of: current) { show(current, in: scroll, isAnimated: true) }
                 .onChange(of: moves.count) { show(current, in: scroll, isAnimated: true) }
                 .onAppear { show(current, in: scroll, isAnimated: false) }
@@ -82,6 +82,9 @@ public struct RCMoveStrip: View {
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Moves")
     }
+
+    /// The board stands before the first move.
+    private var isBeforeStart: Bool { if let current, let first = moves.first { current < first.ply } else { false } }
 
     private var height: CGFloat { style == .game ? RCSize.touchTarget : RCSize.buttonLarge }
 
