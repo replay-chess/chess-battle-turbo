@@ -13,6 +13,7 @@ import { PERF_USER } from "@repo/db/seed/perf-archive";
 import { PreferencesV1 } from "@repo/contracts/http/preferences";
 import { getPreferences, getPrefsVersion } from "../src/prefs/getPreferences";
 import { patchPreferences } from "../src/prefs/patchPreferences";
+import { settledStatements } from "@repo/db/testing/query-log";
 
 const TEST_URL = process.env.TEST_DATABASE_URL;
 const APP_URL = process.env.TEST_APP_DATABASE_URL ?? TEST_URL;
@@ -70,7 +71,8 @@ describe("prefs use cases (Postgres)", { skip: !TEST_URL ? "TEST_DATABASE_URL no
     await owner.$executeRaw(Prisma.sql`DELETE FROM user_settings WHERE "userId" = ${perf[0]!.id}`);
     statements = [];
     const d = await getPreferences(app, perf[0]!.id);
-    assert.equal(statements.length, 1);
+    // Query events trail the call on a busy runner (CI run 51608212906): wait for them (@repo/db/testing/query-log).
+    assert.equal((await settledStatements(() => statements, 1)).length, 1);
     assert.deepEqual(d.prefs.play, {});
     assert.equal(d.version, 0);
     assert.equal(d.updatedAt, null);
@@ -78,7 +80,7 @@ describe("prefs use cases (Postgres)", { skip: !TEST_URL ? "TEST_DATABASE_URL no
 
     statements = [];
     const first = await patchPreferences(app, perf[0]!.id, { play: { botStrength: 1600, tc: "5+3", lastTab: "bot" } });
-    assert.equal(statements.length, 1, "the upsert is one statement");
+    assert.equal((await settledStatements(() => statements, 1)).length, 1, "the upsert is one statement");
     assert.equal(first.changed, true);
     assert.equal(first.data.version, 1);
     assert.deepEqual(first.data.prefs.play, { botStrength: 1600, tc: "5+3", lastTab: "bot" });
@@ -97,7 +99,7 @@ describe("prefs use cases (Postgres)", { skip: !TEST_URL ? "TEST_DATABASE_URL no
     assert.deepEqual(third.data.prefs.play, { botStrength: 1200, colorBot: "black" });
     statements = [];
     const empty = await patchPreferences(app, u, { play: {} });
-    assert.equal(statements.length, 1);
+    assert.equal((await settledStatements(() => statements, 1)).length, 1);
     assert.match(statements[0]!, /^SELECT/, "an empty patch is a read");
     assert.equal(empty.changed, false);
     assert.equal(empty.data.version, 3);

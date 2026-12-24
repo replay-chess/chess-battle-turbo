@@ -32,6 +32,7 @@ import {
   type FinishRatings,
 } from "../src/live";
 import { REALTIME_URL, TEST_URL, assertLocalTestUrl, makeUser, settleLiveGames, type TestUser } from "./helpers";
+import { settledStatements } from "../src/testing/query-log";
 
 /** Plan 8.6 GAME constants (game-core's presets.ts owns the preset; these are the same numbers). */
 const GAME_CFG: GlickoConfig = { tau: 0.75, rdFloor: 45, rdCeil: 350, sigmaMax: 0.1 };
@@ -259,7 +260,7 @@ describe("M9: matched games, the pair cap and ratings in the finish (Postgres)",
       ratedEligible: true,
       ...window,
     });
-    assert.equal(statements.length, 1, `one statement from the socket's client, got ${statements.length}`);
+    assert.equal((await settledStatements(() => statements, 1)).length, 1, `one statement from the socket's client, got ${statements.length}`);
     assert.equal((await statCalls("%WITH lk AS%cap AS%INSERT INTO games%")) - before, 1, "pg_stat_statements: one call");
     assert.equal(created.created, true);
     assert.equal(created.rated, true);
@@ -388,7 +389,7 @@ describe("M9: matched games, the pair cap and ratings in the finish (Postgres)",
     const finishCallsBefore = await statCalls("%pr AS (%INSERT INTO player_ratings%");
     statements = [];
     const out = await finishGame(counted, finishInput(g.id, endedAt, ratings));
-    assert.equal(statements.length, 1, "the finish (with P3's job and P9's ratings) is one statement");
+    assert.equal((await settledStatements(() => statements, 1)).length, 1, "the finish (with P3's job and P9's ratings) is one statement");
     assert.equal((await statCalls("%pr AS (%INSERT INTO player_ratings%")) - finishCallsBefore, 1);
     assert.equal(out.finished, true);
     assert.equal(out.players, 2);
@@ -514,7 +515,7 @@ describe("M9: matched games, the pair cap and ratings in the finish (Postgres)",
     const blitz = await matched(p, q, { w: 1185, b: 1500 });
     statements = [];
     const rec = await loadLiveGame(counted, await refOf(blitz.id));
-    assert.equal(statements.length, 1);
+    assert.equal((await settledStatements(() => statements, 1)).length, 1);
     assert.ok(rec?.ratings);
     assert.equal(rec.ratings.pool, "BLITZ");
     assert.deepEqual(rec.ratings.w, {

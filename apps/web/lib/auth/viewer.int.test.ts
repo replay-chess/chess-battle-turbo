@@ -11,6 +11,7 @@ import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
 import { PrismaClient } from "@repo/db";
 import { VIEWER_COLUMNS, queryViewerRecord, readViewerRecordById, toViewer } from "./viewer";
+import { settledStatements } from "@repo/db/testing/query-log";
 
 const url = process.env.TEST_DATABASE_URL;
 
@@ -130,6 +131,8 @@ describe("viewer statement (Postgres)", { skip: url ? false : "TEST_DATABASE_URL
     const statements: string[] = [];
     (logged as unknown as { $on(e: "query", cb: (q: { query: string }) => void): void }).$on("query", (q) => statements.push(q.query));
     const first = await queryViewerRecord(logged, googleId);
+    // Query events trail the call on a busy runner (CI run 51608212906): wait for them before counting.
+    await settledStatements(() => statements, 1);
     await logged.$disconnect();
     assert.equal(statements.length, 1, "still one statement");
     assert.match(statements[0]!, /FROM player_ratings p WHERE p\."userId" = u\.id\) pr ON true/);

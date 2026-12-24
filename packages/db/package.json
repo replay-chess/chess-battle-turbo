@@ -13,6 +13,7 @@
     "./weakness-jobs": "./src/weakness-jobs.ts",
     "./import-backlog": "./src/import-backlog.ts",
     "./audit": "./src/audit.ts",
+    "./testing/query-log": "./src/testing/query-log.ts",
     "./review-text": "./src/review-text.ts",
     "./billing/entitled-sql": "./src/billing/entitled-sql.ts",
     "./tournaments": "./src/tournaments/index.ts",

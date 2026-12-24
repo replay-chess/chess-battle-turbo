@@ -14,6 +14,7 @@ import { createPositionShare, type SqlBatch } from "../src/shares/createPosition
 import { ShareError } from "../src/shares/errors";
 import { getSharedStart, getSharePublic } from "../src/shares/getSharePublic";
 import { revokeShare } from "../src/shares/revokeShare";
+import { settledStatements } from "@repo/db/testing/query-log";
 
 const TEST_URL = process.env.TEST_DATABASE_URL;
 const APP_URL = process.env.TEST_APP_DATABASE_URL ?? TEST_URL;
@@ -48,6 +49,8 @@ describe("share use cases (Postgres, replay_app)", { skip: !TEST_URL ? "TEST_DAT
   const counted = async <T>(fn: () => Promise<T>): Promise<{ result: T; sql: string[] }> => {
     statements = [];
     const result = await fn();
+    // Query events trail the call on a busy runner (CI run 51608212906): wait for them before reading the log.
+    await settledStatements(() => statements, 1);
     return { result, sql: statements.filter((q) => !/^(BEGIN|COMMIT|ROLLBACK)$/i.test(q.trim())) };
   };
 
