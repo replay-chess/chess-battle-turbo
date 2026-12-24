@@ -6,7 +6,7 @@
 // The payload is the contract's PushPayload: the notification's ref and its signed click (`sig`, PUSH_CLICK_SECRET),
 // the kind, a title and a body (first name at most, never an email), a same-origin URL and a tag. ≤ 3 KB.
 import { PushPayload, type PushPayload as PushPayloadT } from "@repo/contracts/http/notifications";
-import { pushEndpointAllowed, type NotificationKindName } from "@repo/contracts/http/notifications.plain";
+import { pushEndpointAllowed, type ApnsEnv, type NotificationKindName, type PushTransport } from "@repo/contracts/http/notifications.plain";
 import { DISPATCH_RULES } from "@repo/domain/notify/dispatch-rules";
 import { signPushClick } from "@repo/domain/notify/tokens";
 import webpush from "web-push";
@@ -21,8 +21,15 @@ export const PUSH_TRUNCATED_BODY_CHARS = 60;
 export interface PushDevice {
   id: string;
   endpoint: string;
-  p256dh: string;
-  auth: string;
+  /** How it is reached (`push_subscriptions.transport`); absent = a browser. */
+  transport?: PushTransport;
+  /** webpush only. */
+  p256dh: string | null;
+  auth: string | null;
+  /** apns only. */
+  apnsEnv?: ApnsEnv | null;
+  /** apns, fcm: the app the token belongs to. */
+  appId?: string | null;
   failures: number;
 }
 
@@ -34,9 +41,15 @@ export interface PushContent {
   url: string | null;
 }
 
-export type PushSendStatus = { status: number } | { status: null; error: string };
+/**
+ * The push service's HTTP status, or why there was none. `ours`: the fault is the worker's or the provider's (a refused
+ * credential, no connection), not the device's, so the row is tried again and no failure is counted against the device.
+ */
+export type PushSendStatus = { status: number } | { status: null; error: string; ours?: true };
 
 export interface PushSender {
+  /** False: this sender has no transport for the device (it is then left alone). Absent = every device. */
+  supports?(device: PushDevice): boolean;
   send(device: PushDevice, content: PushContent, opts?: { truncated?: boolean }): Promise<PushSendStatus>;
 }
 
@@ -84,7 +97,7 @@ export class WebPushSender implements PushSender {
   }
 
   async send(device: PushDevice, content: PushContent, opts: { truncated?: boolean } = {}): Promise<PushSendStatus> {
-    if (!endpointAllowed(device.endpoint, this.opts.appEnv)) return { status: 410 };
+    if (!endpointAllowed(device.endpoint, this.opts.appEnv) || !device.p256dh || !device.auth) return { status: 410 };
     const payload = JSON.stringify(pushPayload(content, this.opts.pushClickSecret, opts));
     if (Buffer.byteLength(payload, "utf8") > PUSH_PAYLOAD_MAX_BYTES) return { status: 413 };
     let details: ReturnType<typeof webpush.generateRequestDetails>;
@@ -118,15 +131,4 @@ export class WebPushSender implements PushSender {
       return { status: null, error: error instanceof Error ? error.name : "network" };
     }
   }
-}
-
-/** The sender for these settings, or null when push is not configured (no VAPID keys or no click secret). */
-export function pushSenderFor(settings: AccountSettings, appEnv: AppEnvName, opts: { fetchImpl?: typeof fetch } = {}): PushSender | null {
-  if (!settings.vapid || !settings.pushClickSecret) return null;
-  return new WebPushSender({
-    vapid: settings.vapid,
-    pushClickSecret: settings.pushClickSecret,
-    appEnv,
-    ...(opts.fetchImpl ? { fetchImpl: opts.fetchImpl } : {}),
-  });
 }

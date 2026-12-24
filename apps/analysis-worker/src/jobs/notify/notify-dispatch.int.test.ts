@@ -17,6 +17,7 @@
 //   claim   two drains at once never claim the same row (FOR UPDATE SKIP LOCKED); a future-dated row waits for its runAt
 //   budget  20 concurrent bulk reservations at total 68 → exactly 2 admitted; transactional ones up to 90
 import assert from "node:assert/strict";
+import { randomBytes, randomUUID } from "node:crypto";
 import { after, before, describe, it } from "node:test";
 import { PushPayload } from "@repo/contracts/http/notifications";
 import { verifyPushClick, verifyUnsubscribeToken } from "@repo/domain/notify/tokens";
@@ -26,7 +27,8 @@ import { reserveEmailStatement } from "../../notify/budget";
 import { RecordingProductEvents } from "../../obs/posthog";
 import { insertNotificationsStatement, type NotificationInsert } from "../../notify/rows";
 import { DryRunTransport, type DryRunRecord } from "../../notify/transport";
-import { WebPushSender } from "../../notify/webpush";
+import { CompositePushSender } from "../../notify/sender";
+import { WebPushSender, type PushDevice, type PushSender, type PushSendStatus } from "../../notify/webpush";
 import { realClock } from "../../scheduler/clock";
 import { RecordingEmitter } from "../../socket/emit";
 import { jobContext, jobOutcome, setupP10Int, startPushSink, type PushSink, type SinkDevice } from "../../testing/p10";
@@ -128,7 +130,19 @@ describe("NOTIFY_DISPATCH (Postgres, local push service, dry-run email)", { skip
     return { id: String(rows[0]!.id), ref: String(rows[0]!.ref) };
   }
 
-  async function drain(scope: TestUser[], opts: { settings?: AccountSettings; transport?: DryRunTransport; online?: Set<string> } = {}) {
+  /** An app install, as the web's upsertDeviceSql writes it. */
+  async function appDevice(u: TestUser, transport: "apns" | "fcm"): Promise<{ ref: string; endpoint: string }> {
+    const ref = `cpd${run}${String(++seq).padStart(4, "0")}`.slice(0, 25);
+    const endpoint = transport === "apns" ? `apns:sandbox:${randomBytes(32).toString("hex")}` : `fcm:${randomBytes(48).toString("base64url")}`;
+    await env.owner.query(
+      `INSERT INTO push_subscriptions ("referenceId", "userId", endpoint, transport, "apnsEnv", "appId", "deviceId", "appVersion", platform, "createdAt")
+       VALUES ($1, $2, $3, $4, $5, 'tech.playchess.app', $6, '1.0.0', $7, now() AT TIME ZONE 'UTC')`,
+      [ref, u.id, endpoint, transport, transport === "apns" ? "sandbox" : null, randomUUID(), transport === "apns" ? "ios_app" : "android_app"],
+    );
+    return { ref, endpoint };
+  }
+
+  async function drain(scope: TestUser[], opts: { settings?: AccountSettings; transport?: DryRunTransport; online?: Set<string>; push?: PushSender } = {}) {
     const s = opts.settings ?? settings();
     const transport = opts.transport ?? new DryRunTransport();
     const events = new RecordingProductEvents();
@@ -137,7 +151,7 @@ describe("NOTIFY_DISPATCH (Postgres, local push service, dry-run email)", { skip
       { settings: s, events, ...(online ? { online: async (refs: readonly string[]) => new Set(refs.filter((r) => online.has(r))) } : {}) },
       {
         transport,
-        push: new WebPushSender({ vapid: s.vapid!, pushClickSecret: s.pushClickSecret!, appEnv: "test" }),
+        push: opts.push ?? new WebPushSender({ vapid: s.vapid!, pushClickSecret: s.pushClickSecret!, appEnv: "test" }),
         scopeUserIds: scope.map((m) => m.id),
       },
     );
@@ -244,6 +258,63 @@ describe("NOTIFY_DISPATCH (Postgres, local push service, dry-run email)", { skip
     await drain([u]);
     assert.equal(sink.received(d.token).length, before);
     assert.equal((await row(later.id)).pushStatus, "SKIPPED");
+  });
+
+  it("app devices: each transport's sender gets its row; a transport without keys is left alone; a dead token is deleted", async () => {
+    const u = await member();
+    const web = await device(u);
+    const ios = await appDevice(u, "apns");
+    const android = await appDevice(u, "fcm");
+    const sent: PushDevice[] = [];
+    const answers = new Map<string, PushSendStatus>();
+    const fake: PushSender = { send: async (d) => (sent.push(d), answers.get(d.endpoint) ?? { status: 200 }) };
+    const web200 = new WebPushSender({ vapid: settings().vapid!, pushClickSecret: CLICK, appEnv: "test" });
+
+    // No FCM keys here: the browser and the iPhone get it, the Android row is untouched.
+    const noFcm = new CompositePushSender({ webpush: web200, apns: fake });
+    const n = await notify(u, { kind: "MISTAKES_DUE" });
+    await drain([u], { push: noFcm });
+    assert.equal((await row(n.id)).pushStatus, "SENT");
+    assert.equal(sink.received(web.token).length, 1);
+    assert.deepEqual(sent.map(({ endpoint, transport, apnsEnv, appId, p256dh }) => ({ endpoint, transport, apnsEnv, appId, p256dh })), [
+      { endpoint: ios.endpoint, transport: "apns", apnsEnv: "sandbox", appId: "tech.playchess.app", p256dh: null },
+    ]);
+    assert.ok((await deviceRow(ios.ref))!.lastSuccessAt);
+    assert.deepEqual(await deviceRow(android.ref), { failures: 0, lastSuccessAt: null, disabledAt: null });
+
+    // "Send a test" to a phone this worker has no keys for: skipped, not failed.
+    const t = await notify(u, { kind: "TEST", data: { subscriptionRef: android.ref } });
+    await drain([u], { push: noFcm });
+    assert.deepEqual([(await row(t.id)).pushStatus, (await row(t.id)).lastError], ["SKIPPED", "push_not_configured"]);
+
+    // A fault of our own is tried again and never counted against the device.
+    const all = new CompositePushSender({ webpush: web200, apns: fake, fcm: fake });
+    answers.set(android.endpoint, { status: null, error: "fcm_auth", ours: true });
+    const o = await notify(u, { kind: "TEST", data: { subscriptionRef: android.ref } });
+    await drain([u], { push: all });
+    const waiting = await row(o.id);
+    assert.deepEqual([waiting.pushStatus, waiting.lastError, waiting.attempts], ["PENDING", "push_fcm_auth", 1]);
+    assert.ok(waiting.runAtMs > Date.now() + 4 * 60_000);
+    assert.deepEqual(await deviceRow(android.ref), { failures: 0, lastSuccessAt: null, disabledAt: null });
+
+    // Uninstalled apps: both rows go, the browser's stays.
+    answers.set(android.endpoint, { status: 410 });
+    answers.set(ios.endpoint, { status: 410 });
+    const last = await notify(u, { kind: "MISTAKES_DUE" });
+    const { outcome } = await drain([u], { push: all });
+    assert.equal((await row(last.id)).pushStatus, "SENT", "the browser took it");
+    assert.equal(outcome.result?.devicesDeleted, 2);
+    assert.deepEqual([await deviceRow(ios.ref), await deviceRow(android.ref)], [null, null]);
+    assert.ok(await deviceRow(web.ref));
+  });
+
+  it("an accepted challenge is pushed during quiet hours (the game is starting)", async () => {
+    const u = await member({ tz: zoneAtLocalHour(true) });
+    const d = await device(u);
+    const c = await notify(u, { kind: "CHALLENGE", body: "Ava accepted your challenge. The game is starting.", url: "/play" });
+    await drain([u]);
+    assert.equal((await row(c.id)).pushStatus, "SENT");
+    assert.equal(sink.received(d.token).length, 1);
   });
 
   it("quiet hours defer to 08:00 local without an attempt; TEST is never deferred", async () => {

@@ -3,17 +3,19 @@
 // upserts one of these at the notification's runAt (`notify-drain:<minute>`) and the drain re-arms itself at the
 // earliest row still pending, so nothing waits on a timer (D9). Retries are per notification row; the job itself
 // ends DONE with the drain's counts.
+import type { AppEnvName } from "../../config/env";
 import { doneStatement, lockGuardStatement } from "../../queue/outcome";
 import { drainNotifications, type DrainStats } from "../../notify/dispatcher";
 import { emailTransportFor, type EmailTransport } from "../../notify/transport";
-import { pushSenderFor, type PushSender } from "../../notify/webpush";
+import { pushSenderFor } from "../../notify/sender";
+import type { PushSender } from "../../notify/webpush";
 import type { JobContext, JobHandler } from "../types";
 import type { AccountDeps } from "../account/deps";
 
 /** Test and harness seams: the email transport and the push sender (or its fetch) of this worker. */
 export interface NotifyOptions {
   transport?: EmailTransport;
-  /** A sender; `null` = push not configured. Default: from the settings (VAPID keys + PUSH_CLICK_SECRET). */
+  /** A sender; `null` = push not configured. Default: from the settings (PUSH_CLICK_SECRET + VAPID, APNs or FCM keys). */
   push?: PushSender | null;
   /** The fetch the default push sender uses. */
   pushFetch?: typeof fetch;
@@ -30,12 +32,17 @@ export interface NotifyRuntime {
 /** One transport per handler (a worker boot). */
 export function notifyRuntime(deps: AccountDeps, opts: NotifyOptions = {}): NotifyRuntime {
   const transport = opts.transport ?? emailTransportFor(deps.settings);
+  // One sender for the handler's life, so its APNs connection serves every drain.
+  let sender: { appEnv: AppEnvName; push: PushSender | null } | null = null;
   return {
     transport,
     scopeUserIds: opts.scopeUserIds ?? deps.scopeUserIds ?? null,
     pushFor(ctx) {
       if (opts.push !== undefined) return opts.push;
-      return pushSenderFor(deps.settings, ctx.appEnv, opts.pushFetch ? { fetchImpl: opts.pushFetch } : {});
+      if (sender?.appEnv !== ctx.appEnv) {
+        sender = { appEnv: ctx.appEnv, push: pushSenderFor(deps.settings, ctx.appEnv, opts.pushFetch ? { fetchImpl: opts.pushFetch } : {}) };
+      }
+      return sender.push;
     },
   };
 }

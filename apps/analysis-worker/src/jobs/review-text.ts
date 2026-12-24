@@ -8,7 +8,7 @@
 //      web's `isEntitled` in SQL), or the member's background review-text budget spent (FIX-3 B1/S3: an atomic
 //      reservation on `coach_review_text_days` right before the first model call, under REVIEW_TEXT_LIMITS' per-day,
 //      per-month and monthly cost caps, so concurrent jobs and a backlog cannot overspend) → P3's templates at once,
-//      no model call;
+//      no model call. The same for a member who has not allowed the AI coach (docs/native R16: aiBackgroundAllowed());
 //   3. facts (CA/src/coach/facts.ts, D15: no names, no PGN header text) → one structured-output call
 //      (`ReviewTextV1`, llm/openrouter.ts; plain JSON when the model has no structured output);
 //   4. a refusal → the templates for everything. Moment plies and mistake refs must be the ones sent (others are
@@ -47,6 +47,7 @@ import { verifySentence, type VerifyScope } from "@repo/chess-analysis/verify/in
 import { analysisFreshness } from "@repo/chess-analysis/version";
 import { explainItem } from "@repo/chess-training/explain";
 import type { PlanKey, Sentence } from "@repo/contracts/http/review";
+import { aiBackgroundAllowed } from "@repo/contracts/http/preferences.plain";
 import { REVIEW_TEXT_LIMITS, type ReviewTextLimits } from "@repo/contracts/limits";
 import { entitledSqlText } from "@repo/db/billing/entitled-sql";
 import { reviewTextReadyDedupeKey } from "@repo/contracts/socket/user";
@@ -79,6 +80,8 @@ export interface ReviewTextDeps {
   llm: WorkerLlm | null;
   /** REVIEW_LLM_TEXT (the kill switch). */
   llmEnabled: boolean;
+  /** COACH_AI_PERMISSION=everyone: no text by the model for any member who has not allowed it (default: app accounts only). */
+  aiPermissionForEveryone?: boolean;
   /** COACH_DAILY_BUDGET_FLOOR_USD in µUSD: the breaker budget when today's row has none (D6). */
   budgetFloorMicroUsd: number;
   /** FIX-3: the per-member background review-text budget (default REVIEW_TEXT_LIMITS; boot passes the env's). */
@@ -118,6 +121,8 @@ export interface LoadedReviewText {
   timeZone: string;
   /** FIX-3 B1: the side's member is entitled now (the web's `isEntitled` in SQL, entitled-sql.ts). */
   entitled: boolean;
+  /** The member's stored `prefs.ai` (docs/native R16); read with aiBackgroundAllowed(). */
+  aiPermission: unknown;
   result: "win" | "loss" | "draw" | null;
   rating: number | null;
   analysis: {
@@ -150,6 +155,7 @@ export function loadStatement(gameId: string, color: "w" | "b"): Statement {
                 (SELECT o.name FROM openings o WHERE o.eco = g."ecoCode" ORDER BY o."moveCount", o.id LIMIT 1)) AS "openingName",
        gp."userId"::text AS "userId", u."referenceId" AS "userRef", u."timeZone", gp.result::text AS result,
        ${entitledSqlText("u")} AS entitled,
+       (SELECT us.prefs->'ai' FROM user_settings us WHERE us."userId" = gp."userId") AS "aiPermission",
        gp."ratingBefore",
        (SELECT json_build_object('version', a.version, 'engine', a.engine, 'evals', a.evals, 'second', a.second,
                                  'best', a.best, 'judgements', a.judgements, 'lines', a.lines,
@@ -207,6 +213,7 @@ export function toLoaded(row: Row): LoadedReviewText {
     userRef: String(row.userRef),
     timeZone: typeof row.timeZone === "string" && row.timeZone ? row.timeZone : "UTC",
     entitled: row.entitled === true,
+    aiPermission: asJson(row.aiPermission ?? null),
     result: RESULTS[String(row.result)] ?? null,
     rating: numOrNull(row.ratingBefore),
     analysis: a
@@ -983,7 +990,13 @@ export function pauseFor(ms: number, signal?: AbortSignal): Promise<void> {
 // verify rule ids, models, effort and token counts only.
 
 /** The gates of step 2 → the logged reason. */
-export const GATE_REASON = { breaker: "breaker", disabled: "llm_off", not_entitled: "not_entitled", member_cap: "budget" } as const;
+export const GATE_REASON = {
+  breaker: "breaker",
+  disabled: "llm_off",
+  not_entitled: "not_entitled",
+  member_cap: "budget",
+  ai_permission: "ai_permission",
+} as const;
 export type ReviewTextGate = keyof typeof GATE_REASON;
 
 /** Why one model call gave no usable answer (null = it did). */
@@ -1322,16 +1335,17 @@ export function reviewTextHandler(deps: ReviewTextDeps): JobHandler<"REVIEW_TEXT
         const book = deps.book ? await deps.book.get().catch(() => null) : null;
         const template = templateText(loaded, color, book ? (epd) => book.book.has(epd) : undefined);
         const tripped = breakerTripped(loaded.spend, deps.budgetFloorMicroUsd);
-        const gateTemplate = async (reason: "breaker" | "disabled" | "not_entitled" | "member_cap" | "server"): Promise<JobOutcome> => {
+        const gateTemplate = async (reason: ReviewTextGate | "server"): Promise<JobOutcome> => {
           if (reason === "breaker") ctx.telemetry.metric("count", "coach.breaker_tripped", 1, { source: "review_text" });
-          if (reason === "not_entitled" || reason === "member_cap") {
+          if (reason === "not_entitled" || reason === "member_cap" || reason === "ai_permission") {
             ctx.telemetry.metric("count", "worker.review_text.skipped", 1, { source: "run", reason });
           }
           // (Round 9 follow-up 3: the server's text asked for on purpose, llm:false, is COMPOSED when every sentence is a
           // verified claim; READY stays the model's. Clean-up item 1: so is the text of a worker whose model text is
           // switched off (REVIEW_LLM_TEXT off): the server's text by configuration, not a passing failure. The breaker,
-          // a lapsed membership and the member's cap keep the gates' TEMPLATE.)
-          const composed = reason === "server" || reason === "disabled";
+          // a lapsed membership and the member's cap keep the gates' TEMPLATE. A member who has not allowed the AI coach
+          // gets the composed text too: it is their choice, not a failure.)
+          const composed = reason === "server" || reason === "disabled" || reason === "ai_permission";
           const w: WriteInput = { plan: serverPlan(loaded, color, template, composed ? "COMPOSED" : "TEMPLATE"), model: null, costMicroUsd: 0, bankTexts: [] };
           const gate = reason === "server" ? "disabled" : reason;
           logFallback({ status: w.plan.status, reasons: [GATE_REASON[gate]] }, "info");
@@ -1349,6 +1363,7 @@ export function reviewTextHandler(deps: ReviewTextDeps): JobHandler<"REVIEW_TEXT
         if (!ctx.payload.llm) return gateTemplate("server");
         if (!deps.llmEnabled || !deps.llm) return gateTemplate("disabled");
         if (!loaded.entitled) return gateTemplate("not_entitled");
+        if (!aiBackgroundAllowed(loaded.aiPermission, deps.aiPermissionForEveryone === true)) return gateTemplate("ai_permission");
         throwIfAborted(ctx.signal);
         // The one test fault that applies here (dev/test only, a one-shot kick fault for this game): `pause_at:
         // reviewtext:<ms>` holds the model call, so an e2e run sees the template line before the verified text replaces

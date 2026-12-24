@@ -33,7 +33,7 @@ import { BatchAccumulator } from "./pipeline/batch-events";
 import { MistakesAddedCoalescer } from "./extract/coalesce";
 import { OpeningBook } from "./pipeline/openings";
 import { SqlAnalysisStore } from "./pipeline/sql-store";
-import { createProductEvents, type ProductEvents } from "./obs/posthog";
+import { createProductEvents, workerConsentLookup, type ProductEvents } from "./obs/posthog";
 import { runJob } from "./jobs/runner";
 import { WORKER_VERSION } from "./version";
 import { createLogger, type Logger } from "./obs/log";
@@ -194,6 +194,7 @@ export async function bootWorker(env: WorkerEnv, o: WorkerOverrides = {}): Promi
   const events =
     o.events ??
     createProductEvents(env.posthog, env.appEnv, log.child({ component: "posthog" }), {
+      allowed: workerConsentLookup(db),
       untraced: telemetry.untraced?.bind(telemetry),
     });
   const store = new SqlAnalysisStore(db, { training: env.bank.enabled, weakness: env.weakness.enabled });
@@ -268,6 +269,7 @@ export async function bootWorker(env: WorkerEnv, o: WorkerOverrides = {}): Promi
       reviewText: {
         llm: coach.llm ? createWorkerLlm(coach.llm) : null,
         llmEnabled: coach.reviewLlmText,
+        aiPermissionForEveryone: coach.aiPermissionForEveryone,
         budgetFloorMicroUsd: coach.budget.floorMicroUsd,
         limits: coach.reviewTextLimits,
       },

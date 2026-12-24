@@ -24,7 +24,7 @@
 //   breaker budget (COACH_DAILY_BUDGET_FLOOR_USD, COACH_BUDGET_PER_MEMBER_USD, COACH_DAILY_BUDGET_MAX_USD) and the
 //   interactive engine (ENGINE_INTERACTIVE_NODES_DEFAULT / _MAX, ENGINE_INTERACTIVE_IDLE_MS) out of range.
 // - P10 (phase-10 plan §7.10; build plan WP0-SCHEMA): EMAIL_TRANSPORT=resend without RESEND_API_KEY or EMAIL_FROM, or
-//   with APP_ENV=test; only some of the three VAPID_* names; a short UNSUBSCRIBE_SECRET / PUSH_CLICK_SECRET /
+//   with APP_ENV=test; only some of the three VAPID_* names, of the three APNS_* or of the three FCM_* names; a short UNSUBSCRIBE_SECRET / PUSH_CLICK_SECRET /
 //   HASH_PEPPER; a malformed ACCOUNT_DATA_KEYS ring; R2_ENDPOINT (the local S3 fake) with APP_ENV=production; only some
 //   of the R2 credentials; WEB_APP_URL not https in production; REMINDER_MAX_RUNS_PER_DAY outside 1..1440.
 // - P13 (phase-13 plan §7.6, §8.6; parseBackupSettings): BACKUP_ENABLED without the whole backup set
@@ -40,11 +40,13 @@ import {
   WORKER_FORBIDDEN_KIDS,
   type KeyRing,
 } from "@repo/contracts/internal/auth";
+import { aiPermissionForEveryone } from "@repo/contracts/http/preferences.plain";
 import { AppEnv } from "@repo/contracts/http/system";
 import { WORKER_PORT } from "@repo/contracts/internal/kick";
 import { ENGINE_PROFILE } from "@repo/chess-analysis/version";
 import { BANK_LINE_NODES } from "@repo/chess-analysis/puzzle/line";
 import { isDevHost } from "@repo/db/seed-guards";
+import { createPrivateKey } from "node:crypto";
 import { hostname } from "node:os";
 import { parseImportSettings, type ImportSettings } from "../import/settings";
 import { parseWeaknessSettings, type WeaknessSettings } from "../weakness/settings";
@@ -275,6 +277,10 @@ export interface AccountSettings {
   email: { transport: "resend" | "dry-run"; resendApiKey: string | null; from: string | null };
   /** VAPID_PUBLIC_KEY / VAPID_PRIVATE_KEY / VAPID_SUBJECT: all three or none (none = push is not configured). */
   vapid: { publicKey: string; privateKey: string; subject: string } | null;
+  /** APNS_KEY_ID / APNS_TEAM_ID / APNS_PRIVATE_KEY (docs/native R9): all three or none (none = no push to the iOS app). */
+  apns: { keyId: string; teamId: string; privateKey: string } | null;
+  /** FCM_PROJECT_ID / FCM_CLIENT_EMAIL / FCM_PRIVATE_KEY: all three or none (none = no push to the Android app). */
+  fcm: { projectId: string; clientEmail: string; privateKey: string } | null;
   /** REMINDER_MAX_RUNS_PER_DAY (default 24): the Neon wake cap for reminder minutes (§8.11 merge rule). */
   reminderMaxRunsPerDay: number;
   /** UNSUBSCRIBE_SECRET / PUSH_CLICK_SECRET: HMAC keys of the signed links (≥ 32 characters each). */
@@ -330,6 +336,50 @@ function secret(raw: RawEnv, name: string): string | null {
     throw new EnvError(`${name} must be at least ${ACCOUNT_SECRET_MIN_LENGTH} characters`);
   }
   return v;
+}
+
+/**
+ * A PEM private key from one environment line: as it is, with `\\n` for its line breaks (an env file, a Google service
+ * account's JSON), or base64 of the whole file. The type is checked, so a wrong key fails the boot, not the first push.
+ */
+function privateKeyPem(raw: RawEnv, name: string, type: "ec" | "rsa"): string | null {
+  const v = str(raw, name);
+  if (v === null) return null;
+  const pem = (v.includes("-----BEGIN") ? v : Buffer.from(v, "base64").toString("utf8")).replace(/\\n/g, "\n");
+  try {
+    const key = createPrivateKey(pem);
+    if (key.asymmetricKeyType === type && (type === "rsa" || key.asymmetricKeyDetails?.namedCurve === "prime256v1")) return pem;
+  } catch {
+    // The message below; never the parser's, which can quote the input.
+  }
+  throw new EnvError(`${name} must be a PEM private key (${type === "ec" ? "P-256" : "RSA"})`);
+}
+
+/** All of the names or none; the values in order, or null. */
+function together(raw: RawEnv, names: readonly [string, string, string]): boolean {
+  const set = names.filter((n) => str(raw, n) !== null).length;
+  if (set !== 0 && set !== 3) throw new EnvError(`${names[0]}, ${names[1]} and ${names[2]} go together`);
+  return set === 3;
+}
+
+/** The iOS app's push credentials (docs/native R9). */
+function parseApns(raw: RawEnv): AccountSettings["apns"] {
+  if (!together(raw, ["APNS_KEY_ID", "APNS_TEAM_ID", "APNS_PRIVATE_KEY"])) return null;
+  const keyId = str(raw, "APNS_KEY_ID")!;
+  const teamId = str(raw, "APNS_TEAM_ID")!;
+  if (!/^[A-Z0-9]{10}$/.test(keyId)) throw new EnvError("APNS_KEY_ID must be the 10-character key id");
+  if (!/^[A-Z0-9]{10}$/.test(teamId)) throw new EnvError("APNS_TEAM_ID must be the 10-character team id");
+  return { keyId, teamId, privateKey: privateKeyPem(raw, "APNS_PRIVATE_KEY", "ec")! };
+}
+
+/** The Android app's push credentials: a Firebase service account (docs/native R9). */
+function parseFcm(raw: RawEnv): AccountSettings["fcm"] {
+  if (!together(raw, ["FCM_PROJECT_ID", "FCM_CLIENT_EMAIL", "FCM_PRIVATE_KEY"])) return null;
+  const projectId = str(raw, "FCM_PROJECT_ID")!;
+  const clientEmail = str(raw, "FCM_CLIENT_EMAIL")!;
+  if (!/^[a-z][a-z0-9-]{4,28}[a-z0-9]$/.test(projectId)) throw new EnvError("FCM_PROJECT_ID must be a Firebase project id");
+  if (!/^[^\s@]+@[^\s@]+\.gserviceaccount\.com$/.test(clientEmail)) throw new EnvError("FCM_CLIENT_EMAIL must be a service account address");
+  return { projectId, clientEmail, privateKey: privateKeyPem(raw, "FCM_PRIVATE_KEY", "rsa")! };
 }
 
 /** P10's worker settings (phase-10 plan §7.10). Exported for the tests; loadEnv calls it. */
@@ -399,6 +449,8 @@ export function parseAccountSettings(raw: RawEnv, appEnv: AppEnvName): AccountSe
     sending: flag(raw, "NOTIFY_SENDING", appEnv !== "test"),
     email: { transport, resendApiKey, from },
     vapid: publicKey && privateKey && subject ? { publicKey, privateKey, subject } : null,
+    apns: parseApns(raw),
+    fcm: parseFcm(raw),
     reminderMaxRunsPerDay: int(raw, "REMINDER_MAX_RUNS_PER_DAY", 1, 1440) ?? REMINDER_MAX_RUNS_PER_DAY_DEFAULT,
     unsubscribeSecret: secret(raw, "UNSUBSCRIBE_SECRET"),
     pushClickSecret: secret(raw, "PUSH_CLICK_SECRET"),
@@ -416,6 +468,8 @@ export function describeAccount(a: AccountSettings): Record<string, string | num
     sending: a.sending,
     emailTransport: a.email.transport,
     push: a.vapid !== null,
+    pushIos: a.apns !== null,
+    pushAndroid: a.fcm !== null,
     r2: a.r2 === null ? "off" : a.r2.endpoint.endsWith(".r2.cloudflarestorage.com") ? "r2" : "override",
     posthogDelete: a.posthogAdmin !== null,
     accountDataKids: a.accountDataKeys.map((k) => k.kid).join(",") || "none",
@@ -434,6 +488,8 @@ export interface CoachSettings {
   reviewLlmText: boolean;
   /** The LLM transport (llm/index.ts); null while REVIEW_LLM_TEXT is off (no key or model needed then). */
   llm: WorkerLlmConfig | null;
+  /** COACH_AI_PERMISSION=everyone (docs/native R16; the web reads the same name). Default: app accounts only. */
+  aiPermissionForEveryone: boolean;
   /** The breaker budget of tomorrow's `coach_spend_days` row (D6), in µUSD. `maxMicroUsd` null = no ceiling. */
   budget: { floorMicroUsd: number; perMemberMicroUsd: number; maxMicroUsd: number | null };
   /**
@@ -485,6 +541,7 @@ export function parseCoachSettings(raw: RawEnv, appEnv: AppEnvName): CoachSettin
   return {
     reviewLlmText,
     llm,
+    aiPermissionForEveryone: aiPermissionForEveryone(raw),
     budget: { floorMicroUsd, perMemberMicroUsd, maxMicroUsd },
     reviewTextLimits: reviewText.limits,
     interactive: {

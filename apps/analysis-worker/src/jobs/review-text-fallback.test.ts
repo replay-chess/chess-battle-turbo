@@ -45,7 +45,7 @@ describe("REVIEW_TEXT fallback reasons (FIX-C D)", () => {
     assert.equal(callFallbackReason(call({ outcome: "schema_mismatch" })), "schema_invalid");
     assert.equal(callFallbackReason(call({ outcome: "max_tokens" })), "max_tokens");
     assert.equal(callFallbackReason(call({ outcome: "max_tokens", emptyReason: "max_tokens_no_content" })), "max_tokens_no_content");
-    assert.deepEqual(GATE_REASON, { breaker: "breaker", disabled: "llm_off", not_entitled: "not_entitled", member_cap: "budget" });
+    assert.deepEqual(GATE_REASON, { breaker: "breaker", disabled: "llm_off", not_entitled: "not_entitled", member_cap: "budget", ai_permission: "ai_permission" });
   });
 
   it("problems become rule ids or fixed codes, never the token they quote", () => {

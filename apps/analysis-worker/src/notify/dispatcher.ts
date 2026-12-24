@@ -5,7 +5,9 @@
 //   push   every enabled device of the member (TEST: only the device that asked), web-push concurrency 10; 201 → SENT
 //          (device failures 0, lastSuccessAt); 404/410 → the device is deleted; 413 → the body is truncated and sent
 //          once more; 429/5xx → back-off (60 s, 5 min, 15 min, 1 h) and a failure counted; 5 consecutive failures →
-//          the device is disabled (`disabledAt`). A row is SENT when at least one device accepted it.
+//          the device is disabled (`disabledAt`). A row is SENT when at least one device accepted it. A device of a
+//          transport without keys here (APNs, FCM: notify/sender.ts) is left alone, and a fault of our own (a refused
+//          credential, no connection to Apple or Google) is tried again without counting against the device.
 //   email  the address only from `notification_recipient_email(id)` (the worker cannot read users.email), the daily
 //          budget reserved in the same round trip (bulk ≤ 70, transactional ≤ 90, bulk paused at 2,900 a month); over
 //          budget → a bulk email waits 24 h, a transactional one retries in 1 h and reports an error; a 5xx/network
@@ -20,6 +22,7 @@ import {
   EMAIL_BUDGET_BULK as BULK_LIMIT,
   EMAIL_BUDGET_TOTAL as TOTAL_LIMIT,
   type NotificationKindName,
+  type PushTransport,
 } from "@repo/contracts/http/notifications.plain";
 import { isBulkEmail, pushOutcome, type Medium } from "@repo/domain/notify/dispatch-rules";
 import { overBudgetAction } from "@repo/domain/notify/email-budget";
@@ -44,6 +47,8 @@ export const DRAIN_LEASE_MS = 5 * 60_000;
 export const ROW_MAX_ATTEMPTS = 4;
 /** Email back-off after the 1st, 2nd and 3rd failed attempt (§7.8: 60 s, 10 min, 1 h). */
 export const EMAIL_RETRY_SEC = [60, 600, 3600] as const;
+/** The next try after a fault of our own (docs/native R9): at most ROW_MAX_ATTEMPTS of them. */
+export const PUSH_OURS_RETRY_SEC = 5 * 60;
 /** web-push concurrency (§9.6). */
 export const PUSH_CONCURRENCY = 10;
 /** Claims per drain before it hands over (the re-arm schedules the rest at once). */
@@ -54,7 +59,7 @@ export interface DrainDeps {
   settings: AccountSettings;
   appEnv: AppEnvName;
   transport: EmailTransport;
-  /** null = push is not configured (no VAPID keys or no PUSH_CLICK_SECRET): pending pushes are SKIPPED. */
+  /** null = push is not configured (no transport's keys or no PUSH_CLICK_SECRET): pending pushes are SKIPPED. */
   push: PushSender | null;
   log: Logger;
   telemetry: Telemetry;
@@ -160,7 +165,7 @@ function toClaimed(r: Row): Claimed {
 /** The enabled devices of these members. */
 export function devicesStatement(userIds: readonly string[]): Statement {
   return stmt(
-    `SELECT id::text AS id, "referenceId" AS ref, "userId"::text AS "userId", endpoint, p256dh, auth, failures
+    `SELECT id::text AS id, "referenceId" AS ref, "userId"::text AS "userId", endpoint, transport, p256dh, auth, "apnsEnv", "appId", failures
        FROM push_subscriptions WHERE "userId" = ANY($1::bigint[]) AND "disabledAt" IS NULL ORDER BY id`,
     [userIds],
   );
@@ -266,6 +271,8 @@ async function pool<T>(items: readonly T[], n: number, work: (item: T) => Promis
   await Promise.all(runners);
 }
 
+const textOrNull = (v: unknown): string | null => (typeof v === "string" ? v : null);
+
 interface PushJob {
   row: Claimed;
   device: PushDevice;
@@ -328,7 +335,17 @@ async function settleBatch(deps: DrainDeps, claimed: Claimed[], monthExhausted: 
   const devicesOf = new Map<string, (PushDevice & { ref: string })[]>();
   for (const d of deviceRows) {
     const list = devicesOf.get(idStr(d.userId)) ?? [];
-    list.push({ id: idStr(d.id), ref: String(d.ref), endpoint: String(d.endpoint), p256dh: String(d.p256dh), auth: String(d.auth), failures: num(d.failures) });
+    list.push({
+      id: idStr(d.id),
+      ref: String(d.ref),
+      endpoint: String(d.endpoint),
+      transport: String(d.transport) as PushTransport,
+      p256dh: textOrNull(d.p256dh),
+      auth: textOrNull(d.auth),
+      apnsEnv: textOrNull(d.apnsEnv) as PushDevice["apnsEnv"],
+      appId: textOrNull(d.appId),
+      failures: num(d.failures),
+    });
     devicesOf.set(idStr(d.userId), list);
   }
   const trialOf = new Map(trialRows.map((t) => [idStr(t.userId), t]));
@@ -396,8 +413,11 @@ async function settleBatch(deps: DrainDeps, claimed: Claimed[], monthExhausted: 
         r.push = { status: "SKIPPED", retryAtMs: null, error: "push_not_configured", attempted: false };
       } else {
         const all = devicesOf.get(row.userId) ?? [];
-        const target = row.kind === "TEST" ? all.filter((d) => d.ref === row.data?.subscriptionRef) : all;
-        if (target.length === 0) r.push = { status: "SKIPPED", retryAtMs: null, error: "no_device", attempted: false };
+        const asked = row.kind === "TEST" ? all.filter((d) => d.ref === row.data?.subscriptionRef) : all;
+        const target = asked.filter((d) => deps.push!.supports?.(d) ?? true);
+        if (target.length === 0) {
+          r.push = { status: "SKIPPED", retryAtMs: null, error: asked.length === 0 ? "no_device" : "push_not_configured", attempted: false };
+        }
         for (const device of target) pushJobs.push({ row, device });
       }
     }
@@ -420,6 +440,11 @@ async function settleBatch(deps: DrainDeps, claimed: Claimed[], monthExhausted: 
       }
       const acc = perRow.get(row.id) ?? { accepted: 0, retryInSec: null, errors: [] };
       perRow.set(row.id, acc);
+      if (res.status === null && res.ours) {
+        acc.retryInSec = acc.retryInSec === null ? PUSH_OURS_RETRY_SEC : Math.min(acc.retryInSec, PUSH_OURS_RETRY_SEC);
+        acc.errors.push(`push_${res.error}`);
+        return;
+      }
       switch (outcome.action) {
         case "sent":
           acc.accepted += 1;

@@ -70,6 +70,13 @@ describe("worker telemetry (Postgres + PostHog/Sentry sink)", { skip: skipInt },
     server = await sink(captured);
     white = await makeUser(env.owner, "tw");
     black = await makeUser(env.owner, "tb");
+    // White allows analytics; black was never asked, so nothing of black's may be sent (BACKEND-COMPLIANCE.md C1).
+    await env.owner.query(
+      `INSERT INTO user_settings ("userId", consent, "updatedAt")
+       VALUES ($1, '{"v":1,"analytics":true,"replay":false,"marketing":false,"at":"2026-12-25T00:00:00.000Z","source":"app"}'::jsonb, now())
+       ON CONFLICT ("userId") DO UPDATE SET consent = EXCLUDED.consent`,
+      [white.id],
+    );
   });
   after(async () => {
     await worker?.shutdown();
@@ -188,13 +195,11 @@ describe("worker telemetry (Postgres + PostHog/Sentry sink)", { skip: skipInt },
       const parsed = parseEvent(e.event, e.properties);
       assert.ok(parsed.ok, parsed.ok ? "" : parsed.error);
       assert.equal(e.properties.app_env, "test");
-      // P3's analysis events go to the first member; P5's `mistakes_extracted` is one per extracted member side.
-      if (e.event === "mistakes_extracted") assert.ok([white.ref, black.ref].includes(e.distinct_id), "a member's ref");
-      else assert.equal(e.distinct_id, white.ref, "the member's ref, never an id or a name");
+      assert.equal(e.distinct_id, white.ref, "the ref of the member who allows analytics, never an id, a name or the other member");
       const own = Object.fromEntries(Object.entries(e.properties).filter(([key]) => !key.startsWith("$")));
       assert.deepEqual(findPii(own, ["tw_", "tb_"]), [], "no PII-shaped value and no player name");
     }
-    assert.equal(names.filter((n) => n === "mistakes_extracted").length, 2, "P5: one per member side of the analysed game");
+    assert.equal(names.filter((n) => n === "mistakes_extracted").length, 1, "P5: one per member side, sent for the side that allows analytics");
     const ready = captured.posthog.find((e) => e.event === "analysis_ready")!.properties;
     assert.equal(ready.plies, GAME_UCI.length);
     assert.equal(ready.regrade, false);

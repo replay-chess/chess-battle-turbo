@@ -4,6 +4,7 @@
 // SIGTERM/SIGINT and `POST /internal/drain` run the drain (≤ 20 s inside compose's stop_grace_period 30 s) and exit.
 import "./instrument";
 import { createPrismaClient } from "@repo/db";
+import { analyticsConsentLookup } from "@repo/domain/consent/analytics";
 import { bootServer } from "./boot";
 import { EnvError, loadEnv } from "./config/env";
 import { timingFor } from "./config/timing";
@@ -35,7 +36,7 @@ async function main(): Promise<void> {
   // the server starts listening, instead of after. A failure here is retried by the restore's own statement.
   void db.$connect().catch((error: unknown) => log.warn("early database connect failed", { err: String(error) }));
   const metrics = new AggregatingMetrics();
-  const telemetry = createPostHogTelemetry(env.posthog, log);
+  const telemetry = createPostHogTelemetry(env.posthog, log, { allowed: analyticsConsentLookup(db) });
 
   let exiting = false;
   const exitAfterDrain = (reason: string) => {

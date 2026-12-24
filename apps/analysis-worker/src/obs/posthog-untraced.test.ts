@@ -59,6 +59,7 @@ describe("PostHog delivery is untraced (Sentry fetch integration on)", () => {
   it("a flush inside job.analyze adds no http.client span; a plain fetch there still does", async () => {
     assert.ok(telemetry.untraced, "the Sentry telemetry offers untraced()");
     const events = createProductEvents({ key: "phc_test_key", host: base }, "test", silentLogger, {
+      allowed: async (refs) => new Set(refs),
       flushAt: 1_000,
       flushIntervalMs: 60_000,
       untraced: telemetry.untraced.bind(telemetry),

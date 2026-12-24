@@ -3,9 +3,9 @@
 // hook that a production worker refuses to boot with (the TE X12 production proof registered for the `env` hook).
 // No message echoes a secret.
 import assert from "node:assert/strict";
-import { randomBytes } from "node:crypto";
+import { generateKeyPairSync, randomBytes, type KeyObject } from "node:crypto";
 import { describe, it } from "node:test";
-import { EnvError, loadEnv } from "./env";
+import { describeAccount, EnvError, loadEnv } from "./env";
 import { defaultWeaknessSettings } from "../weakness/settings";
 
 const k = () => randomBytes(32).toString("base64");
@@ -93,6 +93,8 @@ describe("P10 account environment", () => {
       sending: false,
       email: { transport: "dry-run", resendApiKey: null, from: null },
       vapid: null,
+      apns: null,
+      fcm: null,
       reminderMaxRunsPerDay: 24,
       unsubscribeSecret: null,
       pushClickSecret: null,
@@ -125,6 +127,34 @@ describe("P10 account environment", () => {
     refused({ ...test, VAPID_PUBLIC_KEY: "B+P/ub", VAPID_PRIVATE_KEY: "secretpw", VAPID_SUBJECT: "mailto:hello@playchess.tech" }, /VAPID_PUBLIC_KEY must be base64url/);
     const v = loadEnv({ ...test, VAPID_PUBLIC_KEY: "BPub_key-1", VAPID_PRIVATE_KEY: "secretpw", VAPID_SUBJECT: "mailto:hello@playchess.tech" }).account.vapid;
     assert.deepEqual(v, { publicKey: "BPub_key-1", privateKey: "secretpw", subject: "mailto:hello@playchess.tech" });
+  });
+
+  it("native push (docs/native R9): each app's three names go together, the keys are checked, and none is needed", () => {
+    const pem = (k: { privateKey: KeyObject }) => k.privateKey.export({ type: "pkcs8", format: "pem" }).toString();
+    const ec = pem(generateKeyPairSync("ec", { namedCurve: "P-256" }));
+    const rsa = pem(generateKeyPairSync("rsa", { modulusLength: 2048 }));
+    const none = loadEnv(test).account;
+    assert.deepEqual([none.apns, none.fcm], [null, null]);
+
+    const apns = { APNS_KEY_ID: "ABCDE12345", APNS_TEAM_ID: "TEAM000001", APNS_PRIVATE_KEY: ec };
+    refused({ ...test, APNS_KEY_ID: "ABCDE12345" }, /APNS_KEY_ID, APNS_TEAM_ID and APNS_PRIVATE_KEY go together/);
+    refused({ ...test, ...apns, APNS_TEAM_ID: "team" }, /APNS_TEAM_ID must be/);
+    refused({ ...test, ...apns, APNS_PRIVATE_KEY: rsa }, /APNS_PRIVATE_KEY must be a PEM private key \(P-256\)/);
+    refused({ ...test, ...apns, APNS_PRIVATE_KEY: "secretpw" }, /APNS_PRIVATE_KEY must be/);
+    // One env line holds the key with `\\n` for its line breaks, or as base64.
+    for (const v of [ec, ec.replace(/\n/g, "\\n"), Buffer.from(ec).toString("base64")]) {
+      assert.deepEqual(loadEnv({ ...test, ...apns, APNS_PRIVATE_KEY: v }).account.apns?.privateKey.trim(), ec.trim());
+    }
+
+    const fcm = { FCM_PROJECT_ID: "replay-chess-dev", FCM_CLIENT_EMAIL: "push@replay-chess-dev.iam.gserviceaccount.com", FCM_PRIVATE_KEY: rsa.replace(/\n/g, "\\n") };
+    refused({ ...test, FCM_PROJECT_ID: "replay-chess-dev" }, /go together/);
+    refused({ ...test, ...fcm, FCM_CLIENT_EMAIL: "someone@example.com" }, /FCM_CLIENT_EMAIL must be a service account/);
+    refused({ ...test, ...fcm, FCM_PRIVATE_KEY: ec }, /FCM_PRIVATE_KEY must be a PEM private key \(RSA\)/);
+    const both = loadEnv({ ...test, ...apns, ...fcm }).account;
+    assert.equal(both.fcm?.projectId, "replay-chess-dev");
+    const said = describeAccount(both);
+    assert.deepEqual([said.push, said.pushIos, said.pushAndroid], [false, true, true]);
+    assert.doesNotMatch(JSON.stringify(said), /BEGIN|ABCDE12345/, "names and states only");
   });
 
   it("R2: three credentials together; R2_ENDPOINT overrides locally and is refused in production", () => {

@@ -733,6 +733,45 @@ describe("REVIEW_TEXT through the real batch (Postgres, mock LLM)", { skip: skip
     assert.equal(res!.result.reason, "not_entitled");
   });
 
+  it("docs/native R16: a declined member, and an app account that has not answered, get the server's text; no model call", async () => {
+    const m = await makeUser(env.owner, "rta");
+    await entitle(m);
+    const g = await game(m, await makeUser(env.owner, "rtq"), G01, "black");
+    await analyse(g);
+    const setAi = (ai: Record<string, unknown> | null) =>
+      q(
+        `INSERT INTO user_settings ("userId", prefs, "updatedAt") VALUES ($1, $2::jsonb, now()) ON CONFLICT ("userId") DO UPDATE SET prefs = EXCLUDED.prefs`,
+        [m.id, JSON.stringify(ai ? { v: 1, ai } : { v: 1 })],
+      );
+    const cases: [ai: Record<string, unknown> | null, everyone: boolean, called: boolean, why: string][] = [
+      [{ permission: "declined", version: 1 }, false, false, "declined"],
+      [{ app: true }, false, false, "an app account without an answer"],
+      [null, true, false, "COACH_AI_PERMISSION=everyone, no answer"],
+      [null, false, true, "a web account that was never asked: as before"],
+      [{ app: true, permission: "allowed", version: 1 }, true, true, "allowed"],
+    ];
+    for (const [ai, everyone, called, why] of cases) {
+      await setAi(ai);
+      await reset(g.id);
+      await q(`DELETE FROM ${env.schema}.jobs WHERE kind = 'REVIEW_TEXT' AND "gameId" = $1`, [g.id]);
+      await q(
+        `INSERT INTO ${env.schema}.jobs (kind, priority, "fairSeq", "dedupeKey", payload, "userId", "gameId", "runAt", "maxAttempts")
+         VALUES ('REVIEW_TEXT', $3, 0, $1, $4::jsonb, $5, $2, (now() AT TIME ZONE 'UTC') - interval '1 second', 3)`,
+        [reviewTextDedupeKey(g.id, "w", REVIEW_PROMPT_VERSION), g.id, JOB_PRIORITY.GAME_ENDED, JSON.stringify({ v: 1, gameId: g.id, color: "w", promptVersion: REVIEW_PROMPT_VERSION, llm: true }), m.id],
+      );
+      await onlyThisGame(g.id);
+      const spy = new ScriptedLlm([(a) => a, (a) => a]);
+      const before = (await budgetRows(m)).at(-1)?.texts ?? 0;
+      assert.equal(await runner(textHandlers({ llm: spy, aiPermissionForEveryone: everyone }).handlers).run(["REVIEW_TEXT"]), "done", why);
+      assert.equal(spy.calls.length > 0, called, why);
+      if (called) continue;
+      assert.ok(["COMPOSED", "TEMPLATE"].includes((await review(g.id, "w")).textStatus), why);
+      assert.equal((await budgetRows(m)).at(-1)?.texts ?? 0, before, `${why}: nothing reserved`);
+      const [res] = await q<{ result: { reason?: string } }>(`SELECT result FROM ${env.schema}.jobs WHERE kind = 'REVIEW_TEXT' AND "gameId" = $1`, [g.id]);
+      assert.equal(res!.result.reason, "ai_permission", why);
+    }
+  });
+
   it("FIX-3 B1/S3 + round 8: a member at the per-day, per-month or monthly cost cap gets no model text queued and no call (the server's own text only)", async () => {
     const m = await makeUser(env.owner, "rtc");
     await entitle(m);

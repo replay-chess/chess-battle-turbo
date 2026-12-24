@@ -6,8 +6,14 @@
 // Every event is checked against the registry (`@repo/analytics` reviewServerEvents / importServerEvents, strict schemas) before it is
 // queued: an event that would fail the e2e telemetry fixture is dropped and logged here instead, and the PII guard
 // (`findPii`) refuses FEN/PGN/SAN shapes. Unset POSTHOG_PROJECT_KEY (local runs, tests) → nothing is sent.
+//
+// Then it waits for the member's stored consent (@repo/domain/consent/analytics; docs/native/BACKEND-COMPLIANCE.md C1):
+// one statement per batch reads who allows analytics. Without it `notification_sent` / `notification_failed` go out as
+// delivery counts with no reference to the member, and every other event is dropped. The same happens when the choice
+// cannot be read (replay_worker needs packages/db/scripts/roles/replay_worker.p14.sql).
 import {
   findPii,
+  isConsentExempt,
   parseEvent,
   type ImportServerEventName,
   type ReviewServerEventName,
@@ -17,8 +23,10 @@ import type { z } from "zod";
 import type { importServerEvents, reviewServerEvents, trainServerEvents, weaknessServerEvents } from "@repo/analytics";
 import type { coachServerEvents } from "@repo/analytics";
 import type { accountServerEvents } from "@repo/analytics";
+import { analyticsConsentSql, createConsentQueue, type AnalyticsConsentLookup } from "@repo/domain/consent/analytics";
 import { PostHog } from "posthog-node";
 import type { AppEnvName } from "../config/env";
+import { fromPrisma, type Db } from "../db/client";
 import type { Logger } from "./log";
 
 type WorkerReviewEventName = Extract<
@@ -78,11 +86,16 @@ export function refuseEvent(event: string, props: Record<string, unknown>): stri
 /** Batches every 5 s (§10). */
 export const POSTHOG_FLUSH_INTERVAL_MS = 5_000;
 
+/** Who of these members allows analytics (one round trip per batch of events). */
+export function workerConsentLookup(db: Pick<Db, "query">): AnalyticsConsentLookup {
+  return async (refs) => new Set((await db.query<{ ref: string }>(fromPrisma(analyticsConsentSql(refs)))).map((r) => r.ref));
+}
+
 export function createProductEvents(
   config: { key: string; host: string } | null,
   appEnv: AppEnvName,
   log: Logger,
-  options: { flushAt?: number; flushIntervalMs?: number; untraced?: <T>(fn: () => T) => T } = {},
+  options: { allowed: AnalyticsConsentLookup; flushAt?: number; flushIntervalMs?: number; untraced?: <T>(fn: () => T) => T },
 ): ProductEvents {
   if (!config) return noopProductEvents;
   const untraced = options.untraced;
@@ -97,6 +110,14 @@ export function createProductEvents(
     ...(untracedFetch ? { fetch: untracedFetch } : {}),
   });
   client.on("error", (error: unknown) => log.warn("posthog delivery failed", { error }));
+  const queue = createConsentQueue({
+    allowed: options.allowed,
+    isServiceEvent: isConsentExempt,
+    send: (event) => client.capture(event),
+    onError: (error) => log.warn("posthog events not sent (the consent lookup or the capture failed)", { error }),
+    delayMs: Math.min(1_000, options.flushIntervalMs ?? POSTHOG_FLUSH_INTERVAL_MS),
+    ...(untraced ? { untraced } : {}),
+  });
   return {
     capture(event, distinctId, props) {
       const properties = { ...(props as Record<string, unknown>), app_env: appEnv };
@@ -105,14 +126,11 @@ export function createProductEvents(
         log.error("telemetry event refused", { event, reason: refused });
         return;
       }
-      try {
-        client.capture({ distinctId, event, properties });
-      } catch (error) {
-        log.warn("posthog capture failed", { event, error });
-      }
+      queue.push({ distinctId, event, properties });
     },
     async flush() {
       try {
+        await queue.drain();
         await client.flush();
       } catch (error) {
         log.warn("posthog flush failed", { error });
@@ -120,7 +138,8 @@ export function createProductEvents(
     },
     async shutdown(timeoutMs = 3_000) {
       try {
-        await client.shutdown(timeoutMs);
+        await Promise.race([queue.drain(), new Promise<void>((resolve) => setTimeout(resolve, timeoutMs / 2).unref())]);
+        await client.shutdown(timeoutMs / 2);
       } catch (error) {
         log.warn("posthog shutdown failed", { error });
       }
