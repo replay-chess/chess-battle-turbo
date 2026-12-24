@@ -390,21 +390,27 @@ object CatalogApi {
         apiGet(path, query, ApiAuth.None)
 }
 
+/** [code][tournament]: the invite code. The server shows a tournament that is not public only with it, or to its players. */
 object TournamentsApi {
     fun list(tab: TournamentListTab, cursor: String? = null, limit: Int = 20): ApiRequest<TournamentList> =
         apiGet("/api/tournaments", params("tab" to tab.key, "cursor" to cursor, "limit" to limit), ApiAuth.None)
 
     fun mine(): ApiRequest<MyTournaments> = apiGet("/api/me/tournaments")
 
-    fun tournament(slug: String): ApiRequest<TournamentSnapshot> = apiGet(at(slug), auth = ApiAuth.None)
+    fun tournament(slug: String, code: String? = null): ApiRequest<TournamentSnapshot> =
+        apiGet(at(slug), params("c" to code), ApiAuth.None)
 
-    fun participants(slug: String, search: String? = null, cursor: String? = null, limit: Int = 50):
+    fun participants(slug: String, search: String? = null, cursor: String? = null, limit: Int = 50, code: String? = null):
         ApiRequest<List<Participant>> =
-        apiRows(at(slug, "participants"), params("q" to search, "cursor" to cursor, "limit" to limit), ApiAuth.None)
+        apiRows(at(slug, "participants"), params("q" to search, "cursor" to cursor, "limit" to limit, "c" to code), ApiAuth.None)
 
     /** [afterRank]: the last rank of the page before. [minVersion]: at least this `standingsVersion`. */
-    fun standings(slug: String, afterRank: Int? = null, limit: Int = 50, minVersion: Int? = null): ApiRequest<Standings> =
-        apiGet(at(slug, "standings"), params("after" to afterRank, "limit" to limit, "minVersion" to minVersion), ApiAuth.None)
+    fun standings(slug: String, afterRank: Int? = null, limit: Int = 50, minVersion: Int? = null, code: String? = null):
+        ApiRequest<Standings> = apiGet(
+        at(slug, "standings"),
+        params("after" to afterRank, "limit" to limit, "minVersion" to minVersion, "c" to code),
+        ApiAuth.None,
+    )
 
     fun myState(slug: String): ApiRequest<MyTournament> = apiGet(at(slug, "me"))
 
@@ -419,7 +425,8 @@ object TournamentsApi {
 
     fun end(slug: String): ApiRequest<EndedTournament> = apiPost(at(slug, "end"), EMPTY)
 
-    fun results(slug: String): ApiRequest<TournamentResults> = apiGet(at(slug, "results"), auth = ApiAuth.None)
+    fun results(slug: String, code: String? = null): ApiRequest<TournamentResults> =
+        apiGet(at(slug, "results"), params("c" to code), ApiAuth.None)
 
     fun myResults(slug: String): ApiRequest<MyResults> = apiGet(at(slug, "results", "me"))
 
