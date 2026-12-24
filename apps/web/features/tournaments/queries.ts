@@ -92,6 +92,12 @@ export function arenaCodeQuery(slug: string): { c?: string } {
   const c = arenaCodes.get(slug);
   return c ? { c } : {};
 }
+/** A `/t/<slug>…` page path with the arena's code when this tab holds one (the room → results move keeps access). */
+export function withArenaCode(slug: string, path: string): string {
+  const c = arenaCodes.get(slug);
+  if (!c || !path.startsWith("/t/")) return path;
+  return `${path}${path.includes("?") ? "&" : "?"}c=${encodeURIComponent(c)}`;
+}
 
 export function tournamentListQuery(tab: ListTab) {
   return infiniteQueryOptions({

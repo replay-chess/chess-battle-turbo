@@ -165,6 +165,7 @@ export function JoinScreen({ slug, code, tag, invite: initialInvite, me, viewer,
             renewHref={renewHref("trial_used", back)}
             trialHref={renewHref("trial_available", back)}
             signInHref={`/sign-in?redirect_url=${encodeURIComponent(back)}`}
+            roomHref={`/t/${encodeURIComponent(slug)}${code ? `?c=${encodeURIComponent(code)}` : ""}`}
             retryInMs={retryInMs}
             announcement={announcement}
             onJoin={run}

@@ -12,7 +12,7 @@ import { TOURNAMENT_COPY as C } from "../copy";
 import { displayPhase } from "../derive";
 import { roomRedirect } from "../routing";
 import { standingsCacheOf, type StandingsPage } from "../standings";
-import { refetchStandings, setArenaAccessCode, tournamentDetailQuery, type ParticipantsPage } from "../queries";
+import { refetchStandings, setArenaAccessCode, tournamentDetailQuery, type ParticipantsPage, withArenaCode } from "../queries";
 import { useNow } from "../useNow";
 import { LiveArenaScreen, type PhoneView } from "./LiveArenaScreen";
 import { LobbyScreen } from "./LobbyScreen";
@@ -52,7 +52,7 @@ export function TournamentRoomScreen({ snapshot: initial, me, participants, stan
   useEffect(() => {
     if (!away) return;
     if (phase === "cancelled") notify.warning(C.cancelledAdminToast, { id: `tn-toast-cancelled-${slug}` });
-    router.replace(away);
+    router.replace(withArenaCode(slug, away));
   }, [away, phase, slug, router]);
   const [arena, setArena] = useState(live);
   useEffect(() => {

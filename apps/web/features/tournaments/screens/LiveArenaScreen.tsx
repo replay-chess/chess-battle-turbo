@@ -28,7 +28,7 @@ import { arenaMeLine, clockTime, liveEyebrow, spectatorLine, TOURNAMENT_BUTTONS 
 import { useAutojoinArming } from "../autojoin";
 import { currentPosition, displayPhase, shortSlotLabel, type ArenaViewState } from "../derive";
 import { ARENA_SHORTCUTS, useScreenKeys, useShortcutSection } from "../keys";
-import { myTournamentStateQuery, standingsQuery, tournamentDetailQuery, useJoinTournament } from "../queries";
+import { myTournamentStateQuery, standingsQuery, tournamentDetailQuery, useJoinTournament, withArenaCode } from "../queries";
 import { loadedRows, type StandingsPage } from "../standings";
 import { useNow } from "../useNow";
 import { useLabelTimeZone } from "../useTimeZone";
@@ -120,7 +120,7 @@ export function LiveArenaScreen({ snapshot: initial, me: initialMe, standings, v
     enabled: watched,
     onEnded: (_e, inGame) => {
       setEnded(true);
-      setTimeout(() => router.replace(tournamentResultsPath(slug)), inGame ? ENDED_NAV_MS : 0);
+      setTimeout(() => router.replace(withArenaCode(slug, tournamentResultsPath(slug))), inGame ? ENDED_NAV_MS : 0);
     },
     onCancelled: (e) => {
       notify.warning(e.reason === "not_enough_players" ? C.cancelledToast : C.cancelledAdminToast, { id: `tn-toast-cancelled-${slug}` });
