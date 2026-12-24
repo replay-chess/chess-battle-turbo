@@ -64,6 +64,10 @@ env:
   NEXT_TELEMETRY_DISABLED: "1"
   # No persistent webpack cache: never restored on the runners, and writing it ran `next build` out of heap on Node 22.
   NEXT_WEBPACK_CACHE: "off"
+  # `next build` type-checks every route's generated types (.next/types, listed in tsconfig): ~6.9 GB peak, over Node
+  # 22's ~4.3 GB default heap (ci-resume 2026-12-24, reproduced in the CI layout). The building jobs run on 4 vCPU /
+  # 16 GB runners; a heap limit is a ceiling, so the small jobs that never approach it are unaffected.
+  NODE_OPTIONS: --max-old-space-size=8192
   MODE: ${{ inputs.mode || 'release' }}
 
 jobs:
