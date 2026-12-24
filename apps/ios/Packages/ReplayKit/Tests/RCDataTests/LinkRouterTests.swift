@@ -255,7 +255,7 @@ struct AppRouteTests {
 func debugNames() {
     let routes: [AppRoute] = [
         .account, .blockedPlayers, .privacyChoices, .maintenance, .updateRequired, .notFound(), .notificationPrompt(.settings),
-        .paywall(.trialUsed),
+        .paywall(.trialUsed), .report(.coachAnswer(ref: "a")),
     ]
     for route in routes {
         #expect(route.webPath == nil)

@@ -22,26 +22,30 @@ struct RouteScreen: View {
             // For UI tests: "screen-mistakeBank".
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("screen-\(route.name)")
-            .safeAreaPadding(.top, (showsBar(traits) ? RCSize.topBar : 0) + noticeHeight)
+            .safeAreaPadding(.top, (showsBar(traits) ? RCSize.topBar : 0) + noticeHeight + grabberInset)
             .safeAreaPadding(.bottom, traits.hidesTabBar ? 0 : layout.tabBarInset)
             .overlayPreferenceValue(TopBarItemsKey.self, alignment: .top) { items in
                 VStack(spacing: 0) {
-                    if showsBar(traits) { TopBar(route: route, below: below, items: items) }
-                    if traits.topBar != .none {
+                    if showsBar(traits) { TopBar(route: route, below: below, items: items, ground: ground) }
+                    if traits.topBar != .none, !layout.isSheet {
                         NoticeArea(isRoot: traits.topBar == .brand, route: route)
                             .background { RCColor.bg.ignoresSafeArea(edges: showsBar(traits) ? [] : .top) }
                             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { noticeHeight = $0 }
                     }
                 }
+                .padding(.top, grabberInset)
             }
             .onPreferenceChange(TopBarHiddenKey.self) { hidden in
                 MainActor.assumeIsolated { barIsHidden = hidden }
             }
-            .background { RCColor.bg.ignoresSafeArea() }
+            .background { ground.ignoresSafeArea() }
             .toolbar(.hidden, for: .navigationBar)
             .background { SwipeBack(isEnabled: traits.allowsSwipeBack) }
             .environment(\.screenActive, stackIsActive && isTop)
     }
+
+    private var ground: Color { layout.isSheet ? RCColor.surface : RCColor.bg }
+    private var grabberInset: CGFloat { layout.isSheet ? RCSpacing.s8 + RCSize.grabberHeight + RCSpacing.s8 : 0 }
 
     /// A tab's first screen that a guest opened above the sign-in screen needs a way back.
     private func bar(_ traits: RouteTraits) -> RouteTopBar { traits.topBar == .brand && below != nil ? .detail : traits.topBar }
@@ -60,6 +64,7 @@ private struct TopBar: View {
     let route: AppRoute
     let below: AppRoute?
     let items: TopBarItems
+    let ground: Color
     @Environment(\.services) private var services
     @Environment(\.navigator) private var navigator
 
@@ -74,7 +79,7 @@ private struct TopBar: View {
                 RCTopBar(
                     .back(label: items.backLabel ?? below?.traits.title ?? "Back") {
                         if let action = items.backAction { action() } else { navigator.pop() }
-                    }, title: items.title ?? route.traits.title
+                    }, title: items.title ?? route.traits.title, ground: ground
                 ) { items.trailing }
             }
         }

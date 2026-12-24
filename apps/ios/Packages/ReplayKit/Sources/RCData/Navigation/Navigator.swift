@@ -6,7 +6,8 @@ import Foundation
 /// of `push`, `present` and `open` was used.
 @MainActor
 public protocol Navigator: AnyObject, Sendable {
-    /// On top of the current screen: in the current tab, or inside the cover that is open. A sheet closes first. Two kinds
+    /// On top of the current screen: in the current tab, or inside the sheet or cover that is open; the account sheet
+    /// and the app's own questions close first. Two kinds
     /// of screens go elsewhere: a tab's first screen opens in its own tab, and one that hides the tab bar closes everything
     /// above the tabs.
     func push(_ route: AppRoute)

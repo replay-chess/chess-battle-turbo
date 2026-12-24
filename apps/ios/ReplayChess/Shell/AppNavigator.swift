@@ -12,8 +12,15 @@ final class AppNavigator: Navigator {
         let root: AppRoute
         var path: [AppRoute] = []
         var isFullScreen: Bool { root.traits.presentation == .fullScreen }
-        /// A sheet (`rcSheet`): one short thing without a stack. It closes before another screen opens.
-        var isPanel: Bool { !isFullScreen }
+        /// One of the shell's own short sheets (`rcSheet`), without a stack: it closes before another screen opens.
+        var isPanel: Bool {
+            switch root {
+            case .account, .privacyChoices, .notificationPrompt: true
+            default: false
+            }
+        }
+        var style: Style { isFullScreen ? .cover : isPanel ? .panel : .sheet }
+        enum Style { case cover, sheet, panel }
     }
 
     private(set) var root = RootScreen.launching
@@ -302,13 +309,13 @@ final class AppNavigator: Navigator {
     var guestPath: Binding<[AppRoute]> { Binding { self.guestStack } set: { self.guestStack = $0 } }
 
     /// The person closed the panel at `level`, or whatever lies above it.
-    func modal(at level: Int, fullScreen: Bool) -> Binding<Modal?> {
+    func modal(at level: Int, _ style: Modal.Style) -> Binding<Modal?> {
         Binding {
-            guard self.modals.indices.contains(level), self.modals[level].isFullScreen == fullScreen else { return nil }
+            guard self.modals.indices.contains(level), self.modals[level].style == style else { return nil }
             return self.modals[level]
         } set: { value in
             // SwiftUI writes nil when the person drags a sheet away. The state may already be ahead of it.
-            guard value == nil, self.modals.indices.contains(level), self.modals[level].isFullScreen == fullScreen else { return }
+            guard value == nil, self.modals.indices.contains(level), self.modals[level].style == style else { return }
             self.modals.removeSubrange(level...)
         }
     }

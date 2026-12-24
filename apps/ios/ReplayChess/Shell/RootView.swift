@@ -130,15 +130,18 @@ struct Modals: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .rcSheet(item: navigator.modal(at: level, fullScreen: false), title: \.panelTitle) { modal in
+            .rcSheet(item: navigator.modal(at: level, .panel), title: \.panelTitle) { modal in
                 FeatureScreens(route: modal.root)
                     .accessibilityElement(children: .contain)
                     .accessibilityIdentifier("screen-\(modal.root.name)")
                     .modifier(Modals(navigator: navigator, toasts: toasts, level: level + 1))
             }
-            .fullScreenCover(item: navigator.modal(at: level, fullScreen: true)) { modal in
-                CoverScreen(navigator: navigator, toasts: toasts, modal: modal, level: level)
-            }
+            .sheet(item: navigator.modal(at: level, .sheet)) { screen($0) }
+            .fullScreenCover(item: navigator.modal(at: level, .cover)) { screen($0) }
+    }
+
+    private func screen(_ modal: AppNavigator.Modal) -> some View {
+        ModalScreen(navigator: navigator, toasts: toasts, modal: modal, level: level)
     }
 }
 
@@ -147,7 +150,7 @@ extension AppNavigator.Modal {
     fileprivate var panelTitle: String? { if case .notificationPrompt = root { nil } else { root.traits.title } }
 }
 
-private struct CoverScreen: View {
+private struct ModalScreen: View {
     let navigator: AppNavigator
     let toasts: RCToastCenter
     let modal: AppNavigator.Modal
@@ -161,8 +164,18 @@ private struct CoverScreen: View {
                     RouteScreen(route: route, isTop: path.wrappedValue.last == route, below: below(route, in: path.wrappedValue))
                 }
         }
-        .environment(\.shellLayout, ShellLayout())
-        .presentationBackground(RCColor.bg)
+        .environment(\.shellLayout, ShellLayout(isSheet: !modal.isFullScreen))
+        // Square, with the design's own grabber (`05` §10 "Sheet"). A sheet chooses its heights itself with
+        // `presentationDetents`; without them it is as tall as the system's large sheet.
+        .overlay(alignment: .top) {
+            if !modal.isFullScreen {
+                Capsule().fill(RCColor.borderStrong).frame(width: RCSize.grabberWidth, height: RCSize.grabberHeight)
+                    .padding(.top, RCSpacing.s8).accessibilityHidden(true)
+            }
+        }
+        .presentationCornerRadius(0)
+        .presentationDragIndicator(.hidden)
+        .presentationBackground(RCColor.surface)
         .rcToastHost(toasts)
         .modifier(Modals(navigator: navigator, toasts: toasts, level: level + 1))
     }

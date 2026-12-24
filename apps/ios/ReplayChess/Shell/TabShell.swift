@@ -8,6 +8,8 @@ struct ShellLayout: Equatable {
     var isWide = false
     /// 0 when there is no tab bar, or when the keyboard covers it.
     var tabBarInset: CGFloat = 0
+    /// Inside a sheet: its own ground, and room for the grabber.
+    var isSheet = false
 
     /// Landscape windows from 840 pt on: an iPad on its side, an unfolded phone (`ref/fold`, 904 × 640). An upright iPad
     /// keeps the tab bar, as on the web.

@@ -126,7 +126,7 @@ struct NavigatorTests {
         nav.present(.privacyChoices)
         #expect(nav.modals.map(\.root) == [.account, .privacyChoices])
         // Dragged away by hand.
-        nav.modal(at: 1, fullScreen: false).wrappedValue = nil
+        nav.modal(at: 1, .panel).wrappedValue = nil
         #expect(nav.modals.map(\.root) == [.account])
         nav.push(.settings(.sounds))
         #expect(nav.modals.isEmpty)
