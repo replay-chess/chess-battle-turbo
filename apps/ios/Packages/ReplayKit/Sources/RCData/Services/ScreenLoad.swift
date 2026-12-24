@@ -122,7 +122,8 @@ public final class ScreenLoad<Value: Codable & Sendable> {
 }
 
 extension View {
-    /// Loads when the screen appears, when its tab or the app comes back, and when the connection returns.
+    /// Loads when the screen appears, when its tab or the app comes back, when the connection returns and when training answers
+    /// were counted.
     public func follows<Value>(_ load: ScreenLoad<Value>) -> some View { modifier(FollowsLoad(load: load)) }
 }
 
@@ -139,6 +140,8 @@ private struct FollowsLoad<Value: Codable & Sendable>: ViewModifier {
                 if isShown { await load.appeared() } else { load.disappeared() }
             }
             .onDisappear { load.disappeared() }
+            // The server counted graded answers: the plan, the bank and Home have new numbers.
+            .task { for await _ in services.outbox.receipts() { load.changed() } }
             .onChange(of: services.realtime.status) { old, new in
                 if new == .live, old != .live, load.error != nil { Task { await load.load(fresh: true) } }
             }
