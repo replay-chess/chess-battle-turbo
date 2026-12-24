@@ -178,3 +178,40 @@ describe("not_found (tester F2, 975dac41: a checkout_id that is not the viewer's
     assert.equal(activationPollMode("failed", false), false);
   });
 });
+
+describe("unpaid and confirming (tester F3, 6c9fb11e: an abandoned checkout read 'Your card was saved' forever)", () => {
+  it("the first paint is not confirming: nobody asked the provider yet", () => {
+    assert.equal(init().confirming, false);
+  });
+
+  it("provider says open (pending {unpaid}) → its own phase: no stall, the passive poll, no Check Again", () => {
+    for (const from of [init(), activationReducer(init(), { type: "TICK", at: T0 + STALLED_AFTER_MS })]) {
+      const s = activationReducer(from, { type: "SERVER", state: "pending", reason: "unpaid", at: T0 + STALLED_AFTER_MS + 1 });
+      assert.deepEqual([s.phase, s.confirming, s.countdown], ["unpaid", false, null], from.phase);
+      assert.equal(activationReducer(s, { type: "TICK", at: T0 + STALLED_AFTER_MS * 3 }).phase, "unpaid");
+      assert.equal(activationReducer(s, { type: "POLL_STOPPED", at: T0 + POLL_STOP_MS }).phase, "unpaid");
+      assert.equal(activationReducer(s, { type: "CHECK_AGAIN", at: T0 + 1 }), s);
+      // A throttled or unasked answer (no reason) is no news.
+      assert.equal(activationReducer(s, { type: "SERVER", state: "pending", at: T0 + 20_000 }), s);
+    }
+    assert.equal(activationPollMode("unpaid", false), "passive");
+  });
+
+  it("unpaid → finished in another tab: success (poll or socket), or confirming again, or the provider's failure", () => {
+    const s = activationReducer(init(), { type: "SERVER", state: "pending", reason: "unpaid", at: T0 + 7_000 });
+    assert.equal(activationReducer(s, { type: "SERVER", state: "active", at: T0 + 20_000 }).phase, "success");
+    assert.equal(activationReducer(s, { type: "SOCKET_ENTITLED", at: T0 + 20_000 }).phase, "success");
+    const busy = activationReducer(s, { type: "SERVER", state: "pending", reason: "processing", at: T0 + 30_000 });
+    assert.deepEqual([busy.phase, busy.confirming, busy.stalledFrom], ["polling", true, T0 + 30_000]);
+    const expired = activationReducer(s, { type: "SERVER", state: "failed", reason: "cancelled", at: T0 + 30_000 });
+    assert.deepEqual([expired.phase, expired.failReason], ["failed", "cancelled"]);
+  });
+
+  it("provider says submitted (pending {processing}) → confirming, sticky across a later unasked answer", () => {
+    const s = activationReducer(init(), { type: "SERVER", state: "pending", reason: "processing", at: T0 + 7_000 });
+    assert.deepEqual([s.phase, s.confirming], ["polling", true]);
+    assert.equal(activationReducer(s, { type: "SERVER", state: "pending", at: T0 + 9_000 }).confirming, true);
+    const stalled = activationReducer(s, { type: "TICK", at: T0 + STALLED_AFTER_MS });
+    assert.deepEqual([stalled.phase, stalled.confirming], ["stalled", true]);
+  });
+});

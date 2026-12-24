@@ -8,6 +8,11 @@
 //   stalled ──CHECK_AGAIN──▶ polling                          (refetch with force=1; the stalled timer restarts)
 //   failed  ──SERVER active within FAILED_GRACE_MS (30 s)──▶ success   (3-D Secure can succeed after a failed redirect)
 //   polling / stalled ──SERVER not_found──▶ not_found         (tester F2: the URL's checkout is not the viewer's own)
+//   polling / stalled ──SERVER pending {unpaid}──▶ unpaid      (tester F3, 6c9fb11e: the provider says the checkout is
+//                                                              still open: "Checkout wasn't finished", nothing charged)
+//   unpaid  ──SERVER active / SOCKET_ENTITLED──▶ success; ──SERVER pending {processing}──▶ polling; ──SERVER failed──▶
+//           failed; no stall, no Check Again, polled quietly (finished in another tab)
+//   SERVER pending {processing} sets `confirming` (sticky): the only state whose copy names a card or a payment
 //   not_found ──SERVER active / SOCKET_ENTITLED──▶ success     (a second tab's genuine checkout landed); nothing else
 //                                                              moves it (no stall, no Check Again, polled quietly)
 //   any     ──POLL_STOPPED (180 s)──▶ unchanged phase          (the UI keeps `stalled`; Check Again restarts the poller)
@@ -22,7 +27,7 @@ export const POLL_STOP_MS = 180_000;
 export const COUNTDOWN_MS = 3_000;
 
 export type ActivationKind = "checkout" | "onboarding";
-export type ActivationPhase = "polling" | "stalled" | "success" | "failed" | "not_found";
+export type ActivationPhase = "polling" | "stalled" | "success" | "failed" | "not_found" | "unpaid";
 /** How success was learned (analytics `checkout_activation_succeeded.via`). */
 export type SuccessVia = "socket" | "poll" | "self_heal" | "already";
 
@@ -36,6 +41,11 @@ export type MachineState = {
   /** When `failed` was entered (the 30 s grace window). */
   failedAt: number | null;
   failReason: "declined" | "cancelled" | null;
+  /**
+   * The provider said the checkout was submitted, or paid and not yet applied (pending {processing}). False on the
+   * first paint and while the provider has not been asked: the copy then claims no card (tester F3, 6c9fb11e).
+   */
+  confirming: boolean;
   via: SuccessVia | null;
   /** True once the 180 s poller gave up (Check Again restarts it). */
   pollStopped: boolean;
@@ -48,7 +58,13 @@ export type MachineState = {
 };
 
 export type MachineEvent =
-  | { type: "SERVER"; state: "pending" | "active" | "failed" | "not_found"; reason?: "declined" | "cancelled" | null; selfHeal?: boolean; at: number }
+  | {
+      type: "SERVER";
+      state: "pending" | "active" | "failed" | "not_found";
+      reason?: "declined" | "cancelled" | "unpaid" | "processing" | null;
+      selfHeal?: boolean;
+      at: number;
+    }
   | { type: "SOCKET_ENTITLED"; at: number }
   | { type: "SOCKET_PAYMENT_FAILED"; at: number }
   | { type: "TICK"; at: number }
@@ -62,7 +78,7 @@ export type MachineInit = {
   now: number;
   /** The RSC first paint's answer (`getActivation(..., {provider: false})`). */
   initial: "pending" | "active" | "failed" | "not_found";
-  initialReason?: "declined" | "cancelled" | "already_member" | null;
+  initialReason?: "declined" | "cancelled" | "already_member" | "unpaid" | "processing" | null;
   /** The URL is a checkout return (`checkout=success`, or the provider's `checkout_id`). */
   isReturn: boolean;
 };
@@ -84,6 +100,7 @@ export function initMachine(init: MachineInit): MachineState {
     stalledFrom: init.now,
     failedAt: null,
     failReason: null,
+    confirming: false,
     via: null,
     pollStopped: false,
     alreadyMember: false,
@@ -109,16 +126,25 @@ export function activationReducer(s: MachineState, e: MachineEvent): MachineStat
   switch (e.type) {
     case "SERVER": {
       if (e.state === "active") {
-        if (s.phase === "polling" || s.phase === "stalled" || s.phase === "not_found") return succeed(s, e.selfHeal ? "self_heal" : "poll", e.at);
+        if (s.phase === "polling" || s.phase === "stalled" || s.phase === "not_found" || s.phase === "unpaid") return succeed(s, e.selfHeal ? "self_heal" : "poll", e.at);
         if (s.phase === "failed" && s.failedAt !== null && e.at - s.failedAt <= FAILED_GRACE_MS) return succeed(s, e.selfHeal ? "self_heal" : "poll", e.at);
         return s;
       }
-      if (e.state === "failed" && (s.phase === "polling" || s.phase === "stalled")) return fail(s, e.reason ?? "declined", e.at);
-      if (e.state === "not_found" && (s.phase === "polling" || s.phase === "stalled")) return { ...s, phase: "not_found" };
+      const waiting = s.phase === "polling" || s.phase === "stalled" || s.phase === "unpaid";
+      if (e.state === "failed" && waiting) return fail(s, e.reason === "cancelled" ? "cancelled" : "declined", e.at);
+      if (e.state === "not_found" && waiting) return { ...s, phase: "not_found" };
+      if (e.state === "pending" && waiting) {
+        if (e.reason === "unpaid") return s.phase === "unpaid" ? s : { ...s, phase: "unpaid", confirming: false };
+        if (e.reason === "processing") {
+          // Back from unpaid (paid in another tab): wait again, with a fresh stall timer.
+          if (s.phase === "unpaid") return { ...s, phase: "polling", confirming: true, stalledFrom: e.at };
+          return s.confirming ? s : { ...s, confirming: true };
+        }
+      }
       return s;
     }
     case "SOCKET_ENTITLED": {
-      if (s.phase === "polling" || s.phase === "stalled" || s.phase === "not_found") return succeed(s, "socket", e.at);
+      if (s.phase === "polling" || s.phase === "stalled" || s.phase === "not_found" || s.phase === "unpaid") return succeed(s, "socket", e.at);
       if (s.phase === "failed" && s.failedAt !== null && e.at - s.failedAt <= FAILED_GRACE_MS) return succeed(s, "socket", e.at);
       return s;
     }
@@ -162,10 +188,11 @@ export function activationPollDelay(pollsDone: number, elapsedMs: number, passiv
 
 /**
  * Whether a phase polls, and how: `active` (the 5.7 schedule) while waiting, `passive` for the gentle schedule (Done /
- * Plan, and `not_found`, which only listens for a second tab's checkout landing, tester F2), false once settled.
+ * Plan, `not_found`, which only listens for a second tab's checkout landing, tester F2, and `unpaid`, an open checkout
+ * that may still be finished in another tab, tester F3), false once settled.
  */
 export function activationPollMode(phase: ActivationPhase, passive: boolean): "active" | "passive" | false {
-  if (phase === "not_found") return "passive";
+  if (phase === "not_found" || phase === "unpaid") return "passive";
   if (phase !== "polling" && phase !== "stalled") return false;
   return passive ? "passive" : "active";
 }

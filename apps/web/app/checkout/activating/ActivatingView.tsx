@@ -1,7 +1,8 @@
 "use client";
 
 // The /checkout/activating screen (phase-04 plan 4.9; board DR/V3CheckoutActivating, states polling / success /
-// stalled / failed, and not_found for a checkout_id that is not the viewer's, tester F2). useActivation() runs the poll
+// stalled / failed, not_found for a checkout_id that is not the viewer's, tester F2, and unpaid for a checkout the
+// provider says is still open, tester F3 6c9fb11e: "Checkout wasn't finished", Finish Checkout / See Plans). useActivation() runs the poll
 // + socket + machine; this view lays out ActivationCard and the plan aside (one column at ≤ 900 px wide; no aside for
 // not_found: there is no plan or price to show) and follows the countdown to the destination.
 import { useEffect } from "react";
@@ -51,6 +52,9 @@ export function ActivatingView(props: ActivatingViewProps) {
   const plan = props.plan ?? (lifetime ? "lifetime" : data.plan?.interval === "year" ? "yearly" : data.plan ? "monthly" : null);
   const source = eventSourceOf(props.source);
   const notFound = state.phase === "not_found";
+  // Tester F3 (6c9fb11e): a card, a trial or a charge date is spoken of only once the provider confirmed the checkout
+  // (pending {processing}) or the member holds it (success).
+  const confirmed = state.phase === "success" || state.confirming;
 
   return (
     <main className="flex min-h-0 flex-1 overflow-y-auto px-8 py-6 max-[600px]:px-4 max-[600px]:py-4 [@media(max-height:640px)]:py-3">
@@ -65,6 +69,9 @@ export function ActivatingView(props: ActivatingViewProps) {
           kind="checkout"
           phase={state.phase}
           isTrial={isTrial}
+          confirming={state.confirming}
+          failReason={state.failReason}
+          resumeHref={data.resumeUrl}
           alreadyMember={state.alreadyMember}
           chargeDateLabel={chargeDateLabel}
           trialEndsLabel={trialEndsLabel}
@@ -95,6 +102,7 @@ export function ActivatingView(props: ActivatingViewProps) {
             renewal={activationRenewal(data.entitlement, { trial: isTrial, lifetime, timeZone: props.timeZone })}
             destinationLabel={props.destinationLabel}
             showReturn={state.phase === "polling" || state.phase === "stalled"}
+            confirmed={confirmed}
           />
         )}
       </div>

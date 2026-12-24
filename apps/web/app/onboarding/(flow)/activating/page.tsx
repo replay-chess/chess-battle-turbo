@@ -15,7 +15,7 @@ import { activationKeyOf } from "@/lib/api/queries/billing";
 import { getActivation } from "@/lib/data/billing";
 import { getImportStatus } from "@/lib/data/imports";
 import { activeProviders, loadStepPage } from "@/lib/data/onboarding";
-import { planParam } from "@/lib/onboarding/plan-view";
+import { planChoiceParam } from "@/lib/onboarding/plan-view";
 import { LEGEND_POSITION } from "@/lib/onboarding/sample-puzzles";
 import { mintOnboardingSocketToken } from "@/lib/onboarding/socket-token";
 import { dehydrateFor, getServerQueryClient } from "@/lib/query/server";
@@ -54,7 +54,8 @@ export default async function OnboardingActivatingPage({ searchParams }: { searc
         params={params}
         initial={initial}
         isReturn={isReturn}
-        plan={planParam(one(sp.plan, 16))}
+        // A lifetime purchase from onboarding returns here too (plan=lifetime).
+        plan={planChoiceParam(one(sp.plan, 16))}
         timeZone={state.timeZone}
         linked={activeProviders(state)}
         board={<StaticBoard fen={LEGEND_POSITION.fen} label={LEGEND_POSITION.label} />}

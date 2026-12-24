@@ -7,10 +7,11 @@
 //   - shuffle: the whole flow in a random order;
 //   - replay: an old delivery again a moment later (duplicate);
 //   - wrongVersion: every delivery refused (400) — the activation still completes through its own read of the checkout.
-// Plus the /checkout/activating page itself: polling while the webhooks are held, success, Continue / the countdown.
+// Plus the /checkout/activating page itself: polling while the webhooks are held, success, Continue / the countdown;
+// and an abandoned checkout (tester F3, 6c9fb11e): never "Card saved", then "Checkout wasn't finished" with the way back.
 import { BILLING_PRODUCTS } from "../../mocks/upstream-client";
 import { DEVICES, expect, test } from "../onboarding/_lib/p04";
-import { activation, buyThroughHostedPage, expectRow, webhookEventStatuses } from "./_lib/billing";
+import { activation, billingRow, buyThroughHostedPage, expectRow, startCheckout, webhookEventStatuses } from "./_lib/billing";
 
 test.describe.configure({ mode: "serial" });
 test.use(DEVICES["desktop-1440"]);
@@ -77,4 +78,43 @@ test("/checkout/activating: polling while the webhooks are held, success, then C
   // The countdown runs out on its own (no focus inside the card).
   await expect(page).toHaveURL((url) => url.pathname.startsWith("/onboarding"), { timeout: 30_000 });
   await telemetry.expect("checkout_activation_succeeded", { source: "pricing" }, { source: "client", count: 1 });
+});
+
+test("tester F3 (6c9fb11e): an abandoned checkout never reads 'Card saved'; it reads 'Checkout wasn't finished' with the way back", { tag: ["@p4", "@local-only", "@billing"] }, async ({ page, leasePersona, upstream }, testInfo) => {
+  test.skip(testInfo.project.name === "webkit-iphone", "desktop only");
+  test.setTimeout(180_000);
+  const me = await leasePersona("onboarding-plan");
+  await upstream.billingFor(me.email, {});
+  // Account D: a yearly trial checkout opened and left at the card form (the provider's checkout stays `open`).
+  const started = await startCheckout(page.request, { plan: "yearly", source: "pricing" });
+  expect(started.status, started.code ?? "").toBe(200);
+  const { sessionId, checkoutUrl } = started.data!;
+  const CARD_CLAIM = /card saved|card was saved|nothing is charged today|confirming/i;
+
+  await page.goto(`/checkout/activating?checkout_id=${sessionId}&source=pricing`, { waitUntil: "domcontentloaded" });
+  const card = page.getByTestId("activation-card");
+  // The first paint (nothing asked of the provider yet) claims no card.
+  await expect(card).toHaveAttribute("data-state", /^(polling|unpaid)$/);
+  await expect(card).not.toContainText(CARD_CLAIM);
+  // Once the provider is asked (> 6 s after the checkout started): open → "Checkout wasn't finished".
+  await expect(card).toHaveAttribute("data-state", "unpaid", { timeout: 30_000 });
+  await expect(card).toContainText("Checkout wasn't finished.");
+  await expect(card).toContainText("Nothing was charged.");
+  await expect(card).not.toContainText(CARD_CLAIM);
+  await expect(card.getByTestId("activation-resume")).toHaveAttribute("href", checkoutUrl);
+  await expect(card.getByTestId("activation-see-plans")).toHaveAttribute("href", "/pricing");
+  await expect(page.getByTestId("plan-summary-aside")).toContainText("Selected plan");
+  await expect(page.getByTestId("plan-summary-aside")).not.toContainText(/your trial/i);
+
+  // The onboarding return (the provider's own success URL shape), and no checkout_id at all (the row's pending one).
+  for (const path of [`/onboarding/activating?checkout=success&plan=yearly&checkout_id=${sessionId}`, "/onboarding/activating?checkout=success&plan=yearly"]) {
+    await page.goto(path, { waitUntil: "domcontentloaded" });
+    const stage = page.getByTestId("onb-activating");
+    await expect(stage, path).not.toContainText(CARD_CLAIM);
+    await expect(stage, path).toHaveAttribute("data-state", "unpaid", { timeout: 30_000 });
+    await expect(stage, path).toContainText("Checkout wasn't finished.");
+    await expect(page.getByTestId("onb-activating-resume"), path).toHaveAttribute("href", checkoutUrl);
+    await expect(page.getByTestId("onb-activating-see-plans"), path).toHaveAttribute("href", "/onboarding/plan?plan=yearly");
+  }
+  expect((await billingRow(me.email)).subscriptionStatus, "nothing was activated").not.toBe("active");
 });

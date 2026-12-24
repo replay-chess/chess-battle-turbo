@@ -74,7 +74,7 @@ export const PLAN_FEATURES: string[] = [
   "Your recurring mistakes, found and ranked",
   "Daily puzzles built from your own mistakes",
   "Your Weakness Profile",
-  "Unlimited questions to the coach",
+  "Ask the coach about any move, fair use applies",
 ];
 
 export const TRIAL_DAYS_COPY = `${TRIAL_DAYS}-day free trial`;

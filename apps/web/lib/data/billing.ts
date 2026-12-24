@@ -26,13 +26,19 @@
 //          the customer's primary one) → applySubscriptionSnapshot. Both are the webhook's own compare-and-set (event
 //          time = the provider object's own time, never now()), so a self-heal and a late webhook agree; entitled →
 //          active (the CAS's post-apply hook runs the same fan-out as the webhook);
-//        - failed → failed {declined}; expired → failed {cancelled}; open / processing → pending;
+//        - failed → failed {declined}; expired → failed {cancelled};
+//        - open → pending {unpaid} (tester F3, 6c9fb11e: an abandoned checkout read "Your card was saved" forever),
+//          with `resumeUrl` = the row's own stored provider page while it is reusable (PENDING_CHECKOUT_TTL_MS);
+//        - processing (submitted, outcome not known), or paid but nothing applied yet → pending {processing}: the only
+//          pending answer whose copy may speak of a card or a payment being confirmed;
+//      a pending answer whose provider was not asked (first paint, < 6 s, throttled, budget spent, unreachable) has
+//      no reason, and the pages word it neutrally ("waiting for the payment page");
 //      a provider failure is `502 upstream_unavailable {provider: "billing", kind}` on `force=1` (Check Again), silent
 //      otherwise; billing not configured is `503 not_configured` on `force=1`, pending otherwise;
 //   5. otherwise pending.
 // No URL parameter is ever proof of payment: only the provider's own checkout, read server-side.
 import type { ActivationData, ActivationQuery } from "@repo/contracts/http/billing";
-import { ACTIVATION_PROVIDER_AFTER_MS, PROVIDER_ACTIVATION_LIMIT, PROVIDER_FORCE_ACTIVATION_LIMITS } from "@repo/contracts/http/billing";
+import { ACTIVATION_PROVIDER_AFTER_MS, PENDING_CHECKOUT_TTL_MS, PROVIDER_ACTIVATION_LIMIT, PROVIDER_FORCE_ACTIVATION_LIMITS } from "@repo/contracts/http/billing";
 import type { Entitlement } from "@repo/contracts/http/me";
 import { ApiError } from "@/lib/api/api-error";
 import type { Viewer } from "@/lib/auth/viewer";
@@ -61,6 +67,8 @@ export type ActivationRow = {
   pendingCheckoutSessionId: string | null;
   pendingCheckoutPlan: string | null;
   pendingCheckoutAt: Date | null;
+  /** The pending checkout's provider page (m4r), handed back only while open and reusable. Optional for hand-built rows. */
+  pendingCheckoutUrl?: string | null;
   trialOfferedAt: Date | null;
   lastPaymentFailedAt: Date | null;
   /** The checkout this user last started, never cleared on success (tester 293eb2ee). Optional for hand-built rows. */
@@ -68,7 +76,7 @@ export type ActivationRow = {
 };
 
 export const ACTIVATION_ROW_SQL = `SELECT email, "billingCustomerId", "subscriptionProductId", "planInterval", "pendingCheckoutSessionId",
-       "pendingCheckoutPlan", "pendingCheckoutAt", "trialOfferedAt", "lastPaymentFailedAt", "lastCheckoutSessionId"
+       "pendingCheckoutPlan", "pendingCheckoutAt", "pendingCheckoutUrl", "trialOfferedAt", "lastPaymentFailedAt", "lastCheckoutSessionId"
 FROM users WHERE id = $1`;
 
 export type ActivationVia = "db" | "self_heal" | null;
@@ -166,6 +174,7 @@ export function activationData(
       plan: null,
       emailMasked: maskEmail(row?.email ?? viewer.billing.email),
       reference: null,
+      resumeUrl: null,
       waitedMs: 0,
     };
   }
@@ -189,8 +198,17 @@ export function activationData(
     plan: planOf(state, entitlement, row),
     emailMasked: maskEmail(row?.email ?? viewer.billing.email),
     reference: shortReference(held ?? params.checkout_id ?? row?.pendingCheckoutSessionId ?? null),
+    resumeUrl: state === "pending" && reason === "unpaid" ? resumableUrl(row, now) : null,
     waitedMs: pendingAt ? Math.max(0, Math.round(now.getTime() - pendingAt.getTime())) : 0,
   };
+}
+
+/** The row's own open provider page while it may still be reused (checkout.ts FIX-2 reuses it for 30 min), else null. */
+function resumableUrl(row: ActivationRow | null, now: Date): string | null {
+  const url = row?.pendingCheckoutUrl;
+  const at = row?.pendingCheckoutAt;
+  if (!url || !at || now.getTime() - at.getTime() > PENDING_CHECKOUT_TTL_MS) return null;
+  return /^https?:\/\//.test(url) && url.length <= 512 ? url : null;
 }
 
 function upstreamUnavailable(err: unknown): ApiError {
@@ -257,8 +275,9 @@ export async function resolveActivation(
   // paid on the second attempt is never stuck at "failed" when the success webhook is late or lost (FIX-1).
   const declined = !!(row?.lastPaymentFailedAt && pendingAt && row.lastPaymentFailedAt.getTime() > pendingAt.getTime());
   const force = params.force === "1";
-  const notActive = (providerCalled: boolean) =>
-    declined ? answer("failed", "declined", viewer.entitlement, null, providerCalled) : answer("pending", null, viewer.entitlement, null, providerCalled);
+  // `pending` names what the provider said (null: not asked); a recorded decline wins over an open checkout.
+  const notActive = (providerCalled: boolean, pending: "unpaid" | "processing" | null = null) =>
+    declined ? answer("failed", "declined", viewer.entitlement, null, providerCalled) : answer("pending", pending, viewer.entitlement, null, providerCalled);
   const notFound = (providerCalled: boolean) => answer("not_found", null, viewer.entitlement, null, providerCalled);
   if (declined && !(force || params.checkout_id)) return notActive(false);
 
@@ -288,7 +307,8 @@ export async function resolveActivation(
     }
     if (checkout.state === "failed") return answer("failed", "declined", viewer.entitlement, null, true);
     if (checkout.state === "expired") return answer("failed", "cancelled", viewer.entitlement, null, true);
-    if (checkout.state !== "paid") return notActive(true);
+    if (checkout.state === "open") return notActive(true, "unpaid");
+    if (checkout.state !== "paid") return notActive(true, "processing");
 
     const options: ApplyOptions = { source: "api", userId: viewer.id };
     const orders = await provider.ordersOfCheckout(checkout.sessionId);
@@ -303,7 +323,7 @@ export async function resolveActivation(
         : checkout.customerId
           ? pickPrimarySubscription(await provider.listSubscriptions(checkout.customerId), now)
           : null;
-      if (!snapshot) return notActive(true);
+      if (!snapshot) return notActive(true, "processing");
       outcome = await d.applySubscription(snapshot, options);
     }
     if (SETTLED.has(outcome.status) && "entitlement" in outcome && outcome.entitlement.entitled) {
@@ -312,7 +332,8 @@ export async function resolveActivation(
         return answer("active", null, d.toWire(outcome.entitlement, viewer, now), "self_heal", true, outcome.entitlement.subscriptionId);
       }
     }
-    return notActive(true);
+    // Paid at the provider, not applied yet (a webhook still on its way): being confirmed.
+    return notActive(true, "processing");
   } catch (err) {
     // The global provider budget is spent (lib/billing/provider-budget.ts): a poll keeps waiting, Check Again gets the 429.
     if (err instanceof ApiError && err.code === "rate_limited" && !force) return notActive(false);
@@ -359,6 +380,7 @@ async function defaultActivationDeps(): Promise<ActivationDeps> {
         pendingCheckoutSessionId: r.pendingCheckoutSessionId ?? null,
         pendingCheckoutPlan: r.pendingCheckoutPlan ?? null,
         pendingCheckoutAt: r.pendingCheckoutAt ?? null,
+        pendingCheckoutUrl: r.pendingCheckoutUrl ?? null,
         trialOfferedAt: r.trialOfferedAt ?? null,
         lastPaymentFailedAt: r.lastPaymentFailedAt ?? null,
         lastCheckoutSessionId: r.lastCheckoutSessionId ?? null,

@@ -1,7 +1,7 @@
 // Phase-04 plan 4.6, 4.9: the copy helpers of the activating pages and TrialTermsLine.
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { ACTIVATION_FEATURES, activationRenewal, destinationLabel, priceLabel, shortDateLabel, trialChargeDateFrom, trialTermsText, waitedLabel } from "./activation-copy";
+import { ACTIVATION_FEATURES, activationCopy, activationRenewal, destinationLabel, priceLabel, shortDateLabel, trialChargeDateFrom, trialTermsText, waitedLabel } from "./activation-copy";
 import { PLAN_FEATURES, trialChargeDate } from "./copy";
 
 describe("activation copy", () => {
@@ -51,6 +51,66 @@ describe("activation copy stays in step with copy.ts", () => {
     assert.deepEqual(ACTIVATION_FEATURES, PLAN_FEATURES.filter((f) => f !== "Your Weakness Profile"));
     const now = new Date("2026-11-05T12:00:00Z");
     assert.equal(trialChargeDateFrom(now).toISOString(), trialChargeDate(now).toISOString());
+  });
+});
+
+// Tester F3 (6c9fb11e, account D): an abandoned checkout (provider status "open") and the RSC first paint both read
+// "Card saved, nothing charged today", then "Your card was saved, but…" forever. A card is claimed only once the
+// provider said the checkout was submitted or paid (`confirming`); an open one reads "Checkout wasn't finished".
+describe("activationCopy (tester F3, 6c9fb11e)", () => {
+  const CARD_CLAIM = /card saved|card was saved|card was submitted|payment was submitted|nothing is charged today|confirming/i;
+  const all = (f: (kind: "checkout" | "onboarding", isTrial: boolean) => void) => {
+    for (const kind of ["checkout", "onboarding"] as const) for (const isTrial of [true, false]) f(kind, isTrial);
+  };
+
+  it("first paint / provider not asked: neutral 'waiting for the payment page', never a card, a payment or 'nothing charged today'", () => {
+    all((kind, isTrial) => {
+      for (const phase of ["polling", "stalled"] as const) {
+        const c = activationCopy({ kind, phase, confirming: false, isTrial, chargeDateLabel: "31 Dec" });
+        const t = `${c.eyebrow} | ${c.title} | ${c.body}`;
+        assert.ok(!CARD_CLAIM.test(t), `${kind}/${isTrial}/${phase}: ${t}`);
+        assert.ok(!t.includes("31 Dec"), `${kind}/${isTrial}/${phase}: no charge date before a card exists: ${t}`);
+        assert.match(t, /payment page/i, `${kind}/${isTrial}/${phase}: ${t}`);
+      }
+    });
+    assert.equal(activationCopy({ kind: "checkout", phase: "polling", confirming: false, isTrial: true, chargeDateLabel: null }).eyebrow, "Waiting for the payment page");
+  });
+
+  it("provider says open (unpaid): 'Checkout wasn't finished', nothing charged, the way back named", () => {
+    all((kind, isTrial) => {
+      for (const resumable of [true, false]) {
+        const c = activationCopy({ kind, phase: "unpaid", confirming: false, isTrial, chargeDateLabel: "31 Dec", resumable });
+        const t = `${c.eyebrow} | ${c.title} | ${c.body}`;
+        assert.equal(c.title, "Checkout wasn't finished.");
+        assert.match(c.body, /^Nothing was charged\./);
+        assert.ok(!CARD_CLAIM.test(t) && !t.includes("31 Dec"), `${kind}/${isTrial}/${resumable}: ${t}`);
+        assert.match(c.body, resumable ? /finish where you left off/ : /pick a plan/i, t);
+      }
+    });
+  });
+
+  it("provider says submitted (processing): the only state that says 'Confirming'; a trial may add 'Nothing is charged today'", () => {
+    const paid = activationCopy({ kind: "checkout", phase: "polling", confirming: true, isTrial: false, chargeDateLabel: null });
+    assert.equal(paid.eyebrow, "Confirming your payment");
+    assert.equal(paid.title, "Activating your membership…");
+    const trial = activationCopy({ kind: "checkout", phase: "polling", confirming: true, isTrial: true, chargeDateLabel: "31 Dec" });
+    assert.deepEqual([trial.eyebrow, trial.title], ["Confirming your card", "Starting your trial…"]);
+    assert.match(trial.body, /Nothing is charged today\./);
+    assert.ok(!/card saved|card was saved/i.test(trial.body), trial.body);
+    const stalled = activationCopy({ kind: "checkout", phase: "stalled", confirming: true, isTrial: true, chargeDateLabel: "31 Dec" });
+    assert.match(stalled.body, /^Your card was submitted, but the confirmation hasn't reached us yet\. Nothing is charged before 31 Dec\./);
+  });
+
+  it("failed: a declined card and an expired checkout are told apart; neither claims a saved card", () => {
+    all((kind, isTrial) => {
+      const declined = activationCopy({ kind, phase: "failed", confirming: false, isTrial, chargeDateLabel: null, failReason: "declined" });
+      assert.equal(declined.title, "Card wasn't accepted.");
+      assert.match(declined.body, /nothing was charged/i);
+      const expired = activationCopy({ kind, phase: "failed", confirming: false, isTrial, chargeDateLabel: null, failReason: "cancelled" });
+      assert.equal(expired.title, "Checkout expired.");
+      assert.match(expired.body, /nothing was charged/i);
+      for (const c of [declined, expired]) assert.ok(!/card saved|card was saved|declined the card check or checkout/i.test(c.body), c.body);
+    });
   });
 });
 
