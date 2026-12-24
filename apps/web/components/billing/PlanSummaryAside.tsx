@@ -15,27 +15,31 @@ export type PlanSummaryAsideProps = {
   priceCents?: number | null;
   /** "6 Nov": when the paid period starts (trial) or null. */
   chargeDateLabel: string | null;
-  /** "5 Dec": an active paid membership's next renewal (instead of "from today"). */
-  renewsLabel?: string | null;
+  /**
+   * An active paid membership's renewal phrase (activation-copy.ts activationRenewal: "renews 5 Dec", "ends 5 Dec",
+   * or for a period end already past "renewal being confirmed", tester F3) instead of "from today".
+   */
+  renewal?: string | null;
   /** "Play" etc.; shown while the page is still waiting (`showReturn`). */
   destinationLabel?: string | null;
   showReturn: boolean;
   className?: string;
 };
 
-export function PlanSummaryAside({ isTrial: trialProp, interval, priceCents, chargeDateLabel, renewsLabel, destinationLabel, showReturn, className }: PlanSummaryAsideProps) {
+/** The terms line under the price. */
+export function planSummaryTerms(p: { lifetime: boolean; isTrial: boolean; cadence: "monthly" | "yearly"; chargeDateLabel: string | null; renewal: string | null | undefined }): string {
+  if (p.lifetime) return "Paid once · no renewals";
+  if (p.isTrial) return `7 days free · then ${p.cadence} from ${p.chargeDateLabel ?? "day 8"}`;
+  return p.renewal ? `Billed ${p.cadence} · ${p.renewal}` : `Billed ${p.cadence} from today`;
+}
+
+export function PlanSummaryAside({ isTrial: trialProp, interval, priceCents, chargeDateLabel, renewal, destinationLabel, showReturn, className }: PlanSummaryAsideProps) {
   const lifetime = interval === null;
   // Lifetime has no trial (DESIGN "Lifetime").
   const isTrial = trialProp && !lifetime;
   const { price, per } = lifetime ? { price: formatPrice(priceCents ?? LIFETIME_PRODUCT.priceCents), per: null } : priceLabel(interval, priceCents);
   const cadence = per === "year" ? "yearly" : "monthly";
-  const terms = lifetime
-    ? "Paid once · no renewals"
-    : isTrial
-      ? `7 days free · then ${cadence} from ${chargeDateLabel ?? "day 8"}`
-      : renewsLabel
-        ? `Billed ${cadence} · renews ${renewsLabel}`
-        : `Billed ${cadence} from today`;
+  const terms = planSummaryTerms({ lifetime, isTrial, cadence, chargeDateLabel, renewal });
   return (
     <aside
       aria-label={isTrial ? "Your trial" : "Your membership"}

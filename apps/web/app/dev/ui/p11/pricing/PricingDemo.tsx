@@ -39,6 +39,7 @@ function viewer(e: Partial<PricingViewer["entitlement"]>, role: "user" | "admin"
       cancelAtPeriodEnd: false,
       trial: TRIAL_OPEN,
       paymentIssue: null,
+      hasBillingPortal: true,
       ...e,
     },
   };
@@ -130,6 +131,7 @@ export function PricingDemo({ state: demo, plan: initialPlan, footer }: { state:
         onRetry: noop,
         endedOn: endedOnLabel(f.me?.entitlement, shortDate),
         continueHref: "/play",
+        portalAvailable: f.me?.entitlement.hasBillingPortal !== false,
       }}
     />
   );

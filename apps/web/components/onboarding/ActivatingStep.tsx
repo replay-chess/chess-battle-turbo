@@ -5,6 +5,8 @@
 // States: `polling` (eyebrow "Confirming your card", spinner, indeterminate bar; "Continue in Background" → Done),
 // `stalled` (12 s: "Contact Support" + "Check Again", a forced provider lookup; polling continues) and `success`
 // ("Active", "Continue" → Done). Not drawn: `failed` → replace to `/onboarding/plan?status=failed&plan=…`.
+// `not_found` (tester F2): the URL's checkout_id is not the viewer's own: the neutral card with "See Plans" → the plan
+// step; the page keeps listening quietly for a second tab's checkout landing.
 //
 // The state card is WP-D's ActivationCard (kind "onboarding"), drawn bare inside the panel as the board does; its
 // actions live in the frame's pinned footer (V3OnbActivating `.ofoot`), so the card renders no action row
@@ -91,6 +93,21 @@ export function ActivatingPanel(p: ActivatingPanelProps) {
         }
       />
     );
+  } else if (p.phase === "not_found") {
+    footer = (
+      <OnbFooter
+        secondary={
+          <Link href={p.supportHref} onClick={p.onSupport} className={cn(buttonVariants({ variant: "secondary" }), "onb-secondary")} data-testid="onb-contact-support">
+            Contact Support
+          </Link>
+        }
+        primary={
+          <Link href={stepPath("plan")} className={cn(buttonVariants({ size: "lg" }), "onb-primary")} data-testid="onb-activating-see-plans">
+            See Plans
+          </Link>
+        }
+      />
+    );
   } else if (p.phase === "failed") {
     footer = (
       <OnbFooter
@@ -138,6 +155,7 @@ export function ActivatingPanel(p: ActivatingPanelProps) {
           chargeDateLabel={p.chargeDateLabel}
           checking={p.checking}
           supportHref={p.supportHref}
+          pricingHref={stepPath("plan")}
           onCheckAgain={p.onCheckAgain}
           onSupportClick={p.onSupport}
           className={BARE_CARD}

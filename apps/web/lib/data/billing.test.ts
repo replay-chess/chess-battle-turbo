@@ -1,5 +1,6 @@
 // Phase-04 plan 8.5.1, 12.3 ("Activation: entitled → active; recorded failure → failed; provider self-heal path →
-// active; a foreign checkout → stays pending") at the logic level, against the in-memory billing provider (the
+// active; a foreign checkout → stays pending"; tester F2 975dac41: a checkout_id that is not the row's own, unknown to the
+// provider or not the viewer's → `not_found`, never a pending plan) at the logic level, against the in-memory billing provider (the
 // neutral interface): ownership by our reference or the row's provider customer, a paid checkout's subscription or
 // lifetime order applied through the webhook's compare-and-set, the wait / bucket / force rules. The route, `rc_act`
 // and the SQL run on Postgres in test/api/billing.contract.int.test.ts.
@@ -203,21 +204,65 @@ describe("resolveActivation", () => {
     assert.equal((await resolveActivation(viewer, { checkout_id: sessionId }, opts, d)).data.state, "pending");
   });
 
-  it("a foreign or unknown checkout is never acted on: pending, a warn log, no write", async () => {
+  it("a foreign or unknown checkout is never acted on: not_found (tester F2), a warn log, no write", async () => {
+    // The row's own pending checkout, but another customer's at the provider (!ownsCheckout).
     const foreign = await world({ paid: true, ref: "cotheruser0000000000000000" });
     const { d, seen } = deps(foreign.row, foreign.memory);
     const out = await resolveActivation(viewer, { checkout_id: foreign.sessionId }, opts, d);
-    assert.deepEqual([out.data.state, seen.subs.length, seen.lifetimes.length], ["pending", 0, 0]);
+    assert.deepEqual([out.data.state, out.data.reason, out.data.plan, out.data.reference, seen.subs.length, seen.lifetimes.length], ["not_found", null, null, null, 0, 0]);
     assert.deepEqual(seen.warns, ["billing.activation_foreign_checkout"]);
     // Owned through the row's provider customer instead of our reference.
     const customerId = foreign.memory.state.checkouts.get(foreign.sessionId)!.customerId!;
     const linked = deps({ ...foreign.row, billingCustomerId: customerId }, foreign.memory);
     assert.equal((await resolveActivation(viewer, { checkout_id: foreign.sessionId }, opts, linked.d)).data.state, "active");
-    // A checkout id the provider does not know: silent on a poll.
-    const { row, memory } = await world();
-    const unknown = deps(row, memory);
-    const u = await resolveActivation(viewer, { checkout_id: "chk_nope" }, opts, unknown.d);
-    assert.deepEqual([u.data.state, unknown.seen.subs.length], ["pending", 0]);
+    // The row's pending checkout id, but the provider does not know it (BillingProviderError not_found): not_found.
+    const { row, memory, sessionId } = await world();
+    const gone: BillingProvider = { ...memory, retrieveCheckout: async () => Promise.reject(new BillingProviderError("no such checkout", "not_found")) };
+    const unknown = deps(row, gone);
+    const u = await resolveActivation(viewer, { checkout_id: sessionId }, opts, unknown.d);
+    assert.deepEqual([u.data.state, u.data.plan, u.providerCalled, unknown.seen.subs.length], ["not_found", null, true, 0]);
+    // Any other provider failure on a poll stays the silent pending.
+    const down: BillingProvider = { ...memory, retrieveCheckout: async () => Promise.reject(new BillingProviderError("down", "unavailable")) };
+    assert.equal((await resolveActivation(viewer, { checkout_id: sessionId }, opts, deps(row, down).d)).data.state, "pending");
+  });
+
+  it("tester F2 (975dac41): a made-up checkout_id is not_found at once — first paint too — with no plan, price or reference, and no provider call", async () => {
+    // Member A: entitled monthly, an abandoned lifetime checkout on the row (the "upgrading" path).
+    const member = viewerFixture();
+    const { row, memory } = await world({ productKey: "lifetime" });
+    for (const provider of [false, true]) {
+      const { d, seen } = deps(row, memory);
+      const before = memory.state.calls.length;
+      const out = await resolveActivation(member, { checkout_id: "bogus123" }, { provider, now: NOW }, d);
+      assert.equal(out.data.state, "not_found", `provider: ${provider}`);
+      assert.deepEqual([out.data.reason, out.data.plan, out.data.reference, out.data.trial.chargeDate, out.data.waitedMs], [null, null, null, null, 0]);
+      assert.deepEqual([out.providerCalled, seen.limits, memory.state.calls.length - before], [false, 0, 0], "no limiter, no provider call (M4)");
+    }
+    // A viewer who is not entitled, with a pending checkout of their own: same answer, also on Check Again.
+    const own = await world({ paid: true });
+    for (const params of [{ checkout_id: "bogus123" }, { checkout_id: "bogus123", force: "1" as const }]) {
+      const { d } = deps(own.row, own.memory);
+      const before = own.memory.state.calls.length;
+      const out = await resolveActivation(viewer, params, opts, d);
+      assert.deepEqual([out.data.state, out.providerCalled, own.memory.state.calls.length - before], ["not_found", false, 0], JSON.stringify(params));
+    }
+    // A recorded decline does not turn a made-up id into "Card wasn't accepted".
+    const declined = deps({ ...own.row, lastPaymentFailedAt: new Date(PENDING_AT.getTime() + 1) }, own.memory);
+    assert.equal((await resolveActivation(viewer, { checkout_id: "bogus123" }, opts, declined.d)).data.state, "not_found");
+    // No checkout on the row at all (none started, or cleared a day later): not_found.
+    const none = deps({ ...own.row, pendingCheckoutSessionId: null, pendingCheckoutPlan: null, pendingCheckoutAt: null }, own.memory);
+    assert.equal((await resolveActivation(viewer, { checkout_id: own.sessionId }, { provider: false, now: NOW }, none.d)).data.state, "not_found");
+  });
+
+  it("tester F2: a real return still ends active — the row's own checkout is looked up; after the fan-out cleared it, the entitled early return", async () => {
+    const own = await world({ paid: true });
+    const { d } = deps(own.row, own.memory);
+    assert.equal((await resolveActivation(viewer, { checkout_id: own.sessionId }, opts, d)).data.state, "active");
+    // The webhook won: entitled, pending cleared (CLEAR_PENDING_SQL) → active from the database, no provider call.
+    const member = viewerFixture();
+    const cleared = deps({ ...own.row, pendingCheckoutSessionId: null, pendingCheckoutPlan: null, pendingCheckoutAt: null }, own.memory);
+    const out = await resolveActivation(member, { checkout_id: own.sessionId }, opts, cleared.d);
+    assert.deepEqual([out.data.state, out.via, out.providerCalled], ["active", "db", false]);
   });
 
   it("ownsCheckout: our reference, or the row's provider customer; never a null on both sides", () => {
@@ -318,14 +363,15 @@ describe("resolveActivation", () => {
       const { d, seen } = deps(row, memory);
       const before = memory.state.calls.length;
       const out = await resolveActivation(viewer, params, opts, d);
-      assert.deepEqual([out.data.state, out.providerCalled, seen.subs.length], ["pending", false, 0], JSON.stringify(params));
+      // Tester F2: answered "not found" (the page keeps listening quietly, so a second tab's webhook still lands).
+      assert.deepEqual([out.data.state, out.providerCalled, seen.subs.length, seen.limits], ["not_found", false, 0, 0], JSON.stringify(params));
       assert.equal(memory.state.calls.length, before, `${JSON.stringify(params)}: no provider call`);
-      assert.deepEqual(seen.warns, ["billing.activation_foreign_checkout"], "answered like a foreign checkout");
+      assert.deepEqual(seen.warns, ["billing.activation_unknown_checkout"]);
     }
     // No pending checkout on the row: nothing of ours to ask about.
     const none = deps({ ...row, pendingCheckoutSessionId: null, pendingCheckoutAt: null }, memory);
     const before = memory.state.calls.length;
-    assert.equal((await resolveActivation(viewer, { checkout_id: other.sessionId, force: "1" }, opts, none.d)).data.state, "pending");
+    assert.equal((await resolveActivation(viewer, { checkout_id: other.sessionId, force: "1" }, opts, none.d)).data.state, "not_found");
     assert.equal(memory.state.calls.length, before);
   });
 
@@ -340,9 +386,9 @@ describe("resolveActivation", () => {
   });
 
   it("billing not configured (or an unsafe config): pending on a poll, 503 not_configured on Check Again", async () => {
-    const { row } = await world();
-    assert.equal((await resolveActivation(viewer, { checkout_id: "chk_1" }, opts, deps(row, null).d)).data.state, "pending");
-    await assert.rejects(resolveActivation(viewer, { checkout_id: "chk_1", force: "1" }, opts, deps(row, null).d), (e: unknown) => e instanceof ApiError && e.code === "not_configured");
+    const { row, sessionId } = await world();
+    assert.equal((await resolveActivation(viewer, { checkout_id: sessionId }, opts, deps(row, null).d)).data.state, "pending");
+    await assert.rejects(resolveActivation(viewer, { checkout_id: sessionId, force: "1" }, opts, deps(row, null).d), (e: unknown) => e instanceof ApiError && e.code === "not_configured");
     const unsafe = deps(row, null, {
       provider: () => {
         throw new BillingConfigError("sandbox server in production");

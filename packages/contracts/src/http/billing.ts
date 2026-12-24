@@ -96,7 +96,12 @@ export const ActivationQuery = z.object({
 });
 export type ActivationQuery = z.infer<typeof ActivationQuery>;
 
-export const ActivationState = z.enum(["pending", "active", "failed"]);
+/**
+ * `not_found` (tester F2): the URL's `checkout_id` is not the viewer's own pending checkout, the provider does not know
+ * it, or it is another customer's. Never a plan, a price or a reference; the page keeps listening quietly, so a second
+ * tab's genuine checkout still turns `active` when its webhook lands.
+ */
+export const ActivationState = z.enum(["pending", "active", "failed", "not_found"]);
 export type ActivationState = z.infer<typeof ActivationState>;
 
 /** BIL-2 `GET /api/billing/activation` (polled; the route sets `rc_act` on the first `active`). */

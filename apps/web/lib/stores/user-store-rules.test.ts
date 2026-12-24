@@ -3,6 +3,7 @@ import { describe, it } from "node:test";
 import type { Entitlement, MeData } from "@repo/contracts/http/me";
 import {
   USER_STORE_VERSION,
+  billingPortalAvailable,
   legacySubscriptionOf,
   migrateUserStore,
   storeUserFromMe,
@@ -158,6 +159,22 @@ describe("subscriptionFromEntitlement", () => {
 
   it("an admin with the paywall off passes the client gate through paywall=false", () => {
     assert.equal(subscriptionFromEntitlement(entitlement({ entitled: false, paywall: false }), null).paywall, false);
+  });
+});
+
+describe("billingPortalAvailable (tester F1: Manage Billing only with a provider customer)", () => {
+  it("the viewer's hasBillingPortal, mirrored from /api/me", () => {
+    assert.equal(subscriptionFromEntitlement(entitlement(), null).hasBillingPortal, true);
+    assert.equal(subscriptionFromEntitlement(entitlement({ hasBillingPortal: false }), null).hasBillingPortal, false);
+    assert.equal(billingPortalAvailable(subscriptionFromEntitlement(entitlement({ hasBillingPortal: false }), null)), false);
+    assert.equal(billingPortalAvailable(subscriptionFromEntitlement(entitlement(), null)), true);
+  });
+
+  it("a legacy refresh body (no hasBillingPortal) decides by its customer id; nothing known → no portal", () => {
+    assert.equal(billingPortalAvailable({ plan: "player", entitled: true, customerId: "cus_1" }), true);
+    assert.equal(billingPortalAvailable({ plan: "player", entitled: true }), false);
+    assert.equal(billingPortalAvailable({ plan: "player", entitled: true, customerId: "cus_1", hasBillingPortal: false }), false);
+    assert.equal(billingPortalAvailable(null), false);
   });
 });
 

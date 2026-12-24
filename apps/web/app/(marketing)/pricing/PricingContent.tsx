@@ -8,6 +8,8 @@ import { motion } from "motion/react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useUserStore } from "@/lib/stores";
+import { billingPortalAvailable } from "@/lib/stores/user-store-rules";
+import { BillingSupportLine } from "@/components/billing/BillingSupportLine";
 import Image from "next/image";
 import {
   BILLING_PLANS,
@@ -23,6 +25,7 @@ import {
   trialMembershipCopy,
   SUBSCRIBER_FAQS,
   SUPPORT_EMAIL,
+  PORTAL_UNAVAILABLE_LEAD,
 } from "@/lib/billing/copy";
 import {
   CHECKOUT_RETURN_PARAMS,
@@ -59,6 +62,8 @@ export interface PricingContentProps {
   redirectUrl: string | null;
   /** Preselected billing interval. */
   plan: string | null;
+  /** `unavailable`: GET /api/customer-portal had no billing account to open (tester F1). */
+  portal?: string | null;
 }
 
 /**
@@ -77,6 +82,7 @@ export function PricingContent({
   reason,
   redirectUrl: requestedRedirectUrl,
   plan: requestedPlan,
+  portal,
 }: PricingContentProps) {
   const router = useRouter();
 
@@ -105,6 +111,16 @@ export function PricingContent({
   // only carry `plan`.
   const isSubscribed = subscription?.entitled ?? subscription?.plan === "player";
   const paymentUpdateNeeded = needsPaymentUpdate(subscription);
+  // Tester F1: the portal route can only open a portal for a provider customer; without one, say who handles billing.
+  const portalAvailable = billingPortalAvailable(subscription);
+  const portalNotice =
+    portal === "unavailable" && storeUser ? (
+      <div className="max-w-md mx-auto mb-8 px-4" data-testid="pricing-portal-unavailable">
+        <div role="status" className="border border-cb-border bg-cb-hover p-4 text-center">
+          <BillingSupportLine lead={PORTAL_UNAVAILABLE_LEAD} className="text-sm text-cb-text-secondary" />
+        </div>
+      </div>
+    ) : null;
 
   // A checkout return that still lands here (a session created before phase 4) is handed to /checkout/activating,
   // which confirms the activation (socket + poll + provider self-heal) and then continues to `redirect_url` (plan 4.9).
@@ -202,6 +218,7 @@ export function PricingContent({
 
         <div className="relative">
           <main className="max-w-3xl mx-auto px-4 sm:px-6 pb-20">
+            {portalNotice}
             {/* Checkout success banner */}
             {checkoutSuccess && (
               <motion.div
@@ -469,6 +486,7 @@ export function PricingContent({
               </motion.div>
             )}
 
+            {portalNotice}
             {checkoutFailed && (
               <div className="max-w-md mx-auto mb-8 px-4">
                 <div
@@ -512,15 +530,19 @@ export function PricingContent({
                       </p>
                     </div>
                   </div>
-                  <a
-                    href="/api/customer-portal"
-                    data-testid="payment-update-link"
-                    style={{ fontFamily: "'Geist', sans-serif" }}
-                    className="inline-flex shrink-0 items-center justify-center gap-2 px-4 py-2 text-sm font-medium bg-cb-accent text-cb-accent-fg hover:bg-cb-accent/90 transition-colors"
-                  >
-                    Update payment method
-                    <ArrowRight className="w-4 h-4" />
-                  </a>
+                  {portalAvailable ? (
+                    <a
+                      href="/api/customer-portal"
+                      data-testid="payment-update-link"
+                      style={{ fontFamily: "'Geist', sans-serif" }}
+                      className="inline-flex shrink-0 items-center justify-center gap-2 px-4 py-2 text-sm font-medium bg-cb-accent text-cb-accent-fg hover:bg-cb-accent/90 transition-colors"
+                    >
+                      Update payment method
+                      <ArrowRight className="w-4 h-4" />
+                    </a>
+                  ) : (
+                    <BillingSupportLine className="sm:max-w-48" />
+                  )}
                 </div>
               </div>
             )}

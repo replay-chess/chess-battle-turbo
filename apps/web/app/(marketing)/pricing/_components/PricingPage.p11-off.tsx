@@ -29,6 +29,7 @@ async function LegacyPricingPage({ searchParams }: PricingPageProps) {
       reason={first(params.reason)}
       redirectUrl={first(params.redirect_url)}
       plan={first(params.plan)}
+      portal={first(params.portal)}
     />
   );
 }

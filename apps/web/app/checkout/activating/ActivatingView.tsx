@@ -1,14 +1,15 @@
 "use client";
 
 // The /checkout/activating screen (phase-04 plan 4.9; board DR/V3CheckoutActivating, states polling / success /
-// stalled / failed). useActivation() runs the poll + socket + machine; this view lays out ActivationCard and the plan
-// aside (one column at ≤ 900 px wide) and follows the countdown to the destination.
+// stalled / failed, and not_found for a checkout_id that is not the viewer's, tester F2). useActivation() runs the poll
+// + socket + machine; this view lays out ActivationCard and the plan aside (one column at ≤ 900 px wide; no aside for
+// not_found: there is no plan or price to show) and follows the countdown to the destination.
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import type { ActivationData, ActivationQuery } from "@repo/contracts/http/billing";
 import { ActivationCard } from "@/components/billing/ActivationCard";
 import { PlanSummaryAside } from "@/components/billing/PlanSummaryAside";
-import { priceLabel, shortDateLabel, waitedLabel } from "@/lib/billing/activation-copy";
+import { activationRenewal, priceLabel, shortDateLabel, waitedLabel } from "@/lib/billing/activation-copy";
 import { LIFETIME_PRODUCT, formatPrice } from "@/lib/billing/plans";
 import { countdownSeconds } from "@/lib/billing/activation-machine";
 import { eventSourceOf, trackBilling } from "@/lib/billing/telemetry";
@@ -49,10 +50,17 @@ export function ActivatingView(props: ActivatingViewProps) {
   const price = interval === null ? formatPrice(data.plan?.priceCents ?? LIFETIME_PRODUCT.priceCents) : priceLabel(interval, data.plan?.priceCents ?? null).price;
   const plan = props.plan ?? (lifetime ? "lifetime" : data.plan?.interval === "year" ? "yearly" : data.plan ? "monthly" : null);
   const source = eventSourceOf(props.source);
+  const notFound = state.phase === "not_found";
 
   return (
     <main className="flex min-h-0 flex-1 overflow-y-auto px-8 py-6 max-[600px]:px-4 max-[600px]:py-4 [@media(max-height:640px)]:py-3">
-      <div className="m-auto grid w-[min(1000px,100%)] grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] items-stretch gap-6 max-[900px]:grid-cols-1 max-[600px]:gap-3">
+      <div
+        className={
+          notFound
+            ? "m-auto grid w-[min(640px,100%)] grid-cols-1"
+            : "m-auto grid w-[min(1000px,100%)] grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] items-stretch gap-6 max-[900px]:grid-cols-1 max-[600px]:gap-3"
+        }
+      >
         <ActivationCard
           kind="checkout"
           phase={state.phase}
@@ -70,21 +78,25 @@ export function ActivatingView(props: ActivatingViewProps) {
           continueHref={props.destination}
           membershipHref="/pricing"
           tryAgainHref={`/pricing?checkout=failed${plan ? `&plan=${plan}` : ""}`}
+          pricingHref="/pricing"
           homeHref="/"
           onCheckAgain={a.checkAgain}
           onSupportClick={() => trackBilling("checkout_support_clicked", { source })}
           onCountdownPause={a.pauseCountdown}
           onCountdownResume={a.resumeCountdown}
         />
-        <PlanSummaryAside
-          isTrial={isTrial}
-          interval={interval}
-          priceCents={data.plan?.priceCents ?? null}
-          chargeDateLabel={chargeDateLabel}
-          renewsLabel={data.entitlement.entitled && !isTrial && !lifetime ? shortDateLabel(data.entitlement.currentPeriodEnd, props.timeZone) : null}
-          destinationLabel={props.destinationLabel}
-          showReturn={state.phase === "polling" || state.phase === "stalled"}
-        />
+        {notFound ? null : (
+          <PlanSummaryAside
+            isTrial={isTrial}
+            interval={interval}
+            priceCents={data.plan?.priceCents ?? null}
+            chargeDateLabel={chargeDateLabel}
+            // Tester F3: a period end already past is "renewal being confirmed", never "renews <past date>".
+            renewal={activationRenewal(data.entitlement, { trial: isTrial, lifetime, timeZone: props.timeZone })}
+            destinationLabel={props.destinationLabel}
+            showReturn={state.phase === "polling" || state.phase === "stalled"}
+          />
+        )}
       </div>
     </main>
   );

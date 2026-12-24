@@ -130,7 +130,10 @@ export const useUserStore = create<UserState>()(
             setMeEntitlement(getQueryClient(), data.entitlement);
             const legacy = legacySubscriptionOf(data.legacy);
             set((state) => ({
-              subscription: legacy ?? subscriptionFromEntitlement(data.entitlement, state.subscription),
+              // The legacy body has no hasBillingPortal: the entitlement next to it carries it (tester F1).
+              subscription: legacy
+                ? { ...legacy, hasBillingPortal: data.entitlement.hasBillingPortal }
+                : subscriptionFromEntitlement(data.entitlement, state.subscription),
               ...(data.scheduledChange === undefined ? {} : { scheduledChange: data.scheduledChange }),
             }));
             return true;

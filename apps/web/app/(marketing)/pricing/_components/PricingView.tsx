@@ -69,7 +69,7 @@ export function PricingView({ state, model, lifetime, membership, banner, onPlan
   // A member base always comes with its summary; without one the page falls back to the non-member copy.
   const headline = pricingHeadline(member || !isMemberBase(state.base) ? state.base : "logged_out");
   const planHeader = member ? (
-    <MembershipSummary summary={membership} devTag={state.devTag} priceClassName={PRICE_D} />
+    <MembershipSummary summary={membership} cta={model.cta} devTag={state.devTag} priceClassName={PRICE_D} />
   ) : (
     <PlanColumn model={model} priceClassName={PRICE_D} />
   );
@@ -109,7 +109,7 @@ export function PricingView({ state, model, lifetime, membership, banner, onPlan
               data-testid="pricing-plan-card"
             >
               {member ? (
-                <MembershipSummary summary={membership} devTag={state.devTag} priceClassName={PRICE_C} compact />
+                <MembershipSummary summary={membership} cta={model.cta} devTag={state.devTag} priceClassName={PRICE_C} compact />
               ) : (
                 <>
                   <span className="text-overline">Coaching</span>

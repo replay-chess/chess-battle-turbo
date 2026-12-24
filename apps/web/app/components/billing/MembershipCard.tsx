@@ -2,8 +2,9 @@
 
 import { ArrowRight, CreditCard, LifeBuoy } from "lucide-react";
 import { LIFETIME_PRODUCT, PLAN_NAME, describePlanPrice } from "@/lib/billing/plans";
-import { SUPPORT_EMAIL, formatBillingDate, periodEndPassed, renewalLabel, RENEWAL_BEING_CONFIRMED, trialMembershipCopy } from "@/lib/billing/copy";
+import { BILLING_BY_SUPPORT_LEAD, SUPPORT_EMAIL, formatBillingDate, periodEndPassed, renewalLabel, RENEWAL_BEING_CONFIRMED, trialMembershipCopy } from "@/lib/billing/copy";
 import type { StoreSubscription } from "@/lib/stores/useUserStore";
+import { billingPortalAvailable } from "@/lib/stores/user-store-rules";
 
 type Badge = { label: string; tone: "active" | "warning" };
 
@@ -87,8 +88,10 @@ export function MembershipCard({
             : RENEWAL_BEING_CONFIRMED
           : formatBillingDate(periodEnd)
         : "—";
-  // The portal route resolves the customer from the signed-in user itself.
+  // The portal route resolves the customer from the signed-in user itself. Without a provider customer it can only
+  // bounce (tester F1): the tile then says who handles billing instead of linking there.
   const portalHref = "/api/customer-portal";
+  const portal = billingPortalAvailable(subscription);
 
   return (
     <div data-testid="membership-card">
@@ -177,6 +180,7 @@ export function MembershipCard({
 
       {/* Quick actions */}
       <div className={`grid grid-cols-1 sm:grid-cols-2 gap-4 ${compact ? "mt-4" : "mt-8"}`}>
+        {portal ? (
         <a
           href={portalHref}
           data-testid="manage-billing"
@@ -199,6 +203,17 @@ export function MembershipCard({
             {lifetime ? "View your receipt and billing details" : "Update payment, view invoices, cancel"}
           </p>
         </a>
+        ) : (
+          <div data-testid="billing-by-support" className="border border-cb-border bg-cb-hover p-6 flex flex-col">
+            <CreditCard className="w-5 h-5 text-cb-text-muted mb-3" />
+            <p style={{ fontFamily: "'Geist', sans-serif" }} className="text-sm font-medium text-cb-text mb-1">
+              Billing
+            </p>
+            <p style={{ fontFamily: "'Geist', sans-serif" }} className="text-xs text-cb-text-muted">
+              {BILLING_BY_SUPPORT_LEAD} {SUPPORT_EMAIL}
+            </p>
+          </div>
+        )}
         <a
           href={`mailto:${SUPPORT_EMAIL}`}
           className="group border border-cb-border bg-cb-hover hover:bg-cb-hover transition-colors p-6 flex flex-col"

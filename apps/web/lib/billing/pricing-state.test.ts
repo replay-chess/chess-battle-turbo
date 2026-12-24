@@ -36,6 +36,7 @@ function viewer(e: Partial<Ent> = {}, user: Partial<PricingViewer["user"]> = {})
       cancelAtPeriodEnd: false,
       trial: NO_TRIAL,
       paymentIssue: null,
+      hasBillingPortal: true,
       ...e,
     },
   };
@@ -152,9 +153,41 @@ describe("pricingCta", () => {
   });
 
   it("member/lifetime → Manage Billing; resolving → skeleton", () => {
-    assert.deepEqual(pricingCta(run({ me: viewer(MEMBER) }), viewer(MEMBER), null), { kind: "manage", href: "/api/customer-portal", label: "Manage Billing" });
+    assert.deepEqual(pricingCta(run({ me: viewer(MEMBER) }), viewer(MEMBER), null), { kind: "manage", href: "/api/customer-portal", label: "Manage Billing", external: true });
     assert.equal(pricingCta(run({ me: viewer(LIFETIME) }), viewer(LIFETIME), null).kind, "manage");
     assert.equal(pricingCta(run({ meStatus: "loading" }), null, null).kind, "skeleton");
+    // P10 (WP4, P11 swap): Settings › Membership while `account-v3` is on.
+    assert.deepEqual(pricingCta(run({ me: viewer(MEMBER) }), viewer(MEMBER), null, { accountV3: true }), {
+      kind: "manage",
+      href: "/settings/membership",
+      label: "Manage Billing",
+      external: false,
+    });
+  });
+
+  it("tester F1 (975dac41): a member without a provider customer gets the support line, never the portal route", () => {
+    const none = viewer({ ...MEMBER, hasBillingPortal: false });
+    assert.deepEqual(pricingCta(run({ me: none }), none, null), {
+      kind: "billing_support",
+      line: "Billing for this membership is handled by support: hello@playchess.tech",
+    });
+    const lifetime = viewer({ ...LIFETIME, hasBillingPortal: false });
+    assert.equal(pricingCta(run({ me: lifetime }), lifetime, null).kind, "billing_support");
+    // The membership page hides its own portal actions, so with the flag on it stays the target.
+    assert.equal(pricingCta(run({ me: none }), none, null, { accountV3: true }).kind, "manage");
+  });
+});
+
+describe("portal notice (tester F1: /api/customer-portal → /pricing?portal=unavailable)", () => {
+  it("a signed-in viewer sees the portal_unavailable banner; it outranks everything but a failed checkout", () => {
+    assert.equal(run({ me: viewer(MEMBER), query: { portal: "unavailable" } }).banner, "portal_unavailable");
+    assert.equal(run({ me: viewer({ ...MEMBER, paymentIssue: ISSUE }), query: { portal: "unavailable" } }).banner, "portal_unavailable");
+    assert.equal(run({ me: viewer(TRIAL_USED), query: { portal: "unavailable" } }).banner, "portal_unavailable");
+    assert.equal(run({ me: viewer(), query: { portal: "unavailable", checkout: "failed" } }).banner, "checkout_failed");
+    assert.equal(run({ me: viewer({}, { role: "admin" }), query: { portal: "unavailable" } }).banner, "portal_unavailable");
+    assert.equal(run({ me: viewer(MEMBER), query: { portal: "anything" } }).banner, null);
+    // Signed out the route answers 401, never this redirect: no banner.
+    assert.equal(run({ signedIn: false, query: { portal: "unavailable" } }).banner, null);
   });
 });
 
@@ -248,11 +281,20 @@ describe("lifetimeOffer (owner: $200 once, no trial, no renewals)", () => {
 describe("membershipSummary (S2 member, lifetime, trial)", () => {
   const fmt = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
 
+  // Before MEMBER's period end (12 Dec 2026).
+  const NOW = Date.parse("2026-11-20T10:00:00.000Z");
+
   it("monthly and yearly members: their plan and the renewal date; cancelling says ends", () => {
-    assert.deepEqual(membershipSummary(viewer(MEMBER).entitlement, fmt), { price: "$5", per: "/ month", line: "Monthly · renews 12 Dec", note: null });
+    assert.deepEqual(membershipSummary(viewer(MEMBER).entitlement, fmt, NOW), { price: "$5", per: "/ month", line: "Monthly · renews 12 Dec", note: null });
     const yearly = viewer({ ...MEMBER, planKey: "yearly", interval: "year", priceCents: 5000 }).entitlement;
-    assert.deepEqual(membershipSummary(yearly, fmt), { price: "$50", per: "/ year", line: "Yearly · renews 12 Dec", note: null });
-    assert.equal(membershipSummary(viewer({ ...MEMBER, cancelAtPeriodEnd: true }).entitlement, fmt).line, "Monthly · ends 12 Dec");
+    assert.deepEqual(membershipSummary(yearly, fmt, NOW), { price: "$50", per: "/ year", line: "Yearly · renews 12 Dec", note: null });
+    assert.equal(membershipSummary(viewer({ ...MEMBER, cancelAtPeriodEnd: true }).entitlement, fmt, NOW).line, "Monthly · ends 12 Dec");
+  });
+
+  it("tester F3 (975dac41): a period end already past is never 'renews <date>' — the profile's rule", () => {
+    const after = Date.parse("2026-12-24T10:00:00.000Z");
+    assert.equal(membershipSummary(viewer(MEMBER).entitlement, fmt, after).line, "Monthly · renewal being confirmed");
+    assert.equal(membershipSummary(viewer({ ...MEMBER, cancelAtPeriodEnd: true }).entitlement, fmt, after).line, "Monthly · ending now");
   });
 
   it("lifetime: $200 once, paid once, no renewal date", () => {

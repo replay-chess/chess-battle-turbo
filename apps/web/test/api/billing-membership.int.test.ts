@@ -10,7 +10,8 @@
  *   - BIL-4: card + invoices from the provider; a provider delay past 4 s → 200 `degraded: true`;
  *   - BIL-5: the member's own invoice is a 302 to the provider's invoice URL (`private, no-store`); another customer's
  *     order → 404;
- *   - BIL-14 + the alias: a portal session URL / a 302 to it; no customer → 404 `no_customer` / 302 to the page;
+ *   - BIL-14 + the alias: a portal session URL / a 302 to it; no customer → 404 `no_customer` / 302 to the pricing
+ *     page's explained notice (`?portal=unavailable`, tester F1), for the legacy handler too;
  *   - `account-v3` off → BIL-3 404, and the legacy alias is today's handler;
  *   - DEV-1 puts the caller's row into past_due / paused / switching / expired through the product's writers.
  * Skipped unless TEST_DATABASE_URL is set.
@@ -272,9 +273,28 @@ describe("P10 membership reads and provider routes (Postgres + in-memory provide
     const none = await w.call(H.portal!, await w.viewerOf(fresh.id), { method: "POST", path: "/api/billing/portal", body: {} });
     assert.equal(none.res.status, 404);
     assert.equal((none.json as { error: { details: { reason: string } } }).error.details.reason, "no_customer");
+    // Tester F1 (975dac41): never a silent bounce. The redirect lands on the pricing page's explained notice.
     const aliasNone = await w.call(H.alias!, await w.viewerOf(fresh.id), { path: "/api/customer-portal" });
     assert.equal(aliasNone.res.status, 302);
-    assert.match(aliasNone.res.headers.get("location") ?? "", /\/settings\/membership$/);
+    assert.match(aliasNone.res.headers.get("location") ?? "", /\/pricing\?portal=unavailable$/);
+  });
+
+  it("tester F1: account-v3 off, the legacy alias — a customer → the provider portal; none → 302 to the explained notice, no provider call", async () => {
+    const m = await w.member();
+    const fresh = await w.makeUser();
+    w.setFlag(false);
+    try {
+      const alias = await w.call(H.alias!, await w.viewerOf(m.id), { path: "/api/customer-portal" });
+      assert.equal(alias.res.status, 307, "NextResponse.redirect's default, as today");
+      assert.match(alias.res.headers.get("location") ?? "", new RegExp(`/portal/${m.customerId}$`));
+      const mark = w.state.calls.length;
+      const none = await w.call(H.alias!, await w.viewerOf(fresh.id), { path: "/api/customer-portal" });
+      assert.equal(none.res.status, 307);
+      assert.match(none.res.headers.get("location") ?? "", /\/pricing\?portal=unavailable$/);
+      assert.deepEqual(w.requestsSince(mark), [], "no provider call without a customer");
+    } finally {
+      w.setFlag(true);
+    }
   });
 
   it("security review M4: a spent global provider-call budget answers 429 before any provider call; reconcile is not counted", async () => {

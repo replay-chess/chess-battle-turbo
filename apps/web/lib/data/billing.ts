@@ -8,15 +8,19 @@
 //      purchase (a `checkout_id` in the URL, the row's pending checkout is `lifetime` and the row is not lifetime yet):
 //      that one waits for the lifetime grant like any other activation;
 //   2. read the billing columns (one statement);
+//   2b. a URL `checkout_id` that is not the row's `pendingCheckoutSessionId` → `not_found` (tester F2, 975dac41: a
+//      made-up id used to read as the row's pending plan, then "Your card was saved"). Database only, so the RSC first
+//      paint answers it too and the page never flashes pending; no limiter, no provider call (M4). The page keeps
+//      polling quietly: a second tab's genuine checkout turns `active` through the entitled early return (step 1);
 //   3. a payment failure recorded after the pending checkout started → failed {declined};
 //   4. the provider is asked only from the API (`provider: true`), only once the return has waited > 6 s, and only when
 //      the per-user bucket allows it: PROVIDER_ACTIVATION_LIMIT (1 / 5 s) for a poll, PROVIDER_FORCE_ACTIVATION_LIMITS
 //      (1 / 5 s and 6 / min) for `force=1` (security review M4: Check Again is limited too); a throttled request answers
 //      the stored state. Only the row's own pending checkout is ever asked about (M4): a URL `checkout_id` that is not
-//      the row's `pendingCheckoutSessionId` is refused before any provider call, answered like a foreign checkout (a
-//      second tab's checkout then waits for its webhook). The checkout must also be the viewer's at the provider: its
-//      customer's external id is our reference, or its customer is the row's provider customer. A foreign or unknown
-//      checkout is never acted on (pending, a warn log, no write). Every provider call spends from the global budget
+//      the row's `pendingCheckoutSessionId` was answered in step 2b (a second tab's checkout then waits for its webhook).
+//      The checkout must also be the viewer's at the provider: its customer's external id is our reference, or its
+//      customer is the row's provider customer. A foreign checkout, or one the provider does not know (`not_found`),
+//      is never acted on (`not_found`, a warn log, no write). Every provider call spends from the global budget
 //      (lib/billing/provider-budget.ts): spent → pending on a poll, 429 on `force=1`. Then by the checkout's state:
 //        - paid → the orders it created: a lifetime order → applyLifetimeOrder; else its subscription (the order's, else
 //          the customer's primary one) → applySubscriptionSnapshot. Both are the webhook's own compare-and-set (event
@@ -149,6 +153,20 @@ export function activationData(
   now: Date,
   heldRef?: string | null,
 ): ActivationData {
+  if (state === "not_found") {
+    // Tester F2: nothing about a checkout we cannot find — no plan, price, charge date, reference or wait.
+    const e = entitlement;
+    return {
+      state,
+      reason: null,
+      entitlement: e,
+      trial: { active: e.trial.active, endsAt: e.trial.endsAt, chargeDate: null },
+      plan: null,
+      emailMasked: maskEmail(row?.email ?? viewer.billing.email),
+      reference: null,
+      waitedMs: 0,
+    };
+  }
   const pendingAt = row?.pendingCheckoutAt ?? null;
   const trialOffered = !!(row?.trialOfferedAt && pendingAt && row.trialOfferedAt.getTime() >= pendingAt.getTime() - 1_000);
   // A lifetime purchase is charged once, today: no charge date while it is on its way (even over a trialing subscription).
@@ -206,6 +224,12 @@ export async function resolveActivation(
     return { data: activationData("active", null, viewer.entitlement, viewer, row, params, now), via: "db", providerCalled: false };
   }
 
+  // 2b (tester F2, M4): a URL checkout that is not this row's own pending one. Answered from the database alone.
+  if (params.checkout_id && params.checkout_id !== row?.pendingCheckoutSessionId) {
+    if (opts.provider) d.warn("billing.activation_unknown_checkout", { user: viewer.ref });
+    return { data: activationData("not_found", null, viewer.entitlement, viewer, row, params, now), via: null, providerCalled: false };
+  }
+
   const pendingAt = row?.pendingCheckoutAt ?? null;
   const answer = (
     state: ActivationData["state"],
@@ -228,6 +252,7 @@ export async function resolveActivation(
   const force = params.force === "1";
   const notActive = (providerCalled: boolean) =>
     declined ? answer("failed", "declined", viewer.entitlement, null, providerCalled) : answer("pending", null, viewer.entitlement, null, providerCalled);
+  const notFound = (providerCalled: boolean) => answer("not_found", null, viewer.entitlement, null, providerCalled);
   if (declined && !(force || params.checkout_id)) return notActive(false);
 
   const checkoutId = params.checkout_id ?? row?.pendingCheckoutSessionId ?? null;
@@ -247,17 +272,12 @@ export async function resolveActivation(
     if (force) throw notConfigured();
     return notActive(false);
   }
-  // M4: only the checkout this row recorded is ever looked up; any other id costs no provider call.
-  if (checkoutId !== row.pendingCheckoutSessionId) {
-    d.warn("billing.activation_foreign_checkout", { user: viewer.ref });
-    return notActive(false);
-  }
-
+  // M4: only the checkout this row recorded is ever looked up (step 2b answered any other id with no provider call).
   try {
     const checkout = await provider.retrieveCheckout(checkoutId);
     if (!ownsCheckout(checkout, viewer, row)) {
       d.warn("billing.activation_foreign_checkout", { user: viewer.ref });
-      return notActive(true);
+      return notFound(true);
     }
     if (checkout.state === "failed") return answer("failed", "declined", viewer.entitlement, null, true);
     if (checkout.state === "expired") return answer("failed", "cancelled", viewer.entitlement, null, true);
@@ -290,6 +310,11 @@ export async function resolveActivation(
     // The global provider budget is spent (lib/billing/provider-budget.ts): a poll keeps waiting, Check Again gets the 429.
     if (err instanceof ApiError && err.code === "rate_limited" && !force) return notActive(false);
     if (err instanceof ApiError) throw err;
+    // The provider does not know the checkout (tester F2): the same neutral answer as an id that is not ours.
+    if (err instanceof BillingProviderError && err.kind === "not_found") {
+      d.warn("billing.activation_unknown_checkout", { user: viewer.ref });
+      return notFound(true);
+    }
     if (force) throw err instanceof BillingConfigError ? notConfigured() : upstreamUnavailable(err);
     d.warn("billing.activation_check_failed", { user: viewer.ref, error: err instanceof BillingProviderError ? err.kind : err instanceof Error ? err.name : "unknown" });
     return notActive(true);

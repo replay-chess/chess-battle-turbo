@@ -1,7 +1,7 @@
 // Phase-04 plan 4.6, 4.9: the copy helpers of the activating pages and TrialTermsLine.
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { ACTIVATION_FEATURES, destinationLabel, priceLabel, shortDateLabel, trialChargeDateFrom, trialTermsText, waitedLabel } from "./activation-copy";
+import { ACTIVATION_FEATURES, activationRenewal, destinationLabel, priceLabel, shortDateLabel, trialChargeDateFrom, trialTermsText, waitedLabel } from "./activation-copy";
 import { PLAN_FEATURES, trialChargeDate } from "./copy";
 
 describe("activation copy", () => {
@@ -51,5 +51,22 @@ describe("activation copy stays in step with copy.ts", () => {
     assert.deepEqual(ACTIVATION_FEATURES, PLAN_FEATURES.filter((f) => f !== "Your Weakness Profile"));
     const now = new Date("2026-11-05T12:00:00Z");
     assert.equal(trialChargeDateFrom(now).toISOString(), trialChargeDate(now).toISOString());
+  });
+});
+
+// Tester F3 (975dac41): /checkout/activating said "Billed monthly · renews 22 Nov" on 24 Dec.
+describe("activationRenewal (the activating aside's renewal phrase)", () => {
+  const now = Date.parse("2026-12-24T10:00:00.000Z");
+  const e = { entitled: true, currentPeriodEnd: "2027-01-22T00:00:00.000Z", cancelAtPeriodEnd: false };
+  it("an active paid member: the date while ahead; past → being confirmed; cancelling → ends / ending now", () => {
+    assert.equal(activationRenewal(e, { trial: false, lifetime: false, timeZone: "UTC", now }), "renews 22 Jan");
+    assert.equal(activationRenewal({ ...e, currentPeriodEnd: "2026-11-22T00:00:00.000Z" }, { trial: false, lifetime: false, timeZone: "UTC", now }), "renewal being confirmed");
+    assert.equal(activationRenewal({ ...e, cancelAtPeriodEnd: true }, { trial: false, lifetime: false, timeZone: "UTC", now }), "ends 22 Jan");
+    assert.equal(activationRenewal({ ...e, currentPeriodEnd: "2026-11-22T00:00:00.000Z", cancelAtPeriodEnd: true }, { trial: false, lifetime: false, timeZone: "UTC", now }), "ending now");
+  });
+  it("nothing for a trial, the lifetime purchase, or a viewer who is not entitled", () => {
+    assert.equal(activationRenewal(e, { trial: true, lifetime: false, timeZone: "UTC", now }), null);
+    assert.equal(activationRenewal(e, { trial: false, lifetime: true, timeZone: "UTC", now }), null);
+    assert.equal(activationRenewal({ ...e, entitled: false }, { trial: false, lifetime: false, timeZone: "UTC", now }), null);
   });
 });

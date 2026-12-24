@@ -29,3 +29,30 @@ describe("ActivationCard success copy", () => {
     assert.ok(trial.includes("7 days free. First charge on 19 Nov unless you cancel before then."));
   });
 });
+
+describe("ActivationCard not_found (tester F2, 975dac41)", () => {
+  it("a checkout_id that is not the viewer's: 'We couldn't find that checkout', a way back to /pricing, never a plan or a saved card", () => {
+    for (const kind of ["checkout", "onboarding"] as const) {
+      for (const isTrial of [true, false]) {
+        const html = renderToStaticMarkup(
+          React.createElement(mod.ActivationCard, {
+            kind,
+            phase: "not_found",
+            isTrial,
+            chargeDateLabel: "19 Nov",
+            priceLabel: "$200",
+            reference: "chk_1234…90",
+            waitedLabel: "2 min",
+            supportHref: "/contact?topic=billing",
+            pricingHref: kind === "checkout" ? "/pricing" : "/onboarding/plan",
+          }),
+        );
+        const t = text(html).replace(/&#x27;/g, "'");
+        assert.ok(t.includes("We couldn't find that checkout."), t);
+        assert.ok(!/card was saved|card saved|\$|19 Nov|chk_|Still activating|Activating|Confirming/i.test(t), `${kind}/${isTrial}: ${t}`);
+        assert.match(html, /data-state="not_found"/);
+        if (kind === "checkout") assert.match(html, /href="\/pricing"/);
+      }
+    }
+  });
+});

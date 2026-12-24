@@ -5,6 +5,7 @@ import { BILLING_PROVIDER_INFO } from "./providers/info";
 import {
   periodEndPassed,
   renewalLabel,
+  renewalPhrase,
   renewalValue,
   LEGACY_SALES_FAQS,
   LIFETIME_COPY,
@@ -183,5 +184,23 @@ describe("renewalLabel", () => {
     assert.equal(periodEndPassed(null, now), false);
     assert.equal(renewalLabel(null, now), "Renews on");
     assert.equal(renewalLabel("not a date", now), "Renews on");
+  });
+});
+
+// Tester F3 (975dac41): the pricing "Your plan" line and the activating aside said "renews 22 Nov" on 24 Dec. The short
+// phrase follows the profile's rule: a past period end is "renewal being confirmed" (cancelling: "ending now").
+describe("renewalPhrase", () => {
+  const now = Date.parse("2026-12-24T10:00:00.000Z");
+  const fmt = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
+  it("a future end renews (or ends) on its date; a past one is never shown as to come", () => {
+    assert.equal(renewalPhrase("2027-01-22T00:00:00.000Z", false, fmt, now), "renews 22 Jan");
+    assert.equal(renewalPhrase("2027-01-22T00:00:00.000Z", true, fmt, now), "ends 22 Jan");
+    assert.equal(renewalPhrase("2026-11-22T00:00:00.000Z", false, fmt, now), "renewal being confirmed");
+    assert.equal(renewalPhrase("2026-12-17T00:00:00.000Z", false, fmt, now), "renewal being confirmed");
+    assert.equal(renewalPhrase("2026-11-22T00:00:00.000Z", true, fmt, now), "ending now");
+  });
+  it("no end, or one the formatter cannot read → nothing", () => {
+    assert.equal(renewalPhrase(null, false, fmt, now), null);
+    assert.equal(renewalPhrase("2027-01-22T00:00:00.000Z", false, () => null, now), null);
   });
 });
