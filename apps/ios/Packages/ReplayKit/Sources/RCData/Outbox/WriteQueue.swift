@@ -146,12 +146,12 @@ public final class WriteQueue: WriteQueueProtocol, PersonBound {
                 } catch where error.code == .contractMismatch && error.status == 204 {
                     data = .null
                 }
-                guard ref == self.ref else { return nil }
+                guard isHere(ref) else { return nil }
                 failures = 0
                 drop(ref) { $0 == write }
                 answers.send(.sent(id: write.id, data: data))
             } catch {
-                guard ref == self.ref else { return nil }
+                guard isHere(ref) else { return nil }
                 switch error.status {
                 case 400, 403, 404, 409, 410, 413, 422:
                     if error.code == .inFlight { return error.retryAfter ?? .seconds(2) }
@@ -168,6 +168,9 @@ public final class WriteQueue: WriteQueueProtocol, PersonBound {
         }
         return nil
     }
+
+    /// Whether the person is still here for whom this task sends. It is cancelled when they leave, also when they come back.
+    private func isHere(_ ref: String) -> Bool { ref == self.ref && !Task.isCancelled }
 
     private func drop(_ ref: String, _ isMeant: (QueuedWrite) -> Bool) {
         pending.removeAll(where: isMeant)
