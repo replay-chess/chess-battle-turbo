@@ -1,5 +1,6 @@
 import RCData
 import RCDesign
+import RCFeatureMembership
 import SwiftUI
 
 /// One screen in a stack: the feature's view between the top bar and the tab bar.
@@ -13,6 +14,7 @@ struct RouteScreen: View {
     @Environment(\.shellLayout) private var layout
     @Environment(\.screenActive) private var stackIsActive
     @State private var barIsHidden = false
+    @State private var noticeHeight: CGFloat = 0
 
     var body: some View {
         let traits = route.traits
@@ -21,12 +23,18 @@ struct RouteScreen: View {
             // For UI tests: "screen-mistakeBank".
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("screen-\(route.name)")
-            .safeAreaPadding(.top, (showsBar(traits) ? RCSize.topBar : 0) + grabberInset)
+            .safeAreaPadding(.top, (showsBar(traits) ? RCSize.topBar : 0) + noticeHeight + grabberInset)
             .safeAreaPadding(.bottom, traits.hidesTabBar ? 0 : layout.tabBarInset)
             .overlayPreferenceValue(TopBarItemsKey.self, alignment: .top) { items in
-                if showsBar(traits) {
-                    TopBar(route: route, below: below, items: items, ground: ground).padding(.top, grabberInset)
+                VStack(spacing: 0) {
+                    if showsBar(traits) { TopBar(route: route, below: below, items: items, ground: ground) }
+                    if traits.topBar == .brand, below == nil, !layout.isSheet {
+                        PaymentNotice()
+                            .background { RCColor.bg.ignoresSafeArea(edges: showsBar(traits) ? [] : .top) }
+                            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { noticeHeight = $0 }
+                    }
                 }
+                .padding(.top, grabberInset)
             }
             .onPreferenceChange(TopBarHiddenKey.self) { hidden in
                 MainActor.assumeIsolated { barIsHidden = hidden }
