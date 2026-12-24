@@ -54,6 +54,11 @@ describe("mapClerkError (plan §8.4)", () => {
     const google = mapClerkError(clerkErr("strategy_for_user_invalid"), "reset");
     assert.equal(google.field, "email");
     assert.equal(google.message, "This account signs in with Google. No password to reset.");
+    // Clerk Core 3: the reset sign-in exists, its sendCode finds no reset factor (a ClerkRuntimeError: `code`, no errors[]).
+    const noFactor = mapClerkError({ code: "factor_not_found", message: "Reset password email code factor not found" }, "reset");
+    assert.equal(noFactor.message, "This account signs in with Google. No password to reset.");
+    assert.equal(noFactor.oauthOnly, true);
+    assert.notEqual(mapClerkError({ code: "factor_not_found" }, "sign-in").oauthOnly, true, "reset screen only");
     assert.equal(mapClerkError(clerkErr("form_code_incorrect"), "reset").state, "wrong_code");
     assert.equal(mapClerkError(clerkErr("verification_expired"), "reset").state, "expired");
     assert.equal(mapClerkError(clerkErr("form_password_pwned"), "reset").state, "weak_password");

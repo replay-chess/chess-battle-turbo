@@ -1,11 +1,22 @@
 // The custom Clerk flows behind one wrapper (phase-11 plan D4, S11–S15, §5.3 "Sign in with a return target"; owner
 // WP-C). The form components call these with the resources of `useSignIn()` / `useSignUp()`; every Clerk call of the
-// v3 auth pages goes through here, and every thrown error comes back mapped by lib/auth/clerk-errors.ts (never
-// rethrown, never logged with the identifier). Passwords and codes go browser → Clerk FAPI only.
+// v3 auth pages goes through here, and every error comes back mapped by lib/auth/clerk-errors.ts (never rethrown,
+// never logged with the identifier). Passwords and codes go browser → Clerk FAPI only.
 //
-// After every `setActive()` the service worker is told "no current user" (`postSwUser(null)`, lib/pwa/sw-user.ts): the
+// Clerk Core 3 (@clerk/nextjs 7): `useSignIn()` / `useSignUp()` return the step-method resources (SignInFuture /
+// SignUpFuture). A step resolves to `{ error }` instead of throwing, the resource itself carries the new status, and
+// `finalize()` activates the session the flow created (Core 2: `setActive({ session: createdSessionId })`). `step()`
+// turns a step's `{ error }` back into one thrown value, so every flow keeps its single catch → mapClerkError path.
+//
+// The Google / Apple start is the one call that stays on the classic resource: Core 3's `sso()` reuses a sign-in or
+// sign-up already on this client (on a sign-in left by a password attempt or a reset code it starts no redirect at all;
+// on a sign-up in progress it PATCHes that sign-up). Core 2's `authenticateWithRedirect()` always started a new
+// attempt, so the start keeps that method of the client's sign-in / sign-up (`useClerk().client`, public and not
+// deprecated in Core 3), and /sso-callback keeps `clerk.handleRedirectCallback()` (components/auth/SsoCallback.tsx).
+//
+// After every finalize the service worker is told "no current user" (`postSwUser(null)`, lib/pwa/sw-user.ts): the
 // per-user page cache must not serve the previous account; the (app) layout posts the real ref on its next boot.
-import type { useSignIn, useSignUp } from "@clerk/nextjs";
+import type { useClerk, useSignIn, useSignUp } from "@clerk/nextjs";
 import { withSentry } from "@/lib/sentry/lazy";
 import { postSwUser } from "@/lib/pwa/sw-user";
 import { markConsentSyncPending } from "@/lib/consent/sync-pending";
@@ -20,17 +31,30 @@ export const PASSWORD_MIN = 8;
 /** The SSO callback route (plan S15). */
 export const SSO_CALLBACK_PATH = "/sso-callback";
 
-type SignInHook = ReturnType<typeof useSignIn>;
-type SignUpHook = ReturnType<typeof useSignUp>;
-export type SignInResource = NonNullable<SignInHook["signIn"]>;
-export type SignUpResource = NonNullable<SignUpHook["signUp"]>;
-export type SetActive = NonNullable<SignInHook["setActive"]>;
+/** `useSignIn().signIn`: Clerk Core 3's sign-in resource (SignInFutureResource). */
+export type SignInResource = ReturnType<typeof useSignIn>["signIn"];
+/** `useSignUp().signUp`: Clerk Core 3's sign-up resource (SignUpFutureResource). */
+export type SignUpResource = ReturnType<typeof useSignUp>["signUp"];
+/** `useClerk()`: its `client` holds the classic sign-in / sign-up the Google / Apple start uses (see the header). */
+export type OAuthClerk = Pick<ReturnType<typeof useClerk>, "client">;
 
 export type FlowError = { kind: "error"; error: MappedClerkError };
 
-/** Activates a session, then tells the service worker there is no current user until the app boots. */
-export async function activateSession(setActive: SetActive, sessionId: string): Promise<void> {
-  await setActive({ session: sessionId });
+/** A Core 3 step's `{ error }` as a thrown value (the flows' one catch path). */
+async function step(pending: Promise<{ error: unknown }>): Promise<void> {
+  const { error } = await pending;
+  if (error) throw error;
+}
+
+/** Activates the session a completed sign-in created, then tells the service worker there is no current user. */
+export async function finalizeSignIn(signIn: SignInResource): Promise<void> {
+  await step(signIn.finalize());
+  postSwUser(null);
+}
+
+/** Activates the session a completed sign-up created, then tells the service worker there is no current user. */
+async function finalizeSignUp(signUp: SignUpResource): Promise<void> {
+  await step(signUp.finalize());
   postSwUser(null);
 }
 
@@ -62,27 +86,24 @@ export type SignInOutcome =
 
 export async function signInWithPassword(
   signIn: SignInResource,
-  setActive: SetActive,
   input: { identifier: string; password: string },
 ): Promise<SignInOutcome> {
   // A cookie choice made while signed out goes to the account once this flow signs in (SignInCompletion, FIX-1).
   markConsentSyncPending();
   try {
-    const res = await signIn.create({ identifier: input.identifier, password: input.password });
-    if (res.status === "complete" && res.createdSessionId) {
-      await activateSession(setActive, res.createdSessionId);
+    // A new sign-in attempt with the identifier and the password (Core 2: `signIn.create({ identifier, password })`).
+    await step(signIn.password({ identifier: input.identifier, password: input.password }));
+    if (signIn.status === "complete" && signIn.createdSessionId) {
+      await finalizeSignIn(signIn);
       return { kind: "complete" };
     }
-    if (res.status === "needs_second_factor" || (res.status as string) === "needs_client_trust") {
+    if (signIn.status === "needs_second_factor" || signIn.status === "needs_client_trust") {
       // Clerk's Client Trust (a new device) asks for an email code; the prebuilt step only shows the code field, so
       // the code is sent here first (the prebuilt "Resend" works as usual).
-      // (@clerk/types 4.95 does not list email_code as a second factor yet; clerk-js sends it for Client Trust.)
-      const factors = (res.supportedSecondFactors ?? []) as ReadonlyArray<{ strategy: string; emailAddressId?: string }>;
-      const emailCode = factors.find((f) => f.strategy === "email_code" && f.emailAddressId);
-      if (emailCode?.emailAddressId) {
-        const prepare = res.prepareSecondFactor.bind(res) as unknown as (p: { strategy: "email_code"; emailAddressId: string }) => Promise<unknown>;
-        await prepare({ strategy: "email_code", emailAddressId: emailCode.emailAddressId });
-      }
+      const emailCode = signIn.supportedSecondFactors.some(
+        (f) => f.strategy === "email_code" && "emailAddressId" in f && !!f.emailAddressId,
+      );
+      if (emailCode) await step(signIn.mfa.sendEmailCode());
       return { kind: "continue", step: "factor-two" };
     }
     return { kind: "continue", step: "factor-one" };
@@ -101,9 +122,11 @@ export function ssoCallbackUrl(returnPath: string | null): string {
 
 /** Google / Apple from the sign-in page: a full-page redirect (resolves only on error). */
 export async function signInWithOAuth(
-  signIn: SignInResource,
+  clerk: OAuthClerk,
   input: { strategy: OAuthStrategy; returnPath: string | null; complete: string },
 ): Promise<FlowError | null> {
+  const signIn = clerk.client?.signIn;
+  if (!signIn) return clerkUnavailable("sign-in");
   // A cookie choice made while signed out goes to the account once this flow signs in (SignInCompletion, FIX-1).
   markConsentSyncPending();
   try {
@@ -129,8 +152,10 @@ export async function signUpWithPassword(
   // A cookie choice made while signed out goes to the account once this flow signs in (SignInCompletion, FIX-1).
   markConsentSyncPending();
   try {
-    await signUp.create({ emailAddress: input.emailAddress, password: input.password, unsafeMetadata: input.unsafeMetadata });
-    await signUp.prepareEmailAddressVerification({ strategy: "email_code" });
+    // `create`, not `password()`: a new sign-up every time, as Core 2's `signUp.create` (password() PATCHes a sign-up
+    // already in progress on this client).
+    await step(signUp.create({ emailAddress: input.emailAddress, password: input.password, unsafeMetadata: input.unsafeMetadata }));
+    await step(signUp.verifications.sendEmailCode());
     return { kind: "verify" };
   } catch (err) {
     return fail(err, "sign-up");
@@ -139,9 +164,11 @@ export async function signUpWithPassword(
 
 /** Google / Apple from the sign-up page (OAuth emails are verified: S13 is skipped, onboarding next). */
 export async function signUpWithOAuth(
-  signUp: SignUpResource,
+  clerk: OAuthClerk,
   input: { strategy: OAuthStrategy; returnPath: string | null; complete: string; unsafeMetadata: SignUpMetadata },
 ): Promise<FlowError | null> {
+  const signUp = clerk.client?.signUp;
+  if (!signUp) return clerkUnavailable("sign-up");
   // A cookie choice made while signed out goes to the account once this flow signs in (SignInCompletion, FIX-1).
   markConsentSyncPending();
   try {
@@ -164,13 +191,12 @@ export function hasPendingEmailVerification(signUp: SignUpResource | undefined |
 
 export async function verifyEmailCode(
   signUp: SignUpResource,
-  setActive: SetActive,
   code: string,
 ): Promise<{ kind: "complete" } | { kind: "pending" } | FlowError> {
   try {
-    const res = await signUp.attemptEmailAddressVerification({ code });
-    if (res.status === "complete" && res.createdSessionId) {
-      await activateSession(setActive, res.createdSessionId);
+    await step(signUp.verifications.verifyEmailCode({ code }));
+    if (signUp.status === "complete" && signUp.createdSessionId) {
+      await finalizeSignUp(signUp);
       return { kind: "complete" };
     }
     return { kind: "pending" };
@@ -181,7 +207,7 @@ export async function verifyEmailCode(
 
 export async function resendEmailCode(signUp: SignUpResource): Promise<FlowError | null> {
   try {
-    await signUp.prepareEmailAddressVerification({ strategy: "email_code" });
+    await step(signUp.verifications.sendEmailCode());
     return null;
   } catch (err) {
     return fail(err, "verify");
@@ -194,8 +220,8 @@ export async function changeSignUpEmail(
   input: { emailAddress: string; password?: string },
 ): Promise<{ kind: "verify" } | FlowError> {
   try {
-    await signUp.update(input.password ? { emailAddress: input.emailAddress, password: input.password } : { emailAddress: input.emailAddress });
-    await signUp.prepareEmailAddressVerification({ strategy: "email_code" });
+    await step(signUp.update(input.password ? { emailAddress: input.emailAddress, password: input.password } : { emailAddress: input.emailAddress }));
+    await step(signUp.verifications.sendEmailCode());
     return { kind: "verify" };
   } catch (err) {
     return fail(err, "sign-up");
@@ -204,9 +230,15 @@ export async function changeSignUpEmail(
 
 // ── Reset password (S14) ────────────────────────────────────────────────────────────────────────────────────────────
 
+/**
+ * A new sign-in for the identifier, then the reset code (Core 2 did both in one `signIn.create({ strategy:
+ * "reset_password_email_code", identifier })`). An account without a password has no reset factor: Core 3's sendCode
+ * fails with `factor_not_found`, mapped like Core 2's `strategy_for_user_invalid` (clerk-errors.ts).
+ */
 export async function sendResetCode(signIn: SignInResource, identifier: string): Promise<FlowError | null> {
   try {
-    await signIn.create({ strategy: "reset_password_email_code", identifier });
+    await step(signIn.create({ identifier }));
+    await step(signIn.resetPasswordEmailCode.sendCode());
     return null;
   } catch (err) {
     return fail(err, "reset");
@@ -216,7 +248,7 @@ export async function sendResetCode(signIn: SignInResource, identifier: string):
 /**
  * Code, then the new password with `signOutOfOtherSessions` (plan §11 "Session after reset"): the code is checked
  * first (status `needs_new_password`), so a reset always signs the other devices out. Returns the new session id,
- * activated later by "Continue".
+ * activated later by "Continue" (`finalizeSignIn`).
  */
 export async function resetWithCode(
   signIn: SignInResource,
@@ -224,15 +256,12 @@ export async function resetWithCode(
 ): Promise<{ kind: "done"; sessionId: string | null } | FlowError> {
   try {
     // A code already accepted (the password was refused as weak) is not attempted twice.
-    let res =
-      signIn.status === "needs_new_password"
-        ? signIn
-        : await signIn.attemptFirstFactor({ strategy: "reset_password_email_code", code: input.code });
-    if (res.status === "needs_new_password") {
-      res = await res.resetPassword({ password: input.password, signOutOfOtherSessions: true });
+    if (signIn.status !== "needs_new_password") await step(signIn.resetPasswordEmailCode.verifyCode({ code: input.code }));
+    if (signIn.status === "needs_new_password") {
+      await step(signIn.resetPasswordEmailCode.submitPassword({ password: input.password, signOutOfOtherSessions: true }));
     }
-    if (res.status === "complete") return { kind: "done", sessionId: res.createdSessionId ?? null };
-    return fail({ errors: [{ code: `reset_${res.status ?? "incomplete"}` }] }, "reset");
+    if (signIn.status === "complete") return { kind: "done", sessionId: signIn.createdSessionId ?? null };
+    return fail({ errors: [{ code: `reset_${signIn.status ?? "incomplete"}` }] }, "reset");
   } catch (err) {
     return fail(err, "reset");
   }

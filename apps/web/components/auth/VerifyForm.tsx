@@ -3,12 +3,12 @@
 // Verify email (phase-11 plan S13, §8.4; DR/V3VerifyEmail). States: default, verifying, wrong_code, expired,
 // resend_cooldown (+ the rate-limit banner for too many attempts). Needs a sign-up in progress in this browser whose
 // email is unverified, else → /sign-up?verify=missing ("Open the link on the device you signed up on, or sign in").
-// The sixth digit (typed or pasted) submits → `attemptEmailAddressVerification({ code })` → setActive →
+// The sixth digit (typed or pasted) submits → `signUp.verifications.verifyEmailCode({ code })` → finalize →
 // /onboarding?redirect_url=<r>.
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { useSignUp } from "@clerk/nextjs";
+import { useAuth, useSignUp } from "@clerk/nextjs";
 import { Mail, TriangleAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { trackAuth } from "@/lib/analytics/auth-events";
@@ -44,7 +44,9 @@ const VERIFY_FAILURE = { form_code_incorrect: "incorrect", verification_expired:
 
 export function VerifyForm({ returnPath, demo, signUpPath = "/sign-up" }: VerifyFormProps) {
   const router = useRouter();
-  const { isLoaded, signUp, setActive } = useSignUp();
+  // Clerk Core 3: the sign-up resource has no `isLoaded`; useAuth() re-renders once clerk-js has loaded.
+  const { signUp } = useSignUp();
+  const { isLoaded } = useAuth();
   const stalled = useClerkStalled(isLoaded || !!demo);
   const [code, setCode] = useState(demo && demo.state !== "default" && demo.state !== "resend_cooldown" ? "482915" : "");
   const [verifying, setVerifying] = useState(demo?.state === "verifying");
@@ -77,13 +79,13 @@ export function VerifyForm({ returnPath, demo, signUpPath = "/sign-up" }: Verify
   const submit = async (value: string) => {
     if (demo || verifying || expired) return;
     if (value.length !== OTP_LENGTH) return;
-    if (!isLoaded || !signUp || !setActive) {
+    if (!isLoaded) {
       setError(clerkUnavailable("verify").error);
       return;
     }
     setError(null);
     setVerifying(true);
-    const out = await verifyEmailCode(signUp, setActive, value);
+    const out = await verifyEmailCode(signUp, value);
     if (out.kind === "complete") {
       const md = signUp.unsafeMetadata as Record<string, unknown> | undefined;
       trackAuth("auth_verify_completed", {});
@@ -106,7 +108,7 @@ export function VerifyForm({ returnPath, demo, signUpPath = "/sign-up" }: Verify
 
   const resend = async () => {
     if (demo || cooling) return;
-    if (!isLoaded || !signUp) {
+    if (!isLoaded) {
       setError(clerkUnavailable("verify").error);
       return;
     }

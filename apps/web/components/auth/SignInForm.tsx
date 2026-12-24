@@ -2,13 +2,13 @@
 
 // Sign in (phase-11 plan S11, §5.3, §8.4; DR/V3SignIn, V3iPhoneSignIn, V3iPadSignIn). States: default, loading,
 // wrong_password, unknown_email, rate_limited, oauth_loading (+ the `?oauth=cancelled` and service banners).
-// Clerk custom flow through lib/auth/clerk-flows.ts: `signIn.create({ identifier, password })` → complete →
-// setActive → postSwUser(null) → router.replace(safe redirect_url ?? /home). "Keep me signed in" is omitted (Q8).
+// Clerk custom flow through lib/auth/clerk-flows.ts: `signIn.password({ identifier, password })` → complete →
+// finalize → postSwUser(null) → router.replace(safe redirect_url ?? /home). "Keep me signed in" is omitted (Q8).
 // `demo` (the /dev/ui/p11/sign-in route) renders one board state and calls nothing.
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { useSignIn } from "@clerk/nextjs";
+import { useAuth, useClerk, useSignIn } from "@clerk/nextjs";
 import { ShieldCheck } from "lucide-react";
 import type { ReturnTarget } from "@repo/contracts/http/return-target";
 import { Button } from "@/components/ui/button";
@@ -44,7 +44,10 @@ const DEMO_ERRORS: Partial<Record<SignInState, MappedClerkError>> = {
 
 export function SignInForm({ returnPath, target, initialEmail, oauthCancelled, demo }: SignInFormProps) {
   const router = useRouter();
-  const { isLoaded, signIn, setActive } = useSignIn();
+  // Clerk Core 3: the sign-in resource has no `isLoaded`; useAuth() re-renders once clerk-js has loaded.
+  const { signIn } = useSignIn();
+  const { isLoaded } = useAuth();
+  const clerk = useClerk();
   const stalled = useClerkStalled(isLoaded || !!demo);
   const [email, setEmail] = useState(initialEmail || (demo ? "knightowl88@gmail.com" : ""));
   const [password, setPassword] = useState(demo ? "correct-horse" : "");
@@ -91,11 +94,11 @@ export function SignInForm({ returnPath, target, initialEmail, oauthCancelled, d
       (missing.email ? emailRef : passwordRef).current?.focus();
       return;
     }
-    if (!isLoaded || !signIn || !setActive) return fail(clerkUnavailable("sign-in").error);
+    if (!isLoaded) return fail(clerkUnavailable("sign-in").error);
     setError(null);
     setPhase("loading");
     trackAuth("auth_signin_submitted", { method: "password" });
-    const out = await signInWithPassword(signIn, setActive, { identifier: email.trim(), password });
+    const out = await signInWithPassword(signIn, { identifier: email.trim(), password });
     if (out.kind === "complete") {
       trackAuth("auth_signin_completed", { method: "password" });
       router.replace(destination);
@@ -114,12 +117,12 @@ export function SignInForm({ returnPath, target, initialEmail, oauthCancelled, d
 
   const onOAuth = async (strategy: OAuthStrategy) => {
     if (demo || busy) return;
-    if (!isLoaded || !signIn) return fail(clerkUnavailable("sign-in").error);
+    if (!isLoaded) return fail(clerkUnavailable("sign-in").error);
     setError(null);
     setOauthStrategy(strategy);
     setPhase("oauth");
     trackAuth("auth_signin_submitted", { method: strategy === "oauth_apple" ? "apple" : "google" });
-    const err = await signInWithOAuth(signIn, { strategy, returnPath, complete: destination });
+    const err = await signInWithOAuth(clerk, { strategy, returnPath, complete: destination });
     if (err) {
       setPhase("idle");
       setOauthStrategy(null);
