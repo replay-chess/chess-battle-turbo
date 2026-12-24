@@ -10,7 +10,7 @@ public enum AuthFeature: FeatureModule {
         switch route {
         case .signUp: AuthFlowScreen(page: .signUp)
         case .resetPassword: AuthFlowScreen(page: .resetEmail)
-        case .onboarding(let step): UnbuiltScreen(String(describing: step))
+        case .onboarding(let step): OnboardingScreen(step: step)
         default: AuthFlowScreen(page: .signIn)
         }
     }
@@ -30,7 +30,14 @@ public enum AuthFeature: FeatureModule {
     }
 
     @MainActor static func gateway() -> any AuthGateway { fixtureGateway ?? ClerkAuthGateway() }
+    @MainActor static func lichess() -> any LichessAsking {
+        #if os(iOS)
+        if fixtureGateway == nil { return LichessSheet() }
+        #endif
+        return FixtureLichess()
+    }
     #else
     @MainActor static func gateway() -> any AuthGateway { ClerkAuthGateway() }
+    @MainActor static func lichess() -> any LichessAsking { LichessSheet() }
     #endif
 }

@@ -248,7 +248,7 @@ private struct ProblemLink: View {
     }
 }
 
-enum InputKind { case username, emailAddress, password, newPassword }
+enum InputKind { case username, emailAddress, password, newPassword, name }
 
 extension View {
     /// The keyboard and what the phone may fill in.
@@ -257,6 +257,7 @@ extension View {
         switch kind {
         case .username: keyboardType(.emailAddress).textContentType(.username).textInputAutocapitalization(.never)
         case .emailAddress: keyboardType(.emailAddress).textContentType(.emailAddress).textInputAutocapitalization(.never)
+        case .name: keyboardType(.asciiCapable).textInputAutocapitalization(.never)
         case .password: textContentType(.password).textInputAutocapitalization(.never).autocorrectionDisabled()
         case .newPassword: textContentType(.newPassword).textInputAutocapitalization(.never).autocorrectionDisabled()
         }
