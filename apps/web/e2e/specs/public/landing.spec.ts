@@ -163,6 +163,30 @@ test.describe("landing v3 signed in @p11", () => {
     }
   });
 
+  // fix-r16 item 3 (P12 dev tester pass: R had no way to sign out; /home and /play send a non-member to /pricing).
+  test("user R signs out from the pricing header's account menu (desktop disc, phone menu)", async ({ page, isMobile }) => {
+    await signIn(page, process.env.E2E_USER_R_EMAIL!);
+    await page.goto("/pricing");
+    await expect(page.locator('[data-rc-auth-hint="in"]').filter({ visible: true }).first()).toBeVisible({ timeout: 15_000 });
+    if (isMobile) {
+      await page.getByTestId("mkt-phone-menu").click();
+      await expect(page.getByTestId("mkt-phone-profile")).toHaveAttribute("href", "/profile");
+      await page.getByTestId("mkt-phone-sign-out").click();
+    } else {
+      const disc = page.getByTestId("mkt-account").filter({ visible: true });
+      await disc.click();
+      await expect(disc).toHaveAttribute("aria-expanded", "true");
+      const menu = page.getByTestId("mkt-account-menu").filter({ visible: true });
+      await expect(menu.getByRole("link", { name: "Your Profile" })).toHaveAttribute("href", "/profile");
+      await menu.getByRole("link", { name: "Sign Out" }).click();
+    }
+    await expect(page).toHaveURL(/\/$/, { timeout: 30_000 });
+    await expect(page.locator('[data-rc-auth-hint="out"]').filter({ visible: true }).first()).toBeVisible({ timeout: 15_000 });
+    // Really signed out: a member page sends the visitor to sign in.
+    await page.goto("/home");
+    await expect(page).toHaveURL(/\/sign-in/, { timeout: 30_000 });
+  });
+
   test("member A on `/` goes to /home (P5 landing rule, R0.6)", async ({ page }) => {
     await signIn(page, process.env.E2E_USER_A_EMAIL!);
     await page.goto("/");

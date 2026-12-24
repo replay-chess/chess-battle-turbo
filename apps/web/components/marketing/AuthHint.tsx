@@ -9,6 +9,7 @@ import Link from "next/link";
 import { useSyncExternalStore } from "react";
 import { SIGNED_OUT, authHintFromCookies, type AuthHint } from "@/lib/auth/auth-hint";
 import { cn } from "@/lib/utils";
+import { AccountMenu } from "./AccountMenu";
 import { MKT_BTN_PRIMARY, MKT_BTN_SECONDARY } from "./styles";
 
 let lastCookie: string | null = null;
@@ -70,11 +71,10 @@ export function AuthHint() {
         <Link href="/play" prefetch={false} className={cn(MKT_BTN_PRIMARY, "min-h-9 pointer-coarse:min-h-11", asText, "max-sm:hover:bg-transparent")}>
           Play
         </Link>
-        <Link
-          href="/profile"
-          prefetch={false}
-          aria-label={hint.username ? `Your profile, ${hint.username}` : "Your profile"}
-          className="hidden size-11 items-center justify-center rounded-full text-cb-text no-underline sm:inline-flex"
+        {/* fix-r16 item 3: the disc opens the account menu (Your Profile, Sign Out); the phone has them in PhoneMenu. */}
+        <AccountMenu
+          label={hint.username ? `Account menu, ${hint.username}` : "Account menu"}
+          className="hidden size-11 items-center justify-center rounded-full text-cb-text sm:inline-flex"
         >
           <span
             aria-hidden="true"
@@ -87,7 +87,7 @@ export function AuthHint() {
               </svg>
             )}
           </span>
-        </Link>
+        </AccountMenu>
       </div>
     </div>
   );

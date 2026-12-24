@@ -3,6 +3,7 @@
 // /dev/ui/activating demo.
 import Image from "next/image";
 import Link from "next/link";
+import { AccountMenu } from "@/components/marketing/AccountMenu";
 
 const NAV_LINKS: readonly { href: string; label: string }[] = [
   { href: "/#how", label: "Coaching" },
@@ -39,15 +40,16 @@ export function ActivatingTopNav({ name, profileHref }: { name: string; profileH
             colour, which meets 4.5:1 on the fill in both themes (regression: activating-avatar-a11y,
             e2e/devices/ui/onboarding.a11y.spec.ts). */}
         {/* Touch screens get a 44 px target around the 32 px avatar of the board (FIX-1, WCAG 2.5.5). */}
-        <Link
-          href={profileHref}
-          aria-label={`${initialsOf(name)}, your profile`}
-          className="inline-flex size-8 items-center justify-center no-underline pointer-coarse:size-11"
+        {/* fix-r16 item 3: the disc opens the account menu (Your Profile, Sign Out). */}
+        <AccountMenu
+          label={`${initialsOf(name)}, account menu`}
+          profileHref={profileHref}
+          className="inline-flex size-8 items-center justify-center pointer-coarse:size-11"
         >
           <span className="inline-flex size-8 items-center justify-center rounded-full border border-cb-border-strong bg-cb-fill font-mono text-label text-cb-text-soft">
             {initialsOf(name)}
           </span>
-        </Link>
+        </AccountMenu>
       </div>
     </header>
   );
