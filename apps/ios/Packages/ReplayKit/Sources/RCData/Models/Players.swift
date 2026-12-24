@@ -8,7 +8,7 @@ public struct PlayerHeadline: Codable, Hashable, Sendable {
     public var rating: Int
 }
 
-/// `[time, rating]`: milliseconds since 1970 and the rating after it.
+/// `[time, rating]`: seconds since 1970 and the rating after it.
 public struct RatingPoint: Codable, Hashable, Sendable {
     public var at: Int
     public var rating: Int
@@ -48,7 +48,8 @@ public struct MilestoneItem: Codable, Hashable, Sendable, Identifiable {
     public var target: Int
     /// Nil = not reached yet.
     public var achievedAt: Date?
-    public var id: String { key }
+    /// Most kinds have an empty `key`.
+    public var id: String { kind + ":" + key }
 }
 
 public struct Milestones: Codable, Hashable, Sendable {
