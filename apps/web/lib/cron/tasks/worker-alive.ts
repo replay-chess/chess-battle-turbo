@@ -15,6 +15,7 @@ import { WorkerMetricsResponse } from "@repo/contracts/internal/kick";
 import { InternalFetchConfigError } from "@/lib/internal/fetch";
 import { kickWorker, workerOrigin, workerSignature, type KickResult } from "@/lib/services/analysis/kick";
 import type { CronTask, CronTaskResult } from "./index";
+import { importSentry } from "@/lib/sentry/import";
 
 type Env = Readonly<Record<string, string | undefined>>;
 
@@ -37,7 +38,7 @@ const defaultDeps: WorkerAliveDeps = {
   fetch: (url, init) => fetch(url, init),
   kick: () => kickWorker({ v: 1, reason: "cron_backstop" }),
   alert: async (message, level, extra) => {
-    const Sentry = await import("@sentry/nextjs");
+    const Sentry = await importSentry();
     Sentry.captureMessage(message, { level, tags: { cron_task: "worker-alive" }, fingerprint: [message], extra });
   },
 };

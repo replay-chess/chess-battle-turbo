@@ -19,6 +19,7 @@
  * parts are unit-tested without a database (`rate-limit-db.test.ts`).
  */
 import { createHash, createHmac } from "node:crypto";
+import { importSentry } from "@/lib/sentry/import";
 
 export type RateLimitStore = "burst" | "durable";
 /** `global`: one key for every caller (a budget shared by all members and instances, e.g. billing provider calls). */
@@ -254,7 +255,7 @@ const defaultQuery: RateLimitQuery = async (sql, key, windowSec) => {
 function defaultOnError(err: unknown, bucket: string): void {
   void (async () => {
     try {
-      const Sentry = await import("@sentry/nextjs");
+      const Sentry = await importSentry();
       Sentry.captureMessage("rate_limit_unavailable", {
         level: "warning",
         tags: { bucket },
@@ -300,7 +301,7 @@ function reportPepperFallback(source: Exclude<PepperSource, "configured">): void
           ? "RATE_LIMIT_IP_PEPPER is not set; IP rate-limit keys use a pepper derived from a server secret"
           : "RATE_LIMIT_IP_PEPPER is not set and no server secret is available; IP rate-limit keys are unpeppered",
       );
-      const Sentry = await import("@sentry/nextjs");
+      const Sentry = await importSentry();
       Sentry.captureMessage("rate_limit_ip_pepper_missing", { level: "warning", tags: { source } });
     } catch {
       // telemetry must never break the request
