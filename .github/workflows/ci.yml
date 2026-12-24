@@ -103,6 +103,14 @@ jobs:
       - name: Orphan-test guard
         run: node scripts/qa/check-test-globs.mjs
 
+      - name: Engine assets (the hashed Stockfish folder the unit tests read; the same script `pnpm build` runs first)
+        # apps/web/public/workers/sf18-<hash>/ is generated (gitignored) from the tracked lite build: the legal page's
+        # licence test, the bot-calibration tests (they run the browser's WASM under Node) need it before the build
+        # (CI run 51576800122). Offline and idempotent. A rewritten ENGINE_HASH means the tracked manifest is stale.
+        run: |
+          node apps/web/scripts/build-engine-assets.mjs
+          git diff --exit-code -- apps/web/features/engine/manifest.ts
+
       - name: Unit tests (web, socket and the packages)
         run: |
           pnpm --filter web test:unit

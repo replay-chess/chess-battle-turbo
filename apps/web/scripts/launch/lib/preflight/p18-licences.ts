@@ -27,6 +27,19 @@ export function engineDirs(webRoot: string): string[] {
   return readdirSync(base).filter((d) => statSync(path.join(base, d)).isDirectory() && readdirSync(path.join(base, d)).some((f) => /^stockfish-.*\.js$/.test(f)));
 }
 
+/**
+ * The engine folder the client loads: `sf18-<ENGINE_HASH>` from features/engine/manifest.ts (tracked; kept equal to the
+ * files by build-engine-assets.mjs). The deployed-notice check asks the site for this folder, so it does not depend on
+ * which folders happen to be built in the local checkout (a fresh clone has none: CI run 51576800122). Null when the
+ * line cannot be read.
+ */
+export function deployedEngineDir(webRoot: string): string | null {
+  const file = path.join(webRoot, "features/engine/manifest.ts");
+  if (!existsSync(file)) return null;
+  const m = /^export const ENGINE_HASH = "([0-9a-f]{12})";$/m.exec(readFileSync(file, "utf8"));
+  return m ? `sf18-${m[1]}` : null;
+}
+
 export function thirdPartyParts(webRoot: string): Part[] {
   const file = path.join(webRoot, "THIRD_PARTY.md");
   if (!existsSync(file)) return [fail("THIRD_PARTY.md", "missing")];
@@ -93,7 +106,9 @@ export default defineCheck({
   async run(ctx: PreflightContext) {
     const web = path.join(ctx.root, "apps/web");
     const parts: Part[] = [...thirdPartyParts(web), portraitPart(web), ...engineNoticeParts(web), licenceGatePart(ctx)];
-    for (const d of engineDirs(web)) {
+    const deployed = deployedEngineDir(web);
+    if (!deployed) parts.push(fail("deployed notices", "ENGINE_HASH not found in features/engine/manifest.ts"));
+    for (const d of deployed ? [deployed] : []) {
       parts.push(
         ...(await livePart(`deployed notices ${d}`, async () => {
           const bad: string[] = [];
