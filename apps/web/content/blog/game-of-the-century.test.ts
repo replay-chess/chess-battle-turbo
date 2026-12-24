@@ -171,6 +171,10 @@ describe("Game of the Century article: the claims in the prose", () => {
 
   it("11...Na4: 12.Nxa4 Nxe4 would attack the queen on c5, the bishop on g5 and the pawn on f2", () => {
     assert.equal(moves[21]!.san, "Na4");
+    assert.ok(new Chess(after(21)).isAttacked("c3", "b"), "the knight on a4 attacks the knight on c3");
+    assert.deepEqual(new Chess(after(21)).attackers("a4", "b"), [], "and nothing defends it");
+    assert.ok(new Chess(after(21)).attackers("a4", "w").includes("c3"), "a white knight could take it");
+    assert.deepEqual(moves.slice(0, 20).filter((m) => m.captured).map((m) => m.san), ["dxc4", "Qxc4"], "one pair of pawns exchanged");
     const line = play(after(21), "12.Nxa4 Nxe4");
     assert.deepEqual(captureTargets(line.fen(), "e4", "b").sort(), ["c5", "f2", "g5"]);
   });
