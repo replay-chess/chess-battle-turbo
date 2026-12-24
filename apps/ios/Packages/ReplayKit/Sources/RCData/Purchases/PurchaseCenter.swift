@@ -188,6 +188,13 @@ public final class PurchaseCenter {
         return session.me?.entitlement.entitled == true ? .active : .notActivated
     }
 
+    /// Shows the server what this Apple account owns, without asking the person anything: after the App Store's own sheet, or
+    /// when the state on the screen may be old.
+    public func recheck() async {
+        guard isOpen, activity == .none else { return }
+        for transaction in await store.owned() where isMine(transaction) { _ = await send(transaction) }
+    }
+
     private func isMine(_ transaction: StoreTransaction) -> Bool {
         transaction.accountToken == nil || transaction.accountToken == accountToken
     }
