@@ -1285,6 +1285,11 @@
   },
   {
    "method": "GET",
+   "path": "/api/games/cmp2srxthibc4wswkm7bdxtpv",
+   "file": "GET_api_games_cmp2srxthibc4wswkm7bdxtpv.json"
+  },
+  {
+   "method": "GET",
    "path": "/api/games/cmpcdr8uxkhmhlgg91cjiy6jf",
    "file": "GET_api_games_cmpcdr8uxkhmhlgg91cjiy6jf.json"
   },
@@ -5474,6 +5479,11 @@
    "name": "live-middlegame",
    "title": "A rapid game against vera_b after 12 moves, you to move; the script stops there",
    "file": "socket/live-middlegame.json"
+  },
+  {
+   "name": "spectate",
+   "title": "You watch lucena_now against gm_wannabe: eight more moves, then White resigns",
+   "file": "socket/spectate.json"
   }
  ]
 }

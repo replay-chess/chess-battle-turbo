@@ -40,7 +40,59 @@
   },
   "live:list": {
    "ok": true,
-   "games": []
+   "games": [
+    {
+     "ref": "cmp2srxthibc4wswkm7bdxtpv",
+     "mode": "ONLINE",
+     "timeClass": "rapid",
+     "tcLabel": "10+5",
+     "white": {
+      "name": "lucena_now",
+      "rating": 1422
+     },
+     "black": {
+      "name": "gm_wannabe",
+      "rating": 1388
+     },
+     "ply": 22,
+     "spectators": 4,
+     "startedAt": 1798136868000
+    },
+    {
+     "ref": "cmvyo8fnoep9mxr9ly4cmfu3e",
+     "mode": "TOURNAMENT",
+     "timeClass": "blitz",
+     "tcLabel": "3+2",
+     "white": {
+      "name": "zugzwang_zoe",
+      "rating": 1240
+     },
+     "black": {
+      "name": "e4_enjoyer",
+      "rating": 1185
+     },
+     "ply": 41,
+     "spectators": 2,
+     "startedAt": 1798136905000
+    },
+    {
+     "ref": "cmsttv2jcbebd8q3ifo8mqwve",
+     "mode": "ONLINE",
+     "timeClass": "blitz",
+     "tcLabel": "5+3",
+     "white": {
+      "name": "hypermodern_g",
+      "rating": 1258
+     },
+     "black": {
+      "name": "quiet_move_ana",
+      "rating": 1161
+     },
+     "ply": 9,
+     "spectators": 1,
+     "startedAt": 1798136960000
+    }
+   ]
   }
  },
  "steps": [

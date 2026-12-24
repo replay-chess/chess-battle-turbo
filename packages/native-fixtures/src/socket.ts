@@ -53,7 +53,14 @@ const ALWAYS: Record<string, Json> = {
   "queue:leave": { ok: true },
   "tournament:unwatch": { ok: true },
   "tournament:cancel_search": { ok: true },
-  "live:list": { ok: true, games: [] },
+  "live:list": {
+    ok: true,
+    games: [
+      { ref: refOf("live:watch"), mode: "ONLINE", timeClass: "rapid", tcLabel: "10+5", white: { name: PEOPLE.lucena.username, rating: PEOPLE.lucena.rapid }, black: { name: PEOPLE.wannabe.username, rating: PEOPLE.wannabe.rapid }, ply: 22, spectators: 4, startedAt: NOW_MS - 132_000 },
+      { ref: refOf("live:watch-2"), mode: "TOURNAMENT", timeClass: "blitz", tcLabel: "3+2", white: { name: PEOPLE.zug.username, rating: PEOPLE.zug.blitz }, black: { name: PEOPLE.enjoyer.username, rating: PEOPLE.enjoyer.blitz }, ply: 41, spectators: 2, startedAt: NOW_MS - 95_000 },
+      { ref: refOf("live:watch-3"), mode: "ONLINE", timeClass: "blitz", tcLabel: "5+3", white: { name: PEOPLE.hyper.username, rating: PEOPLE.hyper.blitz }, black: { name: PEOPLE.quiet.username, rating: PEOPLE.quiet.blitz }, ply: 9, spectators: 1, startedAt: NOW_MS - 40_000 },
+    ],
+  },
 };
 
 type Side = "w" | "b";
@@ -63,7 +70,10 @@ const LAG = 40;
 
 type GameOptions = {
   ref: string;
+  /** For a watched game the side below the board. */
   me: Side;
+  /** The member only watches: this person has the other seat. */
+  watch?: Person;
   against: Person;
   mode: "ONLINE" | "FRIEND" | "TOURNAMENT";
   pool: Pool;
@@ -142,7 +152,7 @@ class Game {
         startKind: pos ? "position" : "initial",
         headerLeft: detail ? headerLeft({ kind: "legend", white: detail.white, black: detail.black, year: detail.year ?? 0 }).slice(0, 160) : "",
         ...(detail && pos ? { position: { name: positionName(pos.slug), event: pos.event, year: pos.year, sideToMove: pos.sideToMove, afterLabel: afterLabel(pos.slug), legendSide: pos.heroSide }, prefix: { sans: detail.prefixSans, startMoveNo: 1, startsBlack: false } } : {}),
-        seats: o.me === "w" ? { w: seat(ME), b: seat(o.against) } : { w: seat(o.against), b: seat(ME) },
+        seats: o.me === "w" ? { w: seat(o.watch ?? ME), b: seat(o.against) } : { w: seat(o.against), b: seat(o.watch ?? ME) },
         ...(o.mode === "ONLINE" ? { source: "queue" as const } : o.mode === "FRIEND" ? { source: "challenge" as const } : {}),
         ...(o.rematchOf ? { rematchOf: o.rematchOf } : {}),
       },
@@ -155,13 +165,14 @@ class Game {
     return this.h.serve(input);
   }
   private send(r: ReduceResult): void {
-    if (this.recording) for (const e of r.events) if (e.room === "game") this.rec.emit(e.event.name, e.event.payload);
+    if (this.recording) for (const e of r.events) if (e.room === (this.o.watch ? "spectate" : "game")) this.rec.emit(e.event.name, e.event.payload);
   }
 
   /** The state as the member's join ack has it. */
   private state(): GameState {
     this.h.now = this.rec.now;
-    const base = this.h.join(this.me, { attach: false, joined: false }).initial[this.me];
+    const viewer = this.o.watch ? "spect" : this.me;
+    const base = this.h.join(viewer, { attach: false, joined: false }).initial[viewer];
     const a = this.o.arena;
     const row = a?.rows.find((r) => r.player.ref === ME.ref);
     return { ...must(base), ...(a ? { tournament: { slug: a.slug, name: a.name, endsAt: Date.parse(T.endsAtOf(a)), arenaClosed: false, place: row?.games ? row.rank : null, of: a.rows.length, points: row?.games ? row.score : null, fire: row?.fire ?? false } } : {}) } as GameState;
@@ -181,6 +192,13 @@ class Game {
       this.rec.now += opponentAfterMs;
       this.send(this.serve({ type: "attach", side: other(this.me), socketId: "them" }));
     }
+    return this;
+  }
+  /** `spectate:join`: the state is one ply behind the players. */
+  watch(): this {
+    this.rec.wait("spectate:join", { ref: this.o.ref });
+    this.serve({ type: "spectators", count: 5 });
+    this.rec.ack({ ok: true, role: "spectator", state: this.state() }, LAG);
     return this;
   }
   /** Both players are already in and `sans` were played before the app comes in. */
@@ -226,7 +244,7 @@ class Game {
     }
     const ply = this.h.server.startPly + this.h.server.moves.length;
     this.rec.now += ms;
-    const mine = side === this.me && this.recording;
+    const mine = side === this.me && this.recording && !this.o.watch;
     if (mine) this.rec.wait("game:move", { ref: this.o.ref, ply, uci });
     const r = this.serve({ type: "move", side, ply, uci, clientMoveId: `m${ply}` });
     if (r.ack && !r.ack.ok) throw new Error(`${this.rec.name}: ${san} at ply ${ply}: ${r.ack.code}`);
@@ -333,7 +351,7 @@ function analysis(rec: Recorder, g: LibGame, stepMs = 700): void {
 }
 
 // ── The scripts ────────────────────────────────────────────────────────────────────────────────────────────────
-export const LIVE = { friend: refOf("live:friend"), online: refOf("live:online"), disconnect: refOf("live:disconnect"), abandoned: refOf("live:abandoned"), draw: refOf("live:draw"), rematch: refOf("live:rematch"), rematchNext: refOf("live:rematch-next"), arena: refOf("live:arena"), middlegame: refOf("live:middlegame") };
+export const LIVE = { friend: refOf("live:friend"), online: refOf("live:online"), disconnect: refOf("live:disconnect"), abandoned: refOf("live:abandoned"), draw: refOf("live:draw"), rematch: refOf("live:rematch"), rematchNext: refOf("live:rematch-next"), arena: refOf("live:arena"), watch: refOf("live:watch"), middlegame: refOf("live:middlegame") };
 const gamePath = (ref: string) => `/game/${ref}`;
 
 function friendGame(): Live {
@@ -535,4 +553,15 @@ export function middlegame(): Live {
   return { script: rec.script(), games: [{ ref: o.ref, detail, finished: null }] };
 }
 
-export const liveScripts = (): Live[] => [friendGame(), queueMatched(), queueNobody(), ...disconnect(), draw(), rematch(), arenaPairing(), reviewProgress(), middlegame()];
+/** A game between two other people: moves come one ply late, then White resigns. */
+function watched(): Live {
+  const line = sansOf(RAPID);
+  const o: GameOptions = { ref: LIVE.watch, me: "w", watch: PEOPLE.lucena, against: PEOPLE.wannabe, mode: "ONLINE", pool: "rapid", tc: [600, 5], position: null, rated: true };
+  const { rec, g } = running("spectate", "You watch lucena_now against gm_wannabe: eight more moves, then White resigns", o, line.slice(0, 22));
+  const detail = g.detail();
+  g.watch().line(line.slice(22, 30), [2_600, 1_900, 3_200]);
+  g.server({ type: "resign", side: "w" }, 3_000);
+  return { script: rec.script(), games: [{ ref: o.ref, detail, finished: null }] };
+}
+
+export const liveScripts = (): Live[] => [friendGame(), queueMatched(), queueNobody(), ...disconnect(), draw(), rematch(), arenaPairing(), reviewProgress(), middlegame(), watched()];

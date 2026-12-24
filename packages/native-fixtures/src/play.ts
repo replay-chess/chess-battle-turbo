@@ -119,7 +119,27 @@ export function newBotGame(name: string, slug: string | null, botElo: number, tc
     white: you === "w" ? player : null,
     black: you === "b" ? player : null,
   };
-  return snapshotOf(record, { role: "player", color: you }, NOW_MS) as GameDetailResponse["snapshot"];
+  const snapshot = snapshotOf(record, { role: "player", color: you }, NOW_MS) as GameDetailResponse["snapshot"];
+  return detail && pos ? { ...snapshot, legend: legendOf(pos, detail), phase: "study", study: { endsAt: NOW_MS + 30_000, ready: { w: false, b: false } } } : snapshot;
+}
+
+/** The practice block of a new game against a legend: the first of its series, so it begins with the study. */
+function legendOf(pos: (typeof POSITIONS)[number], detail: ReturnType<typeof positionDetail>): NonNullable<GameDetailResponse["snapshot"]["legend"]> {
+  const short = (name: string): string => must(name.split(" ").at(-1));
+  const heroIsWhite = pos.heroSide === "w";
+  const hero = heroIsWhite ? detail.legendRefs.white : detail.legendRefs.black;
+  const next = must(POSITIONS[(POSITIONS.indexOf(pos) + 1) % POSITIONS.length]);
+  return {
+    slug: pos.slug,
+    heroName: short(heroIsWhite ? detail.white : detail.black),
+    opponentName: short(heroIsWhite ? detail.black : detail.white),
+    heroSide: pos.heroSide,
+    heroLiving: hero?.living ?? false,
+    legend: hero ? { slug: hero.slug, short: short(hero.name) } : null,
+    seriesNo: 1,
+    entry: "catalogue",
+    next: { slug: next.slug, title: positionName(next.slug) },
+  };
 }
 
 export const completed = (over: Partial<CompleteResponse> = {}): CompleteResponse => ({ status: "COMPLETED", outcome: "WHITE", method: "checkmate", analysis: { status: "queued", etaSec: 40 }, comparison: null, ...over });

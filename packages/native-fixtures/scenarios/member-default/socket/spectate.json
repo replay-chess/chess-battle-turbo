@@ -1,0 +1,417 @@
+{
+ "v": 1,
+ "name": "spectate",
+ "title": "You watch lucena_now against gm_wannabe: eight more moves, then White resigns",
+ "start": "command",
+ "open": "/game/cmp2srxthibc4wswkm7bdxtpv",
+ "hello": {
+  "bootId": "fixtureBoot1",
+  "useq": 40,
+  "serverNow": 1798137000000
+ },
+ "always": {
+  "clock:ping": {
+   "ok": true,
+   "c": "$c",
+   "s": "$now"
+  },
+  "session:refresh_token": {
+   "ok": true,
+   "ent": 1799173800
+  },
+  "presence:watch": {
+   "ok": true,
+   "states": []
+  },
+  "presence:unwatch": {
+   "ok": true
+  },
+  "game:leave": {
+   "ok": true
+  },
+  "queue:leave": {
+   "ok": true
+  },
+  "tournament:unwatch": {
+   "ok": true
+  },
+  "tournament:cancel_search": {
+   "ok": true
+  },
+  "live:list": {
+   "ok": true,
+   "games": [
+    {
+     "ref": "cmp2srxthibc4wswkm7bdxtpv",
+     "mode": "ONLINE",
+     "timeClass": "rapid",
+     "tcLabel": "10+5",
+     "white": {
+      "name": "lucena_now",
+      "rating": 1422
+     },
+     "black": {
+      "name": "gm_wannabe",
+      "rating": 1388
+     },
+     "ply": 22,
+     "spectators": 4,
+     "startedAt": 1798136868000
+    },
+    {
+     "ref": "cmvyo8fnoep9mxr9ly4cmfu3e",
+     "mode": "TOURNAMENT",
+     "timeClass": "blitz",
+     "tcLabel": "3+2",
+     "white": {
+      "name": "zugzwang_zoe",
+      "rating": 1240
+     },
+     "black": {
+      "name": "e4_enjoyer",
+      "rating": 1185
+     },
+     "ply": 41,
+     "spectators": 2,
+     "startedAt": 1798136905000
+    },
+    {
+     "ref": "cmsttv2jcbebd8q3ifo8mqwve",
+     "mode": "ONLINE",
+     "timeClass": "blitz",
+     "tcLabel": "5+3",
+     "white": {
+      "name": "hypermodern_g",
+      "rating": 1258
+     },
+     "black": {
+      "name": "quiet_move_ana",
+      "rating": 1161
+     },
+     "ply": 9,
+     "spectators": 1,
+     "startedAt": 1798136960000
+    }
+   ]
+  }
+ },
+ "steps": [
+  {
+   "do": "wait",
+   "t": 0,
+   "command": "spectate:join",
+   "payload": {
+    "ref": "cmp2srxthibc4wswkm7bdxtpv"
+   }
+  },
+  {
+   "do": "ack",
+   "t": 40,
+   "afterMs": 40,
+   "payload": {
+    "ok": true,
+    "role": "spectator",
+    "state": {
+     "v": 2,
+     "ref": "cmp2srxthibc4wswkm7bdxtpv",
+     "seq": 26,
+     "serverNow": 1798137000000,
+     "mode": "ONLINE",
+     "rated": true,
+     "timeClass": "rapid",
+     "tc": {
+      "initialMs": 600000,
+      "incrementMs": 5000,
+      "label": "10+5"
+     },
+     "header": {
+      "left": "",
+      "right": "Watching · Rapid 10+5"
+     },
+     "position": null,
+     "startFen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+     "startPly": 0,
+     "prefix": {
+      "sans": "",
+      "startMoveNo": 1,
+      "startsBlack": false
+     },
+     "moves": "e2e4 e7e5 g1f3 b8c6 f1c4 f7f5 d2d3 f5e4 f3g5 d7d5 c4b3 a7a5 d3e4 c6d4 b3d5 d8f6 g5f7 f8c5 f7h8 d4b3 d1f3",
+     "clocksMs": [
+      600000,
+      600000,
+      599075,
+      599075,
+      598150,
+      598150,
+      597225,
+      597225,
+      596300,
+      596300,
+      595375,
+      595375,
+      594450,
+      594450,
+      593525,
+      593525,
+      592600,
+      592600,
+      591675,
+      591675,
+      590750
+     ],
+     "fen": "r1b1k1nN/1pp3pp/5q2/p1bBp3/4P3/1n3Q2/PPP2PPP/RNB1K2R b KQq - 2 11",
+     "turn": "b",
+     "inCheck": false,
+     "phase": "playing",
+     "study": null,
+     "firstMove": null,
+     "clocks": {
+      "w": 590750,
+      "b": 591675,
+      "run": "b",
+      "at": 1798137000000
+     },
+     "frozen": null,
+     "players": {
+      "w": {
+       "ref": "cm1c2h3ifs656e48h3txyagma",
+       "displayName": "lucena_now",
+       "initials": "LN",
+       "avatarUrl": "fixture://images/avatar-lucena",
+       "rating": 1422,
+       "isBot": false,
+       "online": true,
+       "graceEndsAt": null
+      },
+      "b": {
+       "ref": "cmohedp5ct6tzd2c98eedxlnn",
+       "displayName": "gm_wannabe",
+       "initials": "GW",
+       "avatarUrl": null,
+       "rating": 1388,
+       "isBot": false,
+       "online": true,
+       "graceEndsAt": null
+      }
+     },
+     "you": {
+      "role": "spectator"
+     },
+     "drawOffer": null,
+     "canOfferAtPly": {
+      "w": 0,
+      "b": 0
+     },
+     "rematch": null,
+     "spectators": 5,
+     "result": null
+    }
+   }
+  },
+  {
+   "do": "emit",
+   "t": 2640,
+   "afterMs": 2600,
+   "event": "move:applied",
+   "payload": {
+    "ref": "cmp2srxthibc4wswkm7bdxtpv",
+    "ply": 22,
+    "uci": "f6f3",
+    "san": "Qxf3",
+    "by": "b",
+    "clocks": {
+     "w": 590750,
+     "b": 590750,
+     "run": "w",
+     "at": 1798137002640
+    },
+    "seq": 27
+   }
+  },
+  {
+   "do": "emit",
+   "t": 4540,
+   "afterMs": 1900,
+   "event": "move:applied",
+   "payload": {
+    "ref": "cmp2srxthibc4wswkm7bdxtpv",
+    "ply": 23,
+    "uci": "g2f3",
+    "san": "gxf3",
+    "by": "w",
+    "clocks": {
+     "w": 593185,
+     "b": 590750,
+     "run": "b",
+     "at": 1798137004540
+    },
+    "seq": 28
+   }
+  },
+  {
+   "do": "emit",
+   "t": 7740,
+   "afterMs": 3200,
+   "event": "move:applied",
+   "payload": {
+    "ref": "cmp2srxthibc4wswkm7bdxtpv",
+    "ply": 24,
+    "uci": "b3a1",
+    "san": "Nxa1",
+    "by": "b",
+    "clocks": {
+     "w": 593185,
+     "b": 593925,
+     "run": "w",
+     "at": 1798137007740
+    },
+    "seq": 29
+   }
+  },
+  {
+   "do": "emit",
+   "t": 10340,
+   "afterMs": 2600,
+   "event": "move:applied",
+   "payload": {
+    "ref": "cmp2srxthibc4wswkm7bdxtpv",
+    "ply": 25,
+    "uci": "d5g8",
+    "san": "Bxg8",
+    "by": "w",
+    "clocks": {
+     "w": 595060,
+     "b": 593925,
+     "run": "b",
+     "at": 1798137010340
+    },
+    "seq": 30
+   }
+  },
+  {
+   "do": "emit",
+   "t": 12240,
+   "afterMs": 1900,
+   "event": "move:applied",
+   "payload": {
+    "ref": "cmp2srxthibc4wswkm7bdxtpv",
+    "ply": 26,
+    "uci": "a1c2",
+    "san": "Nxc2+",
+    "by": "b",
+    "clocks": {
+     "w": 595060,
+     "b": 596400,
+     "run": "w",
+     "at": 1798137012240
+    },
+    "check": true,
+    "seq": 31
+   }
+  },
+  {
+   "do": "emit",
+   "t": 15440,
+   "afterMs": 3200,
+   "event": "move:applied",
+   "payload": {
+    "ref": "cmp2srxthibc4wswkm7bdxtpv",
+    "ply": 27,
+    "uci": "e1f1",
+    "san": "Kf1",
+    "by": "w",
+    "clocks": {
+     "w": 598235,
+     "b": 596400,
+     "run": "b",
+     "at": 1798137015440
+    },
+    "seq": 32
+   }
+  },
+  {
+   "do": "emit",
+   "t": 18040,
+   "afterMs": 2600,
+   "event": "move:applied",
+   "payload": {
+    "ref": "cmp2srxthibc4wswkm7bdxtpv",
+    "ply": 28,
+    "uci": "c8h3",
+    "san": "Bh3+",
+    "by": "b",
+    "clocks": {
+     "w": 598235,
+     "b": 598275,
+     "run": "w",
+     "at": 1798137018040
+    },
+    "check": true,
+    "seq": 33
+   }
+  },
+  {
+   "do": "emit",
+   "t": 19940,
+   "afterMs": 1900,
+   "event": "move:applied",
+   "payload": {
+    "ref": "cmp2srxthibc4wswkm7bdxtpv",
+    "ply": 29,
+    "uci": "f1g1",
+    "san": "Kg1",
+    "by": "w",
+    "clocks": {
+     "w": 600710,
+     "b": 598275,
+     "run": "b",
+     "at": 1798137019940
+    },
+    "seq": 34
+   }
+  },
+  {
+   "do": "emit",
+   "t": 22940,
+   "afterMs": 3000,
+   "event": "move:applied",
+   "payload": {
+    "ref": "cmp2srxthibc4wswkm7bdxtpv",
+    "ply": 30,
+    "uci": "c2d4",
+    "san": "Nd4",
+    "by": "b",
+    "clocks": {
+     "w": 600710,
+     "b": 601450,
+     "run": null,
+     "at": 1798137022940
+    },
+    "seq": 35
+   }
+  },
+  {
+   "do": "emit",
+   "t": 22940,
+   "afterMs": 0,
+   "event": "game:ended",
+   "payload": {
+    "ref": "cmp2srxthibc4wswkm7bdxtpv",
+    "winner": "b",
+    "method": "resignation",
+    "ply": 30,
+    "endedAt": 1798137022940,
+    "finalFen": "r3k1BN/1pp3pp/8/p1b1p3/3nP3/5P1b/PP3P1P/1NB3KR w q - 4 16",
+    "clocks": {
+     "w": 597710,
+     "b": 601450,
+     "run": null,
+     "at": 1798137022940
+    },
+    "rated": true,
+    "seq": 36
+   }
+  }
+ ]
+}

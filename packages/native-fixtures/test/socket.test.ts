@@ -11,7 +11,7 @@ const SCRIPTS = NAMES.flatMap((n) => indexOf(n).sockets.map((s) => ({ scenario: 
 const DEFAULT = SCRIPTS.filter((s) => s.scenario === "member-default").map((s) => s.script);
 
 test("the stories asked for exist", () => {
-  assert.deepEqual(DEFAULT.map((s) => s.name), ["friend-game-checkmate", "queue-match-found", "queue-no-opponent", "opponent-disconnects-returns", "opponent-abandons", "draw-offer", "rematch", "arena-pairing", "review-progress", "live-middlegame"]);
+  assert.deepEqual(DEFAULT.map((s) => s.name), ["friend-game-checkmate", "queue-match-found", "queue-no-opponent", "opponent-disconnects-returns", "opponent-abandons", "draw-offer", "rematch", "arena-pairing", "review-progress", "live-middlegame", "spectate"]);
   const events = (name: string) => DEFAULT.find((s) => s.name === name)?.steps.flatMap((s) => (s.do === "emit" ? [s.event] : [])) ?? [];
   assert.ok(events("friend-game-checkmate").includes("game:ended"));
   assert.ok(events("queue-match-found").includes("queue:matched"));
