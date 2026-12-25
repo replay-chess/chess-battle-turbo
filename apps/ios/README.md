@@ -152,5 +152,5 @@ In UI tests `XCUIDevice.shared.system.open(url)` opens a link in the running app
 ## Coming back
 
 - From the background: the same screen; the socket closes by itself after ten seconds without a game and comes back at once.
-- After the system ended the app: the tabs and their screens of the last three hours (`AppPlace`), only for the same person. After the person closed the app by hand: Home.
+- After the system ended the app: the tabs and their screens of the last three hours (`AppPlace`), only for the same person. After the person closed the app by hand while it ran: Home.
 - After the session ended by itself: a sheet says so, and the same person comes back to the screen they were on.

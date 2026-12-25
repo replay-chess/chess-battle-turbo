@@ -6,6 +6,8 @@
 source "$(dirname "${BASH_SOURCE[0]}")/_lib.sh"
 [ $# -ge 1 ] || die "a letter of an E2E user, see scripts/native/rig/README.md"
 RC_UDID="$(simulator)"
+# A first start: no session of an earlier run, and iOS has not asked about notifications yet.
+xcrun simctl uninstall "$RC_UDID" "$(bundle_id)"
 TEST_RUNNER_RC_SIGN_IN_TICKET="$(rig_ticket "$1")"
 export RC_UDID TEST_RUNNER_RC_SIGN_IN_TICKET TEST_RUNNER_RC_SERVER=local
 log="$LOG_DIR/$RC_AGENT-test.log"

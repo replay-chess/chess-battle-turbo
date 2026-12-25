@@ -235,19 +235,20 @@ struct AppModelTests {
         #expect(app.ended == nil)
     }
 
-    @Test("the place of the last run comes back in the same window only")
-    func place() async throws {
+    @Test("the place of the last run comes back, unless the person closed the app", arguments: [false, true])
+    func place(closedByHand: Bool) async throws {
         let app = try await app("member-default")
         app.navigator.open(.mistakeBank())
-        app.windowID = { "window" }
         app.savePlace()
-        for (window, route) in [("window", AppRoute.mistakeBank()), ("another", .home), (nil, .home)] as [(String?, AppRoute)] {
-            let next = AppModel(
-                config: config, options: LaunchOptions(fixtures: "member-default"), parts: AppParts(services: app.services),
-                push: PushCenter())
-            next.windowID = { window }
-            next.updateRoot()
-            #expect(next.navigator.topRoute == route)
-        }
+        if closedByHand { app.forgetPlace() }
+        let next = AppModel(
+            config: config, options: LaunchOptions(fixtures: "member-default"), parts: AppParts(services: app.services),
+            push: PushCenter())
+        next.updateRoot()
+        #expect(next.navigator.topRoute == (closedByHand ? .home : .mistakeBank()))
+        // Once: a later change of the session does not bring it back.
+        next.navigator.switchTab(.home)
+        next.updateRoot()
+        #expect(next.navigator.topRoute == .home)
     }
 }

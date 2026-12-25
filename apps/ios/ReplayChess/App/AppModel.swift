@@ -33,9 +33,6 @@ final class AppModel {
     private var closedVersion: String?
     /// The notice of planned work that the person went past, to what works without the server.
     private var passedNotice: String?
-    /// The system's name for the window. It outlives a start after the system ended the app in the background; after the
-    /// person closed the app by hand there is a new one.
-    @ObservationIgnored var windowID: () -> String? = { UIApplication.shared.connectedScenes.first?.session.persistentIdentifier }
     @ObservationIgnored private var didRestore = false
 
     /// Whose messages are on the screen.
@@ -167,16 +164,22 @@ final class AppModel {
 
     // MARK: The place
 
-    /// Keeps where the person is, for a start after the system ended the app in the background. In another window, so after
-    /// the person closed the app by hand, it does not count: then the app starts at Home.
+    /// Keeps where the person is, for a start after the system ended the app in the background.
     func savePlace() {
-        guard navigator.root == .main, let ref = services.session.me?.user.ref, let window = windowID() else { return }
-        try? services.files.write(navigator.place(window: window, now: services.clock.now), AppPlace.file, of: ref)
+        guard navigator.root == .main, let ref = services.session.me?.user.ref else { return }
+        try? services.files.write(navigator.place(now: services.clock.now), AppPlace.file, of: ref)
+    }
+
+    /// The person closed the app by hand, perhaps to get away from a screen: the next start is at Home. The system says so
+    /// only while the app still runs, not when it ends an app that sleeps.
+    func forgetPlace() {
+        guard let ref = services.session.me?.user.ref else { return }
+        services.files.remove(AppPlace.file, of: ref)
     }
 
     private func restore() {
         guard let ref = services.session.me?.user.ref, let place = services.files.read(AppPlace.self, AppPlace.file, of: ref),
-            place.window == windowID(), place.isFresh(services.clock.now)
+            place.isFresh(services.clock.now)
         else { return }
         navigator.restore(place)
     }

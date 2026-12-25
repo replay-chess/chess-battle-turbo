@@ -13,8 +13,6 @@ struct AppPlace: Codable, Equatable {
         var stack: [String]
     }
 
-    /// `AppModel.windowID` of the run that kept it.
-    var window: String
     var savedAt: Date
     var tab: AppTab
     var tabs: [String: Tab]
@@ -33,13 +31,13 @@ extension AppRoute {
 }
 
 extension AppNavigator {
-    func place(window: String, now: Date) -> AppPlace {
+    func place(now: Date) -> AppPlace {
         var tabs: [String: AppPlace.Tab] = [:]
         for tab in visited {
             let stack = stacks[tab] ?? []
             tabs[tab.rawValue] = AppPlace.Tab(
                 root: (roots[tab] ?? tab.root).webPath ?? "", stack: stack.prefix(while: \.isKept).compactMap(\.webPath))
         }
-        return AppPlace(window: window, savedAt: now, tab: tab, tabs: tabs)
+        return AppPlace(savedAt: now, tab: tab, tabs: tabs)
     }
 }

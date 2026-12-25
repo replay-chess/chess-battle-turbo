@@ -80,9 +80,10 @@ public final class SessionStore: SessionStoreProtocol {
         let wasSignedOut = user != nil && defaults.string(forKey: Key.signedOutUser) == user
         defaults.set(true, forKey: Key.installed)
         guard isOldInstall || wasSignedOut else { return false }
-        if state == .restoring { state = .signedOut }
         api.personLeaves()
-        await endSession(of: user)
+        // Only then the sign-in screen: Clerk would end the session of somebody who comes in meanwhile.
+        await limited { await self.endSession(of: user) }
+        if state == .restoring { state = .signedOut }
         return true
     }
 

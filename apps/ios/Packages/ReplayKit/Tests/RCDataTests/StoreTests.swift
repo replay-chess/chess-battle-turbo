@@ -674,6 +674,20 @@ struct SessionStoreTests {
         #expect(await until { store.me != nil })
     }
 
+    @Test("the sign-in screen waits until the session of a deleted app is ended")
+    func oldInstallOnASlowConnection() async {
+        defaults.removeObject(forKey: "rc.installed")
+        let (auth, dam) = (StubAuth(), Dam())
+        auth.state.withLock { $0.holdsSignOut = { await dam.wait() } }
+        let store = session(auth, server.transport())
+        store.start()
+        #expect(await until { dam.waiting == 1 })
+        await settle()
+        #expect(store.state == .restoring)
+        dam.open()
+        #expect(await until { store.state == .signedOut })
+    }
+
     @Test("sign-out: last things first, then everything is gone, then the session ends")
     func signOut() async throws {
         let auth = StubAuth()

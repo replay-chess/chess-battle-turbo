@@ -61,6 +61,11 @@ public final class ClerkAuthProvider: AuthProviding {
 
     #if DEBUG
     /// Signs in with a ticket of the Backend API, for tests against the dev server (docs/native/analysis/02 §12.2).
-    public func signIn(ticket: String) async throws { _ = try await Clerk.shared.auth.signInWithTicket(ticket) }
+    public func signIn(ticket: String) async throws {
+        // Clerk loses a sign-in that overtakes its own first requests: "complete", but no session. Only a script is so fast.
+        for _ in 0..<150 where !Clerk.shared.isLoaded { try await Task.sleep(for: .milliseconds(100)) }
+        _ = try await Clerk.shared.auth.signInWithTicket(ticket)
+        guard Self.activeUserID != nil else { throw APIError(code: .unavailable) }
+    }
     #endif
 }

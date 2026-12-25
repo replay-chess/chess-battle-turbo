@@ -23,6 +23,9 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
         app.services.analytics.report(error, context: "push.register")
     }
 
+    /// Here, because the window is gone already.
+    func applicationWillTerminate(_ application: UIApplication) { app.forgetPlace() }
+
     /// Phones stay upright; anything with 600 pt on its short side (iPad, an unfolded phone) turns. By size, never by the
     /// device's name (ARCHITECTURE §3).
     func application(_ application: UIApplication, supportedInterfaceOrientationsFor window: UIWindow?) -> UIInterfaceOrientationMask {
