@@ -22,6 +22,7 @@ final class GameLoader {
     private(set) var phase = Phase.loading
     let ref: String
     @ObservationIgnored private let services: AppServices
+    @ObservationIgnored private var search: Task<Void, Never>?
 
     init(ref: String, services: AppServices) {
         self.ref = ref
@@ -30,8 +31,16 @@ final class GameLoader {
 
     var stage: GameStage? { if case .open(let stage) = phase { stage } else { nil } }
 
+    /// Whoever asks while the game is on its way waits with the first: two answers would be two games on one screen.
     func load() async {
         guard stage == nil else { return }
+        let running = search ?? Task { await find() }
+        search = running
+        await running.value
+        search = nil
+    }
+
+    private func find() async {
         let games = BotGames.of(services)
         if BotGames.isOnDeviceOnly(ref) {
             guard let games, let game = games.deviceGame(ref),
@@ -48,7 +57,6 @@ final class GameLoader {
         do {
             open(try await services.api.value(request), games)
         } catch {
-            guard !Task.isCancelled else { return }
             // A game against the engine goes on without a connection.
             if error.isTransient, let kept = await services.api.cached(request)?.value, BotGameSnapshot(kept) != nil {
                 open(kept, games)

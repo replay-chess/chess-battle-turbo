@@ -70,7 +70,8 @@ struct GameControls: View {
 
     private var more: RCControl {
         let isOn = services.prefs.value.sound.volume > 0
-        return RCControl("More", icon: .more, spoken: "More: \(stage.mySide != nil && game.isPlayingNow ? "Resign, " : "")Flip Board, Sound \(isOn ? "on" : "off"), Board settings") {
+        let end = stage.canAbort(view) ? "Abort Game, " : stage.mySide != nil && game.isPlayingNow ? "Resign, " : ""
+        return RCControl("More", icon: .more, spoken: "More: \(end)Flip Board, Sound \(isOn ? "on" : "off"), Board settings") {
             stage.sheet = .more
         }
     }

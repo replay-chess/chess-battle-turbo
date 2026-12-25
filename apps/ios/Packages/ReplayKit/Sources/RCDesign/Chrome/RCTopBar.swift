@@ -73,7 +73,7 @@ public struct RCTopBar<Trailing: View>: View {
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("Back to \(label)")
+        .accessibilityLabel(label == "Back" ? label : "Back to \(label)")
         .accessibilityIdentifier("topbar-back")
     }
 

@@ -16,7 +16,7 @@ struct GameScreen: View {
         Group {
             switch loader?.phase ?? .loading {
             case .loading: GameLoadingView(back: { navigator.pop() })
-            case .open(let stage): GameStageView(stage: stage)
+            case .open(let stage): GameStageView(stage: stage).id(ObjectIdentifier(stage))
             case .missing:
                 GameProblem(back: { navigator.pop() }) {
                     RCEmptyState(

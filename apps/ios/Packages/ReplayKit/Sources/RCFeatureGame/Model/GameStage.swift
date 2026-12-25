@@ -157,6 +157,9 @@ final class GameStage {
             pool: change.pool, before: change.before, after: change.after, delta: change.delta, isProvisional: change.provisional)
     }
 
+    /// Too early to resign: the game does not count yet.
+    func canAbort(_ view: GameViewState) -> Bool { view.actions == .abort || device?.bot.game.canAbort == true }
+
     var reveal: LegendReveal? { completed?.legend ?? legend?.reveal }
     var comparison: LegendSummary? { review.facts?.comparison ?? completed?.comparison }
 

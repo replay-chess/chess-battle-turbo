@@ -29,6 +29,22 @@ struct GameStageTests {
 
     // MARK: Opening
 
+    @Test("a second question while the game is on its way does not make a second game")
+    func loadsOnce() async throws {
+        let services = AppServices.fixtures("member-default")
+        let loader = GameLoader(ref: "cmf8klfshmvb3n26ffkbl678w", services: services)
+        func ask() -> Task<GameStage?, Never> {
+            Task {
+                await loader.load()
+                return loader.stage
+            }
+        }
+        let (first, second) = (ask(), ask())
+        let stage = try #require(await first.value)
+        #expect(await second.value === stage)
+        #expect(loader.stage === stage)
+    }
+
     @Test("a game nobody has is missing, one of this phone that is over is gone")
     func missing() async throws {
         let services = try await services()

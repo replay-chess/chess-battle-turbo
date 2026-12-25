@@ -109,7 +109,7 @@ private struct MoreMenu: View {
             if isShareable { RCMenuRow("Share or Download This Game", icon: .share) { close { stage.sheet = .share } } }
             if stage.mySide != nil, !stage.isBot { RCMenuRow("Report This Game", icon: .report) { close { report() } } }
             if isPlaying {
-                if canAbort(view) {
+                if stage.canAbort(view) {
                     RCMenuRow("Abort Game", icon: .close, isDanger: true) { close { stage.question = .abort } }
                 } else if stage.state.phase == .playing {
                     RCMenuRow("Resign…", icon: .resign, isDanger: true) { close { stage.question = .resign } }
@@ -125,7 +125,6 @@ private struct MoreMenu: View {
         navigator.present(.report(.game(ref: stage.ref, playerRef: player, name: stage.seats.opponent)))
     }
 
-    private func canAbort(_ view: GameViewState) -> Bool { view.actions == .abort || stage.device?.bot.game.canAbort == true }
 
     @ViewBuilder
     private var people: some View {
