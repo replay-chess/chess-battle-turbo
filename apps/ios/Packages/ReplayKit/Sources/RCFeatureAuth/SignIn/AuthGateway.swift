@@ -99,7 +99,7 @@ enum AuthFailure: Error, Hashable, Sendable {
         case .cancelled: "Sign-in was cancelled."
         case .wrongPassword: "That password isn’t right. Try again or reset it."
         case .unknownEmail: "No account uses this email."
-        case .noPassword: "This account uses Google or Apple. Continue with one of them."
+        case .noPassword: "This account has no password. Sign in the way you signed up."
         case .emailTaken: "An account already uses this email."
         case .weakPassword(let minimum): "Use \(minimum ?? Self.usualMinimum) or more characters. Common passwords aren’t allowed."
         case .invalidEmail: "Enter a valid email address."

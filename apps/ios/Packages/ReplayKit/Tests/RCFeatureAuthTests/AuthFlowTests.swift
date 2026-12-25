@@ -87,6 +87,56 @@ struct AuthFlowTests {
         #expect(!model.isLocked)
     }
 
+    /// "…, or reset your password.": the way out must be open.
+    @Test func aLockedFormStillLeadsToANewPassword() async {
+        let model = flow(.signIn)
+        model.email = "locked@example.com"
+        model.password = "correct horse"
+        await model.submit()
+        #expect(model.isLocked)
+        model.show(.resetEmail)
+        #expect(!model.isLocked)
+        model.email = "magnus@example.com"
+        await model.submit()
+        #expect(model.page == .resetPassword(sentTo: "magnus@example.com"))
+        model.show(.signIn)
+        #expect(model.isLocked, "The other form is still locked.")
+    }
+
+    /// X while the service is still thinking: its answer must not pull the person back.
+    @Test func anAnswerAfterCloseIsForNobody() async {
+        for (email, password) in [("magnus@example.com", "correct horse"), ("magnus@example.com", "wrong")] {
+            let slow = FixtureAuthGateway(pause: .milliseconds(60))
+            let model = AuthFlowModel(.signIn, home: .welcome, gateway: slow, clock: clock)
+            model.email = email
+            model.password = password
+            let running = Task { await model.submit() }
+            while model.work == nil { await Task.yield() }
+            #expect(model.close())
+            #expect(!model.isBusy)
+            await running.value
+            #expect(model.page == .welcome)
+            #expect(model.problem == nil)
+            #expect(!model.isBusy)
+        }
+    }
+
+    /// The password is changed and the session exists: the app must open although nobody reads "You’re All Set".
+    @Test func aNewPasswordCountsAfterClose() async {
+        let slow = FixtureAuthGateway(pause: .milliseconds(60))
+        let model = AuthFlowModel(.resetEmail, home: .welcome, gateway: slow, clock: clock)
+        model.email = "magnus@example.com"
+        await model.submit()
+        model.code = "424242"
+        model.password = "long enough"
+        let running = Task { await model.submit() }
+        while model.work == nil { await Task.yield() }
+        #expect(model.close())
+        await running.value
+        #expect(slow.calls.last == "enter")
+        #expect(model.page == .welcome)
+    }
+
     @Test func signUpProvesTheAddressAndCanChangeIt() async {
         let model = flow(.signUp)
         model.email = "magnsu@example.com"
@@ -167,7 +217,36 @@ struct AuthFlowTests {
         let model = flow(.resetEmail)
         model.email = "google@example.com"
         await model.submit()
-        #expect(model.message(for: .email) == "This account signs in with Google or Apple. It has no password to reset.")
+        #expect(model.message(for: .email) == "This account has no password to reset.")
+        await model.start()
+        await model.submit()
+        #expect(model.message(for: .email) == "This account signs in with Google or Apple and has no password to reset.")
+    }
+
+    /// Apple is off on this instance: nobody is sent to a button that is not there.
+    @Test func onlyTheWaysThatAreThereAreNamed() async {
+        gateway.offered = [.google]
+        let model = flow(.signIn)
+        await model.start()
+        model.email = "google@example.com"
+        model.password = "correct horse"
+        await model.submit()
+        #expect(model.message(for: .password) == "This account uses Google. Continue with Google.")
+    }
+
+    /// Our own instances want different lengths, and the service only says so when a password is too short.
+    @Test func theLengthOfTheInstanceIsRemembered() async {
+        let model = flow(.signUp)
+        #expect(model.passwordMinimum == 8)
+        model.email = "magnus@example.com"
+        model.password = "eleven char"
+        gateway.nextFailure = .weakPassword(minimum: 15)
+        await model.submit()
+        #expect(model.message(for: .password) == "Use 15 or more characters. Common passwords aren’t allowed.")
+        #expect(model.passwordMinimum == 15)
+        gateway.nextFailure = .weakPassword(minimum: nil)
+        await model.submit()
+        #expect(model.message(for: .password) == "Use 15 or more characters. Common passwords aren’t allowed.")
     }
 
     @Test func aClosedGoogleSheetIsNoFault() async {

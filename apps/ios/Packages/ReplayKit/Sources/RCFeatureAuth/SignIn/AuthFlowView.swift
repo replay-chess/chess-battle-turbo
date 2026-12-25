@@ -56,6 +56,7 @@ struct AuthFlowView: View {
             focus = nil
             AccessibilityNotification.ScreenChanged().post()
         }
+        .onAppear { model.appeared() }
         .onDisappear { model.left() }
     }
 
@@ -223,15 +224,18 @@ private struct SignInPage: View {
         ProviderButtons(model: model)
         VStack(alignment: .leading, spacing: RCSpacing.s16) {
             EmailField(model: model, focus: focus, submitLabel: .next, contentType: .username) { focus.wrappedValue = .password }
+                .disabled(model.isLocked || model.isBusy)
             VStack(alignment: .leading, spacing: 0) {
-                PasswordField("Password", model: model, focus: focus, isNew: false)
+                PasswordField("Password", model: model, focus: focus, isNew: false).disabled(model.isLocked || model.isBusy)
                 HStack {
                     Spacer(minLength: 0)
+                    // The way out of a locked form, so it stays open.
                     RCButton("Forgot Password?", kind: .text) { model.show(.resetEmail) }.padding(.trailing, -RCSpacing.s4)
+                        .disabled(model.isBusy)
+                        .accessibilityIdentifier("auth-forgot")
                 }
             }
         }
-        .disabled(model.isLocked || model.isBusy)
         AuthButton("Sign In", busy: "Signing in…", model: model)
         AuthSwitch("No account yet?", "Create One") { model.show(.signUp) }.disabled(model.isBusy)
         SecuredNote()

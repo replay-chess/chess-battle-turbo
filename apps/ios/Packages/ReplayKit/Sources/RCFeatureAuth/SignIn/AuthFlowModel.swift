@@ -46,8 +46,11 @@ final class AuthFlowModel {
     private(set) var providers: [AuthProvider]?
     /// Signed in: the app is about to change its root.
     private(set) var isDone = false
-    /// Milliseconds on the server's clock.
-    private(set) var lockedUntil: Double?
+    /// The shortest password this instance takes, as far as we know: it only says so when one is too short.
+    private(set) var passwordMinimum = AuthFailure.usualMinimum
+    /// Milliseconds on the server's clock. Each part of the flow has its own: somebody who may not try another password for a
+    /// while can still ask for a new one, which is what the note above the form tells them to do.
+    private var locks: [Part: Double] = [:]
     private(set) var nextCodeAt: Double?
     /// Counts seconds while one of the two times above runs, so that the views draw them again.
     private var tick = 0
@@ -60,6 +63,9 @@ final class AuthFlowModel {
     private let clock: any ServerClock
     /// The page that X leads to; nil closes the cover.
     private let home: Page?
+    /// Which answer still counts: X and the next attempt make the earlier ones worthless.
+    private var attempt = 0
+    private var isOnScreen = true
     /// The sign-up that waits for its code: another address changes it, a new password starts a new one.
     private var waitingSignUp: (email: String, password: String)?
 
@@ -76,7 +82,18 @@ final class AuthFlowModel {
 
     // MARK: What the view asks
 
+    private enum Part { case signIn, signUp, reset }
+
+    private var part: Part {
+        switch page {
+        case .welcome, .signIn, .deviceCode: .signIn
+        case .signUp, .verifyEmail: .signUp
+        case .resetEmail, .resetPassword, .resetDone: .reset
+        }
+    }
+
     var isBusy: Bool { work != nil || isDone }
+    var lockedUntil: Double? { locks[part] }
     var secondsLocked: Int { seconds(until: lockedUntil, atMost: 3599) }
     var isLocked: Bool { secondsLocked > 0 }
     var secondsToNextCode: Int { seconds(until: nextCodeAt, atMost: Self.resendWait) }
@@ -119,13 +136,19 @@ final class AuthFlowModel {
     func close() -> Bool {
         if page == .resetDone { gateway.enter() }
         guard let home, page != home else { return false }
+        attempt += 1
         work = nil
         show(home)
         return true
     }
 
+    func appeared() { isOnScreen = true }
+
     /// The screen went away while it still had something to say.
-    func left() { if page == .resetDone { gateway.enter() } }
+    func left() {
+        isOnScreen = false
+        if page == .resetDone { gateway.enter() }
+    }
 
     private func clear(_ field: Field, _ changed: Bool) { if changed, problem?.field == field { problem = nil } }
 
@@ -153,19 +176,19 @@ final class AuthFlowModel {
     private func signIn() async {
         guard hasEmail(), hasPassword("Enter your password.") else { return }
         await run(.form) { [self] () async throws(AuthFailure) in
-            take(try await gateway.signIn(email: email, password: password))
-        }
+            try await gateway.signIn(email: email, password: password)
+        } then: { [self] in take($0) }
     }
 
     private func signUp() async {
         guard hasEmail(), hasPassword("Choose a password.") else { return }
-        await run(.form) { [self] () async throws(AuthFailure) in
-            if let waiting = waitingSignUp, waiting.password == password {
-                if waiting.email != email { try await gateway.changeSignUp(email: email) } else { try await gateway.sendSignUpCode() }
-                take(.verifyEmail(sentTo: email))
-            } else {
-                take(try await gateway.signUp(email: email, password: password))
-            }
+        let (email, password) = (email, password)
+        await run(.form) { [self] () async throws(AuthFailure) -> AuthStep in
+            guard let waiting = waitingSignUp, waiting.password == password else { return try await gateway.signUp(email: email, password: password) }
+            if waiting.email != email { try await gateway.changeSignUp(email: email) } else { try await gateway.sendSignUpCode() }
+            return .verifyEmail(sentTo: email)
+        } then: { [self] in
+            take($0)
             waitingSignUp = (email, password)
         }
     }
@@ -173,21 +196,22 @@ final class AuthFlowModel {
     func signIn(with provider: AuthProvider) async {
         guard !isBusy else { return }
         problem = nil
-        await run(.provider(provider)) { [self] () async throws(AuthFailure) in take(try await gateway.signIn(with: provider)) }
+        await run(.provider(provider)) { [self] () async throws(AuthFailure) in
+            try await gateway.signIn(with: provider)
+        } then: { [self] in take($0) }
     }
 
     private func confirm(_ check: @MainActor () async throws(AuthFailure) -> Void) async {
         guard hasCode() else { return }
-        await run(.form) { [self] () async throws(AuthFailure) in
-            try await check()
-            isDone = true
-        }
+        await run(.form, check) { [self] in isDone = true }
     }
 
     private func startReset() async {
         guard hasEmail() else { return }
+        let email = email
         await run(.form) { [self] () async throws(AuthFailure) in
             try await gateway.startReset(email: email)
+        } then: { [self] in
             password = ""
             page = .resetPassword(sentTo: email)
             codeWasSent()
@@ -198,8 +222,13 @@ final class AuthFlowModel {
         guard hasCode(), hasPassword("Choose a password.") else { return }
         await run(.form) { [self] () async throws(AuthFailure) in
             try await gateway.finishReset(code: code, password: password)
+        } then: { [self] in
             password = ""
             page = .resetDone
+            if !isOnScreen { gateway.enter() }
+        } late: { [self] in
+            // The password is changed and the person is signed in: nobody is left to press "Continue".
+            gateway.enter()
         }
     }
 
@@ -211,8 +240,9 @@ final class AuthFlowModel {
             case .verifyEmail: try await gateway.sendSignUpCode()
             case .deviceCode: try await gateway.sendDeviceCode()
             case .resetPassword(let email): try await gateway.startReset(email: email)
-            default: return
+            default: break
             }
+        } then: { [self] in
             code = ""
             codeWasSent()
         }
@@ -244,10 +274,23 @@ final class AuthFlowModel {
 
     private func codeWasSent() { nextCodeAt = clock.nowMs + Double(Self.resendWait) * 1000 }
 
-    private func run(_ kind: Work, _ body: @MainActor () async throws(AuthFailure) -> Void) async {
+    /// `then`: the answer, as long as the person still waits for it. `late`: they left with X.
+    private func run<Answer: Sendable>(
+        _ kind: Work, _ ask: @MainActor () async throws(AuthFailure) -> Answer, then: @MainActor (Answer) -> Void,
+        late: @MainActor () -> Void = {}
+    ) async {
+        attempt += 1
+        let mine = attempt
         work = kind
-        defer { work = nil }
-        do { try await body() } catch { show(error, after: kind) }
+        do throws(AuthFailure) {
+            let answer = try await ask()
+            guard mine == attempt else { return late() }
+            then(answer)
+        } catch {
+            guard mine == attempt else { return }
+            show(error, after: kind)
+        }
+        work = nil
     }
 
     private func show(_ failure: AuthFailure, after kind: Work) {
@@ -255,14 +298,19 @@ final class AuthFlowModel {
         case .cancelled:
             if case .provider(let provider) = kind { problem = Problem(message: "\(provider.name) sign-in was cancelled.") }
         case .tooManyAttempts(let seconds):
-            lockedUntil = clock.nowMs + Double(max(1, seconds)) * 1000
+            locks[part] = clock.nowMs + Double(max(1, seconds)) * 1000
         case .wrongPassword: problem = Problem(field: .password, message: failure.message, link: .init(title: "Reset Password", page: .resetEmail))
         case .unknownEmail:
             problem = Problem(field: .email, message: failure.message, link: .init(title: "Create an Account", page: .signUp))
         case .emailTaken: problem = Problem(field: .email, message: failure.message, link: .init(title: "Sign In Instead", page: .signIn))
         case .noPassword where page == .resetEmail:
-            problem = Problem(field: .email, message: "This account signs in with Google or Apple. It has no password to reset.")
-        case .noPassword, .passwordMissing, .weakPassword: problem = Problem(field: .password, message: failure.message)
+            let ways = otherWays.isEmpty ? "" : " signs in with \(otherWays) and"
+            problem = Problem(field: .email, message: "This account\(ways) has no password to reset.")
+        case .noPassword: problem = Problem(field: .password, message: noPassword)
+        case .weakPassword(let minimum):
+            if let minimum { passwordMinimum = minimum }
+            problem = Problem(field: .password, message: AuthFailure.weakPassword(minimum: passwordMinimum).message)
+        case .passwordMissing: problem = Problem(field: .password, message: failure.message)
         case .invalidEmail, .emailMissing: problem = Problem(field: .email, message: failure.message)
         case .wrongCode, .expiredCode, .codeUsedUp:
             // Six empty boxes for the next try.
@@ -272,6 +320,17 @@ final class AuthFlowModel {
         }
         // A fresh code can be asked for at once when this one is worthless.
         if failure == .expiredCode || failure == .codeUsedUp { nextCodeAt = nil }
+    }
+
+    /// "Google or Apple", of those this instance offers.
+    private var otherWays: String { (providers ?? []).map(\.name).joined(separator: " or ") }
+
+    private var noPassword: String {
+        switch providers?.count ?? 0 {
+        case 0: "This account has no password. Sign in the way you signed up."
+        case 1: "This account uses \(otherWays). Continue with \(otherWays)."
+        default: "This account uses \(otherWays). Continue with one of them."
+        }
     }
 
     // MARK: Before anything is sent

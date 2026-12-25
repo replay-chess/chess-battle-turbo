@@ -210,7 +210,7 @@ struct PasswordField: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            RCField(title, hint: isNew ? "8 or more characters." : nil, error: model.message(for: .password)) {
+            RCField(title, hint: isNew ? "\(model.passwordMinimum) or more characters." : nil, error: model.message(for: .password)) {
                 RCTextField(isNew ? "Choose a password" : "Your password", text: $model.password, isSecret: true, isLarge: true)
                     .focused(focus, equals: .password)
                     .submitLabel(.go)
