@@ -35,15 +35,14 @@ struct QueueView: View {
             } footer: {
                 footer
             }
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("queue-\(model.state.rawValue)")
         }
         .background(RCColor.bg)
         .task { await screen.start() }
         .onDisappear { search.stop() }
         .onChange(of: model.state) { screen.stateChanged() }
         .rcKeepsScreenOn(model.state.isSearch || model.state == .matched)
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("queue-\(model.state.rawValue)")
-        .accessibilityElement(children: .contain)
     }
 
     /// Back is Cancel while a search runs; after a match the game counts, so Back opens it.
