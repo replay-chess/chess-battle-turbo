@@ -4,7 +4,12 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -116,7 +121,15 @@ internal fun SharePositionForm(position: PositionToShare) {
     }
     val share = rememberShareLink()
     val colors = RcTheme.colors
-    Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(RcSpacing.s16)) {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = RcSpacing.sheetPadding, vertical = RcSpacing.s16)
+            .imePadding()
+            .navigationBarsPadding(),
+        Arrangement.spacedBy(RcSpacing.s16),
+    ) {
         Row(
             Modifier.fillMaxWidth().semantics(mergeDescendants = true) {},
             Arrangement.spacedBy(RcSpacing.s12),
