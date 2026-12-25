@@ -216,6 +216,38 @@ class LessonTest {
     }
 
     @Test
+    fun `a finished run that the server refuses stays finished and promises nothing`() = runTest {
+        val model = lesson()
+        advanceUntilIdle()
+        finish(model)
+        advanceUntilIdle()
+        val run = model.run.runId
+        // The refusal comes before "Finish Lesson" is tapped.
+        outbox.results.emit(OutboxResult.Refused(OutboxEntry.STREAM_LESSON, listOf("$run:1"), ApiError(ApiErrorCode.CONFLICT, status = 409)))
+        advanceUntilIdle()
+        assertEquals(run, model.run.runId, "the stars are not taken away")
+        model.finish()
+        advanceUntilIdle()
+        val finish = assertNotNull(model.state.value.finish)
+        assertEquals(3, finish.stars)
+        assertFalse(finish.isWaiting)
+    }
+
+    @Test
+    fun `a refusal while the last page is open`() = runTest {
+        val model = lesson()
+        advanceUntilIdle()
+        finish(model)
+        model.finish()
+        advanceUntilIdle()
+        assertEquals(true, model.state.value.finish?.isWaiting)
+        val refusal = ApiError(ApiErrorCode.VALIDATION_FAILED, status = 400)
+        outbox.results.emit(OutboxResult.Refused(OutboxEntry.STREAM_LESSON, listOf("${model.run.runId}:4"), refusal))
+        advanceUntilIdle()
+        assertEquals(false, model.state.value.finish?.isWaiting)
+    }
+
+    @Test
     fun `without a membership the page says so, and opens after joining`() = runTest {
         session = FakeSession.of("lapsed")
         api.problem = ApiError(ApiErrorCode.SUBSCRIPTION_REQUIRED, status = 402)

@@ -243,6 +243,9 @@ internal class LessonViewModel @AssistedInject constructor(
 
     private var saved: Pair<String, OutboxResult.Lesson>? = null
 
+    /** The last run that the server did not take. */
+    private var refused: String? = null
+
     private fun hear(result: OutboxResult) {
         val run = shown.value.run ?: return
         when (result) {
@@ -251,11 +254,14 @@ internal class LessonViewModel @AssistedInject constructor(
                 shown.update { state -> state.copy(finish = state.finish?.copy(saved = result.saved)) }
             }
             is OutboxResult.Refused -> {
+                if (result.ids.none { it.startsWith(run.runId) }) return
+                refused = run.runId
+                // A finished lesson stays finished on the screen. It only no longer says that it waits.
+                shown.update { state -> state.copy(finish = state.finish?.copy(isRefused = true)) }
                 val isGone = result.error.code == ApiErrorCode.CONFLICT || result.error.code == ApiErrorCode.NOT_FOUND
-                if (!isGone || result.ids.none { it.startsWith(run.runId) }) return
+                if (!isGone) return
                 personRef?.let { memories.write(it, slug, null) }
-                // A finished lesson stays finished on the screen.
-                if (shown.value.finish != null) return
+                if (run.isCompleted) return
                 shown.update { it.copy(run = null, lesson = null) }
                 updates.trySend(Unit)
                 load()
@@ -276,7 +282,7 @@ internal class LessonViewModel @AssistedInject constructor(
             analytics.track("learn_lesson_complete_viewed", mapOf("lesson" to slug))
             val answer = saved?.takeIf { it.first == run.runId }?.second?.saved
             shown.update {
-                it.copy(isFinishing = false, finish = LessonFinish(lesson, run.results, bestBefore, answer))
+                it.copy(isFinishing = false, finish = LessonFinish(lesson, run.results, bestBefore, answer, isRefused = answer == null && refused == run.runId))
             }
         }
     }

@@ -133,11 +133,16 @@ internal data class LessonFinish(
     val bestBefore: Int = 0,
     /** Null while the run is on this phone only. */
     val saved: LessonSaved? = null,
+    /** The server does not take this run: another device has a newer one, or the lesson was changed. */
+    val isRefused: Boolean = false,
 ) {
     val stars: Int = LessonCounts.of(results.values).stars
 
     /** Every star is there; nothing to win with a replay. */
     val isPerfect: Boolean get() = stars >= LessonCounts.MAX_STARS
+
+    /** It goes to the server later. */
+    val isWaiting: Boolean get() = saved == null && !isRefused
 
     val sentence: String get() = LessonText.summary(results, lesson.script()).curly()
 

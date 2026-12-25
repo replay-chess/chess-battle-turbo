@@ -209,7 +209,7 @@ internal fun LessonPage(state: LessonState, actions: LessonActions) {
     ) { window ->
         when {
             lesson != null && run != null && view != null -> Player(state, lesson, run, view, window, actions)
-            state.error != null -> LearnColumn { Failure(state.error, state.isRetrying, actions) }
+            state.error != null -> LearnColumn(insets = true) { Failure(state.error, state.isRetrying, actions) }
             else -> LessonSkeleton(window)
         }
     }
@@ -414,7 +414,7 @@ private fun Transport(run: LessonRun, view: LessonView, isFinishing: Boolean, ac
             )
         } else {
             Row(horizontalArrangement = Arrangement.spacedBy(RcSpacing.s8), verticalAlignment = Alignment.CenterVertically) {
-                RcIconButton(RcIcon.StepBack, "Previous Move", enabled = view.canGoBack, onClick = actions.previous)
+                RcIconButton(RcIcon.StepBack, "Previous Move", variant = RcIconButtonVariant.Outline, enabled = view.canGoBack, onClick = actions.previous)
                 RcIconButton(
                     if (run.isPlaying) RcIcon.PauseMoves else RcIcon.PlayMoves,
                     if (run.isGuessing) "Find the Move on the Board" else view.actionLabel,
@@ -428,6 +428,7 @@ private fun Transport(run: LessonRun, view: LessonView, isFinishing: Boolean, ac
                     RcIcon.StepForward,
                     "Next Move",
                     Modifier.testTag("lesson-next"),
+                    RcIconButtonVariant.Outline,
                     enabled = view.canGoOn,
                     onClick = actions.next,
                 )

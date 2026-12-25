@@ -4,7 +4,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -56,10 +55,10 @@ internal fun LessonCompletePage(finish: LessonFinish, showsPractice: Boolean, ac
         actions.close,
         bottom = { window -> if (!window.isWide(WIDE)) LearnActions(insets = true) { Main(finish, actions) } },
     ) { window ->
-        LearnColumn {
+        LearnColumn(insets = window.isWide(WIDE)) {
             if (window.isWide(WIDE)) {
                 Centred(1_000.dp) {
-                    Row(Modifier.padding(RcSpacing.s24).navigationBarsPadding(), Arrangement.spacedBy(RcSpacing.s40)) {
+                    Row(Modifier.padding(RcSpacing.s24), Arrangement.spacedBy(RcSpacing.s40)) {
                         FinalBoard(finish.lesson, Modifier.width(minOf(440.dp, window.width * 0.45f)))
                         Column(Modifier.weight(1f), Arrangement.spacedBy(RcSpacing.s24)) {
                             Words(finish, isCentred = false)
@@ -111,8 +110,8 @@ private fun Words(finish: LessonFinish, isCentred: Boolean) {
         RcText(finish.sentence, RcTextRole.Body, Modifier.testTag("complete-sentence"), textAlign = align)
         finish.bestLine?.let { RcText(it, RcTextRole.Rating, color = soft) }
         finish.milestone?.let { RcTag(it, tone = RcTone.Good, style = RcTagStyle.Medium) }
-        if (finish.saved == null) {
-            RcText("Saved on this phone. We’ll sync it when you’re back online.", RcTextRole.Ui, color = soft, textAlign = align)
+        if (finish.isWaiting) {
+            RcText("Saved on this device. We’ll sync it when you’re back online.", RcTextRole.Ui, color = soft, textAlign = align)
         }
         if (finish.isLastOfLegend) {
             RcText("You finished every ${finish.lesson.legend.short} lesson.", RcTextRole.Body, color = soft, textAlign = align)
