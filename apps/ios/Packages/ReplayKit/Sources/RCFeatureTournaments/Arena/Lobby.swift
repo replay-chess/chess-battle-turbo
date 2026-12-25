@@ -156,7 +156,7 @@ private struct PlayersCard: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
         } else {
             LazyVStack(spacing: 0) {
-                ForEach(model.players, id: \.seed) { player in
+                ForEach(model.players, id: \.rowId) { player in
                     PlayerRow(model: model, player: player)
                     RCRule(RCColor.borderSubtle)
                 }
@@ -270,4 +270,9 @@ private struct LobbyBar: View {
             }
         }
     }
+}
+
+extension TournamentParticipant {
+    /// Seeds move while people join, so a row belongs to the person. A deleted account has no reference.
+    fileprivate var rowId: String { player.ref ?? "seed-\(seed)" }
 }

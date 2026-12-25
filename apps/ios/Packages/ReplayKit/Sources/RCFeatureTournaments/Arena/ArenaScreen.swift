@@ -25,6 +25,8 @@ struct ArenaView: View {
     @Environment(\.screenActive) private var isActive
     @Environment(\.scenePhase) private var scenePhase
     @State private var isAboutShown = false
+    /// Tapped in the sheet; it happens when the sheet has left the screen.
+    @State private var chosen: AboutArena.Choice?
     @State private var isSharing = false
     @State private var isAskingToEnd = false
     @State private var isAskingToLeave = false
@@ -55,16 +57,11 @@ struct ArenaView: View {
                 }
             }
             .onChange(of: model.room.entry.state) { _, state in model.stateChanged(to: state) }
-            .rcSheet(isPresented: $isAboutShown, title: "About This Arena") {
+            .rcSheet(isPresented: $isAboutShown, title: "About This Arena", onClosed: follow) {
                 if let card = model.card {
                     AboutArena(model: model, card: card) {
+                        chosen = $0
                         isAboutShown = false
-                        switch $0 {
-                        case .share: isSharing = true
-                        case .report: model.report()
-                        case .end: isAskingToEnd = true
-                        case .leave: isAskingToLeave = true
-                        }
                     }
                 }
             }
@@ -80,6 +77,17 @@ struct ArenaView: View {
             ) { model.leave() }
             .environment(\.leaveArena) { isAskingToLeave = true }
             .environment(\.shareArena) { isSharing = true }
+    }
+
+    private func follow() {
+        defer { chosen = nil }
+        switch chosen {
+        case .share: isSharing = true
+        case .report: model.report()
+        case .end: isAskingToEnd = true
+        case .leave: isAskingToLeave = true
+        case nil: break
+        }
     }
 
     private var isOnScreen: Bool { isActive && scenePhase == .active }

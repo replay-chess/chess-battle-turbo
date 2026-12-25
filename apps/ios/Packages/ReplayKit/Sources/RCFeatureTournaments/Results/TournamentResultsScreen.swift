@@ -194,7 +194,7 @@ private struct OwnResultCard: View {
                             Text(verbatim: ResultsCopy.story(mine)).rcTextStyle(RCType.buttonSecondary).foregroundStyle(RCColor.textSoft)
                         }
                         .fixedSize(horizontal: false, vertical: true)
-                        AdaptiveRow {
+                        RCButtonRow {
                             RCButton("Review My Games", fills: true) { model.reviewGames() }.accessibilityIdentifier("results-review")
                             RCButton("Next Tournament", kind: .secondary, fills: true) { model.openNext() }
                         }
