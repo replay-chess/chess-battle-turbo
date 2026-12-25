@@ -183,6 +183,22 @@ internal class ClerkAuthGateway @Inject constructor(private val auth: AuthProvid
 
     override fun enter() = auth.holdNewSession(false)
 
+    /** Clerk keeps the attempt with the phone, not with the app's memory. */
+    override suspend fun resume(code: AuthCode): Boolean {
+        withTimeoutOrNull(START_TIMEOUT_MILLIS) { Clerk.isInitialized.first { it } } ?: return false
+        if (code == AuthCode.NewAccount) {
+            newAccount = Clerk.auth.currentSignUp?.takeIf { it.status == SignUp.Status.MISSING_REQUIREMENTS }
+            return newAccount != null
+        }
+        val open = if (code == AuthCode.NewPhone) {
+            setOf(SignIn.Status.NEEDS_CLIENT_TRUST, SignIn.Status.NEEDS_SECOND_FACTOR)
+        } else {
+            setOf(SignIn.Status.NEEDS_FIRST_FACTOR, SignIn.Status.NEEDS_NEW_PASSWORD)
+        }
+        attempt = Clerk.auth.currentSignIn?.takeIf { it.status in open }
+        return attempt != null
+    }
+
     // Step-up
 
     override suspend fun startStepUp(): List<StepUpMethod> {

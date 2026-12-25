@@ -38,6 +38,9 @@ internal interface AuthGateway {
     /** The person has read "You’re all set." */
     fun enter()
 
+    /** The system stopped the app while somebody read the email. False: nothing waits for this [code] any longer. */
+    suspend fun resume(code: AuthCode): Boolean
+
     /** The ways to prove who one is, best first. Empty: the account has none. */
     suspend fun startStepUp(): List<StepUpMethod>
 
@@ -46,6 +49,9 @@ internal interface AuthGateway {
     /** Empty: confirmed, and a new token is there. Otherwise the ways of the second stage. */
     suspend fun confirmStepUp(method: StepUpMethod, answer: String): List<StepUpMethod>
 }
+
+/** What a code is for. */
+internal enum class AuthCode { NewAccount, NewPhone, NewPassword }
 
 internal enum class SignInCompany(val title: String) { Google("Google"), Apple("Apple") }
 

@@ -32,8 +32,10 @@ class AuthFlowViewModelTest {
 
     @After fun stop() = Dispatchers.resetMain()
 
-    private fun TestScope.model(page: AuthPage = AuthPage.SignIn, home: AuthPage? = AuthPage.Welcome) =
-        AuthFlowViewModel(gateway, SavedStateHandle()).also {
+    private fun TestScope.model(
+        page: AuthPage = AuthPage.SignIn, home: AuthPage? = AuthPage.Welcome, saved: SavedStateHandle = SavedStateHandle(),
+    ) =
+        AuthFlowViewModel(gateway, saved).also {
             it.clock = { testScheduler.currentTime }
             it.open(page, home)
             runCurrent()
@@ -66,6 +68,50 @@ class AuthFlowViewModelTest {
         advanceUntilIdle()
         assertTrue(model.state.value.isDone)
         assertNull(model.problem)
+    }
+
+    @Test
+    fun `the app was stopped while somebody read the email`() = runTest(dispatcher) {
+        val saved = SavedStateHandle()
+        model(saved = saved).run {
+            show(AuthPage.SignUp)
+            type("anna@example.com", "long enough password")
+            submit()
+            advanceUntilIdle()
+        }
+        val model = model(AuthPage.Welcome, saved = saved)
+        assertEquals(AuthPage.VerifyEmail("anna@example.com"), model.page)
+        advanceUntilIdle()
+        assertEquals("resume NewAccount", gateway.calls.last())
+        model.submit(FixtureAuthGateway.CODE)
+        advanceUntilIdle()
+        assertTrue(model.state.value.isDone)
+        // Much later: the attempt is over, the address is still there.
+        gateway.isWaiting = false
+        val late = model(AuthPage.Welcome, saved = saved)
+        advanceUntilIdle()
+        assertEquals(AuthPage.SignUp, late.page)
+        assertEquals("anna@example.com", late.email.text.toString())
+        assertEquals(AuthPage.Welcome, model(AuthPage.Welcome, saved = saved).page)
+    }
+
+    @Test
+    fun `whoever leaves while something is sent stays where they went`() = runTest(dispatcher) {
+        val model = model()
+        model.type("anna@example.com", "long enough password")
+        model.submit()
+        advanceTimeBy(5)
+        model.back()
+        assertEquals(AuthPage.Welcome, model.page)
+        model.show(AuthPage.SignUp)
+        model.type("anna@example.com", "long enough password")
+        model.submit()
+        advanceTimeBy(7)
+        runCurrent()
+        assertEquals(AuthWork.Form, model.state.value.work)
+        advanceUntilIdle()
+        assertEquals(AuthPage.VerifyEmail("anna@example.com"), model.page)
+        assertFalse(model.state.value.isBusy)
     }
 
     @Test

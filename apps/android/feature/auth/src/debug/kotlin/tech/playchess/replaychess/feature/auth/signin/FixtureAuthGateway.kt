@@ -27,6 +27,9 @@ internal class FixtureAuthGateway(
     var offered = SignInCompany.entries.toList()
     var stepUpMethods = listOf(StepUpMethod.EmailCode("idn_1", "k•••@example.com"), StepUpMethod.Password)
 
+    /** Whether an attempt from before a restart still waits for its code. */
+    var isWaiting = true
+
     /** What was asked for, in order, for tests. */
     val calls = mutableListOf<String>()
 
@@ -108,6 +111,11 @@ internal class FixtureAuthGateway(
     override fun enter() {
         calls += "enter"
         onSignedIn()
+    }
+
+    override suspend fun resume(code: AuthCode): Boolean {
+        answer("resume $code")
+        return isWaiting
     }
 
     override suspend fun startStepUp(): List<StepUpMethod> {

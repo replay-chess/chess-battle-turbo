@@ -14,6 +14,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -100,6 +101,7 @@ internal class AuthFlowViewModel @Inject constructor(
     private var lockedUntil = 0L
     private var nextCodeAt = 0L
     private var countdown: Job? = null
+    private var running: Job? = null
 
     /** The sign-up that waits for its code: another address changes it, a new password starts a new one. */
     private var waitingSignUp: Pair<String, String>? = null
@@ -109,11 +111,42 @@ internal class AuthFlowViewModel @Inject constructor(
         if (isOpen) return
         isOpen = true
         this.home = home
-        mutable.update { it.copy(page = page) }
+        val waiting = codePage()
+        mutable.update { it.copy(page = waiting ?: page) }
+        if (waiting != null) resume(waiting)
         viewModelScope.launch {
             val companies = gateway.companies()
             mutable.update { it.copy(companies = companies) }
         }
+    }
+
+    // The code pages stay when the system stops the app: people leave it to read their email.
+
+    private fun remember(page: AuthPage) {
+        val (code, sentTo) = when (page) {
+            is AuthPage.VerifyEmail -> AuthCode.NewAccount to page.sentTo
+            is AuthPage.DeviceCode -> AuthCode.NewPhone to page.sentTo
+            is AuthPage.ResetPassword -> AuthCode.NewPassword to page.sentTo
+            else -> null to null
+        }
+        saved[KEY_CODE] = code?.name
+        saved[KEY_SENT_TO] = sentTo
+    }
+
+    private fun codePage(): AuthPage? {
+        val sentTo = saved.get<String>(KEY_SENT_TO) ?: return null
+        return when (saved.get<String>(KEY_CODE)) {
+            AuthCode.NewAccount.name -> AuthPage.VerifyEmail(sentTo)
+            AuthCode.NewPhone.name -> AuthPage.DeviceCode(sentTo)
+            AuthCode.NewPassword.name -> AuthPage.ResetPassword(sentTo)
+            else -> null
+        }
+    }
+
+    private fun resume(page: AuthPage) = attempt(AuthWork.Form) {
+        if (gateway.resume(AuthCode.valueOf(saved.get<String>(KEY_CODE).orEmpty()))) return@attempt
+        // It was too long ago: the form before it, with the address in it.
+        turnTo(pageBelow(page) ?: AuthPage.SignIn)
     }
 
     // Moves
@@ -123,7 +156,14 @@ internal class AuthFlowViewModel @Inject constructor(
         if (next == now.page || now.isBusy) return
         code.clearText()
         if (next != AuthPage.SignUp && next != AuthPage.SignIn) password.clearText()
+        remember(next)
         mutable.update { it.copy(page = next, problem = null) }
+    }
+
+    /** Whoever leaves a page does not wait for its answer. */
+    private fun stop() {
+        running?.cancel()
+        mutable.update { it.copy(work = null) }
     }
 
     /** X. False: there is nowhere to go inside the flow, so the screen closes. */
@@ -134,7 +174,7 @@ internal class AuthFlowViewModel @Inject constructor(
             return true
         }
         val home = home ?: return false
-        mutable.update { it.copy(work = null) }
+        stop()
         show(home)
         return true
     }
@@ -151,6 +191,7 @@ internal class AuthFlowViewModel @Inject constructor(
 
     fun back() {
         val below = pageBelow(mutable.value.page) ?: return
+        stop()
         if (below == AuthPage.ResetDone) finish() else show(below)
     }
 
@@ -260,17 +301,21 @@ internal class AuthFlowViewModel @Inject constructor(
         }
     }
 
-    private fun turnTo(page: AuthPage) = mutable.update { it.copy(page = page) }
+    private fun turnTo(page: AuthPage) {
+        remember(page)
+        mutable.update { it.copy(page = page) }
+    }
 
     private fun attempt(kind: AuthWork, work: suspend () -> Unit) {
         mutable.update { it.copy(work = kind) }
-        viewModelScope.launch {
+        running = viewModelScope.launch {
             try {
                 work()
             } catch (error: AuthException) {
-                show(error.failure, kind)
+                if (isActive) show(error.failure, kind)
             } finally {
-                mutable.update { it.copy(work = null) }
+                // After [stop] another one can be running.
+                if (isActive) mutable.update { it.copy(work = null) }
             }
         }
     }
@@ -362,6 +407,8 @@ internal class AuthFlowViewModel @Inject constructor(
         private const val LONGEST_LOCK = 3599
         private const val SECOND = 1_000L
         private const val KEY_EMAIL = "email"
+        private const val KEY_CODE = "code"
+        private const val KEY_SENT_TO = "sentTo"
 
         /** "1:05" */
         fun clockText(seconds: Int): String = "${seconds / 60}:${(seconds % 60).toString().padStart(2, '0')}"
