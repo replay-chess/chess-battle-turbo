@@ -100,7 +100,7 @@ public enum RCColor {
   public static let border = Values.border.color
   /// Dividers inside a card.
   public static let borderSubtle = Values.borderSubtle.color
-  /// Secondary buttons, chips, sheets, dialogs. Fails 3:1, so never the only sign that something is a control.
+  /// Secondary buttons, chips, sheets, dialogs. Fails 3:1 (passes with increased contrast), so never the only sign that something is a control.
   public static let borderStrong = Values.borderStrong.color
   /// Text fields, checkbox, radio ring, off switch thumb (3:1).
   public static let borderInput = Values.borderInput.color
@@ -212,7 +212,7 @@ public enum RCColor {
     public static let textFaint = RCDynamicColor(light: RCColorValue(0x000000, 0.15), dark: RCColorValue(0xFFFFFF, 0.1))
     public static let border = RCDynamicColor(light: RCColorValue(0x000000, 0.08), dark: RCColorValue(0xFFFFFF, 0.1), lightHighContrast: RCColorValue(0x000000, 0.3), darkHighContrast: RCColorValue(0xFFFFFF, 0.35))
     public static let borderSubtle = RCDynamicColor(light: RCColorValue(0x000000, 0.06), dark: RCColorValue(0xFFFFFF, 0.07))
-    public static let borderStrong = RCDynamicColor(light: RCColorValue(0x000000, 0.15), dark: RCColorValue(0xFFFFFF, 0.2))
+    public static let borderStrong = RCDynamicColor(light: RCColorValue(0x000000, 0.15), dark: RCColorValue(0xFFFFFF, 0.2), lightHighContrast: RCColorValue(0x000000, 0.5), darkHighContrast: RCColorValue(0xFFFFFF, 0.5))
     public static let borderInput = RCDynamicColor(light: RCColorValue(0x000000, 0.45), dark: RCColorValue(0xFFFFFF, 0.4))
     public static let borderDashed = RCDynamicColor(light: RCColorValue(0x000000, 0.22), dark: RCColorValue(0xFFFFFF, 0.22))
     public static let accent = RCDynamicColor(light: RCColorValue(0x3D3229), dark: RCColorValue(0xFFFFFF))
