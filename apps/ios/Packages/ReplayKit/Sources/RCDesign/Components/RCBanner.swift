@@ -55,15 +55,16 @@ public struct RCBanner: View {
             kind.icon.scaled(size: RCSize.iconControl)
                 .foregroundStyle(kind == .info ? RCColor.textSoft : kind.tone.text)
                 .alignmentGuide(.firstTextBaseline) { $0[.bottom] - 2.8 }
-            VStack(alignment: .leading, spacing: RCSpacing.s2) {
-                if let title { Text(verbatim: title).rcTextStyle(style == .bar ? RCType.uiStrong : RCType.button) }
-                Text(verbatim: text).rcTextStyle(style == .bar ? RCType.ui : RCType.buttonSecondary)
-            }
-            .foregroundStyle(RCColor.text)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.vertical, style == .bar ? RCSpacing.sheetGap : RCSpacing.s12)
-            if let action {
-                RCButton(action.title, kind: .text, action: action.run).padding(.trailing, dismiss == nil ? -RCSpacing.s4 : 0)
+            RCActionLine(alignment: .firstTextBaseline, rowSpacing: 0) {
+                VStack(alignment: .leading, spacing: RCSpacing.s2) {
+                    if let title { Text(verbatim: title).rcTextStyle(style == .bar ? RCType.uiStrong : RCType.button) }
+                    Text(verbatim: text).rcTextStyle(style == .bar ? RCType.ui : RCType.buttonSecondary)
+                }
+                .foregroundStyle(RCColor.text)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.vertical, style == .bar ? RCSpacing.sheetGap : RCSpacing.s12)
+            } actions: {
+                if let action { RCButton(action.title, kind: .text, action: action.run).padding(.horizontal, -RCSpacing.s4) }
             }
             if let dismiss {
                 RCIconButton(.close, label: "Dismiss", kind: .ghost, size: .small, action: dismiss)
