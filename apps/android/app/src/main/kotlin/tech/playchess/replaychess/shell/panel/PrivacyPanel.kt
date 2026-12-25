@@ -24,6 +24,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import tech.playchess.replaychess.core.data.model.ConsentMethod
 import tech.playchess.replaychess.core.data.nav.LocalNavigator
 import tech.playchess.replaychess.core.data.route.AppRoute
@@ -51,10 +52,10 @@ internal fun PrivacyPanel() = Panel(gap = RcSpacing.s12, side = 0.dp) {
     val colors = RcTheme.colors
     var analytics by rememberSaveable { mutableStateOf(false) }
     // The choice of now, once it is read.
-    val chosen = LocalAppServices.current.prefs.device.value.analyticsAllowed
+    val device by LocalAppServices.current.prefs.device.collectAsStateWithLifecycle()
     var isRead by rememberSaveable { mutableStateOf(false) }
     if (!isRead) {
-        analytics = chosen
+        analytics = device.analyticsAllowed
         isRead = true
     }
     val answer = rememberConsentAnswer(onDone = navigator::pop)

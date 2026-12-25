@@ -33,6 +33,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.launch
 import tech.playchess.replaychess.core.data.model.NotificationChannels
 import tech.playchess.replaychess.core.data.nav.LocalNavigator
@@ -83,7 +84,10 @@ internal fun NotificationPanel() {
     var reminder by rememberSaveable { mutableStateOf(true) }
     var challenges by rememberSaveable { mutableStateOf(true) }
     var tournaments by rememberSaveable { mutableStateOf(true) }
-    val hasTournaments = services.session.state.value.me?.flag("tournaments-v3") == true
+    val session by services.session.state.collectAsStateWithLifecycle()
+    val hasTournaments = session.me?.flag("tournaments-v3") == true
+    val preferences by services.prefs.preferences.collectAsStateWithLifecycle()
+    val time = preferences.notifications.reminderTime
 
     fun turnOn() {
         isWaiting = true
@@ -148,9 +152,8 @@ internal fun NotificationPanel() {
             null -> Unit
             true -> Blocked(onClose = navigator::pop, onSettings = { activity?.let { it.startActivity(PushChannel.systemSettings(it)) } })
             false -> {
-                Question(services.prefs.preferences.value.notifications.reminderTime)
+                Question(time)
                 Column {
-                    val time = services.prefs.preferences.value.notifications.reminderTime
                     RcSwitchRow("Daily training reminder", reminder, { reminder = it }, note = "Every day at $time", enabled = !isWaiting)
                     RcSwitchRow(
                         "Challenges from friends", challenges, { challenges = it },
