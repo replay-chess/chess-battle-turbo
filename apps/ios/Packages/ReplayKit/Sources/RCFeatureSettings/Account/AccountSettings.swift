@@ -54,7 +54,7 @@ private struct AccountPage: View {
         }
         .task(id: isActive && model.isPreparing) { if isActive { await model.followExport() } }
         .showsPreferencesSync()
-        .asksToConfirm(model.stepUp)
+        .asksToConfirm(model.stepUp, isOn: sheet == nil)
         .rcSheet(item: $sheet, title: sheet?.title) { sheet in
             switch sheet {
             case .email:
@@ -117,6 +117,7 @@ private struct AccountPage: View {
                     "Who can see your games", note: "Private keeps your name and rating visible", options: [ProfileVisibility.public, .private],
                     selection: Binding { profile.visibility } set: { new in Task { await model.setVisibility(new) } }
                 ) { $0 == .private ? "Only Me" : "Everyone" }
+                .disabled(model.isChangingVisibility)
             } else {
                 RCSkeletonGroup { VStack(spacing: RCSpacing.s12) { ForEach(0..<3, id: \.self) { _ in RCSkeleton(height: 40) } } }
                     .padding(.vertical, RCSpacing.s12)

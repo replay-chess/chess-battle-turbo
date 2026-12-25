@@ -184,6 +184,7 @@ private struct ZoneBanner: View {
                 RCButton("Use \(TimeZones.city(zones.device))", kind: .secondary, isLoading: model.isMovingZone) { Task { await model.useDeviceZone() } }
                 RCButton("Keep \(TimeZones.city(zones.stored))", kind: .text) { model.keepZone() }
             }
+            if let problem = model.zoneProblem { Text(verbatim: problem).rcTextStyle(RCType.ui).foregroundStyle(RCColor.bad) }
         }
         .padding(RCSpacing.s12)
         .frame(maxWidth: .infinity, alignment: .leading)

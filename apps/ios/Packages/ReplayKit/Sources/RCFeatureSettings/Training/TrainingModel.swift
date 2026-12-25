@@ -43,7 +43,8 @@ final class TrainingModel {
 
     /// What the server has.
     @ObservationIgnored private var saved: TrainingPlan?
-    @ObservationIgnored private var saving: Task<Void, Never>?
+    @ObservationIgnored private var timer: Task<Void, Never>?
+    @ObservationIgnored private var isSaving = false
     @ObservationIgnored private var fading: Task<Void, Never>?
     @ObservationIgnored private let services: AppServices
     @ObservationIgnored private let delay: Duration
@@ -66,7 +67,7 @@ final class TrainingModel {
         do {
             let fresh = try await services.api.value(.trainPrefs().reloading())
             // A change that is on its way stays.
-            if saving == nil { take(fresh) }
+            if saved == nil || saved == prefs { take(fresh) }
         } catch {
             if error.code != .cancelled, saved == nil { state = .failed }
         }
@@ -84,35 +85,46 @@ final class TrainingModel {
     }
 
     func change(_ edit: (inout TrainingPlan) -> Void) {
+        let before = prefs
         edit(&prefs)
         // Never more new positions than positions.
         if prefs.newPerDay > prefs.bankDailyCap {
+            if prefs.newPerDay != before.newPerDay {
+                prefs = before
+                capProblem = "Use no more than \(before.bankDailyCap)."
+                return
+            }
             prefs.newPerDay = Self.newCounts.last { $0 <= prefs.bankDailyCap } ?? 0
         }
         capProblem = nil
-        saving?.cancel()
-        saving = Task {
-            try? await Task.sleep(for: delay)
-            if !Task.isCancelled { await save() }
+        timer?.cancel()
+        timer = Task {
+            guard (try? await Task.sleep(for: delay)) != nil else { return }
+            await save()
         }
     }
 
+    /// One request at a time: what changes meanwhile goes with the next one.
     private func save() async {
-        defer { saving = nil }
-        guard let before = saved, before != prefs else { return }
-        let sent = prefs
-        do {
-            let answer = TrainingPlan(try await services.api.value(.updateTrainPrefs(Self.patch(from: before, to: sent))))
-            saved = answer
-            if prefs == sent { prefs = answer }
-            flashSaved()
-        } catch {
-            if error.code == .cancelled { return }
-            if prefs == sent { prefs = before }
-            if error.code == .validationFailed {
-                capProblem = "Use no more than \(before.bankDailyCap)."
-            } else {
-                say("Couldn't save your training settings. Try again.", false)
+        guard !isSaving else { return }
+        isSaving = true
+        defer { isSaving = false }
+        while let before = saved, before != prefs {
+            let sent = prefs
+            do {
+                let answer = TrainingPlan(try await services.api.value(.updateTrainPrefs(Self.patch(from: before, to: sent))))
+                saved = answer
+                if prefs == sent { prefs = answer }
+                flashSaved()
+            } catch {
+                // A newer choice is still worth a try.
+                guard prefs == sent else { continue }
+                prefs = before
+                if error.code == .validationFailed {
+                    capProblem = "Use no more than \(before.bankDailyCap)."
+                } else if error.code != .cancelled {
+                    say("Couldn't save your training settings. Try again.", false)
+                }
             }
         }
     }

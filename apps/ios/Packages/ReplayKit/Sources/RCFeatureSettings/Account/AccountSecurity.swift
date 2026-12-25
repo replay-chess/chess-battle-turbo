@@ -61,20 +61,22 @@ enum SecurityFailure: Error, Equatable {
     /// The person closed the confirmation.
     case cancelled
     case wrongCode, expiredCode
-    case wrongPassword, weakPassword, shortPassword
+    case wrongPassword, weakPassword
+    /// The least number of characters, when Clerk said it.
+    case shortPassword(Int?)
     case emailTaken, emailInvalid
     case tooManyTries
     case offline
     case other
 
-    /// From Clerk's error code.
-    init(code: String) {
+    /// From Clerk's error code. `words`: "Passwords must be 15 characters or more."
+    init(code: String, words: String? = nil) {
         self = switch code {
         case "session_reverification_required": .needsStepUp
         case "form_code_incorrect", "verification_failed", "form_param_max_length_exceeded": .wrongCode
         case "verification_expired": .expiredCode
         case "form_password_incorrect": .wrongPassword
-        case "form_password_length_too_short": .shortPassword
+        case "form_password_length_too_short": .shortPassword(words?.firstMatch(of: /\d+/).flatMap { Int($0.output) })
         case "form_password_pwned", "form_password_validation_failed", "form_password_not_strong_enough": .weakPassword
         case "form_identifier_exists", "email_address_exists": .emailTaken
         case "form_param_format_invalid", "form_param_nil": .emailInvalid

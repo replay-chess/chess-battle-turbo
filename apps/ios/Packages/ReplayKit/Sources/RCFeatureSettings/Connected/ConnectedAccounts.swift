@@ -51,7 +51,7 @@ struct ConnectedAccounts: View {
                         account: account,
                         card: ConnectedCard(
                             account, now: model.now, isStarting: model.starting.contains(provider), isNew: model.linkedNow.contains(provider)),
-                        now: model.now, model: model, help: { navigator.push(.help) }, disconnect: { leaving = provider })
+                        now: model.now, model: model, help: { navigator.push(.helpPart("what-we-import")) }, disconnect: { leaving = provider })
                 }
             } else {
                 ProviderCard(provider: provider, title: "Not linked", tag: ("Off", .neutral)) {

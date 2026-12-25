@@ -12,7 +12,10 @@ struct EmailSheet: View {
     @State private var sentTo: String?
     @State private var problem: String?
     @State private var isBusy = false
+    @State private var isResending = false
     @State private var resendIn = 0
+    /// How many codes went out: each one starts the wait for the next.
+    @State private var sends = 0
 
     var body: some View {
         VStack(alignment: .leading, spacing: RCSpacing.s16) {
@@ -21,8 +24,10 @@ struct EmailSheet: View {
                 Text(verbatim: "We sent a 6-digit code to \(sentTo). Your old address keeps working until you confirm.")
                     .rcTextStyle(RCType.body).foregroundStyle(RCColor.textSoft)
                 RCField("Verification code", error: problem) { RCCodeField(code: $code) { _ in confirm() } }
-                RCButton("Confirm", size: .large, fills: true, isLoading: isBusy, loadingTitle: "Checking…", action: confirm).disabled(code.count < 6)
-                RCButton(resendIn > 0 ? AccountText.resend(in: resendIn) : "Resend", kind: .text, action: resend).disabled(resendIn > 0)
+                RCButton("Confirm", size: .large, fills: true, isLoading: isBusy && !isResending, loadingTitle: "Checking…", action: confirm)
+                    .disabled(code.count < 6 || isResending)
+                RCButton(resendIn > 0 ? AccountText.resend(in: resendIn) : "Resend", kind: .text, action: resend)
+                    .disabled(resendIn > 0 || isBusy)
             } else {
                 Text(verbatim: "Your address now: \(model.email.map(SettingsSummary.masked) ?? "none")")
                     .rcTextStyle(RCType.body).foregroundStyle(RCColor.textSoft)
@@ -41,7 +46,7 @@ struct EmailSheet: View {
             }
         }
         .asksToConfirm(model.stepUp)
-        .task(id: sentTo) { await count() }
+        .task(id: sends) { await count() }
         .onChange(of: email) { problem = nil }
     }
 
@@ -58,6 +63,7 @@ struct EmailSheet: View {
         run {
             try await model.stepUp.run("change your email") { try await model.security.startEmailChange(to: address) }
             sentTo = address
+            sends += 1
         }
     }
 
@@ -69,14 +75,16 @@ struct EmailSheet: View {
     }
 
     private func resend() {
+        isResending = true
         run {
             try await model.security.resendEmailCode()
-            await count()
+            code = ""
+            sends += 1
         }
     }
 
     private func count() async {
-        guard sentTo != nil else { return }
+        guard sends > 0 else { return }
         resendIn = 45
         while resendIn > 0 {
             try? await Task.sleep(for: .seconds(1))
@@ -97,6 +105,7 @@ struct EmailSheet: View {
                 if (error as? SecurityFailure) == .wrongCode { code = "" }
             }
             isBusy = false
+            isResending = false
         }
     }
 
@@ -123,6 +132,8 @@ struct PasswordSheet: View {
     @State private var repeated = ""
     @State private var problem: Problem?
     @State private var isBusy = false
+    /// The shortest password that Clerk takes. It names the number when it refuses a shorter one.
+    @State private var least = 8
 
     struct Problem: Equatable {
         enum Field { case current, new, form }
@@ -141,7 +152,7 @@ struct PasswordSheet: View {
                 }
             }
             RCField(
-                "New password", hint: "At least 8 characters. Signing in elsewhere ends on your other devices.", error: error(.new)
+                "New password", hint: "At least \(least) characters. Signing in elsewhere ends on your other devices.", error: error(.new)
             ) { RCTextField("", text: $new, isSecret: true, isLarge: true).passwordField(isNew: true) }
             RCField("Repeat the new password") {
                 RCTextField("", text: $repeated, isSecret: true, isLarge: true).passwordField(isNew: true).submitLabel(.done).onSubmit(save)
@@ -157,7 +168,7 @@ struct PasswordSheet: View {
 
     private func save() {
         guard !isBusy else { return }
-        problem = Self.check(new: new, repeated: repeated)
+        problem = Self.check(new: new, repeated: repeated, least: least)
         guard problem == nil else { return }
         isBusy = true
         Task {
@@ -167,14 +178,16 @@ struct PasswordSheet: View {
                 }
                 done()
             } catch {
-                problem = Self.problem(for: error as? SecurityFailure ?? .other)
+                let failure = error as? SecurityFailure ?? .other
+                if case .shortPassword(let least?) = failure { self.least = least }
+                problem = Self.problem(for: failure)
             }
             isBusy = false
         }
     }
 
-    static func check(new: String, repeated: String) -> Problem? {
-        if new.count < 8 { return Problem(field: .new, text: "Use at least 8 characters.") }
+    static func check(new: String, repeated: String, least: Int = 8) -> Problem? {
+        if new.count < least { return Problem(field: .new, text: "Use at least \(least) characters.") }
         if new != repeated { return Problem(field: .new, text: "The two passwords don't match.") }
         return nil
     }
@@ -182,7 +195,7 @@ struct PasswordSheet: View {
     static func problem(for failure: SecurityFailure) -> Problem {
         switch failure {
         case .wrongPassword: Problem(field: .current, text: "That isn't your current password.")
-        case .shortPassword: Problem(field: .new, text: "Use at least 8 characters.")
+        case .shortPassword(let least): Problem(field: .new, text: "Use at least \(least ?? 8) characters.")
         case .weakPassword:
             Problem(field: .new, text: "Choose a stronger password: that one has appeared in a data breach or is too common.")
         case .tooManyTries: Problem(field: .form, text: "Too many tries. Wait a minute and try again.")

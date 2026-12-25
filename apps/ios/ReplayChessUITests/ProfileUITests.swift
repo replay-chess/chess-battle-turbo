@@ -117,6 +117,36 @@ final class ProfileUITests: XCTestCase {
         XCTAssertTrue(delete.isEnabled)
     }
 
+    /// The question comes above the sheet that needs it, once, and the sheet goes on afterwards.
+    func testChangingTheEmailAsksOnceWhoItIs() {
+        launch("/settings/account")
+        tap("Change, Email")
+        let address = app.textFields["name@example.com"].firstMatch
+        XCTAssertTrue(address.waitForExistence(timeout: 10))
+        address.tap()
+        address.typeText("new@example.com")
+        tap("Send Code")
+        assertText("Confirm It's You")
+        keep("step-up")
+        app.typeText("424242")
+        assertText("We sent a 6-digit code to new@example.com")
+        keep("email-code")
+        app.typeText("424242")
+        assertText("Email changed to n")
+        XCTAssertTrue(app.staticTexts["Confirm It's You"].waitForNonExistence(timeout: 5))
+        // Nothing invisible lies above the page.
+        tap("Change Password, Password")
+        assertText("Repeat the new password")
+        app.buttons["Close"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Change, Username"].firstMatch.waitForExistence(timeout: 10))
+    }
+
+    func testALinkOfAnAnswerOpensAnotherAnswer() {
+        launch("/help#fair-use")
+        assertText("30 questions a day")
+        keep("help-part")
+    }
+
     func testSupportIsReachableWithoutAnAccount() {
         for (route, text) in [("/help", "Help"), ("/contact", "Contact"), ("/privacy", "Privacy"), ("/licenses", "In This App")] {
             launch(route, as: "signed-out")

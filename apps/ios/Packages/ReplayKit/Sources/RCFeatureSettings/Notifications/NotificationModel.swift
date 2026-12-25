@@ -15,6 +15,7 @@ final class NotificationModel {
     private(set) var isAsking = false
     private(set) var isTesting = false
     private(set) var isMovingZone = false
+    private(set) var zoneProblem: String?
     private(set) var testNote: String?
     /// The zone that the reminders use; nil for who has no training plan.
     private(set) var zone: String?
@@ -120,9 +121,15 @@ final class NotificationModel {
     }
 
     func useDeviceZone() async {
+        guard !isMovingZone else { return }
         isMovingZone = true
-        zone = (try? await services.api.value(.updateTrainPrefs(TrainPrefsPatch(timeZone: deviceZone))))?.timeZone ?? zone
-        isMovingZone = false
+        zoneProblem = nil
+        defer { isMovingZone = false }
+        do {
+            zone = try await services.api.value(.updateTrainPrefs(TrainPrefsPatch(timeZone: deviceZone))).timeZone
+        } catch {
+            if error.code != .cancelled { zoneProblem = "Couldn't change the time zone. Try again." }
+        }
     }
 
     private var ref: String? { services.session.me?.user.ref }

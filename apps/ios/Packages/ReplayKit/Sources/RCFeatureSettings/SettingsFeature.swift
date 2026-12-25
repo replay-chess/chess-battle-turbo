@@ -4,7 +4,7 @@ import SwiftUI
 
 /// Settings, help, contact and the legal pages (docs/native/analysis/11).
 ///
-/// Routes: .settings, .blockedPlayers, .help, .contact, .howWeGrade, .legal, .lichessCallback. The app's shell draws
+/// Routes: .settings, .blockedPlayers, .help, .helpPart, .contact, .howWeGrade, .legal, .lichessCallback. The app's shell draws
 /// .account, .privacyChoices, .maintenance and .updateRequired.
 public enum SettingsFeature: FeatureModule {
     public static func screen(for route: AppRoute) -> some View {
@@ -14,6 +14,7 @@ public enum SettingsFeature: FeatureModule {
         case .lichessCallback: SettingsScreen(section: .connected)
         case .blockedPlayers: BlockedPlayersScreen()
         case .help: HelpScreen()
+        case .helpPart(let part): HelpScreen(part: part)
         case .contact: ContactScreen()
         case .howWeGrade: HowWeGradeScreen()
         case .legal(let page): LegalScreen(page: page)

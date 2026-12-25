@@ -22,29 +22,31 @@ final class LichessSignIn: NSObject {
     nonisolated static let redirect = "tech.playchess.app:/lichess"
 
     private var session: ASWebAuthenticationSession?
+    private var waiting: CheckedContinuation<Result<URL, Failure>, Never>?
 
     func exchange(for config: AppConfig, context: LinkContext) async throws(Failure) -> LichessExchange {
         let request = LichessAuthorization(clientID: config.environment == .production ? "playchess.tech" : "replay-chess-dev")
-        let answer: Result<URL, Failure> = await withCheckedContinuation { continuation in
-            let session = ASWebAuthenticationSession(url: request.url, callbackURLScheme: Self.scheme) { url, error in
-                if let url {
-                    continuation.resume(returning: .success(url))
-                } else {
-                    let isCancelled = (error as? ASWebAuthenticationSessionError)?.code == .canceledLogin
-                    continuation.resume(returning: .failure(isCancelled ? .cancelled : .unreachable))
-                }
+        finish(.failure(.cancelled))
+        let answer = await withCheckedContinuation { continuation in
+            waiting = continuation
+            // The system answers on a thread of its choice, and after a failed start it may answer too.
+            let session = ASWebAuthenticationSession(url: request.url, callbackURLScheme: Self.scheme) { @Sendable url, error in
+                let isCancelled = (error as? ASWebAuthenticationSessionError)?.code == .canceledLogin
+                let answer: Result<URL, Failure> = url.map { .success($0) } ?? .failure(isCancelled ? .cancelled : .unreachable)
+                Task { @MainActor in self.finish(answer) }
             }
             session.presentationContextProvider = self
             self.session = session
-            if !session.start() { continuation.resume(returning: .failure(.unreachable)) }
+            if !session.start() { finish(.failure(.unreachable)) }
         }
-        session = nil
         let code = try request.code(from: try answer.get())
         return LichessExchange(code: code, codeVerifier: request.verifier, redirectUri: Self.redirect, context: context)
     }
 
-    func cancel() {
-        session?.cancel()
+    /// The first answer counts.
+    private func finish(_ answer: Result<URL, Failure>) {
+        waiting?.resume(returning: answer)
+        waiting = nil
         session = nil
     }
 }

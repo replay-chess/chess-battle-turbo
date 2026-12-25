@@ -4,8 +4,12 @@ import SwiftUI
 
 /// `.help`: search, topics, answers, and the way to a person.
 struct HelpScreen: View {
+    /// A topic or an answer that a link asked for.
+    var part: String?
+
     @Environment(\.services) private var services
     @Environment(\.navigator) private var navigator
+    @Environment(\.rcReduceMotion) private var reduceMotion
     @State private var content: HelpContent?
     @State private var failed = false
     @State private var query = ""
@@ -13,6 +17,12 @@ struct HelpScreen: View {
     @State private var open: String?
 
     var body: some View {
+        ScrollViewReader { reader in page(reader) }
+            .topBarTitle("Help")
+            .task { await load() }
+    }
+
+    private func page(_ reader: ScrollViewProxy) -> some View {
         SettingsPage(spacing: RCSpacing.s16) {
             Text(verbatim: "Help").rcTextStyle(RCType.title(screenHeight: RCScreen.height)).foregroundStyle(RCColor.text)
                 .accessibilityAddTraits(.isHeader)
@@ -33,9 +43,9 @@ struct HelpScreen: View {
                     .scrollIndicators(.hidden)
                     .padding(.horizontal, -RCSpacing.screenMargin)
                 }
-                answers(content)
+                answers(content, reader)
                 stillStuck
-                if !isSearching { popular(content) }
+                if !isSearching { popular(content, reader) }
             } else if failed {
                 RCErrorState("Couldn't Load Help", message: "Check your connection and try again, or write to us.", style: .card) { await load() }
                 stillStuck
@@ -43,8 +53,8 @@ struct HelpScreen: View {
                 RCSkeletonGroup { VStack(spacing: RCSpacing.s12) { ForEach(0..<7, id: \.self) { _ in RCSkeleton(height: 44) } } }
             }
         }
-        .topBarTitle("Help")
-        .task { await load() }
+        // The answer of a link, once the texts are there.
+        .onChange(of: content == nil, initial: true) { if content != nil, let part { show(part: part, reader) } }
     }
 
     private var isSearching: Bool { !query.trimmingCharacters(in: .whitespaces).isEmpty }
@@ -64,9 +74,29 @@ struct HelpScreen: View {
         topic = topic ?? answer.topics.first?.id
     }
 
+    /// Opens a topic or an answer. False when there is no such part.
+    @discardableResult
+    private func show(part: String, opening id: String? = nil, _ reader: ScrollViewProxy) -> Bool {
+        guard let content, let place = HelpSearch.place(of: part, in: content) else { return false }
+        query = ""
+        topic = place.topic
+        open = place.answer ?? content.answers.first { $0.id == id && $0.topic == place.topic }?.id
+        let target = open ?? Self.answersID
+        Task { withAnimation(RCMotion.fade.animation(reduceMotion: reduceMotion)) { reader.scrollTo(target, anchor: .top) } }
+        return true
+    }
+
+    /// A link of an answer: another part of this page, or another screen.
+    private func follow(_ path: String, opening id: String? = nil, _ reader: ScrollViewProxy) {
+        if path.hasPrefix("/help#"), show(part: String(path.dropFirst(6)), opening: id, reader) { return }
+        navigator.open(path: path)
+    }
+
+    private static let answersID = "answers"
+
     // MARK: - Parts
 
-    @ViewBuilder private func answers(_ content: HelpContent) -> some View {
+    @ViewBuilder private func answers(_ content: HelpContent, _ reader: ScrollViewProxy) -> some View {
         let found = isSearching ? HelpSearch.find(query, in: content.answers) : content.answers.filter { $0.topic == topic }
         if found.isEmpty {
             RCEmptyState("No Answers for “\(query.trimmingCharacters(in: .whitespaces))”", message: "Try other words, or ask us.", style: .card)
@@ -74,11 +104,13 @@ struct HelpScreen: View {
             VStack(spacing: 0) {
                 ForEach(found) { answer in
                     if answer.id != found.first?.id { RCRule(RCColor.borderSubtle) }
-                    HelpAnswer(answer: answer, isOpen: open == answer.id) { open = open == answer.id ? nil : answer.id } follow: { navigator.open(path: $0) }
+                    HelpAnswer(answer: answer, isOpen: open == answer.id) { open = open == answer.id ? nil : answer.id } follow: { follow($0, reader) }
+                        .id(answer.id)
                 }
             }
             .background(RCColor.surface, ignoresSafeAreaEdges: [])
             .overlay { Rectangle().strokeBorder(RCColor.border, lineWidth: RCStroke.hairline) }
+            .id(Self.answersID)
         }
     }
 
@@ -96,12 +128,12 @@ struct HelpScreen: View {
         }
     }
 
-    @ViewBuilder private func popular(_ content: HelpContent) -> some View {
+    @ViewBuilder private func popular(_ content: HelpContent, _ reader: ScrollViewProxy) -> some View {
         if !content.popular.isEmpty {
             VStack(alignment: .leading, spacing: RCSpacing.s8) {
                 overline("Popular")
                 ForEach(content.popular) { item in
-                    RCCard(action: (item.title, { follow(item) })) {
+                    RCCard(action: (item.title, { follow(services.session.me == nil ? item.href : item.signedInHref ?? item.href, opening: item.id, reader) })) {
                         VStack(alignment: .leading, spacing: RCSpacing.s4) {
                             overline(item.label)
                             Text(verbatim: item.title).rcTextStyle(RCType.rowTitle).foregroundStyle(RCColor.text)
@@ -114,23 +146,18 @@ struct HelpScreen: View {
         }
     }
 
-    private func follow(_ item: HelpContent.Popular) {
-        let path = services.session.me == nil ? item.href : item.signedInHref ?? item.href
-        // A part of this page.
-        if path.hasPrefix("/help"), let part = path.split(separator: "#").dropFirst().first {
-            topic = String(part)
-            open = item.id
-        } else {
-            navigator.open(path: path)
-        }
-    }
-
     private func overline(_ text: String) -> some View {
         Text(verbatim: text).rcTextStyle(RCType.overline).foregroundStyle(RCColor.textSoft)
     }
 }
 
 enum HelpSearch {
+    /// Where a part of the page is: the topic itself, or an answer and its topic.
+    static func place(of part: String, in content: HelpContent) -> (topic: String, answer: String?)? {
+        if let answer = content.answers.first(where: { $0.id == part }) { return (answer.topic, answer.id) }
+        return content.topics.contains { $0.id == part } ? (part, nil) : nil
+    }
+
     /// Answers with every word, those with the words in the question first.
     static func find(_ query: String, in answers: [HelpContent.Answer]) -> [HelpContent.Answer] {
         let words = query.split(whereSeparator: \.isWhitespace).map(String.init)

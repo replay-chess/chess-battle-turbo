@@ -54,6 +54,8 @@ final class StepUp {
         factor = nil
         problem = nil
         secret = ""
+        waiting?.resume(returning: false)
+        waiting = nil
         isAsking = true
         return await withCheckedContinuation { waiting = $0 }
     }
@@ -160,15 +162,18 @@ final class StepUp {
 }
 
 extension View {
-    /// Shows the question of `stepUp` above this view. Put it inside a sheet when the action starts there.
-    func asksToConfirm(_ stepUp: StepUp) -> some View { modifier(StepUpSheet(stepUp: stepUp)) }
+    /// Shows the question of `stepUp` above this view. Put it inside a sheet when the action starts there, and then switch
+    /// it off below the sheet: only one of them may answer.
+    func asksToConfirm(_ stepUp: StepUp, isOn: Bool = true) -> some View { modifier(StepUpSheet(stepUp: stepUp, isOn: isOn)) }
 }
 
 private struct StepUpSheet: ViewModifier {
-    @Bindable var stepUp: StepUp
+    let stepUp: StepUp
+    let isOn: Bool
 
     func body(content: Content) -> some View {
-        content.rcSheet(isPresented: $stepUp.isAsking, title: "Security", onClosed: stepUp.closed) { StepUpForm(stepUp: stepUp) }
+        let isAsking = Binding { isOn && stepUp.isAsking } set: { if isOn { stepUp.isAsking = $0 } }
+        content.rcSheet(isPresented: isAsking, title: "Security", onClosed: stepUp.closed) { StepUpForm(stepUp: stepUp) }
     }
 }
 
@@ -196,6 +201,8 @@ private struct StepUpForm: View {
                 form(factor)
             } else if let problem = stepUp.problem {
                 RCBanner(problem, kind: .bad)
+                // The question itself did not arrive.
+                if stepUp.stage == nil { RCButton("Try Again", kind: .secondary, fills: true) { Task { await stepUp.begin() } } }
             } else {
                 HStack(spacing: RCSpacing.s12) {
                     RCSpinner()

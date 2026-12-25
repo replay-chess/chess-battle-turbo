@@ -54,6 +54,47 @@ struct StepUpTests {
     }
 }
 
+@MainActor
+@Suite("Changing the way to sign in")
+struct SignInTests {
+    @Test("Clerk names the shortest password that it takes")
+    func shortest() {
+        let long = SecurityFailure(code: "form_password_length_too_short", words: "Passwords must be 15 characters or more.")
+        #expect(long == .shortPassword(15))
+        #expect(PasswordSheet.problem(for: long).text == "Use at least 15 characters.")
+        #expect(SecurityFailure(code: "form_password_length_too_short") == .shortPassword(nil))
+        #expect(PasswordSheet.check(new: "12345678", repeated: "12345678") == nil)
+        #expect(PasswordSheet.check(new: "12345678", repeated: "12345678", least: 15)?.text == "Use at least 15 characters.")
+    }
+
+    @Test("a question that could not be asked can be asked again")
+    func again() async {
+        let security = UnreachableSecurity()
+        let stepUp = StepUp(security: security)
+        await stepUp.begin()
+        #expect(stepUp.stage == nil && stepUp.problem != nil)
+        security.isReachable = true
+        await stepUp.begin()
+        #expect(stepUp.factor == .password && stepUp.problem == nil)
+    }
+
+    private final class UnreachableSecurity: AccountSecurity {
+        var isReachable = false
+        let methods = SignInMethods()
+        func beginStepUp() async throws(SecurityFailure) -> StepUpStage {
+            if !isReachable { throw .offline }
+            return .first([.password])
+        }
+        func sendCode(for factor: StepUpFactor, second: Bool) async throws(SecurityFailure) {}
+        func confirm(_ factor: StepUpFactor, second: Bool, with secret: String) async throws(SecurityFailure) -> StepUpStage { .done }
+        func renewToken() async {}
+        func startEmailChange(to email: String) async throws(SecurityFailure) {}
+        func resendEmailCode() async throws(SecurityFailure) {}
+        func confirmEmailChange(code: String) async throws(SecurityFailure) {}
+        func savePassword(current: String?, new: String) async throws(SecurityFailure) {}
+    }
+}
+
 /// The fixtures, but the account can be deleted once the person has confirmed that it is them.
 private actor DeletionServer: APIClientProtocol {
     private let fixtures: any APIClientProtocol
@@ -202,6 +243,64 @@ struct TrainingTests {
         #expect(TrainingModel.patch(from: TrainingPlan(), to: new) == TrainPrefsPatch(releaseHour: 9))
     }
 
+    @Test("more new positions than positions are refused with a word")
+    func cap() async throws {
+        let model = TrainingModel(services: try await AppServices.loadedFixtures("member-default"), delay: .zero)
+        await model.load()
+        model.change { $0.bankDailyCap = 5 }
+        #expect(model.prefs.newPerDay == 5)
+        model.change { $0.newPerDay = 10 }
+        #expect(model.prefs.newPerDay == 5 && model.capProblem == "Use no more than 5.")
+        model.change { $0.newPerDay = 3 }
+        #expect(model.capProblem == nil && model.prefs.newPerDay == 3)
+    }
+
+    @Test("quick changes are sent one after another, and the last one stays")
+    func quick() async throws {
+        let fixtures = try await AppServices.loadedFixtures("member-default")
+        let server = PlanServer(fixtures.api)
+        let services = AppServices(config: fixtures.config, api: server, session: fixtures.session, prefs: fixtures.prefs)
+        let model = TrainingModel(services: services, delay: .zero)
+        await model.load()
+        for hour in [9, 10, 11] {
+            model.change { $0.releaseHour = hour }
+            try? await Task.sleep(for: .milliseconds(8))
+        }
+        for _ in 0..<400 {
+            if await server.stored == 11, model.showsSaved { break }
+            try? await Task.sleep(for: .milliseconds(5))
+        }
+        #expect(await server.stored == 11 && model.prefs.releaseHour == 11)
+        #expect(await server.mostAtOnce == 1)
+    }
+
+    /// Answers a change of the plan slowly, with what it stored.
+    private actor PlanServer: APIClientProtocol {
+        private let fixtures: any APIClientProtocol
+        private(set) var stored = 8
+        private(set) var mostAtOnce = 0
+        private var now = 0
+
+        init(_ fixtures: any APIClientProtocol) { self.fixtures = fixtures }
+
+        func send<Value: Decodable & Sendable>(_ request: APIRequest<Value>) async throws(APIError) -> APIResponse<Value> {
+            guard request.method == .patch, let patch = request.body as? TrainPrefsPatch else { return try await fixtures.send(request) }
+            now += 1
+            mostAtOnce = max(mostAtOnce, now)
+            try? await Task.sleep(for: .milliseconds(20))
+            now -= 1
+            stored = patch.releaseHour ?? stored
+            let plan = try await fixtures.send(.trainPrefs())
+            var answer = plan.value
+            answer.releaseHour = stored
+            guard let value = answer as? Value else { throw APIError(code: .internal) }
+            return APIResponse(value: value)
+        }
+
+        func data(_ request: APIRequest<Data>) async throws(APIError) -> APIResponse<Data> { try await fixtures.data(request) }
+        nonisolated func events(_ request: APIRequest<ServerSentEvent>) -> AsyncThrowingStream<ServerSentEvent, any Error> { fixtures.events(request) }
+    }
+
     @Test("zones are found by city and by offset; two names of one clock are the same")
     func zones() {
         let zones = TimeZones.all()
@@ -252,6 +351,16 @@ struct SupportTests {
         #expect(found.first?.q.localizedCaseInsensitiveContains("delete") == true)
         #expect(HelpSearch.find("xylophone", in: help.answers).isEmpty)
         #expect(HelpSearch.find("  ", in: help.answers).count == help.answers.count)
+    }
+
+    @Test("every link of an answer to another part of Help finds its topic, and so does Why? of Connected accounts")
+    func parts() async throws {
+        let help = try await AppServices.loadedFixtures("member-default").api.value(.help())
+        #expect(HelpSearch.place(of: "coach-review", in: help).map { "\($0.topic) \($0.answer ?? "-")" } == "coach-review -")
+        #expect(HelpSearch.place(of: "fair-use", in: help).map { "\($0.topic) \($0.answer ?? "-")" } == "coach-review fair-use")
+        #expect(HelpSearch.place(of: "nothing", in: help) == nil)
+        let links = help.answers.flatMap(\.links).map(\.href) + help.popular.flatMap { [$0.href, $0.signedInHref ?? ""] } + ["/help#what-we-import"]
+        for link in links where link.hasPrefix("/help#") { #expect(HelpSearch.place(of: String(link.dropFirst(6)), in: help) != nil, "\(link)") }
     }
 
     @Test("a message about a bug names the app and the device, unless the person says no")

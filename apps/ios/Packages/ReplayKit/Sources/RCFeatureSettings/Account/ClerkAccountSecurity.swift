@@ -111,7 +111,7 @@ final class ClerkAccountSecurity: AccountSecurity {
         } catch let error as SecurityFailure {
             throw error
         } catch let error as ClerkAPIError {
-            throw SecurityFailure(code: error.code)
+            throw SecurityFailure(code: error.code, words: error.longMessage ?? error.message)
         } catch let error as URLError where [.notConnectedToInternet, .networkConnectionLost, .timedOut].contains(error.code) {
             throw .offline
         } catch {

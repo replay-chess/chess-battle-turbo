@@ -9,6 +9,7 @@ final class AccountModel {
     private(set) var export: DataExport?
     private(set) var failed = false
     private(set) var methods: SignInMethods
+    private(set) var isChangingVisibility = false
     private(set) var isRequesting = false
     private(set) var isDownloading = false
     private(set) var exportProblem: String?
@@ -60,7 +61,10 @@ final class AccountModel {
     // MARK: - Who can see
 
     func setVisibility(_ visibility: ProfileVisibility) async {
-        guard let before = profile, before.visibility != visibility else { return }
+        // One at a time: the last answer must be about the last choice.
+        guard let before = profile, before.visibility != visibility, !isChangingVisibility else { return }
+        isChangingVisibility = true
+        defer { isChangingVisibility = false }
         profile?.visibility = visibility
         do {
             profile = try await services.api.value(.updateProfile(ProfilePatch(visibility: visibility)))

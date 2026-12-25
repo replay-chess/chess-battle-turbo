@@ -12,6 +12,9 @@ struct LegalScreen: View {
     @State private var document: LegalDocument?
     @State private var failed = false
     @State private var showsContents = false
+    @State private var showsDeletion = false
+    /// A link of the sheet, followed when the sheet has left.
+    @State private var next: URL?
 
     var body: some View {
         ScrollViewReader { reader in
@@ -42,6 +45,15 @@ struct LegalScreen: View {
             return .handled
         })
         .tint(RCColor.text)
+        .rcSheet(isPresented: $showsDeletion, title: "Your account", height: .large, onClosed: { if let next { follow(next) } }) {
+            DeletionText()
+                .environment(\.openURL, OpenURLAction { url in
+                    next = url
+                    showsDeletion = false
+                    return .handled
+                })
+                .tint(RCColor.text)
+        }
         .topBarTitle(page.title)
         .task { await load() }
     }
@@ -87,7 +99,44 @@ struct LegalScreen: View {
 
     /// Our own paths stay inside the app.
     private func follow(_ url: URL) {
-        if url.scheme == nil || url.scheme == LegalRuns.pathScheme { navigator.open(path: url.path()) } else { navigator.openSystemURL(url) }
+        next = nil
+        guard url.scheme == nil || url.scheme == LegalRuns.pathScheme else { return navigator.openSystemURL(url) }
+        // Who is signed in deletes the account in Settings; everybody else reads how it is done.
+        guard url.path() == "/delete-account" else { return navigator.open(path: url.path()) }
+        if services.session.me == nil { showsDeletion = true } else { navigator.push(.settings(.account)) }
+    }
+}
+
+/// How an account is deleted by who cannot sign in: the same words as the page on our site.
+private struct DeletionText: View {
+    @Environment(\.services) private var services
+    @State private var document: LegalDocument?
+    @State private var failed = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: RCSpacing.s24) {
+            if let document {
+                Text(verbatim: document.title).rcTextStyle(RCType.sectionSerif).foregroundStyle(RCColor.text).accessibilityAddTraits(.isHeader)
+                ForEach(Array(document.sections.enumerated()), id: \.element.id) { index, section in
+                    LegalSectionView(number: index + 1, section: section)
+                }
+            } else if failed {
+                RCErrorState("Couldn't Load This Page", message: "Check your connection and try again.", style: .card) { await load() }
+            } else {
+                RCSkeletonGroup { VStack(alignment: .leading, spacing: RCSpacing.s12) { ForEach(0..<9, id: \.self) { _ in RCSkeleton(height: 16) } } }
+            }
+        }
+        .task { await load() }
+    }
+
+    private func load() async {
+        let request = APIRequest.legal(.deleteAccount)
+        document = await services.api.cached(request)?.value ?? document
+        do {
+            document = try await services.api.value(request)
+        } catch {
+            if error.code != .cancelled { failed = document == nil }
+        }
     }
 }
 

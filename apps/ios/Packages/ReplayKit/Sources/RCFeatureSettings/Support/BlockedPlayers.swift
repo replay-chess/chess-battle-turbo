@@ -53,7 +53,7 @@ struct BlockedPlayersScreen: View {
             .accessibilityElement(children: .combine)
             // Without a name there is nothing to unblock by: the account is gone.
             if let name = player.username {
-                RCButton("Unblock", kind: .secondary, size: .small, isLoading: busy.contains(name), loadingTitle: "…") { Task { await unblock(player, name) } }
+                RCButton("Unblock", kind: .secondary, size: .small, isLoading: busy.contains(name), loadingTitle: "Unblocking…") { Task { await unblock(player, name) } }
                     .accessibilityLabel("Unblock \(player.displayName)")
             }
         }
@@ -92,7 +92,10 @@ struct BlockedPlayersScreen: View {
             withAnimation { list?.removeAll { $0 == player } }
             toasts?.show(.undo("\(player.displayName) unblocked") {
                 Task {
-                    guard (try? await services.api.value(.block(name))) != nil else { return }
+                    guard (try? await services.api.value(.block(name))) != nil else {
+                        toasts?.show("Couldn't update the block. Try again.", kind: .error)
+                        return
+                    }
                     withAnimation { list?.insert(player, at: min(index, list?.count ?? 0)) }
                 }
             })
