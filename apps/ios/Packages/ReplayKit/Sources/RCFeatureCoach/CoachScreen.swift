@@ -132,7 +132,11 @@ struct CoachScreen: View {
         case .locked(let reason): 
             if model.context == nil {
                 page {
-                    members(reason).padding(RCSpacing.sheetPadding)
+                    VStack(alignment: .leading, spacing: RCSpacing.s16) {
+                        picture
+                        members(reason)
+                    }
+                    .padding(RCSpacing.sheetPadding)
                         .background(RCColor.surface, ignoresSafeAreaEdges: [])
                         .overlay { Rectangle().strokeBorder(RCColor.border, lineWidth: RCStroke.hairline).allowsHitTesting(false) }
                         .frame(maxWidth: RCSize.readableMaxWidth)
@@ -292,6 +296,10 @@ struct CoachScreen: View {
             }
     }
 
+    private var picture: some View {
+        RCArt.coach.image.resizable().scaledToFit().frame(width: 72, height: 72).accessibilityHidden(true)
+    }
+
     @ViewBuilder private var intro: some View {
         if let starter = model.view?.starter, !starter.sentences.isEmpty {
             HStack(alignment: .top, spacing: RCSpacing.sheetGap) {
@@ -307,6 +315,7 @@ struct CoachScreen: View {
             .accessibilityElement(children: .combine)
         } else if model.phase != .notReady {
             VStack(alignment: .leading, spacing: RCSpacing.s8) {
+                picture
                 Text(model.isGeneral ? "What would you like to know about your games?" : "What would you like to know about this position?")
                     .rcTextStyle(RCType.heading).foregroundStyle(RCColor.text).accessibilityAddTraits(.isHeader)
                 Text(verbatim: (model.canAskWhatIf ? "Ask in your own words, pick a question below, or play a move on the board to ask “what if”. " : "Ask in your own words, or pick a question below. ") + CoachText.checked)

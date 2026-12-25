@@ -38,7 +38,9 @@ struct MembersOnly: View {
 
     var body: some View {
         let text = MembersOnlyText(reason)
+        let art = reason == .trialAvailable ? RCArt.membership : .membershipEnded
         VStack(alignment: .leading, spacing: RCSpacing.s16) {
+            art.image.resizable().scaledToFit().frame(width: 72, height: 72).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: RCSpacing.s4) {
                 Text(verbatim: text.title).rcTextStyle(RCType.paywallHead).foregroundStyle(RCColor.text).accessibilityAddTraits(.isHeader)
                 Text(verbatim: text.message).rcTextStyle(RCType.buttonSecondary).foregroundStyle(RCColor.textSoft)
