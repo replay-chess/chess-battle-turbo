@@ -248,7 +248,7 @@ struct OpeningsView: View {
         if let run = model.run {
             TrainerBar {
                 if run.isComplete {
-                    Text("Grade it above to get the next line").rcTextStyle(RCType.overline).foregroundStyle(RCColor.textSoft)
+                    Text("Grade it above to get the next line").rcTextStyle(RCType.overline, capped: true).foregroundStyle(RCColor.textSoft)
                 } else {
                     ButtonRow {
                         RCButton(run.showsMove ? "Move Shown" : "Show Move", icon: .hint, kind: .secondary, size: .large, fills: true) { model.showMove() }

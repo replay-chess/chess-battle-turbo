@@ -65,6 +65,7 @@ struct SummaryScreen: View {
     @State private var width: CGFloat = 0
     @Environment(\.services) private var services
     @Environment(\.navigator) private var navigator
+    @Environment(\.dynamicTypeSize) private var textSize
 
     init(_ services: AppServices, ref: String, graded: Int) { _model = State(initialValue: SummaryModel(services, ref: ref, graded: graded)) }
 
@@ -88,7 +89,7 @@ struct SummaryScreen: View {
                 .frame(maxWidth: isWide ? 1000 : 620)
                 .frame(maxWidth: .infinity)
             }
-            if let summary = model.summary.value, !isWide { BottomBar { next(summary) } }
+            if let summary = model.summary.value, isPinned { BottomBar { next(summary) } }
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .topBarBack(label: "Train") { navigator.popToRoot() }
@@ -101,6 +102,8 @@ struct SummaryScreen: View {
     }
 
     private var isWide: Bool { width >= 700 }
+    /// Very large buttons would leave no room for the page: they go to its end.
+    private var isPinned: Bool { !isWide && !textSize.isAccessibilitySize }
 
     @ViewBuilder private func content(_ summary: SessionSummary) -> some View {
         if isWide {
@@ -121,6 +124,7 @@ struct SummaryScreen: View {
                 head(summary)
                 grades(summary)
                 themes(summary)
+                if !isPinned { next(summary) }
             }
         }
     }

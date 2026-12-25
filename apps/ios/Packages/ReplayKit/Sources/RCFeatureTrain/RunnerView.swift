@@ -198,7 +198,7 @@ struct RunnerView: View {
                 switch run.phase {
                 case .graded:
                     Text(verbatim: "Grade it above to get the next \(model.isPuzzles ? "puzzle" : "position")")
-                        .rcTextStyle(RCType.overline).foregroundStyle(RCColor.textSoft).multilineTextAlignment(.center)
+                        .rcTextStyle(RCType.overline, capped: true).foregroundStyle(RCColor.textSoft).multilineTextAlignment(.center)
                 case .wrong:
                     ButtonRow {
                         RCButton("Try Again", icon: .undo, size: .large, fills: true) { model.tryAgain() }

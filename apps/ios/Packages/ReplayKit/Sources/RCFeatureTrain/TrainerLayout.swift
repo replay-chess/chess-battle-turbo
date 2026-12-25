@@ -24,7 +24,7 @@ struct TrainerRoom: Equatable {
 }
 
 /// What the sheet scrolls to by itself.
-enum TrainerLayoutMark { case grades }
+enum TrainerLayoutMark { case top, grades }
 
 /// Status, board, a line, a sheet that scrolls, a bar. Both trainers have it.
 struct TrainerLayout<Status: View, Stage: View, Line: View, Sheet: View, Bar: View>: View {
@@ -41,7 +41,9 @@ struct TrainerLayout<Status: View, Stage: View, Line: View, Sheet: View, Bar: Vi
     var body: some View {
         ScrollViewReader { scroll in
             layout.task(id: showsGrades) {
-                guard showsGrades, (try? await Task.sleep(for: .milliseconds(250))) != nil else { return }
+                // With very large text the page has scrolled away from the board of the next item.
+                guard showsGrades else { return textSize.isAccessibilitySize ? scroll.scrollTo(TrainerLayoutMark.top, anchor: .top) : () }
+                guard (try? await Task.sleep(for: .milliseconds(250))) != nil else { return }
                 withAnimation(RCMotion.fade.animation(reduceMotion: reduceMotion)) {
                     scroll.scrollTo(TrainerLayoutMark.grades, anchor: textSize.isAccessibilitySize ? .top : .bottom)
                 }
@@ -75,7 +77,7 @@ struct TrainerLayout<Status: View, Stage: View, Line: View, Sheet: View, Bar: Vi
                 VStack(spacing: 0) {
                     ScrollView {
                         VStack(spacing: RCSpacing.s12) {
-                            status(room).padding(.horizontal, RCSpacing.screenMargin)
+                            status(room).padding(.horizontal, RCSpacing.screenMargin).id(TrainerLayoutMark.top)
                             stage(room).frame(width: room.board, height: room.board)
                             line().padding(.horizontal, RCSpacing.screenMargin)
                             sheet(room).padding(RCSpacing.screenMargin).frame(maxWidth: .infinity, alignment: .leading)
@@ -112,6 +114,7 @@ struct TrainerLayout<Status: View, Stage: View, Line: View, Sheet: View, Bar: Vi
 /// The bar of a trainer: 56 high on the surface colour, higher when large text puts its buttons in a column.
 struct TrainerBar<Content: View>: View {
     @ViewBuilder let content: () -> Content
+    @State private var height = RCSize.controlBar
 
     var body: some View {
         content()
@@ -120,7 +123,8 @@ struct TrainerBar<Content: View>: View {
             .frame(maxWidth: .infinity, minHeight: RCSize.controlBar)
             .background(RCColor.surface, ignoresSafeAreaEdges: .bottom)
             .overlay(alignment: .top) { RCRule() }
-            .rcToastInset(RCSize.controlBar)
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
+            .rcToastInset(height)
     }
 }
 
