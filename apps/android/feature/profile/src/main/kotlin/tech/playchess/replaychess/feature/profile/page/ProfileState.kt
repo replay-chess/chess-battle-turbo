@@ -1,6 +1,7 @@
 package tech.playchess.replaychess.feature.profile.page
 
 import androidx.compose.runtime.Immutable
+import tech.playchess.replaychess.core.data.api.ApiError
 import tech.playchess.replaychess.core.data.model.GameResult
 import tech.playchess.replaychess.core.data.model.GameRow
 import tech.playchess.replaychess.core.data.model.MeData
@@ -27,7 +28,7 @@ internal sealed interface Who {
 internal sealed interface Page {
     data object Loading : Page
 
-    data object Failed : Page
+    data class Failed(val error: ApiError, val failures: Int) : Page
 
     /** Nobody has this name. For the own page: no username was chosen yet. */
     data object Missing : Page
@@ -81,7 +82,6 @@ internal data class ProfileState(
     val milestones: Part<Milestones>? = null,
     val games: GamesList = GamesList(),
     val blocking: Boolean = false,
-    val refreshing: Boolean = false,
 ) {
     val profile: PlayerProfile? get() = (page as? Page.Loaded)?.profile
     val name: String get() = profile?.player?.displayName?.ifEmpty { profile?.player?.username } ?: "this player"

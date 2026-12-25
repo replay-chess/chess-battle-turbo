@@ -55,7 +55,6 @@ import tech.playchess.replaychess.core.data.route.AppRoute
 import tech.playchess.replaychess.core.data.route.SettingsSection
 import tech.playchess.replaychess.core.data.service.LocalAppServices
 import tech.playchess.replaychess.core.data.service.me
-import tech.playchess.replaychess.core.designsystem.component.RcAction
 import tech.playchess.replaychess.core.designsystem.component.RcAvatarView
 import tech.playchess.replaychess.core.designsystem.component.RcBanner
 import tech.playchess.replaychess.core.designsystem.component.RcBannerTone
@@ -64,9 +63,9 @@ import tech.playchess.replaychess.core.designsystem.component.RcButton
 import tech.playchess.replaychess.core.designsystem.component.RcButtonSize
 import tech.playchess.replaychess.core.designsystem.component.RcButtonVariant
 import tech.playchess.replaychess.core.designsystem.component.RcCard
-import tech.playchess.replaychess.core.designsystem.component.RcErrorState
 import tech.playchess.replaychess.core.designsystem.component.RcField
 import tech.playchess.replaychess.core.designsystem.component.RcIconImage
+import tech.playchess.replaychess.core.designsystem.component.RcLoadFailure
 import tech.playchess.replaychess.core.designsystem.component.RcOverline
 import tech.playchess.replaychess.core.designsystem.component.RcRadioCard
 import tech.playchess.replaychess.core.designsystem.component.RcRadioGroup
@@ -169,9 +168,9 @@ internal fun EditProfileContent(state: EditState, name: TextFieldState, bio: Tex
             Column(Modifier.onPage(FormWidth).padding(vertical = RcSpacing.s16), verticalArrangement = Arrangement.spacedBy(RcSpacing.s24)) {
                 when {
                     state.saved != null -> Form(state, draft, name, bio, seed, actions)
-                    state.failed -> RcErrorState(
-                        "Couldn't Load Your Profile", "Check your connection and try again.",
-                        action = RcAction("Try Again", RcIcon.Retry, onClick = actions.retry),
+                    state.failure != null -> RcLoadFailure(
+                        state.failure.title, state.failure.message,
+                        isOffline = state.failure.isOffline, waitSeconds = state.failure.waitSeconds, onRetry = actions.retry,
                     )
                     else -> Loading()
                 }

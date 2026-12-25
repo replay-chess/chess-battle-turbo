@@ -79,7 +79,7 @@ internal fun LazyListScope.games(state: ProfileState, actions: ProfileActions) {
                 ProfileGameRow(row, state.isOwn, state.signedIn, Modifier.onPage(), first = index == 0)
             }
             when {
-                games.failed -> item("more-failed") { PartError(actions.moreGames, Modifier.onPage(), "Couldn't load more games.") }
+                games.failed -> item("more-failed") { PartError(actions.moreGames, Modifier.onPage(), "Couldn’t load more games.") }
                 games.cursor != null -> item("more") {
                     LaunchedEffect(games.cursor) { actions.moreGames() }
                     Box(Modifier.onPage().heightIn(min = RcSize.rowHub), contentAlignment = Alignment.Center) { RcSpinner() }

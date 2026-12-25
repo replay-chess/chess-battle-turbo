@@ -39,13 +39,15 @@ import tech.playchess.replaychess.core.data.route.ProfileTab
 import tech.playchess.replaychess.core.data.route.RatingPool
 import tech.playchess.replaychess.core.data.route.ReportTarget
 import tech.playchess.replaychess.core.data.route.SettingsSection
+import tech.playchess.replaychess.core.data.service.LoadFailure
 import tech.playchess.replaychess.core.designsystem.component.RcAction
 import tech.playchess.replaychess.core.designsystem.component.RcEmptyState
-import tech.playchess.replaychess.core.designsystem.component.RcErrorState
 import tech.playchess.replaychess.core.designsystem.component.RcIconButton
+import tech.playchess.replaychess.core.designsystem.component.RcLoadFailure
 import tech.playchess.replaychess.core.designsystem.component.RcMenu
 import tech.playchess.replaychess.core.designsystem.component.RcMenuItem
 import tech.playchess.replaychess.core.designsystem.component.RcOption
+import tech.playchess.replaychess.core.designsystem.component.RcPullToRefresh
 import tech.playchess.replaychess.core.designsystem.component.RcTabs
 import tech.playchess.replaychess.core.designsystem.component.RcText
 import tech.playchess.replaychess.core.designsystem.component.rcEdges
@@ -62,7 +64,6 @@ import tech.playchess.replaychess.core.designsystem.shell.RcToastKind
 import tech.playchess.replaychess.core.designsystem.shell.RcTopBarContent
 import tech.playchess.replaychess.core.designsystem.theme.RcTheme
 import tech.playchess.replaychess.core.realtime.user.PlayerPresence
-import tech.playchess.replaychess.feature.profile.ui.Refreshable
 import tech.playchess.replaychess.feature.profile.ui.isLargeText
 import tech.playchess.replaychess.feature.profile.ui.onPage
 
@@ -94,7 +95,7 @@ internal fun ProfileScreen(who: Who, tab: ProfileTab? = null, pool: RatingPool? 
                     overlays.dialog(
                         RcDialog(
                             title = "Block ${state.name}?",
-                            text = "They can't challenge you and you won't be paired with them. They aren't told.",
+                            text = "They can’t challenge you and you won’t be paired with them. They aren’t told.",
                             confirmLabel = "Block",
                             onConfirm = { block(true) },
                         ),
@@ -123,8 +124,8 @@ internal fun ProfileScreen(who: Who, tab: ProfileTab? = null, pool: RatingPool? 
 
 private fun RcOverlays.sayBlocked(name: String, blocked: Boolean, worked: Boolean, undo: () -> Unit) = toast(
     when {
-        !worked -> RcToast("Couldn't update the block. Try again.", RcToastKind.Error)
-        blocked -> RcToast("$name blocked. They can't challenge you or be paired with you.", RcToastKind.Undo, "Undo", undo)
+        !worked -> RcToast("Couldn’t update the block. Try again.", RcToastKind.Error)
+        blocked -> RcToast("$name blocked. They can’t challenge you or be paired with you.", RcToastKind.Undo, "Undo", undo)
         else -> RcToast("$name unblocked.", RcToastKind.Success)
     },
 )
@@ -137,7 +138,7 @@ private fun Context.share(link: String) {
 /** What the page can ask for. Where a tap leads goes through [LocalNavigator]. */
 internal class ProfileActions(
     val retry: () -> Unit = {},
-    val refresh: () -> Unit = {},
+    val refresh: suspend () -> Unit = {},
     val openTab: (ProfileTab) -> Unit = {},
     val choosePool: (TimeClass) -> Unit = {},
     val list: (Outcome) -> Unit = {},
@@ -192,16 +193,15 @@ internal fun ProfileContent(
     // The tabs stay where they are; what is below them starts at its top.
     LaunchedEffect(tab) { if (list.firstVisibleItemIndex >= TABS_AT) list.scrollToItem(TABS_AT) }
     val isLimited = state.isLimited
-    Refreshable(state.refreshing, actions.refresh, Modifier.fillMaxSize().background(RcTheme.colors.bg)) {
+    RcPullToRefresh(actions.refresh, Modifier.fillMaxSize().background(RcTheme.colors.bg)) {
         LazyColumn(Modifier.fillMaxSize().testTag("profile"), list, contentPadding = PaddingValues(bottom = RcSpacing.s32)) {
             when (val page = state.page) {
                 Page.Loading -> item("loading") { ProfileSkeleton(Modifier.onPage().padding(top = RcSpacing.s8)) }
-                Page.Failed -> item("failed") {
-                    RcErrorState(
-                        "Couldn't Load This Profile",
-                        "Check your connection and try again.",
-                        Modifier.padding(top = RcSpacing.s32),
-                        action = RcAction("Try Again", RcIcon.Retry, onClick = actions.retry),
+                is Page.Failed -> item("failed") {
+                    val failure = LoadFailure.of(page.error, if (state.isOwn) "your profile" else "this profile", page.failures)
+                    RcLoadFailure(
+                        failure.title, failure.message, Modifier.padding(top = RcSpacing.s32),
+                        failure.isOffline, failure.waitSeconds, onRetry = actions.retry,
                     )
                 }
                 Page.Missing -> item("missing") { if (state.isOwn) NoUsername() else PlayerNotFound(state.who, state.signedIn) }
@@ -247,6 +247,7 @@ internal fun ProfileTabs(selected: ProfileTab, onSelect: (ProfileTab) -> Unit) {
                 Box(
                     Modifier
                         .weight(1f)
+                        .testTag("profile-tab-${tab.key}")
                         .heightIn(min = RcSize.touchTarget)
                         .then(if (on) Modifier.rcEdges(colors.accent, bottom = true, width = RcStroke.rule) else Modifier)
                         .selectable(on, role = Role.Tab) { onSelect(tab) },

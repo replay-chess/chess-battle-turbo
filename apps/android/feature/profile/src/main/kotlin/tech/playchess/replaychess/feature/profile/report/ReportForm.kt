@@ -27,7 +27,7 @@ internal data class ReportForm(
         get() = when (target) {
             is ReportTarget.Tournament -> target.name
             is ReportTarget.Game -> "About this game"
-            is ReportTarget.CoachAnswer -> "The coach's answers are written by AI. Tell us what is wrong with this one."
+            is ReportTarget.CoachAnswer -> "The coach’s answers are written by AI. Tell us what is wrong with this one."
             else -> null
         }
 
@@ -68,7 +68,7 @@ internal data class ReportForm(
         fun gameLabel(playedAt: String): String = "Your game of ${ProfileText.day(playedAt)}"
 
         fun problem(error: ApiError): String {
-            if (error.code != ApiErrorCode.RATE_LIMITED) return "Couldn't send the report. Try again."
+            if (error.code != ApiErrorCode.RATE_LIMITED) return "Couldn’t send the report. Try again."
             val seconds = error.retryAfterSeconds ?: return "Too many reports. Try again later."
             return "Too many reports. Try again in ${((seconds + 59) / 60).coerceAtLeast(1)} min."
         }

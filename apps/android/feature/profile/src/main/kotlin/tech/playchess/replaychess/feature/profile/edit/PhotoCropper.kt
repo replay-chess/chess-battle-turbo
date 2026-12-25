@@ -42,6 +42,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import tech.playchess.replaychess.core.designsystem.component.RcButton
+import tech.playchess.replaychess.core.designsystem.component.RcButtonRow
 import tech.playchess.replaychess.core.designsystem.component.RcButtonSize
 import tech.playchess.replaychess.core.designsystem.component.RcButtonVariant
 import tech.playchess.replaychess.core.designsystem.component.RcSlider
@@ -50,7 +51,6 @@ import tech.playchess.replaychess.core.designsystem.generated.RcSpacing
 import tech.playchess.replaychess.core.designsystem.generated.RcStroke
 import tech.playchess.replaychess.core.designsystem.generated.RcTextRole
 import tech.playchess.replaychess.core.designsystem.theme.RcTheme
-import tech.playchess.replaychess.feature.profile.ui.ButtonRow
 import tech.playchess.replaychess.feature.profile.ui.onPage
 import kotlin.math.roundToInt
 
@@ -79,11 +79,10 @@ internal fun PhotoCropper(photo: Bitmap, onUse: (Rect) -> Unit, onCancel: () -> 
                 crop.zoom, { crop = crop.zoomed(it) }, 1f..SquareCrop.MAX_ZOOM, "Zoom",
                 Modifier.fillMaxWidth(), step = 0.1f, valueText = { "${(it * 100).roundToInt()} percent" },
             )
-            ButtonRow(
-                Modifier,
-                { RcButton("Cancel", onCancel, it, RcButtonVariant.Secondary, RcButtonSize.Large) },
-                { RcButton("Use Photo", { onUse(crop.square) }, it.testTag("photo-use"), size = RcButtonSize.Large) },
-            )
+            RcButtonRow(Modifier.fillMaxWidth()) {
+                RcButton("Cancel", onCancel, variant = RcButtonVariant.Secondary, size = RcButtonSize.Large)
+                RcButton("Use Photo", { onUse(crop.square) }, Modifier.testTag("photo-use"), size = RcButtonSize.Large)
+            }
         }
     }
 

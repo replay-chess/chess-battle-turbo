@@ -145,7 +145,7 @@ private fun RatingCard(state: ProfileState, profile: PlayerProfile, actions: Pro
                 if (profile.states.newUser) emptyList() else history.chart(), history.aria, height = ChartHeight,
                 emptyText = emptyChart(state.isOwn),
             )
-            part == Part.Failed -> PartError({ actions.openTab(ProfileTab.Overview) }, text = "Couldn't load the rating.")
+            part == Part.Failed -> PartError({ actions.openTab(ProfileTab.Overview) }, text = "Couldn’t load the rating.")
             profile.states.newUser || rating == null -> RcRatingChart(emptyList(), "", height = ChartHeight, emptyText = emptyChart(state.isOwn))
             else -> RcSkeletonRegion { RcSkeleton(Modifier.fillMaxWidth().height(ChartHeight)) }
         }
@@ -167,7 +167,7 @@ private fun Together(name: String, games: HeadToHead?, modifier: Modifier) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(RcSpacing.s8)) {
         RcOverline("You vs $name")
         if (games == null || games.wins + games.draws + games.losses == 0) {
-            RcText("You haven't played each other yet.", RcTextRole.ButtonSecondary, color = colors.textSoft)
+            RcText("You haven’t played each other yet.", RcTextRole.ButtonSecondary, color = colors.textSoft)
             return@Column
         }
         ResultTiles(
@@ -179,7 +179,7 @@ private fun Together(name: String, games: HeadToHead?, modifier: Modifier) {
             Modifier.clearAndSetSemantics { contentDescription = "You against $name: ${ProfileText.score(games)}" },
         )
         games.last?.let { last ->
-            if (last.summary.isNotEmpty()) RcText(last.summary, RcTextRole.Ui, color = colors.textSoft)
+            if (last.summary.isNotEmpty()) RcText(last.summary, RcTextRole.Overline, color = colors.textSoft)
             RcButton(
                 "Review Your Last Game Together",
                 { if (last.href.isEmpty() || !navigator.open(last.href)) navigator.push(AppRoute.Review(last.gameRef)) },
@@ -194,7 +194,7 @@ private fun Together(name: String, games: HeadToHead?, modifier: Modifier) {
 @Composable
 private fun Strengths(overview: ProfileOverview, modifier: Modifier) = RcCard(modifier, gap = RcSpacing.s12) {
     val colors = RcTheme.colors
-    RcText("Strengths and Weaknesses", RcTextRole.NavTitle, Modifier.semantics { heading() }, color = colors.text)
+    RcText("Strengths and Weaknesses", RcTextRole.Button, Modifier.semantics { heading() }, color = colors.text)
     val facts = overview.strengths
     if (facts != null) {
         Fact("Costs you most", facts.costsMost)
@@ -221,7 +221,7 @@ private fun Fact(title: String, text: String) {
 @Composable
 private fun BringHistory(modifier: Modifier) = RcCard(modifier, gap = RcSpacing.s12) {
     val navigator = LocalNavigator.current
-    RcText("Bring Your History", RcTextRole.NavTitle, Modifier.semantics { heading() }, color = RcTheme.colors.text)
+    RcText("Bring Your History", RcTextRole.Button, Modifier.semantics { heading() }, color = RcTheme.colors.text)
     RcText(
         "Link Chess.com or Lichess and the coach reads every game you have played there.",
         RcTextRole.ButtonSecondary,

@@ -32,13 +32,13 @@ import tech.playchess.replaychess.core.data.route.PlaySetup
 import tech.playchess.replaychess.core.data.route.PlayTab
 import tech.playchess.replaychess.core.data.route.SettingsSection
 import tech.playchess.replaychess.core.designsystem.component.RcButton
+import tech.playchess.replaychess.core.designsystem.component.RcButtonRow
 import tech.playchess.replaychess.core.designsystem.component.RcButtonSize
 import tech.playchess.replaychess.core.designsystem.component.RcButtonVariant
 import tech.playchess.replaychess.core.designsystem.component.RcCard
 import tech.playchess.replaychess.core.designsystem.component.RcEmptyCard
 import tech.playchess.replaychess.core.designsystem.component.RcSkeleton
 import tech.playchess.replaychess.core.designsystem.component.RcSkeletonRegion
-import tech.playchess.replaychess.core.designsystem.component.RcSkeletonRow
 import tech.playchess.replaychess.core.designsystem.component.RcText
 import tech.playchess.replaychess.core.designsystem.generated.RcIcon
 import tech.playchess.replaychess.core.designsystem.generated.RcSize
@@ -48,7 +48,6 @@ import tech.playchess.replaychess.core.designsystem.theme.RcTheme
 import tech.playchess.replaychess.core.realtime.user.PlayerPresence
 import tech.playchess.replaychess.feature.profile.ProfileText
 import tech.playchess.replaychess.feature.profile.title
-import tech.playchess.replaychess.feature.profile.ui.ButtonRow
 import tech.playchess.replaychess.feature.profile.ui.PlayerAvatar
 import tech.playchess.replaychess.feature.profile.ui.isLargeText
 import java.util.Locale
@@ -155,7 +154,7 @@ private fun Actions(state: ProfileState, username: String, online: PlayerPresenc
         !state.signedIn -> GuestCard(state.name)
         state.isBlocked -> RcCard(padding = RcSpacing.cardPaddingCompact, gap = RcSpacing.s12) {
             RcText(
-                "You blocked ${state.name}. They can't challenge you or be paired with you.",
+                "You blocked ${state.name}. They can’t challenge you or be paired with you.",
                 RcTextRole.ButtonSecondary,
                 color = RcTheme.colors.text,
             )
@@ -165,19 +164,18 @@ private fun Actions(state: ProfileState, username: String, online: PlayerPresenc
             )
         }
         state.isSelf -> RcText("This is how others see your profile.", RcTextRole.Ui, color = RcTheme.colors.textSoft)
-        state.canChallenge || watched != null -> {
-            val challenge: @Composable (Modifier) -> Unit = { modifier ->
+        state.canChallenge || watched != null -> RcButtonRow(Modifier.fillMaxWidth()) {
+            if (state.canChallenge) {
                 RcButton(
                     "Challenge",
                     { navigator.push(AppRoute.Play(PlaySetup(PlayTab.Friend, opponent = username.lowercase(Locale.ROOT)))) },
-                    modifier.testTag("profile-challenge"),
+                    Modifier.testTag("profile-challenge"),
                     icon = RcIcon.TabPlay,
                 )
             }
-            val watch: @Composable (Modifier) -> Unit = { modifier ->
-                RcButton("Watch Live", { watched?.let { navigator.push(AppRoute.Game(it)) } }, modifier, RcButtonVariant.Secondary, icon = RcIcon.Spectate)
+            if (watched != null) {
+                RcButton("Watch Live", { navigator.push(AppRoute.Game(watched)) }, variant = RcButtonVariant.Secondary, icon = RcIcon.Spectate)
             }
-            ButtonRow(buttons = listOfNotNull(challenge.takeIf { state.canChallenge }, watch.takeIf { watched != null }).toTypedArray())
         }
         state.viewer?.relation == PlayerRelation.NonMember -> RcButton(
             PaywallWords.of(PaywallReason.Required).button,
@@ -191,7 +189,7 @@ private fun Actions(state: ProfileState, username: String, online: PlayerPresenc
 @Composable
 private fun GuestCard(name: String) = RcCard(gap = RcSpacing.s12) {
     val navigator = LocalNavigator.current
-    RcText("Play $name From a Legend Position", RcTextRole.NavTitle, Modifier.semantics { heading() }, color = RcTheme.colors.text)
+    RcText("Play $name From a Legend Position", RcTextRole.Button, Modifier.semantics { heading() }, color = RcTheme.colors.text)
     RcText(
         "ReplayChess coaches you from your own games. Create an account to challenge $name and keep your history.",
         RcTextRole.ButtonSecondary,
@@ -226,6 +224,3 @@ internal fun ProfileSkeleton(modifier: Modifier = Modifier) = RcSkeletonRegion(m
         SkeletonRows()
     }
 }
-
-@Composable
-internal fun SkeletonRows(rows: Int = 5) = Column { repeat(rows) { RcSkeletonRow() } }

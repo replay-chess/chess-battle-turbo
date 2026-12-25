@@ -58,9 +58,9 @@ internal fun ReportSheet(target: ReportTarget) {
             model.block { worked ->
                 if (worked) {
                     navigator.pop()
-                    overlays.toast(RcToast("$name blocked. They can't challenge you or be paired with you.", RcToastKind.Success))
+                    overlays.toast(RcToast("$name blocked. They can’t challenge you or be paired with you.", RcToastKind.Success))
                 } else {
-                    overlays.toast(RcToast("Couldn't update the block. Try again.", RcToastKind.Error))
+                    overlays.toast(RcToast("Couldn’t update the block. Try again.", RcToastKind.Error))
                 }
             }
         },
@@ -143,7 +143,7 @@ private fun Thanks(state: ReportState, onBlock: () -> Unit) {
     RcText("Thanks. We review every report.", RcTextRole.Body, color = RcTheme.colors.text)
     if (player != null && state.blocked == false) {
         RcText(
-            "You can also block ${player.name}. They can't challenge you or be paired with you, and they aren't told.",
+            "You can also block ${player.name}. They can’t challenge you or be paired with you, and they aren’t told.",
             RcTextRole.ButtonSecondary,
             color = RcTheme.colors.textSoft,
         )

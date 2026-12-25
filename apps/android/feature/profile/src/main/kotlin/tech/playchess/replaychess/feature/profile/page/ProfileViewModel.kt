@@ -80,6 +80,7 @@ internal class ProfileViewModel @AssistedInject constructor(
     private var loading: Job? = null
     private var listing: Job? = null
     private var usedTicket: String? = null
+    private var failures = 0
 
     init {
         viewModelScope.launch {
@@ -104,14 +105,12 @@ internal class ProfileViewModel @AssistedInject constructor(
         load()
     }
 
-    fun refresh() {
-        mutable.update { it.copy(refreshing = true) }
-        load(fresh = true)
-    }
+    /** Returns when the page is new. */
+    suspend fun refresh() = load(fresh = true).join()
 
-    private fun load(fresh: Boolean = false) {
+    private fun load(fresh: Boolean = false): Job {
         loading?.cancel()
-        loading = viewModelScope.launch {
+        return viewModelScope.launch {
             try {
                 if (who == Who.Me && mutable.value.profile == null) api.cached(ProfileApi.overview())?.let { show(it.data) }
                 show(api.send(request()).data)
@@ -122,14 +121,12 @@ internal class ProfileViewModel @AssistedInject constructor(
                 mutable.update {
                     when {
                         isMissing -> it.copy(page = Page.Missing)
-                        it.profile == null -> it.copy(page = Page.Failed)
+                        it.profile == null -> it.copy(page = Page.Failed(e.error, ++failures))
                         else -> it
                     }
                 }
-            } finally {
-                mutable.update { it.copy(refreshing = false) }
             }
-        }
+        }.also { loading = it }
     }
 
     private fun request(): ApiRequest<PlayerProfile> = when (who) {

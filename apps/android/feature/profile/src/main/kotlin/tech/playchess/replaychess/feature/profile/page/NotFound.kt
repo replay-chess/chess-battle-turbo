@@ -124,7 +124,7 @@ internal fun PlayerNotFound(missing: String?, query: TextFieldState, found: Play
         RcSearchField(query, "Search players", Modifier.testTag("player-search"))
         when (found) {
             PlayerSearchViewModel.Found.Nothing -> Unit
-            PlayerSearchViewModel.Found.Failed -> PartError(onRetry, text = "The search didn't work.")
+            PlayerSearchViewModel.Found.Failed -> PartError(onRetry, text = "The search didn’t work.")
             is PlayerSearchViewModel.Found.Players -> if (found.rows.isEmpty()) {
                 RcText("No players match.", RcTextRole.ButtonSecondary, color = colors.textSoft)
             } else {

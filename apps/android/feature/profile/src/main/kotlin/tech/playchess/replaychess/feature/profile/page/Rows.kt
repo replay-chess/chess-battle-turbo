@@ -37,6 +37,7 @@ import tech.playchess.replaychess.core.designsystem.chart.rcSigned
 import tech.playchess.replaychess.core.designsystem.component.RcArtImage
 import tech.playchess.replaychess.core.designsystem.component.RcIconImage
 import tech.playchess.replaychess.core.designsystem.component.RcProgressBar
+import tech.playchess.replaychess.core.designsystem.component.RcSkeleton
 import tech.playchess.replaychess.core.designsystem.component.RcTag
 import tech.playchess.replaychess.core.designsystem.component.RcText
 import tech.playchess.replaychess.core.designsystem.component.rcEdges
@@ -50,6 +51,7 @@ import tech.playchess.replaychess.core.designsystem.generated.RcTextRole
 import tech.playchess.replaychess.core.designsystem.theme.RcTheme
 import tech.playchess.replaychess.feature.profile.ProfileText
 import tech.playchess.replaychess.feature.profile.art
+import tech.playchess.replaychess.feature.profile.icon
 import tech.playchess.replaychess.feature.profile.ui.isLargeText
 
 private val MiniBoard: Dp = 48.dp
@@ -135,7 +137,7 @@ internal fun MilestoneRow(item: Milestone, signedIn: Boolean, modifier: Modifier
                 RcTextRole.Overline,
                 color = colors.textSoft,
             )
-            RcText(item.title, RcTextRole.NavTitle, color = colors.text)
+            RcText(item.title, RcTextRole.Button, color = colors.text)
             item.detail?.let { RcText(it, RcTextRole.Ui, color = colors.textSoft) }
             if (reachedAt == null) {
                 RcProgressBar(
@@ -160,8 +162,29 @@ private fun MilestonePictureOf(item: Milestone) {
     ) {
         when {
             fen != null -> RcMiniBoard(fen, "", size = MilestonePicture)
-            art != null -> RcArtImage(art, size = MilestonePicture)
-            else -> Box(Modifier.size(MilestonePicture).background(RcTheme.colors.fill))
+            art != null && art.isAvailable -> RcArtImage(art, size = MilestonePicture)
+            else -> Box(Modifier.size(MilestonePicture).background(RcTheme.colors.fill), contentAlignment = Alignment.Center) {
+                RcIconImage(item.icon, size = RcSize.iconTab, tint = RcTheme.colors.text)
+            }
+        }
+    }
+}
+
+/** Rows that load, in the places of the real ones. */
+@Composable
+internal fun SkeletonRows(rows: Int = 5) = Column {
+    repeat(rows) {
+        Row(
+            Modifier.fillMaxWidth().padding(vertical = RcSpacing.s8),
+            horizontalArrangement = Arrangement.spacedBy(RcSpacing.s12),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            RcSkeleton(Modifier.size(MiniBoard))
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(RcSpacing.s8)) {
+                RcSkeleton(Modifier.fillMaxWidth(0.5f).height(12.dp))
+                RcSkeleton(Modifier.fillMaxWidth(0.7f).height(10.dp))
+            }
+            RcSkeleton(Modifier.size(40.dp, 20.dp))
         }
     }
 }

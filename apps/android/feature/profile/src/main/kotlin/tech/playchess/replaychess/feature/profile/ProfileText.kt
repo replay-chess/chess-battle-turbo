@@ -12,6 +12,7 @@ import tech.playchess.replaychess.core.data.model.TimeClass
 import tech.playchess.replaychess.core.designsystem.chart.RcRatingPoint
 import tech.playchess.replaychess.core.designsystem.component.RcTone
 import tech.playchess.replaychess.core.designsystem.generated.RcArt
+import tech.playchess.replaychess.core.designsystem.generated.RcIcon
 import java.text.NumberFormat
 import java.time.Instant
 import java.time.ZoneId
@@ -124,4 +125,16 @@ internal val Milestone.art: RcArt?
         kind.startsWith("STREAK_") -> RcArt.MsStreak7
         kind.startsWith("BANK_FIXED_") -> RcArt.MsBank50
         else -> null
+    }
+
+/** While the picture of a milestone is not in the app. */
+internal val Milestone.icon: RcIcon
+    get() = when {
+        kind == "RATING_PEAK" -> RcIcon.Leader
+        kind == "MATE_LIKE_LEGEND" || kind == "LEGEND_SET" -> RcIcon.TabLearn
+        kind == "TOURNAMENT_PODIUM" -> RcIcon.Tournaments
+        kind.startsWith("STREAK_") -> RcIcon.Streak
+        kind.startsWith("BANK_FIXED_") -> RcIcon.MistakeBank
+        kind.contains("REVIEW") -> RcIcon.TabReview
+        else -> RcIcon.Star
     }

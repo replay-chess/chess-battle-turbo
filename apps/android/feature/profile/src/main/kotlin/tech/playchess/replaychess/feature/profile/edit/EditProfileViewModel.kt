@@ -35,6 +35,7 @@ import tech.playchess.replaychess.core.data.model.AvatarChoice
 import tech.playchess.replaychess.core.data.model.MyProfile
 import tech.playchess.replaychess.core.data.model.ProfileChange
 import tech.playchess.replaychess.core.data.model.ProfileVisibility
+import tech.playchess.replaychess.core.data.service.LoadFailure
 import tech.playchess.replaychess.core.data.service.SessionStore
 import javax.inject.Inject
 
@@ -77,7 +78,7 @@ internal data class ProfileDraft(
 
 internal data class EditState(
     val saved: MyProfile? = null,
-    val failed: Boolean = false,
+    val failure: LoadFailure? = null,
     val country: String? = null,
     val visibility: ProfileVisibility = ProfileVisibility.Private,
     val picture: Picture = Picture.Keep,
@@ -116,7 +117,7 @@ internal data class EditState(
         saving -> "Saving…"
         uploading -> "Uploading your photo."
         !isValid(draft) -> "Fix the highlighted fields to save."
-        unsaved == draft -> "Couldn't save your changes. Nothing was lost."
+        unsaved == draft -> "Couldn’t save your changes. Nothing was lost."
         isDirty(draft) -> "You have unsaved changes."
         savedOnce -> "All changes saved."
         else -> "No changes yet."
@@ -162,18 +163,20 @@ internal class EditProfileViewModel @Inject constructor(
     val state: StateFlow<EditState> = mutable.asStateFlow()
     val name = TextFieldState()
     val bio = TextFieldState()
+    private var failures = 0
 
     init {
         load()
     }
 
     fun load() {
-        mutable.update { it.copy(failed = false) }
+        mutable.update { it.copy(failure = null) }
         viewModelScope.launch {
             try {
                 show(api.send(ProfileApi.profile()).data)
-            } catch (_: ApiException) {
-                mutable.update { it.copy(failed = true) }
+            } catch (e: ApiException) {
+                failures++
+                mutable.update { it.copy(failure = LoadFailure.of(e.error, "your profile", failures)) }
             }
         }
     }
@@ -209,7 +212,7 @@ internal class EditProfileViewModel @Inject constructor(
         viewModelScope.launch {
             val photo = photos.read(uri)
             mutable.update {
-                it.copy(photo = photo, uploadProblem = if (photo == null) "This picture can't be read. Choose another one." else null)
+                it.copy(photo = photo, uploadProblem = if (photo == null) "This picture can’t be read. Choose another one." else null)
             }
         }
     }
