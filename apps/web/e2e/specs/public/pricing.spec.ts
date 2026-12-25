@@ -13,6 +13,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { mergeTests, type Page } from "@playwright/test";
 import { test as authTest } from "../../fixtures/auth";
 import { leasePersona } from "../../fixtures/lease";
+import { letterEmail } from "../../fixtures/users";
 import { expect, test as telemetryTest } from "../../fixtures/telemetry";
 import { signInViaPricing as signIn } from "./_lib/sign-in";
 import { e2eDatabaseUrl } from "../review/_lib/review";
@@ -216,7 +217,8 @@ test.describe("pricing v3 one viewport on desktop and iPad landscape @p11", () =
 
 test.describe("pricing v3 signed in @p11", () => {
   test("user Q (trial used): Start Coaching, billing starts today @state:V3Pricing.trial_used", async ({ page }) => {
-    await signIn(page, process.env.E2E_USER_Q_EMAIL!);
+    // letterEmail: the E2E_USER_Q_EMAIL secret, else Q's standard address (CI has no such secret: run 51739328910).
+    await signIn(page, letterEmail("Q"));
     await openPricing(page);
     await expect(visible(page, "pricing-cta")).toHaveText(/Start Coaching/);
     await expect(visible(page, "pricing-trial-terms")).toHaveText("Your free trial has been used. Billing starts today.");

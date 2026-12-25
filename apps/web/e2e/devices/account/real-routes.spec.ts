@@ -58,14 +58,18 @@ test.describe("P10 real routes on devices", { tag: ["@p10"] }, () => {
     test.setTimeout(420_000);
     const { clerkSetup } = await import("@clerk/testing/playwright");
     await clerkSetup();
-    const { signIn } = await import("../../fixtures/auth");
+    const { refreshSessionClaims, signIn } = await import("../../fixtures/auth");
     const { leasePersona } = await import("../../fixtures/lease");
+    const { poolEmail, poolSlot } = await import("../../fixtures/users");
     const { userRowByEmail } = await import("../../specs/account/_profile");
+    await watchShifts(page);
+    // Sign in first, as routes.real.ts does: on a fresh database (CI's) the pool user's row exists only after its first
+    // sign-in, and the lease writes into that row (CI run 51739328910: "no users row for e2e-pool03…").
+    await signIn(page, poolEmail(poolSlot(testInfo.parallelIndex, 0)), "");
     const me = await leasePersona("p10-profile", testInfo);
+    await refreshSessionClaims(page);
     const row = await userRowByEmail(me.email);
     expect(row?.username, "the persona has a handle").toBeTruthy();
-    await watchShifts(page);
-    await signIn(page, me.email, "", { landing: "/settings" });
     const desktop = testInfo.project.name === "desktop-1440@100";
 
     const pages: { path: string; ready: string; name: string }[] = [

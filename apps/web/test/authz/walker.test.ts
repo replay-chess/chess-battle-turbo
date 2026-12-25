@@ -113,8 +113,14 @@ describe("authz walker: signed-out calls (AUTHZ_BASE_URL)", { skip: BASE_URL ? f
         const cdnShared = def.cache?.startsWith("public-") && (res.ok || res.status === 304);
         if (!cdnShared && !res.headers.get("x-request-id")) wrong.push(`${def.id}: no x-request-id`);
         if (cdnShared && res.headers.get("x-request-id")) wrong.push(`${def.id}: x-request-id on a CDN-shared response`);
-        if (!expectedAnonymous(def).includes(res.status)) {
-          wrong.push(`${def.method} ${urlPath} (${def.auth}): ${res.status}, expected ${expectedAnonymous(def).join("|")}`);
+        // A public or optional endpoint without a real sample is called with SAMPLE_ID and no query or body, so its own
+        // validation (400) or a missing row (404) is the right answer; what this walk proves is that a signed-out caller
+        // is never refused (401/402/403) and never breaks it (5xx). With a real sample (PUBLIC_SAMPLES) the exact status
+        // is required. (CI run 51739328910: the P9–P12 public routes answered 400/404 to the bare call.)
+        const open = (def.auth === "public" || def.auth === "optional") && !PUBLIC_SAMPLES[def.id];
+        const fine = open ? ![401, 402, 403].includes(res.status) && res.status < 500 : expectedAnonymous(def).includes(res.status);
+        if (!fine) {
+          wrong.push(`${def.method} ${urlPath} (${def.auth}): ${res.status}, expected ${open ? "no 401/402/403/5xx" : expectedAnonymous(def).join("|")}`);
         }
       }
     }

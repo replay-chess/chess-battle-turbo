@@ -931,6 +931,16 @@ jobs:
     if: github.event_name == 'pull_request' || contains(github.event.head_commit.message, '[full ci]')
     runs-on: blacksmith-4vcpu-ubuntu-2404
     timeout-minutes: 40
+    # An empty Postgres for the build: the Learn pages read the catalogue while collecting page data and fall back on
+    # missing tables, but an unreachable host fails `next build` ("Failed to collect page data for
+    # /legends/positions/[slug]", CI run 51739328910), as the verify job's empty service already avoids. The suites read
+    # no rows; the URL below is unchanged.
+    services:
+      db:
+        image: postgres:17-alpine
+        env: { POSTGRES_USER: ci, POSTGRES_PASSWORD: ci, POSTGRES_DB: none }
+        ports: ["5432:5432"]
+        options: --health-cmd pg_isready --health-interval 5s --health-retries 10
     env:
       # CI diagnostics: every local server tees its stdout+stderr into this directory (e2e/fixtures/server-logs.ts).
       E2E_LOG_DIR: ${{ github.workspace }}/ci-logs
@@ -998,6 +1008,16 @@ jobs:
     if: github.event_name == 'pull_request' || contains(github.event.head_commit.message, '[full ci]')
     runs-on: blacksmith-4vcpu-ubuntu-2404
     timeout-minutes: 45
+    # An empty Postgres for the build: the Learn pages read the catalogue while collecting page data and fall back on
+    # missing tables, but an unreachable host fails `next build` ("Failed to collect page data for
+    # /legends/positions/[slug]", CI run 51739328910), as the verify job's empty service already avoids. The suites read
+    # no rows; the URL below is unchanged.
+    services:
+      db:
+        image: postgres:17-alpine
+        env: { POSTGRES_USER: ci, POSTGRES_PASSWORD: ci, POSTGRES_DB: none }
+        ports: ["5432:5432"]
+        options: --health-cmd pg_isready --health-interval 5s --health-retries 10
     env:
       # CI diagnostics: every local server tees its stdout+stderr into this directory (e2e/fixtures/server-logs.ts).
       E2E_LOG_DIR: ${{ github.workspace }}/ci-logs
@@ -1743,13 +1763,17 @@ jobs:
           pnpm --filter @repo/db seed:openings
           pnpm --filter @repo/db seed:content -- --apply
           pnpm --filter @repo/db exec tsx seed/p12-dev.ts --apply
-      - name: Member A on the Docker database only (the e2e global setup's row; no Clerk call)
+      - name: Member A, and the read-only Q (trial used) and R, on the Docker database (the e2e global setup's rows)
+        # The non-member list spec signs in as Q, "whose trial is used": on a fresh database Q's row would be a new
+        # never-trialled account, so restore Q and R as the e2e global setup does (CI run 51739328910: Q was sent to
+        # /pricing instead of the list's free view).
         working-directory: apps/web
         run: >-
           pnpm exec tsx -e '(async () => { const { PrismaClient } = await import("@repo/db");
-          const { entitleUser } = await import("./e2e/scripts/provision-test-users.ts");
+          const { entitleUser, restoreReadOnlyUsers } = await import("./e2e/scripts/provision-test-users.ts");
           const { letterEmail } = await import("./e2e/fixtures/users.ts");
-          const db = new PrismaClient(); await entitleUser(db, "A", letterEmail("A"), null); await db.$disconnect(); })()'
+          const db = new PrismaClient(); await entitleUser(db, "A", letterEmail("A"), null);
+          await restoreReadOnlyUsers(db); await db.$disconnect(); })()'
       - name: Tournament screens one viewport, demo states, stress, axe, admin pages (builds .next-devices, serves :3100)
         run: pnpm --filter web exec playwright test -c playwright.devices.config.ts layout/tournaments.spec.ts
       - if: always()

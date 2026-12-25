@@ -60,7 +60,9 @@ test.describe("challenge @smoke @p9", () => {
     await clickReady(H, "challenge-copy");
     await expect(H.getByTestId("challenge-copied")).toContainText("Link copied");
     await expect(share).toHaveAttribute("data-state", "copied");
-    expect(await H.evaluate(() => navigator.clipboard.readText())).toBe(url);
+    // The copied text itself: Linux WebKit (CI's webkit-iphone) refuses navigator.clipboard.readText() even with the
+    // clipboard-read grant (NotAllowedError, CI run 51739328910); the copied state and its event are checked on both.
+    if (browserName !== "webkit") expect(await H.evaluate(() => navigator.clipboard.readText())).toBe(url);
     await telemetry.expect("challenge_link_copied", {}, { source: "client", count: 1 });
 
     await gotoOk(I, `/join/${code}`);
