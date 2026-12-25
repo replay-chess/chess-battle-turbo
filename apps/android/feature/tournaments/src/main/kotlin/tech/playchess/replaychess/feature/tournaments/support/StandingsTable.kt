@@ -10,6 +10,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -53,22 +54,25 @@ internal fun Modifier.boxed(isFirst: Boolean = false, isLast: Boolean = false): 
 @Composable
 private fun numbers(width: Dp): Modifier = Modifier.width(width * LocalDensity.current.fontScale.coerceAtLeast(1f))
 
-/** "#  PLAYER  GP  PTS": the head of the table, for the running arena and for the results. */
+/** "#  PLAYER  GP  PTS": the head of the table, for the running arena and for the results. Large text has no columns. */
 @Composable
-internal fun StandingsHead(modifier: Modifier = Modifier) = Row(
-    modifier
-        .fillMaxWidth()
-        .heightIn(min = RcSize.buttonSmall)
-        .rcEdges(RcTheme.colors.border, bottom = true)
-        .clearAndSetSemantics {}
-        .padding(horizontal = RcSpacing.cardPaddingCompact),
-    Arrangement.spacedBy(RcSpacing.s8),
-    Alignment.CenterVertically,
-) {
-    Box(numbers(32.dp)) { RcOverline("#") }
-    Box(Modifier.weight(1f)) { RcOverline("Player") }
-    Box(numbers(32.dp), Alignment.CenterEnd) { RcOverline("GP") }
-    Box(numbers(40.dp), Alignment.CenterEnd) { RcOverline("Pts") }
+internal fun StandingsHead(modifier: Modifier = Modifier) {
+    if (isLargeText()) return
+    Row(
+        modifier
+            .fillMaxWidth()
+            .heightIn(min = RcSize.buttonSmall)
+            .rcEdges(RcTheme.colors.border, bottom = true)
+            .clearAndSetSemantics {}
+            .padding(horizontal = RcSpacing.cardPaddingCompact),
+        Arrangement.spacedBy(RcSpacing.s8),
+        Alignment.CenterVertically,
+    ) {
+        Box(numbers(32.dp)) { RcOverline("#") }
+        Box(Modifier.weight(1f)) { RcOverline("Player") }
+        Box(numbers(32.dp), Alignment.CenterEnd) { RcOverline("GP") }
+        Box(numbers(40.dp), Alignment.CenterEnd) { RcOverline("Pts") }
+    }
 }
 
 @Composable
@@ -104,21 +108,35 @@ internal fun StandingRowView(row: StandingRow, isMe: Boolean, onOpen: (Person) -
         Alignment.CenterVertically,
     ) {
         Box(numbers(32.dp)) { Number(row.rank, RcTextRole.ButtonSecondary, colors.textSoft) }
-        Row(Modifier.weight(1f), Arrangement.spacedBy(RcSpacing.s12), Alignment.CenterVertically) {
-            if (!isLargeText()) PersonAvatar(row.player, size = RcSize.avatarXS)
-            RcText(
-                if (isMe) "${row.player.displayName} (you)" else row.player.displayName,
-                if (isMe) RcTextRole.Button else RcTextRole.ButtonSecondary,
-                Modifier.weight(1f, fill = false),
-                color = colors.text,
-                maxLines = if (isLargeText()) 2 else 1,
-            )
-            if (row.fire) RcTag("2×", tone = RcTone.Warn)
+        if (isLargeText()) {
+            Column(Modifier.weight(1f)) {
+                PlayerName(row, isMe)
+                Row(horizontalArrangement = Arrangement.spacedBy(RcSpacing.s12), verticalAlignment = Alignment.CenterVertically) {
+                    val sums = "${ArenaCopy.points(row.score)} · ${ArenaCopy.games(row.games)}"
+                    RcText(sums, RcTextRole.Ui, Modifier.weight(1f, fill = false), color = colors.textSoft)
+                    if (row.fire) RcTag("2×", tone = RcTone.Warn)
+                }
+            }
+        } else {
+            Row(Modifier.weight(1f), Arrangement.spacedBy(RcSpacing.s12), Alignment.CenterVertically) {
+                PersonAvatar(row.player, size = RcSize.avatarXS)
+                PlayerName(row, isMe, Modifier.weight(1f, fill = false), maxLines = 1)
+                if (row.fire) RcTag("2×", tone = RcTone.Warn)
+            }
+            Box(numbers(32.dp), Alignment.CenterEnd) { RcText("${row.games}", RcTextRole.ButtonSecondary, color = colors.textSoft, maxLines = 1) }
+            Box(numbers(40.dp), Alignment.CenterEnd) { Number(row.score, RcTextRole.Button, colors.text) }
         }
-        Box(numbers(32.dp), Alignment.CenterEnd) { RcText("${row.games}", RcTextRole.ButtonSecondary, color = colors.textSoft, maxLines = 1) }
-        Box(numbers(40.dp), Alignment.CenterEnd) { Number(row.score, RcTextRole.Button, colors.text) }
     }
 }
+
+@Composable
+private fun PlayerName(row: StandingRow, isMe: Boolean, modifier: Modifier = Modifier, maxLines: Int = 2) = RcText(
+    if (isMe) "${row.player.displayName} (you)" else row.player.displayName,
+    if (isMe) RcTextRole.Button else RcTextRole.ButtonSecondary,
+    modifier,
+    color = RcTheme.colors.text,
+    maxLines = maxLines,
+)
 
 /** A number that fades into the next one. */
 @Composable

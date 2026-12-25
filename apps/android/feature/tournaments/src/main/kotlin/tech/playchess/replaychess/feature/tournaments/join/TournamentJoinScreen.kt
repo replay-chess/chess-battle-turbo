@@ -175,19 +175,19 @@ private fun Facts(card: TournamentCard, state: TournamentJoinState) {
     val end = card.endsMillis
     val start = when {
         state.join == JoinState.Finished -> "Finished" to ArenaCopy.day(card.finishedMillis)
-        state.join == JoinState.Cancelled -> "Starts in" to "–"
+        state.join == JoinState.Cancelled -> null
         isRunning && end != null -> "Ends" to ArenaCopy.time(end)
         isRunning -> "Started" to ArenaCopy.time(card.startsMillis)
         else -> "Starts in" to ArenaCopy.startsIn(state.untilStart)
     }
-    val facts = listOf(start, "Length" to "${card.durationMinutes} min", "Clock" to card.clock.label)
+    val facts = listOfNotNull(start, "Length" to "${card.durationMinutes} min", "Clock" to card.clock.label)
     if (isLargeText()) {
         Column(verticalArrangement = Arrangement.spacedBy(RcSpacing.s8)) {
-            facts.forEachIndexed { index, fact -> FactBox(fact, index == 0, Modifier.fillMaxWidth()) }
+            facts.forEach { fact -> FactBox(fact, fact == start, Modifier.fillMaxWidth()) }
         }
     } else {
         Row(Modifier.height(IntrinsicSize.Max), Arrangement.spacedBy(RcSpacing.s8)) {
-            facts.forEachIndexed { index, fact -> FactBox(fact, index == 0, Modifier.weight(1f).fillMaxHeight()) }
+            facts.forEach { fact -> FactBox(fact, fact == start, Modifier.weight(1f).fillMaxHeight()) }
         }
     }
 }

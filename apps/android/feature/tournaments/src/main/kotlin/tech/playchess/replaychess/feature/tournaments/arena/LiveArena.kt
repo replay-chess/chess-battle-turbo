@@ -351,7 +351,11 @@ private fun PairingCard(state: ArenaState, model: ArenaModel, modifier: Modifier
         when (view) {
             PairingView.Idle -> {
                 WideButton("Find Match", model::find, Modifier.testTag("find-match"), icon = RcIcon.TabPlay, enabled = state.canFind)
-                Soft(if (state.isConnected) ArenaCopy.streak(state.me?.row) else "Needs a connection.")
+                when {
+                    !state.isConnected -> Soft("Needs a connection.")
+                    // Large text needs the room for the table; "About This Arena" has the rules.
+                    !isLargeText() -> Soft(ArenaCopy.streak(state.me?.row))
+                }
             }
             PairingView.Searching -> {
                 Row(horizontalArrangement = Arrangement.spacedBy(RcSpacing.s12), verticalAlignment = Alignment.CenterVertically) {
@@ -408,7 +412,7 @@ private fun Opponent(state: ArenaState, title: String, note: String) = Row(
     if (opponent != null) PersonAvatar(opponent, size = RcSize.touchTarget)
     Column(Modifier.weight(1f), Arrangement.spacedBy(RcSpacing.s2)) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(RcSpacing.s6)) {
-            RcText(title, RcTextRole.NavTitle, Modifier.alignByBaseline(), color = RcTheme.colors.text)
+            RcText(title, RcTextRole.ButtonAuth, Modifier.alignByBaseline(), color = RcTheme.colors.text)
             opponent?.rating?.let { RcText("$it", RcTextRole.Rating, Modifier.alignByBaseline(), color = RcTheme.colors.textSoft) }
         }
         RcText(note, RcTextRole.Ui, color = RcTheme.colors.textSoft)

@@ -37,7 +37,6 @@ import kotlinx.coroutines.flow.drop
 import tech.playchess.replaychess.core.board.RcMiniBoard
 import tech.playchess.replaychess.core.data.model.InviteState
 import tech.playchess.replaychess.core.data.model.Participant
-import tech.playchess.replaychess.core.designsystem.component.RcAction
 import tech.playchess.replaychess.core.designsystem.component.RcBanner
 import tech.playchess.replaychess.core.designsystem.component.RcBannerTone
 import tech.playchess.replaychess.core.designsystem.component.RcBottomActions
@@ -45,7 +44,6 @@ import tech.playchess.replaychess.core.designsystem.component.RcButton
 import tech.playchess.replaychess.core.designsystem.component.RcButtonVariant
 import tech.playchess.replaychess.core.designsystem.component.RcCard
 import tech.playchess.replaychess.core.designsystem.component.RcDivider
-import tech.playchess.replaychess.core.designsystem.component.RcErrorState
 import tech.playchess.replaychess.core.designsystem.component.RcOverline
 import tech.playchess.replaychess.core.designsystem.component.RcProgressBar
 import tech.playchess.replaychess.core.designsystem.component.RcPullToRefresh
@@ -139,7 +137,7 @@ private fun FactsCard(state: ArenaState, model: ArenaModel) {
         val words = @Composable { modifier: Modifier ->
             Column(modifier, Arrangement.spacedBy(RcSpacing.s4)) {
                 RcOverline(if (card.positionsCount > 1) "First of ${card.positionsCount} positions" else "The position", heading = false)
-                RcText(first.label, RcTextRole.NavTitle, color = colors.text)
+                RcText(first.label, RcTextRole.ButtonAuth, color = colors.text)
                 RcText(listOfNotNull(first.note, ArenaCopy.STUDY_LINE).joinToString(" "), RcTextRole.Ui, color = colors.textSoft)
             }
         }
@@ -188,11 +186,12 @@ private fun LazyListScope.players(state: ArenaState, model: ArenaModel, search: 
     }
     when {
         state.participants == null && state.playersFailed -> item("players-failed") {
-            Box(Modifier.fillMaxWidth().boxed(isLast = true)) {
-                RcErrorState(
-                    "The Players Didn’t Load",
-                    "Check your connection and try again.",
-                    action = RcAction("Try Again", onClick = model::retryPlayers),
+            Box(Modifier.fillMaxWidth().boxed(isLast = true).padding(RcSpacing.cardPaddingCompact)) {
+                RcBanner(
+                    "The players didn’t load.",
+                    tone = RcBannerTone.Warn,
+                    actionLabel = "Try Again",
+                    onAction = model::retryPlayers,
                 )
             }
         }

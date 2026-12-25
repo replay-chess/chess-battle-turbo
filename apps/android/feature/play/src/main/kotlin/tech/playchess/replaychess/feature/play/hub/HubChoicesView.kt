@@ -362,7 +362,7 @@ private fun StartCard(state: HubState) {
     val words = @Composable { place: Modifier ->
         Column(place, Arrangement.spacedBy(RcSpacing.s2)) {
             RcOverline("Starting Position", heading = false)
-            RcText(preview.name, RcTextRole.NavTitle, color = colors.text)
+            RcText(preview.name, RcTextRole.ButtonAuth, color = colors.text)
             RcText(preview.note, RcTextRole.Ui, color = colors.textSoft)
             RcText("${state.clock.poolLabel} · ${state.selection.color.sentence}", RcTextRole.Rating, color = colors.text)
         }

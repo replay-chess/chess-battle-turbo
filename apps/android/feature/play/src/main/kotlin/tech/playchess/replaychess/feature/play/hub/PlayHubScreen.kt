@@ -185,7 +185,7 @@ private fun HubOpponentStrip(state: HubState) {
         RcAvatarView(opponent.initial, Modifier.clearAndSetSemantics {}, RcSize.avatarM, style = RcAvatarStyle.Ink)
         Column(Modifier.weight(1f)) {
             Row(horizontalArrangement = Arrangement.spacedBy(RcSpacing.s6)) {
-                RcText("vs ${opponent.name}", RcTextRole.NavTitle, Modifier.alignByBaseline(), color = colors.text)
+                RcText("vs ${opponent.name}", RcTextRole.ButtonAuth, Modifier.alignByBaseline(), color = colors.text)
                 RcText(state.clock.key, RcTextRole.Axis, Modifier.alignByBaseline(), color = colors.textSoft)
             }
             RcText(opponent.note, RcTextRole.Caption, color = colors.textSoft)

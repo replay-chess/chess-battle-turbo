@@ -253,7 +253,7 @@ private fun ArenaRowView(row: ArenaRow, now: Long, isSelected: Boolean, modifier
     ) {
         RcMiniBoard(row.card.source.fen, "", Modifier.clearAndSetSemantics {}, size = ROW_BOARD)
         Column(Modifier.weight(1f), Arrangement.spacedBy(RcSpacing.s2)) {
-            RcText(row.card.name, RcTextRole.NavTitle, color = colors.text)
+            RcText(row.card.name, RcTextRole.ButtonAuth, color = colors.text)
             RcText("${row.card.clock.label} · ${ArenaCopy.whenText(row.card, now)}", RcTextRole.Caption, color = colors.textSoft)
             if (large) tags(Alignment.Start)
         }

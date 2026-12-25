@@ -124,7 +124,7 @@ internal fun SharePositionForm(position: PositionToShare) {
         ) {
             RcMiniBoard(position.fen, "", orientation = position.side, size = 96.dp)
             Column(Modifier.weight(1f), Arrangement.spacedBy(RcSpacing.s2)) {
-                RcText(position.title, RcTextRole.NavTitle, color = colors.text)
+                RcText(position.title, RcTextRole.ButtonAuth, color = colors.text)
                 RcText(position.note, RcTextRole.Ui, color = colors.textSoft)
             }
         }
