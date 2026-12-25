@@ -267,9 +267,9 @@ const withBot = process.env.NEXT_PUBLIC_PUBLIC_V3 === "on" ? withBotId : (/** @t
 export default withSentryConfig(withBot(withMDX(withPWA(nextConfig))), {
   org: "replay-chess-uf",
   project: "replay-chess-web",
-  // fix-r24 A: one release name for the bundles and the source-map upload (`web@<build id>`, the same RC_SENTRY_RELEASE
-  // the Sentry.init calls set). Without a build id it is undefined and the plugin keeps its own detection.
-  release: { name: webSentryRelease(process.env) },
+  // No `release` here: giving the plugin a release name made the Vercel build run out of memory (two builds of
+  // cc5cde76 were killed after the Node.js source-map upload). The release reaches events through RC_SENTRY_RELEASE in
+  // the three Sentry.init calls, and uploaded source maps match by debug id, which needs no release.
   silent: !process.env.CI,
   widenClientFileUpload: true,
   tunnelRoute: "/monitoring",
