@@ -349,7 +349,7 @@ private fun SummaryFooter(model: ReviewModel) {
 private fun primary(model: ReviewModel): RcAction {
     val navigator = LocalNavigator.current
     return when (val stage = model.stage) {
-        is Stage.Queued, Stage.Running, is Stage.Writing, null -> RcAction("Analysing… ${model.progress.percent}%", enabled = false) { }
+        is Stage.Queued, Stage.Running, is Stage.Writing, null -> RcAction(ReviewCopy.analysing(model.progress.percent), enabled = false) { }
         is Stage.Failed ->
             if (stage.retryable) {
                 RcAction("Retry Analysis", RcIcon.Retry, loading = model.isRetrying, onClick = model::retry)

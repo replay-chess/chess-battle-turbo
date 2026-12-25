@@ -73,6 +73,7 @@ import tech.playchess.replaychess.core.designsystem.generated.RcMoveGrade
 import tech.playchess.replaychess.core.designsystem.generated.RcSpacing
 import tech.playchess.replaychess.core.designsystem.generated.RcTextRole
 import tech.playchess.replaychess.core.designsystem.theme.RcTheme
+import tech.playchess.replaychess.feature.review.game.ReviewCopy
 import tech.playchess.replaychess.feature.review.game.scoreText
 import tech.playchess.replaychess.feature.review.shared.BoardStage
 import tech.playchess.replaychess.feature.review.shared.CoachBlock
@@ -177,7 +178,7 @@ internal val SharedReview.meta: String
         } catch (_: DateTimeParseException) {
             playedOn
         }
-        return listOf(tcLabel, endLabel, day).filter(String::isNotEmpty).joinToString(" · ")
+        return listOf(tcLabel, ReviewCopy.unbroken(endLabel), day).filter(String::isNotEmpty).joinToString(" · ")
     }
 
 @Composable

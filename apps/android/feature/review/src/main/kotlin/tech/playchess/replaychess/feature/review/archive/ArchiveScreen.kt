@@ -30,7 +30,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
@@ -80,6 +79,7 @@ import tech.playchess.replaychess.core.designsystem.generated.RcStroke
 import tech.playchess.replaychess.core.designsystem.generated.RcTextRole
 import tech.playchess.replaychess.core.designsystem.theme.RcTheme
 import tech.playchess.replaychess.feature.review.shared.MembersOnly
+import tech.playchess.replaychess.feature.review.shared.isLargeText
 
 /** RV1, My Games: the first screen of the Review tab. */
 @Composable
@@ -197,10 +197,6 @@ private fun Modifier.changing(isChanging: Boolean): Modifier {
     val alpha by animateFloatAsState(if (isChanging) 0.6f else 1f, RcMotion.fade.spec(RcTheme.reduceMotion), label = "changing")
     return this.alpha(alpha)
 }
-
-/** From this font scale on a row has not enough width for its four parts beside each other. */
-@Composable
-internal fun isLargeText(): Boolean = LocalDensity.current.fontScale >= 1.4f
 
 @Composable
 private fun SearchLine(search: TextFieldState, filters: Int, onFilter: () -> Unit) {

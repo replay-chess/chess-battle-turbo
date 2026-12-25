@@ -128,7 +128,7 @@ private fun NoComparison(phase: CompareModel.Phase, onRetry: () -> Unit) = Stage
         else -> RcEmptyState(
             "No Comparison for This Game",
             "A comparison needs a game that started from a legend’s position.",
-            art = RcArt.EntryLegend,
+            art = RcArt.Legend,
             icon = RcIcon.Compare,
             action = RcAction("Back to the Review", onClick = navigator::pop),
         )

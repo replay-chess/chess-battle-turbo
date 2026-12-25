@@ -15,6 +15,7 @@ import tech.playchess.replaychess.core.data.model.ReviewPlayer
 import tech.playchess.replaychess.core.data.model.ShareLink
 import tech.playchess.replaychess.core.data.model.isoMillis
 import tech.playchess.replaychess.core.designsystem.generated.RcMoveGrade
+import tech.playchess.replaychess.feature.review.game.ReviewCopy
 import tech.playchess.replaychess.feature.review.shared.boardAfter
 import tech.playchess.replaychess.feature.review.shared.grade
 import tech.playchess.replaychess.feature.review.shared.graded
@@ -109,7 +110,7 @@ internal data class SharePreview(
             }
             return SharePreview(
                 title = "${if (showsUsername) you.name else ShareText.ANONYMOUS} vs ${opponent(review.opponent)}",
-                meta = listOf(review.game.tc.label, review.game.endLabel).filter(String::isNotEmpty).joinToString(" · "),
+                meta = listOf(review.game.tc.label, ReviewCopy.unbroken(review.game.endLabel)).filter(String::isNotEmpty).joinToString(" · "),
                 accuracy = review.analysis?.accuracy?.get(review.you),
                 caption = caption,
                 board = board,

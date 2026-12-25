@@ -154,7 +154,9 @@ internal fun BoardStage(
     isPlayed: Boolean = false,
     panel: @Composable ColumnScope.(StageMetrics) -> Unit,
 ) = BoxWithConstraints(Modifier.fillMaxSize()) {
-    var isExpanded by rememberSaveable { mutableStateOf(false) }
+    // Large words need the room more than the board does; the grabber gives the board its size back.
+    val isLarge = isLargeText()
+    var isExpanded by rememberSaveable { mutableStateOf(isLarge) }
     val navigationBar = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val size = StageMetrics(maxWidth, maxHeight - navigationBar, 0.dp, isExpanded)
     val player = if (size.isCompact) RcSize.playerBarCompact else RcSize.playerBar
@@ -190,6 +192,10 @@ internal fun BoardStage(
         }
     }
 }
+
+/** What stands side by side gets a line each from this font scale on, and a board gives way to the words. */
+@Composable
+internal fun isLargeText(): Boolean = LocalDensity.current.fontScale >= 1.4f
 
 /** A swipe over the board goes one move on (1) or back (-1). */
 @Composable

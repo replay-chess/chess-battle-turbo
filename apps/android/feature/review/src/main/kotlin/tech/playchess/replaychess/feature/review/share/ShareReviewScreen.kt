@@ -65,12 +65,12 @@ import tech.playchess.replaychess.core.designsystem.shell.RcDialog
 import tech.playchess.replaychess.core.designsystem.shell.RcToast
 import tech.playchess.replaychess.core.designsystem.shell.RcToastKind
 import tech.playchess.replaychess.core.designsystem.theme.RcTheme
-import tech.playchess.replaychess.feature.review.archive.isLargeText
 import tech.playchess.replaychess.feature.review.shared.Copies
 import tech.playchess.replaychess.feature.review.shared.MembersOnly
 import tech.playchess.replaychess.feature.review.shared.ReviewPage
 import tech.playchess.replaychess.feature.review.shared.ReviewWindow
 import tech.playchess.replaychess.feature.review.shared.StagePage
+import tech.playchess.replaychess.feature.review.shared.isLargeText
 import tech.playchess.replaychess.feature.review.shared.rememberCopies
 import tech.playchess.replaychess.feature.review.shared.rememberSaveFile
 import tech.playchess.replaychess.feature.review.shared.rememberShareLink

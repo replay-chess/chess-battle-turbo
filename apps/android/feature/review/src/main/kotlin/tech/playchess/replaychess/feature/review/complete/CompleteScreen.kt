@@ -58,12 +58,12 @@ import tech.playchess.replaychess.core.designsystem.generated.RcSpacing
 import tech.playchess.replaychess.core.designsystem.generated.RcStroke
 import tech.playchess.replaychess.core.designsystem.generated.RcTextRole
 import tech.playchess.replaychess.core.designsystem.theme.RcTheme
-import tech.playchess.replaychess.feature.review.archive.isLargeText
 import tech.playchess.replaychess.feature.review.shared.MembersOnly
 import tech.playchess.replaychess.feature.review.shared.ReviewPage
 import tech.playchess.replaychess.feature.review.shared.ReviewWindow
 import tech.playchess.replaychess.feature.review.shared.StagePage
 import tech.playchess.replaychess.feature.review.shared.grade
+import tech.playchess.replaychess.feature.review.shared.isLargeText
 import tech.playchess.replaychess.feature.review.shared.look
 
 /** RV5: the end of a review, and what to do with it. */

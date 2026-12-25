@@ -20,7 +20,10 @@ internal object ReviewCopy {
     const val NO_PGN = "Couldn’t download the PGN. Try again."
 
     /** "Rapid 10+0 · C59 Two Knights · 0–1 resigned" */
-    fun meta(game: ReviewGame): String = ReviewText.meta(game.tc.label, game.opening?.eco, game.opening?.name, game.endLabel)
+    fun meta(game: ReviewGame): String = ReviewText.meta(game.tc.label, game.opening?.eco, game.opening?.name, unbroken(game.endLabel))
+
+    /** "0-1 resigned" as "0–1 resigned", with a result that stays on one line. */
+    fun unbroken(end: String): String = end.replace(RESULT, "$1\u2060–\u2060$2")
 
     fun cleanNote(review: Review): String {
         val hasLost = review.game.result == if (review.you == Side.WHITE) "0-1" else "1-0"
@@ -35,6 +38,8 @@ internal object ReviewCopy {
         Stage.Skipped -> "Not graded." to ReviewText.TOO_SHORT
         Stage.NotReviewed, Stage.Done, null -> "Not graded." to null
     }
+
+    fun analysing(percent: Int): String = if (percent > 0) "Analysing… $percent%" else "Analysing…"
 
     fun startReview(moments: Int): String = "Start Review · $moments ${if (moments == 1) "Moment" else "Moments"}"
 
@@ -54,4 +59,6 @@ internal object ReviewCopy {
     /** "Tomorrow" is lower case inside a sentence; "Monday" and "Dec 27" stay. */
     fun dayInSentence(label: String): String =
         if (listOf("Today", "Tomorrow", "Now", "In ").any(label::startsWith)) label.replaceFirstChar(Char::lowercaseChar) else label
+
+    private val RESULT = Regex("(\\d)[-–](\\d)")
 }
