@@ -41,6 +41,7 @@ import tech.playchess.replaychess.core.designsystem.component.RcEmptyState
 import tech.playchess.replaychess.core.designsystem.component.RcOverline
 import tech.playchess.replaychess.core.designsystem.component.RcSpinner
 import tech.playchess.replaychess.core.designsystem.component.RcText
+import tech.playchess.replaychess.core.designsystem.generated.RcArt
 import tech.playchess.replaychess.core.designsystem.generated.RcIcon
 import tech.playchess.replaychess.core.designsystem.generated.RcSpacing
 import tech.playchess.replaychess.core.designsystem.generated.RcStroke
@@ -93,7 +94,7 @@ internal fun ChallengeShareContent(state: ChallengeShareState, model: ChallengeS
                 RcEmptyState(
                     "This Game Doesn’t Exist",
                     "It may have been cancelled, or the link is mistyped.",
-                    icon = RcIcon.TabPlay,
+                    art = RcArt.Error404,
                     action = RcAction(QueueCopy.BACK_TO_PLAY, onClick = model::openHub),
                 )
             }
@@ -117,7 +118,7 @@ private fun Stage(challenge: Challenge, state: ChallengeShareState, model: Chall
         room = BoardRoom.Part(BOARD_SHARE),
         top = { compact ->
             RcPlayerBar(
-                RcPlayer("Your friend", seed = "friend", style = RcAvatarStyle.Neutral),
+                RcPlayer("Your friend", style = RcAvatarStyle.Neutral, initials = "?"),
                 BoardEdge.Bottom,
                 note = RcPlayerNote(if (isJoined) "Joined" else "Not joined yet", pulses = state.phase == SharePhase.Waiting),
                 clock = clock,

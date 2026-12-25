@@ -94,7 +94,7 @@ private fun Stage(challenge: Challenge, join: JoinState, state: ChallengeAcceptS
         top = { compact ->
             if (join == JoinState.Own) {
                 RcPlayerBar(
-                    RcPlayer("Your friend", seed = "friend", style = RcAvatarStyle.Neutral),
+                    RcPlayer("Your friend", style = RcAvatarStyle.Neutral, initials = "?"),
                     BoardEdge.Bottom,
                     note = RcPlayerNote("joins from your link"),
                     clock = clock,
@@ -124,17 +124,7 @@ private fun Stage(challenge: Challenge, join: JoinState, state: ChallengeAcceptS
         },
         footer = { Buttons(challenge, join, state, model) },
     ) {
-        Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(RcSpacing.s12)) {
-            Words(challenge, join, model)
-            state.problem?.let { problem ->
-                RcBanner(
-                    problem.text,
-                    tone = RcBannerTone.Bad,
-                    actionLabel = QueueCopy.RETURN_TO_GAME.takeIf { problem.gameRef != null },
-                    onAction = { problem.gameRef?.let(model::watch) },
-                )
-            }
-        }
+        Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(RcSpacing.s12)) { Words(challenge, join, model) }
     }
 }
 
@@ -181,6 +171,14 @@ private fun Words(challenge: Challenge, join: JoinState, model: ChallengeAcceptM
 
 @Composable
 private fun ColumnScope.Buttons(challenge: Challenge, join: JoinState, state: ChallengeAcceptState, model: ChallengeAcceptModel) {
+    state.problem?.let { problem ->
+        RcBanner(
+            problem.text,
+            tone = RcBannerTone.Bad,
+            actionLabel = QueueCopy.RETURN_TO_GAME.takeIf { problem.gameRef != null },
+            onAction = { problem.gameRef?.let(model::watch) },
+        )
+    }
     when (join) {
         JoinState.Ready -> {
             WideButton(
@@ -229,7 +227,7 @@ private fun Dead(why: DeadLink, state: ChallengeAcceptState, model: ChallengeAcc
         room = BoardRoom.Part(BOARD_SHARE),
         top = { compact ->
             RcPlayerBar(
-                RcPlayer(QueueCopy.OPPONENT, seed = "opponent", style = RcAvatarStyle.Neutral),
+                RcPlayer(QueueCopy.OPPONENT, style = RcAvatarStyle.Neutral, initials = "?"),
                 BoardEdge.Bottom,
                 clock = RcClockFace.Untimed,
                 compact = compact,

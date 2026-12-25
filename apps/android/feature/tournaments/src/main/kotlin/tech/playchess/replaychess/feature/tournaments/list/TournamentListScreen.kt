@@ -64,7 +64,7 @@ import tech.playchess.replaychess.core.designsystem.component.RcBannerTone
 import tech.playchess.replaychess.core.designsystem.component.RcButton
 import tech.playchess.replaychess.core.designsystem.component.RcButtonVariant
 import tech.playchess.replaychess.core.designsystem.component.RcCard
-import tech.playchess.replaychess.core.designsystem.component.RcEmptyCard
+import tech.playchess.replaychess.core.designsystem.component.RcEmptyState
 import tech.playchess.replaychess.core.designsystem.component.RcField
 import tech.playchess.replaychess.core.designsystem.component.RcIconButton
 import tech.playchess.replaychess.core.designsystem.component.RcInputKind
@@ -81,6 +81,7 @@ import tech.playchess.replaychess.core.designsystem.component.RcTabs
 import tech.playchess.replaychess.core.designsystem.component.RcText
 import tech.playchess.replaychess.core.designsystem.component.RcTextField
 import tech.playchess.replaychess.core.designsystem.component.rcEdges
+import tech.playchess.replaychess.core.designsystem.generated.RcArt
 import tech.playchess.replaychess.core.designsystem.generated.RcIcon
 import tech.playchess.replaychess.core.designsystem.generated.RcSize
 import tech.playchess.replaychess.core.designsystem.generated.RcSpacing
@@ -188,10 +189,10 @@ private fun LazyListScope.rows(state: TournamentListState, model: TournamentList
     if (state.rows.isEmpty()) {
         place("empty") {
             val tab = state.tab ?: TournamentListTab.Live
-            RcEmptyCard(
+            RcEmptyState(
                 tab.emptyTitle,
                 "New arenas open most evenings.",
-                icon = RcIcon.Tournaments,
+                art = RcArt.EmptyTournaments,
                 action = RcAction("See Past Results", onClick = { model.choose(TournamentListTab.Finished) })
                     .takeIf { tab != TournamentListTab.Finished },
             )

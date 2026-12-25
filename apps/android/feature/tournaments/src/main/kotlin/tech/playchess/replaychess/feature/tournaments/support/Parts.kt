@@ -217,7 +217,7 @@ internal fun ArenaMissing(isInvite: Boolean) {
             } else {
                 "It doesn’t exist, was cancelled, or is by invitation. If you were invited, open the link you were sent."
             },
-            art = RcArt.EmptyTournaments,
+            art = RcArt.Error404,
             icon = RcIcon.Tournaments,
             action = RcAction("Browse Tournaments", onClick = { navigator.replace(AppRoute.Tournaments()) }),
             link = RcAction("Play a Game", onClick = { navigator.push(AppRoute.Play()) }),

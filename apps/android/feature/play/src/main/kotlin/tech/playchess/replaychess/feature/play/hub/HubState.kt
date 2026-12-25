@@ -113,7 +113,8 @@ internal data class HubState(
                 ColorChoice.Black -> position?.whiteName
                 ColorChoice.Random -> null
             }
-            return HubCopy.opponent(selection, legend, rating?.rating)
+            // A member without a rating is searched for as 1500. Without a membership the rating is not known here.
+            return HubCopy.opponent(selection, legend, rating?.rating ?: NEW_RATING.takeIf { facts.hub != null })
         }
 
     private val isOnlinePaused: Boolean
@@ -151,3 +152,6 @@ internal data class HubState(
 
     val note: String get() = HubCopy.note(selection.tab, isPractice, clock, selection.color)
 }
+
+/** The rating everybody starts with. */
+private const val NEW_RATING = 1500

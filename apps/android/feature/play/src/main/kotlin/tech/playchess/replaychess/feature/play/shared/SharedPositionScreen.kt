@@ -80,7 +80,7 @@ internal fun SharedPositionContent(state: SharedState, model: SharedPositionMode
     }
 }
 
-private val OPPONENT = RcPlayer("Opponent", seed = "opponent", style = RcAvatarStyle.Neutral)
+private val OPPONENT = RcPlayer("Opponent", style = RcAvatarStyle.Neutral, initials = "?")
 
 @Composable
 private fun Stage(position: SharedPosition, state: SharedState, model: SharedPositionModel) {
@@ -115,7 +115,6 @@ private fun Stage(position: SharedPosition, state: SharedState, model: SharedPos
         Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(RcSpacing.s12)) {
             Words(position, state)
             if (state.isOwner(position)) OwnerTools(state, model)
-            GameProblemNote(state.problem, model::openGame)
         }
     }
 }
@@ -167,6 +166,7 @@ private fun OwnerTools(state: SharedState, model: SharedPositionModel) {
 
 @Composable
 private fun ColumnScope.Footer(position: SharedPosition, state: SharedState, model: SharedPositionModel) {
+    GameProblemNote(state.problem, model::openGame)
     when (val viewer = state.viewer) {
         Viewer.Member -> {
             val waits = state.problem is GameProblem.Wait

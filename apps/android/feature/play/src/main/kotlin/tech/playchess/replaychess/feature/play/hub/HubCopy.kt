@@ -119,7 +119,7 @@ internal object HubCopy {
     /** [initial]: one letter or "?". */
     data class Opponent(val initial: String, val name: String, val note: String) {
         /** For a player bar. */
-        val player: RcPlayer get() = RcPlayer(name, seed = name, style = RcAvatarStyle.Ink)
+        val player: RcPlayer get() = RcPlayer(name, style = RcAvatarStyle.Ink, initials = initial)
     }
 
     /** [legendOpponent]: whose side the engine takes; null when the colour is random. */
@@ -127,7 +127,7 @@ internal object HubCopy {
         PlayTab.Legend -> Opponent("E", "Engine", legendOpponent?.let { "plays $it’s side" } ?: "plays the other side")
         PlayTab.Bot -> bot(selection.strength).let { Opponent("B", it.name, it.quote) }
         PlayTab.Friend -> Opponent("?", selection.opponent?.let { "@$it" } ?: "Your friend", "joins from your link")
-        PlayTab.Online -> (rating ?: 1500).let { Opponent("?", "Opponent", "about your rating · ${it - 100}–${it + 100}") }
+        PlayTab.Online -> Opponent("?", "Opponent", "about your rating" + rating?.let { " · ${it - 100}–${it + 100}" }.orEmpty())
     }
 }
 

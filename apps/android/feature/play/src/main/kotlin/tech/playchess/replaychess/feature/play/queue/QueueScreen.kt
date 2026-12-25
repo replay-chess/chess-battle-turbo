@@ -137,7 +137,7 @@ private fun OpponentBar(state: QueueScreenState, clock: RcClockFace, compact: Bo
         label = "opponent",
     ) { opponent ->
         val player = if (opponent == null) {
-            RcPlayer(QueueCopy.OPPONENT, style = RcAvatarStyle.Ink, seed = "opponent")
+            RcPlayer(QueueCopy.OPPONENT, style = RcAvatarStyle.Ink, initials = "?")
         } else {
             RcPlayer(
                 opponent.displayName,
@@ -241,8 +241,9 @@ private fun Matched(state: QueueScreenState) {
             Alignment.CenterVertically,
         ) {
             if (ends > SystemClock.elapsedRealtime()) {
-                RcCountdown(ends, match.total)
-                RcOverline(if (study > 0) QueueCopy.STUDY_STARTS_IN else QueueCopy.GAME_STARTS_IN, Modifier.weight(1f), heading = false)
+                val label = if (study > 0) QueueCopy.STUDY_STARTS_IN else QueueCopy.GAME_STARTS_IN
+                RcOverline(label, Modifier.weight(1f, fill = false), heading = false)
+                RcCountdown(ends, match.total, isUrgent = false)
             } else {
                 RcSpinner(size = RcSize.iconControl)
                 Column(Modifier.weight(1f), Arrangement.spacedBy(RcSpacing.s2)) {
