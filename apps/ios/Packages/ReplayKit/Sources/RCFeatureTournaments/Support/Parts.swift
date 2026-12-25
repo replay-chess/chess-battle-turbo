@@ -210,7 +210,7 @@ struct ArenaMissing: View {
                 message: isInvite
                     ? "The tournament may have been cancelled, or the link was cut short. Ask the person who sent it for a fresh one."
                     : "It doesn’t exist, was cancelled, or is by invitation. If you were invited, open the link you were sent.",
-                icon: .tournaments, primary: .init("Browse Tournaments") { navigator.replace(.tournaments()) },
+                icon: .tournaments, art: .error404, primary: .init("Browse Tournaments") { navigator.replace(.tournaments()) },
                 link: .init("Play a Game") { navigator.push(.play()) })
         }
         .accessibilityIdentifier("arena-missing")

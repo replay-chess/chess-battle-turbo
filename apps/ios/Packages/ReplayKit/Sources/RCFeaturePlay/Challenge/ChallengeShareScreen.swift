@@ -42,7 +42,7 @@ struct ChallengeShareView: View {
                 ScrollView {
                     RCEmptyState(
                         "This Game Doesn’t Exist", message: "It may have been cancelled, or the link is mistyped.", icon: .tabPlay,
-                        primary: .init("Back to Play", run: model.openHub))
+                        art: .error404, primary: .init("Back to Play", run: model.openHub))
                 }
             default: StageSkeleton(room: .part(Self.boardPart))
             }

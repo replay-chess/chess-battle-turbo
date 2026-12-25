@@ -65,7 +65,12 @@ struct TournamentListView: View {
     private func list(isWide: Bool) -> some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 0, pinnedViews: .sectionHeaders) {
-                RCPageHeader("Tournaments")
+                RCPageHeader("Tournaments") {
+                    // An empty list brings its own picture.
+                    if !model.rows.isEmpty {
+                        RCArt.entryTournament.image.resizable().scaledToFit().frame(width: 56, height: 56).accessibilityHidden(true)
+                    }
+                }
                     .onGeometryChange(for: Bool.self) { place in
                         place.bounds(of: .scrollView).map { $0.minY < place.size.height / 2 } ?? true
                     } action: { isHeaderVisible = $0 }
@@ -104,7 +109,8 @@ struct TournamentListView: View {
                 }
                 if model.rows.isEmpty {
                     RCEmptyState(
-                        (model.tab ?? .live).emptyTitle, message: "New arenas open most evenings.", icon: .tournaments, style: .card,
+                        (model.tab ?? .live).emptyTitle, message: "New arenas open most evenings.", icon: .tournaments, art: .emptyTournaments,
+                        style: .card,
                         primary: model.tab == .finished
                             ? nil : .init("See Past Results") { Task { await model.choose(.finished) } })
                 } else {

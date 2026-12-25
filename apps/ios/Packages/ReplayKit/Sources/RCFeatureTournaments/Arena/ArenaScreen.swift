@@ -93,7 +93,7 @@ struct ArenaView: View {
         case .cancelled(let reason):
             ScrollView {
                 RCEmptyState(
-                    "Tournament Cancelled", message: ArenaCopy.cancelled(reason), icon: .tournaments,
+                    "Tournament Cancelled", message: ArenaCopy.cancelled(reason), icon: .tournaments, art: .emptyTournaments,
                     primary: .init("Browse Tournaments") { navigator.replace(.tournaments()) })
             }
             .accessibilityIdentifier("arena-cancelled")

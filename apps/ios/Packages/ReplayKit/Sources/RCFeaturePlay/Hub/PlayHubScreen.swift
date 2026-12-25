@@ -69,7 +69,7 @@ struct PlayHubView: View {
             if layout == .tall {
                 HubPreviewCard(model: model)
             } else if !textSize.isAccessibilitySize {
-                HubOpponentStrip(opponent: model.opponent, clock: model.timeControl.rawValue)
+                HubOpponentStrip(opponent: model.opponent, art: model.selection.tab.art, clock: model.timeControl.rawValue)
             }
             choices(showsOpponent: layout == .phone && textSize.isAccessibilitySize, showsCard: layout == .phone)
         }
@@ -81,7 +81,7 @@ struct PlayHubView: View {
         ScrollViewReader { reader in
             ScrollView {
                 VStack(spacing: RCSpacing.s12) {
-                    if showsOpponent { HubOpponentStrip(opponent: model.opponent, clock: model.timeControl.rawValue) }
+                    if showsOpponent { HubOpponentStrip(opponent: model.opponent, art: model.selection.tab.art, clock: model.timeControl.rawValue) }
                     HubChoicesView(model: model, showsCard: showsCard)
                         .padding(.horizontal, RCSpacing.screenMargin)
                 }
@@ -134,11 +134,12 @@ private struct HubSections: View {
 /// "vs Club bot 5+3" and what to expect of them.
 private struct HubOpponentStrip: View {
     let opponent: HubCopy.Opponent
+    let art: RCArt
     let clock: String
 
     var body: some View {
         HStack(spacing: RCSpacing.sheetGap) {
-            RCAvatarView(opponent.initials, size: RCSize.avatarM, look: .ink).accessibilityHidden(true)
+            art.image.resizable().scaledToFit().frame(width: Self.picture, height: Self.picture).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 0) {
                 HStack(alignment: .firstTextBaseline, spacing: RCSpacing.s6) {
                     Text(verbatim: "vs \(opponent.name)").rcTextStyle(RCType.navTitle, capped: false).foregroundStyle(RCColor.text)
@@ -150,10 +151,23 @@ private struct HubOpponentStrip: View {
             Spacer(minLength: 0)
         }
         .padding(.horizontal, RCSpacing.screenMargin)
-        .padding(.vertical, RCSpacing.s8)
+        .padding(.vertical, RCSpacing.s4)
         .overlay(alignment: .bottom) { RCRule() }
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("hub-opponent")
+    }
+
+    private static let picture: CGFloat = 52
+}
+
+extension PlayTab {
+    fileprivate var art: RCArt {
+        switch self {
+        case .legend: .entryLegend
+        case .bot: .entryBot
+        case .friend: .entryFriend
+        case .online: .entryOnline
+        }
     }
 }
 
