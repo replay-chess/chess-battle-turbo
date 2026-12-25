@@ -73,7 +73,8 @@ internal class PlayStore @Inject constructor(@ApplicationContext context: Contex
 
     /** Every call starts here: the service of Google Play is not there at the start, and it can go away. */
     private suspend fun connect() = connecting.withLock {
-        if (client.isReady) return@withLock
+        // Not `isReady`: it is true without a service when the client reconnects by itself, and then nobody learns why it failed.
+        if (client.connectionState == BillingClient.ConnectionState.CONNECTED) return@withLock
         val result = withTimeoutOrNull(10.seconds) {
             suspendCancellableCoroutine<BillingResult> { waiter ->
                 client.startConnection(

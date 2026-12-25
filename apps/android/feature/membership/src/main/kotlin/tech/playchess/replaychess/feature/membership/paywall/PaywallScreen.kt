@@ -7,10 +7,12 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
@@ -114,6 +116,8 @@ internal fun PaywallContent(state: PaywallState, model: PaywallViewModel, openSt
         Column(Modifier.widthIn(max = RcSize.readableMaxWidth).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(RcSpacing.s16)) {
             if (state.page == PaywallPage.Welcome) Welcome(state, model, openStore) else Sale(state, model, openStore)
         }
+        // The bar with the buttons keeps clear of the system's bar. Without it the page does.
+        if (!state.hasButton) Spacer(Modifier.navigationBarsPadding())
     }
     Footer(state, model, openStore)
 }
@@ -306,12 +310,14 @@ private fun Links(state: PaywallState, model: PaywallViewModel) = FlowRow(
 
 // The bar at the bottom
 
+/** Nothing to press while the store has not answered. */
+private val PaywallState.hasButton: Boolean get() = page != PaywallPage.Offers || offer != null || hasPurchase
+
 @Composable
 private fun Footer(state: PaywallState, model: PaywallViewModel, openStore: () -> Unit) {
     val navigator = LocalNavigator.current
     val activity = LocalActivity.current
-    // Nothing to press while the store has not answered.
-    if (state.page == PaywallPage.Offers && state.offer == null && !state.hasPurchase) return
+    if (!state.hasButton) return
     RcBottomActions(maxWidth = RcSize.readableMaxWidth + RcSpacing.screenMargin * 2) {
         val wide = Modifier.fillMaxWidth()
         when (state.page) {
