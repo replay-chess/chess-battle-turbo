@@ -7,6 +7,7 @@ struct SettingsScreen: View {
     let section: SettingsSection?
 
     @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.dynamicTypeSize) private var textSize
     @State private var width: CGFloat = 0
     /// The page beside the list.
     @State private var open: SettingsSection?
@@ -32,7 +33,8 @@ struct SettingsScreen: View {
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
     }
 
-    private var isSplit: Bool { sizeClass == .regular && width >= SettingsLayout.splitWidth }
+    /// Large letters need the whole width.
+    private var isSplit: Bool { sizeClass == .regular && width >= SettingsLayout.splitWidth && !textSize.isAccessibilitySize }
     private var shown: SettingsSection { open ?? section ?? .board }
 }
 
