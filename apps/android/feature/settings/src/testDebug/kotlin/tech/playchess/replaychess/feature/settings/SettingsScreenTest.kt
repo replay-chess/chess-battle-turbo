@@ -41,14 +41,12 @@ import tech.playchess.replaychess.feature.settings.account.AccountSettings
 import tech.playchess.replaychess.feature.settings.account.DeleteAccount
 import tech.playchess.replaychess.feature.settings.account.DeleteSheet
 import tech.playchess.replaychess.feature.settings.legal.LegalScreen
-import tech.playchess.replaychess.feature.settings.legal.LegalViewModel
 import tech.playchess.replaychess.feature.settings.list.SettingsScreen
 import tech.playchess.replaychess.feature.settings.look.AppearanceSettings
 import tech.playchess.replaychess.feature.settings.look.BoardSettings
 import tech.playchess.replaychess.feature.settings.look.SoundPage
 import tech.playchess.replaychess.feature.settings.notifications.NotificationSettings
 import tech.playchess.replaychess.feature.settings.support.HelpScreen
-import tech.playchess.replaychess.feature.settings.support.HelpViewModel
 import tech.playchess.replaychess.feature.settings.training.TrainingSettings
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -178,7 +176,7 @@ class SettingsScreenTest {
 
     @Test
     fun `an answer opens, a link stays on the page or leaves it`() {
-        show { HelpScreen(null, HelpViewModel(world.api)) }
+        show { HelpScreen(null, world.help()) }
         compose.onNodeWithTag("help-search").assertIsDisplayed()
         tap("Can I connect Lichess?")
         compose.onNode(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Open")).assertIsDisplayed()
@@ -193,7 +191,7 @@ class SettingsScreenTest {
                 ApiError(ApiErrorCode.OFFLINE),
             )
         }
-        show { LegalScreen(LegalDocument.Licenses, LegalViewModel(world.api, LegalDocument.Licenses)) }
+        show { LegalScreen(LegalDocument.Licenses, world.legal(LegalDocument.Licenses)) }
         compose.onNodeWithTag("licence-Lucide").performScrollTo()
         compose.onNodeWithText("Lucide").performClick()
         compose.waitUntil { compose.onAllNodesWithText("ISC License", substring = true).fetchSemanticsNodes().size > 1 }

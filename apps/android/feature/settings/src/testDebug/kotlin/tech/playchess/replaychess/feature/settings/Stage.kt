@@ -24,6 +24,7 @@ import tech.playchess.replaychess.core.data.nav.LocalNavigator
 import tech.playchess.replaychess.core.data.nav.Navigator
 import tech.playchess.replaychess.core.data.route.AppRoute
 import tech.playchess.replaychess.core.data.route.AppTab
+import tech.playchess.replaychess.core.data.route.LegalDocument
 import tech.playchess.replaychess.core.data.route.PaywallReason
 import tech.playchess.replaychess.core.data.service.AppConfig
 import tech.playchess.replaychess.core.data.service.AppServices
@@ -47,9 +48,12 @@ import tech.playchess.replaychess.core.designsystem.shell.RcToast
 import tech.playchess.replaychess.core.designsystem.theme.RcTheme
 import tech.playchess.replaychess.feature.settings.account.AccountViewModel
 import tech.playchess.replaychess.feature.settings.connected.ConnectedViewModel
+import tech.playchess.replaychess.feature.settings.legal.LegalViewModel
 import tech.playchess.replaychess.feature.settings.list.SettingsViewModel
 import tech.playchess.replaychess.feature.settings.notifications.NotificationsViewModel
+import tech.playchess.replaychess.feature.settings.support.BlockedViewModel
 import tech.playchess.replaychess.feature.settings.support.ContactViewModel
+import tech.playchess.replaychess.feature.settings.support.HelpViewModel
 import tech.playchess.replaychess.feature.settings.training.TrainingViewModel
 import java.time.Instant
 import java.util.Optional
@@ -229,6 +233,12 @@ internal class World(
     fun training() = TrainingViewModel(api, session, clock)
 
     fun notifications() = NotificationsViewModel(api, push, prefs, session, clock)
+
+    fun blocked() = BlockedViewModel(api)
+
+    fun help() = HelpViewModel(api)
+
+    fun legal(document: LegalDocument) = LegalViewModel(api, document)
 
     fun contact(route: AppRoute.Contact = AppRoute.Contact()) = ContactViewModel(api, session, config, route)
 }

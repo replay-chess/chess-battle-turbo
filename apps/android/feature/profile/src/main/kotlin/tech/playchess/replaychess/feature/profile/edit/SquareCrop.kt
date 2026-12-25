@@ -7,6 +7,7 @@ import android.graphics.Paint
 import android.graphics.Rect
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.core.graphics.createBitmap
 import java.io.ByteArrayOutputStream
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -55,7 +56,7 @@ internal fun Bitmap.avatar(square: Rect): Bitmap {
     var part = Bitmap.createBitmap(this, square.left, square.top, square.width(), square.height())
     // Halving keeps thin lines that one big step would drop.
     while (part.width >= 2 * AVATAR_SIDE) part = Bitmap.createScaledBitmap(part, part.width / 2, part.height / 2, true)
-    val result = Bitmap.createBitmap(AVATAR_SIDE, AVATAR_SIDE, Bitmap.Config.ARGB_8888)
+    val result = createBitmap(AVATAR_SIDE, AVATAR_SIDE)
     Canvas(result).apply {
         // Behind a transparent picture.
         drawColor(Color.WHITE)

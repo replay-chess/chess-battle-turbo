@@ -41,7 +41,6 @@ import tech.playchess.replaychess.feature.settings.account.UsernameForm
 import tech.playchess.replaychess.feature.settings.account.UsernameSheet
 import tech.playchess.replaychess.feature.settings.connected.ConnectedAccounts
 import tech.playchess.replaychess.feature.settings.legal.LegalScreen
-import tech.playchess.replaychess.feature.settings.legal.LegalViewModel
 import tech.playchess.replaychess.feature.settings.list.SettingsScreen
 import tech.playchess.replaychess.feature.settings.look.AppearanceSettings
 import tech.playchess.replaychess.feature.settings.look.BoardSettings
@@ -51,10 +50,8 @@ import tech.playchess.replaychess.feature.settings.notifications.NotificationSet
 import tech.playchess.replaychess.feature.settings.support.BlockedContent
 import tech.playchess.replaychess.feature.settings.support.BlockedPlayersScreen
 import tech.playchess.replaychess.feature.settings.support.BlockedState
-import tech.playchess.replaychess.feature.settings.support.BlockedViewModel
 import tech.playchess.replaychess.feature.settings.support.ContactScreen
 import tech.playchess.replaychess.feature.settings.support.HelpScreen
-import tech.playchess.replaychess.feature.settings.support.HelpViewModel
 import tech.playchess.replaychess.feature.settings.support.HowWeGradeScreen
 import tech.playchess.replaychess.feature.settings.training.TrainingSettings
 
@@ -184,21 +181,21 @@ class SettingsShots {
         shot("notifications-large", scale = 2f) { NotificationSettings(world.notifications()) }
     }
 
-    @Test fun blocked() = shot("blocked") { BlockedPlayersScreen(BlockedViewModel(world.api)) }
+    @Test fun blocked() = shot("blocked") { BlockedPlayersScreen(world.blocked()) }
 
     @Test fun blockedNobody() = shot("blocked-nobody", dark = true) { BlockedContent(BlockedState(emptyList()), {}, {}, {}) }
 
     @Config(qualifiers = SMALL)
-    @Test fun blockedLarge() = shot("blocked-large", scale = 2f) { BlockedPlayersScreen(BlockedViewModel(world.api)) }
+    @Test fun blockedLarge() = shot("blocked-large", scale = 2f) { BlockedPlayersScreen(world.blocked()) }
 
     @Test fun blockedOffline() = shot("blocked-offline") { BlockedContent(BlockedState(error = ApiError(ApiErrorCode.OFFLINE)), {}, {}, {}) }
 
     @Test fun help() = shot("help") {
-        HelpScreen(null, HelpViewModel(world.api))
+        HelpScreen(null, world.help())
     }
 
     @Config(qualifiers = SMALL)
-    @Test fun helpLarge() = shot("help-large", dark = true, scale = 2f) { HelpScreen("billing", HelpViewModel(world.api)) }
+    @Test fun helpLarge() = shot("help-large", dark = true, scale = 2f) { HelpScreen("billing", world.help()) }
 
     @Test fun contact() = shot("contact") { ContactScreen(AppRoute.Contact(), world.contact()) }
 
@@ -224,7 +221,7 @@ class SettingsShots {
     }
 
     private fun legal(document: LegalDocument, name: String, dark: Boolean = false, scale: Float = 1f, act: () -> Unit = {}) =
-        shot(name, dark, scale, act) { LegalScreen(document, LegalViewModel(world.api, document)) }
+        shot(name, dark, scale, act) { LegalScreen(document, world.legal(document)) }
 
     @Test fun privacy() = legal(LegalDocument.Privacy, "privacy") { compose.onNodeWithText("Contents").performClick() }
 

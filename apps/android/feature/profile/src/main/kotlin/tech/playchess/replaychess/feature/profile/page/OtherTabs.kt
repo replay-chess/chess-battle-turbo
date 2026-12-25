@@ -65,7 +65,7 @@ internal fun LazyListScope.games(state: ProfileState, actions: ProfileActions) {
             Modifier.onPage().fillMaxWidth().heightIn(min = RcSize.touchTarget), horizontalArrangement = Arrangement.SpaceBetween,
             itemVerticalAlignment = Alignment.CenterVertically,
         ) {
-            RcText(countOf(games), RcTextRole.Overline, Modifier.padding(end = RcSpacing.s16), color = RcTheme.colors.textSoft)
+            RcText(countOf(games), RcTextRole.Overline, Modifier.padding(top = RcSpacing.s8, end = RcSpacing.s16, bottom = RcSpacing.s8), color = RcTheme.colors.textSoft)
             if (state.isOwn && state.isMember) TextLink("Filters and Export", { navigator.push(AppRoute.Games()) })
         }
     }
