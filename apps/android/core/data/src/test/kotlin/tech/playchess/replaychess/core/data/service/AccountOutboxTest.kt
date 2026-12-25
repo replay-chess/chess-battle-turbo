@@ -32,6 +32,9 @@ import tech.playchess.replaychess.core.data.model.CheckpointResult
 import tech.playchess.replaychess.core.data.model.DrillResult
 import tech.playchess.replaychess.core.data.model.LessonEntryPoint
 import tech.playchess.replaychess.core.data.model.LessonEvent
+import tech.playchess.replaychess.core.data.model.ProgressEvent
+import tech.playchess.replaychess.core.data.model.ProgressEventType
+import tech.playchess.replaychess.core.data.model.ProgressUpdate
 import tech.playchess.replaychess.core.data.model.isoTime
 import tech.playchess.replaychess.core.data.store.DataFile
 import tech.playchess.replaychess.core.data.store.OutboxFile
@@ -290,6 +293,33 @@ class AccountOutboxTest {
         assertEquals("/api/learn/openings/ruy-lopez/drill", api.sent.single().path)
         assertEquals(json("""{"clientAttemptId":"d1","mistakes":1,"hintsUsed":0,"timeMs":45000,"reviewedAt":"${isoTime(NOW)}"}"""), api.sent.single().body as JsonObject)
         assertEquals("ruy-lopez" to "d1", (results.single() as OutboxResult.Drill).run { openingSlug to clientAttemptId })
+    }
+
+    @Test
+    fun `the walk through a review goes out in its order, and a review that is gone is dropped`() = runTest {
+        val outbox = outbox()
+        failures += noNetwork()
+        val event = ProgressEvent(ProgressEventType.Attempt, ply = 32, at = isoTime(NOW), uci = "d1c1", correct = true)
+        outbox.add(ReviewOutbox.progress("g1", "1", ProgressUpdate(0, listOf(event)), NOW))
+        outbox.add(ReviewOutbox.progress("g1", "2", ProgressUpdate(1), NOW + 1))
+        outbox.add(ReviewOutbox.finish("g1", NOW + 2))
+        failures.clear()
+        api.sent.clear()
+        assertTrue(outbox.flush())
+        assertEquals(
+            listOf("/api/review/g1/progress", "/api/review/g1/progress", "/api/review/g1/complete"),
+            api.sent.map { it.path },
+        )
+        assertEquals(
+            json("""{"momentIndex":0,"events":[{"type":"attempt","ply":32,"at":"${isoTime(NOW)}","uci":"d1c1","correct":true}]}"""),
+            api.sent.first().body as JsonObject,
+        )
+        assertTrue(results.isEmpty())
+
+        failures += failure(404, "not_found")
+        outbox.add(ReviewOutbox.finish("g2", NOW + 3))
+        assertTrue(outbox.flush())
+        assertEquals(listOf("review:g2:complete"), results.filterIsInstance<OutboxResult.Refused>().single().ids)
     }
 
     @Test

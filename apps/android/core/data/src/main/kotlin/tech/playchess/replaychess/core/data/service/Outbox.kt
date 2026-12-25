@@ -15,13 +15,14 @@ import tech.playchess.replaychess.core.data.model.DrillSaved
 import tech.playchess.replaychess.core.data.model.LessonEntryPoint
 import tech.playchess.replaychess.core.data.model.LessonEvent
 import tech.playchess.replaychess.core.data.model.LessonSaved
+import tech.playchess.replaychess.core.data.model.ProgressUpdate
 import tech.playchess.replaychess.core.data.model.RcJson
 import tech.playchess.replaychess.core.data.model.RcJsonWithNulls
 import tech.playchess.replaychess.core.data.model.isoMillis
 
 /**
  * Work done on the phone that the server must still get: training attempts, lesson events, drill results (`07` section 9,
- * `09`). It survives a restart. Each account has its own queue, and a queue is only ever sent with that account's token.
+ * `09`), and the walk through the key moments of a review (`08`). It survives a restart. Each account has its own queue, and a queue is only ever sent with that account's token.
  */
 interface Outbox {
     /** Entries of the signed-in account that wait. */
@@ -73,6 +74,7 @@ data class OutboxEntry(
         const val STREAM_TRAINING = "training"
         const val STREAM_LESSON = "lesson"
         const val STREAM_DRILL = "drill"
+        const val STREAM_REVIEW = "review"
     }
 }
 
@@ -124,4 +126,27 @@ object DrillOutbox {
 
     internal const val SLUG = "slug"
     internal const val RESULT = "result"
+}
+
+/**
+ * What someone did in the key moments of a review: `PATCH /api/review/{ref}/progress`, and `POST /api/review/{ref}/complete` at
+ * the end. They are sent one after the other in their order, and [Outbox.results] says nothing about them.
+ */
+object ReviewOutbox {
+    /** [number]: another one for every update of this review. [at]: on the server clock. */
+    fun progress(ref: String, number: String, update: ProgressUpdate, at: Long): OutboxEntry = OutboxEntry(
+        id = "review:$ref:$number",
+        stream = OutboxEntry.STREAM_REVIEW,
+        payload = buildJsonObject {
+            put(REF, ref)
+            put(UPDATE, RcJson.encodeToJsonElement(ProgressUpdate.serializer(), update))
+        },
+        at = at,
+    )
+
+    fun finish(ref: String, at: Long): OutboxEntry =
+        OutboxEntry("review:$ref:complete", OutboxEntry.STREAM_REVIEW, buildJsonObject { put(REF, ref) }, at)
+
+    internal const val REF = "ref"
+    internal const val UPDATE = "update"
 }

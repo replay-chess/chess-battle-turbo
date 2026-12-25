@@ -32,10 +32,13 @@ import tech.playchess.replaychess.core.data.api.ApiError
 import tech.playchess.replaychess.core.data.api.ApiErrorCode
 import tech.playchess.replaychess.core.data.api.ApiException
 import tech.playchess.replaychess.core.data.api.LearnApi
+import tech.playchess.replaychess.core.data.api.ReviewApi
 import tech.playchess.replaychess.core.data.api.TrainApi
 import tech.playchess.replaychess.core.data.auth.AuthProvider
 import tech.playchess.replaychess.core.data.auth.AuthUser
 import tech.playchess.replaychess.core.data.auth.accountId
+import tech.playchess.replaychess.core.data.model.ProgressUpdate
+import tech.playchess.replaychess.core.data.model.RcJson
 import tech.playchess.replaychess.core.data.store.OutboxFile
 import tech.playchess.replaychess.core.data.store.OutboxRow
 
@@ -156,7 +159,7 @@ internal class AccountOutbox(
             val error = try {
                 val result = send(account, batch)
                 file.remove(account, batch)
-                answers.tryEmit(result)
+                if (result != null) answers.tryEmit(result)
                 failures = 0
                 refusals = 0
                 continue
@@ -223,7 +226,8 @@ internal class AccountOutbox(
         }
     }
 
-    private suspend fun send(account: String, batch: List<OutboxRow>): OutboxResult {
+    /** Null: nobody waits for this answer. */
+    private suspend fun send(account: String, batch: List<OutboxRow>): OutboxResult? {
         val payloads = batch.map { it.entry.payload }
         val first = payloads.first()
         return when (val stream = batch.first().entry.stream) {
@@ -245,6 +249,16 @@ internal class AccountOutbox(
                 val result = first[DrillOutbox.RESULT]?.jsonObject ?: JsonObject(emptyMap())
                 val saved = api.send(LearnApi.saveDrill(slug, result).copy(account = account, timeoutMillis = DRILL_TIMEOUT_MILLIS)).data
                 OutboxResult.Drill(slug, batch.first().entry.id, saved)
+            }
+            OutboxEntry.STREAM_REVIEW -> {
+                val ref = first.text(ReviewOutbox.REF)
+                val update = first[ReviewOutbox.UPDATE]?.let { RcJson.decodeFromJsonElement(ProgressUpdate.serializer(), it) }
+                if (update != null) {
+                    api.send(ReviewApi.saveProgress(ref, update).copy(account = account))
+                } else {
+                    api.send(ReviewApi.finish(ref).copy(account = account))
+                }
+                null
             }
             // Written by a newer version of the app that was replaced by this one.
             else -> throw ApiException(ApiError(ApiErrorCode.VALIDATION_FAILED, "No such stream: $stream", 400))
