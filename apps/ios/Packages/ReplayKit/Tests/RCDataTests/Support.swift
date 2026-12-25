@@ -162,6 +162,8 @@ final class StubAuth: AuthProviding {
         var asked: [Bool] = []
         var signOutFails = false
         var signOuts = 0
+        /// Runs before the session ends: a slow connection.
+        var holdsSignOut: (@Sendable () async -> Void)?
     }
     let state: OSAllocatedUnfairLock<State>
     private let changes = Broadcast<Bool>()
@@ -197,12 +199,17 @@ final class StubAuth: AuthProviding {
     }
 
     func signOut() async throws {
-        try state.withLock { s in
+        let (user, hold) = state.withLock { ($0.user, $0.holdsSignOut) }
+        await hold?()
+        let isOver = try state.withLock { s in
             s.signOuts += 1
             if s.signOutFails { throw URLError(.notConnectedToInternet) }
+            // Somebody else came in the meantime.
+            guard s.user == user else { return false }
             s.user = nil
+            return true
         }
-        changes.send(false)
+        if isOver { changes.send(false) }
     }
 
     func signIn(_ user: String) {

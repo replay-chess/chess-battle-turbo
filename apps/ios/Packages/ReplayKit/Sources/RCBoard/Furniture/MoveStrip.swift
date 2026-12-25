@@ -220,7 +220,7 @@ public struct RCMoveList: View {
     private var start: some View {
         HStack(spacing: RCSpacing.s8) {
             dash
-            Text(verbatim: "Game starts here").rcTextStyle(RCType.overline).foregroundStyle(RCColor.warn).fixedSize()
+            Text(verbatim: "Game starts here").rcTextStyle(RCType.overline, capped: true).foregroundStyle(RCColor.warn).fixedSize()
             dash
         }
         .frame(minHeight: RCSize.buttonSmall)

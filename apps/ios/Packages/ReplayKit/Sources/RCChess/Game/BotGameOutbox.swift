@@ -31,7 +31,8 @@ public struct BotGameFiles: BotGameStore {
 
     public func save(_ journal: BotGameJournal, for ref: String) {
         guard let file = file(ref), let data = try? JSONEncoder().encode(journal) else { return }
-        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        // Not the folder above it: that is the person's, and it is gone after they signed out.
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
         try? data.write(to: file, options: .atomic)
     }
 

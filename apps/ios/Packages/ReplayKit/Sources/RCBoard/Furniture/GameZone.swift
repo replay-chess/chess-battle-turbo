@@ -2,6 +2,11 @@ import RCChess
 import RCDesign
 import SwiftUI
 
+extension View {
+    /// Words between the board and the controls grow with the text size, but the board keeps its place above them.
+    func underBoard() -> some View { dynamicTypeSize(...DynamicTypeSize.accessibility1) }
+}
+
 /// Looking at the start position before the game (`05` §9.4): the ring, the seconds in large digits, and "I’m Ready".
 public struct RCStudyZone: View {
     private let end: Date
@@ -33,7 +38,7 @@ public struct RCStudyZone: View {
             HStack(alignment: .center, spacing: RCSpacing.s16) {
                 VStack(alignment: .leading, spacing: RCSpacing.s4) {
                     Text(verbatim: title).rcTextStyle(RCType.overline).foregroundStyle(RCColor.textSoft).accessibilityAddTraits(.isHeader)
-                    Text(verbatim: note).rcTextStyle(RCType.ui).foregroundStyle(RCColor.textSoft)
+                    Text(verbatim: note).rcTextStyle(RCType.ui).foregroundStyle(RCColor.textSoft).fixedSize(horizontal: false, vertical: true)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 RCCountdown(until: end, total: total, size: 40, digits: RCType.statNumber)
@@ -51,6 +56,7 @@ public struct RCStudyZone: View {
             }
         }
         .padding(RCSpacing.s16)
+        .underBoard()
     }
 }
 
@@ -86,8 +92,9 @@ public struct RCGameZone: View {
                     RCSpinner(size: 24).foregroundStyle(isWarning ? RCColor.warn : RCColor.textSoft).frame(width: 36, height: 36)
                 }
                 VStack(alignment: .leading, spacing: RCSpacing.s2) {
-                    Text(verbatim: title).rcTextStyle(RCType.button).foregroundStyle(RCColor.text).accessibilityAddTraits(.isHeader)
-                    if let note { Text(verbatim: note).rcTextStyle(RCType.ui).foregroundStyle(RCColor.textSoft) }
+                    Text(verbatim: title).rcTextStyle(RCType.button).foregroundStyle(RCColor.text).fixedSize(horizontal: false, vertical: true)
+                        .accessibilityAddTraits(.isHeader)
+                    if let note { Text(verbatim: note).rcTextStyle(RCType.ui).foregroundStyle(RCColor.textSoft).fixedSize(horizontal: false, vertical: true) }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
@@ -97,6 +104,7 @@ public struct RCGameZone: View {
             }
         }
         .padding(RCSpacing.s16)
+        .underBoard()
     }
 }
 
@@ -112,8 +120,11 @@ public struct RCStatusLine: View {
     public var body: some View {
         Text(verbatim: text).rcTextStyle(RCType.ui).foregroundStyle(isUrgent ? RCColor.bad : RCColor.textSoft)
             .multilineTextAlignment(.center)
+            // Never cut: the board above gives way instead.
+            .fixedSize(horizontal: false, vertical: true)
             .padding(.horizontal, RCSpacing.s16).padding(.vertical, RCSpacing.s8)
             .frame(maxWidth: .infinity)
+            .underBoard()
     }
 }
 
@@ -133,17 +144,23 @@ public struct RCViewingBar: View {
     public var body: some View {
         HStack(spacing: RCSpacing.s12) {
             if isFlashing { RCPulsingDot(RCColor.onAccent) }
-            Text(verbatim: text).rcTextStyle(RCType.uiStrong).frame(maxWidth: .infinity, alignment: .leading)
-            Button(action: onBack) {
-                Text(verbatim: "Back to Live").rcTextStyle(RCType.buttonSecondary)
-                    .padding(.horizontal, RCSpacing.buttonPaddingSecondary)
-                    .frame(minHeight: RCSize.buttonSmall)
-                    .overlay { Rectangle().strokeBorder(RCColor.onAccent.opacity(0.45), lineWidth: RCStroke.hairline) }
-                    .frame(minHeight: RCSize.touchTarget)
-                    .contentShape(.rect)
+            RCActionLine(spacing: RCSpacing.s12, rowSpacing: 0) {
+                Text(verbatim: text).rcTextStyle(RCType.uiStrong).fixedSize(horizontal: false, vertical: true)
+                    .padding(.vertical, RCSpacing.s6)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            } actions: {
+                Button(action: onBack) {
+                    Text(verbatim: "Back to Live").rcTextStyle(RCType.buttonSecondary)
+                        .padding(.horizontal, RCSpacing.buttonPaddingSecondary)
+                        .frame(minHeight: RCSize.buttonSmall)
+                        .overlay { Rectangle().strokeBorder(RCColor.onAccent.opacity(0.45), lineWidth: RCStroke.hairline) }
+                        .frame(minHeight: RCSize.touchTarget)
+                        .contentShape(.rect)
+                }
+                .buttonStyle(.plain)
             }
-            .buttonStyle(.plain)
         }
+        .underBoard()
         .foregroundStyle(RCColor.onAccent)
         .padding(.leading, RCSpacing.s16)
         .padding(.trailing, RCSpacing.s8)

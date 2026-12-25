@@ -31,10 +31,11 @@ public struct RCControl: Identifiable {
 /// home indicator.
 public struct RCControlBar: View {
     private let controls: [RCControl]
+    @State private var height = RCSize.controlBar
     public init(_ controls: [RCControl]) { self.controls = controls }
 
     public var body: some View {
-        HStack(spacing: 0) {
+        HStack(alignment: .top, spacing: 0) {
             ForEach(controls) { control in
                 Button(action: control.action) {
                     VStack(spacing: RCSpacing.s4) {
@@ -46,10 +47,17 @@ public struct RCControlBar: View {
                             }
                         }
                         .frame(height: RCSize.iconControlBar)
-                        Text(verbatim: control.title).rcTextStyle(RCType.controlLabel, capped: true).lineLimit(1).minimumScaleFactor(0.8)
+                        // One line, else two; words are not cut.
+                        ViewThatFits(in: .horizontal) {
+                            Text(verbatim: control.title).rcTextStyle(RCType.controlLabel, capped: true).lineLimit(1)
+                            Text(verbatim: control.title).rcTextStyle(RCType.controlLabel, capped: true).lineLimit(2).minimumScaleFactor(0.8)
+                                .multilineTextAlignment(.center)
+                        }
                     }
                     .padding(.horizontal, RCSpacing.s4)
-                    .frame(maxWidth: .infinity, minHeight: RCSize.controlBar)
+                    // The icons stand in one line, also beside a name of two lines.
+                    .padding(.vertical, Self.inset)
+                    .frame(maxWidth: .infinity, minHeight: RCSize.controlBar, maxHeight: .infinity, alignment: .top)
                 }
                 .buttonStyle(ControlStyle(isOn: control.isOn))
                 .disabled(control.isDisabled || control.isLoading)
@@ -57,10 +65,15 @@ public struct RCControlBar: View {
                 .accessibilityAddTraits(control.isOn ? .isSelected : [])
             }
         }
+        .fixedSize(horizontal: false, vertical: true)
+        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
         .background { RCColor.surface.ignoresSafeArea(edges: .bottom) }
         .overlay(alignment: .top) { RCRule() }
-        .rcToastInset(RCSize.controlBar)
+        .rcToastInset(height)
     }
+
+    /// Puts an icon and one line of name in the middle of the bar.
+    private static let inset = (RCSize.controlBar - RCSize.iconControlBar - RCSpacing.s4 - RCType.controlLabel.size * RCType.controlLabel.lineHeight) / 2
 
     private struct ControlStyle: ButtonStyle {
         let isOn: Bool
@@ -98,6 +111,7 @@ public struct RCReviewBar: View {
     private let leading: [RCControl]
     private let primary: Primary
     private let trailing: [RCControl]
+    @State private var height = RCSize.reviewBar
 
     public init(leading: [RCControl], primary: Primary, trailing: [RCControl]) {
         self.leading = leading
@@ -112,11 +126,14 @@ public struct RCReviewBar: View {
                 .disabled(primary.isDisabled)
             ForEach(trailing) { small($0) }
         }
+        // Between the small buttons there is no room for more.
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         .padding(.horizontal, RCSpacing.screenMargin)
         .padding(.vertical, RCSpacing.s8)
         .background { RCColor.surface.ignoresSafeArea(edges: .bottom) }
         .overlay(alignment: .top) { RCRule() }
-        .rcToastInset(RCSize.reviewBar)
+        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
+        .rcToastInset(height)
     }
 
     private func small(_ control: RCControl) -> some View {
@@ -153,15 +170,22 @@ public struct RCOfferBar: View {
     }
 
     public var body: some View {
-        HStack(spacing: RCSpacing.s8) {
-            Text("\(Text(verbatim: name).font(RCType.uiStrong.font)) \(Text(verbatim: text))")
-                .rcTextStyle(RCType.ui)
-                .foregroundStyle(RCColor.text)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            if let end { RCCountdown(until: end.date, total: end.total, size: RCSize.ringChip, digits: RCType.rating, gap: RCSpacing.s6) }
-            if let decline { RCButton(decline, kind: .secondary, action: onDecline).disabled(isBusy) }
-            if let accept { RCButton(accept, isLoading: isBusy, action: onAccept) }
+        RCActionLine(spacing: RCSpacing.s8) {
+            HStack(spacing: RCSpacing.s8) {
+                Text("\(Text(verbatim: name).font(RCType.uiStrong.font)) \(Text(verbatim: text))")
+                    .rcTextStyle(RCType.ui)
+                    .foregroundStyle(RCColor.text)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                if let end { RCCountdown(until: end.date, total: end.total, size: RCSize.ringChip, digits: RCType.rating, gap: RCSpacing.s6) }
+            }
+        } actions: {
+            RCButtonRow {
+                if let decline { RCButton(decline, kind: .secondary, fills: true, action: onDecline).disabled(isBusy) }
+                if let accept { RCButton(accept, fills: true, isLoading: isBusy, action: onAccept) }
+            }
         }
+        .underBoard()
         .padding(.leading, RCSpacing.s12)
         .padding(.trailing, RCSpacing.s8)
         .padding(.vertical, RCSpacing.sheetGap)

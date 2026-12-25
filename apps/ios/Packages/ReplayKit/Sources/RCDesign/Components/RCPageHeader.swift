@@ -21,7 +21,7 @@ public struct RCPageHeader<Actions: View>: View {
     }
 
     public var body: some View {
-        HStack(alignment: .bottom, spacing: RCSpacing.sheetGap) {
+        RCActionLine(alignment: .bottom, rowSpacing: RCSpacing.s12) {
             VStack(alignment: .leading, spacing: RCSpacing.s8) {
                 if let overline { Text(verbatim: overline).rcTextStyle(RCType.overline).foregroundStyle(RCColor.textSoft) }
                 HStack(spacing: RCSpacing.s8) {
@@ -31,7 +31,8 @@ public struct RCPageHeader<Actions: View>: View {
                 if let subtitle { Text(verbatim: subtitle).rcTextStyle(RCType.body).foregroundStyle(RCColor.textSoft) }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            HStack(spacing: RCSpacing.sheetGap) { actions }
+        } actions: {
+            actions
         }
         .padding(RCSpacing.screenMargin)
     }
@@ -72,7 +73,7 @@ public struct RCInfoButton: View {
         if width == .regular {
             button.popover(isPresented: $isOpen) {
                 words.frame(width: Self.popoverWidth, alignment: .leading).padding(RCSpacing.s16)
-                    .background(RCColor.surface).presentationBackground(RCColor.surface)
+                    .background(RCColor.surface, ignoresSafeAreaEdges: []).presentationBackground(RCColor.surface)
             }
         } else {
             button.rcSheet(isPresented: $isOpen, title: subject) { words.padding(.bottom, RCSpacing.s8) }
