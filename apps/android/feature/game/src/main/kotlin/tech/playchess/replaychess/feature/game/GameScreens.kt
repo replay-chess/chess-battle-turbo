@@ -8,16 +8,23 @@ import dagger.multibindings.IntoSet
 import tech.playchess.replaychess.core.data.nav.FeatureScreens
 import tech.playchess.replaychess.core.data.nav.ScreenRegistry
 import tech.playchess.replaychess.core.data.route.AppRoute
+import tech.playchess.replaychess.core.data.service.SignOutStep
+import tech.playchess.replaychess.feature.game.bot.BotGames
+import tech.playchess.replaychess.feature.game.bot.BotJournalFiles
+import tech.playchess.replaychess.feature.game.bot.BotJournals
+import tech.playchess.replaychess.feature.game.ui.GameScreen
 import javax.inject.Inject
 
 /**
- * This module holds every running or finished game, and practice against the engine.
- *
- * Screens of [AppRoute.Game], [AppRoute.Practice].
- * Add each with `registry.screen<…>`; until then the shell shows its placeholder for the route.
+ * Every game: against people, against the engine, from a legend's position, and those of others to watch, while they run and
+ * when they are over.
  */
-internal class GameScreens @Inject constructor() : FeatureScreens {
-    override fun register(registry: ScreenRegistry) = Unit
+internal class GameScreens @Inject constructor(private val bots: BotGames) : FeatureScreens {
+    override fun register(registry: ScreenRegistry) {
+        registry.screen<AppRoute.Game> { route -> GameScreen(route.ref) }
+        // The ends of games that were finished without a connection go out from the start of the app on.
+        bots.start()
+    }
 }
 
 @Module
@@ -26,4 +33,11 @@ internal interface GameModule {
     @Binds
     @IntoSet
     fun screens(screens: GameScreens): FeatureScreens
+
+    @Binds
+    fun journals(files: BotJournalFiles): BotJournals
+
+    @Binds
+    @IntoSet
+    fun signOut(files: BotJournalFiles): SignOutStep
 }
