@@ -93,6 +93,9 @@ final class TrainUITests: XCTestCase {
         app.buttons["Undo"].tap()
         // Near its top: with very large text its middle is under the bar.
         element("bank-row").coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.1)).tap()
+        // A wide screen shows the position beside the list first.
+        let solve = app.buttons["Solve This One"].firstMatch
+        if UIDevice.current.userInterfaceIdiom == .pad, solve.waitForExistence(timeout: 5) { solve.tap() }
         see("trainer-status")
     }
 
