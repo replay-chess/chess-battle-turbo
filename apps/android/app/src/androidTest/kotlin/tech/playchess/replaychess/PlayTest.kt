@@ -60,6 +60,19 @@ class PlayTest {
         return nodes.onFirst()
     }
 
+    /** A tap, and the time the screen needs to answer it. */
+    private fun SemanticsNodeInteraction.tap() {
+        performClick()
+        compose.mainClock.advanceTimeBy(500)
+    }
+
+    private fun SemanticsNodeInteraction.scrollAndTap() {
+        compose.mainClock.autoAdvance = true
+        performScrollTo()
+        compose.mainClock.autoAdvance = false
+        tap()
+    }
+
     /** The game covers the tabs and every screen of this feature. */
     private fun assertGameIsOpenAfter(tag: String) {
         gone(tag)
@@ -71,21 +84,21 @@ class PlayTest {
     @Test
     fun aBotGameStartsFromTheHub() = start("/play?tab=bot") {
         shows("hub-strength")
-        shows("hub-play").performClick()
+        shows("hub-play").tap()
         assertGameIsOpenAfter("hub-play")
     }
 
     @Test
-    fun aMatchIsFoundAndTheGameOpens() = start("/play?tab=online&tc=5%2B3&pos=start") {
-        shows("hub-play").performClick()
+    fun aMatchIsFoundAndTheGameOpens() = start("/play?tab=online&tc=5%2B3&pos=legend") {
+        shows("hub-play").tap()
         shows("queue-searching")
         shows("queue-matched", seconds = 20).assertIsDisplayed()
         assertGameIsOpenAfter("queue-matched")
     }
 
     @Test
-    fun backLeavesTheQueue() = start("/play?tab=online&tc=5%2B3&pos=start") {
-        shows("hub-play").performClick()
+    fun backLeavesTheQueue() = start("/play?tab=online&tc=5%2B3&pos=legend") {
+        shows("hub-play").tap()
         shows("queue-searching")
         Espresso.pressBackUnconditionally()
         shows("hub-play").assertIsDisplayed()
@@ -93,16 +106,16 @@ class PlayTest {
 
     @Test
     fun aFriendChallengeIsMadeAndCancelled() = start("/play?tab=friend") {
-        shows("hub-play").performClick()
+        shows("hub-play").tap()
         shows("challenge-waiting")
         shows("copy-link")
-        button("Cancel Challenge").performScrollTo().performClick()
+        button("Cancel Challenge").scrollAndTap()
         gone("challenge-waiting")
     }
 
     @Test
     fun anInvitationIsAccepted() = start("/join/DH43FVR9") {
-        shows("challenge-accept").performClick()
+        shows("challenge-accept").tap()
         assertGameIsOpenAfter("challenge-accept")
     }
 
@@ -111,20 +124,21 @@ class PlayTest {
 
     @Test
     fun theTournamentListOpensAnArenaAndTakesAnInviteCode() = start("/play") {
-        button("Tournaments").performClick()
+        button("Tournaments").tap()
         shows("arena-card")
-        button("Upcoming").performClick()
-        shows("arena-endgame-evening").performClick()
-        shows("arena-open").performClick()
+        button("Upcoming").tap()
+        shows("arena-endgame-evening").tap()
+        shows("arena-open").tap()
         shows("join-button")
         Espresso.pressBackUnconditionally()
+        gone("join-button")
 
-        shows("tournaments-invite").performClick()
+        shows("tournaments-invite").tap()
         shows("invite-field")
         compose.onAllNodes(hasSetTextAction()).onFirst().performTextInput("jb9n6c1v")
-        shows("invite-open").performClick()
-        shows("join-button").performClick()
-        button("Open Lobby").performClick()
+        shows("invite-open").tap()
+        shows("join-button").tap()
+        button("Open Lobby").tap()
         shows("lobby-seed")
     }
 
@@ -134,7 +148,7 @@ class PlayTest {
         // The story sends the result of another game before it listens to Find Match.
         val pause = System.currentTimeMillis() + 5_000
         wait("the first result") { System.currentTimeMillis() > pause }
-        shows("find-match").performClick()
+        shows("find-match").tap()
         shows("pairing-searching")
         shows("pairing-matched", seconds = 20)
         wait("the opponent") { compose.onAllNodesWithText("e4_enjoyer", substring = true).fetchSemanticsNodes().isNotEmpty() }
@@ -143,7 +157,7 @@ class PlayTest {
 
     @Test
     fun theResultsLeadToMyGames() = start("/t/midwinter-opera-arena/results") {
-        shows("results-review").performScrollTo().performClick()
+        shows("results-review").scrollAndTap()
         gone("results")
     }
 }
