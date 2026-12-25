@@ -1,0 +1,6 @@
+# Copy to signing.properties (never committed) and fill in the upload key. Paths start at apps/android.
+# Without the file, release and staging builds are signed with the debug key: they run on a test phone, the store refuses them.
+storeFile=/absolute/path/to/upload.jks
+storePassword=
+keyAlias=upload
+keyPassword=
