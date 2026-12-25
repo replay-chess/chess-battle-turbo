@@ -1,6 +1,5 @@
 package tech.playchess.replaychess.feature.review.game
 
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -20,13 +19,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
@@ -101,6 +97,7 @@ import tech.playchess.replaychess.feature.review.shared.opponent
 import tech.playchess.replaychess.feature.review.shared.plyOfItem
 import tech.playchess.replaychess.feature.review.shared.ratingLabel
 import tech.playchess.replaychess.feature.review.shared.rememberSaveFile
+import tech.playchess.replaychess.feature.review.shared.swipeSteps
 
 /** RV2, RV3 and RV4: a game with its grades, the analysis while it runs, and the key moments. */
 @Composable
@@ -310,22 +307,12 @@ private fun Board(model: ReviewModel, line: ReviewLine, size: Dp) {
         }
         return
     }
-    val step by rememberUpdatedState(model::step)
-    val far = with(LocalDensity.current) { SwipeDistance.toPx() }
     RcBoard(
         remember(line, model.ply, model.orientation, model.grades) { line.boardAfter(model.ply, model.orientation, model.grades) },
-        Modifier.size(size).pointerInput(Unit) {
-            var moved = 0f
-            detectHorizontalDragGestures(
-                onDragStart = { moved = 0f },
-                onDragEnd = { if (moved < -far) step(1) else if (moved > far) step(-1) },
-            ) { _, by -> moved += by }
-        },
+        Modifier.size(size).swipeSteps(model::step),
         label = "Game review board. ${line.positionLabel(model.ply)}",
     )
 }
-
-private val SwipeDistance = 24.dp
 
 @Composable
 private fun Panel(model: ReviewModel, metrics: StageMetrics) {

@@ -1,9 +1,11 @@
 package tech.playchess.replaychess.feature.review
 
+import android.content.Context
 import dagger.Binds
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
+import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import dagger.multibindings.IntoSet
 import kotlinx.coroutines.CoroutineDispatcher
@@ -15,8 +17,12 @@ import tech.playchess.replaychess.core.data.route.AppRoute
 import tech.playchess.replaychess.core.realtime.user.UserEvent
 import tech.playchess.replaychess.core.realtime.user.UserEvents
 import tech.playchess.replaychess.feature.review.archive.ArchiveScreen
+import tech.playchess.replaychess.feature.review.compare.CompareScreen
+import tech.playchess.replaychess.feature.review.compare.NarrationSounds
+import tech.playchess.replaychess.feature.review.compare.RecordedSound
 import tech.playchess.replaychess.feature.review.complete.CompleteScreen
 import tech.playchess.replaychess.feature.review.game.ReviewScreen
+import tech.playchess.replaychess.feature.review.practice.PracticeScreen
 import tech.playchess.replaychess.feature.review.share.ShareReviewScreen
 import tech.playchess.replaychess.feature.review.share.SharedReviewScreen
 import javax.inject.Inject
@@ -30,6 +36,8 @@ internal class ReviewScreens @Inject constructor() : FeatureScreens {
         screen<AppRoute.ReviewComplete> { CompleteScreen(it) }
         screen<AppRoute.ReviewShare> { ShareReviewScreen(it) }
         screen<AppRoute.SharedReview> { SharedReviewScreen(it) }
+        screen<AppRoute.LegendCompare> { CompareScreen(it) }
+        screen<AppRoute.Practice> { PracticeScreen(it) }
     }
 }
 
@@ -55,6 +63,9 @@ internal interface ReviewModule {
     companion object {
         @Provides
         fun news(user: UserEvents): GameNews = GameNews(user.events, user.resync)
+
+        @Provides
+        fun sounds(@ApplicationContext context: Context): NarrationSounds = NarrationSounds { RecordedSound(context, it) }
 
         @Provides
         @Cpu

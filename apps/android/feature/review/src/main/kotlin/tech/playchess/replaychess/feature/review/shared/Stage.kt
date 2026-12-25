@@ -3,6 +3,7 @@ package tech.playchess.replaychess.feature.review.shared
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.layout.Arrangement
@@ -30,10 +31,12 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -133,9 +136,10 @@ private fun Grabber(isExpanded: Boolean, onExpand: (Boolean) -> Unit) {
  * A board, what stands around it, and the panel with the words: under each other on a phone, side by side in a wide window.
  *
  * @param top the player at the top, beside the evaluation
- * @param bottom the other player. A phone has no room for this one
+ * @param bottom the other player. A phone has no room for this one in a review
  * @param strip the moves in one line, or null
  * @param place another one scrolls the panel back to its top
+ * @param isPlayed a game that goes on: both players stand at the board on a phone too
  */
 @Composable
 internal fun BoardStage(
@@ -145,13 +149,19 @@ internal fun BoardStage(
     strip: (@Composable () -> Unit)?,
     footer: @Composable () -> Unit,
     place: Any? = null,
+    stripHeight: Dp = RcSize.rowMove,
+    footerHeight: Dp = RcSize.reviewBar,
+    isPlayed: Boolean = false,
     panel: @Composable ColumnScope.(StageMetrics) -> Unit,
 ) = BoxWithConstraints(Modifier.fillMaxSize()) {
     var isExpanded by rememberSaveable { mutableStateOf(false) }
     val navigationBar = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val size = StageMetrics(maxWidth, maxHeight - navigationBar, 0.dp, isExpanded)
     val player = if (size.isCompact) RcSize.playerBarCompact else RcSize.playerBar
-    val bars = if (size.isWide) player * 2 + RcSpacing.s24 else player + (if (strip != null) RcSize.rowMove else 0.dp) + RcSize.reviewBar
+    val bars = when {
+        size.isWide -> player * 2 + RcSpacing.s24
+        else -> player * (if (isPlayed) 2 else 1) + (if (strip != null) stripHeight else 0.dp) + footerHeight
+    }
     val metrics = size.copy(bars = bars)
     val words = @Composable { modifier: Modifier ->
         StagePanel(isExpanded, metrics.canExpand, { isExpanded = it }, modifier, place) { panel(metrics) }
@@ -173,12 +183,29 @@ internal fun BoardStage(
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             top(metrics, Modifier)
             board(metrics.board)
+            if (isPlayed) bottom(metrics, Modifier)
             strip?.invoke()
             words(Modifier.weight(1f))
             footer()
         }
     }
 }
+
+/** A swipe over the board goes one move on (1) or back (-1). */
+@Composable
+internal fun Modifier.swipeSteps(onStep: (Int) -> Unit): Modifier {
+    val step by rememberUpdatedState(onStep)
+    val far = with(LocalDensity.current) { SwipeDistance.toPx() }
+    return pointerInput(far) {
+        var moved = 0f
+        detectHorizontalDragGestures(
+            onDragStart = { moved = 0f },
+            onDragEnd = { if (moved < -far) step(1) else if (moved > far) step(-1) },
+        ) { _, by -> moved += by }
+    }
+}
+
+private val SwipeDistance = 24.dp
 
 /** A page of text in the place of the board: loading failed, nothing found, members only. */
 @Composable
