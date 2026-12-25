@@ -173,7 +173,7 @@ private fun ColumnScope.Sale(state: PaywallState, model: PaywallViewModel, openS
             "Coaching built from your own games.", RcTextRole.OnboardingTitle, Modifier.semantics { heading() }, color = RcTheme.colors.text,
         )
     }
-    if (state.isPaid) {
+    if (state.hasPurchase) {
         // Nothing to choose any more: the money has gone out, only the server has not answered.
         Benefits()
         HowItWorks()
@@ -230,7 +230,7 @@ private fun Plans(state: PaywallState, model: PaywallViewModel) {
         RcText(offer.terms, RcTextRole.Caption, color = RcTheme.colors.textSoft)
         if (offer.plan == StorePlan.Lifetime) {
             RcText(
-                "A subscription that runs already goes on. Cancel it in Google Play.", RcTextRole.Caption, color = RcTheme.colors.textSoft,
+                "A subscription you already have does not end by itself. Cancel it in Google Play.", RcTextRole.Caption, color = RcTheme.colors.textSoft,
             )
         }
     }
@@ -304,10 +304,6 @@ private fun Links(state: PaywallState, model: PaywallViewModel) = FlowRow(
     RcButton("Privacy", { navigator.present(AppRoute.Legal(LegalDocument.Privacy)) }, variant = RcButtonVariant.Text)
 }
 
-/** The payment went through and the membership has not started yet. A second purchase would only cost money. */
-private val PaywallState.isPaid: Boolean
-    get() = page == PaywallPage.Offers && offer != null && notice?.help == PaywallNotice.Help.CheckAgain
-
 // The bar at the bottom
 
 @Composable
@@ -315,11 +311,13 @@ private fun Footer(state: PaywallState, model: PaywallViewModel, openStore: () -
     val navigator = LocalNavigator.current
     val activity = LocalActivity.current
     // Nothing to press while the store has not answered.
-    if (state.page == PaywallPage.Offers && state.offer == null) return
+    if (state.page == PaywallPage.Offers && state.offer == null && !state.hasPurchase) return
     RcBottomActions(maxWidth = RcSize.readableMaxWidth + RcSpacing.screenMargin * 2) {
         val wide = Modifier.fillMaxWidth()
         when (state.page) {
-            PaywallPage.Offers -> if (state.isPaid) {
+            PaywallPage.Offers -> if (state.purchases.isWaitingForApproval) {
+                RcButton("OK", navigator::pop, wide.testTag("paywall-ok"), size = RcButtonSize.Large)
+            } else if (state.hasPurchase) {
                 RcButton(
                     "Check Again",
                     model::checkAgain,

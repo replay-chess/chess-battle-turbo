@@ -65,6 +65,10 @@ internal data class PaywallState(
     val isRestoring: Boolean get() = purchases.activity == StoreActivity.Restoring
     val isBuying: Boolean get() = isBusy && !isRestoring
     val isTrial: Boolean get() = entitlement?.trial?.active == true
+
+    /** The payment went through, or waits for approval: Google Play would refuse a second one, or take money twice. */
+    val hasPurchase: Boolean
+        get() = page == PaywallPage.Offers && (purchases.isWaitingForApproval || offer != null && notice?.help == PaywallNotice.Help.CheckAgain)
 }
 
 /** The paywall (PW1): why it is there, the plans of the store, and every way a purchase can end. */
@@ -83,6 +87,10 @@ internal class PaywallViewModel @AssistedInject constructor(
         fun create(reason: PaywallReason, returnTo: String?): PaywallViewModel
     }
 
+    private val isMember: Boolean get() = session.state.value.entitlement?.let { it.member && reason != PaywallReason.Paused } == true
+
+    /** Somebody with a membership followed a link to the prices. */
+    private val wasMember = isMember
     private var isDone = false
     private val mutable = MutableStateFlow(PaywallState(reason, notice = why()))
     val state: StateFlow<PaywallState> = mutable.asStateFlow()
@@ -92,14 +100,15 @@ internal class PaywallViewModel @AssistedInject constructor(
         viewModelScope.launch {
             session.state.collect {
                 // An approval, or a membership from another device.
-                if (isMember) isDone = true
+                if (isMember && !wasMember && !isDone) {
+                    isDone = true
+                    mutable.update { it.copy(notice = null) }
+                }
                 refresh()
             }
         }
         load()
     }
-
-    private val isMember: Boolean get() = session.state.value.entitlement?.let { it.member && reason != PaywallReason.Paused } == true
 
     private val days: Days get() = Days(Instant.ofEpochMilli(clock.nowMillis()), Days.zoneOf(session.state.value.me))
 
@@ -117,6 +126,7 @@ internal class PaywallViewModel @AssistedInject constructor(
 
     private fun page(store: PurchaseState): PaywallPage = when {
         isDone -> PaywallPage.Welcome
+        wasMember -> PaywallPage.Elsewhere
         // The store has the membership and could not charge for it: a second one would not help.
         reason == PaywallReason.Paused || reason == PaywallReason.PaymentFailed && isInPlay -> PaywallPage.Elsewhere
         store.isOpen -> PaywallPage.Offers
@@ -127,6 +137,7 @@ internal class PaywallViewModel @AssistedInject constructor(
 
     /** What brought the person here. */
     private fun why(): PaywallNotice {
+        if (wasMember) return info("You have a membership already. Everything below is yours.").copy(help = PaywallNotice.Help.OpenMembership)
         val isTournament = returnTo.orEmpty().let { it.startsWith("/tournament") || it.startsWith("/t/") }
         return when (reason) {
             PaywallReason.Required, PaywallReason.TrialAvailable, PaywallReason.TrialUsed ->

@@ -101,7 +101,7 @@ private const val BOARD_SHARE = 0.46f
 private fun Headline() = Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(RcSpacing.s12)) {
     Column(Modifier.semantics(mergeDescendants = true) { heading() }) {
         RcText("Stop Repeating", RcTextRole.Title, color = RcTheme.colors.text)
-        RcText("The Same Mistakes", RcTextRole.Title, color = RcTheme.colors.textMuted)
+        RcText("The Same Mistakes", RcTextRole.Title, color = RcTheme.colors.textSoft)
     }
     RcText(
         "Your games, analysed. Your recurring mistakes, turned into daily puzzles.",

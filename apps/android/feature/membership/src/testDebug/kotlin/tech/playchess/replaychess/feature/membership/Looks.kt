@@ -99,6 +99,9 @@ internal val membershipLooks: Map<String, @Composable () -> Unit> = mapOf(
     "membership-unsent" to {
         Shown(MembershipState(fixtureOf("new-user", "GET_api_billing_membership"), purchases = sold.copy(hasUnsentPurchase = true)))
     },
+    "membership-waiting" to {
+        Shown(MembershipState(fixtureOf("new-user", "GET_api_billing_membership"), purchases = sold.copy(isWaitingForApproval = true)))
+    },
     "membership-loading" to { Shown(MembershipState()) },
     "membership-failed" to { Shown(MembershipState(failure = "Check your connection and try again. Your plan is not affected.")) },
     "cancel-trial" to leaving(Leaving(trial)),
@@ -120,6 +123,18 @@ internal val membershipLooks: Map<String, @Composable () -> Unit> = mapOf(
     ),
     "paywall-unsent" to paywall(
         offers.copy(notice = PaywallNotice(PurchaseAnswer.NotActivated.message.orEmpty(), RcBannerTone.Warn, PaywallNotice.Help.CheckAgain)),
+    ),
+    "paywall-waiting" to paywall(
+        offers.copy(
+            purchases = sold.copy(isWaitingForApproval = true),
+            notice = PaywallNotice(PurchaseAnswer.WaitingForApproval.message.orEmpty(), RcBannerTone.Warn),
+        ),
+    ),
+    "paywall-member" to paywall(
+        offers.copy(
+            page = PaywallPage.Elsewhere,
+            notice = PaywallNotice("You have a membership already. Everything below is yours.", RcBannerTone.Info, PaywallNotice.Help.OpenMembership),
+        ),
     ),
     "paywall-loading" to paywall(offers.copy(purchases = PurchaseState(isOpen = true, offers = StoreOffers.Loading), offer = null)),
     "paywall-unavailable" to paywall(offers.copy(purchases = PurchaseState(isOpen = true, offers = StoreOffers.Unavailable), offer = null)),

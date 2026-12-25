@@ -1,6 +1,7 @@
 package tech.playchess.replaychess.feature.membership
 
 import com.android.billingclient.api.ProductDetails
+import java.time.ZoneOffset
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -128,8 +129,8 @@ class MembershipWordsTest {
         val issue = PaymentIssue(PaymentIssueState.Banner, "2026-12-27T00:00:00Z", "Dec 27")
         val web = Entitlement()
         val play = Entitlement(managedBy = "google_play")
-        assertEquals("Your last payment failed. You keep access until Dec 27.", PaymentWords.text(web, issue))
-        assertEquals("Google Play couldn’t take your last payment. You keep access until Dec 27.", PaymentWords.text(play, issue))
+        assertEquals("Your last payment failed. You keep access until 27 Dec.", PaymentWords.text(web, issue, ZoneOffset.UTC))
+        assertEquals("Google Play couldn’t take your last payment. You keep access until 27 Dec.", PaymentWords.text(play, issue, ZoneOffset.UTC))
         val over = issue.copy(state = PaymentIssueState.Expired)
         assertTrue(PaymentWords.renews(web, over, isOpen = true))
         assertFalse(PaymentWords.renews(web, over, isOpen = false) || PaymentWords.renews(play, over, true) || PaymentWords.renews(web, issue, true))

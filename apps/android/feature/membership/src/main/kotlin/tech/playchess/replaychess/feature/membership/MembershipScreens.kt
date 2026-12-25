@@ -3,6 +3,7 @@ package tech.playchess.replaychess.feature.membership
 import androidx.activity.compose.LocalActivity
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dagger.Binds
 import dagger.Module
@@ -30,7 +31,13 @@ internal class MembershipScreens @Inject constructor(
     private val session: SessionStore,
 ) : FeatureScreens {
     override fun register(registry: ScreenRegistry) = with(registry) {
-        settings(SettingsSection.Membership) { MembershipScreen() }
+        settings(SettingsSection.Membership) {
+            MembershipScreen()
+            LifecycleStartEffect(Unit) {
+                memory.isMembershipOpen = true
+                onStopOrDispose { memory.isMembershipOpen = false }
+            }
+        }
         screen<AppRoute.Paywall> { PaywallScreen(it.reason, it.returnTo) }
         notice { PaymentNotice(memory) }
         layer {

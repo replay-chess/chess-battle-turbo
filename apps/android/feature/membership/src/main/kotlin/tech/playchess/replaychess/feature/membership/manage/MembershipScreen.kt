@@ -33,6 +33,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import tech.playchess.replaychess.core.data.model.MembershipManager
 import tech.playchess.replaychess.core.data.nav.LocalNavigator
 import tech.playchess.replaychess.core.data.purchase.MembershipBenefits
+import tech.playchess.replaychess.core.data.purchase.PurchaseAnswer
 import tech.playchess.replaychess.core.data.purchase.StoreActivity
 import tech.playchess.replaychess.core.data.purchase.playSubscriptionPage
 import tech.playchess.replaychess.core.data.route.AppRoute
@@ -131,6 +132,8 @@ private fun ColumnScope.Shown(state: MembershipState, copy: MembershipCopy, mode
                 )
             },
         )
+    } else if (state.purchases.isWaitingForApproval) {
+        RcNote(PurchaseAnswer.WaitingForApproval.message.orEmpty(), tone = RcBannerTone.Warn)
     }
     PlanCard(state, copy, model, onLeaveForStore)
     RcCard(Modifier.fillMaxWidth(), gap = RcSpacing.sheetGap) {
@@ -174,7 +177,8 @@ private fun PlanCard(state: MembershipState, copy: MembershipCopy, model: Member
 @Composable
 private fun Buttons(state: MembershipState, copy: MembershipCopy, model: MembershipViewModel, onLeaveForStore: () -> Unit) {
     // Nobody pays twice while the first payment is still on its way to the server.
-    val main = copy.main?.takeUnless { state.purchases.hasUnsentPurchase && (it == MembershipAction.SeePlans || it == MembershipAction.Renew) }
+    val hasPurchase = state.purchases.hasUnsentPurchase || state.purchases.isWaitingForApproval
+    val main = copy.main?.takeUnless { hasPurchase && (it == MembershipAction.SeePlans || it == MembershipAction.Renew) }
     if (main == null && copy.other == null) return
     val navigator = LocalNavigator.current
     val applicationId = LocalContext.current.packageName

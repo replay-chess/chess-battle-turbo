@@ -185,6 +185,26 @@ class MembershipModelsTest {
         session.update { person(Entitlement(member = true, entitled = true)) }
         settle()
         assertEquals(PaywallPage.Welcome, model.now.page)
+        assertNull(model.now.notice)
+    }
+
+    @Test
+    fun `a member who follows a link to the prices is not sold a second membership`() = runTest(dispatcher) {
+        session.update { person(Entitlement(member = true, entitled = true)) }
+        val model = paywall()
+        settle()
+        assertEquals(PaywallPage.Elsewhere, model.now.page)
+        assertEquals(PaywallNotice.Help.OpenMembership, model.now.notice?.help)
+    }
+
+    @Test
+    fun `a payment that waits for approval is not made twice`() = runTest(dispatcher) {
+        val model = paywall(behaviour = Behaviour.Pending)
+        assertFalse(model.now.hasPurchase)
+        model.buy(activity)
+        settle()
+        assertTrue(model.now.hasPurchase)
+        assertEquals(PaywallPage.Offers, model.now.page)
     }
 
     // The membership
