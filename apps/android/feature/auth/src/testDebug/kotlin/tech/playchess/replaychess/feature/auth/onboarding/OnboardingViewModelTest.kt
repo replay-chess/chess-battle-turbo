@@ -258,6 +258,64 @@ class OnboardingViewModelTest {
     }
 
     @Test
+    fun `nobody is asked to buy what is bought already`() = runTest(dispatcher) {
+        val store = FixtureStore(FixtureStore.Behaviour.Pending, 0)
+        model(OnboardingStep.Plan, store).buy(activity)
+        settle()
+        // The app was closed, and opens at the plans again.
+        val model = model(OnboardingStep.Plan, store)
+        assertEquals(OnboardingStep.Activating, model.now.step)
+        assertEquals(Waiting.Approval, model.now.waiting)
+        model.back()
+        assertEquals(OnboardingStep.Goals, model.now.step)
+        model.saveGoals()
+        settle()
+        assertEquals(OnboardingStep.Activating, model.now.step)
+        // Nobody agreed: the plans are for sale again.
+        store.takeBack()
+        model.checkAgain()
+        settle()
+        assertEquals(OnboardingStep.Plan, model.now.step)
+        assertNull(model.now.waiting)
+        assertTrue(model.now.offer(model.time, model.zone) != null)
+    }
+
+    @Test
+    fun `the answers of one person never reach the account of the next one`() = runTest(dispatcher) {
+        api.on(SAVE) { throw noNetwork() }
+        val model = model(OnboardingStep.Level)
+        model.pick(RatingBand.Under800)
+        model.saveLevel()
+        settle()
+        assertEquals(1, saves().size)
+        val ben = person().let { it.copy(user = it.user.copy(ref = "ben", storeToken = "token-ben")) }
+        session.server = ben
+        session.refresh()
+        advanceTimeBy(30_000)
+        runCurrent()
+        assertEquals(1, saves().size)
+        assertEquals(ben, session.me)
+        assertNull(model.now.notice)
+    }
+
+    @Test
+    fun `a membership that the server does not know leads back to the plans`() = runTest(dispatcher) {
+        session.server = person("goals", entitled = true)
+        session.refresh()
+        val model = model(OnboardingStep.Goals)
+        api.on(SAVE) { request ->
+            if ("complete" in request.body.toString()) throw failure(ApiErrorCode.CONFLICT)
+            session.server = person("plan")
+            json("""{"onboarding":{"step":"plan","done":false}}""")
+        }
+        model.saveGoals()
+        settle()
+        assertEquals(OnboardingStep.Plan, model.now.step)
+        assertFalse(model.now.isMember)
+        assertTrue(model.now.offer(model.time, model.zone) != null)
+    }
+
+    @Test
     fun `nothing is for sale where purchases are switched off`() = runTest(dispatcher) {
         val model = model(OnboardingStep.Plan, isOpen = false)
         assertFalse(model.now.purchases.isOpen)

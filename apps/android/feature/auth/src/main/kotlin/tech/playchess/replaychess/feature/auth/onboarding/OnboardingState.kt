@@ -125,6 +125,7 @@ internal data class OnboardingState(
             OnboardingStep.Confirm, OnboardingStep.Level -> OnboardingStep.Link
             OnboardingStep.Goals -> OnboardingStep.Level
             OnboardingStep.Plan -> OnboardingStep.Goals
-            OnboardingStep.Activating -> if (waiting == null) null else OnboardingStep.Plan
+            // Not to the plans: something is bought already.
+            OnboardingStep.Activating -> if (waiting == null) null else OnboardingStep.Goals
         }
 }

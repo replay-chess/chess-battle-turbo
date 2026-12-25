@@ -58,7 +58,6 @@ import tech.playchess.replaychess.core.data.service.LichessReturn
 import tech.playchess.replaychess.core.data.service.LichessReturns
 import tech.playchess.replaychess.core.data.service.PreferencesStore
 import tech.playchess.replaychess.core.data.service.ServerClock
-import tech.playchess.replaychess.core.data.service.SessionState
 import tech.playchess.replaychess.core.data.service.SessionStore
 import tech.playchess.replaychess.core.data.service.me
 import java.time.Instant
@@ -136,6 +135,7 @@ internal class OnboardingViewModel @AssistedInject constructor(
         }
         viewModelScope.launch { returns.pending.filterNotNull().collect(::lichessCameBack) }
         entered()
+        viewModelScope.launch { mutable.map { it.purchases to it.isMember }.distinctUntilChanged().collect { followPurchase() } }
     }
 
     private val now: OnboardingState get() = mutable.value
@@ -487,7 +487,24 @@ internal class OnboardingViewModel @AssistedInject constructor(
             mutable.update { it.copy(step = OnboardingStep.Done) }
             return finish()
         }
-        readOffers()
+        followPurchase()
+        if (now.step == OnboardingStep.Plan) readOffers()
+    }
+
+    /** What is paid, or waits to be, has its page in the place of the plans: nobody is asked to buy it a second time. */
+    private fun followPurchase() {
+        val store = now.purchases
+        if (store.activity != StoreActivity.None || now.isMember) return
+        val isWaiting = store.hasUnsentPurchase || store.isWaitingForApproval
+        when {
+            isWaiting && now.step in setOf(OnboardingStep.Plan, OnboardingStep.Activating) ->
+                waitFor(if (store.hasUnsentPurchase) Waiting.Server else Waiting.Approval)
+            // It was declined, or given back.
+            !isWaiting && now.step == OnboardingStep.Activating -> {
+                mutable.update { it.copy(waiting = null) }
+                show(OnboardingStep.Plan)
+            }
+        }
     }
 
     fun loadOffers() {
@@ -526,7 +543,7 @@ internal class OnboardingViewModel @AssistedInject constructor(
 
     private fun waitFor(what: Waiting) {
         mutable.update { it.copy(waiting = what) }
-        go(OnboardingStep.Activating)
+        if (now.step != OnboardingStep.Activating) go(OnboardingStep.Activating)
     }
 
     /** "Not Now": the app opens without a membership, on this phone and for this person (rulings R12 and R22). */
@@ -567,7 +584,12 @@ internal class OnboardingViewModel @AssistedInject constructor(
                     completed = api.send(MeApi.saveOnboarding(OnboardingChange(timeZone = phoneZone, complete = true))).data.onboarding
                     break
                 } catch (e: ApiException) {
-                    if (e.error.code == ApiErrorCode.CONFLICT) return mutable.update { it.copy(step = OnboardingStep.Plan) }
+                    if (e.error.code == ApiErrorCode.CONFLICT) {
+                        // The server knows of no membership: the phone's copy was old.
+                        session.refresh()
+                        mutable.update { it.copy(step = OnboardingStep.Plan) }
+                        return readOffers()
+                    }
                     if (!e.error.isWorthAnotherTry) break
                 }
             }
@@ -643,15 +665,19 @@ internal class OnboardingViewModel @AssistedInject constructor(
     }
 
     private suspend fun persist(change: OnboardingChange) {
+        val person = session.state.value.me?.user?.ref ?: return
         // What an earlier step could not save goes along; the newer answers win.
         val all = change.copy(timeZone = phoneZone).over(unsaved)
         unsaved = all
         for (wait in listOf(Duration.ZERO) + RETRIES) {
             delay(wait)
+            // This goes on after a sign-out: the answers of one person never reach the account of the next one.
+            if (session.state.value.me?.user?.ref != person) return
             try {
                 val answer = api.send(MeApi.saveOnboarding(all)).data
                 if (unsaved == all) unsaved = null
                 return session.update { me ->
+                    if (me.user.ref != person) return@update me
                     me.copy(
                         onboarding = if (answer.onboarding.done) me.onboarding else answer.onboarding,
                         user = me.user.copy(timeZone = answer.timeZone),
@@ -661,7 +687,7 @@ internal class OnboardingViewModel @AssistedInject constructor(
                 if (!e.error.isWorthAnotherTry) break
             }
         }
-        if (session.state.value is SessionState.SignedIn) mutable.update { it.copy(notice = "Couldn’t save. We’ll retry.") }
+        if (session.state.value.me?.user?.ref == person) mutable.update { it.copy(notice = "Couldn’t save. We’ll retry.") }
     }
 
     private fun doing(kind: OnboardingWork, work: suspend () -> Unit) {
