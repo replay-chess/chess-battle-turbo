@@ -184,19 +184,19 @@ struct AppModelTests {
         app.updateRoot()
         #expect(app.navigator.root == .signedOut)
         #expect(app.ended == nil)
-        #expect(app.savePlace() == nil)
     }
 
     @Test("the place of the last run comes back with its key only")
     func place() async throws {
         let app = try await app("member-default")
         app.navigator.open(.mistakeBank())
-        let key = try #require(app.savePlace())
-        for (kept, route) in [(key, AppRoute.mistakeBank()), ("another", .home), (nil, .home)] as [(String?, AppRoute)] {
+        app.savePlace()
+        for (kept, route) in [(app.placeKey, AppRoute.mistakeBank()), ("another", .home), (nil, .home)] as [(String?, AppRoute)] {
             let next = AppModel(
                 config: config, options: LaunchOptions(fixtures: "member-default"), parts: AppParts(services: app.services),
                 push: PushCenter())
-            next.updateRoot(place: kept)
+            next.start(after: kept)
+            next.updateRoot()
             #expect(next.navigator.topRoute == route)
         }
     }

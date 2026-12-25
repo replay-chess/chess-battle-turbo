@@ -61,9 +61,9 @@ final class ShellUITests: XCTestCase {
     func testLinksOpenTheirScreen() {
         launch()
         assertShows("home")
-        app.open(URL(string: "replaychess://train/bank")!)
+        XCUIDevice.shared.system.open(URL(string: "replaychess://train/bank")!)
         assertShows("mistakeBank")
-        app.open(URL(string: "tech.playchess.app://openings/italian-game")!)
+        XCUIDevice.shared.system.open(URL(string: "tech.playchess.app://openings/italian-game")!)
         assertShows("opening")
         XCTAssertTrue(tab("learn").isSelected)
     }

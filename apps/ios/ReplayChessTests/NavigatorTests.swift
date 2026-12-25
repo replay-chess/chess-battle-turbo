@@ -225,7 +225,7 @@ struct NavigatorTests {
         nav.push(.tournaments())
         nav.push(.queue(QueueLink(timeControl: .m5i3)))
         let now = Date(timeIntervalSince1970: 1_800_000_000)
-        let place = nav.place(now: now)
+        let place = nav.place(id: "k", now: now)
         let stored = try JSONDecoder().decode(AppPlace.self, from: JSONEncoder().encode(place))
         #expect(stored == place)
         #expect(stored.isFresh(now + 3600))

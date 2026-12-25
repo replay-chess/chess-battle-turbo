@@ -33,7 +33,10 @@ final class AppModel {
     private var closedVersion: String?
     /// The notice of planned work that the person went past, to what works without the server.
     private var passedNotice: String?
-    @ObservationIgnored private var didRestore = false
+    /// Names the place that this run keeps.
+    let placeKey = UUID().uuidString
+    /// The key of the last run, until the place is used.
+    @ObservationIgnored private var lastPlaceKey: String?
 
     /// Whose messages are on the screen.
     private var viewer: String?
@@ -103,8 +106,11 @@ final class AppModel {
                 && services.system.notice?.id != passedNotice)
     }
 
-    /// Whenever `rootInputs` change. `place`: what the system kept of the last run (`savePlace`).
-    func updateRoot(place: String? = nil) {
+    /// At the start: what the system kept of the last run. It keeps `placeKey` for the next one.
+    func start(after key: String?) { lastPlaceKey = key }
+
+    /// Whenever `rootInputs` change.
+    func updateRoot() {
         let next = RootScreen(rootInputs)
         if next == .signedOut, navigator.root.isPerson, services.session.endedElsewhere {
             returning = EndedSession(ref: lastPerson, route: navigator.placeToReturn)
@@ -115,8 +121,8 @@ final class AppModel {
             ended = nil
             if let returning, returning.ref == services.session.me?.user.ref, let route = returning.route { navigator.wait(for: route) }
             returning = nil
-            if !didRestore, let place { restore(place) }
-            didRestore = true
+            if let lastPlaceKey { restore(lastPlaceKey) }
+            lastPlaceKey = nil
         }
         navigator.setRoot(next)
     }
@@ -164,18 +170,16 @@ final class AppModel {
 
     // MARK: The place
 
-    /// Keeps where the person is, for a start after the system ended the app in the background. Returns the key to it: the
-    /// system throws that away when the person closes the app by hand, and then the app starts at Home.
-    func savePlace() -> String? {
-        guard navigator.root == .main, let ref = services.session.me?.user.ref else { return nil }
-        let place = navigator.place(now: services.clock.now)
-        do { try services.files.write(place, AppPlace.file, of: ref) } catch { return nil }
-        return place.id.uuidString
+    /// Keeps where the person is, for a start after the system ended the app in the background. The system has the key to it
+    /// (`RootView`) and throws that away when the person closes the app by hand: then the app starts at Home.
+    func savePlace() {
+        guard navigator.root == .main, let ref = services.session.me?.user.ref else { return }
+        try? services.files.write(navigator.place(id: placeKey, now: services.clock.now), AppPlace.file, of: ref)
     }
 
     private func restore(_ key: String) {
         guard let ref = services.session.me?.user.ref, let place = services.files.read(AppPlace.self, AppPlace.file, of: ref),
-            place.id.uuidString == key, place.isFresh(services.clock.now)
+            place.id == key, place.isFresh(services.clock.now)
         else { return }
         navigator.restore(place)
     }

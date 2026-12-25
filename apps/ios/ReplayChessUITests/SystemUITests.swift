@@ -145,7 +145,7 @@ final class SystemUITests: XCTestCase {
     func testALinkThatLeadsNowhere() throws {
         launch()
         assertShows("home")
-        app.open(URL(string: "replaychess://game/not-an-id")!)
+        XCUIDevice.shared.system.open(URL(string: "replaychess://game/not-an-id")!)
         assertShows("notFound")
         try audit("notFound")
         app.buttons["Go Home"].tap()
@@ -153,7 +153,7 @@ final class SystemUITests: XCTestCase {
         XCTAssertTrue(element("screen-notFound").waitForNonExistence(timeout: 5))
     }
 
-    /// The link starts the app.
+    /// The link starts the app: `XCUIApplication.open` ends a running app first, `XCUISystem.open` does not.
     func testLinksStartTheApp() {
         for (link, name, tab) in [
             ("replaychess://train/bank", "mistakeBank", "tab-train"), ("tech.playchess.app://tournaments", "tournaments", "tab-play"),
