@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -424,17 +425,9 @@ private fun GameRow(game: ProviderGame, now: Instant, zone: ZoneId) {
         GameResult.Loss -> "Loss" to RcTone.Bad
         GameResult.Draw, GameResult.Unknown -> "Draw" to RcTone.Neutral
     }
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .semantics(mergeDescendants = true) { }
-            .padding(horizontal = RcSpacing.s16, vertical = RcSpacing.sheetGap),
-        horizontalArrangement = Arrangement.spacedBy(RcSpacing.s12),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        // The names start at the same place, whatever the word is.
-        RcTag(result, Modifier.widthIn(min = 44.dp), tone = tone)
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(RcSpacing.s2)) {
+    val isLarge = isLargeText
+    val names = @Composable { modifier: Modifier ->
+        Column(modifier, verticalArrangement = Arrangement.spacedBy(RcSpacing.s2)) {
             RcText(
                 buildAnnotatedString {
                     append(game.opponentName)
@@ -442,11 +435,26 @@ private fun GameRow(game: ProviderGame, now: Instant, zone: ZoneId) {
                 },
                 RcTextRole.ButtonSecondary,
                 color = colors.text,
-                maxLines = 1,
+                maxLines = if (isLarge) 2 else 1,
             )
-            game.openingName?.let { RcText(it, RcTextRole.Caption, color = colors.textSoft, maxLines = 1) }
+            game.openingName?.let { RcText(it, RcTextRole.Caption, color = colors.textSoft, maxLines = if (isLarge) 2 else 1) }
         }
-        RcText(day(game.endedAt, now, zone), RcTextRole.Rating, color = colors.textSoft)
+    }
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .semantics(mergeDescendants = true) { }
+            .padding(horizontal = RcSpacing.s16, vertical = RcSpacing.sheetGap),
+        verticalArrangement = Arrangement.spacedBy(RcSpacing.s4),
+    ) {
+        Row(horizontalArrangement = Arrangement.spacedBy(RcSpacing.s12), verticalAlignment = Alignment.CenterVertically) {
+            // The names start at the same place, whatever the word is.
+            RcTag(result, Modifier.widthIn(min = 44.dp), tone = tone)
+            // With large letters the names have a line of their own.
+            if (isLarge) Spacer(Modifier.weight(1f)) else names(Modifier.weight(1f))
+            RcText(day(game.endedAt, now, zone), RcTextRole.Rating, color = colors.textSoft)
+        }
+        if (isLarge) names(Modifier.fillMaxWidth())
     }
 }
 

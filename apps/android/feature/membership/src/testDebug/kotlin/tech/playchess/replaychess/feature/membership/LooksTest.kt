@@ -1,11 +1,14 @@
 package tech.playchess.replaychess.feature.membership
 
+import android.graphics.Bitmap
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalInspectionMode
@@ -14,6 +17,7 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.Density
 import com.github.takahirom.roborazzi.captureRoboImage
+import org.junit.Assert.assertFalse
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.ExternalResource
@@ -54,6 +58,7 @@ class LooksTest(private val form: String, private val name: String) {
     @Test
     fun looks() {
         val screen = SCREENS.getValue(name)
+        val frame = mutableIntStateOf(0)
         compose.setContent {
             CompositionLocalProvider(
                 LocalInspectionMode provides true,
@@ -61,11 +66,25 @@ class LooksTest(private val form: String, private val name: String) {
                 LocalRcOverlays provides NoOverlays,
                 LocalDensity provides Density(LocalDensity.current.density, now.fontScale),
             ) {
-                RcTheme(dark = now.isDark) { Box(Modifier.fillMaxSize().background(RcTheme.colors.bg)) { screen() } }
+                RcTheme(dark = now.isDark) { Box(Modifier.fillMaxSize().drawBehind { frame.intValue }.background(RcTheme.colors.bg)) { screen() } }
             }
         }
-        // Not `onRoot().captureRoboImage`: that one takes a blank picture when the window has not drawn its first frame yet.
-        compose.onRoot().captureToImage().asAndroidBitmap().captureRoboImage("build/looks/${form.lowercase()}/$name.png")
+        // Not `onRoot().captureRoboImage`: that one takes a blank picture when the window has not drawn its first frame yet. This
+        // one can be blank too, when a screen draws only once: then it draws another frame.
+        var picture: Bitmap
+        var tries = 0
+        do {
+            compose.runOnIdle { frame.intValue++ }
+            compose.waitForIdle()
+            picture = compose.onRoot().captureToImage().asAndroidBitmap()
+        } while (picture.isBlank() && ++tries < 20)
+        assertFalse("Nothing was drawn", picture.isBlank())
+        picture.captureRoboImage("build/looks/${form.lowercase()}/$name.png")
+    }
+
+    private fun Bitmap.isBlank(): Boolean {
+        val pixels = IntArray(width * height).also { getPixels(it, 0, width, 0, 0, width, height) }
+        return pixels.all { it == pixels[0] }
     }
 
     companion object {

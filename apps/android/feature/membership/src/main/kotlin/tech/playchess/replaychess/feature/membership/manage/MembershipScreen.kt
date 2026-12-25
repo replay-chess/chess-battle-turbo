@@ -126,7 +126,6 @@ private fun ColumnScope.Shown(state: MembershipState, copy: MembershipCopy, mode
                     model::checkAgain,
                     variant = RcButtonVariant.Text,
                     loading = state.purchases.activity == StoreActivity.Activating,
-                    loadingLabel = "Checking…",
                 )
             },
         )
@@ -172,7 +171,9 @@ private fun PlanCard(state: MembershipState, copy: MembershipCopy, model: Member
 
 @Composable
 private fun Buttons(state: MembershipState, copy: MembershipCopy, model: MembershipViewModel, onLeaveForStore: () -> Unit) {
-    if (copy.main == null && copy.other == null) return
+    // Nobody pays twice while the first payment is still on its way to the server.
+    val main = copy.main?.takeUnless { state.purchases.hasUnsentPurchase && (it == MembershipAction.SeePlans || it == MembershipAction.Renew) }
+    if (main == null && copy.other == null) return
     val navigator = LocalNavigator.current
     val applicationId = LocalContext.current.packageName
     val tap: (MembershipAction) -> Unit = { action ->
@@ -193,7 +194,7 @@ private fun Buttons(state: MembershipState, copy: MembershipCopy, model: Members
         verticalArrangement = Arrangement.spacedBy(RcSpacing.s4),
         itemVerticalAlignment = Alignment.CenterVertically,
     ) {
-        copy.main?.let { main ->
+        if (main != null) {
             RcButton(
                 main.title,
                 { tap(main) },

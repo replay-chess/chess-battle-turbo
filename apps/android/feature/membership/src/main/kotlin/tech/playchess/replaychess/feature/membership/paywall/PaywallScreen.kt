@@ -130,7 +130,7 @@ private fun Notice(state: PaywallState, model: PaywallViewModel, openStore: () -
     val notice = state.notice ?: return
     val navigator = LocalNavigator.current
     // Only what the bar at the bottom does not offer.
-    val help = notice.help?.takeIf { it == PaywallNotice.Help.CheckAgain || state.page == PaywallPage.Welcome }
+    val help = notice.help?.takeIf { state.page == PaywallPage.Welcome || state.offer == null && it == PaywallNotice.Help.CheckAgain }
     RcNote(
         notice.text,
         Modifier.testTag("paywall-notice").semantics { liveRegion = LiveRegionMode.Polite },
@@ -143,7 +143,6 @@ private fun Notice(state: PaywallState, model: PaywallViewModel, openStore: () -
                         model::checkAgain,
                         variant = RcButtonVariant.Text,
                         loading = state.purchases.activity == StoreActivity.Activating,
-                        loadingLabel = "Checking…",
                     )
                     PaywallNotice.Help.ManageInStore ->
                         RcButton("Manage Subscription", openStore, variant = RcButtonVariant.Text, trailingIcon = RcIcon.ExternalLink)
@@ -169,7 +168,12 @@ private fun ColumnScope.Sale(state: PaywallState, model: PaywallViewModel, openS
     RcText(
         "Coaching built from your own games.", RcTextRole.OnboardingTitle, Modifier.semantics { heading() }, color = RcTheme.colors.text,
     )
-    if (state.page == PaywallPage.Offers) {
+    if (state.isPaid) {
+        // Nothing to choose any more: the money has gone out, only the server has not answered.
+        Benefits()
+        HowItWorks()
+        Links(state, model)
+    } else if (state.page == PaywallPage.Offers) {
         when (state.purchases.offers) {
             StoreOffers.Loading -> RcSkeletonRegion(label = "Loading the plans") {
                 Column(verticalArrangement = Arrangement.spacedBy(RcSpacing.s16)) {
@@ -297,6 +301,10 @@ private fun Links(state: PaywallState, model: PaywallViewModel) = FlowRow(
     RcButton("Privacy", { navigator.present(AppRoute.Legal(LegalDocument.Privacy)) }, variant = RcButtonVariant.Text)
 }
 
+/** The payment went through and the membership has not started yet. A second purchase would only cost money. */
+private val PaywallState.isPaid: Boolean
+    get() = page == PaywallPage.Offers && offer != null && notice?.help == PaywallNotice.Help.CheckAgain
+
 // The bar at the bottom
 
 @Composable
@@ -305,10 +313,20 @@ private fun Footer(state: PaywallState, model: PaywallViewModel, openStore: () -
     val activity = LocalActivity.current
     // Nothing to press while the store has not answered.
     if (state.page == PaywallPage.Offers && state.offer == null) return
-    RcBottomActions(maxWidth = RcSize.readableMaxWidth) {
+    RcBottomActions(maxWidth = RcSize.readableMaxWidth + RcSpacing.screenMargin * 2) {
         val wide = Modifier.fillMaxWidth()
         when (state.page) {
-            PaywallPage.Offers -> state.offer?.let { offer ->
+            PaywallPage.Offers -> if (state.isPaid) {
+                RcButton(
+                    "Check Again",
+                    model::checkAgain,
+                    wide.testTag("paywall-check"),
+                    size = RcButtonSize.Large,
+                    icon = RcIcon.Retry,
+                    loading = state.purchases.activity == StoreActivity.Activating,
+                    loadingLabel = "Checking…",
+                )
+            } else state.offer?.let { offer ->
                 RcButton(
                     offer.button,
                     { activity?.let(model::buy) },

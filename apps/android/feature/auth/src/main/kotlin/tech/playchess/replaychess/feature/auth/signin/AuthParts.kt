@@ -113,7 +113,20 @@ internal fun LinkPair(first: @Composable () -> Unit, second: @Composable () -> U
 /** "Sign in to open Mistake Bank. You’ll come back to it after." */
 @Composable
 internal fun ReturnNote(route: AppRoute) =
-    RcNote("Sign in to open ${route.label}. You’ll come back to it after.", icon = RcIcon.Forward)
+    RcNote("Sign in to go on to ${route.place}.", icon = RcIcon.Forward)
+
+/** The page inside a sentence. */
+private val AppRoute.place: String
+    get() = when (this) {
+        is AppRoute.Tournament, is AppRoute.TournamentJoin, is AppRoute.TournamentInvite -> "the tournament"
+        is AppRoute.TournamentResults -> "the results"
+        is AppRoute.ChallengeShare, is AppRoute.ChallengeInvite -> "the challenge"
+        is AppRoute.LegendGame, is AppRoute.LegendPosition, is AppRoute.SharedPosition -> "the position"
+        is AppRoute.Game -> "the game"
+        is AppRoute.Review, is AppRoute.ReviewComplete, is AppRoute.ReviewShare -> "the review"
+        is AppRoute.Player, is AppRoute.PlayerByRef -> "the profile"
+        else -> label
+    }
 
 /** What went wrong with the whole form, and how long too many tries last. */
 @Composable

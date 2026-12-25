@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -101,6 +102,7 @@ internal fun PlanStep(state: OnboardingState, model: OnboardingViewModel) {
             body = when {
                 !isOpen -> "You can play the bots and look around without a membership. This is what it adds."
                 days != null -> "Nothing is charged today. You can cancel any time in Google Play."
+                state.purchases.products.isEmpty() -> "Google Play takes the payment. You can cancel there at any time."
                 else -> "Billing starts today. You can cancel any time in Google Play."
             },
         )
@@ -310,7 +312,7 @@ internal fun ImportCardView(card: ImportCard, isRetrying: Boolean, onRetry: (Str
             horizontalArrangement = Arrangement.SpaceBetween,
             itemVerticalAlignment = Alignment.CenterVertically,
         ) {
-            RcText(card.title, RcTextRole.Overline, color = if (card.isBad) colors.bad else colors.textSoft)
+            RcText(card.title, RcTextRole.Overline, Modifier.padding(end = RcSpacing.s12), color = if (card.isBad) colors.bad else colors.textSoft)
             card.count?.let { RcText(it, RcTextRole.Move, color = colors.text) }
         }
         when (val bar = card.bar) {
