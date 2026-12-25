@@ -130,7 +130,7 @@ internal fun PositionPage(state: PositionState, actions: PositionActions) {
                 page.isMissing -> RcEmptyState(
                     "Position Not Found",
                     "This link may be old, or the position was removed. The other legend positions are still there.",
-                    art = RcArt.EntryLegend,
+                    art = RcArt.Error404,
                     action = RcAction("Browse Positions", onClick = actions.openPositions),
                 )
                 page.error != null -> LoadFailure(

@@ -226,7 +226,7 @@ private fun Failure(error: ApiError, isRetrying: Boolean, actions: LessonActions
     error.code == ApiErrorCode.NOT_FOUND -> RcEmptyState(
         "We Couldn’t Find That Lesson",
         "It may have moved. The legends and their positions are still there.",
-        art = RcArt.EntryLesson,
+        art = RcArt.Error404,
         action = RcAction("Browse Legends", onClick = actions.openLegends),
     )
     else -> LoadFailure(

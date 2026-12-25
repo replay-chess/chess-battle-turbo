@@ -136,7 +136,7 @@ internal fun PositionsPage(state: PositionsState, actions: PositionsActions) {
                 state.available.isEmpty() -> RcEmptyState(
                     "No Positions Yet",
                     "The legend positions are being prepared. Meet the legends in the meantime.",
-                    art = RcArt.EntryLegend,
+                    art = RcArt.Legend,
                     action = RcAction("Browse Legends", onClick = actions.openLegends),
                 )
                 isWide -> Centred(1_180.dp) {

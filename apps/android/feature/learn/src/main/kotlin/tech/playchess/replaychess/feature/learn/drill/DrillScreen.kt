@@ -143,7 +143,7 @@ internal fun DrillPage(state: DrillState, actions: DrillActions) {
                 page.isMissing -> RcEmptyState(
                     "We Couldn’t Find That Opening",
                     "It may have moved. Search the catalogue by name, ECO code or moves.",
-                    art = RcArt.EntryOpenings,
+                    art = RcArt.Error404,
                     action = RcAction("Browse Openings", onClick = actions.openOpenings),
                 )
                 page.error != null -> LoadFailure(

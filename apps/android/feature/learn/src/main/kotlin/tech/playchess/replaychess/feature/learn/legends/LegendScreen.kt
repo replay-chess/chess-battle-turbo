@@ -125,7 +125,7 @@ internal fun LegendPage(state: LegendState, actions: LegendActions) {
                 page.isMissing -> RcEmptyState(
                     "Legend Not Found",
                     "This link may be old, or the legend is not in the catalogue. The other legends are still there.",
-                    art = RcArt.EntryLegend,
+                    art = RcArt.Error404,
                     action = RcAction("Browse Legends", onClick = actions.openLegends),
                 )
                 page.error != null -> LoadFailure(

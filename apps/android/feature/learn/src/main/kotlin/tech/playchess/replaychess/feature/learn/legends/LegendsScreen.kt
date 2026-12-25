@@ -122,7 +122,7 @@ internal fun LegendsPage(
                     RcEmptyState(
                         "No Legends Yet",
                         "The legends are being prepared. The legend positions are ready to play.",
-                        art = RcArt.EntryLegend,
+                        art = RcArt.Legend,
                         action = RcAction("Legend Positions", onClick = openPositions),
                     )
                 }
