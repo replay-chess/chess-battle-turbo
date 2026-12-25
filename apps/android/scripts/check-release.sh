@@ -16,12 +16,14 @@ failed=
 problem() { echo "PROBLEM: $*" >&2; failed=1; }
 
 # WAKE_LOCK and RECEIVE_BOOT_COMPLETED: WorkManager, which sends answers that were given offline. RECEIVE: Firebase.
+# BILLING: the membership, bought in Google Play.
 allowed="android.permission.ACCESS_NETWORK_STATE
 android.permission.INTERNET
 android.permission.POST_NOTIFICATIONS
 android.permission.RECEIVE_BOOT_COMPLETED
 android.permission.VIBRATE
 android.permission.WAKE_LOCK
+com.android.vending.BILLING
 com.google.android.c2dm.permission.RECEIVE
 $APP_ID.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"
 found="$("$tools/aapt2" dump permissions "$apk" | sed -n "s/^uses-permission: name='\(.*\)'.*/\1/p" | sort -u)"
