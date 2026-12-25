@@ -43,19 +43,21 @@ import tech.playchess.replaychess.core.data.service.HapticCue
 import tech.playchess.replaychess.core.data.service.Realtime
 import tech.playchess.replaychess.core.data.service.RealtimeStatus
 import tech.playchess.replaychess.core.data.service.SessionStore
+import tech.playchess.replaychess.core.data.service.paywallReason
 import tech.playchess.replaychess.core.designsystem.shell.RcToast
 import tech.playchess.replaychess.core.designsystem.shell.RcToastKind
 import tech.playchess.replaychess.core.realtime.user.UserEvent
 import tech.playchess.replaychess.feature.review.Cpu
 import tech.playchess.replaychess.feature.review.GameNews
+import tech.playchess.replaychess.feature.review.share.SharedPlace
 import tech.playchess.replaychess.feature.review.shared.graded
 import tech.playchess.replaychess.feature.review.shared.has
 import tech.playchess.replaychess.feature.review.shared.isMember
 import tech.playchess.replaychess.feature.review.shared.lockedReason
 import tech.playchess.replaychess.feature.review.shared.moment
-import tech.playchess.replaychess.feature.review.shared.paywallReason
 import tech.playchess.replaychess.feature.review.shared.result
 import tech.playchess.replaychess.feature.review.shared.reviewLine
+import tech.playchess.replaychess.feature.review.shared.turnAfter
 
 /** Where the analysis of a game stands. */
 internal sealed interface Stage {
@@ -456,6 +458,15 @@ internal class ReviewModel @AssistedInject constructor(
     }
 
     // Ways out
+
+    /** The position whose link the person makes. */
+    var sharing: SharedPlace? by mutableStateOf(null)
+
+    fun sharePosition() {
+        val line = line ?: return
+        val at = "Move ${line.numberAt(ply.coerceAtLeast(0))} · ${line.turnAfter(ply)}"
+        sharing = SharedPlace(ref, ply, line.fenAt(ply + 1), orientation, at)
+    }
 
     /** The coach is for members, after the analysis. */
     val canAskCoach: Boolean get() = has("coach") && isMember && stage == Stage.Done

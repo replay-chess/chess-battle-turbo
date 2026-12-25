@@ -4,19 +4,14 @@ import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.asPaddingValues
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -66,6 +61,7 @@ import tech.playchess.replaychess.core.chess.rules.Side
 import tech.playchess.replaychess.core.data.api.ApiException
 import tech.playchess.replaychess.core.data.nav.LocalNavigator
 import tech.playchess.replaychess.core.data.route.AppRoute
+import tech.playchess.replaychess.core.data.route.AppTab
 import tech.playchess.replaychess.core.data.route.ContactTopic
 import tech.playchess.replaychess.core.data.service.LocalAppServices
 import tech.playchess.replaychess.core.data.service.RealtimeHold
@@ -83,7 +79,6 @@ import tech.playchess.replaychess.core.designsystem.component.RcSkeletonBoard
 import tech.playchess.replaychess.core.designsystem.component.RcSkeletonRegion
 import tech.playchess.replaychess.core.designsystem.component.RcSkeletonText
 import tech.playchess.replaychess.core.designsystem.component.RcTopBar
-import tech.playchess.replaychess.core.designsystem.component.rcEdges
 import tech.playchess.replaychess.core.designsystem.generated.RcArt
 import tech.playchess.replaychess.core.designsystem.generated.RcIcon
 import tech.playchess.replaychess.core.designsystem.generated.RcSize
@@ -91,12 +86,12 @@ import tech.playchess.replaychess.core.designsystem.generated.RcSpacing
 import tech.playchess.replaychess.core.designsystem.shell.LocalRcOverlays
 import tech.playchess.replaychess.core.designsystem.shell.RcToast
 import tech.playchess.replaychess.core.designsystem.shell.RcToastKind
-import tech.playchess.replaychess.core.designsystem.theme.RcTheme
 import tech.playchess.replaychess.feature.review.archive.SOURCE
+import tech.playchess.replaychess.feature.review.share.SharePositionSheet
+import tech.playchess.replaychess.feature.review.shared.BoardStage
 import tech.playchess.replaychess.feature.review.shared.MembersOnly
 import tech.playchess.replaychess.feature.review.shared.StageMetrics
 import tech.playchess.replaychess.feature.review.shared.StagePage
-import tech.playchess.replaychess.feature.review.shared.StagePanel
 import tech.playchess.replaychess.feature.review.shared.boardAfter
 import tech.playchess.replaychess.feature.review.shared.itemPly
 import tech.playchess.replaychess.feature.review.shared.items
@@ -195,7 +190,7 @@ private fun NoReview(phase: ReviewModel.Phase, onRetry: () -> Unit) = StagePage 
             "The link may be wrong, or this game isn’t one of yours.",
             art = RcArt.Error404,
             icon = RcIcon.Search,
-            action = RcAction("Back to My Games") { navigator.push(AppRoute.Games()) },
+            action = RcAction("Back to My Games") { navigator.switchTab(AppTab.Review) },
         )
     }
 }
@@ -210,65 +205,37 @@ private fun Loading() = BoxWithConstraints(Modifier.fillMaxSize()) {
     }
 }
 
-/** The board, what is around it, and the panel: under each other on a phone, side by side in a wide window. */
 @Composable
 private fun Stage(model: ReviewModel, line: ReviewLine) {
-    var isExpanded by rememberSaveable { mutableStateOf(false) }
     var showsMoves by rememberSaveable { mutableStateOf(false) }
     val walk = model.walk
-    BoxWithConstraints(Modifier.fillMaxSize()) {
-        val navigationBar = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-        val size = StageMetrics(maxWidth, maxHeight - navigationBar, 0.dp, isExpanded)
-        val player = if (size.isCompact) RcSize.playerBarCompact else RcSize.playerBar
-        val strip = if (walk == null) RcSize.rowMove else 0.dp
-        val metrics = size.copy(bars = if (size.isWide) player * 2 + RcSpacing.s24 else player + strip + RcSize.reviewBar)
-        val panel = @Composable { modifier: Modifier ->
-            StagePanel(isExpanded, metrics.canExpand, { isExpanded = it }, modifier, place = walk?.index) {
-                Panel(model, metrics)
-            }
-        }
-        val moves = @Composable {
-            if (walk == null) {
+    val items = remember(line, model.grades) { line.items(model.grades) }
+    BoardStage(
+        top = { metrics, modifier -> PlayerLine(model, model.orientation.opposite, BoardEdge.Bottom, metrics, modifier) },
+        board = { Board(model, line, it) },
+        bottom = { metrics, modifier -> PlayerLine(model, model.orientation, BoardEdge.Top, metrics, modifier) },
+        strip = if (walk != null) {
+            null
+        } else {
+            {
                 RcMoveStrip(
-                    remember(line, model.grades) { line.items(model.grades) },
+                    items,
                     line.itemPly(model.ply),
                     onSelect = { model.show(line.plyOfItem(it)) },
                     style = RcMoveStripStyle.Review,
                     onList = { showsMoves = true },
                 )
             }
-        }
-        if (metrics.isWide) {
-            Row {
-                Column(
-                    Modifier.weight(1f).padding(vertical = RcSpacing.s12),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    PlayerLine(model, model.orientation.opposite, BoardEdge.Bottom, metrics, Modifier.width(metrics.board))
-                    Board(model, line, metrics.board)
-                    PlayerLine(model, model.orientation, BoardEdge.Top, metrics, Modifier.width(metrics.board))
-                }
-                Column(Modifier.width(StageMetrics.PanelWidth).fillMaxHeight().rcEdges(RcTheme.colors.border, left = true)) {
-                    moves()
-                    panel(Modifier.weight(1f))
-                    Footer(model)
-                }
-            }
-        } else {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                PlayerLine(model, model.orientation.opposite, BoardEdge.Bottom, metrics)
-                Board(model, line, metrics.board)
-                moves()
-                panel(Modifier.weight(1f))
-                Footer(model)
-            }
-        }
-        Announcement(model.stage)
-    }
+        },
+        footer = { if (walk != null) MomentFooter(model, walk) else SummaryFooter(model) },
+        place = walk?.index,
+    ) { metrics -> Panel(model, metrics) }
+    Announcement(model.stage)
+    model.sharing?.let { place -> SharePositionSheet(place) { model.sharing = null } }
     if (showsMoves) {
         RcSheet({ showsMoves = false }, title = "Moves", height = RcSheetHeight.Sixty, scrolls = false) {
             RcMoveList(
-                remember(line, model.grades) { line.items(model.grades) },
+                items,
                 line.itemPly(model.ply),
                 onSelect = {
                     model.show(line.plyOfItem(it))
@@ -373,12 +340,6 @@ private fun Panel(model: ReviewModel, metrics: StageMetrics) {
 }
 
 @Composable
-private fun Footer(model: ReviewModel) {
-    val walk = model.walk
-    if (walk != null) MomentFooter(model, walk) else SummaryFooter(model)
-}
-
-@Composable
 private fun SummaryFooter(model: ReviewModel) {
     var showsMenu by remember { mutableStateOf(false) }
     val last = (model.line?.size ?: 0) - 1
@@ -409,7 +370,7 @@ private fun primary(model: ReviewModel): RcAction {
                 RcAction("Report a Problem") { navigator.push(AppRoute.Contact(ContactTopic.Bug, model.ref)) }
             }
         Stage.Skipped -> RcAction("Back to My Games") {
-            if (model.route.source == SOURCE) navigator.pop() else navigator.push(AppRoute.Games())
+            if (model.route.source == SOURCE) navigator.pop() else navigator.switchTab(AppTab.Review)
         }
         Stage.NotReviewed -> RcAction("See Membership") { navigator.showPaywall(model.lockedReason) }
         Stage.Done ->
@@ -438,6 +399,7 @@ private fun menu(model: ReviewModel): List<RcMenuItem> {
         if (model.has("review-share") && model.isMember) {
             add(RcMenuItem("Share Analysis", RcIcon.ShareReview, enabled = isDone) { navigator.push(AppRoute.ReviewShare(model.ref)) })
         }
+        if (model.has("play-hub-v3")) add(RcMenuItem("Share Position", RcIcon.Share) { model.sharePosition() })
         if (model.canAskCoach) add(RcMenuItem("Ask the Coach", RcIcon.AskCoach) { navigator.push(model.coachRoute) })
         add(
             RcMenuItem("Download PGN", RcIcon.Download, enabled = isDone && !isLoading) {

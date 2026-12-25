@@ -38,10 +38,10 @@ import tech.playchess.replaychess.core.data.route.GamesFilter
 import tech.playchess.replaychess.core.data.route.PaywallReason
 import tech.playchess.replaychess.core.data.service.ServerClock
 import tech.playchess.replaychess.core.data.service.SessionStore
+import tech.playchess.replaychess.core.data.service.paywallReason
 import tech.playchess.replaychess.core.realtime.user.UserEvent
 import tech.playchess.replaychess.feature.review.GameNews
 import tech.playchess.replaychess.feature.review.shared.has
-import tech.playchess.replaychess.feature.review.shared.paywallReason
 
 /** My Games: pages, filters, and what changes while the screen is open. */
 @HiltViewModel(assistedFactory = ArchiveModel.Factory::class)
@@ -82,9 +82,6 @@ internal class ArchiveModel @AssistedInject constructor(
     var isStale: Boolean by mutableStateOf(false)
         private set
 
-    /** The person pulled the list down. */
-    var isRefreshing: Boolean by mutableStateOf(false)
-        private set
     var filter: GamesFilter by mutableStateOf(start)
         private set
     var importing: ImportRun? by mutableStateOf(null)
@@ -145,20 +142,12 @@ internal class ArchiveModel @AssistedInject constructor(
         if (pages > 0 && clock.nowMillis() - loadedAt >= FRESH_MILLIS) viewModelScope.launch { refresh() }
     }
 
-    fun pulled() {
-        if (isRefreshing) return
-        isRefreshing = true
-        viewModelScope.launch {
-            refresh()
-            isRefreshing = false
-        }
-    }
-
     fun tryAgain() {
         viewModelScope.launch { refresh() }
     }
 
-    private suspend fun refresh() {
+    /** What is there stays until the answer comes. */
+    suspend fun refresh() {
         val asked = filter
         try {
             val page = api.send(first(asked))

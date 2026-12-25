@@ -7,13 +7,20 @@ import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
@@ -21,16 +28,16 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import tech.playchess.replaychess.core.designsystem.component.rcEdges
@@ -122,22 +129,53 @@ private fun Grabber(isExpanded: Boolean, onExpand: (Boolean) -> Unit) {
     }
 }
 
-/** Two or three buttons beside each other; under each other and as wide as the page when their words do not fit. */
+/**
+ * A board, what stands around it, and the panel with the words: under each other on a phone, side by side in a wide window.
+ *
+ * @param top the player at the top, beside the evaluation
+ * @param bottom the other player. A phone has no room for this one
+ * @param strip the moves in one line, or null
+ * @param place another one scrolls the panel back to its top
+ */
 @Composable
-internal fun ButtonRow(modifier: Modifier = Modifier, gap: Dp = RcSpacing.targetGap, content: @Composable () -> Unit) {
-    Layout(content, modifier.fillMaxWidth()) { measurables, constraints ->
-        val space = gap.roundToPx()
-        val wanted = measurables.sumOf { it.maxIntrinsicWidth(Constraints.Infinity) } + space * (measurables.size - 1).coerceAtLeast(0)
-        val isRow = wanted <= constraints.maxWidth
-        val each = Constraints(minWidth = if (isRow) 0 else constraints.maxWidth, maxWidth = constraints.maxWidth)
-        val buttons = measurables.map { it.measure(each) }
-        val height = if (isRow) buttons.maxOfOrNull { it.height } ?: 0 else buttons.sumOf { it.height } + space * (buttons.size - 1)
-        layout(constraints.maxWidth, height) {
-            var at = 0
-            buttons.forEach { button ->
-                if (isRow) button.placeRelative(at, (height - button.height) / 2) else button.placeRelative(0, at)
-                at += space + if (isRow) button.width else button.height
+internal fun BoardStage(
+    top: @Composable (StageMetrics, Modifier) -> Unit,
+    board: @Composable (Dp) -> Unit,
+    bottom: @Composable (StageMetrics, Modifier) -> Unit,
+    strip: (@Composable () -> Unit)?,
+    footer: @Composable () -> Unit,
+    place: Any? = null,
+    panel: @Composable ColumnScope.(StageMetrics) -> Unit,
+) = BoxWithConstraints(Modifier.fillMaxSize()) {
+    var isExpanded by rememberSaveable { mutableStateOf(false) }
+    val navigationBar = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    val size = StageMetrics(maxWidth, maxHeight - navigationBar, 0.dp, isExpanded)
+    val player = if (size.isCompact) RcSize.playerBarCompact else RcSize.playerBar
+    val bars = if (size.isWide) player * 2 + RcSpacing.s24 else player + (if (strip != null) RcSize.rowMove else 0.dp) + RcSize.reviewBar
+    val metrics = size.copy(bars = bars)
+    val words = @Composable { modifier: Modifier ->
+        StagePanel(isExpanded, metrics.canExpand, { isExpanded = it }, modifier, place) { panel(metrics) }
+    }
+    if (metrics.isWide) {
+        Row {
+            Column(Modifier.weight(1f).padding(vertical = RcSpacing.s12), horizontalAlignment = Alignment.CenterHorizontally) {
+                top(metrics, Modifier.width(metrics.board))
+                board(metrics.board)
+                bottom(metrics, Modifier.width(metrics.board))
             }
+            Column(Modifier.width(StageMetrics.PanelWidth).fillMaxHeight().rcEdges(RcTheme.colors.border, left = true)) {
+                strip?.invoke()
+                words(Modifier.weight(1f))
+                footer()
+            }
+        }
+    } else {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            top(metrics, Modifier)
+            board(metrics.board)
+            strip?.invoke()
+            words(Modifier.weight(1f))
+            footer()
         }
     }
 }

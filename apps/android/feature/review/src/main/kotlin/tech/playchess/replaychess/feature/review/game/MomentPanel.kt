@@ -25,6 +25,7 @@ import tech.playchess.replaychess.core.board.game.RcMoveProse
 import tech.playchess.replaychess.core.chess.review.MomentPhase
 import tech.playchess.replaychess.core.chess.review.PlanChoice
 import tech.playchess.replaychess.core.designsystem.component.RcButton
+import tech.playchess.replaychess.core.designsystem.component.RcButtonRow
 import tech.playchess.replaychess.core.designsystem.component.RcButtonVariant
 import tech.playchess.replaychess.core.designsystem.component.RcCheckbox
 import tech.playchess.replaychess.core.designsystem.component.RcChip
@@ -36,7 +37,6 @@ import tech.playchess.replaychess.core.designsystem.generated.RcMoveGrade
 import tech.playchess.replaychess.core.designsystem.generated.RcSpacing
 import tech.playchess.replaychess.core.designsystem.generated.RcTextRole
 import tech.playchess.replaychess.core.designsystem.theme.RcTheme
-import tech.playchess.replaychess.feature.review.shared.ButtonRow
 import tech.playchess.replaychess.feature.review.shared.CoachBlock
 import tech.playchess.replaychess.feature.review.shared.NoteTone
 import tech.playchess.replaychess.feature.review.shared.ReviewNote
@@ -116,7 +116,7 @@ private fun Answer(walk: MomentWalk, showsBank: Boolean, onAsk: (() -> Unit)?) {
         Fact(RcMoveGrade.Best, ReviewCopy.best(run), pawnMoves)
     }
     if (run.phase == MomentPhase.LINE) LineText(walk)
-    ButtonRow {
+    RcButtonRow(equal = false) {
         val isOver = run.phase == MomentPhase.LINE && !run.isLinePlaying
         RcButton(
             if (isOver) "Replay Line" else "Show Line",

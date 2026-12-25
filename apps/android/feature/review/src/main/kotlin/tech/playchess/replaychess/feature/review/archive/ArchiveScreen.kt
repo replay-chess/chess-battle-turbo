@@ -21,10 +21,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.input.TextFieldState
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
-import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
-import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -49,6 +45,7 @@ import tech.playchess.replaychess.core.data.api.ApiError
 import tech.playchess.replaychess.core.data.model.GameRow
 import tech.playchess.replaychess.core.data.model.ImportRun
 import tech.playchess.replaychess.core.data.nav.LocalNavigator
+import tech.playchess.replaychess.core.data.nav.OnTabReselected
 import tech.playchess.replaychess.core.data.route.AppRoute
 import tech.playchess.replaychess.core.data.route.AppTab
 import tech.playchess.replaychess.core.data.route.SettingsSection
@@ -63,6 +60,7 @@ import tech.playchess.replaychess.core.designsystem.component.RcOption
 import tech.playchess.replaychess.core.designsystem.component.RcOverline
 import tech.playchess.replaychess.core.designsystem.component.RcPageHeader
 import tech.playchess.replaychess.core.designsystem.component.RcProgressBar
+import tech.playchess.replaychess.core.designsystem.component.RcPullToRefresh
 import tech.playchess.replaychess.core.designsystem.component.RcRemovableChip
 import tech.playchess.replaychess.core.designsystem.component.RcRouteProgress
 import tech.playchess.replaychess.core.designsystem.component.RcSearchField
@@ -94,28 +92,13 @@ internal fun ArchiveScreen(route: AppRoute.Games) {
     Archive(model)
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun Archive(model: ArchiveModel) {
     val navigator = LocalNavigator.current
-    val colors = RcTheme.colors
     var isFiltering by rememberSaveable { mutableStateOf(false) }
-    val pull = rememberPullToRefreshState()
     val list = rememberLazyListState()
-    PullToRefreshBox(
-        isRefreshing = model.isRefreshing,
-        onRefresh = model::pulled,
-        state = pull,
-        indicator = {
-            PullToRefreshDefaults.Indicator(
-                pull,
-                model.isRefreshing,
-                Modifier.align(Alignment.TopCenter),
-                containerColor = colors.surface,
-                color = colors.accent,
-            )
-        },
-    ) {
+    OnTabReselected { list.animateScrollToItem(0) }
+    RcPullToRefresh(model::refresh) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
             // On a tablet the list stays as wide as a hand can follow.
             val side = maxOf(RcSpacing.screenMargin, (maxWidth - ListMaxWidth) / 2 + RcSpacing.screenMargin)

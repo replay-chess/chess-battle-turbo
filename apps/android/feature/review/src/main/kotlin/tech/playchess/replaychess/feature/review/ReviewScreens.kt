@@ -15,7 +15,10 @@ import tech.playchess.replaychess.core.data.route.AppRoute
 import tech.playchess.replaychess.core.realtime.user.UserEvent
 import tech.playchess.replaychess.core.realtime.user.UserEvents
 import tech.playchess.replaychess.feature.review.archive.ArchiveScreen
+import tech.playchess.replaychess.feature.review.complete.CompleteScreen
 import tech.playchess.replaychess.feature.review.game.ReviewScreen
+import tech.playchess.replaychess.feature.review.share.ShareReviewScreen
+import tech.playchess.replaychess.feature.review.share.SharedReviewScreen
 import javax.inject.Inject
 import javax.inject.Qualifier
 
@@ -24,6 +27,9 @@ internal class ReviewScreens @Inject constructor() : FeatureScreens {
     override fun register(registry: ScreenRegistry) = with(registry) {
         screen<AppRoute.Games> { ArchiveScreen(it) }
         screen<AppRoute.Review> { ReviewScreen(it) }
+        screen<AppRoute.ReviewComplete> { CompleteScreen(it) }
+        screen<AppRoute.ReviewShare> { ShareReviewScreen(it) }
+        screen<AppRoute.SharedReview> { SharedReviewScreen(it) }
     }
 }
 
