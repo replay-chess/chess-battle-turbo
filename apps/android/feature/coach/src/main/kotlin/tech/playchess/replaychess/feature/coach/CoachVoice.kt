@@ -4,6 +4,8 @@ import android.content.Context
 import android.media.AudioAttributes
 import android.media.AudioFocusRequest
 import android.media.AudioManager
+import android.os.Handler
+import android.os.Looper
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import androidx.compose.runtime.Composable
@@ -28,6 +30,7 @@ internal class CoachVoice(private val context: Context) {
     var hasFailed: Boolean by mutableStateOf(false)
         internal set
 
+    private val main = Handler(Looper.getMainLooper())
     private var engine: TextToSpeech? = null
     private var isReady = false
     private var waiting: (() -> Unit)? = null
@@ -68,7 +71,7 @@ internal class CoachVoice(private val context: Context) {
     private fun whenReady(speak: () -> Unit) {
         if (isReady) return speak()
         waiting = speak
-        if (engine == null) engine = TextToSpeech(context.applicationContext) { status -> context.mainExecutor.execute { started(status) } }
+        if (engine == null) engine = TextToSpeech(context.applicationContext) { status -> main.post { started(status) } }
     }
 
     private fun started(status: Int) {
@@ -95,7 +98,9 @@ internal class CoachVoice(private val context: Context) {
         @Deprecated("The one with the code calls it", ReplaceWith("onError(id, 0)"))
         override fun onError(id: String?) = ended(id)
 
-        private fun ended(id: String?) = context.mainExecutor.execute { if (speaking == id) stop() }
+        private fun ended(id: String?) {
+            main.post { if (speaking == id) stop() }
+        }
     }
 
     companion object {
