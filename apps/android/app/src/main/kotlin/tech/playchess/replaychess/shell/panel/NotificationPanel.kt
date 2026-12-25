@@ -42,7 +42,6 @@ import tech.playchess.replaychess.core.data.route.SettingsSection
 import tech.playchess.replaychess.core.data.service.LocalAppServices
 import tech.playchess.replaychess.core.data.service.PushAllowance
 import tech.playchess.replaychess.core.data.service.me
-import tech.playchess.replaychess.core.designsystem.component.RcArtImage
 import tech.playchess.replaychess.core.designsystem.component.RcButton
 import tech.playchess.replaychess.core.designsystem.component.RcButtonPair
 import tech.playchess.replaychess.core.designsystem.component.RcButtonVariant
@@ -61,6 +60,7 @@ import tech.playchess.replaychess.core.designsystem.shell.RcToast
 import tech.playchess.replaychess.core.designsystem.shell.RcToastKind
 import tech.playchess.replaychess.core.designsystem.theme.RcTheme
 import tech.playchess.replaychess.shell.Panel
+import tech.playchess.replaychess.shell.cover.SystemArt
 import java.time.Instant
 import java.time.ZoneId
 
@@ -214,7 +214,7 @@ private fun NotificationChannels.with(reminder: Boolean, challenges: Boolean, to
 @Composable
 private fun Question(reminderTime: String) = Column(Margin, verticalArrangement = Arrangement.spacedBy(RcSpacing.s12)) {
     val colors = RcTheme.colors
-    if (RcArt.NotifPermission.isAvailable) RcArtImage(RcArt.NotifPermission) else RcIconDisc(RcIcon.SettingsNotifications)
+    if (RcArt.NotifPermission.isAvailable) SystemArt(RcArt.NotifPermission) else RcIconDisc(RcIcon.SettingsNotifications)
     RcText("Get a Nudge When Mistakes Are Due", RcTextRole.Heading, Modifier.semantics { heading() }, color = colors.text)
     RcText(
         "One reminder a day at most, plus the things you pick. Your phone asks for permission next.",

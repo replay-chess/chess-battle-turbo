@@ -25,7 +25,6 @@ import tech.playchess.replaychess.core.data.route.AppRoute
 import tech.playchess.replaychess.core.data.route.label
 import tech.playchess.replaychess.core.data.service.LocalAppServices
 import tech.playchess.replaychess.core.data.service.SessionState
-import tech.playchess.replaychess.core.designsystem.component.RcArtImage
 import tech.playchess.replaychess.core.designsystem.component.RcButton
 import tech.playchess.replaychess.core.designsystem.component.RcButtonVariant
 import tech.playchess.replaychess.core.designsystem.component.RcOverline
@@ -62,7 +61,7 @@ internal fun MaintenancePage(notice: SystemNotice, state: ShellState, onOpen: (A
     val now by rememberNow(services.clock, stepMillis = 1_000)
     val end = remember(notice) { instant(notice.endsAt) }
     val left = end?.let { Duration.between(Instant.ofEpochMilli(now), it) }?.takeIf { it > Duration.ZERO }
-    RcArtImage(RcArt.Maintenance)
+    SystemArt(RcArt.Maintenance)
     RcTag("Scheduled maintenance", style = RcTagStyle.Medium, icon = RcIcon.Maintenance)
     RcText("ReplayChess Is Getting an Upgrade", RcTextRole.Heading, Modifier.semantics { heading() }, color = colors.text)
     val back = end?.let { "Back around ${clockText(it, ZoneId.systemDefault())}." }.orEmpty()

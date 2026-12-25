@@ -13,7 +13,6 @@ import androidx.compose.ui.semantics.semantics
 import kotlinx.coroutines.launch
 import tech.playchess.replaychess.core.data.service.AppConfig
 import tech.playchess.replaychess.core.data.service.LocalAppServices
-import tech.playchess.replaychess.core.designsystem.component.RcArtImage
 import tech.playchess.replaychess.core.designsystem.component.RcButton
 import tech.playchess.replaychess.core.designsystem.component.RcButtonSize
 import tech.playchess.replaychess.core.designsystem.component.RcButtonVariant
@@ -30,7 +29,7 @@ internal fun UpdatePage(config: AppConfig, onStore: () -> Unit) = SystemPage {
     val scope = rememberCoroutineScope()
     var isAsking by remember { mutableStateOf(false) }
     val colors = RcTheme.colors
-    RcArtImage(RcArt.Update)
+    SystemArt(RcArt.Update)
     RcText("Update ReplayChess to Keep Playing", RcTextRole.Heading, Modifier.semantics { heading() }, color = colors.text)
     RcText(
         "This version is too old for our servers. The update takes a minute, and your games, reviews and mistakes stay as they are.",

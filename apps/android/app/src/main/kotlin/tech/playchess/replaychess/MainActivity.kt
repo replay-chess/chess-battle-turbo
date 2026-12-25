@@ -5,6 +5,10 @@ import android.content.Intent
 import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
+import android.view.KeyEvent
+import android.view.KeyboardShortcutGroup
+import android.view.KeyboardShortcutInfo
+import android.view.Menu
 import android.view.View
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -36,6 +40,8 @@ import tech.playchess.replaychess.push.PushTap
 import tech.playchess.replaychess.push.PushTokenCheck
 import tech.playchess.replaychess.shell.AppShell
 import tech.playchess.replaychess.shell.ShellViewModel
+import tech.playchess.replaychess.shell.Shortcuts
+import tech.playchess.replaychess.shell.onShortcut
 import java.util.Optional
 import javax.inject.Inject
 
@@ -100,6 +106,18 @@ class MainActivity : ComponentActivity() {
     override fun onPause() {
         super.onPause()
         shell.onVisible(false)
+    }
+
+    /** For a keyboard: Ctrl and 1 to 5 for the tabs, Ctrl and a comma for the settings, as in the app for iPad. */
+    override fun onKeyShortcut(keyCode: Int, event: KeyEvent): Boolean {
+        val isUsed = event.hasModifiers(KeyEvent.META_CTRL_ON) && shell.onShortcut(keyCode)
+        return isUsed || super.onKeyShortcut(keyCode, event)
+    }
+
+    override fun onProvideKeyboardShortcuts(data: MutableList<KeyboardShortcutGroup>, menu: Menu?, deviceId: Int) {
+        super.onProvideKeyboardShortcuts(data, menu, deviceId)
+        val keys = Shortcuts.entries.map { KeyboardShortcutInfo(it.label, it.keyCode, KeyEvent.META_CTRL_ON) }
+        data += KeyboardShortcutGroup(getString(R.string.app_name), keys)
     }
 
     override fun onNewIntent(intent: Intent) {

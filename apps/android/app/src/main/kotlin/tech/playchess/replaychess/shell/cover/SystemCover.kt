@@ -37,8 +37,10 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import tech.playchess.replaychess.core.designsystem.R
+import tech.playchess.replaychess.core.designsystem.component.RcArtImage
 import tech.playchess.replaychess.core.designsystem.component.RcSpinner
 import tech.playchess.replaychess.core.designsystem.component.rcEdges
+import tech.playchess.replaychess.core.designsystem.generated.RcArt
 import tech.playchess.replaychess.core.designsystem.generated.RcSize
 import tech.playchess.replaychess.core.designsystem.generated.RcSpacing
 import tech.playchess.replaychess.core.designsystem.shell.RcBrandLockup
@@ -86,6 +88,10 @@ private fun LaunchPage() {
 private val SplashSize = 288.dp
 
 private const val SLOW_AFTER_MILLIS = 1_500L
+
+/** The picture of a page or a question, in the middle of its line. */
+@Composable
+internal fun SystemArt(art: RcArt) = Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { RcArtImage(art) }
 
 /** The brand on top, then the text at the left of a column that never gets too wide to read. */
 @Composable
