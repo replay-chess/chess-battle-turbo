@@ -1,9 +1,10 @@
 import XCTest
 
-/// Whole games against the server on this Mac, played by touch. Not part of the normal run: each needs a one-time ticket
-/// in `RC_SIGN_IN_TICKET`, and the address of its game in `RC_GAME` (see `testComputerGames` and `testAgainstAPerson`).
+/// Whole games against the server on this Mac, played by touch. Not part of the normal run: they need a one-time ticket
+/// in `RC_SIGN_IN_TICKET` (`rig ticket E`) and games that wait for this person: `RC_GAMES="name:ref:most moves[:kill after]"`
+/// for the computer, `RC_GAME` for the scripted player of the rig.
 ///
-///     TEST_RUNNER_RC_SIGN_IN_TICKET=… TEST_RUNNER_RC_GAME="play:?…" scripts/test.sh --ui GameLiveUITests/testComputerGame
+///     TEST_RUNNER_RC_SIGN_IN_TICKET=… TEST_RUNNER_RC_GAMES=mate:c…:60 scripts/test.sh --ui GameLiveUITests/testComputerGames
 @MainActor
 final class GameLiveUITests: XCTestCase {
     private let robot = GameRobot()
@@ -14,27 +15,39 @@ final class GameLiveUITests: XCTestCase {
         try XCTSkipIf(ProcessInfo.processInfo.environment["RC_SIGN_IN_TICKET"] == nil, "no ticket")
     }
 
-    private func launch(signsIn: Bool = true) throws {
-        let ref = try XCTUnwrap(environment["RC_GAME"], "RC_GAME is missing")
+    private func launch(_ ref: String, signsIn: Bool = true) {
         robot.app.launchArguments = ["-RCServer", "local", "-RCRoute", "/game/\(ref)"]
         robot.app.launchEnvironment = signsIn ? ["RC_SIGN_IN_TICKET": environment["RC_SIGN_IN_TICKET"]!] : [:]
         robot.app.launch()
-        XCTAssertTrue(robot.board.waitForExistence(timeout: 90), "no board")
+        let isThere = robot.board.waitForExistence(timeout: 90)
+        if !isThere { robot.snap("no-board") }
+        XCTAssertTrue(isThere, "no board")
     }
 
     private func say(_ text: String) { print("LIVE \(text)") }
 
+    /// Only builds: a ticket lives for ten minutes, a build on a busy Mac can take longer.
+    func testNothing() {}
+
     // MARK: Against the computer
 
-    /// Plays the hints of the app until the game is over, at most `RC_MOVES` moves, then resigns. With `RC_KILL` the app
-    /// is killed after that many own moves and started again without a ticket: the game must go on where it was.
-    func testComputerGame() throws {
-        try launch()
+    /// Plays the hints of the app until each game is over, or resigns after `most` moves. With a fourth number the app is
+    /// killed after that many own moves and started again without a ticket: the game must go on where it was.
+    func testComputerGames() throws {
+        let games = try XCTUnwrap(environment["RC_GAMES"], "RC_GAMES is missing").split(separator: ",").map { $0.split(separator: ":").map(String.init) }
+        for (n, game) in games.enumerated() {
+            computerGame(name: game[0], ref: game[1], most: Int(game[2]) ?? 60, kill: game.count > 3 ? Int(game[3]) : nil, isFirst: n == 0)
+        }
+    }
+
+    private func computerGame(name: String, ref: String, most: Int, kill: Int?, isFirst: Bool) {
+        launch(ref, signsIn: isFirst)
         let ready = robot.button("I’m Ready")
-        if ready.waitForExistence(timeout: 3) { ready.tap() }
+        if ready.waitForExistence(timeout: 3) {
+            robot.snap("\(name)-0-study")
+            ready.tap()
+        }
         let whiteBelow = robot.myColor == "White"
-        let most = Int(environment["RC_MOVES"] ?? "") ?? 60, kill = Int(environment["RC_KILL"] ?? "")
-        let name = environment["RC_NAME"] ?? "live-bot"
         if !robot.button("Hint").exists {
             robot.button(startingWith: "More").tap()
             robot.button("Hints and Undo").tap()
@@ -49,9 +62,9 @@ final class GameLiveUITests: XCTestCase {
                 Thread.sleep(forTimeInterval: 2)
                 let before = position()
                 robot.app.terminate()
-                try launch(signsIn: false)
+                launch(ref, signsIn: false)
                 XCTAssertEqual(position(), before, "the game did not go on where it was")
-                say("killed after \(moves) moves and resumed")
+                say("\(name): killed after \(moves) moves and resumed")
                 robot.snap("\(name)-2-resumed")
             }
         }
@@ -134,7 +147,7 @@ final class GameLiveUITests: XCTestCase {
     /// Plays any legal move whenever it is our turn, until the game ends. `RC_BACKGROUND`: after that many moves the app
     /// goes to the background for some seconds and has to come back into the running game.
     func testAgainstAPerson() throws {
-        try launch()
+        launch(try XCTUnwrap(environment["RC_GAME"], "RC_GAME is missing"))
         let name = environment["RC_NAME"] ?? "live-person", background = Int(environment["RC_BACKGROUND"] ?? "")
         let ready = robot.button(startingWith: "I’m Ready")
         if ready.waitForExistence(timeout: 5) {

@@ -21,7 +21,11 @@
         /// "frames 1200, late 3, worst 24, hz 60" since the screen came. Written every half second.
         private(set) var report = "frames 0"
         @ObservationIgnored private var link: CADisplayLink?
-        @ObservationIgnored private var (frames, late, worst, last, told) = (0, 0, 0.0, 0.0, 0.0)
+        @ObservationIgnored private var frames = 0
+        @ObservationIgnored private var late = 0
+        @ObservationIgnored private var worst = 0.0
+        @ObservationIgnored private var last = 0.0
+        @ObservationIgnored private var told = 0.0
 
         func start() {
             let link = CADisplayLink(target: self, selector: #selector(tick))

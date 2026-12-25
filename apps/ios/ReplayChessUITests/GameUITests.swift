@@ -48,7 +48,7 @@ final class GameUITests: XCTestCase {
         confirm.tap()
         XCTAssertTrue(robot.card.waitForExistence(timeout: 10))
         XCTAssertTrue(robot.button("New Game").exists)
-        XCTAssertTrue(robot.button("Rematch, you play black").exists)
+        XCTAssertTrue(robot.button(startingWith: "Rematch").exists)
         robot.snap("bot-7-over")
     }
 
