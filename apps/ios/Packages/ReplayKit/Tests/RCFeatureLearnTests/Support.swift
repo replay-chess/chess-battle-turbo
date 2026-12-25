@@ -21,11 +21,14 @@ final class StubAPI: APIClientProtocol, @unchecked Sendable {
 
     private(set) var asked: [String] = []
     var answer: (String) -> Answer = { _ in Answer(json: "null", error: APIError(code: .notFound, status: 404)) }
+    /// Runs before an answer: a slow server.
+    var wait: (String) async -> Void = { _ in }
 
     func send<Value: Decodable & Sendable>(_ request: APIRequest<Value>) async throws(APIError) -> APIResponse<Value> {
         let query = request.query.map { "\($0.name)=\($0.value)" }.joined(separator: "&")
         let path = request.path + (query.isEmpty ? "" : "?" + query)
         asked.append(path)
+        await wait(path)
         let answer = answer(path)
         if let error = answer.error { throw error }
         do {

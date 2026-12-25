@@ -91,6 +91,57 @@ struct OpeningTests {
         #expect(model.status.text == "1 match")
     }
 
+    @Test("a search that is taken back leaves the list as it was")
+    func takenBack() async {
+        let api = StubAPI()
+        api.answer = { _ in .init(json: Self.rows(0..<4), meta: #"{"total":4}"#) }
+        let model = OpeningsModel()
+        await model.load(model.key(version: nil), from: api)
+        model.query = "ital"
+        let search = Task { await model.load(model.key(version: nil), from: api) }
+        await eventually { model.status == .searching }
+        search.cancel()
+        await search.value
+        model.query = ""
+        await model.load(model.key(version: nil), from: api)
+        #expect(model.status == .browsing(total: 4))
+        #expect(!model.isLoading)
+        #expect(api.asked.count == 1)
+    }
+
+    @Test("a late answer does not replace a newer one")
+    func late() async {
+        let api = StubAPI()
+        api.answer = { $0.contains("family=c") ? .init(json: Self.rows(0..<9)) : .init(json: Self.rows(0..<1)) }
+        api.wait = { if $0.contains("family=c") { try? await Task.sleep(for: .milliseconds(200)) } }
+        let model = OpeningsModel()
+        model.family = .c
+        let slow = Task { await model.load(model.key(version: nil), from: api, reload: true) }
+        await eventually { api.asked.count == 1 }
+        model.family = .a
+        await model.load(model.key(version: nil), from: api)
+        await slow.value
+        #expect(model.rows.count == 1)
+        #expect(!model.isLoading)
+    }
+
+    @Test("the pages start anew when the catalogue has changed")
+    func staleCursor() async {
+        let api = StubAPI()
+        api.answer = { _ in .init(json: Self.rows(0..<2), meta: #"{"nextCursor":"old","total":5}"#) }
+        let model = OpeningsModel()
+        await model.load(model.key(version: nil), from: api)
+        api.answer = { path in
+            path.contains("cursor")
+                ? .init(json: "null", error: APIError(code: .validationFailed, status: 400, fields: ["cursor": "cursor_stale"]))
+                : .init(json: Self.rows(10..<13), meta: #"{"nextCursor":"new","total":6}"#)
+        }
+        await model.loadMore(from: api)
+        #expect(model.rows.map(\.slug) == ["o-10", "o-11", "o-12"])
+        #expect(model.hasMore && !model.couldNotLoadMore)
+        #expect(model.status.text == "6 openings")
+    }
+
     @Test("the first page does not come")
     func failure() async {
         let api = StubAPI()
@@ -127,6 +178,14 @@ struct OpeningTests {
         #expect(!stepper.isPlaying)
         stepper.tick()
         #expect(stepper.ply == 2)
+        // A new text of the same line, then another line.
+        var opening = stepper.opening
+        opening.prose = ["New."]
+        stepper.update(opening)
+        #expect(stepper.ply == 2 && stepper.opening.prose == ["New."])
+        opening.plies.san.removeLast()
+        stepper.update(opening)
+        #expect(stepper.ply == 0)
     }
 }
 
@@ -159,6 +218,26 @@ struct DrillTests {
         #expect(model.closing?.hasPrefix("Line complete. In your review queue") == true)
         model.restart()
         #expect(model.run?.ply == 0 && model.save == nil && model.closing == nil)
+    }
+
+    @Test("the server's answer after the copy on the device")
+    func refreshed() async throws {
+        let services = try await AppServices.loadedFixtures("member-default")
+        let model = DrillModel(services)
+        var opening = try await services.api.value(.opening("italian-game"))
+        model.start(opening)
+        opening.prose = ["New."]
+        model.start(opening)
+        #expect(model.number == 1)
+        opening.name = "Italian Game: Something"
+        model.start(opening)
+        #expect(model.number == 2)
+        // Under way: nothing is taken from the member.
+        model.play("d2d4")
+        opening.name = "Italian Game"
+        model.start(opening)
+        #expect(model.number == 2)
+        #expect(model.run?.mistakes == 1)
     }
 
     @Test("everybody else may drill, and nothing is sent", arguments: ["signed-out", "non-member", "lapsed"])
@@ -198,6 +277,25 @@ struct DrillTests {
         data.transport.setOffline(false)
         await services.writes.flush()
         await eventually { if case .saved = model.save { true } else { false } }
+    }
+
+    @Test("a membership that ended is not a missing connection")
+    func ended() async throws {
+        let data = try FixtureData("member-default", speed: 1000)
+        await data.started()
+        let services = AppServices(data)
+        let model = DrillModel(services)
+        model.start(try await services.api.value(.opening("italian-game")))
+        data.transport.setOffline(true)
+        playThrough(model)
+        services.session.update {
+            $0.entitlement.state = .lapsed
+            $0.entitlement.member = false
+        }
+        await eventually { model.save != .saving && model.save != nil }
+        #expect(model.save == .needsMembership(.lapsed))
+        // It is sent when the person renews.
+        #expect(services.writes.pending.count == 1)
     }
 
     @Test("what the server says about a result")

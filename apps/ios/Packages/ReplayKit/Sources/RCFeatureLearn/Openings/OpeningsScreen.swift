@@ -52,6 +52,10 @@ final class OpeningsModel {
 
     @ObservationIgnored private var cursor: String?
     @ObservationIgnored private var loaded: Key?
+    /// What was asked for last. An answer to anything else is late and not shown.
+    @ObservationIgnored private var wanted: Key?
+    /// The line above the rows that are shown, for a search that is taken back before its answer.
+    @ObservationIgnored private var settled = Status.browsing(total: nil)
 
     /// What the list shows. A change of it loads again.
     struct Key: Hashable {
@@ -73,7 +77,11 @@ final class OpeningsModel {
     /// Loads the first page. A search waits for the person to stop typing; the rows of before stay until the new ones are
     /// here.
     func load(_ key: Key, from api: any APIClientProtocol, reload: Bool = false) async {
-        guard key != loaded || reload || error != nil else { return }
+        wanted = key
+        guard key != loaded || reload || error != nil else {
+            isLoading = false
+            return status = settled
+        }
         isLoading = true
         if key.search != nil {
             status = .searching
@@ -84,14 +92,15 @@ final class OpeningsModel {
         }
         let request = APIRequest.openings(
             search: key.search, family: key.family?.rawValue, limit: Self.limit, version: key.version)
-        if key.search == nil, !reload, let stored = await api.cached(request) { show(stored, for: key) }
+        if key.search == nil, !reload, let stored = await api.cached(request), wanted == key { show(stored, for: key) }
         do {
             let answer = try await api.send(reload ? request.reloading() : request)
+            guard wanted == key else { return }
             show(answer, for: key)
             error = nil
             isOffline = false
         } catch {
-            guard error.code != .cancelled, !Task.isCancelled else { return }
+            guard error.code != .cancelled, !Task.isCancelled, wanted == key else { return }
             if key.search != nil {
                 status = .searchFailed(retryAfter: error.retryAfter.map { max(1, Int($0.components.seconds)) })
                 loaded = nil
@@ -121,7 +130,10 @@ final class OpeningsModel {
             self.cursor = page?.nextCursor
             hasMore = page?.nextCursor != nil
         } catch {
-            if error.code != .cancelled { couldNotLoadMore = true }
+            guard error.code != .cancelled, loaded == key else { return }
+            // The catalogue changed on the server: its pages start anew.
+            if error.fields["cursor"] != nil { return await load(key, from: api, reload: true) }
+            couldNotLoadMore = true
         }
     }
 
@@ -137,6 +149,7 @@ final class OpeningsModel {
         } else {
             status = rows.isEmpty ? .noMatch(query.trimmed) : .matches(rows.count, isCut: rows.count >= Self.limit)
         }
+        settled = status
     }
 }
 

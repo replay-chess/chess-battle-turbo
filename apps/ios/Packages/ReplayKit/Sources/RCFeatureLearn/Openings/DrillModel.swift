@@ -34,12 +34,15 @@ final class DrillModel {
     /// A line of three moves teaches nothing.
     var isTooShort: Bool { opening != nil && run == nil }
 
+    /// The copy on the device comes first, then the server's. A drill that is under way goes on with the line it has.
     func start(_ opening: OpeningPage) {
-        guard self.opening != opening else { return }
+        guard self.opening != opening, !isUnderWay else { return }
         self.opening = opening
         guard let line = Self.line(opening) else { return run = nil }
-        begin(line)
+        if line != self.line { begin(line) }
     }
+
+    private var isUnderWay: Bool { run.map { $0.ply > 0 || $0.mistakes > 0 || $0.hintsUsed > 0 } ?? false }
 
     func restart() {
         guard let line else { return }
@@ -138,7 +141,13 @@ final class DrillModel {
             return
         }
         guard number == self.number else { return }
-        save = answer.map(Self.outcome) ?? .waiting
+        save = answer.map(Self.outcome) ?? unsent
+    }
+
+    /// Without an answer the result waits on the device: for a connection, or for a person whose membership has ended.
+    private var unsent: Save {
+        let visitor = Visitor(services.session)
+        return visitor == .member ? .waiting : .needsMembership(visitor)
     }
 
     /// The device has the result. When the server takes it while the person still looks, the words change.

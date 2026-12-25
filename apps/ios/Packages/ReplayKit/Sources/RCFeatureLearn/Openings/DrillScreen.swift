@@ -30,6 +30,12 @@ struct DrillScreen: View {
             }
         }
         .catalogTask(slug, services.session.me?.catalogVersion) { await load() }
+        .onChange(of: page.value, initial: true) {
+            guard let opening = page.value else { return }
+            let model = model ?? DrillModel(services)
+            model.start(opening)
+            self.model = model
+        }
     }
 
     @ViewBuilder private var fallback: some View {
@@ -56,10 +62,7 @@ struct DrillScreen: View {
     }
 
     private func load(reload: Bool = false) async {
-        let model = model ?? DrillModel(services)
-        self.model = model
         await page.load(.opening(slug, version: services.session.me?.catalogVersion), from: services.api, reload: reload)
-        if let opening = page.value { model.start(opening) }
     }
 }
 

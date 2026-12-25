@@ -8,7 +8,7 @@ import SwiftUI
 struct OpeningStepper: Hashable {
     static let pause = Duration.milliseconds(900)
 
-    let opening: OpeningPage
+    private(set) var opening: OpeningPage
     private(set) var ply = 0
     private(set) var isPlaying = false
 
@@ -59,6 +59,11 @@ struct OpeningStepper: Hashable {
     }
 
     mutating func pause() { isPlaying = false }
+
+    /// A newer text of the same line leaves the person where they are.
+    mutating func update(_ opening: OpeningPage) {
+        if opening.plies == self.opening.plies { self.opening = opening } else { self = OpeningStepper(opening) }
+    }
 }
 
 /// LN9: one opening.
@@ -91,6 +96,10 @@ struct OpeningScreen: View {
             }
         }
         .catalogTask(slug, services.session.me?.catalogVersion) { await load() }
+        .onChange(of: page.value, initial: true) {
+            guard let opening = page.value else { return }
+            if stepper == nil { stepper = OpeningStepper(opening) } else { stepper?.update(opening) }
+        }
         .task(id: stepper?.isPlaying) { await run() }
         .onChange(of: isActive && phase == .active) { if !(isActive && phase == .active) { stepper?.pause() } }
         .onChange(of: isActive, initial: true) { if isActive { DrillOrigin.opening = nil } }
@@ -274,6 +283,5 @@ struct OpeningScreen: View {
 
     private func load(reload: Bool = false) async {
         await page.load(.opening(slug, version: services.session.me?.catalogVersion), from: services.api, reload: reload)
-        if let opening = page.value, stepper?.opening != opening { stepper = OpeningStepper(opening) }
     }
 }
