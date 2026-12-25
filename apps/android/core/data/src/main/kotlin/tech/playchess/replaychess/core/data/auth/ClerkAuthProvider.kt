@@ -39,17 +39,26 @@ internal class ClerkAuthProvider @Inject constructor(
     /** A session that the person ended while Clerk could not be reached, or [allOf] an account when it was not even read yet. */
     private val ended = MutableStateFlow<String?>(null)
 
+    /** A session that begins now stays unknown until the sign-in screen is done. */
+    private val held = MutableStateFlow(false)
+
     init {
         Clerk.initialize(context, config.clerkPublishableKey, ClerkConfigurationOptions(telemetryEnabled = false), null)
         scope.launch {
             val last = installation.texts.read(InstallationFile.ACCOUNT)
             ended.value = installation.texts.read(InstallationFile.ENDED_SESSION)
             mutable.value = if (last == null) AuthUser.None else AuthUser.Loading(last)
-            combine(Clerk.isInitialized, Clerk.sessionFlow, ended, ::Triple).collect { (ready, session, ended) -> follow(ready, session, ended, last) }
+            combine(Clerk.isInitialized, Clerk.sessionFlow, ended, held, ::Seen).collect { follow(it, last) }
         }
     }
 
-    private suspend fun follow(ready: Boolean, session: Session?, ended: String?, last: String?) {
+    private class Seen(val ready: Boolean, val session: Session?, val ended: String?, val held: Boolean)
+
+    private suspend fun follow(seen: Seen, last: String?) {
+        if (seen.held && mutable.value == AuthUser.None) return
+        val ready = seen.ready
+        val session = seen.session
+        val ended = seen.ended
         val isEnded = session != null && ended != null && (session.id == ended || session.isOneOf(ended))
         val id = session?.takeIf { it.status == Session.SessionStatus.ACTIVE && !isEnded }?.user?.id
         val user = when {
@@ -89,6 +98,10 @@ internal class ClerkAuthProvider @Inject constructor(
         if (session == null && waiting != null) return markEnded(allOf(waiting) + System.currentTimeMillis())
         if (session != null) markEnded(session)
         if (Clerk.auth.signOut(session) is ClerkResult.Success) installation.texts.write(InstallationFile.ENDED_SESSION, null)
+    }
+
+    override fun holdNewSession(hold: Boolean) {
+        held.value = hold
     }
 
     private suspend fun markEnded(what: String?) {

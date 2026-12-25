@@ -9,6 +9,7 @@ import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
+import dagger.multibindings.IntoSet
 import dagger.multibindings.Multibinds
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -23,6 +24,9 @@ import tech.playchess.replaychess.core.data.http.ClockSeed
 import tech.playchess.replaychess.core.data.http.HttpApiClient
 import tech.playchess.replaychess.core.data.http.StreamSource
 import tech.playchess.replaychess.core.data.model.DevicePreferences
+import tech.playchess.replaychess.core.data.purchase.PurchaseCenter
+import tech.playchess.replaychess.core.data.purchase.StoreClient
+import tech.playchess.replaychess.core.data.purchase.UnavailableStore
 import tech.playchess.replaychess.core.data.service.AccountConsent
 import tech.playchess.replaychess.core.data.service.AccountOutbox
 import tech.playchess.replaychess.core.data.service.AccountPreferences
@@ -33,6 +37,8 @@ import tech.playchess.replaychess.core.data.service.AndroidPhoneState
 import tech.playchess.replaychess.core.data.service.AppConfig
 import tech.playchess.replaychess.core.data.service.AuthTokens
 import tech.playchess.replaychess.core.data.service.ConsentStore
+import tech.playchess.replaychess.core.data.service.DeviceGameFiles
+import tech.playchess.replaychess.core.data.service.DeviceGames
 import tech.playchess.replaychess.core.data.service.GatedAnalytics
 import tech.playchess.replaychess.core.data.service.LaunchOptions
 import tech.playchess.replaychess.core.data.service.Outbox
@@ -42,9 +48,10 @@ import tech.playchess.replaychess.core.data.service.PreferencesStore
 import tech.playchess.replaychess.core.data.service.PushClickReporter
 import tech.playchess.replaychess.core.data.service.PushGate
 import tech.playchess.replaychess.core.data.service.PushRegistrar
+import tech.playchess.replaychess.core.data.service.PushSwitch
 import tech.playchess.replaychess.core.data.service.PushTokenSink
-import tech.playchess.replaychess.core.data.service.ServerStatus
 import tech.playchess.replaychess.core.data.service.ServerClock
+import tech.playchess.replaychess.core.data.service.ServerStatus
 import tech.playchess.replaychess.core.data.service.SessionStore
 import tech.playchess.replaychess.core.data.service.SignOutStep
 import tech.playchess.replaychess.core.data.service.SystemStatus
@@ -86,7 +93,14 @@ internal interface ClientModule {
 
     @Binds fun pushGate(registrar: PushRegistrar): PushGate
 
+    @Binds fun pushSwitch(registrar: PushRegistrar): PushSwitch
+
     @Multibinds fun signOutSteps(): Set<SignOutStep>
+
+    @Binds fun deviceGames(games: DeviceGameFiles): DeviceGames
+
+    @Binds @IntoSet
+    fun deviceGamesSignOut(games: DeviceGameFiles): SignOutStep
 
     /** `:app` fills it. Without one nothing is collected. */
     @BindsOptionalOf fun analyticsSink(): AnalyticsSink
@@ -169,6 +183,28 @@ internal interface ClientModule {
             schedule: OutboxWorker.Schedule,
             @AppScope scope: CoroutineScope,
         ) = AccountOutbox(api, auth, file, schedule, scope, Dispatchers.IO)
+
+        @Provides
+        @Singleton
+        fun purchases(
+            config: AppConfig,
+            options: LaunchOptions,
+            fixtures: Optional<Lazy<FixtureWorld>>,
+            store: Optional<Lazy<StoreClient>>,
+            api: ApiClient,
+            session: SessionStore,
+            analytics: Analytics,
+            @AppScope scope: CoroutineScope,
+        ) = PurchaseCenter(
+            isEnabled = config.storePurchases,
+            // Without the switch Google Play is not even asked.
+            store = fixtureWorld(options, fixtures)?.store
+                ?: store.filter { config.storePurchases }.map { it.get() }.orElse(UnavailableStore),
+            api = api,
+            session = session,
+            analytics = analytics,
+            scope = scope,
+        )
 
         /** Made only when a scenario is asked for: a debug build without one is the real app. */
         private fun fixtureWorld(options: LaunchOptions, fixtures: Optional<Lazy<FixtureWorld>>): FixtureWorld? =

@@ -2,6 +2,7 @@ package tech.playchess.replaychess.core.data.nav
 
 import androidx.compose.runtime.Composable
 import tech.playchess.replaychess.core.data.route.AppRoute
+import tech.playchess.replaychess.core.data.route.SettingsSection
 import kotlin.reflect.KClass
 
 /**
@@ -30,6 +31,7 @@ fun interface FeatureScreens {
 
 class ScreenRegistry(features: Iterable<FeatureScreens> = emptyList()) {
     private val screens = mutableMapOf<KClass<out AppRoute>, @Composable (AppRoute) -> Unit>()
+    private val pages = mutableMapOf<SettingsSection, @Composable () -> Unit>()
 
     init {
         features.forEach { it.register(this) }
@@ -44,11 +46,20 @@ class ScreenRegistry(features: Iterable<FeatureScreens> = emptyList()) {
         screens[type] = content
     }
 
+    /** One page of `AppRoute.SettingsDetail`: Membership belongs to another feature than the rest. */
+    fun settings(section: SettingsSection, content: @Composable () -> Unit) {
+        check(section !in pages) { "Two features registered the settings page ${section.key}" }
+        pages[section] = content
+    }
+
     /** For tests: something else in the place of a screen. Call it before the screen opens. */
     fun replace(type: KClass<out AppRoute>, content: @Composable (AppRoute) -> Unit) {
         screens[type] = content
     }
 
     /** Null: no feature has this screen yet. */
-    fun contentFor(route: AppRoute): (@Composable (AppRoute) -> Unit)? = screens[route::class]
+    fun contentFor(route: AppRoute): (@Composable (AppRoute) -> Unit)? {
+        val page = (route as? AppRoute.SettingsDetail)?.let { pages[it.section] }
+        return if (page != null) ({ page() }) else screens[route::class]
+    }
 }

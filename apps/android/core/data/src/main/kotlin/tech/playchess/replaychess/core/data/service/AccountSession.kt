@@ -27,6 +27,7 @@ import tech.playchess.replaychess.core.data.http.ApiSignal
 import tech.playchess.replaychess.core.data.http.ApiSignals
 import tech.playchess.replaychess.core.data.model.Badges
 import tech.playchess.replaychess.core.data.model.Entitlement
+import tech.playchess.replaychess.core.data.model.MeData
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -46,6 +47,8 @@ internal class AccountSession @Inject constructor(
 ) : SessionStore, AuthTokens {
     private val mutable = MutableStateFlow<SessionState>(SessionState.Loading)
     override val state: StateFlow<SessionState> = mutable.asStateFlow()
+    private val end = MutableStateFlow<SessionEnd?>(null)
+    override val ended: StateFlow<SessionEnd?> = end.asStateFlow()
 
     /** One `/api/me` at a time. Every account gets another one: the next person must not wait for an answer to the last. */
     @Volatile
@@ -79,6 +82,10 @@ internal class AccountSession @Inject constructor(
         }
     }
 
+    override fun forgetEnd() {
+        end.value = null
+    }
+
     override suspend fun token(forceRefresh: Boolean): String? = auth.token(forceRefresh)
 
     override suspend fun refresh() {
@@ -86,34 +93,38 @@ internal class AccountSession @Inject constructor(
         load(account)
     }
 
-    /** `entitlement:changed` of the socket carries the new rights; `/api/me` follows for the rest. */
-    fun onEntitlement(entitlement: Entitlement) {
+    override fun update(change: (MeData) -> MeData) {
         while (true) {
             val now = mutable.value as? SessionState.SignedIn ?: return
-            if (mutable.compareAndSet(now, now.copy(me = now.me.copy(entitlement = entitlement)))) return
+            if (mutable.compareAndSet(now, now.copy(me = change(now.me)))) return
         }
     }
 
+    /** `entitlement:changed` of the socket carries the new rights; `/api/me` follows for the rest. */
+    fun onEntitlement(entitlement: Entitlement) = update { it.copy(entitlement = entitlement) }
+
     /** Counts for the shell that came over the socket. */
-    fun onBadges(change: (Badges) -> Badges) {
-        while (true) {
-            val now = mutable.value as? SessionState.SignedIn ?: return
-            val badges = change(now.me.badges ?: Badges())
-            if (mutable.compareAndSet(now, now.copy(me = now.me.copy(badges = badges)))) return
-        }
-    }
+    fun onBadges(change: (Badges) -> Badges) = update { it.copy(badges = change(it.badges ?: Badges())) }
+
+    override fun editBadges(change: (Badges) -> Badges) = onBadges(change)
 
     private suspend fun follow(user: AuthUser) {
         val account = user.accountId
         if (account == null) {
             if (user == AuthUser.None) {
+                // Nobody pressed Sign Out here.
+                val unasked = SessionEnd((mutable.value as? SessionState.SignedIn)?.me?.user?.ref).takeIf { here != null && keepsWork }
                 shownAccount = null
                 preferences.awaitLoaded(null)
                 withContext(NonCancellable) { sweep() }
-                synchronized(showing) { mutable.value = SessionState.SignedOut }
+                synchronized(showing) {
+                    end.value = unasked
+                    mutable.value = SessionState.SignedOut
+                }
             }
             return
         }
+        end.value = null
         if (here != null && here != account) withContext(NonCancellable) { sweep() }
         here = account
         if (shownAccount != account || mutable.value !is SessionState.SignedIn) {

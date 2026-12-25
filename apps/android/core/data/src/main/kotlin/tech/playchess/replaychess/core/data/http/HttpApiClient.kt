@@ -15,6 +15,7 @@ import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.intOrNull
 import okhttp3.Call
@@ -141,6 +142,17 @@ internal class HttpApiClient(
         val saved = answers.read(owner, addressOf(request)) ?: return@withContext null
         // Written by an older version of the app, perhaps with another shape.
         runCatching { decode(request, 200, saved.body, false).copy(savedAt = saved.savedAt) }.getOrNull()
+    }
+
+    override suspend fun <T> keep(request: ApiRequest<T>, value: T) = withContext(io) {
+        val age = cacheAge.get()
+        val owner = ownerOf(request) ?: return@withContext
+        val body = buildJsonObject { put("data", RcJson.encodeToJsonElement(request.response, value)) }.toString()
+        synchronized(keeping) {
+            if (owner == ownerOf(request) && cacheAge.get() == age) {
+                answers.write(owner, addressOf(request), SavedAnswer(null, body, now(), fixed = false))
+            }
+        }
     }
 
     override suspend fun clearCache() = withContext(io) {

@@ -28,14 +28,14 @@ class WebPagesTest {
     fun `every page of the web app is a screen or stays on the web on purpose`() {
         assertTrue("${pages.size}", pages.size > 90)
         val problems = pages.filter { page -> ONLY_ON_THE_WEB.none { page == it || page.startsWith("$it/") } }
-            .map(::example).filter { parser.parse(NEEDS_MORE[it] ?: it) !is LinkTarget.Screen }
+            .map(::example).filter { !isScreen(NEEDS_MORE[it] ?: it) }
         assertEquals(emptyList<String>(), problems)
     }
 
     @Test
     fun `the pages that stay on the web are no screens`() {
         val stay = pages.filter { page -> ONLY_ON_THE_WEB.any { page == it || page.startsWith("$it/") } }.map(::example)
-        assertEquals(emptyList<String>(), stay.filter { parser.parse(it) is LinkTarget.Screen })
+        assertEquals(emptyList<String>(), stay.filter(::isScreen))
     }
 
     @Test
@@ -45,9 +45,11 @@ class WebPagesTest {
         val families = Regex("\"(/[^\"]+)\"").findAll(list).map { it.groupValues[1].removeSuffix("*") }.toList()
         assertTrue("$families", families.size > 25)
         val screens = RouteSamples.all.mapNotNull { it.webPath } + ALSO_UNDERSTOOD
-        val without = families.filter { family -> family != "/native/lichess" && family != SHARED_REVIEW && screens.none { it.startsWith(family) && parser.parse(it) is LinkTarget.Screen } }
+        val without = families.filter { family -> family != "/native/lichess" && family != SHARED_REVIEW && screens.none { it.startsWith(family) && isScreen(it) } }
         assertEquals(emptyList<String>(), without)
     }
+
+    private fun isScreen(link: String): Boolean = parser.route(link).let { it != null && it !is AppRoute.NotFound }
 
     private companion object {
         const val REF = "cmdh0abcdefghijklmnopqrst"

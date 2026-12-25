@@ -77,6 +77,7 @@ Debug builds take extras. `-S` matters: a scenario is chosen once per process.
 |---|---|
 | `rc_fixtures` | a scenario of `packages/native-fixtures`, or `offline`: a member who used the app yesterday and has no network now |
 | `rc_socket` | only this socket script of the scenario; `review-progress` then starts by itself |
+| `rc_store` | how Google Play of a scenario behaves: `notrial`, `pending`, `cancels`, `fails`, `empty`, `offline`, `slow`, `other` |
 | `rc_route` | the web path to open |
 | `rc_server` | `local`: the server on this Mac, `http://10.0.2.2:3100`, instead of dev. Accounts and data are the same |
 | `rc_ticket` | a Clerk sign-in ticket of the development instance; `rig ticket <letter>` makes one, `run-emu.sh -t` passes it on |

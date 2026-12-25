@@ -5,6 +5,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import dagger.Lazy
 import tech.playchess.replaychess.core.chess.engine.EngineHost
 import tech.playchess.replaychess.core.data.api.ApiClient
+import tech.playchess.replaychess.core.data.purchase.PurchaseCenter
 import java.util.Optional
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -29,6 +30,9 @@ class AppServices @Inject internal constructor(
     serverClock: Optional<Lazy<ServerClock>>,
     consentStore: Lazy<ConsentStore>,
     systemStatus: Lazy<SystemStatus>,
+    pushSwitch: Lazy<PushSwitch>,
+    purchaseCenter: Lazy<PurchaseCenter>,
+    confirmation: Optional<Lazy<StepUp>>,
     backgroundWork: BackgroundWork,
 ) {
     val api: ApiClient by service(apiClient, "ApiClient", ":core:data")
@@ -44,6 +48,13 @@ class AppServices @Inject internal constructor(
 
     val consent: ConsentStore by lazy { consentStore.get() }
     val system: SystemStatus by lazy { systemStatus.get() }
+    val push: PushSwitch by lazy { pushSwitch.get() }
+
+    /** Buys, restores and unlocks. Its `state.isOpen` false hides every price and every buy button (ruling R11). */
+    val purchases: PurchaseCenter by lazy { purchaseCenter.get() }
+
+    /** Asks "Confirm It’s You" before something that cannot be taken back. */
+    val stepUp: StepUp by lazy { confirmation.map { it.get() }.orElse(NoStepUp) }
 
     /** For the shell, which also runs while the core modules are not finished. */
     val sessionOrNull: SessionStore? = sessionStore.map { it.get() }.orElse(null)
