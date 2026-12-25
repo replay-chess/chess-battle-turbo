@@ -19,6 +19,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
@@ -35,6 +36,7 @@ import tech.playchess.replaychess.core.data.route.LearnSection
 import tech.playchess.replaychess.core.data.service.Analytics
 import tech.playchess.replaychess.core.data.service.SessionState
 import tech.playchess.replaychess.core.data.service.SessionStore
+import tech.playchess.replaychess.core.data.service.SystemStatus
 import tech.playchess.replaychess.feature.learn.support.LearnText
 import tech.playchess.replaychess.feature.learn.support.Viewer
 import tech.playchess.replaychess.feature.learn.support.viewer
@@ -98,9 +100,13 @@ internal class SearchViewModel @AssistedInject constructor(
     @Assisted start: String?,
     private val api: ApiClient,
     session: SessionStore,
+    status: SystemStatus,
     val analytics: Analytics,
 ) : ViewModel() {
-    private data class Key(val query: String, val isSignedIn: Boolean, val tries: Int)
+    /** [person]: the results hold the person's own games. Null: signed out. */
+    private data class Key(val query: String, val person: String?, val tries: Int) {
+        val isSignedIn: Boolean get() = person != null
+    }
 
     val query = TextFieldState(start.orEmpty())
     val viewer: StateFlow<Viewer> = session.viewer(viewModelScope)
@@ -114,12 +120,22 @@ internal class SearchViewModel @AssistedInject constructor(
     private val remembered = LinkedHashMap<Key, SearchState.Content>()
 
     init {
-        val isSignedIn = session.state.filter { it != SessionState.Loading }.map { it != SessionState.SignedOut }
+        val person = session.state.filter { it != SessionState.Loading }.map(::person)
         viewModelScope.launch {
-            combine(snapshotFlow { LearnText.openingQuery(query.text.toString()).lowercase() }, isSignedIn, tries, ::Key)
+            combine(snapshotFlow { LearnText.openingQuery(query.text.toString()).lowercase() }, person, tries, ::Key)
                 .distinctUntilChanged()
                 .collectLatest(::search)
         }
+        viewModelScope.launch {
+            status.online.drop(1).filter { it }.collect { if (shown.value.content == SearchState.Content.Failed(isOffline = true)) retry() }
+        }
+    }
+
+    private fun person(session: SessionState): String? = when (session) {
+        SessionState.Loading, SessionState.SignedOut -> null
+        // The account has not answered yet.
+        is SessionState.Connecting -> ""
+        is SessionState.SignedIn -> session.me.user.ref
     }
 
     /** The rows of before stay until the new ones are here. */

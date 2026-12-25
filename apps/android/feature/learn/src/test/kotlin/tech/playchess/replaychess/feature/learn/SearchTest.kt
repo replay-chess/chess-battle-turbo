@@ -15,6 +15,7 @@ import org.junit.Test
 import tech.playchess.replaychess.core.data.model.SearchKind
 import tech.playchess.replaychess.core.data.model.SearchResult
 import tech.playchess.replaychess.core.data.route.AppRoute
+import tech.playchess.replaychess.core.data.service.SessionState
 import tech.playchess.replaychess.feature.learn.search.SearchPage
 import tech.playchess.replaychess.feature.learn.search.SearchState
 import tech.playchess.replaychess.feature.learn.search.SearchViewModel
@@ -28,9 +29,10 @@ class SearchTest {
     val main = MainRule()
 
     private val api = FakeApi()
+    private val status = FakeStatus()
     private var session = FakeSession.of("member-default")
 
-    private fun search(start: String? = null) = SearchViewModel(start, api, session, FakeAnalytics())
+    private fun search(start: String? = null) = SearchViewModel(start, api, session, status, FakeAnalytics())
 
     private fun TestScope.settle() {
         Snapshot.sendApplyNotifications()
@@ -115,6 +117,35 @@ class SearchTest {
         model.retry()
         settle()
         assertIs<SearchState.Content.Results>(model.state.value.content)
+    }
+
+    @Test
+    fun `the connection comes back and the search with it`() = runTest {
+        status.online.value = false
+        api.problem = FakeApi.OFFLINE
+        val model = search("morphy")
+        settle()
+        assertEquals(SearchState.Content.Failed(isOffline = true), model.state.value.content)
+        api.problem = null
+        status.online.value = true
+        settle()
+        assertIs<SearchState.Content.Results>(model.state.value.content)
+    }
+
+    @Test
+    fun `nobody sees the games that another person found`() = runTest {
+        val model = search("morphy")
+        settle()
+        val mine = session.state.value as SessionState.SignedIn
+        val asked = api.paths.size
+        session.state.value = mine.copy(me = mine.me.copy(user = mine.me.user.copy(ref = "cother")))
+        settle()
+        assertTrue(api.paths.size > asked, "the answer of before belongs to somebody else")
+        val again = api.paths.size
+        session.state.value = SessionState.SignedOut
+        settle()
+        assertTrue(api.paths.size > again)
+        assertTrue(api.paths.last().startsWith("/api/search"))
     }
 
     @Test
