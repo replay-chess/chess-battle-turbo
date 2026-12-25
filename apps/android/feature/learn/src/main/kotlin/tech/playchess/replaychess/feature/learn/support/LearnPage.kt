@@ -14,13 +14,19 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridScope
@@ -51,11 +57,13 @@ import tech.playchess.replaychess.core.data.api.ApiErrorCode
 import tech.playchess.replaychess.core.designsystem.component.RcAction
 import tech.playchess.replaychess.core.designsystem.component.RcAvatarStyle
 import tech.playchess.replaychess.core.designsystem.component.RcAvatarView
+import tech.playchess.replaychess.core.designsystem.component.RcBackButton
 import tech.playchess.replaychess.core.designsystem.component.RcBanner
 import tech.playchess.replaychess.core.designsystem.component.RcBannerTone
 import tech.playchess.replaychess.core.designsystem.component.RcErrorState
 import tech.playchess.replaychess.core.designsystem.component.RcIconButton
 import tech.playchess.replaychess.core.designsystem.component.RcText
+import tech.playchess.replaychess.core.designsystem.component.RcTopBar
 import tech.playchess.replaychess.core.designsystem.component.rcEdges
 import tech.playchess.replaychess.core.designsystem.generated.RcArt
 import tech.playchess.replaychess.core.designsystem.generated.RcIcon
@@ -63,6 +71,7 @@ import tech.playchess.replaychess.core.designsystem.generated.RcSize
 import tech.playchess.replaychess.core.designsystem.generated.RcSpacing
 import tech.playchess.replaychess.core.designsystem.generated.RcStroke
 import tech.playchess.replaychess.core.designsystem.generated.RcTextRole
+import tech.playchess.replaychess.core.designsystem.theme.RcChromeFontScale
 import tech.playchess.replaychess.core.designsystem.theme.RcTheme
 
 /** The room a Learn screen has, without the bars. */
@@ -341,3 +350,30 @@ internal fun Modifier.outlined(color: Color = RcTheme.colors.border): Modifier =
 
 /** Marks a group that TalkBack reads as one. */
 internal fun Modifier.readAsOne(): Modifier = semantics(mergeDescendants = true) { }
+
+/** The blue of a hint on the board: its ring and its arrow. */
+internal val HINT_BLUE = Color(0xE60369A1)
+
+/**
+ * A screen without the bars of the shell: a drill, a lesson. It has its own top bar, and [bottom] must keep clear of the
+ * system's navigation (`insets = true`).
+ */
+@Composable
+internal fun ImmersivePage(
+    title: String,
+    onBack: () -> Unit,
+    trailing: @Composable RowScope.() -> Unit = {},
+    bottom: (@Composable (LearnWindow) -> Unit)? = null,
+    content: @Composable (LearnWindow) -> Unit,
+) {
+    Column(
+        Modifier
+            .fillMaxSize()
+            .background(RcTheme.colors.bg)
+            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
+            .statusBarsPadding(),
+    ) {
+        RcChromeFontScale { RcTopBar(title = title, leading = { RcBackButton(null, onBack) }, trailing = trailing) }
+        LearnPage(Modifier.weight(1f), bottom = bottom, content = content)
+    }
+}

@@ -42,8 +42,11 @@ private fun hapticOf(san: String): HapticCue = when {
 internal class MoveCues(private val sounds: SoundPlayer, private val haptics: Haptics) {
     fun prepare() = sounds.prepare()
 
+    /** Only the sound: something else is felt. */
+    fun sound(san: String) = sounds.play(soundOf(san))
+
     fun moved(san: String) {
-        sounds.play(soundOf(san))
+        sound(san)
         haptics.perform(hapticOf(san))
     }
 

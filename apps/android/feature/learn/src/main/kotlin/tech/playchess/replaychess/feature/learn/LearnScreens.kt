@@ -8,7 +8,9 @@ import dagger.multibindings.IntoSet
 import tech.playchess.replaychess.core.data.nav.FeatureScreens
 import tech.playchess.replaychess.core.data.nav.ScreenRegistry
 import tech.playchess.replaychess.core.data.route.AppRoute
+import tech.playchess.replaychess.feature.learn.drill.DrillScreen
 import tech.playchess.replaychess.feature.learn.legends.LegendScreen
+import tech.playchess.replaychess.feature.learn.lesson.LessonScreen
 import tech.playchess.replaychess.feature.learn.openings.OpeningScreen
 import tech.playchess.replaychess.feature.learn.positions.PositionScreen
 import javax.inject.Inject
@@ -24,6 +26,8 @@ internal class LearnScreens @Inject constructor() : FeatureScreens {
         registry.screen<AppRoute.Legend> { LegendScreen(it.slug) }
         registry.screen<AppRoute.LegendPosition> { PositionScreen(it.slug) }
         registry.screen<AppRoute.Opening> { OpeningScreen(it.slug) }
+        registry.screen<AppRoute.OpeningDrill> { DrillScreen(it.slug) }
+        registry.screen<AppRoute.Lesson> { LessonScreen(it.slug, it.source) }
     }
 }
 

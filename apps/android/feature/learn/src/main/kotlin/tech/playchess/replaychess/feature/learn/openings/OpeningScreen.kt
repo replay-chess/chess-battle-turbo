@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -59,6 +60,7 @@ import tech.playchess.replaychess.core.designsystem.generated.RcSpacing
 import tech.playchess.replaychess.core.designsystem.generated.RcTextRole
 import tech.playchess.replaychess.core.designsystem.shell.RcTopBarContent
 import tech.playchess.replaychess.core.designsystem.theme.RcTheme
+import tech.playchess.replaychess.feature.learn.drill.DrillOrigin
 import tech.playchess.replaychess.feature.learn.support.Centred
 import tech.playchess.replaychess.feature.learn.support.FlowTags
 import tech.playchess.replaychess.feature.learn.support.LearnButtons
@@ -91,6 +93,7 @@ internal fun OpeningScreen(slug: String) {
     val navigator = LocalNavigator.current
     val canFlip = state.page.value != null
     RcTopBarContent(actions = if (canFlip) ({ RcIconButton(RcIcon.FlipBoard, "Flip Board", onClick = model::flip) }) else null)
+    LaunchedEffect(Unit) { DrillOrigin.opening = null }
     // Another screen, or the app in the background.
     LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { model.pause() }
     OpeningPage(
@@ -103,7 +106,10 @@ internal fun OpeningScreen(slug: String) {
                 model.analytics.track("legend_cta_clicked", mapOf("opening" to slug, "target" to "play"))
                 navigator.push(AppRoute.Play(PlaySetup(tab = PlayTab.Bot, opening = opening.ref)))
             },
-            drill = { navigator.push(AppRoute.OpeningDrill(slug)) },
+            drill = {
+                DrillOrigin.opening = slug
+                navigator.push(AppRoute.OpeningDrill(slug))
+            },
             openLegend = { navigator.push(AppRoute.Legend(it)) },
             openOpenings = { navigator.push(AppRoute.Learn(LearnSection.Openings())) },
         ),
