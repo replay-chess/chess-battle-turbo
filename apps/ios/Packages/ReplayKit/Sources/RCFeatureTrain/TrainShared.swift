@@ -91,19 +91,6 @@ struct GateContent: View {
 
 // MARK: - Layout helpers
 
-/// Two or three buttons side by side; one below the other when the text is very large.
-struct ButtonRow<Content: View>: View {
-    @ViewBuilder let content: () -> Content
-    @Environment(\.dynamicTypeSize) private var textSize
-
-    var body: some View {
-        let layout =
-            textSize.isAccessibilitySize
-            ? AnyLayout(VStackLayout(spacing: RCSpacing.s8)) : AnyLayout(HStackLayout(spacing: RCSpacing.s8))
-        layout { content() }
-    }
-}
-
 /// The one big button at the bottom of a screen, above the tab bar.
 struct BottomBar<Content: View>: View {
     @ViewBuilder let content: () -> Content

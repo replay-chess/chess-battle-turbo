@@ -200,7 +200,7 @@ struct RunnerView: View {
                     Text(verbatim: "Grade it above to get the next \(model.isPuzzles ? "puzzle" : "position")")
                         .rcTextStyle(RCType.overline, capped: true).foregroundStyle(RCColor.textSoft).multilineTextAlignment(.center)
                 case .wrong:
-                    ButtonRow {
+                    RCButtonRow {
                         RCButton("Try Again", icon: .undo, size: .large, fills: true) { model.tryAgain() }
                             .accessibilityIdentifier("trainer-try-again")
                         RCButton("Solution", kind: .secondary, size: .large, fills: true) { model.showSolution() }

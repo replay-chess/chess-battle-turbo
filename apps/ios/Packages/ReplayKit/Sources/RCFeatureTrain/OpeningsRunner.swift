@@ -250,7 +250,7 @@ struct OpeningsView: View {
                 if run.isComplete {
                     Text("Grade it above to get the next line").rcTextStyle(RCType.overline, capped: true).foregroundStyle(RCColor.textSoft)
                 } else {
-                    ButtonRow {
+                    RCButtonRow {
                         RCButton(run.showsMove ? "Move Shown" : "Show Move", icon: .hint, kind: .secondary, size: .large, fills: true) { model.showMove() }
                             .disabled(run.showsMove || !run.isMembersTurn)
                         RCButton("End Session", kind: .secondary, size: .large, fills: true, isLoading: model.isEnding) { end(.user) }

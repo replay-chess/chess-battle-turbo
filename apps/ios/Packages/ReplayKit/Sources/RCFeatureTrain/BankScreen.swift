@@ -228,9 +228,9 @@ struct BankScreen: View {
                         Text(verbatim: BankText.played(row)).rcTextStyle(RCType.uiStrong).foregroundStyle(RCColor.text)
                     }
                     Text(verbatim: BankText.game(row)).rcTextStyle(RCType.ui).foregroundStyle(RCColor.textSoft)
-                    ButtonRow {
-                        RCButton("Solve This One", icon: .playMoves, isLoading: solving == row.cardRef) { solve(row) }
-                        RCButton("See It in Your Game", kind: .secondary) { seeInGame(row) }
+                    RCButtonRow {
+                        RCButton("Solve This One", icon: .playMoves, fills: true, isLoading: solving == row.cardRef) { solve(row) }
+                        RCButton("See It in Your Game", kind: .secondary, fills: true) { seeInGame(row) }
                     }
                 }
                 .padding(RCSpacing.s20)
@@ -303,9 +303,13 @@ struct BankRowView: View {
 
     var body: some View {
         HStack(alignment: .center, spacing: 0) {
-            Button(action: open) { content }
+            // The button only draws the press. It would also open when a finger swipes sideways over the row, which people do to
+            // remove one; a tap ends as soon as the finger moves away.
+            Button {} label: { content }
                 .buttonStyle(.rcCard)
+                .simultaneousGesture(TapGesture().onEnded { open() })
                 .accessibilityElement(children: .ignore)
+                .accessibilityAction { open() }
                 .accessibilityLabel(BankText.spoken(row))
                 .accessibilityHint("Solves this position")
                 .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
@@ -369,7 +373,7 @@ private struct FilterSheet: View {
                 group("Phase", facets.phase, isOn: { model.filter.phase?.rawValue == $0 }) { $1.phase = $0.flatMap { GamePhase(rawValue: $0) } }
                 group("Source", facets.source, isOn: { model.filter.source?.rawValue == $0 }) { $1.source = $0.flatMap { BankSource(rawValue: $0) } }
             }
-            ButtonRow {
+            RCButtonRow {
                 RCButton("Clear All", kind: .secondary, size: .large, fills: true) { model.choose(BankFilter()) }
                     .disabled(model.filter.isEmpty)
                 RCButton(BankText.show(model.matching), size: .large, fills: true, action: close)
