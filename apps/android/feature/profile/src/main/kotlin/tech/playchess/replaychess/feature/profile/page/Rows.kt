@@ -41,7 +41,6 @@ import tech.playchess.replaychess.core.designsystem.component.RcSkeleton
 import tech.playchess.replaychess.core.designsystem.component.RcTag
 import tech.playchess.replaychess.core.designsystem.component.RcText
 import tech.playchess.replaychess.core.designsystem.component.rcEdges
-import tech.playchess.replaychess.core.designsystem.generated.RcArt
 import tech.playchess.replaychess.core.designsystem.generated.RcIcon
 import tech.playchess.replaychess.core.designsystem.generated.RcOpacity
 import tech.playchess.replaychess.core.designsystem.generated.RcSize
@@ -155,9 +154,11 @@ internal fun MilestoneRow(item: Milestone, signedIn: Boolean, modifier: Modifier
 private fun MilestonePictureOf(item: Milestone) {
     val reached = item.achievedAt != null
     val fen = item.fen
-    val art = if (reached) item.art else RcArt.MilestoneLocked
+    val art = item.art
+    // The pictures of what is still ahead are pale already.
+    val isPale = !reached && (fen != null || art == null)
     Box(
-        Modifier.size(MilestonePicture).alpha(if (reached) 1f else RcOpacity.milestoneLocked).clearAndSetSemantics {},
+        Modifier.size(MilestonePicture).alpha(if (isPale) RcOpacity.milestoneLocked else 1f).clearAndSetSemantics {},
         contentAlignment = Alignment.Center,
     ) {
         when {

@@ -114,20 +114,24 @@ internal fun poolsWith(own: TimeClass?): List<TimeClass> {
 
 internal fun RatingHistory.chart(): List<RcRatingPoint> = points.map { RcRatingPoint(it.epochSeconds, it.rating) }
 
+/** The picture of a milestone, and the pale one before it is reached. */
 internal val Milestone.art: RcArt?
-    get() = when {
-        kind == "FIRST_REVIEW" -> RcArt.MsFirstReview
-        kind == "RATING_PEAK" -> RcArt.MsRatingPeak
-        kind == "MATE_LIKE_LEGEND" -> RcArt.MsMateLegend
-        kind == "LEGEND_SET" -> RcArt.MsLegendSet
-        kind == "TOURNAMENT_PODIUM" -> RcArt.MsPodium
-        kind.startsWith("REVIEWS_") -> RcArt.MsReviews100
-        kind.startsWith("STREAK_") -> RcArt.MsStreak7
-        kind.startsWith("BANK_FIXED_") -> RcArt.MsBank50
-        else -> null
+    get() {
+        val (reached, before) = when {
+            kind == "FIRST_REVIEW" -> RcArt.MsFirstReview to RcArt.MsFirstReviewLocked
+            kind == "RATING_PEAK" -> RcArt.MsRatingPeak to RcArt.MsRatingPeakLocked
+            kind == "MATE_LIKE_LEGEND" -> RcArt.MsMateLegend to RcArt.MsMateLegendLocked
+            kind == "LEGEND_SET" -> RcArt.MsLegendSet to RcArt.MsLegendSetLocked
+            kind == "TOURNAMENT_PODIUM" -> RcArt.MsPodium to RcArt.MsPodiumLocked
+            kind.startsWith("REVIEWS_") -> RcArt.MsReviews100 to RcArt.MsReviews100Locked
+            kind.startsWith("STREAK_") -> RcArt.MsStreak7 to RcArt.MsStreak7Locked
+            kind.startsWith("BANK_FIXED_") -> RcArt.MsBank50 to RcArt.MsBank50Locked
+            else -> null to RcArt.MilestoneLocked
+        }
+        return if (achievedAt == null) before else reached
     }
 
-/** While the picture of a milestone is not in the app. */
+/** For a kind of milestone that has no picture. */
 internal val Milestone.icon: RcIcon
     get() = when {
         kind == "RATING_PEAK" -> RcIcon.Leader
