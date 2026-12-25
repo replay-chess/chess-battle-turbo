@@ -94,6 +94,9 @@ class FixtureClient(scenario: String = "member-default") : ApiClient {
             "${request.method.name} ${request.path}${if (query.isEmpty()) "" else "?$query"}"
         }
 
+    /** The Idempotency-Keys that were sent to [path], in order. */
+    fun keysOf(path: String): List<String?> = sent.filter { it.path == path }.map { it.idempotencyKey }
+
     /** The last body that was sent to [path]. */
     fun bodyOf(path: String): JsonObject? = sent.lastOrNull { it.path == path }?.body as? JsonObject
 

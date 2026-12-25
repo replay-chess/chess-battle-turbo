@@ -11,6 +11,9 @@ import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.io.IOException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -64,6 +67,7 @@ import tech.playchess.replaychess.feature.play.support.Go
 import tech.playchess.replaychess.feature.play.support.IntentKey
 import tech.playchess.replaychess.feature.play.support.START_FEN
 import tech.playchess.replaychess.feature.play.support.Ways
+import tech.playchess.replaychess.feature.play.support.isDailyLimit
 import tech.playchess.replaychess.feature.play.support.seconds
 
 /** PL1: what to play, against whom, how long (docs/native/analysis/10, section 2). */
@@ -142,17 +146,21 @@ internal class PlayHubModel @AssistedInject constructor(
         loading?.cancel()
         loading = viewModelScope.launch {
             launch { lookForTournaments() }
-            loadOpening()
+            val opening = launch { loadOpening() }
             val member = session.state.value.me?.entitlement?.entitled
             if (member == true) facts.update { it.copy(refused = null) }
             if (member != true) {
+                opening.join()
                 // `me` may still be on its way: this runs again when it is there.
                 if (member == false) showWithoutMembership()
                 return@launch
             }
-            if (facts.value.hub == null) api.cached(PlayApi.hub())?.let { show(it.data) }
+            if (facts.value.hub == null && openingWanted == null) api.cached(PlayApi.hub())?.let { show(it.data) }
             try {
-                show(api.send(PlayApi.hub()).data)
+                val hub = api.send(PlayApi.hub()).data
+                // The game would begin somewhere else as long as the wanted opening is not there.
+                opening.join()
+                show(hub)
             } catch (failed: ApiException) {
                 val reason = failed.error.paywallReason
                 if (reason != null) {
@@ -203,8 +211,9 @@ internal class PlayHubModel @AssistedInject constructor(
         val version = session.state.value.me?.catalogVersion
         val opening: OpeningDetail? = try {
             val slug = if (WebRef.isRef(wanted)) {
-                FAMILIES.firstNotNullOfOrNull { family ->
-                    api.send(CatalogApi.openingIndex(family, version)).data.rows.firstOrNull { it.ref == wanted }?.slug
+                coroutineScope {
+                    FAMILIES.map { family -> async { api.send(CatalogApi.openingIndex(family, version)).data.rows } }
+                        .awaitAll().flatten().firstOrNull { it.ref == wanted }?.slug
                 }
             } else {
                 wanted
@@ -299,12 +308,12 @@ internal class PlayHubModel @AssistedInject constructor(
     }
 
     private fun createGame(game: NewGame) = create {
-        val made = api.send(PlayApi.createGame(game, keys.keyFor(game))).data
+        val made = keys.use(game) { key -> api.send(PlayApi.createGame(game, key)) }.data
         ways.go(Go.Push(AppRoute.Game(made.game.ref)))
     }
 
     private fun createChallenge(challenge: NewChallenge, opponent: String?) = create {
-        val made = api.send(PlayApi.createChallenge(challenge, keys.keyFor(challenge))).data
+        val made = keys.use(challenge) { key -> api.send(PlayApi.createChallenge(challenge, key)) }.data
         links.remember(made, opponent)
         ways.go(Go.Push(AppRoute.ChallengeShare(made.code)))
     }
@@ -328,7 +337,6 @@ internal class PlayHubModel @AssistedInject constructor(
         viewModelScope.launch {
             try {
                 work()
-                keys.finish()
             } catch (failed: ApiException) {
                 failed(failed.error)
             } finally {
@@ -354,8 +362,7 @@ internal class PlayHubModel @AssistedInject constructor(
                 facts.update { it.copy(failure = HubFailure.Gone, choices = it.choices.copy(position = null)) }
                 load()
             }
-            error.status == TOO_MANY && (error.detail("window") == "day" || error.reason == "challenge_daily_limit") ->
-                facts.update { it.copy(failure = HubFailure.DailyCap) }
+            error.isDailyLimit -> facts.update { it.copy(failure = HubFailure.DailyCap) }
             error.status == TOO_MANY -> pause((error.retryAfterSeconds ?: DEFAULT_WAIT_SECONDS) * 1_000L)
             else -> facts.update { it.copy(failure = HubFailure.Error(HubCopy.createError(error))) }
         }

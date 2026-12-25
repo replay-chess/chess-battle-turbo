@@ -7,6 +7,8 @@ import tech.playchess.replaychess.core.data.api.ApiErrorCode
 import tech.playchess.replaychess.core.data.model.Challenge
 import tech.playchess.replaychess.core.data.model.TimeClass
 import tech.playchess.replaychess.core.realtime.queue.QueueCopy
+import tech.playchess.replaychess.feature.play.hub.HubCopy
+import tech.playchess.replaychess.feature.play.support.isDailyLimit
 import tech.playchess.replaychess.feature.play.support.side
 import tech.playchess.replaychess.feature.play.support.toMove
 
@@ -71,6 +73,16 @@ internal object ChallengeCopy {
     const val EXPIRED = "Challenge links last 24 hours. Nobody used this one."
     const val CANCELLED = "The link no longer works. Your friend will see “This Game Doesn’t Exist”."
     const val CREATE_FAILED = "Couldn’t create the challenge. Nothing was sent."
+
+    const val TOO_MANY = "Too many links at once. Wait a minute and try again."
+    const val TELL_ME = "Tell me when they join"
+
+    fun createFailed(error: ApiError): String = when {
+        error.isDailyLimit -> HubCopy.DAILY_CAP
+        error.status == 429 -> TOO_MANY
+        error.isConnectionProblem -> "Couldn’t create the challenge. Check your connection and try again."
+        else -> CREATE_FAILED
+    }
 
     fun sendTo(name: String): String = "Send this link to @$name"
 

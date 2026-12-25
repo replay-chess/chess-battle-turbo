@@ -25,11 +25,14 @@ import tech.playchess.replaychess.core.data.model.MeUser
 import tech.playchess.replaychess.core.data.model.NewChallenge
 import tech.playchess.replaychess.core.data.model.isoMillis
 import tech.playchess.replaychess.core.data.route.AppRoute
+import tech.playchess.replaychess.core.data.route.NotificationEntry
 import tech.playchess.replaychess.core.data.route.PlaySetup
 import tech.playchess.replaychess.core.data.route.PlayTab
 import tech.playchess.replaychess.core.data.service.AppConfig
 import tech.playchess.replaychess.core.data.service.HapticCue
 import tech.playchess.replaychess.core.data.service.Haptics
+import tech.playchess.replaychess.core.data.service.PushAllowance
+import tech.playchess.replaychess.core.data.service.PushSwitch
 import tech.playchess.replaychess.core.data.service.Realtime
 import tech.playchess.replaychess.core.data.service.RealtimeHold
 import tech.playchess.replaychess.core.data.service.ServerClock
@@ -41,7 +44,6 @@ import tech.playchess.replaychess.core.data.service.paywallReason
 import tech.playchess.replaychess.core.realtime.user.HandledHere
 import tech.playchess.replaychess.core.realtime.user.UserEvent
 import tech.playchess.replaychess.core.realtime.user.UserEvents
-import tech.playchess.replaychess.feature.play.hub.HubCopy
 import tech.playchess.replaychess.feature.play.support.Go
 import tech.playchess.replaychess.feature.play.support.IntentKey
 import tech.playchess.replaychess.feature.play.support.Ways
@@ -73,6 +75,8 @@ internal data class ChallengeShareState(
     val ratings: HubRatings? = null,
     val isCancelling: Boolean = false,
     val isCreating: Boolean = false,
+    /** The phone has not been asked yet whether it may show notifications. */
+    val offersPush: Boolean = false,
     /** Why Cancel or New Link did not work. */
     val problem: String? = null,
 )
@@ -88,6 +92,7 @@ internal class ChallengeShareModel @AssistedInject constructor(
     private val sounds: SoundPlayer,
     private val haptics: Haptics,
     private val links: ChallengeLinks,
+    private val push: PushSwitch,
     realtime: Realtime,
     here: HandledHere,
     userEvents: UserEvents,
@@ -149,6 +154,14 @@ internal class ChallengeShareModel @AssistedInject constructor(
             }
         }
     }
+
+    /** Again whenever the app is in front: the question may have been answered in the meantime. */
+    suspend fun checkPush() {
+        val offers = push.isAvailable && push.allowance() == PushAllowance.Unasked
+        own.update { it.copy(offersPush = offers) }
+    }
+
+    fun askForPush() = ways.go(Go.Present(AppRoute.NotificationPrompt(NotificationEntry.Challenge)))
 
     fun retry() {
         own.update { it.copy(phase = SharePhase.Loading) }
@@ -237,9 +250,8 @@ internal class ChallengeShareModel @AssistedInject constructor(
         own.update { it.copy(isCreating = true, problem = null) }
         viewModelScope.launch {
             try {
-                val made = api.send(PlayApi.createChallenge(next, keys.keyFor(next))).data
+                val made = keys.use(next) { key -> api.send(PlayApi.createChallenge(next, key)) }.data
                 links.remember(made, own.value.opponent)
-                keys.finish()
                 ways.go(Go.Replace(AppRoute.ChallengeShare(made.code)))
             } catch (failed: ApiException) {
                 val gameRef = failed.error.detail("gameRef")
@@ -247,11 +259,9 @@ internal class ChallengeShareModel @AssistedInject constructor(
                 when {
                     paywall != null -> ways.go(Go.Paywall(paywall))
                     gameRef != null -> ways.go(Go.Push(AppRoute.Game(gameRef)))
-                    else -> own.update {
-                        it.copy(problem = if (failed.error.status == 429) HubCopy.DAILY_CAP else ChallengeCopy.CREATE_FAILED)
-                    }
+                    else -> own.update { it.copy(problem = ChallengeCopy.createFailed(failed.error)) }
                 }
-            } finally {
+                // After a success the button keeps turning until the next screen covers it.
                 own.update { it.copy(isCreating = false) }
             }
         }

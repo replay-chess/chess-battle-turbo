@@ -92,6 +92,9 @@ internal class QueueScreenModel @AssistedInject constructor(
 
     private val screen = MutableStateFlow(QueueScreenState(QueueSearch(route), me = session.state.value.me?.user))
     private val keys = IntentKey()
+
+    /** Random colours are drawn once: a repeated tap has to send the same game. */
+    private var botGame: NewGame? = null
     private var running: QueueSession? = null
 
     val ways = Ways()
@@ -99,6 +102,8 @@ internal class QueueScreenModel @AssistedInject constructor(
 
     init {
         sounds.prepare()
+        // A link can open the search before `me` is there.
+        viewModelScope.launch { session.state.collect { session -> session.me?.let { me -> screen.update { it.copy(me = me.user) } } } }
         viewModelScope.launch {
             val hub = api.cached(PlayApi.hub())?.data
             screen.update { it.copy(hub = hub) }
@@ -143,18 +148,15 @@ internal class QueueScreenModel @AssistedInject constructor(
 
     /** "Play Against Bot": the same position, colour and clock, with a bot near my rating. */
     private fun createBotGame(game: NewGame) {
+        val wanted = botGame ?: game.also { botGame = it }
         viewModelScope.launch {
             try {
-                // One key for the whole search: a repeated tap draws the colour again, and is still the same game.
-                val made = api.send(PlayApi.createGame(game, keys.keyFor(screen.value.search))).data
-                keys.finish()
+                val made = keys.use(wanted) { key -> api.send(PlayApi.createGame(wanted, key)) }.data
                 ways.go(Go.Replace(AppRoute.Game(made.game.ref)))
             } catch (failed: ApiException) {
                 val error = failed.error
                 val paywall = error.paywallReason
                 if (paywall != null) return@launch leaveForPaywall(paywall)
-                // The server knows this key with another colour: the next try is a new game.
-                if (error.code == ApiErrorCode.IDEMPOTENCY_KEY_REUSED) keys.finish()
                 val wait = (error.retryAfterSeconds ?: GameProblem.DEFAULT_WAIT_SECONDS) * 1_000L
                 running?.botGameFailed(error.code, (clock.nowMillis() + wait).takeIf { error.code == ApiErrorCode.RATE_LIMITED })
             }

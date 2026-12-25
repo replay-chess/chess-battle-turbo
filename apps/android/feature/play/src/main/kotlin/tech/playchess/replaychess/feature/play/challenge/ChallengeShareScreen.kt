@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -18,8 +19,11 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleStartEffect
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import tech.playchess.replaychess.core.board.game.BoardEdge
 import tech.playchess.replaychess.core.board.game.RcClockFace
 import tech.playchess.replaychess.core.board.game.RcPlayer
@@ -76,6 +80,8 @@ internal fun ChallengeShareScreen(code: String) {
         model.load()
         onStopOrDispose {}
     }
+    val owner = LocalLifecycleOwner.current
+    LaunchedEffect(model, owner) { owner.repeatOnLifecycle(Lifecycle.State.RESUMED) { model.checkPush() } }
     ChallengeShareContent(state, model)
 }
 
@@ -146,6 +152,15 @@ private fun Stage(challenge: Challenge, state: ChallengeShareState, model: Chall
                         LinkField(state.url)
                     }
                     WaitingCard(challenge)
+                    if (state.offersPush) {
+                        RcButton(
+                            ChallengeCopy.TELL_ME,
+                            model::askForPush,
+                            Modifier.testTag("challenge-tell-me"),
+                            RcButtonVariant.Text,
+                            icon = RcIcon.SettingsNotifications,
+                        )
+                    }
                     QrCode(state.url)
                     RcButton(
                         "Cancel Challenge",

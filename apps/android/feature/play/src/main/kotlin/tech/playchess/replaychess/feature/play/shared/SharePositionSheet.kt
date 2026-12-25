@@ -73,8 +73,7 @@ internal class SharePosition(
         val wanted = position.source.copy(note = note.text.trim().toString().ifEmpty { null })
         scope.launch {
             try {
-                link = api.send(PlayApi.sharePosition(wanted, keys.keyFor(wanted))).data.url
-                keys.finish()
+                link = keys.use(wanted) { key -> api.send(PlayApi.sharePosition(wanted, key)) }.data.url
                 analytics.track("position_shared", mapOf("from" to "play_hub"))
             } catch (failed: ApiException) {
                 val paywall = failed.error.paywallReason
@@ -103,7 +102,7 @@ internal class SharePosition(
 @Composable
 internal fun rememberShareSheet(): (PositionToShare) -> Unit {
     val overlays = LocalRcOverlays.current
-    return { position -> overlays.sheet("Share This Position") { SharePositionForm(position) } }
+    return { position -> overlays.sheet("Share This Position", scrolls = false) { SharePositionForm(position) } }
 }
 
 /** A note, then a link anybody can open. */

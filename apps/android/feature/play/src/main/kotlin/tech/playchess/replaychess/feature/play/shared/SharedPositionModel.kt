@@ -138,14 +138,14 @@ internal class SharedPositionModel @AssistedInject constructor(
 
     fun challengeFriend(position: SharedPosition) = run(SharedAction.Challenge) {
         val challenge = position.toChallenge()
-        val made = api.send(PlayApi.createChallenge(challenge, keys.keyFor(challenge))).data
+        val made = keys.use(challenge) { key -> api.send(PlayApi.createChallenge(challenge, key)) }.data
         links.remember(made, opponent = null)
         ways.go(Go.Push(AppRoute.ChallengeShare(made.code)))
     }
 
     fun playBot(position: SharedPosition) = run(SharedAction.Bot) {
         val game = position.toBotGame()
-        val made = api.send(PlayApi.createGame(game, keys.keyFor(game))).data
+        val made = keys.use(game) { key -> api.send(PlayApi.createGame(game, key)) }.data
         ways.go(Go.Push(AppRoute.Game(made.game.ref)))
     }
 
@@ -155,7 +155,6 @@ internal class SharedPositionModel @AssistedInject constructor(
         viewModelScope.launch {
             try {
                 work()
-                keys.finish()
             } catch (failed: ApiException) {
                 failed(failed.error)
             } finally {

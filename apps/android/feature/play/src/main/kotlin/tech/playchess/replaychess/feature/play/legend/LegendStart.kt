@@ -191,9 +191,7 @@ internal class LegendStartModel @AssistedInject constructor(
             reason = if (route.entry == LegendEntry.Next) NewGameReason.Next else NewGameReason.New,
             entry = route.entry,
         )
-        val made = api.send(PlayApi.createGame(game, keys.keyFor(game))).data
-        keys.finish()
-        return made.game.ref
+        return keys.use(game) { key -> api.send(PlayApi.createGame(game, key)) }.data.game.ref
     }
 
     private fun phaseOf(error: ApiError): LegendPhase {

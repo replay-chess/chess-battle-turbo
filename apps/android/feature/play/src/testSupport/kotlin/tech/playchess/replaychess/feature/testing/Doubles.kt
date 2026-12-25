@@ -15,8 +15,8 @@ import kotlinx.coroutines.test.setMain
 import kotlinx.serialization.json.JsonObject
 import org.junit.rules.TestWatcher
 import org.junit.runner.Description
-import tech.playchess.replaychess.core.data.model.MeData
 import tech.playchess.replaychess.core.data.model.DevicePreferences
+import tech.playchess.replaychess.core.data.model.MeData
 import tech.playchess.replaychess.core.data.model.Preferences
 import tech.playchess.replaychess.core.data.model.RcJson
 import tech.playchess.replaychess.core.data.model.SystemNotice
@@ -31,6 +31,9 @@ import tech.playchess.replaychess.core.data.service.HapticCue
 import tech.playchess.replaychess.core.data.service.Haptics
 import tech.playchess.replaychess.core.data.service.PreferencesStore
 import tech.playchess.replaychess.core.data.service.PreferencesSync
+import tech.playchess.replaychess.core.data.service.PushAllowance
+import tech.playchess.replaychess.core.data.service.PushOn
+import tech.playchess.replaychess.core.data.service.PushSwitch
 import tech.playchess.replaychess.core.data.service.Realtime
 import tech.playchess.replaychess.core.data.service.RealtimeAuth
 import tech.playchess.replaychess.core.data.service.RealtimeHold
@@ -141,6 +144,14 @@ class FakeClock(private val passed: () -> Long = { 0 }) : ServerClock {
     companion object {
         const val NOW = 1_798_137_000_000L
     }
+}
+
+class FakePush(override val isAvailable: Boolean = true, var answer: PushAllowance = PushAllowance.Unasked) : PushSwitch {
+    override suspend fun allowance(): PushAllowance = answer
+
+    override suspend fun systemHasAsked() = Unit
+
+    override suspend fun turnOn(): PushOn? = null
 }
 
 class FakeAnalytics : Analytics {

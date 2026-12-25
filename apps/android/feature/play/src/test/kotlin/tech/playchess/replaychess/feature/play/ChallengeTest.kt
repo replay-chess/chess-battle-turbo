@@ -6,6 +6,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -14,6 +15,8 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -31,15 +34,18 @@ import tech.playchess.replaychess.core.data.route.AppRoute
 import tech.playchess.replaychess.core.data.route.ClockPreset
 import tech.playchess.replaychess.core.data.route.ColorChoice
 import tech.playchess.replaychess.core.data.route.LegendEntry
+import tech.playchess.replaychess.core.data.route.NotificationEntry
 import tech.playchess.replaychess.core.data.route.PaywallReason
 import tech.playchess.replaychess.core.data.route.PlaySetup
 import tech.playchess.replaychess.core.data.route.PlayTab
+import tech.playchess.replaychess.core.data.service.PushAllowance
 import tech.playchess.replaychess.core.data.service.RealtimeHold
 import tech.playchess.replaychess.core.data.service.SoundCue
 import tech.playchess.replaychess.core.data.service.me
 import tech.playchess.replaychess.core.realtime.user.HandledHere
 import tech.playchess.replaychess.core.realtime.user.UserEvent
 import tech.playchess.replaychess.feature.play.accept.AcceptPhase
+import tech.playchess.replaychess.feature.play.accept.Accepting
 import tech.playchess.replaychess.feature.play.accept.ChallengeAcceptModel
 import tech.playchess.replaychess.feature.play.accept.DeadLink
 import tech.playchess.replaychess.feature.play.accept.JoinState
@@ -47,6 +53,7 @@ import tech.playchess.replaychess.feature.play.challenge.ChallengeCopy
 import tech.playchess.replaychess.feature.play.challenge.ChallengeLinks
 import tech.playchess.replaychess.feature.play.challenge.ChallengeShareModel
 import tech.playchess.replaychess.feature.play.challenge.SharePhase
+import tech.playchess.replaychess.feature.play.hub.HubCopy
 import tech.playchess.replaychess.feature.play.hub.PlayHubModel
 import tech.playchess.replaychess.feature.play.legend.LegendPhase
 import tech.playchess.replaychess.feature.play.legend.LegendStartModel
@@ -60,6 +67,7 @@ import tech.playchess.replaychess.feature.play.support.Viewer
 import tech.playchess.replaychess.feature.testing.FakeAnalytics
 import tech.playchess.replaychess.feature.testing.FakeClock
 import tech.playchess.replaychess.feature.testing.FakePreferences
+import tech.playchess.replaychess.feature.testing.FakePush
 import tech.playchess.replaychess.feature.testing.FakeRealtime
 import tech.playchess.replaychess.feature.testing.FakeSenses
 import tech.playchess.replaychess.feature.testing.FakeSession
@@ -120,6 +128,7 @@ class ChallengeModelsTest {
     private val realtime = FakeRealtime()
     private val senses = FakeSenses()
     private val events = MutableSharedFlow<UserEvent>(extraBufferCapacity = 4)
+    private val push = FakePush()
 
     private fun TestScope.accept(code: String, api: FixtureClient = FixtureClient(), scenario: String = "member-default"): ChallengeAcceptModel {
         val model = ChallengeAcceptModel(code, api, FakeSession(scenario))
@@ -138,6 +147,25 @@ class ChallengeModelsTest {
         val route = assertIs<Go.Replace>(nextWay(model.ways)).route
         assertIs<AppRoute.Game>(route)
         assertEquals(1, api.requests.count { it.startsWith("POST") && it.endsWith("/accept") })
+        // Until the game covers it, the button does not offer itself again.
+        assertEquals(Accepting.Joining, model.state.value.accepting)
+    }
+
+    @Test
+    fun `a refusal that changes nothing on the page is said`() = runTest(main.dispatcher) {
+        val api = FixtureClient()
+        val model = accept("DH43FVR9", api)
+        api.problems["/accept"] = ApiError(ApiErrorCode.CONFLICT, status = 409)
+        model.accept()
+        runCurrent()
+        assertEquals("Couldn’t accept. Try again.", model.state.value.problem?.text)
+        assertEquals(Accepting.No, model.state.value.accepting)
+        // The link is gone: the page says so itself.
+        api.problems["/api/challenges/DH43FVR9"] = ApiError(ApiErrorCode.NOT_FOUND, status = 404)
+        model.accept()
+        runCurrent()
+        assertEquals(AcceptPhase.Missing(DeadLink.Unknown), model.state.value.phase)
+        assertNull(model.state.value.problem)
     }
 
     @Test
@@ -172,7 +200,7 @@ class ChallengeModelsTest {
 
     private fun TestScope.share(code: String, api: FixtureClient = FixtureClient()): ChallengeShareModel {
         val model = ChallengeShareModel(
-            code, api, FakeSession(), TEST_CONFIG, FakeClock { testScheduler.currentTime }, senses, senses, links, realtime, HandledHere(), quietUserEvents(events),
+            code, api, FakeSession(), TEST_CONFIG, FakeClock { testScheduler.currentTime }, senses, senses, links, push, realtime, HandledHere(), quietUserEvents(events),
         )
         model.load()
         runCurrent()
@@ -202,6 +230,41 @@ class ChallengeModelsTest {
         model.cancel()
         runCurrent()
         assertEquals(SharePhase.Cancelled, model.state.value.phase)
+    }
+
+    @Test
+    fun `a new link has a limit for a minute and one for a day`() = runTest(main.dispatcher) {
+        val api = FixtureClient()
+        val model = share(created(api), api)
+        model.cancel()
+        runCurrent()
+        api.problems["/api/challenges"] = ApiError(ApiErrorCode.RATE_LIMITED, status = 429, retryAfterSeconds = 40)
+        model.createAgain()
+        runCurrent()
+        assertEquals(ChallengeCopy.TOO_MANY, model.state.value.problem)
+        val day = buildJsonObject { put("window", "day") }
+        api.problems["/api/challenges"] = ApiError(ApiErrorCode.RATE_LIMITED, status = 429, details = day)
+        model.createAgain()
+        runCurrent()
+        assertEquals(HubCopy.DAILY_CAP, model.state.value.problem)
+        assertFalse(model.state.value.isCreating)
+        api.problems.clear()
+        model.createAgain()
+        assertIs<AppRoute.ChallengeShare>(assertIs<Go.Replace>(nextWay(model.ways)).route)
+    }
+
+    @Test
+    fun `while the friend is awaited the app offers to tell when they join, once`() = runTest(main.dispatcher) {
+        val api = FixtureClient()
+        val model = share(created(api), api)
+        assertFalse(model.state.value.offersPush)
+        model.checkPush()
+        assertTrue(model.state.value.offersPush)
+        model.askForPush()
+        assertEquals(Go.Present(AppRoute.NotificationPrompt(NotificationEntry.Challenge)), nextWay(model.ways))
+        push.answer = PushAllowance.Blocked
+        model.checkPush()
+        assertFalse(model.state.value.offersPush)
     }
 
     @Test

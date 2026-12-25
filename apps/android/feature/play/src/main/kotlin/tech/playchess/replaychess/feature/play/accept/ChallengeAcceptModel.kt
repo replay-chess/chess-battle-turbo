@@ -201,7 +201,7 @@ internal class ChallengeAcceptModel @AssistedInject constructor(
                 openGame(accepted.gameRef)
             } catch (failed: ApiException) {
                 refused(failed.error, challenge)
-            } finally {
+                // After a success the button keeps turning until the game covers it.
                 own.update { it.copy(accepting = Accepting.No) }
             }
         }
@@ -232,7 +232,11 @@ internal class ChallengeAcceptModel @AssistedInject constructor(
             error.status == PAYMENT_REQUIRED || error.status == CONFLICT || error.status in GONE -> {
                 // The link or the membership changed: show what is true now.
                 if (error.status == PAYMENT_REQUIRED) session.refresh()
-                return read()
+                read()
+                val now = (own.value.phase as? AcceptPhase.Loaded)?.challenge ?: return
+                // The page looks as before: without a word the button would seem dead.
+                if (JoinState.of(now, session.state.value.me) != JoinState.Ready) return
+                AcceptProblem("Couldn’t accept. Try again.")
             }
             error.isConnectionProblem -> AcceptProblem("Couldn’t accept. Check your connection and try again.")
             else -> AcceptProblem("Couldn’t accept. Try again.")
