@@ -76,6 +76,7 @@ private struct ResultsPage: View {
             .refreshable { await model.load() }
         }
         .background(RCColor.bg)
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("results")
     }
 

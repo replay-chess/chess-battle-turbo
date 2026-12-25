@@ -39,6 +39,7 @@ struct Lobby: View {
         .background(RCColor.bg)
         .safeAreaInset(edge: .bottom, spacing: 0) { LobbyBar(model: model) }
         .rcToastInset(RCSize.buttonLarge + RCSpacing.s16)
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("lobby")
     }
 }

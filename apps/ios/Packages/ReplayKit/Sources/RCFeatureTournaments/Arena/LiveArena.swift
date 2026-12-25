@@ -22,6 +22,7 @@ struct LiveArena: View {
         }
         .background(RCColor.bg)
         .rcKeepsScreenOn(model.room.entry.state == .searching)
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("arena-live")
     }
 

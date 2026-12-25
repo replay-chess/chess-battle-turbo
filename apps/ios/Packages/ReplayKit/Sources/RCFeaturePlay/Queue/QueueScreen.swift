@@ -41,6 +41,7 @@ struct QueueView: View {
         .onDisappear { search.stop() }
         .onChange(of: model.state) { screen.stateChanged() }
         .rcKeepsScreenOn(model.state.isSearch || model.state == .matched)
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("queue-\(model.state.rawValue)")
         .accessibilityElement(children: .contain)
     }
