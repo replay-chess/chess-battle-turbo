@@ -10,8 +10,11 @@ import tech.playchess.replaychess.core.data.model.RcJson
 import tech.playchess.replaychess.core.data.model.TrainToday
 import tech.playchess.replaychess.core.data.route.AppRoute
 import tech.playchess.replaychess.core.data.api.TrainApi
+import tech.playchess.replaychess.core.data.model.Attempt
 import tech.playchess.replaychess.core.data.model.EndReason
+import tech.playchess.replaychess.core.data.model.Grade
 import tech.playchess.replaychess.core.data.model.SessionSummary
+import tech.playchess.replaychess.core.data.service.TrainingOutbox
 import tech.playchess.replaychess.core.realtime.user.UserEvent
 import java.time.Instant
 import kotlin.test.assertEquals
@@ -83,32 +86,80 @@ class HubTest {
 
     // The summary
 
+    /** An answer that still waits on the phone. */
+    private suspend fun Bench.leaveAnAnswer(ref: String = DAILY) {
+        val item = session(ref).items.first()
+        outbox.add(
+            TrainingOutbox.entry(
+                Attempt(
+                    clientAttemptId = "waiting-${outbox.added.size}", sessionRef = ref, itemId = item.itemId, cardRef = item.cardRef,
+                    puzzleId = item.puzzleId, kind = item.kind, solved = true, firstTry = true, hintsUsed = 0, wrongMovesUci = emptyList(),
+                    solutionShown = false, timeMs = 1_000, grade = Grade.Good, suggestedGrade = Grade.Good, cardReps = item.cardReps,
+                    reviewedAt = "2026-12-24T18:30:00.000Z",
+                ),
+            ),
+        )
+    }
+
+    private fun Bench.summary(graded: Int = 3) =
+        SummaryViewModel(AppRoute.SessionSummary(DAILY, gradedHere = graded), api, outbox, analytics, haptics)
+
+    private fun Bench.looks() = api.sent.count { "include" to "summary" in it.query }
+
     @Test
-    fun `the summary waits until every answer is counted, for five looks`() = bench {
+    fun `the summary waits until the server has every answer`() = bench {
         val full = api.send(TrainApi.end(DAILY, EndReason.Done)).data
         var counted = 1
         api.answer = {
             if ("include" to "summary" in it.query) RcJson.encodeToJsonElement(SessionSummary.serializer(), full.copy(graded = counted)) else null
         }
-        val model = SummaryViewModel(AppRoute.SessionSummary(DAILY, gradedHere = 3), api, outbox, analytics, haptics)
+        leaveAnAnswer()
+        val model = summary()
         scope.runCurrent()
         assertEquals("Saving your results…", model.savingText.value)
         counted = 3
+        outbox.delivered()
         scope.advanceTimeBy(1_100)
         scope.runCurrent()
         assertNull(model.savingText.value)
-        assertEquals(2, api.sent.count { "include" to "summary" in it.query })
-        counted = 1
-        val slow = SummaryViewModel(AppRoute.SessionSummary(DAILY, gradedHere = 3), api, outbox, analytics, haptics)
+        assertEquals(3, model.summary.value.value?.graded)
+        assertEquals(2, looks())
+    }
+
+    @Test
+    fun `a slow connection is told, and the numbers follow when it is back`() = bench {
+        val full = api.send(TrainApi.end(DAILY, EndReason.Done)).data
+        api.keep(TrainApi.summary(DAILY), full.copy(graded = 2))
+        leaveAnAnswer()
+        api.answer = { throw noNetwork }
+        val model = summary()
         scope.advanceTimeBy(6_000)
         scope.runCurrent()
-        assertEquals("Some results are still syncing.", slow.savingText.value)
-        // What the runner has just kept is not asked for again.
+        assertEquals("Some results are still syncing.", model.savingText.value)
+        api.answer = { if ("include" to "summary" in it.query) RcJson.encodeToJsonElement(SessionSummary.serializer(), full.copy(graded = 3)) else null }
+        outbox.delivered()
+        scope.runCurrent()
+        assertNull(model.savingText.value)
+        assertEquals(3, model.summary.value.value?.graded)
+    }
+
+    @Test
+    fun `skipped items and answers of other sessions are not results that still sync`() = bench {
+        val full = api.send(TrainApi.end(DAILY, EndReason.Done)).data
         api.keep(TrainApi.summary(DAILY), full.copy(graded = 3))
+        leaveAnAnswer(PUZZLES)
         val before = api.sent.size
-        val kept = SummaryViewModel(AppRoute.SessionSummary(DAILY, gradedHere = 3), api, outbox, analytics, haptics)
+        // What the runner has just kept is not asked for again.
+        val kept = summary()
+        scope.advanceTimeBy(10_000)
         scope.runCurrent()
         assertEquals(before, api.sent.size)
+        assertNull(kept.savingText.value)
         assertEquals(full.title, kept.summary.value.value?.title)
+        api.answer = { if ("include" to "summary" in it.query) RcJson.encodeToJsonElement(SessionSummary.serializer(), full.copy(graded = 3)) else null }
+        val skipped = summary(graded = 5)
+        scope.advanceTimeBy(10_000)
+        scope.runCurrent()
+        assertNull(skipped.savingText.value)
     }
 }

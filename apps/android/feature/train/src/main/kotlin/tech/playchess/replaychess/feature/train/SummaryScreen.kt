@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -39,6 +38,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import tech.playchess.replaychess.core.data.api.ApiClient
@@ -56,6 +56,8 @@ import tech.playchess.replaychess.core.data.service.Haptics
 import tech.playchess.replaychess.core.data.service.LoadFailure
 import tech.playchess.replaychess.core.data.service.LoadState
 import tech.playchess.replaychess.core.data.service.Outbox
+import tech.playchess.replaychess.core.data.service.OutboxEntry
+import tech.playchess.replaychess.core.data.service.TrainingOutbox
 import tech.playchess.replaychess.core.designsystem.component.RcArtImage
 import tech.playchess.replaychess.core.designsystem.component.RcButton
 import tech.playchess.replaychess.core.designsystem.component.RcButtonSize
@@ -117,7 +119,8 @@ internal class SummaryViewModel @AssistedInject constructor(
 
     /** Answers given on this phone. */
     val graded: Int = route.gradedHere ?: 0
-    private val request = TrainApi.summary(route.ref)
+    private val ref = route.ref
+    private val request = TrainApi.summary(ref)
     private val mutable = MutableStateFlow(LoadState<SessionSummary>())
     val summary: StateFlow<LoadState<SessionSummary>> = mutable.asStateFlow()
 
@@ -136,23 +139,36 @@ internal class SummaryViewModel @AssistedInject constructor(
             val kept = api.cached(request)
             mutable.update { it.copy(response = kept) }
             val isNew = kept?.savedAt?.let { abs(System.currentTimeMillis() - it) < JUST_NOW_MILLIS } == true
-            if (!isNew || counted < graded) ask()
+            val wasWaiting = isWaiting()
+            if (!isNew || wasWaiting || counted < graded) ask()
             val value = mutable.value.value ?: return@launch
             if (value.variant == SummaryText.PERFECT) haptics.perform(HapticCue.Achievement)
-            if (counted >= graded) return@launch
+            // The number alone says nothing: skipped items count as done when a session is opened again.
+            if (!isWaiting()) {
+                if (wasWaiting) ask()
+                return@launch
+            }
             saving.value = "Saving your results…"
             outbox.flush()
             repeat(LOOKS) {
-                delay(LOOK_MILLIS)
-                ask()
-                if (counted >= graded) {
+                if (!isWaiting()) {
+                    ask()
                     saving.value = null
                     return@launch
                 }
+                delay(LOOK_MILLIS)
             }
             saving.value = "Some results are still syncing."
+            // As long as the page is open: they arrive when the connection is back.
+            outbox.waiting.first { !isWaiting() }
+            ask()
+            saving.value = null
         }
     }
+
+    /** Answers of this session that the server does not have yet. */
+    private suspend fun isWaiting(): Boolean =
+        outbox.entries(OutboxEntry.STREAM_TRAINING).any { TrainingOutbox.attemptOf(it).sessionRef == ref }
 
     private val counted: Int get() = mutable.value.value?.graded ?: 0
 
@@ -204,11 +220,16 @@ internal fun SummaryScreen(
         }
     }
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        val wide = maxWidth >= TwoColumnsFrom
+        // A phone on its side, or half of one: three buttons at the bottom would leave no room to read.
+        val isLow = maxHeight < LowWindow
+        val wide = maxWidth >= (if (isLow) LowTwoColumnsFrom else TwoColumnsFrom)
+        val pinsNext = !wide && !isLow
         Column(Modifier.fillMaxSize()) {
             TrainPage(Modifier.weight(1f).testTag("summary"), wide = wide) {
                 val failure = LoadFailure.of(state, "this summary")
                 when {
+                    // On its way back.
+                    isNothing -> SummarySkeleton()
                     summary != null && wide -> Row(horizontalArrangement = Arrangement.spacedBy(RcSpacing.s32)) {
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(RcSpacing.s20)) {
                             SummaryHead(summary, saving)
@@ -223,6 +244,7 @@ internal fun SummaryScreen(
                         SummaryHead(summary, saving)
                         GradeCard(summary)
                         Themes(summary)
+                        if (!pinsNext) next(summary)
                     }
                     failure != null -> {
                         RcLoadFailure(
@@ -238,10 +260,13 @@ internal fun SummaryScreen(
                     else -> SummarySkeleton()
                 }
             }
-            if (summary != null && !wide) BottomBar { next(summary) }
+            if (summary != null && !isNothing && pinsNext) BottomBar { next(summary) }
         }
     }
 }
+
+private val LowWindow = 480.dp
+private val LowTwoColumnsFrom = 600.dp
 
 @Composable
 private fun SummaryHead(summary: SessionSummary, saving: String?) = Column(
