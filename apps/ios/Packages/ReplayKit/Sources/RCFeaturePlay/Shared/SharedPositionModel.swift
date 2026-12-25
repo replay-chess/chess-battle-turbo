@@ -133,7 +133,7 @@ final class SharedPositionModel {
             liveGame = ref
         } else if error.status == 404 || error.status == 410 {
             Task { await load() }
-        } else if error.status == 429, error.details?["window"]?.stringValue != "day" {
+        } else if error.status == 429, !error.isDailyLimit {
             let end = services.clock.now.addingTimeInterval((error.retryAfter ?? .seconds(30)).inSeconds)
             waitUntil = end
             Task {

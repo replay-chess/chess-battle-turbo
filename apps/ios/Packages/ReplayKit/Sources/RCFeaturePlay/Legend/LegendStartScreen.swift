@@ -151,12 +151,12 @@ struct LegendStartView: View {
             footer
         }
         // Leaving the screen stops the request; the game it may have made is found again the next time.
-        .task(id: Attempt(number: model.attempt, isMember: services.session.isMember)) { await model.start() }
+        .task(id: Attempt(number: model.attempt, isMember: services.session.isMember, isKnown: services.session.me != nil)) { await model.start() }
     }
 
     private struct Attempt: Equatable {
         var number: Int
-        var isMember: Bool
+        var isMember, isKnown: Bool
     }
 
     @ViewBuilder private var state: some View {

@@ -184,7 +184,7 @@ final class ChallengeShareModel {
             } catch {
                 if let reason = error.paywallReason { return navigator.showPaywall(reason) }
                 if let ref = error.details?["gameRef"]?.stringValue { return navigator.push(.game(ref: ref)) }
-                problem = error.status == 429 ? HubCopy.dailyCap : ChallengeCopy.createFailed
+                problem = ChallengeCopy.createFailed(error)
             }
         }
     }

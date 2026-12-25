@@ -47,7 +47,10 @@ enum ChallengeCopy {
     static let waitingNote = "The board opens for both of you when they join."
     static let expired = "Challenge links last 24 hours. Nobody used this one."
     static let cancelled = "The link no longer works. Your friend will see “This Game Doesn’t Exist”."
-    static let createFailed = "Couldn’t create the challenge. Nothing was sent."
+    static func createFailed(_ error: APIError) -> String {
+        guard error.status == 429 else { return "Couldn’t create the challenge. Nothing was sent." }
+        return error.isDailyLimit ? HubCopy.dailyCap : "Too many links at once. Wait a minute and try again."
+    }
     static func sendTo(_ name: String) -> String { "Send this link to @\(name)" }
     static func declined(_ name: String) -> String { "\(name) declined. The link still works for someone else." }
 
@@ -72,6 +75,11 @@ enum ChallengeCopy {
         }
     }
     static func signIn(_ name: String) -> String { "Sign In to Accept \(name)’s Challenge" }
+}
+
+extension APIError {
+    /// The 50 links of a day are used up, not only the ten of a minute.
+    var isDailyLimit: Bool { details?["window"]?.stringValue == "day" || reason == "challenge_daily_limit" }
 }
 
 extension TimeClass {

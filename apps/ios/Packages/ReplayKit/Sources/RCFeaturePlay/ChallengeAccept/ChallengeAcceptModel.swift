@@ -154,6 +154,8 @@ final class ChallengeAcceptModel {
             // The link or the membership changed: show what is true now.
             if status == 402 { try? await services.session.refresh() }
             await load()
+            // The link looks as before: say at least that the tap did not work.
+            if case .loaded(let now) = phase, state(now) == .ready { problem = Problem(text: "Couldn’t accept. Try again.") }
         } else {
             problem = Problem(text: error.isConnectivity ? "Couldn’t accept. Check your connection and try again." : "Couldn’t accept. Try again.")
         }

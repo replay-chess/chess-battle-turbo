@@ -315,7 +315,7 @@ final class PlayHubModel {
             choices.position = nil
             Task { await load() }
         case 429:
-            if error.details?["window"]?.stringValue == "day" || error.reason == "challenge_daily_limit" {
+            if error.isDailyLimit {
                 failure = .dailyCap
             } else {
                 waitUntil(services.clock.now.addingTimeInterval((error.retryAfter ?? .seconds(30)).inSeconds))
