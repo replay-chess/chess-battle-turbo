@@ -38,6 +38,7 @@ import tech.playchess.replaychess.core.designsystem.generated.RcIcon
 import tech.playchess.replaychess.core.designsystem.generated.RcSize
 import tech.playchess.replaychess.core.designsystem.generated.RcSpacing
 import tech.playchess.replaychess.core.designsystem.generated.RcTextRole
+import tech.playchess.replaychess.core.designsystem.theme.RcChromeFontScale
 import tech.playchess.replaychess.core.designsystem.theme.RcTheme
 
 /**
@@ -108,7 +109,8 @@ private fun Control(control: RcControl, modifier: Modifier) {
         Box(Modifier.size(RcSize.iconControlBar), contentAlignment = Alignment.Center) {
             if (control.loading) RcSpinner(color = ink) else RcIconImage(control.icon, size = RcSize.iconControlBar, tint = ink)
         }
-        RcText(control.title, RcTextRole.ControlLabel, color = ink, maxLines = 1)
+        // The bar has one height: with the largest text the label grows as much as the rest of the frame of the app.
+        RcChromeFontScale { RcText(control.title, RcTextRole.ControlLabel, color = ink, maxLines = 1) }
     }
 }
 

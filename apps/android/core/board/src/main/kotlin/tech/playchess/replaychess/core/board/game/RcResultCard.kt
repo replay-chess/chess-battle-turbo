@@ -2,10 +2,8 @@ package tech.playchess.replaychess.core.board.game
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -28,6 +26,7 @@ import androidx.compose.ui.semantics.semantics
 import kotlinx.coroutines.launch
 import tech.playchess.replaychess.core.designsystem.component.RcAction
 import tech.playchess.replaychess.core.designsystem.component.RcButton
+import tech.playchess.replaychess.core.designsystem.component.RcButtonRow
 import tech.playchess.replaychess.core.designsystem.component.RcButtonSize
 import tech.playchess.replaychess.core.designsystem.component.RcButtonVariant
 import tech.playchess.replaychess.core.designsystem.component.RcText
@@ -45,12 +44,15 @@ enum class RcResultOutcome(internal val title: String) {
     Draw("Draw"),
     Cancelled("Cancelled"),
     Watched("Spectating · result"),
+
+    /** Over for the person who played it, with no side to name: an aborted game. */
+    Neutral("Result"),
     ;
 
     internal fun color(colors: RcColors): Color = when (this) {
         Victory -> colors.good
         Defeat -> colors.bad
-        Draw, Cancelled, Watched -> colors.textSoft
+        Draw, Cancelled, Watched, Neutral -> colors.textSoft
     }
 }
 
@@ -82,32 +84,31 @@ fun RcResultCard(
     val rest = with(LocalDensity.current) { RcSpacing.s16.roundToPx() }
     val hasMore by remember(scroll, rest) { derivedStateOf { scroll.maxValue - scroll.value > rest } }
     Column(modifier.fillMaxWidth().testTag("result-card")) {
-        Box(Modifier.weight(1f, fill = false)) {
+        Column(
+            Modifier.weight(1f, fill = false).fillMaxWidth().verticalScroll(scroll).padding(RcSpacing.s16),
+            verticalArrangement = Arrangement.spacedBy(RcSpacing.s12),
+        ) {
             Column(
-                Modifier.fillMaxWidth().verticalScroll(scroll).padding(RcSpacing.s16),
-                verticalArrangement = Arrangement.spacedBy(RcSpacing.s12),
+                Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
+                verticalArrangement = Arrangement.spacedBy(RcSpacing.s6),
             ) {
-                Column(
-                    Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
-                    verticalArrangement = Arrangement.spacedBy(RcSpacing.s6),
-                ) {
-                    RcText(outcome.title, RcTextRole.Overline, color = outcome.color(colors))
-                    RcText(title, RcTextRole.Result, Modifier.semantics { heading() }, color = colors.text)
-                    if (method != null) RcText(method, RcTextRole.Body, color = colors.textSoft)
-                    if (rating != null) RcText(rating, RcTextRole.Rating, color = colors.text)
-                }
-                slots()
+                RcText(outcome.title, RcTextRole.Overline, color = outcome.color(colors))
+                RcText(title, RcTextRole.Result, Modifier.semantics { heading() }, color = colors.text)
+                if (method != null) RcText(method, RcTextRole.Body, color = colors.textSoft)
+                if (rating != null) RcText(rating, RcTextRole.Rating, color = colors.text)
             }
-            if (hasMore) {
-                RcButton(
-                    "More Below",
-                    { scope.launch { scroll.animateScrollTo(scroll.maxValue) } },
-                    Modifier.align(Alignment.BottomCenter).padding(bottom = RcSpacing.s4).background(colors.surface),
-                    variant = RcButtonVariant.Control,
-                    size = RcButtonSize.Small,
-                    trailingIcon = RcIcon.Disclosure,
-                )
-            }
+            slots()
+        }
+        // It has its own place: nothing lies over the text.
+        if (hasMore) {
+            RcButton(
+                "More Below",
+                { scope.launch { scroll.animateScrollTo(scroll.maxValue) } },
+                Modifier.align(Alignment.CenterHorizontally).padding(vertical = RcSpacing.s4),
+                variant = RcButtonVariant.Text,
+                size = RcButtonSize.Small,
+                trailingIcon = RcIcon.Disclosure,
+            )
         }
         if (primary != null || actions.isNotEmpty()) ResultActions(primary, actions, insets)
     }
@@ -137,12 +138,11 @@ private fun ResultActions(primary: RcAction?, actions: List<RcControl>, insets: 
             )
         }
         if (actions.isNotEmpty()) {
-            Row(horizontalArrangement = Arrangement.spacedBy(RcSpacing.s8)) {
+            RcButtonRow(Modifier.fillMaxWidth()) {
                 actions.forEach {
                     RcButton(
                         it.title,
                         it.onClick,
-                        Modifier.weight(1f),
                         variant = RcButtonVariant.Control,
                         icon = it.icon,
                         enabled = it.enabled,
