@@ -2,24 +2,42 @@ package tech.playchess.replaychess.feature.review
 
 import dagger.Binds
 import dagger.Module
+import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
 import dagger.multibindings.IntoSet
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
 import tech.playchess.replaychess.core.data.nav.FeatureScreens
 import tech.playchess.replaychess.core.data.nav.ScreenRegistry
 import tech.playchess.replaychess.core.data.route.AppRoute
+import tech.playchess.replaychess.core.realtime.user.UserEvent
+import tech.playchess.replaychess.core.realtime.user.UserEvents
+import tech.playchess.replaychess.feature.review.archive.ArchiveScreen
+import tech.playchess.replaychess.feature.review.game.ReviewScreen
 import javax.inject.Inject
+import javax.inject.Qualifier
 
-/**
- * This module holds the games list, the review and its sub screens.
- *
- * Screens of [AppRoute.Games], [AppRoute.Review], [AppRoute.ReviewComplete], [AppRoute.ReviewShare],
- * [AppRoute.LegendCompare].
- * Add each with `registry.screen<…>`; until then the shell shows its placeholder for the route.
- */
+/** My Games, the review of a game and what follows it: share, the legend comparison and practice (`08`). */
 internal class ReviewScreens @Inject constructor() : FeatureScreens {
-    override fun register(registry: ScreenRegistry) = Unit
+    override fun register(registry: ScreenRegistry) = with(registry) {
+        screen<AppRoute.Games> { ArchiveScreen(it) }
+        screen<AppRoute.Review> { ReviewScreen(it) }
+    }
 }
+
+/** What the server tells about the games of this person, while the app is connected. */
+internal class GameNews(
+    val events: Flow<UserEvent>,
+    /** Something may have been missed: load again. */
+    val resync: Flow<Unit>,
+)
+
+/** For work that takes longer than a frame. */
+@Qualifier
+@Retention(AnnotationRetention.BINARY)
+internal annotation class Cpu
 
 @Module
 @InstallIn(SingletonComponent::class)
@@ -27,4 +45,13 @@ internal interface ReviewModule {
     @Binds
     @IntoSet
     fun screens(screens: ReviewScreens): FeatureScreens
+
+    companion object {
+        @Provides
+        fun news(user: UserEvents): GameNews = GameNews(user.events, user.resync)
+
+        @Provides
+        @Cpu
+        fun cpu(): CoroutineDispatcher = Dispatchers.Default
+    }
 }

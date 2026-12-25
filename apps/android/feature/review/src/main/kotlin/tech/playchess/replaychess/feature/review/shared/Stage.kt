@@ -1,0 +1,151 @@
+package tech.playchess.replaychess.feature.review.shared
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import tech.playchess.replaychess.core.designsystem.component.rcEdges
+import tech.playchess.replaychess.core.designsystem.generated.RcSize
+import tech.playchess.replaychess.core.designsystem.generated.RcSpacing
+import tech.playchess.replaychess.core.designsystem.theme.RcTheme
+import kotlin.math.abs
+
+/**
+ * How a screen with a board shares its room: on a phone the board takes the width and the panel the rest, in a wide window they
+ * stand side by side.
+ *
+ * @param bars everything of fixed height above and below the board, without the panel
+ * @param isExpanded the person pulled the panel up: the board gives way
+ */
+internal data class StageMetrics(val width: Dp, val height: Dp, val bars: Dp, val isExpanded: Boolean = false) {
+    val isWide: Boolean get() = width >= WideFrom && width > height
+
+    /** Little height: smaller bars, no long notes. */
+    val isCompact: Boolean get() = height <= RcSize.compactStageHeight
+
+    val board: Dp
+        get() = when {
+            isWide -> maxOf(RcSize.minBoard, minOf(height - bars, width - PanelWidth, RcSize.maxBoardReview))
+            isExpanded -> minOf(RcSize.minBoard, width)
+            else -> minOf(width, RcSize.maxBoardReview, maxOf(RcSize.minBoard, height - bars - PanelMin))
+        }
+
+    /** The grabber does something only when the board can get much smaller. */
+    val canExpand: Boolean get() = !isWide && copy(isExpanded = false).board > RcSize.minBoard + 40.dp
+
+    companion object {
+        val PanelMin = 148.dp
+        val PanelWidth = 420.dp
+        private val WideFrom = 700.dp
+    }
+}
+
+/**
+ * The panel under or beside a board: a grabber that gives the text more room, then what scrolls.
+ *
+ * @param place another one scrolls back to the top: the next moment, another tab
+ */
+@Composable
+internal fun StagePanel(
+    isExpanded: Boolean,
+    canExpand: Boolean,
+    onExpand: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+    place: Any? = null,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    Column(modifier.fillMaxWidth().background(RcTheme.colors.surface).rcEdges(RcTheme.colors.border, top = true)) {
+        if (canExpand) Grabber(isExpanded, onExpand)
+        key(place) {
+            Column(
+                Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = RcSpacing.sheetPadding)
+                    .padding(top = if (canExpand) 0.dp else RcSpacing.s12, bottom = RcSpacing.s12),
+                verticalArrangement = Arrangement.spacedBy(RcSpacing.sheetGap),
+                content = content,
+            )
+        }
+    }
+}
+
+@Composable
+private fun Grabber(isExpanded: Boolean, onExpand: (Boolean) -> Unit) {
+    var pulled by remember { mutableFloatStateOf(0f) }
+    val far = with(LocalDensity.current) { 24.dp.toPx() }
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .height(22.dp)
+            .draggable(
+                rememberDraggableState { pulled += it },
+                Orientation.Vertical,
+                onDragStarted = { pulled = 0f },
+                onDragStopped = { if (abs(pulled) > far) onExpand(pulled < 0) },
+            )
+            .clickable(role = Role.Button) { onExpand(!isExpanded) }
+            .semantics { contentDescription = if (isExpanded) "Larger board" else "More room for the text" },
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(Modifier.size(RcSize.grabberWidth, RcSize.grabberHeight).background(RcTheme.colors.borderStrong, CircleShape))
+    }
+}
+
+/** Two or three buttons beside each other; under each other and as wide as the page when their words do not fit. */
+@Composable
+internal fun ButtonRow(modifier: Modifier = Modifier, gap: Dp = RcSpacing.targetGap, content: @Composable () -> Unit) {
+    Layout(content, modifier.fillMaxWidth()) { measurables, constraints ->
+        val space = gap.roundToPx()
+        val wanted = measurables.sumOf { it.maxIntrinsicWidth(Constraints.Infinity) } + space * (measurables.size - 1).coerceAtLeast(0)
+        val isRow = wanted <= constraints.maxWidth
+        val each = Constraints(minWidth = if (isRow) 0 else constraints.maxWidth, maxWidth = constraints.maxWidth)
+        val buttons = measurables.map { it.measure(each) }
+        val height = if (isRow) buttons.maxOfOrNull { it.height } ?: 0 else buttons.sumOf { it.height } + space * (buttons.size - 1)
+        layout(constraints.maxWidth, height) {
+            var at = 0
+            buttons.forEach { button ->
+                if (isRow) button.placeRelative(at, (height - button.height) / 2) else button.placeRelative(0, at)
+                at += space + if (isRow) button.width else button.height
+            }
+        }
+    }
+}
+
+/** A page of text in the place of the board: loading failed, nothing found, members only. */
+@Composable
+internal fun StagePage(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) = Column(
+    modifier.fillMaxSize().verticalScroll(rememberScrollState()),
+    horizontalAlignment = Alignment.CenterHorizontally,
+    content = content,
+)
