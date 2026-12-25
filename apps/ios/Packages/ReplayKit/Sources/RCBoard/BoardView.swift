@@ -36,7 +36,6 @@ public struct RCBoardView: View {
     @Environment(\.rcHaptic) private var haptic
     @Environment(\.displayScale) private var scale
     @State private var controller = BoardController()
-    @FocusState private var isFocused: Bool
 
     /// `label`: what VoiceOver says for the whole board; nil makes "Board. You are White." or "Board. You are watching.".
     public init(
@@ -75,18 +74,7 @@ public struct RCBoardView: View {
 
     private var canvas: some View {
         BoardCanvas(
-            controller: controller, model: model, style: style, look: look, onEvent: onEvent, onHaptic: { haptic($0) },
-            onTouch: { if model.input != .none { isFocused = true } }
-        )
-        .focusable(model.input != .none, interactions: .edit)
-        .focused($isFocused)
-        .focusEffectDisabled()
-        .onKeyPress(phases: [.down, .repeat]) { press in
-            guard let key = BoardController.Key(press, promoting: controller.promotion != nil) else { return .ignored }
-            return controller.key(key) ? .handled : .ignored
-        }
-        .onChange(of: isFocused) { if !isFocused { controller.hideFocus() } }
-        .onAppear { if model.input != .none { isFocused = true } }
+            controller: controller, model: model, style: style, look: look, onEvent: onEvent, onHaptic: { haptic($0) })
     }
 
     private var spokenLabel: String {
@@ -108,24 +96,5 @@ struct BoardUnavailable: View {
                     .multilineTextAlignment(.center).minimumScaleFactor(0.5).padding(RCSpacing.s4)
             }
             .accessibilityElement(children: .combine)
-    }
-}
-
-extension BoardController.Key {
-    init?(_ press: KeyPress, promoting: Bool) {
-        switch press.key {
-        case .upArrow: self = .step(.up)
-        case .downArrow: self = .step(.down)
-        case .leftArrow: self = .step(.left)
-        case .rightArrow: self = .step(.right)
-        case .home: self = .step(.rowStart)
-        case .end: self = .step(.rowEnd)
-        case .return, .space: self = .activate
-        case .escape: self = .cancel
-        default:
-            guard promoting, let kind = PieceKind(rawValue: press.characters.lowercased()), BoardMove.promotions.contains(kind)
-            else { return nil }
-            self = .promote(kind)
-        }
     }
 }

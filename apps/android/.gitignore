@@ -1,0 +1,20 @@
+# Keys, tokens and machine settings. The root .gitignore has most of these too.
+/local.properties
+/signing.properties
+*.jks
+*.keystore
+google-services.json
+
+# Made by the build
+build/
+.gradle/
+.kotlin/
+.cxx/
+.externalNativeBuild/
+captures/
+*.hprof
+
+# Editors
+.idea/
+*.iml
+.DS_Store
