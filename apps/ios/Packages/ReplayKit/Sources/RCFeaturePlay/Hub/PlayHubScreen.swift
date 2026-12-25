@@ -7,6 +7,8 @@ import SwiftUI
 /// The first screen of the Play tab: what to play, against whom, how long (docs/native/analysis/10 §2).
 struct PlayHubScreen: View {
     let link: PlayHubLink
+    /// On an upright tablet the preview and the choices are one column.
+    static let tallColumn: CGFloat = 760
 
     var body: some View {
         ScreenModel { PlayHubModel(link, services: $0, navigator: $1) } content: { PlayHubView(model: $0) }
@@ -71,13 +73,15 @@ struct PlayHubView: View {
             } else if !textSize.isAccessibilitySize {
                 HubOpponentStrip(opponent: model.opponent, art: model.selection.tab.art, clock: model.timeControl.rawValue)
             }
-            choices(showsOpponent: layout == .phone && textSize.isAccessibilitySize, showsCard: layout == .phone)
+            choices(
+                showsOpponent: layout == .phone && textSize.isAccessibilitySize, showsCard: layout == .phone,
+                column: layout == .tall ? PlayHubScreen.tallColumn : Self.choicesMax)
         }
         .safeAreaInset(edge: .bottom, spacing: 0) { if model.gate == nil { HubButtonBar(model: model, showsNote: layout == .tall) } }
         .rcToastInset(model.gate == nil ? RCSize.buttonLarge + RCSpacing.s16 : 0)
     }
 
-    private func choices(showsOpponent: Bool, showsCard: Bool) -> some View {
+    private func choices(showsOpponent: Bool, showsCard: Bool, column: CGFloat) -> some View {
         ScrollViewReader { reader in
             ScrollView {
                 VStack(spacing: RCSpacing.s12) {
@@ -86,7 +90,7 @@ struct PlayHubView: View {
                         .padding(.horizontal, RCSpacing.screenMargin)
                 }
                 .padding(.vertical, RCSpacing.s12)
-                .frame(maxWidth: Self.choicesMax)
+                .frame(maxWidth: column)
                 .frame(maxWidth: .infinity)
                 .id(Self.top)
             }
@@ -108,7 +112,7 @@ struct PlayHubView: View {
             HubBoardColumn(model: model)
             VStack(spacing: 0) {
                 if model.hasTournaments { HubSections(open: model.openTournaments) }
-                choices(showsOpponent: false, showsCard: false)
+                choices(showsOpponent: false, showsCard: false, column: Self.choicesMax)
                 if model.gate == nil { HubButtonBar(model: model, showsNote: true, ground: RCColor.surface) }
             }
             .frame(width: panel)
@@ -198,8 +202,10 @@ private struct HubPreviewCard: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .padding(.horizontal, RCSpacing.s24)
+        .padding(.horizontal, RCSpacing.screenMargin)
         .padding(.vertical, RCSpacing.s16)
+        .frame(maxWidth: PlayHubScreen.tallColumn)
+        .frame(maxWidth: .infinity)
         .overlay(alignment: .bottom) { RCRule() }
     }
 

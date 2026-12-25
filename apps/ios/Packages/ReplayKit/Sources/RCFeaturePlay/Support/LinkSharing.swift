@@ -2,6 +2,7 @@ import CoreImage
 import CoreImage.CIFilterBuiltins
 import RCDesign
 import SwiftUI
+import UniformTypeIdentifiers
 
 /// A link that can be read and copied: the address in a box and a button beside it, or below it with very large text.
 struct LinkField: View {
@@ -44,9 +45,10 @@ extension URL {
 
 @MainActor
 enum Pasteboard {
+    /// As a link and as words: some fields take only one of them.
     static func copy(_ url: URL) {
         #if canImport(UIKit)
-        UIPasteboard.general.url = url
+        UIPasteboard.general.setItems([[UTType.url.identifier: url, UTType.utf8PlainText.identifier: url.absoluteString]])
         #endif
     }
 }

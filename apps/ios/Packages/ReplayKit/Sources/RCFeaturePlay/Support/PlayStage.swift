@@ -43,9 +43,13 @@ struct PlayStage<Top: View, Bottom: View, Details: View, Footer: View>: View {
     private func stacked(_ size: CGSize) -> some View {
         let isCompact = size.height < RCSize.compactStageHeight
         let bars = 2 * (isCompact ? RCSize.playerBarCompact : RCSize.playerBar)
-        let width = min(size.width, Self.columnMax)
+        // An upright tablet has room for a large board and all words; the words are then as wide as the board.
+        let isTablet = size.width >= 600 && size.height >= 900
+        let large = min(size.width - 2 * RCSpacing.screenMargin, size.height - bars - Self.wordsTablet, RCSize.maxBoardPlay)
+        let width = isTablet ? large : min(size.width, Self.columnMax)
+        let side = isTablet ? large : side(width: width, height: size.height - bars, isCompact: isCompact)
         return VStack(spacing: 0) {
-            stage(side: side(width: width, height: size.height - bars), column: width, isCompact: isCompact)
+            stage(side: side, column: width, isCompact: isCompact)
             RCRule()
             ScrollView {
                 details
@@ -61,9 +65,9 @@ struct PlayStage<Top: View, Bottom: View, Details: View, Footer: View>: View {
         .safeAreaInset(edge: .bottom, spacing: 0) { if hasFooter { ActionBar(ground: RCColor.surface) { footer } } }
     }
 
-    private func side(width: CGFloat, height: CGFloat) -> CGFloat {
+    private func side(width: CGFloat, height: CGFloat, isCompact: Bool) -> CGFloat {
         switch room {
-        case .large: max(min(width, height - Self.wordsMin), RCSize.minBoard)
+        case .large: max(min(width, height - (isCompact ? Self.wordsMinCompact : Self.wordsMin)), RCSize.minBoard)
         case .part(let part): max(min(width, height * part), RCSize.minBoard)
         }
     }
@@ -116,6 +120,9 @@ struct PlayStage<Top: View, Bottom: View, Details: View, Footer: View>: View {
 
     /// The least height of the words and the buttons under a large board.
     private static var wordsMin: CGFloat { 324 }
+    /// On a short phone the board wins, and a long note scrolls.
+    private static var wordsMinCompact: CGFloat { 296 }
+    private static var wordsTablet: CGFloat { 400 }
     private static var columnMax: CGFloat { 560 }
 }
 
