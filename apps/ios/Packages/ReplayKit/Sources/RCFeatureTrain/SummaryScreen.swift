@@ -161,17 +161,22 @@ struct SummaryScreen: View {
         RCCard("How you graded them · next review") {
             VStack(alignment: .leading, spacing: RCSpacing.s12) {
                 ForEach(summary.grades, id: \.grade) { row in
-                    HStack(spacing: RCSpacing.s12) {
-                        Text(verbatim: GradeBar.title(row.grade)).rcTextStyle(RCType.uiStrong).foregroundStyle(RCColor.text)
-                            .frame(minWidth: 48, alignment: .leading)
-                        GeometryReader { proxy in
-                            Rectangle().fill(row.grade == .again ? RCColor.warn : RCColor.accent)
-                                .frame(width: proxy.size.width * SummaryModel.share(row, in: summary.grades))
+                    let next = row.n == 0 ? "—" : row.intervalLabel
+                    Group {
+                        if textSize.isAccessibilitySize {
+                            VStack(alignment: .leading, spacing: RCSpacing.s4) {
+                                name(row)
+                                Text(verbatim: "\(row.n) · \(next)").rcTextStyle(RCType.rating).foregroundStyle(RCColor.textSoft)
+                                bar(row, summary)
+                            }
+                        } else {
+                            HStack(spacing: RCSpacing.s12) {
+                                name(row).frame(minWidth: 48, alignment: .leading)
+                                bar(row, summary)
+                                Text(verbatim: "\(row.n)").rcTextStyle(RCType.rating).foregroundStyle(RCColor.text)
+                                Text(verbatim: next).rcTextStyle(RCType.rating).foregroundStyle(RCColor.textSoft).frame(minWidth: 72, alignment: .trailing)
+                            }
                         }
-                        .frame(height: 10)
-                        Text(verbatim: "\(row.n)").rcTextStyle(RCType.rating).foregroundStyle(RCColor.text)
-                        Text(verbatim: row.n == 0 ? "—" : row.intervalLabel).rcTextStyle(RCType.rating).foregroundStyle(RCColor.textSoft)
-                            .frame(minWidth: 72, alignment: .trailing)
                     }
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel("\(GradeBar.title(row.grade)): \(row.n)\(row.n == 0 ? "" : ", next review \(row.intervalLabel)")")
@@ -180,6 +185,18 @@ struct SummaryScreen: View {
                     .rcTextStyle(RCType.caption).foregroundStyle(RCColor.textSoft)
             }
         }
+    }
+
+    private func name(_ row: SessionSummary.GradeCount) -> some View {
+        Text(verbatim: GradeBar.title(row.grade)).rcTextStyle(RCType.uiStrong).foregroundStyle(RCColor.text)
+    }
+
+    private func bar(_ row: SessionSummary.GradeCount, _ summary: SessionSummary) -> some View {
+        GeometryReader { proxy in
+            Rectangle().fill(row.grade == .again ? RCColor.warn : RCColor.accent)
+                .frame(width: proxy.size.width * SummaryModel.share(row, in: summary.grades))
+        }
+        .frame(height: 10)
     }
 
     @ViewBuilder private func themes(_ summary: SessionSummary) -> some View {
