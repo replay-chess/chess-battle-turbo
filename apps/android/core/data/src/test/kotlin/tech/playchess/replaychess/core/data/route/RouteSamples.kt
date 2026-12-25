@@ -74,7 +74,7 @@ internal object RouteSamples {
         AppRoute.Tournaments(),
         AppRoute.Tournaments(TournamentListTab.Finished, "friday", "monday"),
         AppRoute.Tournament("friday"),
-        AppRoute.Tournament("friday", ArenaView.Standings),
+        AppRoute.Tournament("friday", ArenaView.Standings, CODE),
         AppRoute.TournamentJoin("friday", CODE, "x.123456", autoJoin = true),
         AppRoute.TournamentInvite(CODE),
         AppRoute.TournamentResults("friday", CODE),

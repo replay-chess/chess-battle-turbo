@@ -200,7 +200,7 @@ class RouteParser(siteOrigin: String, hosts: Set<String> = PRODUCTION_HOSTS) {
         val slug = at.segments.getOrNull(1)?.takeIf(WebRef::isSlug) ?: return null
         val code = at["c"]?.let(WebRef::inviteCode)
         return when {
-            at.segments.size == 2 -> AppRoute.Tournament(slug, wireKeyOf(at["view"]))
+            at.segments.size == 2 -> AppRoute.Tournament(slug, wireKeyOf(at["view"]), code)
             at.segments.size != 3 -> null
             at.segments[2] == "join" -> AppRoute.TournamentJoin(slug, code, inviter(at), at["autojoin"] == "1")
             at.segments[2] == "results" -> AppRoute.TournamentResults(slug, code)

@@ -105,6 +105,7 @@ class RouteParserTest {
             AppRoute.Tournaments(TournamentListTab.Upcoming, "friday-arena", "old-arena"),
         "/tournaments/friday-arena" to AppRoute.Tournament("friday-arena"),
         "/t/friday-arena?view=board" to AppRoute.Tournament("friday-arena", ArenaView.Board),
+        "/t/friday-arena?c=8kq2xm7p" to AppRoute.Tournament("friday-arena", inviteCode = "8KQ2XM7P"),
         "/t/friday-arena/join?c=8kq2xm7p&i=ab.123456&autojoin=1" to
             AppRoute.TournamentJoin("friday-arena", "8KQ2XM7P", "ab.123456", autoJoin = true),
         "/t/friday-arena/join" to AppRoute.TournamentJoin("friday-arena"),

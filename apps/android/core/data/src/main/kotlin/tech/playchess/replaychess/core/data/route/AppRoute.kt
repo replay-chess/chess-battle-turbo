@@ -75,7 +75,12 @@ sealed interface AppRoute {
 
     /** Lobby or live arena. */
     @Serializable
-    data class Tournament(val slug: String, val view: ArenaView? = null) : AppRoute
+    data class Tournament(
+        val slug: String,
+        val view: ArenaView? = null,
+        /** For a tournament by invitation, when the viewer does not take part in it. */
+        val inviteCode: String? = null,
+    ) : AppRoute
 
     @Serializable
     data class TournamentJoin(

@@ -35,7 +35,7 @@ val AppRoute.webPath: String?
         is AppRoute.SharedPosition -> WebAddress.of("s", code)
         is AppRoute.Tournaments ->
             WebAddress.of("tournaments", query = listOf("tab" to tab?.key, "t" to selected, "cancelled" to cancelled))
-        is AppRoute.Tournament -> WebAddress.of("t", slug, query = listOf("view" to view?.key))
+        is AppRoute.Tournament -> WebAddress.of("t", slug, query = listOf("view" to view?.key, "c" to inviteCode))
         is AppRoute.TournamentJoin -> WebAddress.of(
             "t",
             slug,
