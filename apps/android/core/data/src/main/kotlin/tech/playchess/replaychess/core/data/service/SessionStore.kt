@@ -1,5 +1,6 @@
 package tech.playchess.replaychess.core.data.service
 
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import tech.playchess.replaychess.core.data.api.ApiError
 import tech.playchess.replaychess.core.data.model.Badges
@@ -27,7 +28,20 @@ interface SessionStore {
      * step after saving the set-up. The next `/api/me` replaces it. Does nothing while nobody is signed in.
      */
     fun update(change: (MeData) -> MeData) = Unit
+
+    /**
+     * Not null: a session ended and nobody here had asked for it. It expired, or it was ended on another device. The shell says so
+     * over the sign-in screen until [forgetEnd] or the next sign-in.
+     */
+    val ended: StateFlow<SessionEnd?> get() = NEVER_ENDED
+
+    fun forgetEnd() = Unit
 }
+
+/** [userRef]: whose session it was; null when the account was never loaded. */
+data class SessionEnd(val userRef: String?)
+
+private val NEVER_ENDED: StateFlow<SessionEnd?> = MutableStateFlow(null)
 
 sealed interface SessionState {
     /** Cold start: the session is being read. The splash screen stays up. */

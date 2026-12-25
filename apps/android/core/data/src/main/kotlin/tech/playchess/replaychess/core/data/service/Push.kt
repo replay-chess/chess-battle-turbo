@@ -19,3 +19,39 @@ interface PushGate {
 interface PushClickReporter {
     fun onClicked(id: String, signature: String)
 }
+
+/** Where the Firebase token of this phone comes from. `:app` has the only one that knows Firebase. */
+interface PushTokenSource {
+    /** False in a build without Firebase. */
+    val isAvailable: Boolean
+
+    /** Null: there is none now, for example without a network or without Play services. */
+    suspend fun token(): String?
+}
+
+enum class PushAllowance {
+    /** The system has not asked yet: `AppRoute.NotificationPrompt` leads to its question. */
+    Unasked,
+    Allowed,
+
+    /** Switched off in the system's settings, or the person said no to the system. */
+    Blocked,
+}
+
+/** Push messages on this phone, for the question and for the settings. */
+interface PushSwitch {
+    /** False: this build has no push messages, so offer none. */
+    val isAvailable: Boolean
+
+    /** What the system allows. Ask again when the app comes back to the front. */
+    suspend fun allowance(): PushAllowance
+
+    /** The system has asked. It does so only once or twice in the life of an installation. */
+    suspend fun systemHasAsked()
+
+    /** Registers this phone with the server. Null: it did not work. Call it once the system allows notifications. */
+    suspend fun turnOn(): PushOn?
+}
+
+/** [nextReminderAt]: when the next training reminder comes, ISO 8601. Null: none is planned. */
+data class PushOn(val nextReminderAt: String?)

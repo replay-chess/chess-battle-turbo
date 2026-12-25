@@ -30,14 +30,15 @@ val AppRoute.chrome: RouteChrome
         is AppRoute.SignIn, is AppRoute.SignUp, AppRoute.ResetPassword, is AppRoute.Onboarding, is AppRoute.Paywall,
         -> RouteChrome.Immersive
 
-        AppRoute.AccountMenu, AppRoute.PrivacyChoices, is AppRoute.Report -> RouteChrome.Sheet
+        AppRoute.AccountMenu, AppRoute.PrivacyChoices, is AppRoute.Report, AppRoute.Offline, is AppRoute.NotificationPrompt ->
+            RouteChrome.Sheet
 
         is AppRoute.Search, is AppRoute.Tournaments, is AppRoute.Tournament, is AppRoute.TournamentJoin,
         is AppRoute.TournamentInvite, is AppRoute.TournamentResults, is AppRoute.MistakeBank, is AppRoute.SessionSummary,
         is AppRoute.WeaknessProfile, is AppRoute.Legend, is AppRoute.LegendPosition, is AppRoute.Opening,
         is AppRoute.Profile, is AppRoute.Player, is AppRoute.PlayerByRef, AppRoute.ProfileEdit, AppRoute.Settings,
         is AppRoute.SettingsDetail, AppRoute.BlockedPlayers, is AppRoute.Help, is AppRoute.Contact, AppRoute.HowWeGrade,
-        is AppRoute.Legal,
+        is AppRoute.Legal, is AppRoute.NotFound,
         -> RouteChrome.Detail
     }
 
@@ -67,7 +68,7 @@ val AppRoute.tab: AppTab?
         AppRoute.ProfileEdit, AppRoute.Settings, is AppRoute.SettingsDetail, AppRoute.AccountMenu, is AppRoute.Paywall,
         is AppRoute.SignIn, is AppRoute.SignUp, AppRoute.ResetPassword, is AppRoute.Onboarding, is AppRoute.Help,
         is AppRoute.Contact, is AppRoute.Legal, is AppRoute.Report, AppRoute.BlockedPlayers, AppRoute.PrivacyChoices,
-        AppRoute.HowWeGrade,
+        AppRoute.HowWeGrade, is AppRoute.NotFound, AppRoute.Offline, is AppRoute.NotificationPrompt,
         -> null
     }
 
@@ -80,6 +81,7 @@ val AppRoute.worksSignedOut: Boolean
         is AppRoute.Player, is AppRoute.PlayerByRef, is AppRoute.Search,
         is AppRoute.SignIn, is AppRoute.SignUp, AppRoute.ResetPassword, is AppRoute.Help, is AppRoute.Contact, is AppRoute.Legal,
         AppRoute.AccountMenu, is AppRoute.Report, AppRoute.PrivacyChoices, AppRoute.HowWeGrade,
+        is AppRoute.NotFound, AppRoute.Offline,
         -> true
 
         AppRoute.Home, is AppRoute.Coach, is AppRoute.Play, is AppRoute.Queue, is AppRoute.ChallengeShare,
@@ -87,7 +89,7 @@ val AppRoute.worksSignedOut: Boolean
         is AppRoute.SessionSummary, is AppRoute.WeaknessProfile, is AppRoute.Lesson, is AppRoute.Games, is AppRoute.Review,
         is AppRoute.ReviewComplete, is AppRoute.ReviewShare, is AppRoute.LegendCompare, is AppRoute.ReviewCoach,
         is AppRoute.Practice, is AppRoute.Profile, AppRoute.ProfileEdit, AppRoute.Settings, is AppRoute.SettingsDetail,
-        AppRoute.BlockedPlayers, is AppRoute.Paywall, is AppRoute.Onboarding,
+        AppRoute.BlockedPlayers, is AppRoute.Paywall, is AppRoute.Onboarding, is AppRoute.NotificationPrompt,
         -> false
     }
 
@@ -145,6 +147,9 @@ val AppRoute.label: String
         AppRoute.PrivacyChoices -> "Privacy"
         is AppRoute.Report -> "Report"
         AppRoute.AccountMenu -> "Account"
+        is AppRoute.NotFound -> "Not Found"
+        AppRoute.Offline -> "Offline"
+        is AppRoute.NotificationPrompt -> "Notifications"
         is AppRoute.Paywall -> "Membership"
         is AppRoute.SignIn -> "Sign In"
         is AppRoute.SignUp -> "Create Account"

@@ -1,6 +1,14 @@
 package tech.playchess.replaychess.core.data.nav
 
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.ProvidableCompositionLocal
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import tech.playchess.replaychess.core.data.route.AppRoute
 import tech.playchess.replaychess.core.data.route.AppTab
@@ -27,8 +35,8 @@ interface Navigator {
     fun showPaywall(reason: PaywallReason = PaywallReason.Required)
 
     /**
-     * Opens a link from an answer of the API, a push message or a text: a screen when we have one, our own pages in the
-     * in-app browser, everything else outside the app. False when the link is empty or not a web link.
+     * Opens a link from an answer of the API, a push message or a text: a screen when we have one, everything else outside the
+     * app. False when the link is empty or not a web link.
      */
     fun open(link: String): Boolean
 
@@ -38,3 +46,25 @@ interface Navigator {
 
 val LocalNavigator: ProvidableCompositionLocal<Navigator> =
     staticCompositionLocalOf { error("LocalNavigator is only set inside the app shell") }
+
+/** Counts the taps on the tab whose first screen is open already. Use [OnTabReselected]. */
+val LocalTabReselects: ProvidableCompositionLocal<Int> = compositionLocalOf { 0 }
+
+/**
+ * For the first screen of a tab: a tap on the tab that is open already goes to its top.
+ *
+ * ```
+ * OnTabReselected { list.animateScrollToItem(0) }
+ * ```
+ */
+@Composable
+fun OnTabReselected(action: suspend () -> Unit) {
+    val count = LocalTabReselects.current
+    val latest by rememberUpdatedState(action)
+    var seen by remember { mutableIntStateOf(count) }
+    LaunchedEffect(count) {
+        if (count == seen) return@LaunchedEffect
+        seen = count
+        latest()
+    }
+}

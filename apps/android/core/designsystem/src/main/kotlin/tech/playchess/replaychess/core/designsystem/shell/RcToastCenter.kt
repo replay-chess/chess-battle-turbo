@@ -1,11 +1,18 @@
 package tech.playchess.replaychess.core.designsystem.shell
 
 import android.os.SystemClock
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 
 /**
  * The one place where toasts go. One is on the screen; the others wait and are shown one after the other. While others wait,
@@ -36,6 +43,19 @@ class RcToastCenter(private val now: () -> Long = SystemClock::elapsedRealtime) 
 
     /** Those that come after it. */
     val waiting: List<RcToast> get() = queue.map { it.toast }
+
+    /** The places that can show toasts. The last one is in front: a sheet is a window over the one of the app. */
+    private val hosts = mutableStateListOf<Any>()
+
+    internal fun isInFront(host: Any): Boolean = hosts.lastOrNull() === host
+
+    internal fun enter(host: Any) {
+        hosts += host
+    }
+
+    internal fun leave(host: Any) {
+        hosts -= host
+    }
 
     /** How long somebody needs for a toast. The host knows the accessibility settings of the phone. */
     internal var timeFor: (RcToast) -> Long = RcToast::millis
@@ -98,5 +118,38 @@ class RcToastCenter(private val now: () -> Long = SystemClock::elapsedRealtime) 
 
         /** Less than this is not worth coming back for. */
         const val LEAST_REST_MILLIS = 3_000L
+    }
+}
+
+/** The toasts of the app. A sheet shows them too while it is open. Null in previews and tests. */
+val LocalRcToasts = staticCompositionLocalOf<RcToastCenter?> { null }
+
+/** What the bars of the screen at the front keep free for the toasts. */
+@Stable
+class RcToastInsets {
+    private val heights = mutableStateMapOf<Any, Dp>()
+
+    /** Without the inset of the system. */
+    val bottom: Dp get() = heights.values.maxOrNull() ?: 0.dp
+
+    internal fun set(owner: Any, height: Dp) {
+        heights[owner] = height
+    }
+
+    internal fun remove(owner: Any) {
+        heights -= owner
+    }
+}
+
+val LocalRcToastInsets = staticCompositionLocalOf<RcToastInsets?> { null }
+
+/** Keeps toasts above a bar at the bottom of a screen that fills the window. Call it where the bar is drawn. */
+@Composable
+fun RcToastInset(height: Dp) {
+    val insets = LocalRcToastInsets.current ?: return
+    val owner = remember { Any() }
+    DisposableEffect(insets, height) {
+        insets.set(owner, height)
+        onDispose { insets.remove(owner) }
     }
 }

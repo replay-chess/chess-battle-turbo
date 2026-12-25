@@ -220,6 +220,23 @@ sealed interface AppRoute {
     @Serializable
     data object AccountMenu : AppRoute
 
+    // The app itself. The shell draws these
+
+    /** A link of ours that leads nowhere. [path]: what it asked for. */
+    @Serializable
+    data class NotFound(val path: String) : AppRoute
+
+    /** The sheet behind the "Offline" chip: what works without a connection. */
+    @Serializable
+    data object Offline : AppRoute
+
+    /**
+     * The app's own question before the system asks whether it may show notifications. `present` it wherever [entry] says: the
+     * shell leaves it out when the person has answered already or was asked not long ago.
+     */
+    @Serializable
+    data class NotificationPrompt(val entry: NotificationEntry) : AppRoute
+
     @Serializable
     data class Paywall(
         val reason: PaywallReason = PaywallReason.Required,

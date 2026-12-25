@@ -66,6 +66,7 @@ import tech.playchess.replaychess.core.designsystem.generated.RcSize
 import tech.playchess.replaychess.core.designsystem.generated.RcSpacing
 import tech.playchess.replaychess.core.designsystem.generated.RcStroke
 import tech.playchess.replaychess.core.designsystem.generated.RcTextRole
+import tech.playchess.replaychess.core.designsystem.shell.LocalRcToasts
 import tech.playchess.replaychess.core.designsystem.shell.RcDialog
 import tech.playchess.replaychess.core.designsystem.theme.RcTheme
 
@@ -127,14 +128,20 @@ fun RcSheet(
             isAppearanceLightNavigationBars = !colors.isDark,
         ),
     ) {
-        RcSheetFrame(
-            title = title,
-            onClose = if (dismissible) ({ scope.launch { state.hide() }.invokeOnCompletion { onDismiss() } }) else null,
-            height = height,
-            scrolls = scrolls,
-            footer = footer,
-            content = content,
-        )
+        Box {
+            RcSheetFrame(
+                title = title,
+                onClose = if (dismissible) ({ scope.launch { state.hide() }.invokeOnCompletion { onDismiss() } }) else null,
+                height = height,
+                scrolls = scrolls,
+                footer = footer,
+                content = content,
+            )
+            // The sheet is a window over the one that shows them otherwise.
+            LocalRcToasts.current?.let { toasts ->
+                RcToastHost(toasts, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(RcSpacing.s16))
+            }
+        }
     }
 }
 
