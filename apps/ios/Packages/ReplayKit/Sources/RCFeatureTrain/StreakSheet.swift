@@ -35,9 +35,6 @@ struct StreakSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: RCSpacing.s16) {
             HStack(alignment: .center, spacing: RCSpacing.s16) {
-                if RCArt.msStreak7.isAvailable {
-                    RCArt.msStreak7.image.resizable().scaledToFit().frame(width: 72, height: 72).accessibilityHidden(true)
-                }
                 VStack(alignment: .leading, spacing: RCSpacing.s4) {
                     Text(verbatim: "\(streak.current)").rcTextStyle(RCType.statNumber).foregroundStyle(RCColor.text)
                     Text(verbatim: "\(TrainText.plural(streak.current, "day")) in a row · best \(streak.best)")
@@ -80,7 +77,7 @@ struct MilestoneRow: View {
 
     var body: some View {
         HStack(spacing: RCSpacing.s12) {
-            picture.opacity(isReached ? 1 : RCOpacity.milestoneLocked)
+            picture
             VStack(alignment: .leading, spacing: RCSpacing.s4) {
                 Text(verbatim: item.title).rcTextStyle(RCType.button).foregroundStyle(RCColor.text)
                 if isReached {
@@ -101,28 +98,31 @@ struct MilestoneRow: View {
     }
 
     @ViewBuilder private var picture: some View {
-        if let art = Self.art(item.kind), art.isAvailable {
-            art.image.resizable().scaledToFit().frame(width: RCBoardTokens.miniDefault, height: RCBoardTokens.miniDefault)
+        if let art = Self.art(item.kind, isReached: isReached), art.isAvailable {
+            art.image.resizable().scaledToFit().frame(width: RCBoardTokens.miniDefault, height: RCBoardTokens.miniDefault).accessibilityHidden(true)
         } else if let fen = item.fen {
-            RCMiniBoard(fen: fen, orientation: .white, label: "")
+            RCMiniBoard(fen: fen, orientation: .white, label: "").opacity(isReached ? 1 : RCOpacity.milestoneLocked)
         } else {
             RCIcon.star.view(size: RCSize.iconEmpty).foregroundStyle(RCColor.accent)
                 .frame(width: RCBoardTokens.miniDefault, height: RCBoardTokens.miniDefault)
                 .background(RCColor.fill, ignoresSafeAreaEdges: [])
+                .opacity(isReached ? 1 : RCOpacity.milestoneLocked)
         }
     }
 
-    static func art(_ kind: String) -> RCArt? {
+    /// The object of a milestone, in flat graphite until it is reached.
+    static func art(_ kind: String, isReached: Bool = true) -> RCArt? {
         switch kind {
-        case "FIRST_REVIEW": .msFirstReview
-        case "REVIEWS_100": .msReviews100
-        case "RATING_PEAK": .msRatingPeak
-        case "STREAK_7": .msStreak7
-        case "BANK_FIXED_50": .msBank50
-        case "MATE_LIKE_LEGEND": .msMateLegend
-        case "LEGEND_SET": .msLegendSet
-        case "TOURNAMENT_PODIUM": .msPodium
-        default: nil
+        case "FIRST_REVIEW": isReached ? .msFirstReview : .msFirstReviewLocked
+        // One object for every step: 10, 50 and 100 reviews.
+        case let kind where kind.hasPrefix("REVIEWS_"): isReached ? .msReviews100 : .msReviews100Locked
+        case "RATING_PEAK": isReached ? .msRatingPeak : .msRatingPeakLocked
+        case let kind where kind.hasPrefix("STREAK_"): isReached ? .msStreak7 : .msStreak7Locked
+        case let kind where kind.hasPrefix("BANK_FIXED_"): isReached ? .msBank50 : .msBank50Locked
+        case "MATE_LIKE_LEGEND": isReached ? .msMateLegend : .msMateLegendLocked
+        case "LEGEND_SET": isReached ? .msLegendSet : .msLegendSetLocked
+        case "TOURNAMENT_PODIUM": isReached ? .msPodium : .msPodiumLocked
+        default: isReached ? nil : .milestoneLocked
         }
     }
 }

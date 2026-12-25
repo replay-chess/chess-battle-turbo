@@ -431,7 +431,7 @@ private struct BankEmpty: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: RCSpacing.s16) {
                     if RCArt.emptyBank.isAvailable {
-                        RCArt.emptyBank.image.resizable().scaledToFit().frame(width: RCArt.emptyBank.size, height: RCArt.emptyBank.size)
+                        RCArt.emptyBank.image.resizable().scaledToFit().frame(width: 96, height: 96)
                             .frame(maxWidth: .infinity).accessibilityHidden(true)
                     }
                     HStack(spacing: RCSpacing.s12) {

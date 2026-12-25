@@ -127,7 +127,7 @@ struct InsufficientView: View {
                 }
             }
             if RCArt.emptyWeakness.isAvailable {
-                RCArt.emptyWeakness.image.resizable().scaledToFit().frame(width: RCArt.emptyWeakness.size, height: RCArt.emptyWeakness.size)
+                RCArt.emptyWeakness.image.resizable().scaledToFit().frame(width: 96, height: 96)
                     .frame(maxWidth: .infinity).accessibilityHidden(true)
             }
             RCTag("Preliminary", tone: .warn, size: .medium)
