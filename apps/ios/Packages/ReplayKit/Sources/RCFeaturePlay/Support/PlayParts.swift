@@ -62,18 +62,6 @@ struct ChoiceBar<Option: Hashable>: View {
     }
 }
 
-/// Buttons beside each other; below each other when the text is very large.
-struct ButtonRow<Content: View>: View {
-    @ViewBuilder let content: Content
-    @Environment(\.dynamicTypeSize) private var textSize
-
-    var body: some View {
-        let layout = textSize.isAccessibilitySize
-            ? AnyLayout(VStackLayout(spacing: RCSpacing.s8)) : AnyLayout(HStackLayout(spacing: RCSpacing.s8))
-        layout { content }
-    }
-}
-
 /// The bar with the main button at the bottom of a screen, above the tab bar or the home indicator.
 struct ActionBar<Content: View>: View {
     var ground = RCColor.bg

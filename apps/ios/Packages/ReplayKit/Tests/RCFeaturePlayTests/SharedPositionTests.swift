@@ -53,12 +53,23 @@ struct SharedPositionTests {
     func shares() async throws {
         let stage = try await FixtureStage()
         let hub = try await stage.services.api.value(.playHub())
-        let model = SharePositionModel(PositionToShare(hub.positions[0]), services: stage.services, navigator: stage.navigator)
+        let model = SharePositionModel(PositionToShare(hub.positions[0]), services: stage.services) { _ in }
         model.note = "  Look at this  "
         model.create()
         model.create()
         #expect(await stage.until { model.link != nil || model.problem != nil })
         #expect(model.link?.path().hasPrefix("/s/") == true)
         #expect(stage.requests.filter { $0 == "POST /api/shared-positions" }.count == 1)
+    }
+
+    @Test("a membership that ended meanwhile hands over to the paywall")
+    func sharingNeedsAMembership() async throws {
+        let positions = try await FixtureStage().services.api.value(.playHub()).positions
+        let stage = try await FixtureStage("errors-402")
+        var missing: PaywallReason?
+        let model = SharePositionModel(PositionToShare(positions[0]), services: stage.services) { missing = $0 }
+        model.create()
+        #expect(await stage.until { missing != nil || model.problem != nil })
+        #expect(missing != nil && model.problem == nil)
     }
 }

@@ -25,13 +25,14 @@ final class SharePositionModel {
     private(set) var justCopied = false
     let position: PositionToShare
     @ObservationIgnored private let services: AppServices
-    @ObservationIgnored private let navigator: any Navigator
+    @ObservationIgnored private let paywall: @MainActor (PaywallReason) -> Void
     @ObservationIgnored private var keys = IntentKey()
 
-    init(_ position: PositionToShare, services: AppServices, navigator: any Navigator) {
+    /// `paywall`: closes the sheet and opens the paywall.
+    init(_ position: PositionToShare, services: AppServices, paywall: @escaping @MainActor (PaywallReason) -> Void) {
         self.position = position
         self.services = services
-        self.navigator = navigator
+        self.paywall = paywall
     }
 
     func create() {
@@ -48,7 +49,7 @@ final class SharePositionModel {
                 link = URL(string: shared.url) ?? services.config.webURL("/s/\(shared.code)")
                 services.analytics.capture("position_shared", ["from": "play_hub"])
             } catch {
-                if let reason = error.paywallReason { return navigator.showPaywall(reason) }
+                if let reason = error.paywallReason { return paywall(reason) }
                 problem = Self.problem(error)
             }
         }
@@ -79,9 +80,10 @@ final class SharePositionModel {
 /// "Share This Position": a note, then a link anybody can open (docs/native/analysis/10 §6.2).
 struct SharePositionSheet: View {
     let position: PositionToShare
+    let paywall: @MainActor (PaywallReason) -> Void
 
     var body: some View {
-        ScreenModel { SharePositionModel(position, services: $0, navigator: $1) } content: { SharePositionForm(model: $0) }
+        ScreenModel { services, _ in SharePositionModel(position, services: services, paywall: paywall) } content: { SharePositionForm(model: $0) }
     }
 }
 

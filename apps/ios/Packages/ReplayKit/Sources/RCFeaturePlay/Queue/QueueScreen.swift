@@ -187,7 +187,7 @@ struct QueueView: View {
         case .offline: button(QueueCopy.backToPlay, .secondary, search.cancel)
         case .timeout:
             button(QueueCopy.playBot, .primary, screen.playBot)
-            ButtonRow {
+            RCButtonRow {
                 button(QueueCopy.tryAgain, .secondary, search.retry)
                 button(QueueCopy.backToPlay, .secondary, search.cancel)
             }

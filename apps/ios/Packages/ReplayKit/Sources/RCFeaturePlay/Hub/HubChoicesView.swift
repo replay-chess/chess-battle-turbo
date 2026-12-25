@@ -128,7 +128,6 @@ private struct Hint: View {
 private struct HubNote: View {
     let text: String
     let action: (title: String, run: @MainActor () -> Void)
-    @Environment(\.dynamicTypeSize) private var textSize
 
     init(_ text: String, action: (title: String, run: @MainActor () -> Void)) {
         self.text = text
@@ -136,13 +135,11 @@ private struct HubNote: View {
     }
 
     var body: some View {
-        let layout = textSize.isAccessibilitySize
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: RCSpacing.s12)) : AnyLayout(HStackLayout(spacing: RCSpacing.s12))
         RCCard(padding: .compact) {
-            layout {
+            RCActionLine(spacing: RCSpacing.s12) {
                 Text(verbatim: text).rcTextStyle(RCType.buttonSecondary).foregroundStyle(RCColor.text)
                     .fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+            } actions: {
                 RCButton(action.title, action: action.run)
             }
         }
@@ -155,6 +152,9 @@ private struct LegendPicker: View {
     let model: PlayHubModel
     let selected: String?
     @State private var shared: PositionToShare?
+    /// The membership ended meanwhile: the paywall opens when the sheet has left the screen.
+    @State private var missing: PaywallReason?
+    @Environment(\.navigator) private var navigator
 
     var body: some View {
         if model.hub?.positions.isEmpty != false {
@@ -169,8 +169,19 @@ private struct LegendPicker: View {
                 RCSearchField(HubCopy.searchPrompt, text: Bindable(model).query)
                 list(model.found)
             }
-            .rcSheet(item: $shared, title: "Share This Position") { SharePositionSheet(position: $0) }
+            .rcSheet(item: $shared, title: "Share This Position", onClosed: openPaywall) { position in
+                SharePositionSheet(position: position) {
+                    missing = $0
+                    shared = nil
+                }
+            }
         }
+    }
+
+    private func openPaywall() {
+        guard let reason = missing else { return }
+        missing = nil
+        navigator.showPaywall(reason)
     }
 
     @ViewBuilder private func list(_ found: [PlayHub.Position]) -> some View {

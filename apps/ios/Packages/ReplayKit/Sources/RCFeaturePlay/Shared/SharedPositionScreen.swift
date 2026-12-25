@@ -99,7 +99,7 @@ struct SharedPositionView: View {
     private var owner: some View {
         VStack(alignment: .leading, spacing: RCSpacing.s8) {
             LinkField(url: model.url, justCopied: model.justCopied, copied: model.copied)
-            ButtonRow {
+            RCButtonRow {
                 RCButton("Share…", icon: .share, kind: .secondary, fills: true) { isSharing = true }
                 RCButton(
                     "Stop Sharing", kind: .dangerOutline, fills: true, isLoading: model.running == .stopSharing
@@ -119,7 +119,7 @@ struct SharedPositionView: View {
     @ViewBuilder private func footer(_ s: SharedPosition) -> some View {
         switch model.viewer {
         case .member:
-            ButtonRow {
+            RCButtonRow {
                 RCButton(
                     "Challenge a Friend", size: .large, fills: true, isLoading: model.running == .challenge, loadingTitle: HubCopy.creatingLink
                 ) { model.challengeFriend(s) }
@@ -132,7 +132,7 @@ struct SharedPositionView: View {
         case .paywall(let reason):
             RCButton(MemberText.button(reason), size: .large, fills: true) { model.openPaywall(reason) }
         case .guest:
-            ButtonRow {
+            RCButtonRow {
                 RCButton("Sign In", size: .large, fills: true) { model.open(.signIn) }
                 RCButton("Create Account", kind: .secondary, size: .large, fills: true) { model.open(.signUp) }
             }
