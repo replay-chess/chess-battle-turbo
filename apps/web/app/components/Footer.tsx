@@ -4,6 +4,7 @@ import { Mail, Twitter, ArrowUpRight } from "lucide-react";
 import Link from "next/link";
 import { cn } from "@/lib/utils";
 import { DirectoryBadges } from "./DirectoryBadges";
+import { SUPPORT_INBOX } from "@/lib/support-inbox";
 
 const footerLinks = {
   product: [
@@ -41,7 +42,7 @@ const socialLinks = [
   },
   {
     icon: Mail,
-    href: "mailto:hello@playchess.tech",
+    href: `mailto:${SUPPORT_INBOX}`,
     label: "Email ReplayChess",
   },
 ];

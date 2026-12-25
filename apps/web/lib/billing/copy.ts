@@ -15,6 +15,7 @@ import { COACH_LIMITS } from "./coach-limits";
 import { BILLING_PROVIDER_INFO } from "./providers/info";
 import { TRIAL_DAYS } from "./trial-rules";
 import { periodEndPassed, RENEWAL_BEING_CONFIRMED } from "./renewal-copy";
+import { SUPPORT_INBOX } from "@/lib/support-inbox";
 // The renewal rule lives in ./renewal-copy.ts (no FAQ strings, so the activating chunk can import it); re-exported here.
 export { ENDING_NOW, periodEndPassed, RENEWAL_BEING_CONFIRMED, renewalPhrase } from "./renewal-copy";
 
@@ -25,7 +26,7 @@ const YEARLY_PER_MONTH = formatPrice(monthlyEquivalentCents(BILLING_PLANS.yearly
 /** "$200": the one-time lifetime price. */
 export const LIFETIME_PRICE = formatPrice(LIFETIME_PRODUCT.priceCents);
 
-export const SUPPORT_EMAIL = "hello@playchess.tech";
+export const SUPPORT_EMAIL = SUPPORT_INBOX; // fix-r22 C: lib/support-inbox.ts
 /**
  * Tester F1 (975dac41): where Manage Billing would only bounce (no provider customer: a membership set up by hand), the
  * pages say who handles billing instead. The lead is followed by SUPPORT_EMAIL (a mailto link on the pages).

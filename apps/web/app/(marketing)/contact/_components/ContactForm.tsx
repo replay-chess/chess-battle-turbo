@@ -31,10 +31,11 @@ import {
   type ContactFormTopic,
 } from "@/lib/support/contact-rules";
 import { cn } from "@/lib/utils";
+import { SUPPORT_INBOX } from "@/lib/support-inbox";
 
 export const CONTACT_DRAFT_KEY = "rc.draft.contact";
 export const CONTACT_ERROR_COPY = "Your message didn't send. Check your connection and try again; nothing was lost.";
-export const CONTACT_RATE_LIMITED_COPY = "You've sent a few messages already. We'll get back to you; if it's urgent email hello@playchess.tech.";
+export const CONTACT_RATE_LIMITED_COPY = `You've sent a few messages already. We'll get back to you; if it's urgent email ${SUPPORT_INBOX}.`;
 const REQUEST_TIMEOUT_MS = 15_000;
 
 export type ContactFormState = "default" | "sending" | "sent" | "error" | "rate_limited";
