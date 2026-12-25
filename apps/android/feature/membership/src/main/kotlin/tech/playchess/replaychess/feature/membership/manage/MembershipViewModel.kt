@@ -76,7 +76,10 @@ internal class MembershipViewModel @Inject constructor(
             // A purchase, a payment, a change on another device.
             session.state.map { it.entitlement }.filterNotNull().distinctUntilChanged().drop(1).collect { read() }
         }
-        viewModelScope.launch { if (purchases.state.value.let { it.isOpen && it.products.isEmpty() }) purchases.load() }
+        viewModelScope.launch {
+            // The store can open while the page is there: the answer about the account came late.
+            purchases.state.map { it.isOpen && it.products.isEmpty() }.distinctUntilChanged().collect { if (it) purchases.load() }
+        }
     }
 
     fun load() {

@@ -71,8 +71,10 @@ class MembershipModelsTest {
     private fun web(state: String, more: String = "") =
         """{"state":"$state","managedBy":"web","periodEnd":"2027-01-12T00:00:00Z","actions":{"cancel":true,"pause":true,"resume":true}$more}"""
 
-    private fun TestScope.center(behaviour: Behaviour, isOpen: Boolean): PurchaseCenter =
-        PurchaseCenter(isOpen, FixtureStore(behaviour, pauseMillis = 0), api, session, FakeAnalytics(), backgroundScope).also {
+    private fun TestScope.center(behaviour: Behaviour, isOpen: Boolean): PurchaseCenter = center(FixtureStore(behaviour, pauseMillis = 0), isOpen)
+
+    private fun TestScope.center(store: FixtureStore, isOpen: Boolean): PurchaseCenter =
+        PurchaseCenter(isOpen, store, api, session, FakeAnalytics(), backgroundScope).also {
             it.start(MutableStateFlow(true))
         }
 
@@ -96,6 +98,10 @@ class MembershipModelsTest {
             }
         }
         return PaywallViewModel(reason, returnTo, session, center(behaviour, isOpen), clock, haptics).also { settle() }
+    }
+
+    private object NoHaptics : Haptics {
+        override fun perform(cue: HapticCue) = Unit
     }
 
     private val PaywallViewModel.now get() = state.value
@@ -205,6 +211,33 @@ class MembershipModelsTest {
         settle()
         assertTrue(model.now.hasPurchase)
         assertEquals(PaywallPage.Offers, model.now.page)
+    }
+
+    @Test
+    fun `a payment that was declined puts the plans back`() = runTest(dispatcher) {
+        val store = FixtureStore(Behaviour.Pending, pauseMillis = 0)
+        val model = PaywallViewModel(PaywallReason.TrialAvailable, null, session, center(store, isOpen = true), clock, NoHaptics).also { settle() }
+        model.buy(activity)
+        settle()
+        store.takeBack()
+        model.cameBack()
+        settle()
+        assertFalse(model.now.hasPurchase)
+        assertEquals("Coaching needs a membership.", model.now.notice?.text)
+    }
+
+    @Test
+    fun `the plans come also when the store opens late`() = runTest(dispatcher) {
+        val late = person()
+        session.update { it.copy(user = it.user.copy(storeToken = null)) }
+        val paywall = paywall()
+        val membership = membership()
+        assertEquals(PaywallPage.Closed, paywall.now.page)
+        session.update { late }
+        settle()
+        assertEquals(PaywallPage.Offers, paywall.now.page)
+        assertNotNull(paywall.now.offer)
+        assertTrue(membership.now.purchases.products.isNotEmpty())
     }
 
     // The membership

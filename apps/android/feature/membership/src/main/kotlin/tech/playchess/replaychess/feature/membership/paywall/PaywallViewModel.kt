@@ -10,6 +10,8 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import tech.playchess.replaychess.core.data.model.Entitlement
@@ -107,7 +109,8 @@ internal class PaywallViewModel @AssistedInject constructor(
                 refresh()
             }
         }
-        load()
+        // The store can open while the page is there: the answer about the account came late.
+        viewModelScope.launch { purchases.state.map { it.isOpen }.distinctUntilChanged().collect { if (it) load() } }
     }
 
     private val days: Days get() = Days(Instant.ofEpochMilli(clock.nowMillis()), Days.zoneOf(session.state.value.me))
@@ -116,11 +119,17 @@ internal class PaywallViewModel @AssistedInject constructor(
         val store = purchases.state.value
         state.copy(
             page = page(store),
+            notice = if (state.notice.isOver(store)) why() else state.notice,
             purchases = store,
             entitlement = session.state.value.entitlement,
             plan = state.plan.takeIf { store.products.isEmpty() || store.product(it) != null } ?: store.products.first().plan,
         ).withOffer()
     }
+
+    /** The payment that it is about was declined, or given back. */
+    private fun PaywallNotice?.isOver(store: PurchaseState): Boolean =
+        this?.text == PurchaseAnswer.WaitingForApproval.message && !store.isWaitingForApproval ||
+            this?.help == PaywallNotice.Help.CheckAgain && !store.hasUnsentPurchase
 
     private fun PaywallState.withOffer() = copy(offer = purchases.product(plan)?.let { StoreOffer.of(it, days.now, days.zone) })
 
@@ -167,6 +176,7 @@ internal class PaywallViewModel @AssistedInject constructor(
     private fun info(text: String) = PaywallNotice(text, RcBannerTone.Info)
 
     fun load() {
+        refresh()
         if (mutable.value.page != PaywallPage.Offers || !purchases.state.value.isOpen) return
         viewModelScope.launch {
             purchases.load()

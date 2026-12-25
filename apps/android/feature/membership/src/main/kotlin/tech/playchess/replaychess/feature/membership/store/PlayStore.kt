@@ -137,12 +137,14 @@ internal class PlayStore @Inject constructor(@ApplicationContext context: Contex
         flow.setProductDetailsParamsList(listOf(product.build()))
         val answer = CompletableDeferred<Answer>()
         waiting = answer
-        val opened = client.launchBillingFlow(activity, flow.build())
-        if (opened.responseCode != BillingResponseCode.OK) {
-            waiting = null
-            return@onMain outcome(Answer(opened, emptyList()), plan)
+        val end = try {
+            val opened = client.launchBillingFlow(activity, flow.build())
+            if (opened.responseCode == BillingResponseCode.OK) answer.await() else Answer(opened, emptyList())
+        } finally {
+            // Nobody waits any longer, also when the screen is gone: what is bought from now on comes through [updates].
+            if (waiting === answer) waiting = null
         }
-        outcome(answer.await(), plan)
+        outcome(end, plan)
     }
 
     private suspend fun outcome(answer: Answer, plan: StorePlan): StoreOutcome {

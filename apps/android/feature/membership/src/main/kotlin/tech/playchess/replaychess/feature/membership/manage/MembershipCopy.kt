@@ -136,7 +136,7 @@ internal data class MembershipCopy(
                     tag = "Ended",
                     tone = RcTone.Neutral,
                     line = view.periodEnd?.let { "Ended on ${days.long(it)}" } ?: "Your membership has ended",
-                    note = (if (view.trial.used) "Your free trial has been used. " else "") +
+                    note = (if (offers && view.trial.used) "Your free trial has been used. " else "") +
                         "Your games, reviews and Mistake Bank are all still here.",
                     main = MembershipAction.Renew.takeIf { offers },
                     isMember = false,

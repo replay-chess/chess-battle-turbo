@@ -85,6 +85,9 @@ class MembershipWordsTest {
         // R11: nothing leads to a purchase.
         assertNull(copy(membership(MembershipViewState.Expired), offers = false).main)
         assertNull(copy(membership(MembershipViewState.Free), offers = false).main)
+        val ended = membership(MembershipViewState.Expired).copy(trial = MembershipTrial(used = true))
+        assertEquals("Your free trial has been used. Your games, reviews and Mistake Bank are all still here.", copy(ended).note)
+        assertEquals("Your games, reviews and Mistake Bank are all still here.", copy(ended, offers = false).note)
     }
 
     @Test
