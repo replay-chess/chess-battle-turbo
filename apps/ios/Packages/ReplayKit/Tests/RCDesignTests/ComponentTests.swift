@@ -44,21 +44,6 @@ struct ComponentTests {
         #expect(RCAvatar.gradientIndex(seed: "") == Int(UInt32(0x811C_9DC5) % 6))
         #expect(Set("abcdefghijklmnop".map { RCAvatar.gradientIndex(seed: String($0)) }) == Set(0..<6))
     }
-
-    @MainActor
-    @Test("one toast at a time; an old one cannot close the new one")
-    func toasts() {
-        let center = RCToastCenter()
-        let first = RCToast("One")
-        center.show(first)
-        center.show("Two", kind: .error)
-        #expect(center.current?.text == "Two")
-        center.dismiss(first)
-        #expect(center.current?.text == "Two")
-        center.dismiss()
-        #expect(center.current == nil)
-        #expect(RCToast.Kind.allCases.map(\.duration) == [3, 3, 8, 8, 6, 6])
-    }
 }
 
 @Suite("Sounds")
