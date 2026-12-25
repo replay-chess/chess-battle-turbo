@@ -3,8 +3,10 @@ package tech.playchess.replaychess.core.data.service
 import dagger.Lazy
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.intOrNull
@@ -41,6 +43,8 @@ internal class BackgroundWork @Inject constructor(
         scope.launch { phone.online.drop(1).collect { if (it) sendLeftovers() } }
         scope.launch { onSignedIn() }
         scope.launch { preferences.device.map { it.pushOff }.distinctUntilChanged().drop(1).collect { push.update() } }
+        // A membership that ended on another device: the screens show the card, and the answers wait.
+        scope.launch { outbox.results.filter { it is OutboxResult.NeedsMembership }.conflate().collect { session.refresh() } }
         realtime.ifPresent { scope.launch { listen(it.get()) } }
     }
 

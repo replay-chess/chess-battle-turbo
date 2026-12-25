@@ -20,9 +20,12 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import tech.playchess.replaychess.core.data.api.ApiError
 import tech.playchess.replaychess.core.data.api.ApiRequest
+import tech.playchess.replaychess.core.data.api.EndpointSamples
 import tech.playchess.replaychess.core.data.auth.AuthUser
 import tech.playchess.replaychess.core.data.http.ApiSignals
 import tech.playchess.replaychess.core.data.model.Entitlement
+import tech.playchess.replaychess.core.data.model.MembershipState
+import tech.playchess.replaychess.core.data.model.isoTime
 import tech.playchess.replaychess.core.data.store.AccountFile
 import tech.playchess.replaychess.core.data.store.DataFile
 import tech.playchess.replaychess.core.data.store.DeviceFile
@@ -38,6 +41,7 @@ import tech.playchess.replaychess.core.data.testing.json
 import tech.playchess.replaychess.core.data.testing.noNetwork
 import tech.playchess.replaychess.core.data.testing.testConfig
 import tech.playchess.replaychess.core.data.testing.textStore
+import java.util.Optional
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
@@ -280,6 +284,32 @@ class AccountSessionTest {
         world.auth.user.value = AuthUser.Known(FakeAuth.BEN)
         runCurrent()
         assertEquals(FakeAuth.BEN, (world.session.state.value as SessionState.Connecting).userId)
+    }
+
+    @Test
+    fun `an answer refused for want of a membership asks who this is again`() = runTest {
+        val world = World(this, FakeAuth())
+        val consent = AccountConsent(api, world.auth, world.preferences, world.installation, backgroundScope)
+        val status = ServerStatus(api, testConfig, phone, signals, backgroundScope)
+        api.answer = {
+            when (it.path) {
+                "/api/me" -> me()
+                "/api/train/attempts" -> throw failure(402, "subscription_required")
+                else -> throw noNetwork()
+            }
+        }
+        BackgroundWork(
+            world.auth, phone, world.session, world.preferences, world.outbox, world.push, consent, status, Optional.empty(), backgroundScope,
+        ).start()
+        runCurrent()
+        val asked = api.sentTo("/api/me").size
+        me = { json("""{"user":{"ref":"ref-anna","name":"anna"},"entitlement":{"state":"lapsed"}}""") }
+        world.outbox.add(TrainingOutbox.entry(EndpointSamples.attempt.copy(reviewedAt = isoTime(System.currentTimeMillis()))))
+        advanceTimeBy(5_000)
+        runCurrent()
+        assertEquals(asked + 1, api.sentTo("/api/me").size)
+        assertEquals(MembershipState.Lapsed, world.session.state.value.me?.entitlement?.state)
+        assertEquals("The answer waits for the membership", 1, world.outbox.waiting.value)
     }
 
     @Test
