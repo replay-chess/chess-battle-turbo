@@ -54,10 +54,17 @@ import tech.playchess.replaychess.feature.game.model.GameStage
 /**
  * The end of a game: the result, what the review says, and the way to the next game.
  *
+ * @param fills false: it is as high as what it says, up to the height it may take
  * @param leave runs what a button opens. In a sheet the sheet has to close first
  */
 @Composable
-internal fun GameOverCard(stage: GameStage, view: GameViewState, modifier: Modifier = Modifier, leave: (() -> Unit) -> Unit = { it() }) {
+internal fun GameOverCard(
+    stage: GameStage,
+    view: GameViewState,
+    modifier: Modifier = Modifier,
+    fills: Boolean = true,
+    leave: (() -> Unit) -> Unit = { it() },
+) {
     val result = stage.result(view) ?: return
     val navigator = LocalNavigator.current
     Column(modifier.testTag("game-over")) {
@@ -67,7 +74,7 @@ internal fun GameOverCard(stage: GameStage, view: GameViewState, modifier: Modif
         RcResultCard(
             result.outcome,
             result.title,
-            Modifier.weight(1f, fill = true),
+            Modifier.weight(1f, fill = fills),
             method = result.method,
             rating = stage.ratingLine,
             primary = review?.let {

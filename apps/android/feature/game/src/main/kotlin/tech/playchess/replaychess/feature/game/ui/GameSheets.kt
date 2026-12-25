@@ -1,7 +1,11 @@
 package tech.playchess.replaychess.feature.game.ui
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.add
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -79,7 +83,7 @@ internal fun GameSheets(stage: GameStage, view: GameViewState) {
     val sheet = state.shown ?: return
     key(sheet) {
         when (sheet) {
-            GameStage.Sheet.Moves -> Sheet(state, wanted, "Moves", RcSheetHeight.Sixty, scrolls = false) {
+            GameStage.Sheet.Moves -> Sheet(state, wanted, "Moves", RcSheetHeight.Sixty, bare = true) {
                 val game = stage.controller.game
                 RcMoveList(
                     stage.moves,
@@ -88,35 +92,37 @@ internal fun GameSheets(stage: GameStage, view: GameViewState) {
                         stage.show(it)
                         stage.sheet = null
                     },
-                    Modifier.bleed(RcSpacing.sheetPadding),
                     earlier = stage.earlierMoves,
                     mutesEarlier = stage.legend != null,
+                    contentPadding = WindowInsets.navigationBars.add(WindowInsets(RcSpacing.s16, RcSpacing.s8, RcSpacing.s16, RcSpacing.s8)).asPaddingValues(),
                 )
             }
             GameStage.Sheet.More -> Sheet(state, wanted, "More") { MoreMenu(stage, view, state.leave) }
             GameStage.Sheet.Board -> Sheet(state, wanted, "Board settings", RcSheetHeight.Ninety) { BoardSheet(stage.services.prefs, stage.isMyClockRunning) }
             GameStage.Sheet.Share -> Sheet(state, wanted, "Share or Download This Game") { ShareSheet(stage) }
             GameStage.Sheet.Watch -> Sheet(state, wanted, "Watch Another Game", RcSheetHeight.Sixty) { LiveGamesSheet(stage, state.leave) }
-            GameStage.Sheet.Result -> Sheet(state, wanted, null, RcSheetHeight.Ninety, scrolls = false) {
-                GameOverCard(stage, view, Modifier.bleed(RcSpacing.sheetPadding), state.leave)
+            GameStage.Sheet.Result -> Sheet(state, wanted, null, bare = true) {
+                GameOverCard(stage, view, fills = false, leave = state.leave)
             }
         }
     }
 }
 
+/** [bare]: the content scrolls by itself and has the whole width. */
 @Composable
 private fun Sheet(
     state: SheetState,
     wanted: GameStage.Sheet?,
     title: String?,
     height: RcSheetHeight = RcSheetHeight.Auto,
-    scrolls: Boolean = true,
+    bare: Boolean = false,
     content: @Composable () -> Unit,
 ) = RcSheet(
     onDismiss = state::dismissed,
     title = title,
     height = height,
-    scrolls = scrolls,
+    scrolls = !bare,
+    padded = !bare,
     open = wanted == state.shown,
     onGone = state::gone,
 ) { content() }

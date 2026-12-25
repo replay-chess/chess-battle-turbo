@@ -1,6 +1,7 @@
 package tech.playchess.replaychess.feature.game
 
 import androidx.compose.runtime.snapshots.Snapshot
+import androidx.lifecycle.ViewModelStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
@@ -324,6 +325,38 @@ class GameStageTest {
             val model = GameViewModel(ref, world.services)
             eventually { model.phase != GameViewModel.Phase.Loading }
             assertEquals(opens, model.phase is GameViewModel.Phase.Open, ref)
+        }
+    }
+
+    /** R22, from the Play hub to the end, with the app killed in the middle. */
+    @Test
+    fun `a game on this phone goes on after a restart of the app`() = test {
+        val screens = ViewModelStore()
+        suspend fun open(world: World, ref: String): GameStage {
+            val model = GameViewModel(ref, world.services)
+            screens.put("${screens.keys().size}", model)
+            assertTrue(eventually { model.phase != GameViewModel.Phase.Loading })
+            return assertIs<GameViewModel.Phase.Open>(model.phase).stage
+        }
+        try {
+            val before = world(scenario = "non-member")
+            val ref = before.deviceGames.start(INITIAL_FEN, Side.WHITE, 800, null).ref
+            val stage = open(before, ref)
+            stage.controller.move(UciMove.parse("e2e4")!!)
+            assertTrue(eventually { stage.plies == 2 }, "no answer of the engine")
+
+            // The app is killed: nobody is told, only the files stay.
+            val after = world(scenario = "non-member")
+            after.deviceGames.games += before.deviceGames.games
+            assertEquals(ref, after.deviceGames.unfinished()?.ref)
+            val again = open(after, ref)
+            assertEquals(stage.state.moves, again.state.moves)
+            assertFalse(again.isOnServer)
+            again.controller.resign()
+            assertTrue(eventually { ref !in after.deviceGames.games }, "a finished one stays")
+            assertTrue(before.api.sent.isEmpty() && after.api.sent.isEmpty())
+        } finally {
+            screens.clear()
         }
     }
 
