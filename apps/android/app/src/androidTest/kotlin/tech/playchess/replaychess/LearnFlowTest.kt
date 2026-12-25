@@ -76,14 +76,12 @@ class LearnFlowTest {
         compose.onNodeWithTag("square-d2").performClick()
         compose.onNodeWithTag("square-d4").performClick()
         waitFor(hasText("isn’t the Italian", substring = true))
+        // The wrong move has gone back, and after each right one the other side answers.
         for ((index, move) in listOf("e2e4", "g1f3", "f1c4", "c2c3", "d2d4").withIndex()) {
-            // The other side has answered, or the wrong move has gone back.
+            waitFor(hasTestTag("drill-count") and hasText("Move ${index * 2} of 10"))
             waitFor(hasContentDescription("${move.take(2)}, white", substring = true))
-            compose.waitUntil(TIMEOUT) {
-                compose.onNodeWithTag("square-${move.take(2)}").performClick()
-                compose.onNodeWithTag("square-${move.drop(2)}").performClick()
-                runCatching { waitFor(hasText("${index + 1} of 5 White moves")) }.isSuccess
-            }
+            compose.onNodeWithTag("square-${move.take(2)}").performClick()
+            compose.onNodeWithTag("square-${move.drop(2)}").performClick()
         }
         waitFor(hasText("In your review queue", substring = true))
         compose.onNodeWithText("1 wrong move · no hints").assertExists()

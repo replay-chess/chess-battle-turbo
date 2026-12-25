@@ -226,7 +226,7 @@ private fun Failure(error: ApiError, isRetrying: Boolean, actions: LessonActions
     error.status == 402 || error.code == ApiErrorCode.SUBSCRIPTION_REQUIRED -> RcEmptyState(
         "Lessons Are for Members",
         "The coach narrates the game, and you find the legend’s moves on the board.",
-        art = RcArt.EntryLesson,
+        art = RcArt.EntryLegend,
         action = RcAction("See Membership", onClick = actions.seeMembership),
         link = RcAction("Browse Legends", onClick = actions.openLegends),
     )

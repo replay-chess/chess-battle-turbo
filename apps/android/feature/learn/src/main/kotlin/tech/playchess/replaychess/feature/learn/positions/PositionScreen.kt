@@ -12,6 +12,8 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -76,7 +78,9 @@ internal fun PositionScreen(slug: String) {
     val model = hiltViewModel<PositionViewModel, PositionViewModel.Factory> { it.create(slug) }
     val state by model.state.collectAsStateWithLifecycle()
     val navigator = LocalNavigator.current
-    RcTopBarContent(title = "Legend Position")
+    // Between the back button and the avatar of a narrow phone there is room for one word.
+    val width = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() }
+    RcTopBarContent(title = if (width < 400.dp) "Position" else "Legend Position")
     PositionPage(
         state,
         PositionActions(
