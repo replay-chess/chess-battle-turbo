@@ -201,7 +201,7 @@ struct DrillStage: View {
                 .accessibilityIdentifier("drill-complete")
             Text(verbatim: result(run)).rcTextStyle(RCType.rating).foregroundStyle(RCColor.textSoft)
             if !run.idea.isEmpty {
-                Text(verbatim: run.idea).rcTextStyle(RCType.body).foregroundStyle(RCColor.textSoft)
+                Text(verbatim: run.idea.curly).rcTextStyle(RCType.body).foregroundStyle(RCColor.textSoft)
             }
         }
     }

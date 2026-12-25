@@ -252,7 +252,10 @@ private struct LessonStage: View {
 
     private var challenge: some View {
         let challenge = player.challenge
-        return HStack(spacing: RCSpacing.s12) {
+        // Beside the bars very large text would break inside a word.
+        let layout = textSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: RCSpacing.s8)) : AnyLayout(HStackLayout(spacing: RCSpacing.s12))
+        return layout {
             Text(verbatim: challenge.label).rcTextStyle(RCType.overline).foregroundStyle(RCColor.textSoft)
             HStack(spacing: RCSpacing.s4) {
                 ForEach(Array(challenge.parts.enumerated()), id: \.offset) { _, part in

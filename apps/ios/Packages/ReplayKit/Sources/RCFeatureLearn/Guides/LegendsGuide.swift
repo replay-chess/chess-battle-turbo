@@ -155,7 +155,7 @@ struct LegendsGuideSection: View {
                                 RCAvatarView(lesson.legendName, size: 40, look: .ink).accessibilityHidden(true)
                                 VStack(alignment: .leading, spacing: RCSpacing.s2) {
                                     Text(verbatim: LegendsGuide.row(lesson)).rcTextStyle(RCType.button).foregroundStyle(RCColor.text)
-                                    Text(verbatim: lesson.idea).rcTextStyle(RCType.ui).foregroundStyle(RCColor.textSoft)
+                                    Text(verbatim: lesson.idea.curly).rcTextStyle(RCType.ui).foregroundStyle(RCColor.textSoft)
                                 }
                                 .multilineTextAlignment(.leading)
                                 .frame(maxWidth: .infinity, alignment: .leading)

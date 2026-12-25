@@ -134,7 +134,7 @@ struct PositionScreen: View {
                 RCTag(LearnText.clockTag(view.position.tc), size: .medium)
                 RCTag("vs engine", size: .medium)
             }
-            Text(verbatim: view.blurb).rcTextStyle(RCType.body).foregroundStyle(RCColor.text)
+            Text(verbatim: view.blurb.curly).rcTextStyle(RCType.body).foregroundStyle(RCColor.text)
             if let opening = view.position.openingName?.trimmed, !opening.isEmpty {
                 Text(verbatim: LearnText.line([view.position.ecoCode, opening])).rcTextStyle(RCType.rating).foregroundStyle(RCColor.textSoft)
             }

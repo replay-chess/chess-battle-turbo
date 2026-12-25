@@ -101,7 +101,7 @@ struct LegendScreen: View {
         VStack(alignment: .leading, spacing: RCSpacing.s16) {
             LegendHead(legend: legend)
             if let bio = legend.bio?.trimmed, !bio.isEmpty {
-                Text(verbatim: bio).rcTextStyle(RCType.body).foregroundStyle(RCColor.text)
+                Text(verbatim: bio.curly).rcTextStyle(RCType.body).foregroundStyle(RCColor.text)
                     .frame(maxWidth: 640, alignment: .leading)
             }
             actions(legend)

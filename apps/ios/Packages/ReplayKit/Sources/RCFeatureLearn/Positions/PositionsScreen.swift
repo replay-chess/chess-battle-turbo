@@ -135,7 +135,7 @@ struct PositionsSection: View {
                         Text(verbatim: position.title.curly).rcTextStyle(RCType.cardSerif).foregroundStyle(RCColor.text)
                             .accessibilityAddTraits(.isHeader)
                         if let blurb = position.blurb?.trimmed, !blurb.isEmpty {
-                            Text(verbatim: blurb).rcTextStyle(RCType.ui).foregroundStyle(RCColor.textSoft)
+                            Text(verbatim: blurb.curly).rcTextStyle(RCType.ui).foregroundStyle(RCColor.textSoft)
                                 .lineLimit(textSize.isAccessibilitySize ? nil : 2)
                         }
                     }

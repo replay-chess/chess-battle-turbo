@@ -161,7 +161,7 @@ struct OpeningScreen: View {
             }
             .padding(.horizontal, margin)
             RCMoveStrip(RCMoveItem.list(Array(opening.plies.san.prefix(stepper.count))), current: stepper.ply, style: .review) { go(to: $0) }
-            Text(verbatim: stepper.idea).rcTextStyle(RCType.body).foregroundStyle(RCColor.text)
+            Text(verbatim: stepper.idea.curly).rcTextStyle(RCType.body).foregroundStyle(RCColor.text)
                 .frame(maxWidth: .infinity, minHeight: 68, alignment: .topLeading)
                 .padding(.horizontal, margin)
                 .accessibilityAddTraits(.updatesFrequently)
@@ -212,7 +212,7 @@ struct OpeningScreen: View {
             Text(verbatim: "About the \(opening.name.curly)").rcTextStyle(RCType.cardSerif).foregroundStyle(RCColor.text)
                 .accessibilityAddTraits(.isHeader)
             ForEach(Array(opening.prose.enumerated()), id: \.offset) { _, paragraph in
-                Text(verbatim: paragraph).rcTextStyle(RCType.body).foregroundStyle(RCColor.text)
+                Text(verbatim: paragraph.curly).rcTextStyle(RCType.body).foregroundStyle(RCColor.text)
             }
         }
         .frame(maxWidth: 640, alignment: .leading)
