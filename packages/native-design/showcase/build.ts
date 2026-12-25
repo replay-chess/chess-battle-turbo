@@ -98,7 +98,8 @@ for (const a of appIcons) await appIcon(path.join(ICONS, a.file), `icon-${a.id}`
 /* 3D art: whatever is rendered so far. */
 const FINAL = path.join(MADE, "art/final");
 const rendered = new Set(existsSync(FINAL) ? readdirSync(FINAL) : []);
-const art = Object.entries(artList.art).map(([id, a]) => ({ id, usage: a.usage, size: a.size, ready: ["light", "dark"].every((theme) => rendered.has(`art_${id}_${theme}.png`)) }));
+// "milestone-locked" shows the picture of ms-podium-locked, so the gallery does not repeat it.
+const art = Object.entries(artList.art).filter(([id]) => id !== "milestone-locked").map(([id, a]) => ({ id, usage: a.usage, size: a.size, ready: ["light", "dark"].every((theme) => rendered.has(`art_${id}_${theme}.png`)) }));
 for (const { id } of art.filter((a) => a.ready))
   for (const theme of ["light", "dark"]) await sharp(path.join(FINAL, `art_${id}_${theme}.png`)).resize(960, 960, { kernel: "lanczos3" }).webp({ quality: 86, alphaQuality: 95, smartSubsample: true }).toFile(out(`art/${id}-${theme}.webp`));
 
