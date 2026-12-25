@@ -50,6 +50,7 @@ import tech.playchess.replaychess.core.board.game.RcPlayerBarSkeleton
 import tech.playchess.replaychess.core.board.game.RcPlayerOutcome
 import tech.playchess.replaychess.core.board.game.RcViewingBar
 import tech.playchess.replaychess.core.board.game.rememberScreenReader
+import tech.playchess.replaychess.core.board.model.BoardInput
 import tech.playchess.replaychess.core.data.model.BoardOrientation
 import tech.playchess.replaychess.core.data.model.GamePlayer
 import tech.playchess.replaychess.core.data.model.GameTurnPhase
@@ -225,7 +226,9 @@ private class StagePicture(
     @Composable
     private fun Board(modifier: Modifier = Modifier) {
         val model = stage.boardModel(game, view, prefs.board.premove != PremoveMode.Off, whiteBelow)
-        RcBoard(model, modifier, announcement = stage.spoken.takeIf { !it.isUrgent }?.text, onEvent = stage::onBoard)
+        // Someone who looks at an earlier move, or at the end of the own game, is not a spectator.
+        val label = stage.mySide?.takeIf { model.input == BoardInput.None }?.let { "Board. You are ${it.label}." }
+        RcBoard(model, modifier, label = label, announcement = stage.spoken.takeIf { !it.isUrgent }?.text, onEvent = stage::onBoard)
     }
 
     @Composable

@@ -23,6 +23,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleStartEffect
+import tech.playchess.replaychess.core.board.RcBoardWarmUp
 import tech.playchess.replaychess.core.board.game.RcPlayerBarSkeleton
 import tech.playchess.replaychess.core.data.nav.LocalNavigator
 import tech.playchess.replaychess.core.data.nav.Navigator
@@ -137,6 +138,7 @@ private fun GameLoading(back: () -> Unit) {
             Column(Modifier.widthIn(max = RcSize.maxBoardPlay), horizontalAlignment = Alignment.CenterHorizontally) {
                 RcPlayerBarSkeleton(compact = layout.isCompact)
                 RcSkeletonBoard(Modifier.size(side))
+                RcBoardWarmUp(side)
                 RcPlayerBarSkeleton(compact = layout.isCompact)
                 RcSpinner(Modifier.padding(top = RcSpacing.s24))
             }
