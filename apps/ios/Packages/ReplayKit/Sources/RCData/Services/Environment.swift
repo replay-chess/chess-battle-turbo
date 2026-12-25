@@ -44,4 +44,7 @@ extension EnvironmentValues {
         get { self[ScreenActiveKey.self] }
         set { self[ScreenActiveKey.self] = newValue }
     }
+
+    /// True in the screen that the signed-out app starts with. The same screen above another one can be closed.
+    @Entry public var isGuestRoot = false
 }

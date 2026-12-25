@@ -124,6 +124,7 @@ private struct GuestStack: View {
     var body: some View {
         NavigationStack(path: navigator.guestPath) {
             RouteScreen(route: .signIn, isTop: navigator.guestStack.isEmpty)
+                .environment(\.isGuestRoot, true)
                 .navigationDestination(for: AppRoute.self) { route in
                     RouteScreen(route: route, isTop: navigator.guestStack.last == route, below: below(route))
                 }
