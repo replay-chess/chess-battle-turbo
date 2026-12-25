@@ -264,7 +264,10 @@ final class AuthFlowModel {
             problem = Problem(field: .email, message: "This account signs in with Google or Apple. It has no password to reset.")
         case .noPassword, .passwordMissing, .weakPassword: problem = Problem(field: .password, message: failure.message)
         case .invalidEmail, .emailMissing: problem = Problem(field: .email, message: failure.message)
-        case .wrongCode, .expiredCode, .codeUsedUp: problem = Problem(field: .code, message: failure.message)
+        case .wrongCode, .expiredCode, .codeUsedUp:
+            // Six empty boxes for the next try.
+            code = ""
+            problem = Problem(field: .code, message: failure.message)
         case .unreachable, .other: problem = Problem(message: failure.message)
         }
         // A fresh code can be asked for at once when this one is worthless.

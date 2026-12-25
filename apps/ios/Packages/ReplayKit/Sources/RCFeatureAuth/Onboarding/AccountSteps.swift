@@ -354,9 +354,10 @@ private struct RecentGames: View {
 
     private func row(_ game: AccountPreview.Game) -> some View {
         HStack(spacing: RCSpacing.s12) {
-            ZStack {
+            ZStack(alignment: .leading) {
                 // Every row starts at the same place, whatever the longest word is.
                 RCTag("Loss").hidden()
+                RCTag("Draw").hidden()
                 switch game.result {
                 case .win: RCTag("Win", tone: .good)
                 case .loss: RCTag("Loss", tone: .bad)

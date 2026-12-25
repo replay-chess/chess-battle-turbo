@@ -17,7 +17,10 @@ final class MembershipModel {
     /// One sentence at the bottom of the screen.
     var notice: Notice?
     /// The sheet for leaving or pausing.
-    var cancelling: CancelModel?
+    var cancelling: CancelModel? { didSet { if let cancelling { lastCancel = cancelling } } }
+    /// Also while the sheet leaves, so that its title does not change on the way out.
+    private var lastCancel: CancelModel?
+    var sheetTitle: String { lastCancel?.step ?? "Membership" }
 
     struct Notice: Hashable {
         var text: String

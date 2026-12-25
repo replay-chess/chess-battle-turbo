@@ -10,7 +10,7 @@ public enum AuthFeature: FeatureModule {
         switch route {
         case .signUp: AuthFlowScreen(page: .signUp)
         case .resetPassword: AuthFlowScreen(page: .resetEmail)
-        case .onboarding(let step): OnboardingScreen(step: step)
+        case .onboarding: OnboardingScreen()
         default: AuthFlowScreen(page: .signIn)
         }
     }

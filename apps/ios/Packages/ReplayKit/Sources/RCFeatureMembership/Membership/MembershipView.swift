@@ -36,7 +36,7 @@ struct MembershipPage: View {
         // A purchase, a payment, a change on another device.
         .onChange(of: model.entitlement) { Task { await model.load() } }
         .storeSubscriptions(isPresented: $showsStore) { await model.load() }
-        .rcSheet(item: $model.cancelling) { cancel in CancelSheet(model: cancel) { model.cancelling = nil } }
+        .rcSheet(item: $model.cancelling, title: model.sheetTitle) { cancel in CancelSheet(model: cancel) { model.cancelling = nil } }
         .onChange(of: model.notice) { _, notice in
             guard let notice else { return }
             toasts?.show(notice.text, kind: notice.isGood ? .success : .error)
@@ -61,7 +61,7 @@ struct MembershipPage: View {
                 action: ("Check Again", { Task { await model.checkAgain() } }))
         }
         planCard(copy)
-        RCCard(copy.isMember ? "Included in your membership" : "Your membership includes") { RCFeatureList(MembershipBenefits.short) }
+        RCCard(copy.isMember ? "Included in your membership" : "A membership includes") { RCFeatureList(MembershipBenefits.short) }
         if model.purchases.isOpen { storeRows(copy) }
         if let email = model.email {
             Text(verbatim: "Signed in as \(email)").rcTextStyle(RCType.caption).foregroundStyle(RCColor.textSoft)
@@ -109,6 +109,8 @@ struct MembershipPage: View {
                         }
                         if let other = copy.other {
                             RCButton(other.title, kind: .text) { tap(other) }
+                                // The words stand on the edge of the card's text, not the button's target.
+                                .padding(.leading, copy.main == nil ? -RCSpacing.s4 : 0)
                                 .disabled(model.running != nil)
                                 .accessibilityIdentifier("membership-other")
                         }
@@ -164,12 +166,6 @@ struct CancelSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: RCSpacing.s16) {
-            if let step = model.step {
-                VStack(alignment: .leading, spacing: RCSpacing.s6) {
-                    Text(verbatim: step).rcTextStyle(RCType.overline).foregroundStyle(RCColor.textSoft)
-                    RCRule(RCColor.accent)
-                }
-            }
             Text(verbatim: model.title).rcTextStyle(RCType.sectionSerif).foregroundStyle(RCColor.text)
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityIdentifier("cancel-title")

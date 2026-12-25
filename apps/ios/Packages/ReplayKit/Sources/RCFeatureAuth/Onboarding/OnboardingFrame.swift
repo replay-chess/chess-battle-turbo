@@ -62,6 +62,8 @@ struct StepBoard {
 /// One step: its words, a board where there is room for one, and its buttons below.
 struct OnboardingPage<Content: View, Footer: View>: View {
     var board: StepBoard?
+    /// False while there is no button: no empty bar then.
+    var hasFooter = true
     @ViewBuilder let content: () -> Content
     @ViewBuilder let footer: () -> Footer
     @State private var room: CGFloat = 0
@@ -97,14 +99,16 @@ struct OnboardingPage<Content: View, Footer: View>: View {
         #endif
         .onGeometryChange(for: CGFloat.self) { $0.size.height - $0.safeAreaInsets.bottom } action: { room = $0 }
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            VStack(spacing: RCSpacing.s8) { footer() }
-                .frame(maxWidth: RCSize.readableMaxWidth)
-                .padding(.horizontal, RCSpacing.screenMargin)
-                .padding(.top, RCSpacing.sheetGap)
-                .padding(.bottom, RCSpacing.s8)
-                .frame(maxWidth: .infinity)
-                .background { RCColor.bg.ignoresSafeArea(edges: .bottom) }
-                .overlay(alignment: .top) { RCRule() }
+            if hasFooter {
+                VStack(spacing: RCSpacing.s8) { footer() }
+                    .frame(maxWidth: RCSize.readableMaxWidth)
+                    .padding(.horizontal, RCSpacing.screenMargin)
+                    .padding(.top, RCSpacing.sheetGap)
+                    .padding(.bottom, RCSpacing.s8)
+                    .frame(maxWidth: .infinity)
+                    .background { RCColor.bg.ignoresSafeArea(edges: .bottom) }
+                    .overlay(alignment: .top) { RCRule() }
+            }
         }
     }
 
@@ -112,9 +116,11 @@ struct OnboardingPage<Content: View, Footer: View>: View {
     private var boardSide: CGFloat? {
         guard room > 0, used > 0 else { return nil }
         let left = room - used - Self.around
-        return left < RCSize.minBoard ? nil : min(width, left)
+        return left < Self.leastBoard ? nil : min(width, left)
     }
 
+    /// A picture may be smaller than a board to play on.
+    private static var leastBoard: CGFloat { 220 }
     /// The margins of the page and the line below the board.
     private static var around: CGFloat { RCSpacing.s20 + RCSpacing.s16 * 2 + RCSpacing.sheetGap + 20 }
 }

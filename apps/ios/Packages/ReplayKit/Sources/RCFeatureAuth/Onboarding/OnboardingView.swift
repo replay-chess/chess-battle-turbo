@@ -5,18 +5,17 @@ import SwiftUI
 
 /// The set-up after the first sign-in: accounts, level, goals and the plan (ON1 to ON8).
 struct OnboardingScreen: View {
-    let step: OnboardingStep?
     @Environment(\.services) private var services
 
     var body: some View { OnboardingView(OnboardingModel(services, at: startStep, lichess: AuthFeature.lichess())) }
 
-    /// The person's own step comes from the session. Another one is asked for by `-RCRoute app:onboarding/goals` only.
+    /// The person's own step comes from the session. `-RCRoute app:onboarding/goals` asks for another one.
     private var startStep: OnboardingStep? {
         #if DEBUG
-        return step == services.session.me?.onboarding?.step ? nil : step
-        #else
-        return nil
+        let route = LaunchOptions(arguments: ProcessInfo.processInfo.arguments).route.flatMap(AppRoute.init(debugName:))
+        if case .onboarding(let asked) = route { return asked }
         #endif
+        return nil
     }
 }
 

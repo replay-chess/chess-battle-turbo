@@ -9,13 +9,13 @@ struct AuthFlowScreen: View {
     let page: AuthFlowModel.Page
     @Environment(\.services) private var services
     @Environment(\.navigator) private var navigator
-    @Environment(\.isPresented) private var isCover
+    @Environment(\.isGuestRoot) private var isRoot
 
     var body: some View {
         // The first screen of the app is the welcome page, unless a link already waits for somebody to sign in.
-        let start = isCover || navigator.routeAfterSignIn != nil ? page : .welcome
+        let start = !isRoot || navigator.routeAfterSignIn != nil ? page : .welcome
         AuthFlowView(
-            AuthFlowModel(start, home: isCover ? nil : .welcome, gateway: AuthFeature.gateway(), clock: services.clock))
+            AuthFlowModel(start, home: isRoot ? .welcome : nil, gateway: AuthFeature.gateway(), clock: services.clock))
     }
 }
 
@@ -81,10 +81,11 @@ struct AuthFlowView: View {
                 .frame(maxWidth: RCSize.readableMaxWidth, alignment: .leading)
                 .padding(.horizontal, RCSpacing.screenMargin)
                 .padding(.top, RCSpacing.s16)
-                .padding(.bottom, RCSpacing.s24)
                 .frame(maxWidth: .infinity)
         }
         .scrollBounceBehavior(.basedOnSize)
+        // Room between the keyboard and the field above it.
+        .safeAreaPadding(.bottom, RCSpacing.s24)
         #if os(iOS)
         .scrollDismissesKeyboard(.interactively)
         #endif
@@ -277,7 +278,8 @@ private struct CodePage: View {
         RCField(error: model.message(for: .code)) {
             RCCodeField(code: $model.code) { _ in Task { await model.submit() } }
         }
-        .disabled(model.isBusy || model.isLocked)
+        // It stays enabled while the code is checked, so that the keyboard does not leave and come back.
+        .disabled(model.isLocked)
         .accessibilityIdentifier("auth-code")
         AuthButton("Verify", busy: "Verifying…", model: model)
         LinkPair {
@@ -298,6 +300,8 @@ private struct ResendButton: View {
             (Text("Code sent. Resend in ") + Text(verbatim: AuthFlowModel.clockText(left)).font(RCType.rating.font))
                 .rcTextStyle(RCType.ui).foregroundStyle(RCColor.textSoft)
                 .frame(minHeight: RCSize.touchTarget)
+                // On the edge of the text above, where a link has its words.
+                .padding(.horizontal, RCSpacing.s4)
                 .accessibilityAddTraits(.updatesFrequently)
         } else {
             RCButton(title, kind: .text, isLoading: model.work == .resend, loadingTitle: "Sending…") { Task { await model.resend() } }
@@ -337,6 +341,7 @@ private struct ResetPasswordPage: View {
             RCField("Code from the Email", error: model.message(for: .code)) {
                 RCCodeField(code: $model.code) { _ in focus.wrappedValue = .password }
             }
+            .accessibilityIdentifier("auth-code")
             PasswordField("New Password", model: model, focus: focus, isNew: true)
         }
         .disabled(model.isBusy || model.isLocked)

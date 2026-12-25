@@ -152,11 +152,11 @@ struct ActivatingStep: View {
     @Environment(\.navigator) private var navigator
 
     var body: some View {
-        OnboardingPage(board: .legend("While you wait")) {
+        OnboardingPage(board: .legend("While you wait"), hasFooter: model.waiting != nil) {
             if model.waiting == nil {
                 HStack(spacing: RCSpacing.s8) {
                     RCSpinner(size: RCSize.iconControl)
-                    StepLabel("Asking the server")
+                    StepLabel("Confirming your purchase")
                 }
             } else {
                 RCTag(model.waiting == .approval ? "Waiting for Approval" : "Still Waiting", tone: .warn, size: .tint, icon: .timeLeft)
