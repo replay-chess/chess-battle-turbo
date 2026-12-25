@@ -31,8 +31,8 @@ public final class DataLayer {
         outbox = AttemptOutbox(api: api, files: files, now: now)
         writes = WriteQueue(api: api, files: files)
         system = SystemStatusStore(api: api, version: config.version)
-        // The preferences first: the colours of the first screen depend on them. The folder last.
-        session = SessionStore(api: api, auth: auth, parts: [prefs, outbox, writes, PersonFolder(files)], defaults: defaults)
+        // The folder first, then the preferences: the colours of the first screen depend on them.
+        session = SessionStore(api: api, auth: auth, parts: [PersonFolder(files), prefs, outbox, writes], defaults: defaults)
     }
 
     /// Restores the session and starts to listen.

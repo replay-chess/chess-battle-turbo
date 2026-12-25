@@ -6,6 +6,8 @@ import os
 /// Every request carries a fresh token of its own; the token is never stored and never sent to another host. Reads are
 /// repeated after a failure of the network or the server, writes never are: a write with an idempotency key may be sent
 /// again by its caller, with the same request value.
+///
+/// A request belongs to the person who was there when it was made. After a sign-out it ends with `.cancelled`.
 public final class APIClient: APIClientProtocol {
     /// Something in an answer that concerns the whole app, not only the screen that asked.
     public enum Signal: Sendable {
@@ -26,6 +28,7 @@ public final class APIClient: APIClientProtocol {
     private let auth: any AuthProviding
     private let transport: any HTTPTransport
     private let cache: ResponseCache
+    private let visits = Visits()
     private let clock: any Clock<Duration>
     private let jitter: @Sendable () -> Double
     private let now: @Sendable () -> Date
@@ -65,8 +68,9 @@ public final class APIClient: APIClientProtocol {
     // MARK: Values
 
     public func send<Value: Decodable & Sendable>(_ request: APIRequest<Value>) async throws(APIError) -> APIResponse<Value> {
+        let visit = visits.current
         do {
-            return request.method == .get ? try await read(request) : try await write(request)
+            return request.method == .get ? try await read(request, visit) : try await write(request, visit)
         } catch {
             let error = APIError(error)
             announce(error)
@@ -74,16 +78,16 @@ public final class APIClient: APIClientProtocol {
         }
     }
 
-    private func write<Value: Decodable & Sendable>(_ request: APIRequest<Value>) async throws -> APIResponse<Value> {
-        let answer = try await exchange(Call(request))
+    private func write<Value: Decodable & Sendable>(_ request: APIRequest<Value>, _ visit: Visits.Visit) async throws -> APIResponse<Value> {
+        let answer = try await exchange(Call(request, visit))
         let response: APIResponse<Value> = try decode(answer.body, http: answer.http)
         if !request.invalidates.isEmpty { await cache.markStale(request.invalidates) }
         return response
     }
 
-    private func read<Value: Decodable & Sendable>(_ request: APIRequest<Value>) async throws -> APIResponse<Value> {
+    private func read<Value: Decodable & Sendable>(_ request: APIRequest<Value>, _ visit: Visits.Visit) async throws -> APIResponse<Value> {
         let key = ResponseCache.Key(path: request.path, query: request.query)
-        var subject = request.access == .open ? nil : await auth.userID()
+        var subject = await person(request, visit)
         var stored = await find(key, request, subject)
 
         if case .maxAge(let age) = request.cache, let stored, now().timeIntervalSince(stored.confirmedAt) < age.seconds,
@@ -92,7 +96,7 @@ public final class APIClient: APIClientProtocol {
             return response
         }
 
-        var call = Call(request)
+        var call = Call(request, visit)
         call.etag = stored?.entry.etag
         call.subject = subject
         var answer: Answer
@@ -123,15 +127,16 @@ public final class APIClient: APIClientProtocol {
         }
 
         let response: APIResponse<Value> = try decode(answer.body, http: answer.http)
-        if let scope = scope(request, answer.subject) { await store(answer, request, key, scope) }
+        if let scope = scope(request, answer.subject) { await store(answer, request, key, scope, visit) }
         return response
     }
 
     // MARK: Files
 
     public func data(_ request: APIRequest<Data>) async throws(APIError) -> APIResponse<Data> {
+        let visit = visits.current
         do {
-            var call = Call(request)
+            var call = Call(request, visit)
             call.accept = "*/*"
             let answer = try await exchange(call)
             return APIResponse(
@@ -173,8 +178,9 @@ public final class APIClient: APIClientProtocol {
     }
 
     public func openEvents(_ request: APIRequest<ServerSentEvent>) async throws(APIError) -> AsyncThrowingStream<ServerSentEvent, any Error> {
+        let visit = visits.current
         do {
-            var call = Call(request)
+            var call = Call(request, visit)
             call.accept = "text/event-stream"
             call.timeout = request.timeout ?? .seconds(90)
             var body: AsyncThrowingStream<Data, any Error>?
@@ -192,7 +198,7 @@ public final class APIClient: APIClientProtocol {
             }
             guard let body else { throw APIError(code: .contractMismatch) }
             if !request.invalidates.isEmpty { await cache.markStale(request.invalidates) }
-            return Self.parse(body, clock: clock)
+            return Self.parse(body, clock: clock) { [visits] in request.access == .open || visits.isCurrent(visit) }
         } catch {
             let error = APIError(error)
             announce(error)
@@ -201,7 +207,7 @@ public final class APIClient: APIClientProtocol {
     }
 
     private static func parse(
-        _ body: AsyncThrowingStream<Data, any Error>, clock: any Clock<Duration>
+        _ body: AsyncThrowingStream<Data, any Error>, clock: any Clock<Duration>, isCurrent: @escaping @Sendable () -> Bool
     ) -> AsyncThrowingStream<ServerSentEvent, any Error> {
         AsyncThrowingStream { reader in
             let task = Task {
@@ -211,6 +217,7 @@ public final class APIClient: APIClientProtocol {
                         group.addTask {
                             var parser = EventStreamParser()
                             for try await piece in body {
+                                guard isCurrent() else { throw APIError(code: .cancelled) }
                                 pulse.beat()
                                 for event in parser.append(piece) { reader.yield(event) }
                             }
@@ -239,25 +246,37 @@ public final class APIClient: APIClientProtocol {
     // MARK: What is on the device
 
     public func cached<Value: Decodable & Sendable>(_ request: APIRequest<Value>) async -> APIResponse<Value>? {
-        guard let scope = scope(request, request.access == .open ? nil : await auth.userID()),
+        guard let scope = scope(request, await person(request, visits.current)),
             let found = await cache.find(ResponseCache.Key(path: request.path, query: request.query), in: scope)
         else { return nil }
         return try? decodeStored(found.entry, isCached: true)
     }
 
     public func keep<Value: Codable & Sendable>(_ value: Value, as request: APIRequest<Value>) async {
-        guard let scope = scope(request, request.access == .open ? nil : await auth.userID()),
+        let visit = visits.current
+        guard let scope = scope(request, await person(request, visit)),
             let body = try? JSONEncoder.rc().encode(["data": value])
         else { return }
         await cache.store(
             ResponseCache.Entry(etag: nil, storedAt: now(), body: body), for: ResponseCache.Key(path: request.path, query: request.query),
-            in: scope, onDisk: request.keepsCopy)
+            in: scope, onDisk: request.keepsCopy, while: { [visits] in scope == .everybody || visits.isCurrent(visit) })
     }
 
     public func markStale(_ pathPrefixes: [String]) async { await cache.markStale(pathPrefixes) }
 
-    /// Forgets every answer that belongs to a person.
+    /// The person leaves: from now on nothing that they asked for counts, and no token is sent until `personArrives`.
+    func personLeaves() { visits.end() }
+
+    /// Somebody is signed in.
+    func personArrives() { visits.begin() }
+
+    /// Forgets every answer that belongs to a person. After `personLeaves`, so that none comes back.
     func forgetPeople() async { await cache.removePeople() }
+
+    /// Whose stored answers this request may use.
+    private func person<Value>(_ request: APIRequest<Value>, _ visit: Visits.Visit) async -> String? {
+        request.access == .open || !visit.isOpen ? nil : await auth.userID()
+    }
 
     private func scope<Value>(_ request: APIRequest<Value>, _ subject: String?) -> ResponseCache.Scope? {
         switch request.access {
@@ -273,7 +292,9 @@ public final class APIClient: APIClientProtocol {
         return await cache.find(key, in: scope)
     }
 
-    private func store<Value>(_ answer: Answer, _ request: APIRequest<Value>, _ key: ResponseCache.Key, _ scope: ResponseCache.Scope) async {
+    private func store<Value>(
+        _ answer: Answer, _ request: APIRequest<Value>, _ key: ResponseCache.Key, _ scope: ResponseCache.Scope, _ visit: Visits.Visit
+    ) async {
         let etag = answer.http.value(forHTTPHeaderField: "ETag")
         let isPrivate = (answer.http.value(forHTTPHeaderField: "Cache-Control") ?? "").contains("no-store")
         var isTimed = false
@@ -285,7 +306,7 @@ public final class APIClient: APIClientProtocol {
         }
         await cache.store(
             ResponseCache.Entry(etag: etag, storedAt: now(), body: answer.body), for: key, in: scope,
-            onDisk: request.keepsCopy || !isPrivate)
+            onDisk: request.keepsCopy || !isPrivate, while: { [visits] in scope == .everybody || visits.isCurrent(visit) })
     }
 
     // MARK: Decoding
@@ -331,8 +352,10 @@ public final class APIClient: APIClientProtocol {
         var etag: String?
         /// Whose stored answer `etag` belongs to.
         var subject: String?
+        let visit: Visits.Visit
 
-        init<Value>(_ request: APIRequest<Value>) {
+        init<Value>(_ request: APIRequest<Value>, _ visit: Visits.Visit) {
+            self.visit = visit
             method = request.method
             path = request.path
             query = request.query
@@ -398,9 +421,14 @@ public final class APIClient: APIClientProtocol {
     private func once(_ call: Call, freshToken: Bool, send: Send?) async throws -> Answer {
         var request = try urlRequest(call)
         var subject: String?
+        try check(call)
         if call.access != .open {
-            let token: String?
-            do { token = try await auth.token(forceRefresh: freshToken) } catch { throw APIError(error) }
+            var token: String?
+            if call.visit.isOpen {
+                do { token = try await auth.token(forceRefresh: freshToken) } catch { throw APIError(error) }
+                // While Clerk made it, the person may have left: it could be the next one's.
+                try check(call)
+            }
             if let token {
                 request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
                 subject = JWT.subject(token) ?? call.subject
@@ -416,10 +444,16 @@ public final class APIClient: APIClientProtocol {
         if let read = serverDateReader.withLock({ $0 }), let date = Answer.date(http), http.value(forHTTPHeaderField: "Age") ?? "0" == "0" {
             read(date, ContinuousClock.now - start)
         }
+        try check(call)
         guard (200..<300).contains(http.statusCode) || (http.statusCode == 304 && call.etag != nil) else {
             throw APIError(response: http, body: body, now: now())
         }
         return Answer(body: body, http: http, subject: subject)
+    }
+
+    /// Ends a request whose person signed out.
+    private func check(_ call: Call) throws {
+        guard call.access == .open || visits.isCurrent(call.visit) else { throw APIError(code: .cancelled) }
     }
 
     private func answer(to request: URLRequest, send: Send?) async throws -> (Data, HTTPURLResponse) {
