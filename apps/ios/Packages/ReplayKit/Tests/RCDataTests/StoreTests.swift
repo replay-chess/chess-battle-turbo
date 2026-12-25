@@ -580,6 +580,21 @@ struct PreferencesStoreTests {
         // Another person's choice of an earlier day does not undo it on the way out.
         #expect(prefs.device.consent?.analytics == true)
     }
+
+    @Test("nobody is asked before the account was", arguments: [true, false])
+    func knowsConsent(hasAnswer: Bool) async throws {
+        let choice = #"{"v":1,"analytics":true,"replay":false,"marketing":false,"at":"2026-12-20T10:00:00.000Z","source":"web"}"#
+        server.on("GET /api/consent", hasAnswer ? .data(#"{"consent":\#(choice)}"#) : .fails(.timedOut))
+        let prefs = store(server.transport())
+        #expect(prefs.knowsConsent)
+        await prefs.personChanged("a")
+        #expect(!prefs.knowsConsent)
+        #expect(await until { prefs.knowsConsent })
+        #expect((prefs.device.consent != nil) == hasAnswer)
+        // Signed out there is no account to ask.
+        await prefs.personChanged(nil)
+        #expect(prefs.knowsConsent)
+    }
 }
 
 @MainActor @Suite("Session")

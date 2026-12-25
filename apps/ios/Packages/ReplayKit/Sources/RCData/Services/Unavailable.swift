@@ -37,6 +37,7 @@ public final class InMemoryPreferences: PreferencesStoreProtocol {
     public private(set) var value: Preferences
     public private(set) var device: DevicePreferences
     public var sync: PreferencesSync { .idle }
+    public var knowsConsent: Bool { true }
 
     public init(_ value: Preferences = Preferences(), device: DevicePreferences = DevicePreferences()) {
         self.value = value

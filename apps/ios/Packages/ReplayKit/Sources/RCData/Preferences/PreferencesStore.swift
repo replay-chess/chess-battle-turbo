@@ -7,6 +7,7 @@ public final class PreferencesStore: PreferencesStoreProtocol, PersonBound {
     public private(set) var value = Preferences()
     public private(set) var device: DevicePreferences
     public private(set) var sync = PreferencesSync.idle
+    public private(set) var knowsConsent = true
 
     static let sendsAfter = Duration.milliseconds(500)
     static let retries: [Duration] = [.seconds(1), .seconds(3), .seconds(9)]
@@ -209,9 +210,11 @@ public final class PreferencesStore: PreferencesStoreProtocol, PersonBound {
         sync = .idle
         value = Preferences()
         show()
+        knowsConsent = ref == nil || device.consent != nil
         guard ref != nil else { return }
         Task {
             await refresh()
+            defer { if ref == self.ref { knowsConsent = true } }
             guard let ref, ref == self.ref else { return }
             schedule(after: .zero)
             if let account = await consent.signedIn(ref, device: device.consent), ref == self.ref {
