@@ -77,10 +77,13 @@ fun RcStudyZone(
                 RcText(title, RcTextRole.Overline, Modifier.semantics { heading() }, color = soft)
                 if (!isTall) RcText(note, RcTextRole.Ui, color = soft)
             }
-            RcCountdown(until, totalMillis, size = 40.dp, digits = RcTextRole.StatNumber)
+            // In a box: what is only heard must not push the button down when it comes.
+            Box {
+                RcCountdown(until, totalMillis, size = 40.dp, digits = RcTextRole.StatNumber)
+                SpokenCountdown(until, totalMillis)
+            }
         }
         if (isTall) RcText(note, RcTextRole.Ui, color = soft)
-        SpokenCountdown(until, totalMillis)
         if (isReady) {
             Row(
                 Modifier.fillMaxWidth().heightIn(min = RcSize.buttonLarge).semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
