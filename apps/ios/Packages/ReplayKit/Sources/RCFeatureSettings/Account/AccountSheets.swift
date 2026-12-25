@@ -205,7 +205,7 @@ struct UsernameSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: RCSpacing.s16) {
-            Text(verbatim: "Change Your Username").rcTextStyle(RCType.sectionSerif).foregroundStyle(RCColor.text)
+            Text(verbatim: name.isEmpty ? "Choose Your Username" : "Change Your Username").rcTextStyle(RCType.sectionSerif).foregroundStyle(RCColor.text)
                 .accessibilityAddTraits(.isHeader)
             Text(verbatim: "Your profile link is \(AccountText.host)/@\(name.isEmpty ? "you" : name). You can change it once every 30 days; the old link keeps working for 90 days.")
                 .rcTextStyle(RCType.body).foregroundStyle(RCColor.textSoft)

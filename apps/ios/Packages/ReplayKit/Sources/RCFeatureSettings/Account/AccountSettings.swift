@@ -109,7 +109,7 @@ private struct AccountPage: View {
             if model.failed {
                 RCErrorState("Couldn't Load Your Profile", message: "Check your connection and try again.", style: .card) { await model.load() }
             } else if let profile = model.profile {
-                SettingsRow("Username", note: AccountText.username(profile.username)) { change("Change", .username) }
+                SettingsRow("Username", note: AccountText.username(profile.username)) { change(profile.username == nil ? "Choose" : "Change", .username) }
                 SettingsRow("Display name and photo", note: profile.displayName) {
                     RCButton("Edit Profile", kind: .secondary, size: .small) { navigator.push(.profileEdit) }
                 }

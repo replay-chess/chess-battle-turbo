@@ -106,7 +106,7 @@ struct GamesPanel: View {
             HStack {
                 Text(verbatim: count).rcTextStyle(RCType.overline).foregroundStyle(RCColor.textSoft)
                 Spacer(minLength: RCSpacing.s8)
-                if model.isOwn, model.isMember {
+                if model.isOwn, model.isMember, games.total != 0 {
                     Button { navigator.push(.games()) } label: {
                         Text(verbatim: "Filters and Export").rcTextStyle(RCType.ui).underline().foregroundStyle(RCColor.text)
                             .frame(minHeight: RCSize.touchTarget).contentShape(.rect)
