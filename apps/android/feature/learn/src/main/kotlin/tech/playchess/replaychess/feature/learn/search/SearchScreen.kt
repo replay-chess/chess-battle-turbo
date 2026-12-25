@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -19,9 +18,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -53,6 +50,7 @@ import tech.playchess.replaychess.core.designsystem.theme.RcTheme
 import tech.playchess.replaychess.feature.learn.support.Centred
 import tech.playchess.replaychess.feature.learn.support.LearnColumn
 import tech.playchess.replaychess.feature.learn.support.LearnPage
+import tech.playchess.replaychess.feature.learn.support.LearnText
 import tech.playchess.replaychess.feature.learn.support.openForMember
 
 /** What can be done in the search. */
@@ -96,23 +94,33 @@ internal fun SearchScreen(start: String?) {
                 field.requestFocus()
             },
         ),
-        Modifier.focusRequester(field),
+        field,
     )
 }
 
 /** SY13: one field for everything. */
 @Composable
-internal fun SearchPageContent(state: SearchState, query: TextFieldState, actions: SearchActions, field: Modifier = Modifier) {
+internal fun SearchPageContent(
+    state: SearchState,
+    query: TextFieldState,
+    actions: SearchActions,
+    field: FocusRequester = remember { FocusRequester() },
+) {
     val focus = LocalFocusManager.current
     LearnPage {
         Column {
             Centred(MAX_WIDTH, Modifier.padding(horizontal = RcSpacing.screenMargin, vertical = RcSpacing.s12)) {
-                RcSearchField(query, "Search", field.fillMaxWidth().testTag("search-field"), "Positions, legends, pages") { focus.clearFocus() }
+                RcSearchField(
+                    query,
+                    "Search",
+                    Modifier.fillMaxWidth().focusRequester(field).testTag("search-field"),
+                    "Positions, legends, pages",
+                ) { focus.clearFocus() }
             }
             RcDivider()
-            // TalkBack hears how many there are.
-            Box(Modifier.semantics { state.announcement?.takeIf { !state.isSearching }?.let { contentDescription = it; liveRegion = LiveRegionMode.Polite } })
-            LearnColumn(rememberScrollState()) {
+            // TalkBack says the title of a pane when it changes: how many results there are.
+            val found = state.announcement?.takeIf { !state.isSearching }
+            LearnColumn(Modifier.semantics { found?.let { paneTitle = it } }) {
                 Centred(MAX_WIDTH, Modifier.padding(horizontal = RcSpacing.screenMargin, vertical = RcSpacing.s16)) { Content(state, actions) }
             }
         }
@@ -171,7 +179,7 @@ private fun Results(results: SearchState.Content.Results, actions: SearchActions
                         hit.title,
                         { actions.open(hit) },
                         Modifier.testTag("hit-${hit.ref}"),
-                        hit.subtitle.ifBlank { null },
+                        hit.subtitle.ifBlank { null }?.let(LearnText::breaking),
                         last = hit == results.hits.last(),
                         leading = { Picture(hit) },
                     )

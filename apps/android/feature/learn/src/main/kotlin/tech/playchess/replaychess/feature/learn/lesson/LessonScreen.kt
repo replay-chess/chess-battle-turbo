@@ -6,6 +6,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -78,7 +79,6 @@ import tech.playchess.replaychess.core.designsystem.component.RcOverline
 import tech.playchess.replaychess.core.designsystem.component.RcProgressBar
 import tech.playchess.replaychess.core.designsystem.component.RcSheet
 import tech.playchess.replaychess.core.designsystem.component.RcSkeleton
-import tech.playchess.replaychess.core.designsystem.component.RcSkeletonRegion
 import tech.playchess.replaychess.core.designsystem.component.RcText
 import tech.playchess.replaychess.core.designsystem.component.rcEdges
 import tech.playchess.replaychess.core.designsystem.generated.RcArt
@@ -96,6 +96,7 @@ import tech.playchess.replaychess.feature.learn.support.LearnButtons
 import tech.playchess.replaychess.feature.learn.support.LearnColumn
 import tech.playchess.replaychess.feature.learn.support.LearnWindow
 import tech.playchess.replaychess.feature.learn.support.LoadFailure
+import tech.playchess.replaychess.feature.learn.support.StageSkeleton
 import tech.playchess.replaychess.feature.learn.support.checkedKing
 import tech.playchess.replaychess.feature.learn.support.hasLargeText
 import tech.playchess.replaychess.feature.learn.support.openForMember
@@ -244,7 +245,7 @@ private fun Player(state: LessonState, lesson: Lesson, run: LessonRun, view: Les
     val transport: @Composable () -> Unit = { Transport(run, view, state.isFinishing, actions) }
     when {
         window.isWide(WIDE) -> Row(Modifier.fillMaxSize()) {
-            val board = minOf(RcSize.maxBoardPlay, window.width * 0.58f, window.height - 80.dp).coerceAtLeast(RcSize.minBoard)
+            val board = window.board()
             Column(Modifier.padding(horizontal = RcSpacing.s24).width(board)) {
                 Meta(lesson, view, margin = 0.dp)
                 Board(lesson, view, board, actions)
@@ -266,8 +267,7 @@ private fun Player(state: LessonState, lesson: Lesson, run: LessonRun, view: Les
         }
         else -> Column(Modifier.fillMaxSize()) {
             Meta(lesson, view, RcSpacing.screenMargin)
-            // The words need their place on a short phone too.
-            val board = minOf(window.width, window.height - 270.dp).coerceAtLeast(RcSize.minBoard)
+            val board = window.board()
             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { Board(lesson, view, board, actions) }
             Column(
                 Modifier
@@ -438,16 +438,17 @@ private fun Transport(run: LessonRun, view: LessonView, isFinishing: Boolean, ac
 }
 
 @Composable
-private fun LessonSkeleton(window: LearnWindow) = RcSkeletonRegion {
-    val board = minOf(window.width, window.height - 270.dp, RcSize.maxBoardPlay).coerceAtLeast(RcSize.minBoard)
-    Column(verticalArrangement = Arrangement.spacedBy(RcSpacing.s12)) {
-        RcSkeleton(Modifier.padding(start = RcSpacing.screenMargin, top = RcSpacing.s12).width(160.dp).height(12.dp))
-        RcSkeleton(Modifier.align(Alignment.CenterHorizontally).size(board))
-        if (!hasLargeText()) {
-            RcSkeleton(Modifier.padding(horizontal = RcSpacing.screenMargin).width(120.dp).height(12.dp))
-            RcSkeleton(Modifier.padding(horizontal = RcSpacing.screenMargin).fillMaxWidth().height(60.dp))
-        }
+private fun LessonSkeleton(window: LearnWindow) =
+    StageSkeleton(window.isWide(WIDE), window.board(), bar = 36.dp, PaddingValues(horizontal = RcSpacing.screenMargin)) {
+        RcSkeleton(Modifier.width(120.dp).height(12.dp))
+        RcSkeleton(Modifier.fillMaxWidth().height(60.dp))
     }
-}
+
+/** The words need their place on a short phone too. */
+private fun LearnWindow.board(): Dp = when {
+    isWide(WIDE) -> minOf(RcSize.maxBoardPlay, width * 0.58f, height - 80.dp)
+    hasLargeText -> width
+    else -> minOf(width, height - 270.dp)
+}.coerceAtLeast(RcSize.minBoard)
 
 private val WIDE = 700.dp

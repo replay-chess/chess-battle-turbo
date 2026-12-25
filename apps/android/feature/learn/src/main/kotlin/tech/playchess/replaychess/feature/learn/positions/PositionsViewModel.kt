@@ -25,7 +25,6 @@ import tech.playchess.replaychess.core.data.service.Haptics
 import tech.playchess.replaychess.core.data.service.ServerClock
 import tech.playchess.replaychess.core.data.service.SessionStore
 import tech.playchess.replaychess.core.data.service.SystemStatus
-import tech.playchess.replaychess.feature.learn.support.LearnText
 import tech.playchess.replaychess.feature.learn.support.Page
 import tech.playchess.replaychess.feature.learn.support.PageLoader
 import tech.playchess.replaychess.feature.learn.support.Viewer

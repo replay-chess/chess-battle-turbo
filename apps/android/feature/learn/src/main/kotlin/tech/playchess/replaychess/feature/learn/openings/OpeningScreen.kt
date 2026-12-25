@@ -50,8 +50,6 @@ import tech.playchess.replaychess.core.designsystem.component.RcIconButton
 import tech.playchess.replaychess.core.designsystem.component.RcIconButtonVariant
 import tech.playchess.replaychess.core.designsystem.component.RcOverline
 import tech.playchess.replaychess.core.designsystem.component.RcSkeleton
-import tech.playchess.replaychess.core.designsystem.component.RcSkeletonBoard
-import tech.playchess.replaychess.core.designsystem.component.RcSkeletonRegion
 import tech.playchess.replaychess.core.designsystem.component.RcText
 import tech.playchess.replaychess.core.designsystem.generated.RcArt
 import tech.playchess.replaychess.core.designsystem.generated.RcIcon
@@ -68,8 +66,10 @@ import tech.playchess.replaychess.feature.learn.support.LearnColumn
 import tech.playchess.replaychess.feature.learn.support.LearnPage
 import tech.playchess.replaychess.feature.learn.support.LearnText
 import tech.playchess.replaychess.feature.learn.support.LearnTransport
+import tech.playchess.replaychess.feature.learn.support.LearnWindow
 import tech.playchess.replaychess.feature.learn.support.LoadFailure
 import tech.playchess.replaychess.feature.learn.support.OfflineNote
+import tech.playchess.replaychess.feature.learn.support.StageSkeleton
 import tech.playchess.replaychess.feature.learn.support.learnRow
 import tech.playchess.replaychess.feature.learn.support.outlined
 import tech.playchess.replaychess.feature.learn.support.rememberStudyBoard
@@ -123,7 +123,7 @@ internal fun OpeningPage(state: OpeningState, actions: OpeningActions) {
     LearnPage(
         isRefreshing = page.isRefreshing,
         onRefresh = actions.refresh,
-        bottom = { if (state.page.value != null && !it.isWide(WIDE)) Transport(state, actions) },
+        bottom = { if (state.page.value != null && !it.isWide(WIDE)) Transport(state, actions, onGround = true, isNarrow = it.width < 380.dp) },
     ) { window ->
         LearnColumn {
             if (page.isOffline) OfflineNote(actions.refresh)
@@ -133,7 +133,7 @@ internal fun OpeningPage(state: OpeningState, actions: OpeningActions) {
                     Row(Modifier.padding(RcSpacing.screenMargin), Arrangement.spacedBy(RcSpacing.s32)) {
                         Column(Modifier.width(window.stageWidth(beside = 180.dp))) {
                             Stage(state, margin = 0.dp)
-                            Transport(state, actions, onGround = false)
+                            Transport(state, actions, onGround = false, isNarrow = false)
                         }
                         Words(state, opening, actions, margin = 0.dp, Modifier.weight(1f).padding(top = RcSpacing.s32))
                     }
@@ -155,7 +155,7 @@ internal fun OpeningPage(state: OpeningState, actions: OpeningActions) {
                     actions.refresh,
                     page.isRefreshing,
                 )
-                else -> OpeningSkeleton()
+                else -> OpeningSkeleton(window)
             }
         }
     }
@@ -245,7 +245,7 @@ private fun Legends(legends: List<OpeningLegend>, actions: OpeningActions, modif
 }
 
 @Composable
-private fun Transport(state: OpeningState, actions: OpeningActions, onGround: Boolean = true) {
+private fun Transport(state: OpeningState, actions: OpeningActions, onGround: Boolean, isNarrow: Boolean) {
     LearnTransport(
         onGround = onGround,
         leading = {
@@ -258,7 +258,11 @@ private fun Transport(state: OpeningState, actions: OpeningActions, onGround: Bo
         },
     ) {
         RcButton(
-            if (state.isPlaying) "Pause" else "Play the Line",
+            when {
+                state.isPlaying -> "Pause"
+                isNarrow -> "Play Line"
+                else -> "Play the Line"
+            },
             actions.togglePlay,
             it.testTag("opening-play-line"),
             RcButtonVariant.Secondary,
@@ -273,15 +277,13 @@ private fun Step(icon: RcIcon, label: String, enabled: Boolean, onClick: () -> U
     RcIconButton(icon, label, variant = RcIconButtonVariant.Outline, enabled = enabled, onClick = onClick)
 
 @Composable
-private fun OpeningSkeleton() = RcSkeletonRegion {
-    Column(verticalArrangement = Arrangement.spacedBy(RcSpacing.s16)) {
-        RcSkeletonBoard(Modifier.padding(top = RcSpacing.s32))
-        Column(Modifier.padding(horizontal = RcSpacing.screenMargin), Arrangement.spacedBy(RcSpacing.s12)) {
-            RcSkeleton(Modifier.width(240.dp).height(30.dp))
-            RcSkeleton(Modifier.width(200.dp).height(12.dp))
-            RcSkeleton(Modifier.fillMaxWidth().height(RcSize.touchTarget))
-            RcSkeleton(Modifier.fillMaxWidth().height(60.dp))
-        }
+private fun OpeningSkeleton(window: LearnWindow) {
+    val isWide = window.isWide(WIDE)
+    StageSkeleton(isWide, if (isWide) window.stageWidth(beside = 180.dp) else window.width, bar = RcSpacing.s32) {
+        RcSkeleton(Modifier.width(240.dp).height(30.dp))
+        RcSkeleton(Modifier.width(200.dp).height(12.dp))
+        RcSkeleton(Modifier.fillMaxWidth().height(RcSize.touchTarget))
+        RcSkeleton(Modifier.fillMaxWidth().height(60.dp))
     }
 }
 

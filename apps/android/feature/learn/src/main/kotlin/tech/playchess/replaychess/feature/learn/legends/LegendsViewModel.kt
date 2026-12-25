@@ -20,7 +20,6 @@ import tech.playchess.replaychess.core.data.api.CatalogApi
 import tech.playchess.replaychess.core.data.model.EraKey
 import tech.playchess.replaychess.core.data.model.LegendCard
 import tech.playchess.replaychess.core.data.route.LearnSection
-import tech.playchess.replaychess.core.data.route.LegendEra
 import tech.playchess.replaychess.core.data.service.Analytics
 import tech.playchess.replaychess.core.data.service.SessionStore
 import tech.playchess.replaychess.core.data.service.SystemStatus

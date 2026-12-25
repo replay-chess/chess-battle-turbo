@@ -39,8 +39,6 @@ import tech.playchess.replaychess.core.designsystem.component.RcButtonVariant
 import tech.playchess.replaychess.core.designsystem.component.RcEmptyState
 import tech.playchess.replaychess.core.designsystem.component.RcOverline
 import tech.playchess.replaychess.core.designsystem.component.RcSkeleton
-import tech.playchess.replaychess.core.designsystem.component.RcSkeletonBoard
-import tech.playchess.replaychess.core.designsystem.component.RcSkeletonRegion
 import tech.playchess.replaychess.core.designsystem.component.RcSkeletonText
 import tech.playchess.replaychess.core.designsystem.component.RcTag
 import tech.playchess.replaychess.core.designsystem.component.RcTagStyle
@@ -58,8 +56,10 @@ import tech.playchess.replaychess.feature.learn.support.LearnActions
 import tech.playchess.replaychess.feature.learn.support.LearnColumn
 import tech.playchess.replaychess.feature.learn.support.LearnPage
 import tech.playchess.replaychess.feature.learn.support.LearnText
+import tech.playchess.replaychess.feature.learn.support.LearnWindow
 import tech.playchess.replaychess.feature.learn.support.LoadFailure
 import tech.playchess.replaychess.feature.learn.support.OfflineNote
+import tech.playchess.replaychess.feature.learn.support.StageSkeleton
 import tech.playchess.replaychess.feature.learn.support.openForMember
 import tech.playchess.replaychess.feature.learn.support.stageWidth
 
@@ -140,7 +140,7 @@ internal fun PositionPage(state: PositionState, actions: PositionActions) {
                     actions.refresh,
                     page.isRefreshing,
                 )
-                else -> PositionSkeleton()
+                else -> PositionSkeleton(window)
             }
         }
     }
@@ -198,14 +198,12 @@ private fun Words(state: PositionState, position: PositionDetail, actions: Posit
 }
 
 @Composable
-private fun PositionSkeleton() = RcSkeletonRegion {
-    Column(verticalArrangement = Arrangement.spacedBy(RcSpacing.s16)) {
-        RcSkeletonBoard(Modifier.padding(vertical = RcSize.playerBar))
-        Column(Modifier.padding(horizontal = RcSpacing.screenMargin), Arrangement.spacedBy(RcSpacing.s12)) {
-            RcSkeleton(Modifier.width(160.dp).height(11.dp))
-            RcSkeleton(Modifier.width(240.dp).height(34.dp))
-            RcSkeleton(Modifier.width(200.dp).height(22.dp))
-            RcSkeletonText()
-        }
+private fun PositionSkeleton(window: LearnWindow) {
+    val isWide = window.isWide(700.dp)
+    StageSkeleton(isWide, if (isWide) window.stageWidth(beside = 160.dp) else window.width, bar = RcSize.playerBar) {
+        RcSkeleton(Modifier.width(160.dp).height(11.dp))
+        RcSkeleton(Modifier.width(240.dp).height(34.dp))
+        RcSkeleton(Modifier.width(200.dp).height(22.dp))
+        RcSkeletonText()
     }
 }

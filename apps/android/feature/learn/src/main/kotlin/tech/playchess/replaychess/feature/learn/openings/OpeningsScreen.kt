@@ -100,7 +100,7 @@ internal fun OpeningsPage(state: OpeningsState, query: TextFieldState, actions: 
     LaunchedEffect(state.family) { if (list.firstVisibleItemIndex > 0) list.scrollToItem(0) }
     LearnPage(isRefreshing = state.isRefreshing, onRefresh = actions.refresh) {
         LearnGrid(list, minCard = 300.dp) {
-            if (state.isOffline) wide("offline") { OfflineNote(actions.refresh) }
+            if (state.isOffline) wide("offline") { OfflineNote(actions.refresh, Modifier.padding(bottom = RcSpacing.s8)) }
             wide("header") { Header(state.family) }
             if (state.error != null) {
                 wide("error") {

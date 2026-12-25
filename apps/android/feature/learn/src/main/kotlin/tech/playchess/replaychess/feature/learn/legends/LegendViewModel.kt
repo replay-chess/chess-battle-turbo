@@ -60,7 +60,7 @@ internal data class LegendState(
 
     /** "Lessons with Morphy · 2 of 5" */
     val lessonsLabel: String
-        get() = "Lessons with ${page.value?.let(::short).orEmpty()}" + progress?.let { " · ${it.done} of ${it.total}" }.orEmpty()
+        get() = "Lessons with ${page.value?.let(::short).orEmpty()}" + progress?.let { " · ${it.done} of ${it.total}" }.orEmpty().let(LearnText::breaking)
 
     /** The best result of a member in a lesson. */
     fun stars(lesson: String): Int? = progress?.lessons?.firstOrNull { it.slug == lesson }?.bestStars?.takeIf { it > 0 }

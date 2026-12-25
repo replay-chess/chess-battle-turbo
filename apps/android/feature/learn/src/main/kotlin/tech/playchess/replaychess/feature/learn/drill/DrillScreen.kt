@@ -1,7 +1,6 @@
 package tech.playchess.replaychess.feature.learn.drill
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -46,7 +45,6 @@ import tech.playchess.replaychess.core.designsystem.component.RcButtonVariant
 import tech.playchess.replaychess.core.designsystem.component.RcEmptyState
 import tech.playchess.replaychess.core.designsystem.component.RcProgressBar
 import tech.playchess.replaychess.core.designsystem.component.RcSkeleton
-import tech.playchess.replaychess.core.designsystem.component.RcSkeletonRegion
 import tech.playchess.replaychess.core.designsystem.component.RcText
 import tech.playchess.replaychess.core.designsystem.generated.RcArt
 import tech.playchess.replaychess.core.designsystem.generated.RcIcon
@@ -62,6 +60,7 @@ import tech.playchess.replaychess.feature.learn.support.LearnButtons
 import tech.playchess.replaychess.feature.learn.support.LearnColumn
 import tech.playchess.replaychess.feature.learn.support.LearnWindow
 import tech.playchess.replaychess.feature.learn.support.LoadFailure
+import tech.playchess.replaychess.feature.learn.support.StageSkeleton
 import tech.playchess.replaychess.feature.learn.support.Visitor
 import tech.playchess.replaychess.feature.learn.support.checkedKing
 import tech.playchess.replaychess.feature.learn.support.hasLargeText
@@ -154,7 +153,7 @@ internal fun DrillPage(state: DrillState, actions: DrillActions) {
                     actions.refresh,
                     page.isRefreshing,
                 )
-                else -> DrillSkeleton(window.phoneBoard())
+                else -> DrillSkeleton(window)
             }
         }
     }
@@ -287,17 +286,11 @@ private fun Buttons(state: DrillState, run: DrillRun, actions: DrillActions) {
 }
 
 @Composable
-private fun DrillSkeleton(board: Dp) = RcSkeletonRegion {
-    Column(verticalArrangement = Arrangement.spacedBy(RcSpacing.s16)) {
-        Box(Modifier.fillMaxWidth().padding(vertical = RcSize.playerBarCompact), contentAlignment = Alignment.Center) {
-            RcSkeleton(Modifier.width(board).height(board))
-        }
-        if (!hasLargeText()) {
-            Column(Modifier.padding(horizontal = RcSpacing.screenMargin), Arrangement.spacedBy(RcSpacing.s12)) {
-                RcSkeleton(Modifier.width(220.dp).height(14.dp))
-                RcSkeleton(Modifier.fillMaxWidth().height(56.dp))
-            }
-        }
+private fun DrillSkeleton(window: LearnWindow) {
+    val isWide = window.isWide(WIDE)
+    StageSkeleton(isWide, if (isWide) window.stageWidth(beside = 180.dp) else window.phoneBoard(), bar = RcSize.playerBarCompact) {
+        RcSkeleton(Modifier.width(220.dp).height(14.dp))
+        RcSkeleton(Modifier.fillMaxWidth().height(56.dp))
     }
 }
 

@@ -16,8 +16,8 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import tech.playchess.replaychess.core.chess.rules.INITIAL_FEN
 import tech.playchess.replaychess.core.chess.game.MoveText
+import tech.playchess.replaychess.core.chess.rules.INITIAL_FEN
 import tech.playchess.replaychess.core.chess.rules.Side
 import tech.playchess.replaychess.core.chess.rules.UciMove
 import tech.playchess.replaychess.core.chess.train.OpeningLine

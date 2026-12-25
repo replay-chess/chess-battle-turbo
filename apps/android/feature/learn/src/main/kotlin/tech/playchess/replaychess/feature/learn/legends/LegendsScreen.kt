@@ -61,6 +61,7 @@ import tech.playchess.replaychess.feature.learn.support.LearnText
 import tech.playchess.replaychess.feature.learn.support.LegendPortrait
 import tech.playchess.replaychess.feature.learn.support.LoadFailure
 import tech.playchess.replaychess.feature.learn.support.OfflineNote
+import tech.playchess.replaychess.feature.learn.support.hasLargeText
 import tech.playchess.replaychess.feature.learn.support.wide
 
 @Composable
@@ -96,7 +97,7 @@ internal fun LegendsPage(
     val page = state.page
     LearnPage(isRefreshing = page.isRefreshing, onRefresh = onRefresh) {
         LearnGrid(rememberLazyGridState(), minCard = 232.dp) {
-            if (page.isOffline) wide("offline") { OfflineNote(onRefresh) }
+            if (page.isOffline) wide("offline") { OfflineNote(onRefresh, Modifier.padding(bottom = RcSpacing.s8)) }
             wide("header") {
                 RcPageHeader(
                     "Play through the games that shaped chess",
@@ -206,7 +207,8 @@ internal fun LegendRow(legend: LegendCard, showsLessons: Boolean, modifier: Modi
         Row(horizontalArrangement = Arrangement.spacedBy(RcSpacing.s12), verticalAlignment = Alignment.CenterVertically) {
             LegendPortrait(legend.name, legend.portrait?.url96, size = 44.dp)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(RcSpacing.s2)) {
-                RcText(legend.name, RcTextRole.Wordmark)
+                // The wordmark role stops growing with the text size of the phone.
+                RcText(legend.name, if (hasLargeText()) RcTextRole.CardSerif else RcTextRole.Wordmark)
                 RcText(LearnText.breaking(LearnText.legendMeta(legend)), RcTextRole.Rating, color = soft)
                 RcText(LearnText.breaking(LearnText.legendCounts(legend, showsLessons)), RcTextRole.Rating, color = soft)
             }

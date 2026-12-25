@@ -26,8 +26,9 @@ internal object LearnText {
     fun line(vararg parts: String?): String =
         parts.mapNotNull { it?.trim() }.filter(String::isNotEmpty).joinToString(" · ")
 
-    /** The same line for a place where it may break: a line never begins with the dot. */
-    fun breaking(line: String): String = line.replace(" · ", "\u00A0· ")
+    /** The same line for a place where it may break: never before a dot, and a short part ("1 lesson") stays whole. */
+    fun breaking(line: String): String =
+        line.split(" · ").joinToString("\u00A0· ") { if (it.length <= SHORT_PART) it.replace(' ', '\u00A0') else it }
 
     // Legends
 
@@ -120,6 +121,7 @@ internal object LearnText {
     private fun tokens(text: String): List<String> = folded(text).split(' ', '-', '\'', '’', '.').filter(String::isNotEmpty)
 
     private const val MOST_QUERY = 64
+    private const val SHORT_PART = 14
     private val Spaces = Regex("""\s+""")
     private val Accents = Regex("""\p{M}+""")
     private val Hump = Regex("""([a-z0-9])([A-Z])""")

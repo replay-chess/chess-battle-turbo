@@ -22,7 +22,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -48,8 +48,6 @@ import tech.playchess.replaychess.core.designsystem.component.RcEmptyState
 import tech.playchess.replaychess.core.designsystem.component.RcOverline
 import tech.playchess.replaychess.core.designsystem.component.RcSheet
 import tech.playchess.replaychess.core.designsystem.component.RcSkeleton
-import tech.playchess.replaychess.core.designsystem.component.RcSkeletonBoard
-import tech.playchess.replaychess.core.designsystem.component.RcSkeletonRegion
 import tech.playchess.replaychess.core.designsystem.component.RcSkeletonRow
 import tech.playchess.replaychess.core.designsystem.component.RcTag
 import tech.playchess.replaychess.core.designsystem.component.RcText
@@ -65,12 +63,13 @@ import tech.playchess.replaychess.feature.learn.support.LearnButtons
 import tech.playchess.replaychess.feature.learn.support.LearnColumn
 import tech.playchess.replaychess.feature.learn.support.LearnPage
 import tech.playchess.replaychess.feature.learn.support.LearnText
+import tech.playchess.replaychess.feature.learn.support.LearnWindow
 import tech.playchess.replaychess.feature.learn.support.LoadFailure
 import tech.playchess.replaychess.feature.learn.support.OfflineNote
+import tech.playchess.replaychess.feature.learn.support.StageSkeleton
 import tech.playchess.replaychess.feature.learn.support.hasLargeText
 import tech.playchess.replaychess.feature.learn.support.learnRow
 import tech.playchess.replaychess.feature.learn.support.openForMember
-import tech.playchess.replaychess.feature.learn.support.readAsOne
 
 /** What can be done with the positions. */
 internal class PositionsActions(
@@ -123,10 +122,10 @@ internal fun PositionsPage(state: PositionsState, actions: PositionsActions) {
             // The board is above the list on a phone.
             if (!isWide) scope.launch { scroll.animateScrollTo(0) }
         }
-        LearnColumn(scroll) {
+        LearnColumn(state = scroll) {
             if (page.isOffline) OfflineNote(actions.refresh)
             when {
-                page.value == null && page.error == null -> PositionsSkeleton()
+                page.value == null && page.error == null -> PositionsSkeleton(window, isWide)
                 page.value == null -> LoadFailure(
                     page.error!!,
                     "Failed to Fetch the Positions",
@@ -142,7 +141,7 @@ internal fun PositionsPage(state: PositionsState, actions: PositionsActions) {
                 )
                 isWide -> Centred(1_180.dp) {
                     Row(Modifier.padding(RcSpacing.screenMargin), Arrangement.spacedBy(RcSpacing.s24)) {
-                        state.selected?.let { Preview(it, isWide = true, Modifier.width(minOf(RcSize.maxBoardReview, window.width * 0.52f))) }
+                        state.selected?.let { Preview(it, isWide = true, Modifier.width(window.boardBesideList())) }
                         PositionList(state, actions, choose, Modifier.weight(1f)) { isFiltering = true }
                     }
                 }
@@ -299,10 +298,10 @@ private fun ThemeSheet(state: PositionsState, actions: PositionsActions, onClose
 }
 
 @Composable
-private fun PositionsSkeleton() = RcSkeletonRegion {
-    Column(verticalArrangement = Arrangement.spacedBy(RcSpacing.s16)) {
-        RcSkeletonBoard()
-        RcSkeleton(Modifier.padding(horizontal = RcSpacing.screenMargin).width(220.dp).height(26.dp))
+private fun PositionsSkeleton(window: LearnWindow, isWide: Boolean) =
+    StageSkeleton(isWide, if (isWide) window.boardBesideList() else window.width, bar = 0.dp) {
+        RcSkeleton(Modifier.width(220.dp).height(26.dp))
         repeat(4) { RcSkeletonRow() }
     }
-}
+
+private fun LearnWindow.boardBesideList(): Dp = minOf(RcSize.maxBoardReview, width * 0.52f)

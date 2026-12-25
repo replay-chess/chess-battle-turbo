@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -62,6 +63,8 @@ import tech.playchess.replaychess.core.designsystem.component.RcBanner
 import tech.playchess.replaychess.core.designsystem.component.RcBannerTone
 import tech.playchess.replaychess.core.designsystem.component.RcErrorState
 import tech.playchess.replaychess.core.designsystem.component.RcIconButton
+import tech.playchess.replaychess.core.designsystem.component.RcSkeletonBoard
+import tech.playchess.replaychess.core.designsystem.component.RcSkeletonRegion
 import tech.playchess.replaychess.core.designsystem.component.RcText
 import tech.playchess.replaychess.core.designsystem.component.RcTopBar
 import tech.playchess.replaychess.core.designsystem.component.rcEdges
@@ -142,8 +145,37 @@ private fun Refreshable(isRefreshing: Boolean, onRefresh: () -> Unit, content: @
 
 /** A page that is one column of blocks. */
 @Composable
-internal fun LearnColumn(state: ScrollState = rememberScrollState(), content: @Composable ColumnScope.() -> Unit) {
-    Column(Modifier.fillMaxSize().verticalScroll(state), content = content)
+internal fun LearnColumn(
+    modifier: Modifier = Modifier,
+    state: ScrollState = rememberScrollState(),
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    Column(modifier.fillMaxSize().verticalScroll(state), content = content)
+}
+
+/** A board of the size it will have, and its [words], while they load. */
+@Composable
+internal fun StageSkeleton(
+    isWide: Boolean,
+    board: Dp,
+    bar: Dp,
+    margin: PaddingValues = PaddingValues(RcSpacing.screenMargin),
+    words: @Composable ColumnScope.() -> Unit,
+) = RcSkeletonRegion {
+    val gaps = Arrangement.spacedBy(RcSpacing.s12)
+    if (isWide) {
+        Centred(1_120.dp) {
+            Row(Modifier.padding(margin), Arrangement.spacedBy(RcSpacing.s32)) {
+                RcSkeletonBoard(Modifier.width(board).padding(vertical = bar))
+                Column(Modifier.weight(1f).padding(top = bar), gaps, content = words)
+            }
+        }
+    } else {
+        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+            RcSkeletonBoard(Modifier.width(board).padding(vertical = bar))
+            Column(Modifier.fillMaxWidth().padding(margin), gaps, content = words)
+        }
+    }
 }
 
 /** A page of cards: one column on a phone, up to four on a tablet. */
@@ -248,7 +280,6 @@ internal fun LoadFailure(
     body: String,
     onRetry: () -> Unit,
     isRetrying: Boolean = false,
-    modifier: Modifier = Modifier,
     link: RcAction? = null,
 ) {
     val retry = RcAction("Try Again", RcIcon.Retry, loading = isRetrying, onClick = onRetry)
@@ -256,15 +287,14 @@ internal fun LoadFailure(
         error.isConnectionProblem -> RcErrorState(
             "You’re Offline",
             "This page isn’t on your phone yet. Connect to the internet and try again.",
-            modifier,
             art = RcArt.Offline,
             icon = RcIcon.Offline,
             action = retry,
             link = link,
         )
         error.code == ApiErrorCode.RATE_LIMITED || error.code == ApiErrorCode.FAIR_USE_LIMIT ->
-            RcErrorState("Too Many Requests", "Wait a moment, then try again.", modifier, action = retry, link = link)
-        else -> RcErrorState(title, body, modifier, action = retry, link = link)
+            RcErrorState("Too Many Requests", "Wait a moment, then try again.", action = retry, link = link)
+        else -> RcErrorState(title, body, action = retry, link = link)
     }
 }
 

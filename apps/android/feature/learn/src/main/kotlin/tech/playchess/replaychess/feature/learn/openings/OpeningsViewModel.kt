@@ -77,7 +77,7 @@ internal data class OpeningsState(
             }
             is Status.NoMatch -> null
             is Status.SearchFailed ->
-                "Couldn’t search the openings." + status.retryAfterSeconds?.let { " Try again in ${maxOf(1, it)} s." }.orEmpty()
+                "Couldn’t search the openings." + status.retryAfterSeconds?.let { " Try again in ${maxOf(1, it)}\u00A0s." }.orEmpty()
         }
 }
 

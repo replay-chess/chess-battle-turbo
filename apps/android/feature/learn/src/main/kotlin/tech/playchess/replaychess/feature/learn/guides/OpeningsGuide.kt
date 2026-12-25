@@ -201,7 +201,7 @@ internal fun OpeningsGuidePage(opening: Page<OpeningDetail>, actions: OpeningsGu
     /** Where each part begins. */
     val places = remember { mutableStateMapOf<Int, Int>() }
     LearnPage {
-        LearnColumn(scroll) {
+        LearnColumn(state = scroll) {
             Centred(640.dp + RcSpacing.screenMargin * 2) {
                 Column(Modifier.padding(RcSpacing.screenMargin), Arrangement.spacedBy(RcSpacing.s32)) {
                     RcPageHeader("Learn plans, not move lists", overline = "Guide · Openings", padding = PaddingValues())
