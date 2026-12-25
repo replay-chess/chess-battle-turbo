@@ -298,6 +298,8 @@ private fun PlayerSeat(
             picture = rememberPicture(seat.avatarUrl),
             seed = seat.ref ?: name,
             style = if (seat.isBot) RcAvatarStyle.Neutral else RcAvatarStyle.Gradient,
+            // Not "E1" for "Engine 1200".
+            initials = "E".takeIf { seat.isBot && playsAs == null },
         ),
         boardEdge = if (isTop) BoardEdge.Bottom else BoardEdge.Top,
         note = GameCopy.note(bar, showsMaterial, isNarrow = layout.seat < NARROW_SEAT * LocalDensity.current.fontScale.coerceIn(1f, RC_CHROME_MAX_FONT_SCALE)),

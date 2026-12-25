@@ -21,6 +21,7 @@ import tech.playchess.replaychess.feature.game.copy.GameCopy
 import tech.playchess.replaychess.feature.game.copy.GameSpeech
 import tech.playchess.replaychess.feature.game.copy.ResultText
 import tech.playchess.replaychess.feature.game.copy.Seats
+import tech.playchess.replaychess.feature.game.model.GameStage
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
@@ -157,6 +158,9 @@ class GameCopyTest {
             "Game over. Victory. You won by checkmate. Checkmate · move 4.",
             GameSpeech.ended(result(GameScreenState.OverCheckmateWin)),
         )
+        assertEquals("More: Flip Board, Sound on, Board settings", GameSpeech.more(null, isSoundOn = true))
+        assertEquals("More: Resign, Flip Board, Sound off, Board settings", GameSpeech.more(GameStage.Question.Resign, isSoundOn = false))
+        assertEquals("More: Abort Game, Flip Board, Sound on, Board settings", GameSpeech.more(GameStage.Question.Abort, isSoundOn = true))
     }
 
     @Test

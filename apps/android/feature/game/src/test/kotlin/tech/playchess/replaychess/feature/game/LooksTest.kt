@@ -9,7 +9,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onRoot
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -94,7 +96,11 @@ class LooksTest(private val form: String, private val name: String) {
         compose.waitForIdle()
         val file = "build/looks/${form.lowercase()}/$name.png"
         // A question is a window of its own.
-        if (stage.question != null) return captureScreenRoboImage(file)
+        if (stage.question != null) {
+            // The same for that window: drawn once here, so that the picture of the screen is not blank.
+            compose.onAllNodes(isRoot()).onLast().captureToImage()
+            return captureScreenRoboImage(file)
+        }
         // Not `onRoot().captureRoboImage`: that one takes a blank picture when the window has not drawn its first frame yet.
         compose.onRoot().captureToImage().asAndroidBitmap().captureRoboImage(file)
     }

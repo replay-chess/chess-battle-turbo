@@ -109,7 +109,8 @@ internal class BotGames @Inject constructor(
 
     /** [account]: whose game it is. With somebody else signed in nothing is sent. */
     private suspend fun send(ref: String, body: CompleteBody, account: String): Delivery = try {
-        answers[ref] = api.send(PlayApi.complete(ref, body.toModel()).copy(account = account)).data
+        val answer = api.send(PlayApi.complete(ref, body.toModel()).copy(account = account)).data
+        if (auth.user.value.accountId == account) answers[ref] = answer
         // The copy for reading without a network still shows a running game.
         scope.launch { fetch(ref) }
         Delivery.Saved
@@ -132,6 +133,9 @@ internal class BotGames @Inject constructor(
         // An end that did not get through while the screen was open.
         scope.launch(Dispatchers.Main.immediate) { flush() }
     }
+
+    /** The next person on this phone starts with nothing. */
+    fun forget() = answers.clear()
 
     /** One try for each end that waits, and the end of journals that nobody needs any more. */
     suspend fun flush() = flushing.withLock {

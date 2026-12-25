@@ -217,6 +217,42 @@ class GameStageTest {
         assertTrue(eventually { stage.review.facts?.status == AnalysisStatus.Queued })
         assertIs<GameOverModel.Primary.Analysing>(stage.overModel.primary)
         assertEquals(AppRoute.Review(stage.ref, source = "game_over"), stage.reviewRoute)
+        // The next person on this phone.
+        world.bots.forget()
+        assertNull(stage.completed)
+    }
+
+    @Test
+    fun `an answer that comes after a sign-out is not kept`() = test {
+        lateinit var world: World
+        world = world(
+            answer = {
+                if (it.path.endsWith("complete")) COMPLETED.also { world.auth.signOut() } else fixtures(it)
+            },
+        )
+        val stage = device(world)
+        stage.controller.resign()
+        assertTrue(eventually { world.api.sentTo("complete").isNotEmpty() })
+        settle(1_000)
+        assertNull(stage.completed)
+    }
+
+    @Test
+    fun `the way out of a game is in the menu, and the button says which one`() = test {
+        val world = world()
+        fun wayOut(state: GameScreenState): GameStage.Question? {
+            val stage = world.stage(StillController(gameIn(state)!!), backgroundScope)
+            return stage.wayOut(stage.controller.game.viewState(stage.controller.now))
+        }
+        assertEquals(GameStage.Question.Resign, wayOut(GameScreenState.YourMove))
+        assertEquals(GameStage.Question.Resign, wayOut(GameScreenState.TheirMove))
+        assertEquals(GameStage.Question.Abort, wayOut(GameScreenState.Abort))
+        assertNull(wayOut(GameScreenState.Study))
+        assertNull(wayOut(GameScreenState.Spectate))
+        assertNull(wayOut(GameScreenState.OverResignWin))
+        // Against the engine a game can be given up without a result until both have moved.
+        val bot = device(world, "cmhhzd6ogh2vyuyd4dyi8mrq9")
+        assertEquals(GameStage.Question.Abort, bot.wayOut(bot.controller.game.viewState(bot.controller.now)))
     }
 
     @Test

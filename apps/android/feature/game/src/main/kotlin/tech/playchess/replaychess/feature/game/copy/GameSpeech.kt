@@ -2,6 +2,7 @@ package tech.playchess.replaychess.feature.game.copy
 
 import tech.playchess.replaychess.core.board.game.RcResultOutcome
 import tech.playchess.replaychess.core.chess.rules.Side
+import tech.playchess.replaychess.feature.game.model.GameStage
 
 /** What TalkBack says when the game changes (docs/native/analysis/03 section 15). */
 internal object GameSpeech {
@@ -31,6 +32,16 @@ internal object GameSpeech {
 
     fun move(san: String, by: Side, seats: Seats): String =
         "${if (!seats.isSpectator && by == seats.me) "You" else seats.names[by]}: ${san(san)}."
+
+    /** The button "More" names what matters in its menu. */
+    fun more(wayOut: GameStage.Question?, isSoundOn: Boolean): String {
+        val end = when (wayOut) {
+            GameStage.Question.Abort -> "Abort Game, "
+            GameStage.Question.Resign -> "Resign, "
+            else -> ""
+        }
+        return "More: ${end}Flip Board, Sound ${if (isSoundOn) "on" else "off"}, Board settings"
+    }
 
     fun ended(result: ResultText): String {
         val heading = if (result.outcome == RcResultOutcome.Watched) "" else "${result.heading}. "

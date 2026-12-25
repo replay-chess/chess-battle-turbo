@@ -152,80 +152,95 @@ private fun Questions(stage: GameStage) {
 private fun ask(title: String, text: String, confirm: String, onConfirm: () -> Unit) =
     RcDialog(title, text, confirm, onConfirm, dismissLabel = "Keep Playing", destructive = true)
 
+private class MenuRow(
+    val title: String,
+    val icon: RcIcon,
+    val value: String? = null,
+    val note: String? = null,
+    val isDanger: Boolean = false,
+    val onClick: () -> Unit,
+)
+
 /** "More": what a game needs now and then. */
 @Composable
 private fun MoreMenu(stage: GameStage, view: GameViewState, leave: (() -> Unit) -> Unit) {
+    val state = stage.state
+    val legend = stage.legend
+    val position = state.position
+    val rows = menu(stage, view, leave)
+    Column {
+        if (legend != null) Head(stage, legend) else if (position != null) Head(position)
+        Column(Modifier.bleed(RcSpacing.sheetPadding)) {
+            rows.forEach { row ->
+                RcSettingsRow(
+                    row.title,
+                    row.onClick,
+                    icon = row.icon,
+                    value = row.value,
+                    note = row.note,
+                    chevron = false,
+                    destructive = row.isDanger,
+                    last = row === rows.last(),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun menu(stage: GameStage, view: GameViewState, leave: (() -> Unit) -> Unit): List<MenuRow> = buildList {
     val services = stage.services
     val navigator = LocalNavigator.current
     val isPlaying = stage.controller.game.isPlayingNow
     val state = stage.state
-    val legend = stage.legend
     val sound = services.prefs.preferences.collectAsState().value.sound
     val isSoundOn = sound.volume > 0 && sound.board
+    val own = services.session.state.collectAsState().value.me?.user?.ref
 
-    @Composable
-    fun row(title: String, icon: RcIcon, value: String? = null, note: String? = null, isLast: Boolean = false, onClick: () -> Unit) =
-        RcSettingsRow(title, onClick, icon = icon, value = value, note = note, chevron = false, last = isLast)
-
-    Column {
-        val position = state.position
-        if (legend != null) Head(stage, legend) else if (position != null) Head(position)
-        Column(Modifier.bleed(RcSpacing.sheetPadding)) {
-            if (state.moves.isNotEmpty()) row("Moves", RcIcon.MoveList) { stage.sheet = GameStage.Sheet.Moves }
-            row("Flip Board", RcIcon.FlipBoard) {
-                stage.isFlipped = !stage.isFlipped
-                stage.sheet = null
+    if (state.moves.isNotEmpty()) add(MenuRow("Moves", RcIcon.MoveList) { stage.sheet = GameStage.Sheet.Moves })
+    add(
+        MenuRow("Flip Board", RcIcon.FlipBoard) {
+            stage.isFlipped = !stage.isFlipped
+            stage.sheet = null
+        },
+    )
+    val bot = stage.device?.bot
+    if (stage.legend != null && isPlaying && bot != null) {
+        val isOn = bot.allowsAssists
+        add(
+            MenuRow("Hints and Undo", RcIcon.Hint, if (isOn) "On" else "Off", LegendCopy.ASSISTS_NOTE.takeIf { !isOn }) { bot.setAssists(!isOn) },
+        )
+        if (isOn) add(MenuRow("Restart", RcIcon.Rematch) { leave { stage.question = GameStage.Question.Restart } })
+    }
+    add(
+        MenuRow("Sound", if (isSoundOn) RcIcon.SoundOn else RcIcon.SoundOff, if (isSoundOn) "On" else "Off") {
+            services.prefs.update { all ->
+                val volume = if (!isSoundOn && all.sound.volume == 0) SoundPreferences().volume else all.sound.volume
+                all.copy(sound = all.sound.copy(board = !isSoundOn, volume = volume))
             }
-            val bot = stage.device?.bot
-            if (legend != null && isPlaying && bot != null) {
-                val isOn = bot.allowsAssists
-                row("Hints and Undo", RcIcon.Hint, if (isOn) "On" else "Off", LegendCopy.ASSISTS_NOTE.takeIf { !isOn }) { bot.setAssists(!isOn) }
-                if (isOn) row("Restart", RcIcon.Rematch) { leave { stage.question = GameStage.Question.Restart } }
-            }
-            row("Sound", if (isSoundOn) RcIcon.SoundOn else RcIcon.SoundOff, if (isSoundOn) "On" else "Off") {
-                services.prefs.update { all ->
-                    val volume = if (!isSoundOn && all.sound.volume == 0) SoundPreferences().volume else all.sound.volume
-                    all.copy(sound = all.sound.copy(board = !isSoundOn, volume = volume))
-                }
-                if (!isSoundOn) services.sounds.play(SoundCue.Move, byOpponent = false)
-            }
-            row("Board settings", RcIcon.SettingsBoard) { stage.sheet = GameStage.Sheet.Board }
-            if (!isPlaying && !stage.isBot) {
-                val own = services.session.state.collectAsState().value.me?.user?.ref
-                for (player in listOf(state.players.w, state.players.b)) {
-                    val ref = player.ref ?: continue
-                    if (player.isBot || ref == own) continue
-                    row("Profile of ${player.displayName}", RcIcon.TabProfile) { leave { navigator.push(AppRoute.PlayerByRef(ref)) } }
-                }
-            }
-            if (stage.mySide == null || state.phase == GameTurnPhase.Ended) {
-                row("Share or Download This Game", RcIcon.Share) { stage.sheet = GameStage.Sheet.Share }
-            }
-            val opponent = state.players[stage.seats.opponentSide].ref
-            if (stage.mySide != null && !stage.isBot && opponent != null) {
-                val target = ReportTarget.Game(stage.ref, opponent, stage.seats.opponent)
-                row("Report This Game", RcIcon.Report, isLast = !isPlaying) { leave { navigator.present(AppRoute.Report(target)) } }
-            }
-            if (isPlaying && (view.actions == GameViewState.Actions.Abort || bot?.canAbort == true)) {
-                RcSettingsRow(
-                    "Abort Game",
-                    { leave { stage.question = GameStage.Question.Abort } },
-                    icon = RcIcon.Close,
-                    chevron = false,
-                    destructive = true,
-                    last = true,
-                )
-            } else if (isPlaying && state.phase == GameTurnPhase.Playing) {
-                RcSettingsRow(
-                    "Resign…",
-                    { leave { stage.question = GameStage.Question.Resign } },
-                    icon = RcIcon.Resign,
-                    chevron = false,
-                    destructive = true,
-                    last = true,
-                )
-            }
+            if (!isSoundOn) services.sounds.play(SoundCue.Move, byOpponent = false)
+        },
+    )
+    add(MenuRow("Board settings", RcIcon.SettingsBoard) { stage.sheet = GameStage.Sheet.Board })
+    if (!isPlaying && !stage.isBot) {
+        for (player in listOf(state.players.w, state.players.b)) {
+            val ref = player.ref ?: continue
+            if (player.isBot || ref == own) continue
+            add(MenuRow("Profile of ${player.displayName}", RcIcon.TabProfile) { leave { navigator.push(AppRoute.PlayerByRef(ref)) } })
         }
+    }
+    if (stage.mySide == null || state.phase == GameTurnPhase.Ended) {
+        add(MenuRow("Share or Download This Game", RcIcon.Share) { stage.sheet = GameStage.Sheet.Share })
+    }
+    val opponent = state.players[stage.seats.opponentSide].ref
+    if (stage.mySide != null && !stage.isBot && opponent != null) {
+        val target = ReportTarget.Game(stage.ref, opponent, stage.seats.opponent)
+        add(MenuRow("Report This Game", RcIcon.Report) { leave { navigator.present(AppRoute.Report(target)) } })
+    }
+    when (val wayOut = stage.wayOut(view)) {
+        GameStage.Question.Abort -> add(MenuRow("Abort Game", RcIcon.Close, isDanger = true) { leave { stage.question = wayOut } })
+        GameStage.Question.Resign -> add(MenuRow("Resign…", RcIcon.Resign, isDanger = true) { leave { stage.question = wayOut } })
+        else -> Unit
     }
 }
 

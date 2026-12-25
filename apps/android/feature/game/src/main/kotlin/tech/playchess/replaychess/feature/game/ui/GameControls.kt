@@ -11,8 +11,8 @@ import tech.playchess.replaychess.core.designsystem.generated.RcIcon
 import tech.playchess.replaychess.core.realtime.game.BotGameView
 import tech.playchess.replaychess.core.realtime.game.ClientGame
 import tech.playchess.replaychess.core.realtime.game.GameViewState
+import tech.playchess.replaychess.feature.game.copy.GameSpeech
 import tech.playchess.replaychess.feature.game.model.GameStage
-import tech.playchess.replaychess.feature.game.model.isPlayingNow
 
 /** The row of buttons at the bottom of the stage. */
 @Composable
@@ -88,12 +88,8 @@ private class Controls(
 
     private val more: RcControl
         get() {
-            val resign = if (game.isPlayingNow) "Resign, " else ""
-            return RcControl(
-                "More",
-                RcIcon.More,
-                spoken = "More: ${resign}Flip Board, Sound ${if (isSoundOn) "on" else "off"}, Board settings",
-            ) { stage.sheet = GameStage.Sheet.More }
+            val spoken = GameSpeech.more(stage.wayOut(view), isSoundOn)
+            return RcControl("More", RcIcon.More, spoken = spoken) { stage.sheet = GameStage.Sheet.More }
         }
 }
 

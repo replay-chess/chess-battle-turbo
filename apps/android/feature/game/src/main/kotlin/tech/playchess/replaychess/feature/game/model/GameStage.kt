@@ -185,6 +185,14 @@ internal class GameStage(
     /** How many moves the member made. */
     val myMoves: Int get() = if (Fen.sideToMove(state.startFen) == mySide) (plies + 1) / 2 else plies / 2
 
+    /** What ends the game early, if anything can at this moment. */
+    fun wayOut(view: GameViewState): Question? = when {
+        !controller.game.isPlayingNow -> null
+        view.actions == GameViewState.Actions.Abort || device?.bot?.canAbort == true -> Question.Abort
+        state.phase == GameTurnPhase.Playing -> Question.Resign
+        else -> null
+    }
+
     private val isAborted: Boolean get() = state.result?.method == EndMethod.Aborted
 
     /** Aborted games, games of others and games on this phone only have none. */

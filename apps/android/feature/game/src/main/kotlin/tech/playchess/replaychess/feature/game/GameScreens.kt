@@ -2,6 +2,7 @@ package tech.playchess.replaychess.feature.game
 
 import dagger.Binds
 import dagger.Module
+import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
 import dagger.multibindings.IntoSet
@@ -14,6 +15,7 @@ import tech.playchess.replaychess.feature.game.bot.BotJournalFiles
 import tech.playchess.replaychess.feature.game.bot.BotJournals
 import tech.playchess.replaychess.feature.game.ui.GameScreen
 import javax.inject.Inject
+import javax.inject.Provider
 
 /**
  * Every game: against people, against the engine, from a legend's position, and those of others to watch, while they run and
@@ -40,4 +42,11 @@ internal interface GameModule {
     @Binds
     @IntoSet
     fun signOut(files: BotJournalFiles): SignOutStep
+
+    companion object {
+        /** A provider: the bot games need the session, and the session needs its sign-out steps. */
+        @Provides
+        @IntoSet
+        fun forget(bots: Provider<BotGames>): SignOutStep = SignOutStep { bots.get().forget() }
+    }
 }
