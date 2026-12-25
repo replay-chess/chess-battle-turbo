@@ -65,7 +65,6 @@ struct SummaryScreen: View {
     @State private var width: CGFloat = 0
     @Environment(\.services) private var services
     @Environment(\.navigator) private var navigator
-    @Environment(\.dynamicTypeSize) private var textSize
 
     init(_ services: AppServices, ref: String, graded: Int) { _model = State(initialValue: SummaryModel(services, ref: ref, graded: graded)) }
 
@@ -139,16 +138,12 @@ struct SummaryScreen: View {
             if let text = model.savingText { Text(verbatim: text).rcTextStyle(RCType.ui).foregroundStyle(RCColor.textSoft) }
             if let milestone = summary.milestone { RCTag(milestone.label, tone: .good, size: .tint, icon: .star) }
         }
-        let tiles = SummaryModel.tiles(summary)
-        let layout =
-            textSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: RCSpacing.s12)) : AnyLayout(HStackLayout(alignment: .top, spacing: RCSpacing.s8))
-        layout {
-            ForEach(tiles, id: \.label) { tile in
-                VStack(alignment: .leading, spacing: RCSpacing.s2) {
+        RCFlow(spacing: RCSpacing.s20, rowSpacing: RCSpacing.s12) {
+            ForEach(SummaryModel.tiles(summary), id: \.label) { tile in
+                VStack(alignment: .leading, spacing: RCSpacing.s4) {
                     Text(verbatim: tile.value).rcTextStyle(RCType.statNumber).foregroundStyle(RCColor.text).lineLimit(1).fixedSize()
                     Text(verbatim: tile.label).rcTextStyle(RCType.caption).foregroundStyle(RCColor.textSoft)
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
                 .accessibilityElement(children: .combine)
             }
         }

@@ -11,11 +11,14 @@ struct TrainerRoom: Equatable {
     /// Under 620 the line under the board goes and the grades come first.
     var isShort: Bool { !isWide && size.height <= 620 }
 
+    /// With one line of small text or two, so that the board stays where it is from one item to the next.
+    var status: CGFloat { isShort ? 48 : 62 }
+
     static let leastSheet: CGFloat = 176
 
     var board: CGFloat {
         if isWide { return max(220, min(size.height - 88, size.width * 0.56, RCSize.maxBoardPlay)) }
-        let above: CGFloat = isShort ? 44 : 56 + 36
+        let above: CGFloat = isShort ? status + RCSpacing.s8 : status + 36
         return max(RCSize.minBoard, min(size.width - 2 * RCSpacing.screenMargin, size.height - above - RCSize.controlBar - Self.leastSheet))
     }
 }
@@ -80,7 +83,7 @@ struct TrainerLayout<Status: View, Stage: View, Line: View, Sheet: View, Bar: Vi
                 }
             } else {
                 VStack(spacing: 0) {
-                    status(room).padding(.horizontal, RCSpacing.screenMargin).frame(minHeight: room.isShort ? 44 : 56)
+                    status(room).padding(.horizontal, RCSpacing.screenMargin).frame(minHeight: room.status, alignment: .top)
                     stage(room).frame(width: room.board, height: room.board).frame(maxWidth: .infinity)
                     if room.isShort { Color.clear.frame(height: RCSpacing.s8) } else {
                         line().padding(.horizontal, RCSpacing.screenMargin).frame(height: 36)

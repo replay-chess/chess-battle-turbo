@@ -128,6 +128,23 @@ struct RunnerModelTests {
         #expect(back.items.map(\.itemId) == model.items.map(\.itemId))
     }
 
+    @Test("without a connection: the next item comes at once, the answer waits on the disk and goes out later")
+    func offline() async throws {
+        let data = try FixtureData("member-default", speed: 1000)
+        await data.started()
+        let services = AppServices(data)
+        if let person = services.session.me?.user.ref { services.files.remove("training-sessions", of: person) }
+        let model = try await runner(dailyRef, services)
+        data.transport.setOffline(true)
+        try await model.solve()
+        await model.grade(.good)
+        #expect(model.index == 1 && services.outbox.pendingCount == 1 && model.hasUnsent)
+        data.transport.setOffline(false)
+        await services.outbox.flush()
+        try await until("the answer is counted") { services.outbox.pendingCount == 0 }
+        #expect(!model.hasUnsent)
+    }
+
     @Test("a broken item is skipped and reported, and the session goes on")
     func broken() async throws {
         let services = try await Bench.make()

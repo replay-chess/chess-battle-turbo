@@ -443,7 +443,8 @@ private struct BreakdownCard: View {
                         }
                     }
                     .scrollIndicators(.hidden).scrollBounceBehavior(.basedOnSize, axes: .horizontal)
-                    RCRule()
+                    // The tabs' own line ends with the last tab.
+                    .overlay(alignment: .bottom) { RCRule() }
                     VStack(alignment: .leading, spacing: RCSpacing.s12) {
                         switch tab {
                         case .phase: phase
