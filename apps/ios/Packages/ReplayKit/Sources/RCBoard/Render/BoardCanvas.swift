@@ -13,7 +13,6 @@ struct BoardCanvas: UIViewRepresentable {
     let look: BoardLook
     let onEvent: (BoardEvent) -> Void
     let onHaptic: (RCHaptic) -> Void
-    let onTouch: () -> Void
 
     @Environment(\.rcReduceMotion) private var reduceMotion
 
@@ -22,9 +21,9 @@ struct BoardCanvas: UIViewRepresentable {
     func updateUIView(_ view: BoardUIView, context: Context) {
         controller.onEvent = onEvent
         controller.onHaptic = onHaptic
-        view.onTouch = onTouch
         view.reduceMotion = reduceMotion
         controller.update(model: model, style: style, look: look)
+        view.takeKeys()
         view.boardChanged()
     }
 
@@ -35,7 +34,6 @@ struct BoardCanvas: UIViewRepresentable {
 
 final class BoardUIView: UIView, UIGestureRecognizerDelegate {
     let controller: BoardController
-    var onTouch: () -> Void = {}
     var reduceMotion = false { didSet { if reduceMotion != oldValue { look() } } }
     private var elements: [BoardSquareElement] = []
     private var elementsOrientation: Side?
@@ -73,6 +71,72 @@ final class BoardUIView: UIView, UIGestureRecognizerDelegate {
             elements = []
             UIAccessibility.post(notification: .layoutChanged, argument: nil)
         }
+    }
+
+    // MARK: Keyboard
+
+    /// UIKit takes the keys: the focus of SwiftUI never comes to a view like this one.
+    override var canBecomeFirstResponder: Bool { controller.model.input != .none }
+
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        isWaitingForKeys = window != nil
+        takeKeys()
+    }
+
+    private var isWaitingForKeys = false
+
+    /// Once, when the board comes on screen and can be played on. Later a touch brings the keys back, so that a text field
+    /// beside the board keeps them while the game goes on.
+    func takeKeys() {
+        guard isWaitingForKeys, canBecomeFirstResponder else { return }
+        isWaitingForKeys = !becomeFirstResponder()
+    }
+
+    override func resignFirstResponder() -> Bool {
+        let resigned = super.resignFirstResponder()
+        if resigned { controller.hideFocus() }
+        return resigned
+    }
+
+    private static let steps: [(String, BoardDirection)] = [
+        (UIKeyCommand.inputUpArrow, .up), (UIKeyCommand.inputDownArrow, .down), (UIKeyCommand.inputLeftArrow, .left),
+        (UIKeyCommand.inputRightArrow, .right), (UIKeyCommand.inputHome, .rowStart), (UIKeyCommand.inputEnd, .rowEnd),
+    ]
+
+    /// Asked again at each key, so it has only what the board can use now.
+    override var keyCommands: [UIKeyCommand]? {
+        guard canBecomeFirstResponder else { return nil }
+        var inputs = controller.canCancel ? [UIKeyCommand.inputEscape] : []
+        if controller.promotion != nil {
+            inputs += BoardMove.promotions.map { String($0.rawValue) }
+        } else {
+            inputs += Self.steps.map(\.0)
+        }
+        return inputs.map { input in
+            let command = UIKeyCommand(input: input, modifierFlags: [], action: #selector(press))
+            // The arrows would move the focus of the system or scroll.
+            command.wantsPriorityOverSystemBehavior = true
+            return command
+        }
+    }
+
+    @objc private func press(_ command: UIKeyCommand) {
+        guard let input = command.input else { return }
+        if let step = Self.steps.first(where: { $0.0 == input }) {
+            _ = controller.key(.step(step.1))
+        } else if input == UIKeyCommand.inputEscape {
+            _ = controller.key(.cancel)
+        } else if let kind = PieceKind(rawValue: input) {
+            _ = controller.key(.promote(kind))
+        }
+    }
+
+    /// Return and Space, once for each press: a key command would not find every Return key and would repeat.
+    override func pressesBegan(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
+        let codes = presses.compactMap { $0.key?.keyCode }
+        let isActivation = codes.contains { [.keyboardReturnOrEnter, .keypadEnter, .keyboardSpacebar].contains($0) }
+        guard isActivation, canBecomeFirstResponder, controller.key(.activate) else { return super.pressesBegan(presses, with: event) }
     }
 
     // MARK: Touches
@@ -203,7 +267,7 @@ private final class BoardTouchRecognizer: UIGestureRecognizer {
             return
         }
         touch = first
-        board.onTouch()
+        if board.canBecomeFirstResponder { board.becomeFirstResponder() }
         board.controller.touchDown(at: first.location(in: board), playsNow: !board.isInScrollView)
         // Drawing starts without a movement, so the state is also looked at when the finger moves.
         if board.controller.isTouchOver { finish(.failed) }
@@ -251,7 +315,6 @@ struct BoardCanvas: View {
     let look: BoardLook
     let onEvent: (BoardEvent) -> Void
     let onHaptic: (RCHaptic) -> Void
-    let onTouch: () -> Void
 
     var body: some View { RCBoardPicture(model, look: look, label: "Board") }
 }
