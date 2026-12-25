@@ -108,6 +108,7 @@ private struct SettingsList: View {
 
     @Environment(\.services) private var services
     @Environment(\.navigator) private var navigator
+    @Environment(\.dynamicTypeSize) private var textSize
     @State private var training: TrainPrefs?
     @State private var isSigningOut = false
     @State private var asksToSignOut = false
@@ -180,7 +181,10 @@ private struct SettingsList: View {
     @ViewBuilder private var memberCard: some View {
         if let me = services.session.me {
             Button { navigator.push(.profile()) } label: {
-                HStack(spacing: RCSpacing.s12) {
+                // A name does not break in the middle of a word for a picture.
+                let layout = textSize.isAccessibilitySize
+                    ? AnyLayout(VStackLayout(alignment: .leading, spacing: RCSpacing.s8)) : AnyLayout(HStackLayout(spacing: RCSpacing.s12))
+                layout {
                     RCAvatarView(me.user.name, seed: me.user.ref, url: me.user.avatarUrl.flatMap(URL.init(string:)), size: RCSize.touchTarget)
                         .accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: RCSpacing.s2) {
@@ -189,7 +193,7 @@ private struct SettingsList: View {
                     }
                     .multilineTextAlignment(.leading)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    RCIcon.rowChevron.scaled(size: RCSize.iconControl).foregroundStyle(RCColor.textSoft)
+                    if !textSize.isAccessibilitySize { RCIcon.rowChevron.scaled(size: RCSize.iconControl).foregroundStyle(RCColor.textSoft) }
                 }
                 .padding(.horizontal, RCSpacing.s12)
                 .padding(.vertical, RCSpacing.sheetGap)

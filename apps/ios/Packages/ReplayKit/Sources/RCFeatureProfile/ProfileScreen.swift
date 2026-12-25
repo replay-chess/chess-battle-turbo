@@ -163,6 +163,7 @@ struct ProfileScreen: View {
 struct ProfileTabs: View {
     @Binding var selection: ProfileTab
     @Environment(\.dynamicTypeSize) private var textSize
+    @Environment(\.rcHaptic) private var haptic
 
     var body: some View {
         Group {
@@ -180,7 +181,11 @@ struct ProfileTabs: View {
 
     private func tab(_ tab: ProfileTab) -> some View {
         let isOn = tab == selection
-        return Button { selection = tab } label: {
+        return Button {
+            guard !isOn else { return }
+            selection = tab
+            haptic(.valueStep)
+        } label: {
             Text(verbatim: tab.title).rcTextStyle(isOn ? RCType.uiStrong : RCType.ui).lineLimit(1).minimumScaleFactor(0.8)
                 .foregroundStyle(isOn ? RCColor.text : RCColor.textSoft)
                 .frame(maxWidth: .infinity, minHeight: RCSize.touchTarget)

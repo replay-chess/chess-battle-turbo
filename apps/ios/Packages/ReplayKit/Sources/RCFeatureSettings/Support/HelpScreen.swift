@@ -36,6 +36,7 @@ struct HelpScreen: View {
                                     topic = item.id
                                     open = nil
                                 }
+                                .id("topic-\(item.id)")
                             }
                         }
                         .padding(.horizontal, RCSpacing.screenMargin)
@@ -82,7 +83,10 @@ struct HelpScreen: View {
         topic = place.topic
         open = place.answer ?? content.answers.first { $0.id == id && $0.topic == place.topic }?.id
         let target = open ?? Self.answersID
-        Task { withAnimation(RCMotion.fade.animation(reduceMotion: reduceMotion)) { reader.scrollTo(target, anchor: .top) } }
+        Task {
+            reader.scrollTo("topic-\(place.topic)")
+            withAnimation(RCMotion.fade.animation(reduceMotion: reduceMotion)) { reader.scrollTo(target, anchor: .top) }
+        }
         return true
     }
 
