@@ -98,7 +98,9 @@ extension View {
 
     /// The same for the bar at the bottom, whose ground and line go from edge to edge.
     func stageFooter() -> some View {
-        stageColumn()
+        // Large words make the bar higher; the panel above gives the room, not the button.
+        fixedSize(horizontal: false, vertical: true)
+            .stageColumn()
             .background { RCColor.surface.ignoresSafeArea(edges: .bottom) }
             .overlay(alignment: .top) { RCRule() }
     }

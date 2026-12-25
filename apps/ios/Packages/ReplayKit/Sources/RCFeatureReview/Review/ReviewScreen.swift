@@ -19,6 +19,7 @@ struct ReviewScreen: View {
     @Environment(\.toasts) private var toasts
     @Environment(\.screenActive) private var isActive
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.rcReduceMotion) private var reduceMotion
 
     enum Sheet: Identifiable {
@@ -272,7 +273,7 @@ struct ReviewScreen: View {
         case .done:
             model.moments.isEmpty
                 ? .init("Done") { navigator.push(.reviewComplete(ref: model.ref)) }
-                : .init(ReviewCopy.startReview(model.moments.count)) { start() }
+                : .init(typeSize.isAccessibilitySize ? "Start Review" : ReviewCopy.startReview(model.moments.count)) { start() }
         }
     }
 
