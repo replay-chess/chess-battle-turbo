@@ -125,8 +125,7 @@ internal fun RunnerScreen(runner: Runner, session: SessionViewModel, onChooseThe
                 DoneBlock(
                     state.doneText,
                     isSaving = state.hasUnsent,
-                    isEnding = state.isEnding,
-                    onSummary = { end(EndReason.Done) },
+                    isShort = room.isShort,
                     note = if (state.ranDry) "No more puzzles right now." else null,
                     isRestarting = starter.isBusy,
                     onAgain = startAgain.takeIf { state.graded > 0 && !state.isPractice },
@@ -135,7 +134,11 @@ internal fun RunnerScreen(runner: Runner, session: SessionViewModel, onChooseThe
                 RunnerSheet(state, room) { grade -> scope.launch { runner.grade(grade) } }
             }
         },
-        bar = if (state.view == null) null else ({ RunnerBar(state, runner) { showsMenu = true } }),
+        bar = when {
+            state.isDone -> ({ DoneBar(state.isEnding) { end(EndReason.Done) } })
+            state.view != null -> ({ RunnerBar(state, runner) { showsMenu = true } })
+            else -> null
+        },
     )
     if (showsMenu) {
         RcSheet({ showsMenu = false }, title = "Options") {

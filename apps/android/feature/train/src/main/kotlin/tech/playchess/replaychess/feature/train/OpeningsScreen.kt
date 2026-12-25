@@ -2,7 +2,7 @@ package tech.playchess.replaychess.feature.train
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -83,8 +83,8 @@ internal fun OpeningsScreen(runner: OpeningsRunner) {
         },
         line = run?.let {
             {
-                Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(RcSpacing.s8), Alignment.CenterVertically) {
-                    RcText("You play ${it.line.side.label}", RcTextRole.Ui, Modifier.weight(1f), color = colors.textSoft)
+                FlowRow(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, itemVerticalAlignment = Alignment.CenterVertically) {
+                    RcText("You play ${it.line.side.label}", RcTextRole.Ui, color = colors.textSoft)
                     RcText(it.progress, RcTextRole.Rating, color = colors.textSoft)
                 }
             }
@@ -95,8 +95,7 @@ internal fun OpeningsScreen(runner: OpeningsRunner) {
                 DoneBlock(
                     "Session done · ${state.graded} of ${state.session.items.size} graded. Next reviews are scheduled.",
                     isSaving = state.hasUnsent,
-                    isEnding = state.isEnding,
-                    onSummary = { end(EndReason.Done) },
+                    isShort = room.isShort,
                 )
             } else {
                 RcText(run.line.name, RcTextRole.CardSerif, color = colors.text)
@@ -115,10 +114,10 @@ internal fun OpeningsScreen(runner: OpeningsRunner) {
                 }
             }
         },
-        bar = if (run == null) {
-            null
-        } else {
-            {
+        bar = {
+            if (run == null) {
+                DoneBar(state.isEnding) { end(EndReason.Done) }
+            } else {
                 TrainerBar {
                     if (run.isComplete) {
                         BarHint("Grade it above to get the next line")

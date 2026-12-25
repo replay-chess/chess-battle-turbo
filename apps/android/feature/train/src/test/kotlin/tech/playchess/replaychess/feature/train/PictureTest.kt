@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -25,14 +26,29 @@ import io.mockk.mockk
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.TestScope
+import kotlinx.serialization.json.JsonElement
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.ParameterizedRobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowLooper
+import tech.playchess.replaychess.core.chess.rules.Side
+import tech.playchess.replaychess.core.chess.rules.UciMove
+import tech.playchess.replaychess.core.data.api.ApiErrorCode
+import tech.playchess.replaychess.core.data.api.ApiRequest
+import tech.playchess.replaychess.core.data.api.TrainApi
+import tech.playchess.replaychess.core.data.model.EndReason
+import tech.playchess.replaychess.core.data.model.Grade
+import tech.playchess.replaychess.core.data.model.ItemKind
+import tech.playchess.replaychess.core.data.model.OpeningDrill
+import tech.playchess.replaychess.core.data.model.OpeningPlies
 import tech.playchess.replaychess.core.data.model.RcJson
+import tech.playchess.replaychess.core.data.model.SessionKind
+import tech.playchess.replaychess.core.data.model.TrainSession
 import tech.playchess.replaychess.core.data.model.Weakness
 import tech.playchess.replaychess.core.data.model.WeaknessProgress
 import tech.playchess.replaychess.core.data.model.WeaknessStatus
@@ -41,6 +57,7 @@ import tech.playchess.replaychess.core.data.model.WeaknessStepState
 import tech.playchess.replaychess.core.data.nav.LocalNavigator
 import tech.playchess.replaychess.core.data.nav.Navigator
 import tech.playchess.replaychess.core.data.route.AppRoute
+import tech.playchess.replaychess.core.data.route.PaywallReason
 import tech.playchess.replaychess.core.data.route.SessionStart
 import tech.playchess.replaychess.core.data.service.AppServices
 import tech.playchess.replaychess.core.data.service.LocalAppServices
@@ -54,6 +71,8 @@ import tech.playchess.replaychess.core.designsystem.shell.LocalRcTopBar
 import tech.playchess.replaychess.core.designsystem.shell.RcOverlays
 import tech.playchess.replaychess.core.designsystem.shell.RcTopBarState
 import tech.playchess.replaychess.core.designsystem.theme.RcTheme
+import java.util.concurrent.TimeUnit
+import kotlin.test.assertIs
 
 /**
  * Every screen of this module with the recorded answers, in five looks. The pictures are only written by
@@ -139,19 +158,107 @@ class PictureTest(private val look: Look) {
     fun streak() = bench {
         show(this) {
             Column(Modifier.background(RcTheme.colors.surface)) {
-                val today = kotlinx.coroutines.runBlocking { today() }
+                val today = runBlocking { today() }
                 StreakSheet(today.streak) {}
             }
         }
         shoot("streak")
     }
 
+    private fun Bench.session(): SessionViewModel {
+        val start = SessionStart.Resume(DAILY)
+        val model = SessionViewModel(start, SavedStateHandle(), kit, starter)
+        show(this) { SessionScreen(start, model) }
+        return model
+    }
+
+    /** The time that the board takes for its answer. */
+    private fun letItAnswer() {
+        ShadowLooper.idleMainLooper(3, TimeUnit.SECONDS)
+        compose.waitForIdle()
+    }
+
+    /** One right move after the other, with the answers of the board between them. */
+    private fun solve(runner: Runner) {
+        repeat(100) {
+            val run = runner.state.value.run
+            val state = checkNotNull(run.state)
+            if (state.isGraded) return
+            if (state.isPlayersTurn) runner.play(checkNotNull(UciMove.parse(checkNotNull(run.prepared).line[state.ply].uci)))
+            letItAnswer()
+        }
+        error("not solved")
+    }
+
     @Test
     fun runner() = bench {
-        show(this) { SessionScreen(SessionStart.Resume(DAILY), SessionViewModel(SessionStart.Resume(DAILY), SavedStateHandle(), kit, starter)) }
+        val runner = assertIs<SessionStage.Puzzles>(session().stage.value).runner
         shoot("runner-1")
         compose.onNodeWithTag("trainer-hint").performClick()
         shoot("runner-2-hint")
+        runner.play(checkNotNull(UciMove.parse("c1b1")))
+        shoot("runner-3-wrong")
+        runner.tryAgain()
+        solve(runner)
+        shoot("runner-4-correct")
+        repeat(40) {
+            if (runner.state.value.isDone) return@repeat
+            solve(runner)
+            runBlocking { runner.grade(Grade.Good) }
+            compose.waitForIdle()
+        }
+        shoot("runner-5-done")
+    }
+
+    @Test
+    fun openings() = bench {
+        api.answer = { request -> if (request.path.endsWith(DAILY)) linesOf(request) else null }
+        val runner = assertIs<SessionStage.Openings>(session().stage.value).runner
+        shoot("openings-1")
+        runner.showMove()
+        letItAnswer()
+        shoot("openings-2-shown")
+        listOf("e2e4", "g1f3", "f1c4").forEach {
+            runner.play(checkNotNull(UciMove.parse(it)))
+            letItAnswer()
+        }
+        shoot("openings-3-complete")
+    }
+
+    /** The recorded session as a session of two opening lines. */
+    private fun Bench.linesOf(request: ApiRequest<*>): JsonElement {
+        val drill = OpeningDrill(
+            slug = "italian-game",
+            eco = "C50",
+            name = "Italian Game",
+            startFen = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+            userColor = Side.WHITE,
+            plies = OpeningPlies(uci = listOf("e2e4", "e7e5", "g1f3", "b8c6", "f1c4")),
+            ideas = listOf("Take the centre.", null, "Attack the pawn on e5.", null, "The bishop looks at f7."),
+            intro = "Quick development, and an eye on f7.",
+        )
+        api.answer = { null }
+        val session = runBlocking { api.send(request) }.data as TrainSession
+        val items = session.items.take(2).mapIndexed { i, it -> it.copy(kind = ItemKind.OpeningLine, cardRef = "o_test$i", opening = drill) }
+        return RcJson.encodeToJsonElement(TrainSession.serializer(), session.copy(kind = SessionKind.Openings, items = items))
+    }
+
+    @Test
+    fun failures() = bench {
+        api.answer = { throw failure(ApiErrorCode.INTERNAL, status = 500) }
+        session()
+        shoot("runner-failed")
+    }
+
+    @Test
+    fun gates() {
+        val shown = mutableStateOf(PaywallReason.Required)
+        bench {
+            show(this) { GatePage(TrainPlace.Hub, shown.value) }
+            shoot("gate-hub")
+            shown.value = PaywallReason.PaymentFailed
+            shoot("gate-payment")
+        }
     }
 
     @Test
@@ -224,9 +331,9 @@ class PictureTest(private val look: Look) {
 
     @Test
     fun summary() = bench {
-        kotlinx.coroutines.runBlocking {
-            val summary = api.send(tech.playchess.replaychess.core.data.api.TrainApi.end(DAILY, tech.playchess.replaychess.core.data.model.EndReason.Done)).data
-            api.keep(tech.playchess.replaychess.core.data.api.TrainApi.summary(DAILY), summary)
+        runBlocking {
+            val summary = api.send(TrainApi.end(DAILY, EndReason.Done)).data
+            api.keep(TrainApi.summary(DAILY), summary)
         }
         val route = AppRoute.SessionSummary(DAILY)
         show(this) { SummaryScreen(route, SummaryViewModel(route, api, outbox, analytics, haptics)) }

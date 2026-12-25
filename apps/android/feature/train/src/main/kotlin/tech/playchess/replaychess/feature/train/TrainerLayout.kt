@@ -328,22 +328,29 @@ internal fun Grade.spoken(label: String?, isSuggested: Boolean, isPractice: Bool
 @Composable
 internal fun BarHint(text: String) = RcText(text, RcTextRole.Overline, color = RcTheme.colors.textSoft, textAlign = TextAlign.Center)
 
-/** The end of a session on the sheet (07 section 7.9). */
+/** The end of a session on the sheet (07 section 7.9). [DoneBar] has the way on. */
 @Composable
 internal fun DoneBlock(
     text: String,
     isSaving: Boolean,
-    isEnding: Boolean,
-    onSummary: () -> Unit,
+    isShort: Boolean,
     note: String? = null,
     isRestarting: Boolean = false,
     onAgain: (() -> Unit)? = null,
 ) = Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(RcSpacing.s12)) {
     val colors = RcTheme.colors
-    RcArtImage(RcArt.SessionDone, Modifier.align(Alignment.CenterHorizontally))
+    if (!isShort) RcArtImage(RcArt.SessionDone, Modifier.align(Alignment.CenterHorizontally))
     RcBanner(text, tone = RcBannerTone.Good)
     if (isSaving) RcText("Saving your results…", RcTextRole.Ui, color = colors.textSoft)
     if (note != null) RcText(note, RcTextRole.Ui, color = colors.textSoft)
+    if (onAgain != null) {
+        RcButton("Start Again", onAgain, Modifier.fillMaxWidth(), RcButtonVariant.Secondary, RcButtonSize.Large, loading = isRestarting)
+    }
+}
+
+/** On the bar, so that it is on the screen at every size. */
+@Composable
+internal fun DoneBar(isEnding: Boolean, onSummary: () -> Unit) = TrainerBar {
     RcButton(
         "See Session Summary",
         onSummary,
@@ -351,9 +358,6 @@ internal fun DoneBlock(
         size = RcButtonSize.Large,
         loading = isEnding,
     )
-    if (onAgain != null) {
-        RcButton("Start Again", onAgain, Modifier.fillMaxWidth(), RcButtonVariant.Secondary, RcButtonSize.Large, loading = isRestarting)
-    }
 }
 
 /** The theme and where the item is from, in small capitals. */
