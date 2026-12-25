@@ -117,7 +117,7 @@ struct TabShell: View {
                     RCIcon.settings.view(size: RCSize.iconControlBar)
                         .foregroundStyle(RCColor.textSoft)
                         .frame(width: RCSize.touchTarget, height: RCSize.touchTarget)
-                        .background(RCColor.surface)
+                        .background(RCColor.surface, ignoresSafeAreaEdges: [])
                         .border(RCColor.borderStrong, width: RCStroke.hairline)
                         .contentShape(.rect)
                 }

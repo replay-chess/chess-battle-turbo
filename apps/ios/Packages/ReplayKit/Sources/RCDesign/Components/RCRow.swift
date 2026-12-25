@@ -30,18 +30,33 @@ public struct RCRow<Leading: View, Trailing: View>: View {
 
     private var content: some View {
         HStack(spacing: RCSpacing.s12) {
-            leading
-            VStack(alignment: .leading, spacing: RCSpacing.s2) {
+            RCPictureAndWords(leading: { leading }) {
                 Text(verbatim: title).rcTextStyle(RCType.button).foregroundStyle(RCColor.text)
                 if let subtitle { Text(verbatim: subtitle).rcTextStyle(RCType.ui).foregroundStyle(RCColor.textSoft) }
             }
-            .multilineTextAlignment(.leading)
-            .frame(maxWidth: .infinity, alignment: .leading)
             trailing
         }
         .padding(.horizontal, RCSpacing.screenMargin)
         .padding(.vertical, RCSpacing.s6)
         .frame(minHeight: RCSize.rowHub)
+    }
+}
+
+/// The start of a row. At the largest text sizes the picture goes above the words, which then have the whole width: no word is
+/// broken that fits on a line.
+private struct RCPictureAndWords<Leading: View, Words: View>: View {
+    @ViewBuilder let leading: Leading
+    @ViewBuilder let words: Words
+    @Environment(\.dynamicTypeSize) private var textSize
+
+    var body: some View {
+        let layout = textSize >= .accessibility3 ? AnyLayout(VStackLayout(alignment: .leading, spacing: RCSpacing.s6)) : AnyLayout(HStackLayout(spacing: RCSpacing.s12))
+        layout {
+            leading
+            VStack(alignment: .leading, spacing: RCSpacing.s2) { words }
+                .multilineTextAlignment(.leading)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
     }
 }
 
@@ -113,15 +128,12 @@ public struct RCSettingsRow: View {
 
     private var content: some View {
         HStack(spacing: RCSpacing.s12) {
-            if let icon { RCRowIcon(icon, color: isDanger ? RCColor.bad : RCColor.text) }
-            VStack(alignment: .leading, spacing: RCSpacing.s2) {
+            RCPictureAndWords(leading: { if let icon { RCRowIcon(icon, color: isDanger ? RCColor.bad : RCColor.text) } }) {
                 Text(verbatim: title).rcTextStyle(RCType.body).foregroundStyle(isDanger ? RCColor.bad : RCColor.text)
                 if let note { Text(verbatim: note).rcTextStyle(RCType.ui).foregroundStyle(RCColor.textSoft) }
                 // Beside the title there is no room for it in very large text.
                 if textSize.isAccessibilitySize { valueText }
             }
-            .multilineTextAlignment(.leading)
-            .frame(maxWidth: .infinity, alignment: .leading)
             if !textSize.isAccessibilitySize { valueText.lineLimit(1).truncationMode(.middle) }
             switch end {
             case .chevron: RCIcon.rowChevron.scaled(size: Self.chevron).foregroundStyle(RCColor.textSoft)
