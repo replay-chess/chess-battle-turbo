@@ -18,6 +18,10 @@ import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
 import mockwebserver3.RecordedRequest
 import mockwebserver3.SocketEffect
+import okhttp3.Interceptor
+import okhttp3.ResponseBody.Companion.asResponseBody
+import okio.ForwardingSource
+import okio.buffer
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -43,6 +47,7 @@ import tech.playchess.replaychess.core.data.store.AnswerStore
 import tech.playchess.replaychess.core.data.store.DataFile
 import tech.playchess.replaychess.core.data.testing.FakeAuth
 import tech.playchess.replaychess.core.data.testing.application
+import java.util.concurrent.CompletableFuture
 import java.util.concurrent.TimeUnit
 
 @Serializable
@@ -366,6 +371,38 @@ class HttpApiClientTest {
         val request = sent()
         assertEquals("text/event-stream", request.headers["Accept"])
         assertEquals("identity", request.headers["Accept-Encoding"])
+    }
+
+    @Test
+    fun `a stream that has ended is not closed on the thread of its reader`() {
+        server.enqueue(
+            MockResponse.Builder().addHeader("Content-Type", "text/event-stream").chunkedBody("data: 1\n\n".repeat(50), 9).build(),
+        )
+        val closedOn = CompletableFuture<Thread>()
+        val watched = HttpApiClient(
+            siteOrigin = server.url("/").toString().trimEnd('/'),
+            clientHeader = "android/1.4.0 (7)",
+            auth = auth,
+            answers = AnswerStore(file),
+            signals = signals,
+            network = { online },
+            io = Dispatchers.IO,
+            interceptors = setOf(
+                Interceptor { chain ->
+                    val response = chain.proceed(chain.request())
+                    val source = object : ForwardingSource(response.body.source()) {
+                        override fun close() {
+                            closedOn.complete(Thread.currentThread())
+                            super.close()
+                        }
+                    }
+                    response.newBuilder().body(source.buffer().asResponseBody(response.body.contentType())).build()
+                },
+            ),
+        )
+        // The main thread of the phone is this one: runBlocking keeps the reader on it.
+        runBlocking { assertEquals("1", watched.stream(apiPost<Thing, Unit>("/api/coach", Thing("x"))).first().data) }
+        assertNotEquals(Thread.currentThread(), closedOn.get(2, TimeUnit.SECONDS))
     }
 
     @Test

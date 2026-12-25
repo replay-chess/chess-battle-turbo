@@ -1,6 +1,7 @@
 package tech.playchess.replaychess.core.data.http
 
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.asExecutor
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -225,9 +226,12 @@ internal class HttpApiClient(
 
         override fun close() {
             call.cancel()
-            response.close()
+            closeAway(response)
         }
     }
+
+    /** Closing reads what is left of the body, and whoever closes may be on the main thread, where Android forbids that. */
+    private fun closeAway(response: Response) = io.asExecutor().execute { response.close() }
 
     /** One call, with one fresh token after a 401 and without the ETag when its answer is gone. */
     private suspend fun <T> once(request: ApiRequest<T>): ApiResponse<T> {
@@ -402,7 +406,7 @@ internal class HttpApiClient(
                 } catch (e: ApiException) {
                     return waiting.resumeWithException(e)
                 }
-                waiting.resume(result) { _, late, _ -> (late as? Response)?.close() }
+                waiting.resume(result) { _, late, _ -> (late as? Response)?.let(::closeAway) }
             }
         })
     }
