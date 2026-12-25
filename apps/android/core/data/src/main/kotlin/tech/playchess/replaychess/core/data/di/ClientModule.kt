@@ -42,6 +42,8 @@ import tech.playchess.replaychess.core.data.service.DeviceGames
 import tech.playchess.replaychess.core.data.service.GatedAnalytics
 import tech.playchess.replaychess.core.data.service.LaunchOptions
 import tech.playchess.replaychess.core.data.service.Outbox
+import tech.playchess.replaychess.core.data.service.PersonFiles
+import tech.playchess.replaychess.core.data.service.PersonFolder
 import tech.playchess.replaychess.core.data.service.OutboxWorker
 import tech.playchess.replaychess.core.data.service.PhoneState
 import tech.playchess.replaychess.core.data.service.PreferencesStore
@@ -101,6 +103,11 @@ internal interface ClientModule {
 
     @Binds @IntoSet
     fun deviceGamesSignOut(games: DeviceGameFiles): SignOutStep
+
+    @Binds fun personFiles(files: PersonFolder): PersonFiles
+
+    @Binds @IntoSet
+    fun personFilesSignOut(files: PersonFolder): SignOutStep
 
     /** `:app` fills it. Without one nothing is collected. */
     @BindsOptionalOf fun analyticsSink(): AnalyticsSink

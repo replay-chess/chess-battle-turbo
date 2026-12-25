@@ -213,7 +213,8 @@ data class CoachMessage(
     val annotations: CoachAnnotation? = null,
     val rating: CoachRating? = null,
     val createdAt: String = "",
-    val retryable: Boolean = false,
+    /** The answer can be written again. A server that says nothing means yes. */
+    val retryable: Boolean = true,
 )
 
 /** [v]: every move and claim in [t] was checked; [c]: the moves that were. */
