@@ -70,7 +70,7 @@ struct ArchiveScreen: View {
                 search
                 chips
                 RCErrorState(
-                    "Couldn’t load your games.",
+                    "Couldn’t Load Your Games",
                     message: error.isConnectivity ? "Check your connection and try again." : "Something went wrong on our side.", style: .card,
                     art: error.isConnectivity ? .offline : .error500
                 ) { await model.retry() }
