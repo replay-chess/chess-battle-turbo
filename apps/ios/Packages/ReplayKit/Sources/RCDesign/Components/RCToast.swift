@@ -275,7 +275,6 @@ public struct RCToastView: View {
     private let dismiss: @MainActor () -> Void
     @Environment(\.rcReduceMotion) private var reduceMotion
     @Environment(\.horizontalSizeClass) private var width
-    @Environment(\.dynamicTypeSize) private var textSize
     @State private var pull = CGSize.zero
     @State private var isRunning = false
 
@@ -293,21 +292,19 @@ public struct RCToastView: View {
     private var seconds: Double { rest.map { Double($0.components.seconds) + Double($0.components.attoseconds) / 1e18 } ?? toast.duration }
 
     public var body: some View {
-        // Large words need the whole width; the button goes below them.
-        let isTall = textSize.isAccessibilitySize && toast.action != nil
-        let layout = isTall ? AnyLayout(VStackLayout(alignment: .trailing, spacing: 0)) : AnyLayout(HStackLayout(spacing: RCSpacing.sheetGap))
-        layout {
-            HStack(spacing: RCSpacing.sheetGap) {
-                toast.kind.icon.scaled(size: RCSize.iconControl).foregroundStyle(toast.kind.color)
+        HStack(spacing: RCSpacing.sheetGap) {
+            toast.kind.icon.scaled(size: RCSize.iconControl).foregroundStyle(toast.kind.color)
+            RCActionLine(rowSpacing: 0) {
                 Text(verbatim: toast.text).rcTextStyle(RCType.buttonSecondary).foregroundStyle(RCColor.text)
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.vertical, RCSpacing.s8)
-            }
-            if let action = toast.action {
-                RCButton(action.title, kind: .text) {
-                    dismiss()
-                    action.run()
+            } actions: {
+                if let action = toast.action {
+                    RCButton(action.title, kind: .text) {
+                        dismiss()
+                        action.run()
+                    }
                 }
             }
         }
