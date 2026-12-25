@@ -71,10 +71,10 @@ struct MilestoneRow: View {
     @ViewBuilder private var picture: some View {
         if let fen = item.fen {
             RCMiniBoard(fen: fen, size: 56)
-        } else if let art = isReached ? item.art : .milestoneLocked {
+        } else if let art = isReached ? item.art : .milestoneLocked, art.isAvailable {
             art.image.resizable().scaledToFit()
         } else {
-            Rectangle().fill(RCColor.fill)
+            Rectangle().fill(RCColor.fill).overlay { item.symbol.scaled(size: RCSize.iconTab).foregroundStyle(RCColor.text) }
         }
     }
 }

@@ -70,15 +70,15 @@ struct StatsPanel: View {
             Text(verbatim: name).rcTextStyle(RCType.buttonSecondary).foregroundStyle(RCColor.text)
                 .frame(width: textSize.isAccessibilitySize ? nil : 96, alignment: .leading)
             GeometryReader { box in
-                ZStack(alignment: .leading) {
-                    Rectangle().fill(RCColor.fill)
-                    Rectangle().fill(RCColor.text).frame(width: box.size.width * share(phase.you))
-                    if let band = phase.band {
-                        Rectangle().fill(RCColor.warn).frame(width: 3, height: 16)
-                            .overlay { Rectangle().stroke(RCColor.bg, lineWidth: 1) }
-                            .offset(x: box.size.width * share(band) - 1.5)
+                Rectangle().fill(RCColor.fill)
+                    .overlay(alignment: .leading) { Rectangle().fill(RCColor.text).frame(width: box.size.width * share(phase.you)) }
+                    .overlay(alignment: .leading) {
+                        if let band = phase.band {
+                            Rectangle().fill(RCColor.warn).frame(width: 3, height: 16)
+                                .background { Rectangle().fill(RCColor.bg).padding(.horizontal, -1) }
+                                .offset(x: box.size.width * share(band) - 1.5)
+                        }
                     }
-                }
             }
             .frame(height: 8)
             Text(verbatim: value).rcTextStyle(RCType.rating).foregroundStyle(RCColor.text)
@@ -163,7 +163,7 @@ struct ResultTiles: View {
                 VStack(alignment: .leading, spacing: RCSpacing.s4) {
                     Text(verbatim: item.name).rcTextStyle(RCType.overline).foregroundStyle(RCColor.textSoft)
                     Text(verbatim: ProfileText.number(item.count)).rcTextStyle(RCType.statNumber).foregroundStyle(item.color)
-                        .lineLimit(1).minimumScaleFactor(0.5)
+                        .fixedSize()
                 }
                 .padding(RCSpacing.s12)
                 .frame(maxWidth: .infinity, alignment: .leading)
