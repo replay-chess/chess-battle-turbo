@@ -22,7 +22,8 @@ final class PushCenter: NSObject, PushProtocol {
     @ObservationIgnored private var token: String?
     /// The server answered that it cannot take tokens; asked again at the next launch, not before.
     @ObservationIgnored private var isRefused = false
-    @ObservationIgnored private var isSending = false
+    /// The request that tells the server about this device.
+    @ObservationIgnored private var registering: Task<Void, Never>?
     @ObservationIgnored private let defaults: UserDefaults
 
     private static let wishKey = "push.enabled"
@@ -60,6 +61,8 @@ final class PushCenter: NSObject, PushProtocol {
 
     func detach() async {
         isRegistered = false
+        // The server must not hear of this device after it was told to forget it.
+        await registering?.value
         guard let api, session?.isSignedIn == true else { return }
         _ = try? await api.send(APIRequest<NoContent>(.delete, "/api/me/push-devices", query: [("deviceId", deviceID)], cache: .none))
     }
@@ -94,19 +97,24 @@ final class PushCenter: NSObject, PushProtocol {
 
     /// Tells the server about this device when somebody is signed in, wants notifications and it does not know yet.
     private func register() async {
-        guard let api, let config, let token, !isSending, !isRegistered, !isRefused, permission == .allowed,
+        while let registering { await registering.value }
+        guard let api, let config, let token, !isRegistered, !isRefused, permission == .allowed,
             defaults.bool(forKey: Self.wishKey), let viewer = session?.me?.user.ref
         else { return }
-        isSending = true
-        defer { isSending = false }
         let body = Body(token: token, appId: config.bundleID, deviceId: deviceID, appVersion: config.version)
-        do {
-            _ = try await api.send(APIRequest<JSONValue>(.post, "/api/me/push-devices", body: body, cache: .none))
-            // The viewer may have changed while the answer was on its way.
-            isRegistered = session?.me?.user.ref == viewer
-        } catch {
-            isRefused = !error.isTransient
+        let task = Task {
+            defer { registering = nil }
+            do throws(APIError) {
+                _ = try await api.send(APIRequest<JSONValue>(.post, "/api/me/push-devices", body: body, cache: .none))
+                // The viewer may have changed while the answer was on its way.
+                isRegistered = session?.me?.user.ref == viewer
+            } catch {
+                // Cancelled: the person signed out. That says nothing about the next one.
+                isRefused = !error.isTransient && error.code != .cancelled
+            }
         }
+        registering = task
+        await task.value
     }
 
     private struct Body: Encodable {

@@ -20,6 +20,8 @@ final class AppModel {
     /// The person's own room on the socket: it opens and closes the connection with the session, keeps the membership and the
     /// badges up to date, and follows the app to the background and back.
     private let events: UserEvents?
+    /// Whose messages are on the screen.
+    private var viewer: String?
 
     convenience init(config: AppConfig, options: LaunchOptions, services: AppServices, push: PushCenter = PushCenter()) {
         self.init(config: config, options: options, parts: AppParts(services: services), push: push)
@@ -127,8 +129,8 @@ final class AppModel {
     /// No banner over a live game, and none for the screen that is already open.
     func showsBanner(for path: String) -> Bool { !navigator.isShowingGame && !navigator.isShowing(link: path) }
 
-    /// Something happened elsewhere. In a game a message has no button.
-    private func show(_ notice: UserNotice) {
+    /// Something happened elsewhere. In a game a message has no button, and then it does not stay for one either.
+    func show(_ notice: UserNotice) {
         let kind: RCToast.Kind =
             switch notice.kind {
             case .info: .info
@@ -137,12 +139,16 @@ final class AppModel {
             }
         let action = navigator.isShowingGame ? nil : notice.action
         toasts.show(
-            RCToast(notice.text, kind: kind, action: action.map { action in .init(action.title) { [navigator] in navigator.open(action.route) } }))
+            RCToast(
+                notice.text, kind: kind, action: action.map { action in .init(action.title) { [navigator] in navigator.open(action.route) } },
+                id: notice.id, seconds: action == nil ? nil : notice.seconds))
     }
 
     /// Somebody signed in or out.
     func viewerChanged(_ ref: String?) async {
-        toasts.dismiss()
+        // Not when the first person of this launch arrives: a message may be there already.
+        if let viewer, viewer != ref { toasts.dismissAll() }
+        viewer = ref
         services.analytics.identify(ref)
         await push.viewerChanged()
     }

@@ -105,14 +105,24 @@ public struct RCSegmented<Option: Hashable>: View {
     }
 
     public var body: some View {
-        HStack(spacing: 0) {
-            ForEach(options, id: \.self) { option in
-                if option != options.first { RCRule(RCColor.borderStrong, axis: .vertical) }
-                segment(option)
+        // Beside each other while every word is whole, else below each other.
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 0) {
+                ForEach(options, id: \.self) { option in
+                    if option != options.first { RCRule(RCColor.borderStrong, axis: .vertical) }
+                    segment(option)
+                }
             }
+            .frame(minHeight: height)
+            .fixedSize(horizontal: hugs, vertical: true)
+            VStack(spacing: 0) {
+                ForEach(options, id: \.self) { option in
+                    if option != options.first { RCRule(RCColor.borderStrong) }
+                    segment(option).frame(maxWidth: .infinity)
+                }
+            }
+            .fixedSize(horizontal: false, vertical: true)
         }
-        .frame(minHeight: height)
-        .fixedSize(horizontal: hugs, vertical: true)
         .background(RCColor.surface, ignoresSafeAreaEdges: [])
         .overlay { Rectangle().strokeBorder(RCColor.borderStrong, lineWidth: RCStroke.hairline) }
         .padding(.vertical, (RCSize.touchTarget - height) / 2)
@@ -131,15 +141,15 @@ public struct RCSegmented<Option: Hashable>: View {
             haptic(.valueStep)
         } label: {
             HStack(spacing: RCSpacing.s6) {
-                Text(verbatim: title(option)).rcTextStyle(isCompact ? RCType.caption : RCType.ui)
+                Text(verbatim: title(option)).rcTextStyle(isCompact ? RCType.caption : RCType.ui, capped: true)
                 if let detail = detail(option) {
-                    Text(verbatim: detail).rcTextStyle(RCType.axis).opacity(isOn ? 0.85 : 1)
+                    Text(verbatim: detail).rcTextStyle(RCType.axis, capped: true).opacity(isOn ? 0.85 : 1)
                         .foregroundStyle(isOn ? RCColor.onAccent : RCColor.textSoft)
                 }
             }
             .lineLimit(1)
-            .minimumScaleFactor(0.8)
-            .padding(.horizontal, RCSpacing.s12)
+            .fixedSize()
+            .padding(.horizontal, RCSpacing.s8)
             .frame(minWidth: hugs ? Self.minWidth : nil, maxWidth: hugs ? nil : .infinity, minHeight: height, maxHeight: .infinity)
             .foregroundStyle(isOn ? RCColor.onAccent : RCColor.text)
             .contentShape(Rectangle().inset(by: -(RCSize.touchTarget - height) / 2))
