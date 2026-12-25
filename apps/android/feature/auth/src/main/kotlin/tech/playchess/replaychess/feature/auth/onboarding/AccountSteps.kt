@@ -227,7 +227,7 @@ private fun SiteHead(name: String, note: String?) = FlowRow(
     horizontalArrangement = Arrangement.SpaceBetween,
     itemVerticalAlignment = Alignment.CenterVertically,
 ) {
-    RcText(name, RcTextRole.NavTitle, Modifier.semantics { heading() }, color = RcTheme.colors.text)
+    RcText(name, RcTextRole.ButtonAuth, Modifier.semantics { heading() }, color = RcTheme.colors.text)
     if (note != null) RcText(note, RcTextRole.Caption, color = RcTheme.colors.textSoft)
 }
 
@@ -351,7 +351,7 @@ private fun ProfileCard(provider: AccountProvider, account: AccountLookup, zone:
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(RcSpacing.s2)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(RcSpacing.s6), verticalAlignment = Alignment.CenterVertically) {
                     account.profile.title?.let { RcTag(it, tone = RcTone.Ink) }
-                    RcText(account.shownName, RcTextRole.NavTitle, color = colors.text)
+                    RcText(account.shownName, RcTextRole.ButtonAuth, color = colors.text)
                 }
                 RcText(facts(provider, account, zone), RcTextRole.Ui, color = colors.textSoft)
             }

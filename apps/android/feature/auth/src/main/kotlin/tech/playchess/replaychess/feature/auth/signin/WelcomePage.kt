@@ -120,7 +120,7 @@ private fun Example(modifier: Modifier) {
             Modifier.fillMaxWidth(),
         )
         Column(Modifier.padding(RcSpacing.s12), verticalArrangement = Arrangement.spacedBy(RcSpacing.s4)) {
-            RcText("What did you miss on move 19?", RcTextRole.NavTitle, color = colors.text)
+            RcText("What did you miss on move 19?", RcTextRole.ButtonAuth, color = colors.text)
             RcText("The coach asks before it explains, then saves it as a puzzle.", RcTextRole.Ui, color = colors.textSoft)
         }
     }

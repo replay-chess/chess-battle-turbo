@@ -137,7 +137,7 @@ private fun Words(text: String) = RcText(text, RcTextRole.Body, color = RcTheme.
 private fun PauseCard(leaving: Leaving, days: Days, model: MembershipViewModel) {
     val end = leaving.view.periodEnd
     RcCard(Modifier.fillMaxWidth(), gap = RcSpacing.sheetGap) {
-        RcText("Pause for a month", RcTextRole.NavTitle, color = RcTheme.colors.text)
+        RcText("Pause for a month", RcTextRole.ButtonAuth, color = RcTheme.colors.text)
         RcText(
             "No charge in ${days.month(end)}. Everything resumes on ${days.short(days.monthLater(end))}.", RcTextRole.Ui, color = RcTheme.colors.textSoft,
         )
