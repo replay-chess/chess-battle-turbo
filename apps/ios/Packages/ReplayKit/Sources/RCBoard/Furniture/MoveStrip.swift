@@ -42,6 +42,7 @@ public struct RCMoveStrip: View {
     private let onSelect: @MainActor (Int) -> Void
     private let onList: (@MainActor () -> Void)?
     @Environment(\.rcReduceMotion) private var reduceMotion
+    @State private var width: CGFloat = 0
 
     /// `current`: the ply on the board. `onSelect` gets a ply. `onList`: the button at the end that opens `RCMoveList` in a
     /// sheet of 60 %.
@@ -69,8 +70,11 @@ public struct RCMoveStrip: View {
                         }
                     }
                     .padding(.horizontal, RCSpacing.s8)
+                    // Few moves stand at the start of the line, not where the scroll view would put them.
+                    .frame(minWidth: width, alignment: .leading)
                 }
                 .scrollIndicators(.hidden)
+                .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
                 .defaultScrollAnchor(style == .game ? .trailing : .center)
                 .onChange(of: current) { show(current, in: scroll, isAnimated: true) }
                 .onChange(of: moves.count) { show(current, in: scroll, isAnimated: true) }
