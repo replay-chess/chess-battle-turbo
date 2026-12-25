@@ -68,7 +68,7 @@ final class ProfileUITests: XCTestCase {
         XCTAssertTrue(name.exists)
         app.buttons["topbar-back"].firstMatch.tap()
         tap("Leave")
-        XCTAssertFalse(name.waitForExistence(timeout: 2))
+        XCTAssertTrue(name.waitForNonExistence(timeout: 10))
     }
 
     /// The simulator's own library has photos.
