@@ -152,8 +152,10 @@ private struct WelcomePage: View {
 
     private static let wideBoard: CGFloat = 520
 
-    /// On a short phone the board gives way, so that the first look has everything.
-    private var boardWidth: CGFloat { size.height == 0 ? .infinity : min(RCSize.readableMaxWidth, max(RCSize.minBoard, size.height * 0.46)) }
+    /// On a short phone the board gives way, so that "Look Around First" is in the first look.
+    private var boardWidth: CGFloat {
+        size.height == 0 ? .infinity : min(RCSize.readableMaxWidth, max(220, size.height * (size.height < 640 ? 0.39 : 0.46)))
+    }
 
     private var headline: some View {
         VStack(alignment: .leading, spacing: RCSpacing.s12) {
@@ -174,7 +176,7 @@ private struct WelcomePage: View {
             RCBoardPicture(
                 Self.board, label: "An example game, move 19. White to move; Black’s bishop on f5 is undefended.")
             VStack(alignment: .leading, spacing: RCSpacing.s4) {
-                Text("What did you miss on move 19?").rcTextStyle(RCType.navTitle).foregroundStyle(RCColor.text)
+                Text("What did you miss on move 19?").rcTextStyle(RCType.navTitle, capped: false).foregroundStyle(RCColor.text)
                 Text("The coach asks before it explains, then saves it as a puzzle.")
                     .rcTextStyle(RCType.ui).foregroundStyle(RCColor.textSoft)
             }

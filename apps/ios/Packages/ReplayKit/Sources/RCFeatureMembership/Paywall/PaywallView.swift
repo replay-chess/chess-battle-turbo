@@ -139,6 +139,8 @@ struct PaywallView: View {
                     .disabled(model.isBusy && !model.isBuying)
                     .accessibilityIdentifier("paywall-buy")
                     Text(verbatim: offer.short).rcTextStyle(RCType.caption).foregroundStyle(RCColor.textSoft).multilineTextAlignment(.center)
+                        // The card above has the same in full, at any size. This line leaves it room.
+                        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
@@ -267,14 +269,19 @@ private struct WelcomeMember: View {
     let model: PaywallModel
     @State private var showsStore = false
 
+    private var title: String {
+        if model.wasMember { return "You’re already a member." }
+        return model.trial?.active == true ? "Your free trial has started." : "Your membership is active."
+    }
+
     var body: some View {
         RCTag("Active", tone: .good, size: .tint, icon: .selected)
-        Text(verbatim: model.trial?.active == true ? "Your free trial has started." : "Your membership is active.")
+        Text(verbatim: title)
             .rcTextStyle(RCType.onboardingTitle).foregroundStyle(RCColor.text)
             .fixedSize(horizontal: false, vertical: true)
             .accessibilityAddTraits(.isHeader)
             .accessibilityIdentifier("paywall-welcome")
-        Text("Your games are analysed from now on, and your first puzzles come from your own mistakes.")
+        Text(verbatim: model.wasMember ? "There is nothing to buy. All of this is yours already." : "Your games are analysed from now on, and your first puzzles come from your own mistakes.")
             .rcTextStyle(RCType.body).foregroundStyle(RCColor.textSoft)
             .fixedSize(horizontal: false, vertical: true)
         if let notice = model.notice { NoticeBanner(notice: notice, model: model, showsStore: $showsStore).storeSubscriptions(isPresented: $showsStore) }

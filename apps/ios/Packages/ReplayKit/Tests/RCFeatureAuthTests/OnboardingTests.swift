@@ -315,6 +315,20 @@ struct OnboardingTests {
         #expect(model.previous == nil)
     }
 
+    /// "What you’ve chosen so far is kept", also what no "Continue" has saved.
+    @Test func signingOutKeepsTheChoices() async throws {
+        let config = AppConfig.placeholder
+        let data = try FixtureData("new-user", config: config, speed: 0)
+        await data.started()
+        let app = AppServices(data, config: config, store: FixtureStore(pause: .zero))
+        let model = OnboardingModel(app, at: .goals, lichess: FixtureLichess(), pace: .atOnce)
+        func saves() -> Int { data.transport.requests.count { $0.contains("PATCH") && $0.contains("/api/me/onboarding") } }
+        model.toggle(.improveEndgames)
+        await model.signOut()
+        #expect(saves() == 1)
+        #expect(!app.session.isSignedIn)
+    }
+
     @Test func aMemberHasNoPlanStep() async throws {
         let (model, _) = try await model("member-default", at: .goals)
         await model.saveGoals()

@@ -13,6 +13,7 @@ struct MembershipPage: View {
     @State private var showsStore = false
     @Environment(\.navigator) private var navigator
     @Environment(\.toasts) private var toasts
+    @Environment(\.dynamicTypeSize) private var textSize
 
     init(_ model: @autoclosure @escaping () -> MembershipModel) { _model = State(initialValue: model()) }
 
@@ -98,11 +99,12 @@ struct MembershipPage: View {
                 }
                 if let problem = copy.problem { RCBanner(problem, kind: .bad) }
                 if copy.main != nil || copy.other != nil {
-                    RCFlow(spacing: RCSpacing.s12, rowSpacing: RCSpacing.s4) {
+                    let row = textSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: RCSpacing.s4)) : AnyLayout(RCFlow(spacing: RCSpacing.s12, rowSpacing: RCSpacing.s4))
+                    row {
                         if let main = copy.main {
                             RCButton(
                                 main.title, trailingIcon: main == .manageInStore ? .externalLink : nil, kind: main == .support ? .secondary : .primary,
-                                isLoading: model.running == main
+                                fills: textSize.isAccessibilitySize, isLoading: model.running == main
                             ) { tap(main) }
                                 .disabled(model.running != nil && model.running != main)
                                 .accessibilityIdentifier("membership-main")
@@ -189,7 +191,7 @@ struct CancelSheet: View {
             words("If you cancel, your membership stays until \(end). After that your games and saved mistakes stay, but new games aren’t analysed, and puzzles and the coach stop.")
             RCCard {
                 VStack(alignment: .leading, spacing: RCSpacing.sheetGap) {
-                    Text("Pause for a month").rcTextStyle(RCType.navTitle).foregroundStyle(RCColor.text)
+                    Text("Pause for a month").rcTextStyle(RCType.navTitle, capped: false).foregroundStyle(RCColor.text)
                     Text(verbatim: "No charge in \(model.pauseMonth). Everything resumes on \(model.pauseEnd).")
                         .rcTextStyle(RCType.ui).foregroundStyle(RCColor.textSoft)
                     RCButton("Pause Instead", kind: .secondary, fills: true, isLoading: model.isWorking, loadingTitle: "Pausing…") { Task { await model.pause() } }

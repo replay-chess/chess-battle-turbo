@@ -185,7 +185,7 @@ private struct SiteHead: View {
     }
 
     private var title: some View {
-        Text(verbatim: name).rcTextStyle(RCType.navTitle).foregroundStyle(RCColor.text).accessibilityAddTraits(.isHeader)
+        Text(verbatim: name).rcTextStyle(RCType.navTitle, capped: false).foregroundStyle(RCColor.text).accessibilityAddTraits(.isHeader)
     }
 
     @ViewBuilder private var detail: some View {
@@ -279,7 +279,7 @@ private struct ProfileCard: View {
                     VStack(alignment: .leading, spacing: RCSpacing.s2) {
                         HStack(alignment: .firstTextBaseline, spacing: RCSpacing.s6) {
                             if let title = account.profile.title { RCTag(title, tone: .ink) }
-                            Text(verbatim: account.profile.displayUsername).rcTextStyle(RCType.navTitle).foregroundStyle(RCColor.text)
+                            Text(verbatim: account.profile.displayUsername).rcTextStyle(RCType.navTitle, capped: false).foregroundStyle(RCColor.text)
                         }
                         Text(verbatim: facts).rcTextStyle(RCType.ui).foregroundStyle(RCColor.textSoft)
                     }

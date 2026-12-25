@@ -28,6 +28,8 @@ final class PaywallModel {
     var plan = StorePlan.monthly { didSet { if plan != oldValue, notice?.kind == .bad { notice = nil } } }
     private(set) var notice: Notice?
     private(set) var isDone = false
+    /// Nothing was bought here: the person came with a membership.
+    private(set) var wasMember = false
 
     let reason: PaywallReason
     let context: PaywallContext
@@ -87,7 +89,11 @@ final class PaywallModel {
     }
 
     func load() async {
-        if services.session.isMember, reason != .paused { return isDone = true }
+        if services.session.isMember, reason != .paused {
+            notice = nil
+            wasMember = true
+            return isDone = true
+        }
         guard page == .offers else { return }
         await purchases.load()
         if purchases.hasUnsentPurchase { notice = Notice(text: PurchaseCenter.Answer.notActivated.message ?? "", kind: .warn, help: .checkAgain) }

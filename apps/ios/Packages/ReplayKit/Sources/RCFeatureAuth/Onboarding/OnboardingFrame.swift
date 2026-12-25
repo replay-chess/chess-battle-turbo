@@ -11,10 +11,14 @@ struct OnboardingHeader: View {
     var body: some View {
         VStack(spacing: 0) {
             ZStack {
-                Text(verbatim: model.shown.label)
-                    .rcTextStyle(RCType.overline).foregroundStyle(RCColor.textSoft)
-                    .lineLimit(1).minimumScaleFactor(0.7)
-                    .padding(.horizontal, Self.side)
+                ViewThatFits(in: .horizontal) {
+                    // "Step 1 of 4 · Accounts", or only the first half.
+                    Text(verbatim: model.shown.label).lineLimit(1)
+                    Text(verbatim: String(model.shown.label.prefix { $0 != "·" }).trimmingCharacters(in: .whitespaces)).lineLimit(1).minimumScaleFactor(0.7)
+                }
+                .rcTextStyle(RCType.overline).foregroundStyle(RCColor.textSoft)
+                .accessibilityLabel(model.shown.label)
+                .padding(.horizontal, Self.side)
                 HStack {
                     if model.previous != nil {
                         RCIconButton(.back, label: "Back", kind: .ghost) { model.back() }
@@ -29,7 +33,7 @@ struct OnboardingHeader: View {
                 }
             }
             .frame(height: RCSize.topBar)
-            RCStepProgress(step: model.shown.part, of: 4)
+            RCStepProgress(step: model.shown.part, of: 4).frame(maxWidth: RCSize.readableMaxWidth)
         }
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         .padding(.horizontal, RCSpacing.screenMargin)
@@ -97,7 +101,8 @@ struct OnboardingPage<Content: View, Footer: View>: View {
         #if os(iOS)
         .scrollDismissesKeyboard(.interactively)
         #endif
-        .onGeometryChange(for: CGFloat.self) { $0.size.height - $0.safeAreaInsets.bottom } action: { room = $0 }
+        // Without the bar below, which is a safe area.
+        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { room = $0 }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if hasFooter {
                 VStack(spacing: RCSpacing.s8) { footer() }

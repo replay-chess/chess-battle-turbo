@@ -31,6 +31,8 @@ struct PlanStep: View {
                     .disabled(model.isBusy && !isBuying)
                     .accessibilityIdentifier("plan-buy")
                     Text(verbatim: offer.short).rcTextStyle(RCType.caption).foregroundStyle(RCColor.textSoft).multilineTextAlignment(.center)
+                        // The card above has the same in full, at any size. This line leaves it room.
+                        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 RCButton("Not Now", kind: .text) { model.declinePlan() }

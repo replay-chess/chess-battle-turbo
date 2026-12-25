@@ -182,7 +182,23 @@ final class OnboardingModel {
 
     func signOut() async {
         services.analytics.capture("onb_signed_out", ["step": .string(step.rawValue)])
+        if let choices, work == nil {
+            work = .saving
+            await patiently(persist: choices)
+            work = nil
+        }
         await services.session.signOut()
+    }
+
+    /// What was chosen on this step and is not saved before "Continue".
+    private var choices: OnboardingPatch? {
+        switch step {
+        case .level:
+            guard let band, let rating = startRating else { return nil }
+            return OnboardingPatch(step: .level, ratingBand: .some(band), ratingBandSource: levelSource(band), initialRating: rating)
+        case .goals where !goals.isEmpty: return OnboardingPatch(step: .goals, goals: OnboardingGoal.offered.filter(goals.contains), dailyMinutes: minutes)
+        default: return unsaved
+        }
     }
 
     // MARK: Welcome
@@ -393,11 +409,13 @@ final class OnboardingModel {
 
     func saveLevel() async {
         guard let band, let rating = startRating else { return }
-        let source = band == suggestion?.band ? suggestion!.source : "self"
+        let source = levelSource(band)
         services.analytics.capture(
             "onb_level_selected", ["band": .string(band.rawValue), "source": source == "self" ? (suggestion == nil ? "manual" : "changed") : "suggested"])
         await save(OnboardingPatch(step: .goals, ratingBand: .some(band), ratingBandSource: source, initialRating: rating), then: .goals)
     }
+
+    private func levelSource(_ band: RatingBand) -> String { suggestion.flatMap { $0.band == band ? $0.source : nil } ?? "self" }
 
     func skipLevel() async {
         services.analytics.capture("onb_step_skipped", ["step": "level"])
@@ -557,6 +575,13 @@ final class OnboardingModel {
     private func save(_ patch: OnboardingPatch, then next: OnboardingStep, work: Work = .saving) async {
         guard self.work == nil else { return }
         self.work = work
+        await patiently(persist: patch)
+        self.work = nil
+        go(next)
+    }
+
+    /// Returns when it is saved, or after a moment: it goes on by itself then.
+    private func patiently(persist patch: OnboardingPatch) async {
         let (signal, done) = AsyncStream<Void>.makeStream()
         Task {
             await persist(patch)
@@ -568,8 +593,6 @@ final class OnboardingModel {
         }
         for await _ in signal {}
         timer.cancel()
-        self.work = nil
-        go(next)
     }
 
     private func persist(_ patch: OnboardingPatch) async {

@@ -148,6 +148,7 @@ struct ProviderButtons: View {
             HStack(spacing: RCSpacing.s12) {
                 RCRule()
                 Text(verbatim: dividerTitle).rcTextStyle(RCType.overline).foregroundStyle(RCColor.textSoft).fixedSize()
+                    .dynamicTypeSize(...DynamicTypeSize.accessibility1)
                 RCRule()
             }
             .accessibilityHidden(true)

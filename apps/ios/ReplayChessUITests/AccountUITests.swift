@@ -1,56 +1,58 @@
 import XCTest
 
-/// Sign-in, the set-up and the paywall in fixture mode.
 @MainActor
-final class AccountUITests: XCTestCase {
-    private var app: XCUIApplication!
+class AccountTestCase: XCTestCase {
+    private(set) var app: XCUIApplication!
 
     override func setUp() async throws {
         continueAfterFailure = false
         app = XCUIApplication()
     }
 
-    private func launch(_ route: String? = nil, as viewer: String, store: String? = nil) {
+    func launch(_ route: String? = nil, as viewer: String, store: String? = nil) {
         app.launchArguments = ["-RCFixtures", viewer] + (route.map { ["-RCRoute", $0] } ?? [])
         if let store { app.launchEnvironment["RC_STORE"] = store }
         app.launch()
     }
 
     /// With `TEST_RUNNER_RC_PICTURES=/folder scripts/test.sh --ui AccountUITests` the test writes what it sees.
-    private func picture(_ name: String) {
+    func picture(_ name: String) {
         guard let folder = ProcessInfo.processInfo.environment["RC_PICTURES"] else { return }
         // Let a transition end.
         _ = app.wait(for: .notRunning, timeout: 0.6)
         try? XCUIScreen.main.screenshot().pngRepresentation.write(to: URL(filePath: folder).appending(path: "\(name).png"))
     }
 
-    private func element(_ id: String) -> XCUIElement { app.descendants(matching: .any).matching(identifier: id).firstMatch }
+    func element(_ id: String) -> XCUIElement { app.descendants(matching: .any).matching(identifier: id).firstMatch }
 
-    private func tap(_ id: String, file: StaticString = #filePath, line: UInt = #line) {
+    func tap(_ id: String, within seconds: Double = 10, file: StaticString = #filePath, line: UInt = #line) {
         let target = element(id)
-        XCTAssertTrue(target.waitForExistence(timeout: 10), "\(id) is not on screen", file: file, line: line)
+        XCTAssertTrue(target.waitForExistence(timeout: seconds), "\(id) is not on screen", file: file, line: line)
         let ready = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isEnabled == true AND isHittable == true"), object: target)
         if XCTWaiter().wait(for: [ready], timeout: 10) != .completed { picture("ui-failed-\(id)") }
         target.tap()
     }
 
-    private func assertTitle(_ words: String, file: StaticString = #filePath, line: UInt = #line) {
-        let isThere = app.staticTexts[words].firstMatch.waitForExistence(timeout: 10)
+    func assertTitle(_ words: String, within seconds: Double = 10, file: StaticString = #filePath, line: UInt = #line) {
+        let isThere = app.staticTexts[words].firstMatch.waitForExistence(timeout: seconds)
         if !isThere { picture("ui-failed-title") }
         XCTAssertTrue(isThere, "\(words) is not on screen", file: file, line: line)
     }
 
-    private func type(_ text: String, into id: String) {
+    func type(_ text: String, into id: String) {
         tap(id)
         element(id).typeText(text)
     }
 
     /// iOS offers a password of its own above the keyboard, and waits for an answer.
-    private func refuseStrongPassword() {
+    func refuseStrongPassword() {
         guard app.buttons["GenerateStrongPasswordButton"].waitForExistence(timeout: 3) else { return }
         app.buttons["xmark"].firstMatch.tap()
     }
+}
 
+/// Sign-in, the set-up and the paywall in fixture mode.
+final class AccountUITests: AccountTestCase {
     /// Out, in again with a code for the new phone, and back to where the set-up was.
     func testSignOutAndIn() {
         launch(as: "new-user")
@@ -120,6 +122,24 @@ final class AccountUITests: XCTestCase {
         picture("ui-paywall-failed")
         tap("paywall-close")
         XCTAssertTrue(element("paywall-buy").waitForNonExistence(timeout: 10))
+    }
+
+    /// A build that sells nothing names no price, no trial and no button to buy (ARCHITECTURE R11).
+    func testNothingForSale() {
+        let prices = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS '$' OR label CONTAINS[c] 'free trial'"))
+        for (route, viewer, id) in [
+            ("app:paywall/trial_available", "non-member", "screen-paywall"), ("/settings/membership", "lapsed", "membership-title"),
+            ("app:onboarding/plan", "new-user", "onboarding-next"),
+        ] {
+            launch(route, as: viewer, store: "closed")
+            XCTAssertTrue(element(id).waitForExistence(timeout: 10), route)
+            picture("ui-closed-\(viewer)")
+            XCTAssertEqual(prices.count, 0, route)
+            for button in ["paywall-buy", "paywall-restore", "plan-buy", "membership-main", "membership-restore"] {
+                XCTAssertFalse(element(button).exists, "\(route): \(button)")
+            }
+            app.terminate()
+        }
     }
 
     func testCancelAndResume() {
