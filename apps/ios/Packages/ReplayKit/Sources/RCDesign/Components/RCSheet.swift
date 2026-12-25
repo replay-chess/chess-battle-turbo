@@ -245,6 +245,8 @@ struct RCSheetPanel<Content: View>: View {
             }
             .scrollBounceBehavior(.basedOnSize)
             .scrollDisabled(!scrolls && height == .fit)
+            // The words can end exactly at the edge: the bar at the side says that there is more.
+            .scrollIndicatorsFlash(trigger: scrolls)
             .frame(height: max(0, bodyHeight))
         }
         .background { RCColor.surface.ignoresSafeArea(edges: .bottom) }
