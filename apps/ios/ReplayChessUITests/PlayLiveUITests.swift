@@ -6,6 +6,7 @@ final class PlayLiveUITests: XCTestCase {
     private var app: XCUIApplication!
     /// The code of the link that the opponent made, or the slug of the arena.
     private var given = ""
+    private static var isSignedIn = false
 
     override func setUp() async throws {
         continueAfterFailure = false
@@ -15,7 +16,17 @@ final class PlayLiveUITests: XCTestCase {
         }
         given = environment["RC_PLAY_LIVE"] ?? ""
         app = XCUIApplication()
+        // A ticket works once, also when one run has several tests.
+        guard !Self.isSignedIn else { return }
+        // Whoever was here leaves, then the ticket signs in and the app opens Home. The second launch finds the session.
         app.launchEnvironment["RC_SIGN_IN_TICKET"] = ticket
+        app.launchArguments = ["-RCServer", "local"]
+        app.launch()
+        _ = element("screen-signIn").waitForExistence(timeout: 20)
+        XCTAssertTrue(app.buttons["tab-play"].firstMatch.waitForExistence(timeout: 60), "nobody is signed in")
+        app.launchEnvironment = [:]
+        app.terminate()
+        Self.isSignedIn = true
     }
 
     private func launch(_ route: String) {
@@ -43,6 +54,20 @@ final class PlayLiveUITests: XCTestCase {
         XCUIDevice.shared.press(.home)
         sleep(5)
         app.activate()
+    }
+
+    func testALinkIsMadeAndCancelled() {
+        launch("/play?tab=friend&tc=3%2B0")
+        assertShows("hub-play", timeout: 60)
+        element("hub-play").tap()
+        assertShows("challenge-waiting")
+        element("copy-link").tap()
+        leaveAndReturn()
+        assertShows("challenge-waiting")
+        app.swipeUp()
+        app.buttons["Cancel Challenge"].firstMatch.tap()
+        XCTAssertTrue(element("challenge-waiting").waitForNonExistence(timeout: 20))
+        keep("cancelled")
     }
 
     func testTheQueueFindsTheOpponent() {
@@ -75,6 +100,15 @@ final class PlayLiveUITests: XCTestCase {
     func testADeadLinkSaysSo() {
         launch("/join/\(given)")
         assertShows("challenge-unavailable", timeout: 60)
+    }
+
+    func testTheArenaStarts() {
+        launch("/t/\(given)")
+        assertShows("lobby", timeout: 60)
+        leaveAndReturn()
+        assertShows("lobby")
+        // The start is up to three minutes away; the server says when.
+        assertShows("arena-live", timeout: 240)
     }
 
     func testTheArenaFindsTheOpponent() {
