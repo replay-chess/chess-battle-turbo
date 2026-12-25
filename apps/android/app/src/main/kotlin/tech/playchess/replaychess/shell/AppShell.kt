@@ -148,6 +148,7 @@ private fun Screens(model: ShellViewModel, state: ShellState, window: DpSize, co
         bottom = { route -> (if (hasTabs) RcSize.tabBar else 0.dp) + (if (route == AppRoute.Home) consentHeight else 0.dp) },
         account = { AccountButton(state.user, navigator) },
         notices = { route -> NoticeArea(route, model, state) },
+        saysOffline = rememberSaysOffline(state.isOffline),
     )
     ScreenStack(navigator, model.screens, bars)
 }

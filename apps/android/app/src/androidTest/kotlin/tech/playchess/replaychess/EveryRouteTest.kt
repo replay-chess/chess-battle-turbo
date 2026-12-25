@@ -17,12 +17,12 @@ import kotlin.test.assertEquals
 /** No row, button or link of the store build may lead to a screen that nobody has made (ruling R34). */
 @RunWith(AndroidJUnit4::class)
 class EveryRouteTest {
-    /** Drawn by the shell itself. */
-    private val ofTheShell = setOf("AccountMenu", "PrivacyChoices", "Offline", "NotificationPrompt", "NotFound")
+    /** Drawn by the shell itself, and the pages of the settings, which register one by one. */
+    private val others = setOf("SettingsDetail", "AccountMenu", "PrivacyChoices", "Offline", "NotificationPrompt", "NotFound")
 
     /** The names of all routes, also of one that is added tomorrow: the serializer knows them. */
     @OptIn(ExperimentalSerializationApi::class)
-    private val routes = AppRoute.serializer().descriptor.getElementDescriptor(1).elementNames.map { it.substringAfterLast('.') } - ofTheShell
+    private val routes = AppRoute.serializer().descriptor.getElementDescriptor(1).elementNames.map { it.substringAfterLast('.') } - others
 
     @Test
     fun everyRouteAndEverySettingsPageHasAScreen() {

@@ -26,10 +26,12 @@ internal fun NotFoundScreen(path: String, navigator: AppNavigator) {
     val bar = LocalRcTopBar.current
     LaunchedEffect(bar) { bar.title = "Not Found" }
     val gate = navigator.gate
+    // `replaychess://mistakes` has no slash of its own.
+    val address = if (path.isEmpty() || path.startsWith("/")) path else "/$path"
     FailurePage(
         title = "Page Not Found",
         message = "The link may be old or mistyped.",
-        overline = listOf("404", shorten(path)).filter(String::isNotEmpty).joinToString(" · "),
+        overline = listOf("404", shorten(address)).filter(String::isNotEmpty).joinToString(" · "),
         picture = { if (RcArt.Error404.isAvailable) RcArtImage(RcArt.Error404) else RcFallenKing() },
     ) {
         // During the set-up nothing else is open yet.

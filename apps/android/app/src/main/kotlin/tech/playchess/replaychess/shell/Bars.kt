@@ -27,11 +27,13 @@ import tech.playchess.replaychess.core.designsystem.component.RcBackButton
 import tech.playchess.replaychess.core.designsystem.component.RcIconButton
 import tech.playchess.replaychess.core.designsystem.component.RcNavRail
 import tech.playchess.replaychess.core.designsystem.component.RcTabItem
+import tech.playchess.replaychess.core.designsystem.component.RcText
 import tech.playchess.replaychess.core.designsystem.component.RcTopBar
 import tech.playchess.replaychess.core.designsystem.generated.RcIcon
 import tech.playchess.replaychess.core.designsystem.generated.RcSize
 import tech.playchess.replaychess.core.designsystem.generated.RcSpacing
 import tech.playchess.replaychess.core.designsystem.generated.RcStroke
+import tech.playchess.replaychess.core.designsystem.generated.RcTextRole
 import tech.playchess.replaychess.core.designsystem.shell.RcBrandLockup
 import tech.playchess.replaychess.core.designsystem.shell.RcTopBarState
 import tech.playchess.replaychess.core.designsystem.theme.RcTheme
@@ -45,7 +47,7 @@ private val AppTab.icon: RcIcon
         AppTab.Review -> RcIcon.TabReview
     }
 
-private val AppTab.title: String
+internal val AppTab.title: String
     get() = when (this) {
         AppTab.Learn -> "Learn"
         AppTab.Review -> "Review"
@@ -81,20 +83,23 @@ internal fun AppTopBar(
     /** Name of the screen below; null on the first screen of a stack. */
     backTo: String?,
     onBack: () -> Unit,
+    /** Name of the tab, beside a rail that has the logo already. */
+    besideRail: String?,
     account: @Composable () -> Unit,
 ) = RcTopBar(
     Modifier.background(RcTheme.colors.bg).statusBarsPadding(),
     title = bar.title,
     leading = {
-        if (backTo == null) {
-            RcBrandLockup(Modifier.padding(start = RcSpacing.screenMargin).semantics { heading() })
-        } else {
-            RcBackButton(bar.backLabel ?: backTo, bar.onBack ?: onBack)
+        val margin = Modifier.padding(start = RcSpacing.screenMargin)
+        when {
+            backTo != null -> RcBackButton(bar.backLabel ?: backTo, bar.onBack ?: onBack)
+            besideRail == null -> RcBrandLockup(margin.semantics { heading() })
+            bar.title == null -> RcText(besideRail, RcTextRole.NavTitle, margin.semantics { heading() }, color = RcTheme.colors.text)
         }
     },
 ) {
     bar.actions?.invoke(this)
-    if (backTo == null) account()
+    if (backTo == null && besideRail == null) account()
 }
 
 @Composable

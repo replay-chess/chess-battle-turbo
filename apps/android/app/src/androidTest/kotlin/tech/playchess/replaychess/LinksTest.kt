@@ -16,7 +16,6 @@ import tech.playchess.replaychess.navigation.AppNavigator
 import tech.playchess.replaychess.navigation.Gate
 import tech.playchess.replaychess.shell.ShellViewModel
 import kotlin.reflect.KClass
-import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -60,9 +59,11 @@ class LinksTest {
     }
 
     private fun AppNavigator.settles(on: KClass<out AppRoute>, link: String) {
+        // The page of a legend's game makes the game and goes on to it.
+        fun AppRoute.isIt() = on.isInstance(this) || on == AppRoute.LegendGame::class && this is AppRoute.Game
         val until = System.currentTimeMillis() + 10_000
-        while (System.currentTimeMillis() < until && !(gate == Gate.Open && decided && on.isInstance(current.route))) Thread.sleep(20)
-        assertEquals(on.java.simpleName, current.route.javaClass.simpleName, link)
+        while (System.currentTimeMillis() < until && !(gate == Gate.Open && decided && current.route.isIt())) Thread.sleep(20)
+        assertTrue(current.route.isIt(), "$link opened ${current.route}")
     }
 
     @Test
@@ -75,6 +76,8 @@ class LinksTest {
     @Test
     fun aLinkFindsTheRunningApp() = ActivityScenario.launch<MainActivity>(fixtureStart()).use { scenario ->
         val navigator = scenario.navigator()
+        lateinit var first: Intent
+        scenario.onActivity { first = it.intent }
         navigator.settles(AppRoute.Home::class, "start")
         for ((path, screen) in screens) {
             for (start in listOf("https://www.playchess.tech", "replaychess:/", "tech.playchess.app:/")) {
@@ -84,7 +87,11 @@ class LinksTest {
             }
         }
         // Back always ends on Home, whatever came before.
-        scenario.onActivity { repeat(100) { navigator.pop() } }
+        scenario.onActivity { activity ->
+            repeat(100) { navigator.pop() }
+            // The scenario knows its activity by the intent that started it.
+            activity.intent = first
+        }
         assertTrue(navigator.current.route is AppRoute.Home)
     }
 }

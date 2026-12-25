@@ -47,11 +47,13 @@ import tech.playchess.replaychess.core.data.nav.LocalIsFirstScreen
 import tech.playchess.replaychess.core.data.nav.LocalTabReselects
 import tech.playchess.replaychess.core.data.nav.ScreenRegistry
 import tech.playchess.replaychess.core.data.route.AppRoute
+import tech.playchess.replaychess.core.data.route.AppTab
 import tech.playchess.replaychess.core.data.route.RouteChrome
 import tech.playchess.replaychess.core.data.route.chrome
 import tech.playchess.replaychess.core.data.route.isTabRoot
 import tech.playchess.replaychess.core.data.route.label
 import tech.playchess.replaychess.core.data.route.tab
+import tech.playchess.replaychess.core.designsystem.component.LocalOfflineIsSaid
 import tech.playchess.replaychess.core.designsystem.generated.RcMotion
 import tech.playchess.replaychess.core.designsystem.shell.LocalRcTopBar
 import tech.playchess.replaychess.core.designsystem.shell.RcTopBarState
@@ -102,6 +104,8 @@ internal class ShellBars(
     val account: @Composable () -> Unit,
     /** Between the top bar and the screen. */
     val notices: @Composable (route: AppRoute) -> Unit,
+    /** [notices] has the offline chip, on the first screens of the tabs. */
+    val saysOffline: Boolean,
 )
 
 /** The bars around one screen, by the kind of the route and its place on the stack. */
@@ -128,11 +132,21 @@ private fun ScreenFrame(entry: StackEntry, navigator: AppNavigator, screens: Scr
     val below = remember { navigator.below(entry) }
     // The rail has what this bar has, so the first screen of a tab only needs it for its own buttons.
     val hasBar = below != null || !bars.hasRail || bar.actions != null || bar.title != null
-    CompositionLocalProvider(LocalRcTopBar provides bar, LocalTabReselects provides navigator.reselects(route.tab)) {
+    CompositionLocalProvider(
+        LocalRcTopBar provides bar,
+        LocalTabReselects provides navigator.reselects(route.tab),
+        LocalOfflineIsSaid provides (bars.saysOffline && route.isTabRoot),
+    ) {
         // A camera or the navigation bar can be at the side of a phone that lies down.
         Column(background.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))) {
             if (hasBar) {
-                AppTopBar(bar, backTo = below?.route?.label, onBack = navigator::pop, account = { if (!bars.hasRail) bars.account() })
+                AppTopBar(
+                    bar,
+                    backTo = below?.route?.label,
+                    onBack = navigator::pop,
+                    besideRail = if (bars.hasRail) (route.tab ?: AppTab.Home).title else null,
+                    account = bars.account,
+                )
             } else {
                 Spacer(Modifier.windowInsetsTopHeight(WindowInsets.statusBars))
             }

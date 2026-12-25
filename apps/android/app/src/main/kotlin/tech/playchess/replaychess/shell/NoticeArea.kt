@@ -10,7 +10,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -28,6 +30,19 @@ import tech.playchess.replaychess.core.designsystem.generated.RcSpacing
 import tech.playchess.replaychess.core.designsystem.theme.RcTheme
 import java.time.Instant
 import java.time.ZoneId
+
+/** True while the chip of [NoticeArea] is there: also for the moment in which it says "Back online". */
+@Composable
+internal fun rememberSaysOffline(isOffline: Boolean): Boolean {
+    var saysIt by remember { mutableStateOf(isOffline) }
+    LaunchedEffect(isOffline) {
+        if (!isOffline) delay(ChipLeavesMillis)
+        saysIt = isOffline
+    }
+    return isOffline || saysIt
+}
+
+private const val ChipLeavesMillis = 4_500L
 
 /**
  * What the app itself has to say, between the top bar and the screen: planned work, a newer version, the connection. It takes

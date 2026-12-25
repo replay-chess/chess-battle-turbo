@@ -5,11 +5,13 @@ import android.os.SystemClock
 import android.view.KeyEvent
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
+import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
@@ -68,7 +70,8 @@ class ShellTest {
     fun theAccountSheetOpensAScreenAndCloses() = start {
         compose.onNodeWithContentDescription("Account").performClick()
         compose.onNodeWithText("Settings").assertIsDisplayed().performClick()
-        compose.onNodeWithText("Connected Accounts").assertDoesNotExist()
+        // The sheet is a window of its own.
+        compose.onAllNodes(isRoot()).assertCountEquals(1)
         compose.onNode(hasText("Settings") and isHeading()).assertIsDisplayed()
         back("Home").assertIsDisplayed()
     }
@@ -87,7 +90,7 @@ class ShellTest {
         tab("Learn").assertIsSelected()
         press(KeyEvent.KEYCODE_COMMA)
         compose.onNode(hasText("Settings") and isHeading()).assertIsDisplayed()
-        back("Learn").assertIsDisplayed()
+        tab("Learn").assertIsSelected()
     }
 
     @Test

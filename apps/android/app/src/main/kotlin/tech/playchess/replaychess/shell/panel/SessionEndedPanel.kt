@@ -34,7 +34,8 @@ import tech.playchess.replaychess.shell.Panel
 internal fun SessionEndedPanel(place: AppRoute?, onClose: (keepsPlace: Boolean) -> Unit) = Panel(gap = RcSpacing.s12) {
     val colors = RcTheme.colors
     val isGame = place is AppRoute.Game
-    RcIconDisc(RcIcon.MovesLocked)
+    // This sheet cannot be dragged, so it has no handle that keeps the top free.
+    RcIconDisc(RcIcon.MovesLocked, Modifier.padding(top = RcSpacing.s16))
     RcText("You’ve Been Signed Out", RcTextRole.Heading, Modifier.testTag("session-ended").semantics { heading() }, color = colors.text)
     RcText(
         if (isGame) {
