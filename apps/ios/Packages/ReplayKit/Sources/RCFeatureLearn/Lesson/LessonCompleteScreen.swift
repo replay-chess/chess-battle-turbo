@@ -16,7 +16,7 @@ struct LessonCompleteView {
 
     var sentence: String {
         if results.isEmpty { return "You finished the lesson with \(LessonScore.label(stars))." }
-        return LessonScore.sentence(results, script: LessonModel.script(lesson)).replacing("'", with: "’")
+        return LessonScore.sentence(results, script: LessonModel.script(lesson)).curly
     }
 
     /// "Best: 3 stars", only when this run was not the best one.
@@ -84,7 +84,7 @@ struct LessonCompleteRoute: View {
     @ViewBuilder private func content(_ view: LessonCompleteView) -> some View {
         if isWide {
             HStack(alignment: .top, spacing: RCSpacing.s40) {
-                board(view).frame(width: min(440, size.width * 0.45))
+                board(view, width: min(440, size.width * 0.45))
                 VStack(alignment: .leading, spacing: RCSpacing.s24) {
                     words(view, alignment: .leading)
                     LearnButtons { main(view) }
@@ -96,7 +96,7 @@ struct LessonCompleteRoute: View {
             .frame(maxWidth: .infinity)
         } else {
             VStack(spacing: RCSpacing.s24) {
-                board(view).frame(width: min(280, max(160, size.height * 0.34)))
+                board(view, width: min(280, max(160, size.height * 0.34)))
                 words(view, alignment: .center)
                 more(view)
             }
@@ -105,14 +105,16 @@ struct LessonCompleteRoute: View {
         }
     }
 
-    private func board(_ view: LessonCompleteView) -> some View {
+    private func board(_ view: LessonCompleteView, width: CGFloat) -> some View {
         VStack(spacing: RCSpacing.s8) {
             RCBoardPicture(
                 BoardModel(
                     fen: view.lesson.steps.last?.fen ?? view.lesson.startFen, orientation: view.lesson.orient,
                     lastMove: view.lesson.steps.last.flatMap { BoardMove(uci: $0.uci) }),
                 label: LessonWords.finalBoard(view.lesson))
-            Text(verbatim: LessonWords.ending(view.lesson)).rcTextStyle(RCType.rating).foregroundStyle(RCColor.textSoft)
+                .frame(width: width)
+            Text(verbatim: LessonWords.ending(view.lesson).wrapped).rcTextStyle(RCType.rating).foregroundStyle(RCColor.textSoft)
+                .multilineTextAlignment(.center)
         }
     }
 
@@ -169,7 +171,9 @@ struct LessonCompleteRoute: View {
                         navigator.openForMember(.legendStart(slug: playOn.positionSlug, entry: .lesson), services, surface: "lesson")
                     }
                 }
-                RCSettingsRow("Back to Legend Lessons", icon: .tabLearn) { back(view) }
+                if view.saved?.next != nil || view.stars < LessonScore.mostStars {
+                    RCSettingsRow("Back to Legend Lessons", icon: .tabLearn) { back(view) }
+                }
             }
         }
     }

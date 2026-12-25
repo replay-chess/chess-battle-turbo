@@ -19,6 +19,7 @@ extension EnvironmentValues {
 struct LearnPage<Content: View, Bottom: View>: View {
     private let refresh: (@MainActor () async -> Void)?
     private let scrollsToTop: AnyHashable
+    private let searching: AnyHashable?
     private let content: Content
     private let bottom: Bottom
     @Environment(\.tabReselectCount) private var reselected
@@ -26,12 +27,14 @@ struct LearnPage<Content: View, Bottom: View>: View {
     @State private var width: CGFloat = 0
     private static var top: String { "top" }
 
-    /// `scrollsToTop`: when it changes, the page goes to its top.
+    /// `scrollsToTop`: when it changes, the page goes to its top. `searching`: what a search on this page shows now; when it
+    /// changes, the view with `searchAnchor()` stands at the top, so that the results have the room above the keyboard.
     init(
-        scrollsToTop: AnyHashable = 0, refresh: (@MainActor () async -> Void)? = nil, @ViewBuilder content: () -> Content,
+        scrollsToTop: AnyHashable = 0, searching: AnyHashable? = nil, refresh: (@MainActor () async -> Void)? = nil, @ViewBuilder content: () -> Content,
         @ViewBuilder bottom: () -> Bottom = { EmptyView() }
     ) {
         self.scrollsToTop = scrollsToTop
+        self.searching = searching
         self.refresh = refresh
         self.content = content()
         self.bottom = bottom()
@@ -50,6 +53,7 @@ struct LearnPage<Content: View, Bottom: View>: View {
             .modifier(Refresh(run: refresh))
             .onChange(of: reselected) { toTop(reader) }
             .onChange(of: scrollsToTop) { toTop(reader) }
+            .onChange(of: searching) { if searching != nil { reader.scrollTo(SearchAnchor.id, anchor: .top) } }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) { bottom }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
@@ -58,6 +62,14 @@ struct LearnPage<Content: View, Bottom: View>: View {
 
     private func toTop(_ reader: ScrollViewProxy) {
         withAnimation(RCMotion.fade.animation(reduceMotion: reduceMotion)) { reader.scrollTo(Self.top, anchor: .top) }
+    }
+}
+
+private struct SearchAnchor: ViewModifier {
+    static let id = "search"
+    /// The field does not touch the bar above it.
+    func body(content: Content) -> some View {
+        content.padding(.top, RCSpacing.s12).id(Self.id).padding(.top, -RCSpacing.s12)
     }
 }
 
@@ -107,6 +119,9 @@ private struct ToastsStayAbove: ViewModifier {
 }
 
 extension View {
+    /// The search field of a `LearnPage`.
+    func searchAnchor() -> some View { modifier(SearchAnchor()) }
+
     /// For a bar at the bottom of a screen.
     func toastsStayAbove() -> some View { modifier(ToastsStayAbove()) }
 }
@@ -122,6 +137,30 @@ struct LearnButtons<Content: View>: View {
         let layout =
             textSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: RCSpacing.s8)) : AnyLayout(HStackLayout(spacing: RCSpacing.s8))
         layout { content }
+    }
+}
+
+/// Two short facts at both ends of a line, in very large text below each other.
+struct LearnEnds<Leading: View, Trailing: View>: View {
+    var alignment = VerticalAlignment.firstTextBaseline
+    @ViewBuilder var leading: Leading
+    @ViewBuilder var trailing: Trailing
+    @Environment(\.dynamicTypeSize) private var textSize
+
+    var body: some View {
+        if textSize.isAccessibilitySize {
+            VStack(alignment: .leading, spacing: RCSpacing.s4) {
+                leading
+                trailing
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        } else {
+            HStack(alignment: alignment, spacing: RCSpacing.s12) {
+                leading
+                Spacer(minLength: 0)
+                trailing
+            }
+        }
     }
 }
 
@@ -147,7 +186,7 @@ struct LearnOverline: View {
     let text: String
     init(_ text: String) { self.text = text }
     var body: some View {
-        Text(verbatim: text).rcTextStyle(RCType.overline).foregroundStyle(RCColor.textSoft)
+        Text(verbatim: text.wrapped).rcTextStyle(RCType.overline).foregroundStyle(RCColor.textSoft)
     }
 }
 

@@ -13,7 +13,7 @@ final class OpeningsModel {
         var total: Int?
     }
 
-    enum Status: Equatable {
+    enum Status: Hashable {
         case browsing(total: Int?)
         case searching
         /// `isCut`: there are more, and only a longer search shows them.
@@ -154,14 +154,14 @@ struct OpeningsSection: View {
     }
 
     var body: some View {
-        LearnPage(scrollsToTop: model.family, refresh: { await load(reload: true) }) {
+        LearnPage(scrollsToTop: model.family, searching: model.search == nil ? nil : AnyHashable(model.status), refresh: { await load(reload: true) }) {
             if model.isOffline { OfflineNote { await load(reload: true) } }
             VStack(alignment: .leading, spacing: RCSpacing.s16) {
                 header
                 if let error = model.error {
                     failure(error)
                 } else {
-                    RCSearchField("Search openings", text: $model.query)
+                    RCSearchField("Search openings", text: $model.query).searchAnchor()
                     families
                     list
                 }
@@ -275,7 +275,7 @@ struct OpeningRow: View {
                         ? AnyLayout(VStackLayout(alignment: .leading, spacing: RCSpacing.s4))
                         : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: RCSpacing.s8))
                     layout {
-                        Text(verbatim: opening.name).rcTextStyle(RCType.button).foregroundStyle(RCColor.text)
+                        Text(verbatim: opening.name.curly).rcTextStyle(RCType.button).foregroundStyle(RCColor.text)
                             .frame(maxWidth: textSize.isAccessibilitySize ? nil : .infinity, alignment: .leading)
                         RCTag(opening.eco)
                     }

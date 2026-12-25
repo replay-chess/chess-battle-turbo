@@ -76,6 +76,8 @@ struct LearnTextTests {
         #expect(LearnText.shortName("Garry Kasparov") == "Kasparov")
         #expect(LearnText.shortName("") == "")
         #expect(LearnText.line(["A", nil, " ", "B"]) == "A · B")
+        #expect("King's Pawn Game".curly == "King’s Pawn Game")
+        #expect("1858 · Paris".wrapped == "1858\u{A0}· Paris")
         #expect(LearnText.event("Paris Opera", 1858, round: nil) == "Paris Opera · 1858")
     }
 }

@@ -80,7 +80,7 @@ struct LessonScreen: View {
     private func story(_ lesson: LessonPayload) -> some View {
         VStack(alignment: .leading, spacing: RCSpacing.s12) {
             LearnOverline("\(lesson.whiteName) vs \(lesson.blackName)")
-            Text(verbatim: lesson.story).rcTextStyle(Self.storyStyle).foregroundStyle(RCColor.text)
+            Text(verbatim: lesson.story.curly).rcTextStyle(Self.storyStyle).foregroundStyle(RCColor.text)
                 .accessibilityIdentifier("lesson-story-text")
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -204,9 +204,9 @@ private struct LessonStage: View {
     // MARK: Parts
 
     private var meta: some View {
-        HStack(spacing: RCSpacing.s8) {
+        LearnEnds {
             Text(verbatim: LessonWords.game(lesson)).rcTextStyle(RCType.ui).foregroundStyle(RCColor.textSoft)
-            Spacer(minLength: RCSpacing.s8)
+        } trailing: {
             Text(verbatim: "\(LessonScore.label(player.stars)) so far").rcTextStyle(RCType.axis).foregroundStyle(RCColor.textSoft)
                 .accessibilityIdentifier("lesson-stars")
         }
@@ -229,7 +229,7 @@ private struct LessonStage: View {
             if !player.challenge.parts.isEmpty { challenge }
             HStack(alignment: .top, spacing: RCSpacing.s12) {
                 RCAvatarView(lesson.legend.name, size: RCSize.avatarS, look: .ink).accessibilityHidden(true)
-                Text(verbatim: player.text.isEmpty ? " " : player.text)
+                Text(verbatim: player.text.isEmpty ? " " : player.text.curly)
                     .rcTextStyle(RCType.body)
                     .foregroundStyle(isWrong ? RCColor.bad : RCColor.text)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -277,7 +277,7 @@ private struct LessonStage: View {
             RCButton("Hint", icon: .hint, kind: .secondary, fills: textSize.isAccessibilitySize) { model.showHint() }
                 .disabled(!player.canHint)
                 .accessibilityIdentifier("lesson-hint")
-            RCButton(player.showMoveLabel.replacing("'", with: "’"), kind: .secondary, fills: true) { model.showMove() }
+            RCButton(player.showMoveLabel.curly, kind: .secondary, fills: true) { model.showMove() }
                 .accessibilityIdentifier("lesson-show")
         }
         if voiceOver { RCMoveField(fen: player.fen) { model.play($0.uci) } }

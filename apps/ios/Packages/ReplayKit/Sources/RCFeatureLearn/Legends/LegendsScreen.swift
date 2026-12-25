@@ -49,7 +49,7 @@ struct LegendsSection: View {
     var openPositions: @MainActor () -> Void
 
     var body: some View {
-        LearnPage(refresh: { await load(reload: true) }) {
+        LearnPage(searching: model.query.trimmed.isEmpty ? nil : AnyHashable(model.shown.map(\.slug)), refresh: { await load(reload: true) }) {
             if model.list.isOffline, model.list.value != nil { OfflineNote { await load(reload: true) } }
             VStack(alignment: .leading, spacing: RCSpacing.s16) {
                 LearnHeader("Play through the games that shaped chess", overline: "Learn · Chess legends")
@@ -69,7 +69,7 @@ struct LegendsSection: View {
                     "No Legends Yet", message: "The legends are being prepared. The legend positions are ready to play.",
                     art: .entryLegend, primary: .init("Legend Positions", run: openPositions))
             } else {
-                tools
+                tools.searchAnchor()
                 Text(verbatim: LearnText.count(model.shown.count, "legend")).rcTextStyle(RCType.axis).foregroundStyle(RCColor.textSoft)
                     .accessibilityAddTraits(.updatesFrequently)
                 if model.shown.isEmpty {
@@ -102,7 +102,8 @@ struct LegendsSection: View {
             RCSearchField("Search legends", text: $model.query)
                 .onSubmit { services.analytics.capture("legends_searched", ["results": .int(Int64(model.shown.count))]) }
             RCButton(
-                model.era.flatMap(LearnText.era) ?? "Filter", icon: .filter, kind: .secondary, isOn: model.era != nil
+                model.era.flatMap(LearnText.era) ?? "Filter", icon: .filter, kind: .secondary, fills: textSize.isAccessibilitySize,
+                isOn: model.era != nil
             ) { isFiltering = true }
             .accessibilityLabel(model.era.flatMap(LearnText.era).map { "Filter: \($0)" } ?? "Filter")
         }

@@ -154,10 +154,10 @@ struct DrillStage: View {
     }
 
     private func bar(_ name: String, note: String, end: String?) -> some View {
-        HStack(spacing: RCSpacing.s8) {
+        LearnEnds {
             Text("\(Text(verbatim: name).font(RCType.uiStrong.font).foregroundStyle(RCColor.text)) \(Text(verbatim: "· \(note)"))")
                 .rcTextStyle(RCType.ui)
-            Spacer(minLength: RCSpacing.s8)
+        } trailing: {
             if let end { Text(verbatim: end).rcTextStyle(RCType.rating).accessibilityIdentifier("drill-count") }
         }
         .foregroundStyle(RCColor.textSoft)

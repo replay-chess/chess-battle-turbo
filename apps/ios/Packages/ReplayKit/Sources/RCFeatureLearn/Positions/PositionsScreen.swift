@@ -125,14 +125,14 @@ struct PositionsSection: View {
                 RCBoardPicture(BoardModel(fen: position.fen, orientation: position.heroSide), look: .live, label: position.label)
                     .id(position.slug)
                 VStack(alignment: .leading, spacing: RCSpacing.s12) {
-                    HStack(alignment: .firstTextBaseline) {
-                        Text(verbatim: LearnText.event(position.event, position.year)).rcTextStyle(RCType.rating)
-                        Spacer(minLength: RCSpacing.s12)
+                    LearnEnds {
+                        Text(verbatim: LearnText.event(position.event, position.year).wrapped).rcTextStyle(RCType.rating)
+                    } trailing: {
                         Text(verbatim: LearnText.toMove(position.sideToMove)).rcTextStyle(RCType.rating)
                     }
                     .foregroundStyle(RCColor.textSoft)
                     VStack(alignment: .leading, spacing: RCSpacing.s6) {
-                        Text(verbatim: position.title).rcTextStyle(RCType.cardSerif).foregroundStyle(RCColor.text)
+                        Text(verbatim: position.title.curly).rcTextStyle(RCType.cardSerif).foregroundStyle(RCColor.text)
                             .accessibilityAddTraits(.isHeader)
                         if let blurb = position.blurb?.trimmed, !blurb.isEmpty {
                             Text(verbatim: blurb).rcTextStyle(RCType.ui).foregroundStyle(RCColor.textSoft)
@@ -169,12 +169,12 @@ struct PositionsSection: View {
     private var list: some View {
         let shown = model.shown(at: now)
         return VStack(alignment: .leading, spacing: RCSpacing.s12) {
-            HStack(spacing: RCSpacing.s8) {
+            LearnEnds(alignment: .center) {
                 VStack(alignment: .leading, spacing: RCSpacing.s4) {
                     LearnOverline("Featured positions").accessibilityAddTraits(.isHeader)
                     Text(verbatim: LearnText.count(shown.count, "position")).rcTextStyle(RCType.axis).foregroundStyle(RCColor.textSoft)
                 }
-                Spacer(minLength: 0)
+            } trailing: {
                 if !model.chips(at: now).isEmpty {
                     RCButton(
                         model.themes.isEmpty ? "Filter" : "Filter · \(model.themes.count)", icon: .filter, kind: .secondary,
@@ -211,7 +211,7 @@ struct PositionsSection: View {
             HStack(spacing: RCSpacing.s12) {
                 RCMiniBoard(fen: position.fen, orientation: position.heroSide)
                 VStack(alignment: .leading, spacing: RCSpacing.s4) {
-                    Text(verbatim: position.title).rcTextStyle(RCType.button).foregroundStyle(RCColor.text)
+                    Text(verbatim: position.title.curly).rcTextStyle(RCType.button).foregroundStyle(RCColor.text)
                     Text(verbatim: LearnText.positionRow(position)).rcTextStyle(RCType.ui).foregroundStyle(RCColor.textSoft)
                     if let theme = position.themes.first { RCTag(LearnText.theme(theme)) }
                 }

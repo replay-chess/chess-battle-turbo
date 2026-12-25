@@ -115,6 +115,12 @@ enum LearnText {
 }
 
 extension String {
+    /// With curly apostrophes, for words that other code or the server writes with straight ones.
+    var curly: String { replacing("'", with: "’") }
+
+    /// A line never begins with the dot between two facts.
+    var wrapped: String { replacing(" · ", with: "\u{A0}· ") }
+
     var trimmed: String { trimmingCharacters(in: .whitespacesAndNewlines) }
 }
 

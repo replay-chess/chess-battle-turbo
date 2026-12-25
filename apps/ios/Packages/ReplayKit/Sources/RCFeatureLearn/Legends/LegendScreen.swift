@@ -221,8 +221,7 @@ struct LegendHead: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityAddTraits(.isHeader)
             }
-            // A line never begins with the dot.
-            Text(verbatim: LearnText.legendFacts(legend).replacing(" · ", with: "\u{A0}· ")).rcTextStyle(RCType.rating).foregroundStyle(RCColor.textSoft)
+            Text(verbatim: LearnText.legendFacts(legend).wrapped).rcTextStyle(RCType.rating).foregroundStyle(RCColor.textSoft)
             // The licence asks for it wherever the portrait is shown large.
             if let credit = legend.card.portrait?.credit.trimmed, !credit.isEmpty {
                 Text(verbatim: "Portrait: \(credit)").rcTextStyle(RCType.caption).foregroundStyle(RCColor.textSoft)
@@ -241,7 +240,7 @@ struct LessonRow: View {
         HStack(spacing: RCSpacing.s12) {
             RCMiniBoard(fen: lesson.fen, orientation: lesson.orient)
             VStack(alignment: .leading, spacing: RCSpacing.s2) {
-                Text(verbatim: lesson.title).rcTextStyle(RCType.button).foregroundStyle(RCColor.text)
+                Text(verbatim: lesson.title.curly).rcTextStyle(RCType.button).foregroundStyle(RCColor.text)
                 Text(verbatim: lesson.sub).rcTextStyle(RCType.ui).foregroundStyle(RCColor.textSoft)
                 if let stars { RCStars(stars, size: 12).padding(.top, RCSpacing.s2) }
             }

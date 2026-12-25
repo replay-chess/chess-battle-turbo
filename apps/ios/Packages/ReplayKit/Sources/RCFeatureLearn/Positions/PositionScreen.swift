@@ -126,7 +126,7 @@ struct PositionScreen: View {
         VStack(alignment: .leading, spacing: RCSpacing.s16) {
             VStack(alignment: .leading, spacing: RCSpacing.s8) {
                 if !view.eyebrow.isEmpty { LearnOverline(view.eyebrow) }
-                Text(verbatim: view.title).rcTextStyle(RCType.onboardingTitle).foregroundStyle(RCColor.text)
+                Text(verbatim: view.title.curly).rcTextStyle(RCType.onboardingTitle).foregroundStyle(RCColor.text)
                     .accessibilityAddTraits(.isHeader)
             }
             RCFlow {

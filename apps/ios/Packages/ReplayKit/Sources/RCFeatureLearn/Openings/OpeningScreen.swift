@@ -156,7 +156,7 @@ struct OpeningScreen: View {
         let margin = isWide ? 0 : RCSpacing.screenMargin
         return VStack(alignment: .leading, spacing: RCSpacing.s16) {
             VStack(alignment: .leading, spacing: RCSpacing.s6) {
-                Text(verbatim: opening.name).rcTextStyle(RCType.heading).foregroundStyle(RCColor.text).accessibilityAddTraits(.isHeader)
+                Text(verbatim: opening.name.curly).rcTextStyle(RCType.heading).foregroundStyle(RCColor.text).accessibilityAddTraits(.isHeader)
                 Text(verbatim: LearnText.openingFacts(opening)).rcTextStyle(RCType.rating).foregroundStyle(RCColor.textSoft)
             }
             .padding(.horizontal, margin)
@@ -209,7 +209,7 @@ struct OpeningScreen: View {
 
     private func prose(_ opening: OpeningPage) -> some View {
         VStack(alignment: .leading, spacing: RCSpacing.s12) {
-            Text(verbatim: "About the \(opening.name)").rcTextStyle(RCType.cardSerif).foregroundStyle(RCColor.text)
+            Text(verbatim: "About the \(opening.name.curly)").rcTextStyle(RCType.cardSerif).foregroundStyle(RCColor.text)
                 .accessibilityAddTraits(.isHeader)
             ForEach(Array(opening.prose.enumerated()), id: \.offset) { _, paragraph in
                 Text(verbatim: paragraph).rcTextStyle(RCType.body).foregroundStyle(RCColor.text)

@@ -184,7 +184,7 @@ final class DrillModel {
     /// The coach's line under the board: the reason a move was wrong, else what the last move is for.
     var words: String {
         guard let run else { return "" }
-        return (run.notice ?? run.idea).replacing("'", with: "’")
+        return (run.notice ?? run.idea).curly
     }
 
     /// "Play White’s moves from memory. Black replies by itself. A wrong move slides back."

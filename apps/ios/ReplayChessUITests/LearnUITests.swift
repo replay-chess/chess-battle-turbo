@@ -70,6 +70,8 @@ final class LearnUITests: XCTestCase {
         assertShows("screen-opening")
         element("opening-next").tap()
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Move 1 of'")).firstMatch.waitForExistence(timeout: 5))
+        // The bar at the bottom lies over the button at first.
+        app.swipeUp()
         tap("opening-drill")
         assertShows("drill-count")
         for (count, move) in [("e2", "e4"), ("g1", "f3"), ("f1", "c4"), ("c2", "c3"), ("d2", "d4")].enumerated() {
@@ -83,7 +85,7 @@ final class LearnUITests: XCTestCase {
     /// Everything public is there without an account; what needs one asks for it.
     func testGuestReadsAndIsAskedToSignIn() {
         launch("/legends", as: "signedout")
-        tap("legend-mikhail-tal")
+        tap("legend-paul-morphy")
         assertShows("screen-legend")
         tap("legend-play")
         assertShows("screen-signIn")
