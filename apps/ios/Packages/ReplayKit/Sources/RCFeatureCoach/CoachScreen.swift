@@ -23,6 +23,8 @@ struct CoachScreen: View {
     /// The end of the conversation was on screen, which is where it opens.
     @State private var hasOpened = false
     @State private var seesOldest = false
+    /// A message stands above the field, not on it.
+    @State private var footerHeight: CGFloat = 0
     @FocusState private var isTyping: Bool
     @Environment(\.navigator) private var navigator
     @Environment(\.toasts) private var toasts
@@ -436,7 +438,8 @@ struct CoachScreen: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .readable()
         .overlay(alignment: .top) { RCRule(RCColor.borderSubtle) }
-        .rcToastInset(RCSize.reviewBar)
+        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { footerHeight = $0 }
+        .rcToastInset(footerHeight)
     }
 
     @ViewBuilder private var notice: some View {

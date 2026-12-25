@@ -50,7 +50,7 @@ struct ReviewScreen: View {
             }
             content
         }
-        .rcSheet(item: $sheet, onClosed: runAfterSheet) { sheet in sheetContent(sheet) }
+        .rcSheet(item: $sheet, title: { $0.title }, onClosed: runAfterSheet) { sheet in sheetContent(sheet) }
         .shareSheet($share)
         .task { await model.appeared() }
         .task(id: isActive) {
@@ -294,7 +294,7 @@ struct ReviewScreen: View {
             primary: walk.run.isAsking
                 ? .init("Reveal the Answer") { walk.reveal() }
                 : walk.isLast
-                    ? .init("Finish Review", isLoading: walk.isFinishing) { finish(walk) } : .init("Next Moment", icon: .moveNext) { walk.go(to: walk.index + 1) },
+                    ? .init("Finish Review", isLoading: walk.isFinishing) { finish(walk) } : .init("Next Moment") { walk.go(to: walk.index + 1) },
             trailing: [
                 RCControl("Next Moment", icon: .moveNext, isDisabled: !isAnswered || walk.isLast) { walk.go(to: walk.index + 1) }
             ])
