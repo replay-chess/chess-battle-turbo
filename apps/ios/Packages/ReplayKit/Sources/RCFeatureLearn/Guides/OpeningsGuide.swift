@@ -80,6 +80,7 @@ struct OpeningsGuideSection: View {
     var body: some View {
         ScrollViewReader { reader in
             ScrollView {
+                if opening.isOffline { OfflineNote { await load(reload: true) } }
                 VStack(alignment: .leading, spacing: RCSpacing.s32) {
                     VStack(alignment: .leading, spacing: RCSpacing.s20) {
                         LearnHeader("Learn plans, not move lists", overline: "Guide · Openings")
@@ -101,10 +102,13 @@ struct OpeningsGuideSection: View {
             }
             .onChange(of: reselected) { scroll(to: 0, in: reader) }
         }
-        .catalogTask(services.session.me?.catalogVersion) {
-            await opening.load(.opening(OpeningsGuide.drill, version: services.session.me?.catalogVersion), from: services.api)
-        }
+        .catalogTask(services.session.me?.catalogVersion) { await load() }
         .onAppear { services.analytics.capture("guide_viewed", ["guide": "openings"]) }
+    }
+
+    private func load(reload: Bool = false) async {
+        await opening.load(
+            .opening(OpeningsGuide.drill, version: services.session.me?.catalogVersion), from: services.api, reload: reload)
     }
 
     private func scroll(to part: Int, in reader: ScrollViewProxy) {

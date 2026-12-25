@@ -55,10 +55,11 @@ struct LoadFailure {
     /// When the server did not answer although there is a connection.
     var message: String
 
-    @MainActor
-    func view(_ error: APIError, retry: @escaping @MainActor () async -> Void) -> RCErrorState {
+    @MainActor @ViewBuilder
+    func view(_ error: APIError, retry: @escaping @MainActor () async -> Void) -> some View {
         if error.isConnectivity {
             RCErrorState("You’re Offline", message: "This page isn’t on your device yet. Connect to the internet and try again.", art: .offline, retry: retry)
+                .onReconnect(retry)
         } else if error.code == .rateLimited || error.code == .fairUseLimit {
             RCErrorState("Too Many Requests", message: "Wait a moment, then try again.", retry: retry)
         } else {

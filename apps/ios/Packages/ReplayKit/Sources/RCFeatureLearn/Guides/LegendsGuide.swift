@@ -81,6 +81,7 @@ struct LegendsGuideSection: View {
 
     var body: some View {
         LearnPage(refresh: { await load(reload: true) }) {
+            if legends.isOffline || lessons.isOffline { OfflineNote { await load(reload: true) } }
             VStack(alignment: .leading, spacing: RCSpacing.s24) {
                 LearnHeader("How to learn from the games that shaped chess", overline: "Guide · Learning from the legends")
                 if !path.isEmpty { steps }

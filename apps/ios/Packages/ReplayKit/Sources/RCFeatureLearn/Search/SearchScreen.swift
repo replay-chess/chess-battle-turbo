@@ -59,7 +59,9 @@ struct SearchScreen: View {
             RCEmptyState(
                 isOffline ? "You’re Offline" : "The Search Didn’t Answer",
                 message: isOffline ? "Search needs a connection. Legends and openings you have opened still work." : "Try again in a moment.",
-                icon: isOffline ? .offline : .statusWarn, style: .card, primary: .init("Try Again", icon: .retry) { retries += 1 })
+                icon: isOffline ? .offline : .statusWarn, style: .card, primary: .init("Try Again", icon: .retry) { retries += 1 }
+            )
+            .onReconnect { retries += 1 }
         }
     }
 

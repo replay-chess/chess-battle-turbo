@@ -13,22 +13,23 @@ struct LearnHome: View {
             case .legends: "Legends"
             case .positions: "Positions"
             case .openings: "Openings"
-            case .legendsGuide: "Guide: Learning from Legends"
-            case .openingsGuide: "Guide: Openings"
+            case .legendsGuide: "Guide: learning from legends"
+            case .openingsGuide: "Guide: openings"
             }
         }
     }
 
     @Environment(\.screenActive) private var isActive
+    @Environment(\.shellHasRail) private var hasRail
     @State private var section = Section.legends
     @State private var visited: Set<Section> = [.legends]
-    @State private var size = CGSize.zero
 
     var body: some View {
         VStack(spacing: 0) {
             HStack(spacing: 0) {
                 RCTabs(Section.allCases, selection: $section) { $0.title }
-                if showsOwnSearch { SearchButton().padding(.trailing, RCSpacing.s8) }
+                // Beside the rail of a wide tablet there is no brand bar.
+                if hasRail { SearchButton().padding(.trailing, RCSpacing.s8) }
             }
             .overlay(alignment: .bottom) { RCRule() }
             ZStack {
@@ -44,12 +45,8 @@ struct LearnHome: View {
             }
         }
         .onChange(of: section) { visited.insert(section) }
-        .onGeometryChange(for: CGSize.self) { $0.size } action: { size = $0 }
         .topBarTrailing { SearchButton() }
     }
-
-    /// Beside the rail of a wide tablet there is no brand bar, so the button stands in the row.
-    private var showsOwnSearch: Bool { size.width > size.height && size.width >= 740 }
 
     @ViewBuilder private func page(_ section: Section) -> some View {
         switch section {

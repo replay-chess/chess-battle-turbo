@@ -1,3 +1,4 @@
+import Network
 import RCData
 import RCDesign
 import SwiftUI
@@ -72,7 +73,8 @@ private enum SearchAnchor {
 private struct Refresh: ViewModifier {
     let run: (@MainActor () async -> Void)?
     func body(content: Content) -> some View {
-        if let run { content.refreshable { await run() } } else { content }
+        // A task of its own: SwiftUI may cancel the one of the gesture when the page changes, and the answer would be lost.
+        if let run { content.refreshable { await Task { await run() }.value } } else { content }
     }
 }
 
@@ -206,6 +208,22 @@ struct OfflineNote: View {
         RCBanner(
             "This page still works. Playing and opening new pages need a connection.", title: "You’re offline", kind: .warn, style: .bar,
             action: ("Try Again", { Task { await retry() } }))
+        .onReconnect(retry)
+    }
+}
+
+extension View {
+    /// Runs when the device has a connection again, while this view shows.
+    func onReconnect(_ run: @escaping @MainActor () async -> Void) -> some View {
+        task {
+            var wasOnline = true
+            for await path in NWPathMonitor() {
+                let isOnline = path.status == .satisfied
+                // A task of its own: the answer may take this view off the page.
+                if isOnline, !wasOnline { Task { await run() } }
+                wasOnline = isOnline
+            }
+        }
     }
 }
 
