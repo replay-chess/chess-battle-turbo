@@ -3,6 +3,7 @@ package tech.playchess.replaychess.navigation
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.SnapshotStateList
@@ -59,6 +60,7 @@ class AppNavigator(private val links: RouteParser, saved: String? = null) : Navi
         val entries = state.stacks[tab].orEmpty().ifEmpty { listOf(entry(tab.root)) }
         mutableStateListOf(*entries.toTypedArray())
     }
+    private val reopened = mutableStateMapOf<AppTab, Int>()
     private val gateStack: SnapshotStateList<StackEntry> = mutableStateListOf(*state.gateStack.toTypedArray())
 
     var tab: AppTab by mutableStateOf(state.tab)
@@ -134,6 +136,8 @@ class AppNavigator(private val links: RouteParser, saved: String? = null) : Navi
         if (gate != Gate.Open) return push(tab.root)
         if (this.tab == tab) backToRoot(tab) else this.tab = tab
     }
+
+    override fun timesReopened(tab: AppTab): Int = reopened[tab] ?: 0
 
     override fun showPaywall(reason: PaywallReason) =
         present(AppRoute.Paywall(reason, returnTo = current.route.webPath))
@@ -222,6 +226,7 @@ class AppNavigator(private val links: RouteParser, saved: String? = null) : Navi
             }
             gate == Gate.Open && route.isTabRoot && target != null -> {
                 val stack = stacks.getValue(target)
+                if (stack.first().route == route) reopened[target] = timesReopened(target) + 1
                 if (stack.size > 1 || stack.first().route != route) {
                     // The first entry keeps its id when only its settings are the same.
                     stack.setTo(if (stack.first().route == route) stack.first() else entry(route))
