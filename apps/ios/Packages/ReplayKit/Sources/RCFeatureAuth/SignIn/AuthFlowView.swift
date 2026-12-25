@@ -152,7 +152,7 @@ private struct WelcomePage: View {
 
     private static let wideBoard: CGFloat = 520
 
-    /// On a short phone the board gives way, so that "Look Around First" is in the first look.
+    /// On a short phone the board gives way, so that its card is in the first look.
     private var boardWidth: CGFloat {
         size.height == 0 ? .infinity : min(RCSize.readableMaxWidth, max(220, size.height * (size.height < 640 ? 0.39 : 0.46)))
     }

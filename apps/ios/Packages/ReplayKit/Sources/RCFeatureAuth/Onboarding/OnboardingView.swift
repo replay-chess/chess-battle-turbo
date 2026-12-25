@@ -78,7 +78,7 @@ private struct WelcomeStep: View {
     let model: OnboardingModel
 
     var body: some View {
-        OnboardingPage(board: .legend("Your first legend position")) {
+        OnboardingPage(board: .legend("Your first legend position"), art: .onbWelcome) {
             StepTitle(
                 "Welcome, \(model.name).",
                 "ReplayChess is your chess coach. It analyses your Chess.com and Lichess games, finds the mistakes you keep making, and turns them into a short daily plan of reviews and puzzles.")
@@ -131,7 +131,7 @@ private struct LevelStep: View {
     @Environment(\.rcHaptic) private var haptic
 
     var body: some View {
-        OnboardingPage(board: board) {
+        OnboardingPage(board: board, art: .onbLevel) {
             StepTitle(
                 "Where are you now?",
                 model.suggestion == nil
@@ -201,6 +201,7 @@ struct SkipButton: View {
 private struct GoalsStep: View {
     @Bindable var model: OnboardingModel
     @Environment(\.rcHaptic) private var haptic
+    @Environment(\.dynamicTypeSize) private var textSize
 
     var body: some View {
         OnboardingPage {
@@ -250,7 +251,10 @@ private struct GoalsStep: View {
                 ForEach(model.day.rows) { row in
                     VStack(spacing: RCSpacing.s12) {
                         if row.id != model.day.rows.first?.id { RCRule(RCColor.borderSubtle) }
-                        HStack(alignment: .firstTextBaseline, spacing: RCSpacing.s12) {
+                        HStack(spacing: RCSpacing.s12) {
+                            if let art = row.goal.art, art.isAvailable, !textSize.isAccessibilitySize {
+                                art.image.resizable().scaledToFit().frame(width: art.size, height: art.size)
+                            }
                             VStack(alignment: .leading, spacing: RCSpacing.s2) {
                                 Text(verbatim: row.title).rcTextStyle(RCType.button).foregroundStyle(RCColor.text)
                                 Text(verbatim: row.note).rcTextStyle(RCType.ui).foregroundStyle(RCColor.textSoft)
@@ -266,5 +270,19 @@ private struct GoalsStep: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .rcAnimation(RCMotion.fade, value: model.goals)
+    }
+}
+
+extension OnboardingGoal {
+    /// The object that stands for the goal in the sample day.
+    fileprivate var art: RCArt? {
+        switch self {
+        case .stopBlundering: .onbGoalBlunders
+        case .learnOpenings: .onbGoalOpenings
+        case .improveEndgames: .onbGoalEndgames
+        case .studyLegends: .onbGoalLegends
+        case .playFriends: .onbGoalFriends
+        default: nil
+        }
     }
 }

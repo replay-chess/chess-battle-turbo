@@ -61,9 +61,7 @@ struct PaywallView: View {
 
     @ViewBuilder private var sale: some View {
         if let notice = model.notice { NoticeBanner(notice: notice, model: model, showsStore: $showsStore) }
-        Text("Coaching built from your own games.").rcTextStyle(RCType.onboardingTitle).foregroundStyle(RCColor.text)
-            .fixedSize(horizontal: false, vertical: true)
-            .accessibilityAddTraits(.isHeader)
+        PaywallHead("Coaching built from your own games.", art: model.isLapsed ? .membershipEnded : .membership)
         switch model.page {
         case .offers:
             switch model.purchases.offers {
@@ -264,6 +262,30 @@ private struct HowItWorks: View {
     }
 }
 
+/// The serif title with a picture beside it, which gives way to the largest text.
+private struct PaywallHead: View {
+    let title: String
+    let art: RCArt
+    @Environment(\.dynamicTypeSize) private var textSize
+
+    init(_ title: String, art: RCArt) {
+        self.title = title
+        self.art = art
+    }
+
+    var body: some View {
+        HStack(spacing: RCSpacing.s12) {
+            Text(verbatim: title).rcTextStyle(RCType.onboardingTitle).foregroundStyle(RCColor.text)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityAddTraits(.isHeader)
+            if art.isAvailable, !textSize.isAccessibilitySize {
+                art.image.resizable().scaledToFit().frame(width: 104, height: 104).accessibilityHidden(true)
+            }
+        }
+    }
+}
+
 /// After the purchase.
 private struct WelcomeMember: View {
     let model: PaywallModel
@@ -276,11 +298,7 @@ private struct WelcomeMember: View {
 
     var body: some View {
         RCTag("Active", tone: .good, size: .tint, icon: .selected)
-        Text(verbatim: title)
-            .rcTextStyle(RCType.onboardingTitle).foregroundStyle(RCColor.text)
-            .fixedSize(horizontal: false, vertical: true)
-            .accessibilityAddTraits(.isHeader)
-            .accessibilityIdentifier("paywall-welcome")
+        PaywallHead(title, art: .membership).accessibilityIdentifier("paywall-welcome")
         Text(verbatim: model.wasMember ? "There is nothing to buy. All of this is yours already." : "Your games are analysed from now on, and your first puzzles come from your own mistakes.")
             .rcTextStyle(RCType.body).foregroundStyle(RCColor.textSoft)
             .fixedSize(horizontal: false, vertical: true)

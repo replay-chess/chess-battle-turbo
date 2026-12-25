@@ -45,6 +45,7 @@ struct MembershipCopy: Hashable {
     var other: Action?
     /// It has the member's list with checks; without a membership the same list is what there would be.
     var isMember: Bool
+    private(set) var hasEnded = false
 
     init(_ view: MembershipView, offers: Bool, products: [StoreProduct] = [], now: Date, zone: TimeZone) {
         func day(_ date: Date?) -> String { date?.membershipDay(zone) ?? "the last day" }
@@ -144,6 +145,7 @@ struct MembershipCopy: Hashable {
             }
         case .expired:
             tag = "Ended"
+            hasEnded = true
             tone = .neutral
             line = view.periodEnd.map { "Ended on \(long($0))" } ?? "Your membership has ended"
             note = "\(view.trial.used ? "Your free trial has been used. " : "")Your games, reviews and Mistake Bank are all still here."

@@ -13,7 +13,8 @@ struct LinkStep: View {
         OnboardingPage {
             StepTitle(
                 "Bring your games.",
-                "We read your public games so the coach can start from how you really play. We never ask for your password.")
+                "We read your public games so the coach can start from how you really play. We never ask for your password.",
+                art: .onbLink)
             chessCom
             lichess
             importFacts

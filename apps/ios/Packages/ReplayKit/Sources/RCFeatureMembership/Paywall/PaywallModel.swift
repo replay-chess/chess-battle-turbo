@@ -44,6 +44,8 @@ final class PaywallModel {
 
     var purchases: PurchaseCenter { services.purchases }
     var isMember: Bool { services.session.isMember }
+    /// There was a membership, and it is over.
+    var isLapsed: Bool { !isMember && (reason == .expired || reason == .paymentFailed) }
     var isBusy: Bool { purchases.activity != .none }
     private var entitlement: Entitlement? { services.session.me?.entitlement }
     var trial: TrialState? { entitlement?.trial }

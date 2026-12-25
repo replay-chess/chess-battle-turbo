@@ -9,7 +9,7 @@ struct PlanStep: View {
 
     var body: some View {
         OnboardingPage {
-            StepTitle(title, lead)
+            StepTitle(title, lead, art: .onbPlan)
             if let problem = model.planProblem { RCBanner(problem, kind: .bad).accessibilityIdentifier("plan-problem") }
             if model.purchases.isOpen {
                 switch model.purchases.offers {
@@ -154,7 +154,7 @@ struct ActivatingStep: View {
     @Environment(\.navigator) private var navigator
 
     var body: some View {
-        OnboardingPage(board: .legend("While you wait"), hasFooter: model.waiting != nil) {
+        OnboardingPage(board: .legend("While you wait"), art: .onbImporting, hasFooter: model.waiting != nil) {
             if model.waiting == nil {
                 HStack(spacing: RCSpacing.s8) {
                     RCSpinner(size: RCSize.iconControl)
@@ -210,7 +210,7 @@ struct DoneStep: View {
     @Environment(\.navigator) private var navigator
 
     var body: some View {
-        OnboardingPage(board: .legend("Wijk aan Zee · 1999 · White to move")) {
+        OnboardingPage(board: .legend("Wijk aan Zee · 1999 · White to move"), art: .onbDone) {
             RCFlow(spacing: RCSpacing.s6) {
                 RCTag("Setup Complete", tone: .good, size: .tint, icon: .selected)
                 if let trial = model.me?.entitlement.trial, trial.active {

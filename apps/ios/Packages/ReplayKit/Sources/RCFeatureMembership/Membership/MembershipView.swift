@@ -83,14 +83,20 @@ struct MembershipPage: View {
                         tag(copy)
                     }
                 }
-                VStack(alignment: .leading, spacing: RCSpacing.s6) {
-                    Text(verbatim: copy.title).rcTextStyle(RCType.onboardingTitle).foregroundStyle(RCColor.text)
-                        .accessibilityAddTraits(.isHeader)
-                        .accessibilityIdentifier("membership-title")
-                    if let line = copy.line { Text(verbatim: line).rcTextStyle(RCType.body).foregroundStyle(RCColor.text) }
-                    if let note = copy.note { Text(verbatim: note).rcTextStyle(RCType.ui).foregroundStyle(RCColor.textSoft) }
+                HStack(alignment: .top, spacing: RCSpacing.s12) {
+                    VStack(alignment: .leading, spacing: RCSpacing.s6) {
+                        Text(verbatim: copy.title).rcTextStyle(RCType.onboardingTitle).foregroundStyle(RCColor.text)
+                            .accessibilityAddTraits(.isHeader)
+                            .accessibilityIdentifier("membership-title")
+                        if let line = copy.line { Text(verbatim: line).rcTextStyle(RCType.body).foregroundStyle(RCColor.text) }
+                        if let note = copy.note { Text(verbatim: note).rcTextStyle(RCType.ui).foregroundStyle(RCColor.textSoft) }
+                    }
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    if copy.hasEnded, !textSize.isAccessibilitySize {
+                        RCArt.membershipEnded.image.resizable().scaledToFit().frame(width: 88, height: 88).accessibilityHidden(true)
+                    }
                 }
-                .fixedSize(horizontal: false, vertical: true)
                 if let strip = copy.strip {
                     VStack(alignment: .leading, spacing: RCSpacing.s6) {
                         RCProgressBar(Double(strip.day) / Double(max(1, strip.of)), label: "Day \(strip.day) of \(strip.of)")

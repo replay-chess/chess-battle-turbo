@@ -66,6 +66,8 @@ struct StepBoard {
 /// One step: its words, a board where there is room for one, and its buttons below.
 struct OnboardingPage<Content: View, Footer: View>: View {
     var board: StepBoard?
+    /// In the place of the board where there is no room for one.
+    var art: RCArt?
     /// False while there is no button: no empty bar then.
     var hasFooter = true
     @ViewBuilder let content: () -> Content
@@ -89,6 +91,8 @@ struct OnboardingPage<Content: View, Footer: View>: View {
                         Text(verbatim: board.title).rcTextStyle(RCType.overline).foregroundStyle(RCColor.textSoft).multilineTextAlignment(.center)
                     }
                     .frame(maxWidth: .infinity)
+                } else if let art, let side = artSide(art) {
+                    art.image.resizable().scaledToFit().frame(width: side, height: side).frame(maxWidth: .infinity).accessibilityHidden(true)
                 }
             }
             .frame(maxWidth: RCSize.readableMaxWidth)
@@ -124,6 +128,12 @@ struct OnboardingPage<Content: View, Footer: View>: View {
         return left < Self.leastBoard ? nil : min(width, left)
     }
 
+    private func artSide(_ art: RCArt) -> CGFloat? {
+        guard room > 0, used > 0, art.isAvailable else { return nil }
+        let left = room - used - RCSpacing.s20 - RCSpacing.s16 * 2
+        return left < 96 ? nil : min(art.size, left)
+    }
+
     /// A picture may be smaller than a board to play on.
     private static var leastBoard: CGFloat { 220 }
     /// The margins of the page and the line below the board.
@@ -134,13 +144,26 @@ struct OnboardingPage<Content: View, Footer: View>: View {
 struct StepTitle: View {
     let title: String
     let lead: String?
+    /// Beside the words, on a page that is too long for a picture of its own.
+    let art: RCArt?
+    @Environment(\.dynamicTypeSize) private var textSize
 
-    init(_ title: String, _ lead: String? = nil) {
+    init(_ title: String, _ lead: String? = nil, art: RCArt? = nil) {
         self.title = title
         self.lead = lead
+        self.art = art
     }
 
     var body: some View {
+        HStack(alignment: .top, spacing: RCSpacing.s12) {
+            words.frame(maxWidth: .infinity, alignment: .leading)
+            if let art, art.isAvailable, !textSize.isAccessibilitySize {
+                art.image.resizable().scaledToFit().frame(width: 88, height: 88).accessibilityHidden(true)
+            }
+        }
+    }
+
+    private var words: some View {
         VStack(alignment: .leading, spacing: RCSpacing.s8) {
             Text(verbatim: title).rcTextStyle(RCType.onboardingTitle).foregroundStyle(RCColor.text)
                 .accessibilityAddTraits(.isHeader)
