@@ -18,6 +18,38 @@ struct DeviceGameTests {
         return try #require(DeviceGameController(GameState(device: game, me: nil), snapshot: game, services: games.services))
     }
 
+    /// The screen asks for the game each time it draws, and draws again when the game is another one: a value that changes
+    /// with the time alone would draw for ever.
+    @Test("the passing time alone does not change the game", arguments: [Side.white, .black])
+    func standsStill(_ me: Side) async throws {
+        let games = games(ScriptedEngine(replies: ["e2e4", "e7e5"]))
+        let ref = games.create(startFEN: FEN.initial, human: me, botElo: 2200, clock: ClockSetting(initialSeconds: 300, incrementSeconds: 3))
+        let c = try controller(games, ref)
+        func check(_ moment: String) async throws {
+            let (before, view) = (c.game, c.view)
+            try await Task.sleep(for: .milliseconds(30))
+            #expect(c.game == before, "\(moment)")
+            #expect(c.view == view, "\(moment)")
+        }
+        try await check("not begun")
+        c.start()
+        try await check("begun")
+        c.setHidden(true)
+        try await check("hidden before the first move")
+        c.setHidden(false)
+        #expect(await until { c.game.state.turn == me })
+        try await check("my turn")
+        c.move(me == .white ? "e2e4" : "e7e5")
+        #expect(await until { c.game.state.moveList.count >= 2 })
+        try await check("clocks run")
+        c.setHidden(true)
+        try await check("hidden")
+        c.setHidden(false)
+        try await check("back")
+        c.resign()
+        try await check("over")
+    }
+
     @Test("a game that is only on this phone: play, take back, hint, resign")
     func wholeGame() async throws {
         let games = games(ScriptedEngine(replies: ["e7e5", "e7e5"]))

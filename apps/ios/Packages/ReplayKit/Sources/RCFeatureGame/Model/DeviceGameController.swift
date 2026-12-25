@@ -65,7 +65,7 @@ final class DeviceGameController: GameController {
         state.fen = local.chess.fen
         state.turn = local.chess.turn
         state.inCheck = local.chess.isCheck
-        state.clocks = local.shown(at: serverNow)
+        state.clocks = clocks(of: local)
         state.firstMove = nil
         state.study = nil
         state.drawOffer = local.drawOfferPly.map { .init(by: local.human, ply: $0) }
@@ -87,6 +87,13 @@ final class DeviceGameController: GameController {
             }
         }
         return state
+    }
+
+    /// In a pause they stand still, and the value too: one that moves with the time would draw the screen again and again.
+    private func clocks(of local: LocalGame) -> Clocks {
+        let now = serverNow, clocks = local.shown(at: now)
+        guard local.isPaused else { return clocks }
+        return Clocks(white: clocks.remaining(.white, at: now), black: clocks.remaining(.black, at: now), at: base.clocks.at)
     }
 
     // MARK: The screen
