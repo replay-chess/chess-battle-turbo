@@ -1,6 +1,7 @@
 package tech.playchess.replaychess
 
 import android.Manifest
+import android.content.pm.ActivityInfo
 import android.os.SystemClock
 import android.view.KeyEvent
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -13,6 +14,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -81,6 +83,20 @@ class ShellTest {
         scenario.recreate()
         back("Train").assertIsDisplayed()
         tab("Train").assertIsSelected()
+    }
+
+    /** The window turns without a new activity, so what is on the screen has to take the new bars. */
+    @Test
+    fun aWideWindowGetsTheRail() = start { scenario ->
+        compose.onAllNodesWithContentDescription("Account").assertCountEquals(1)
+        compose.onNodeWithContentDescription("ReplayChess home").assertDoesNotExist()
+        scenario.onActivity { it.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE }
+        compose.waitUntil(10_000) { compose.onAllNodesWithContentDescription("ReplayChess home").fetchSemanticsNodes().isNotEmpty() }
+        compose.onAllNodesWithContentDescription("Account").assertCountEquals(1)
+        tab("Home").assertIsSelected()
+        scenario.onActivity { it.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT }
+        compose.waitUntil(10_000) { compose.onAllNodesWithContentDescription("ReplayChess home").fetchSemanticsNodes().isEmpty() }
+        compose.onAllNodesWithContentDescription("Account").assertCountEquals(1)
     }
 
     @Test

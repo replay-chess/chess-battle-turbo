@@ -30,7 +30,7 @@ struct GalleryColors: View {
             ForEach(grounds, id: \.0) { ground in
                 VStack(alignment: .leading, spacing: RCSpacing.s8) {
                     Text(verbatim: ground.0).rcTextStyle(RCType.axis).foregroundStyle(RCColor.textSoft)
-                    HStack(spacing: RCSpacing.s12) {
+                    RCFlow(spacing: RCSpacing.s12, rowSpacing: RCSpacing.s4) {
                         ForEach(inks, id: \.0) { Text(verbatim: $0.0).rcTextStyle(RCType.uiStrong).foregroundStyle($0.1) }
                     }
                 }
@@ -68,17 +68,21 @@ struct GalleryControls: View {
             }
         }
         GallerySection("Sizes") {
-            HStack(spacing: RCSpacing.s8) {
+            RCFlow {
                 RCButton("Small", size: .small) {}
                 RCButton("Medium") {}
                 RCButton("Large", size: .large) {}
             }
             RCButton("Start Review", trailingIcon: .forward, size: .large, fills: true) {}
             RCButton("Saving", size: .large, fills: true, isLoading: true, loadingTitle: "Saving…") {}
-            HStack(spacing: RCSpacing.s8) {
+            RCButtonRow {
                 RCButton("Rematch", icon: .rematch, kind: .control, fills: true) {}
                 RCButton("Board", kind: .control, fills: true, isOn: true) {}
                 RCButton("Share", icon: .share, kind: .control, fills: true) {}
+            }
+            RCButtonRow {
+                RCButton("Keep Playing", kind: .secondary, fills: true) {}
+                RCButton("Resign and Start a New Game", kind: .danger, fills: true) {}
             }
         }
         GallerySection("Icon buttons") {
@@ -288,6 +292,7 @@ struct GalleryFeedback: View {
                 RCToastView(RCToast("Something went wrong on the game server.", kind: .error)) {}
                 RCToastView(RCToast("First review finished.", kind: .achievement)) {}
                 RCToastView(.undo("Position removed.") {}) {}
+                RCToastView(RCToast("a_very_long_name_88 accepted your challenge", kind: .success, action: .init("Go to the Board") {}, seconds: 600)) {}
             }
             .frame(maxWidth: .infinity)
         }
@@ -304,7 +309,7 @@ struct GalleryFeedback: View {
             RCProgressBar(0.7, height: 2, label: "Import")
             RCStackedBar(good: 12, neutral: 3, bad: 7, label: "12 won, 3 drawn, 7 lost")
             RCStepProgress(step: 2, of: 5)
-            HStack(spacing: RCSpacing.s16) {
+            RCFlow(spacing: RCSpacing.s16) {
                 RCSpinner()
                 RCSpinner(size: 24)
                 RCRing(share: 0.62, size: 36)
@@ -365,6 +370,7 @@ struct GalleryOverlays: View {
             RCButton("Question", kind: .secondary) { showsQuestion = true }
             RCButton("Toast", kind: .secondary) { toasts?.show("Link copied.", kind: .success) }
             RCButton("Undo Toast", kind: .secondary) { toasts?.show(.undo("Position removed.") { last = "undone" }) }
+            RCButton("Three Toasts", kind: .secondary) { showThree() }
             HStack {
                 Text("About accuracy").rcTextStyle(RCType.body)
                 RCInfoButton("Accuracy compares your moves with the engine’s. 100 means every move kept the winning chance.", about: "Accuracy")
@@ -404,15 +410,29 @@ struct GalleryOverlays: View {
             case "long": showsLong = true
             case "dialog": showsDialog = true
             case "question": showsQuestion = true
+            case "three": showThree()
             case "toast": toasts?.show("Something went wrong on the game server.", kind: .error)
             default: break
             }
         }
     }
+
+    /// A challenge for a minute, and two more that come at the same moment.
+    private func showThree() {
+        toasts?.show(
+            RCToast("Vera challenges you to a new game (5+3)", action: .init("Accept") { last = "accepted" }, id: "chl:gallery", seconds: 60))
+        toasts?.show("Link copied.", kind: .success)
+        toasts?.show("Your export is ready.", kind: .success)
+    }
 }
 
 struct GalleryData: View {
     @State private var ply: Int? = 23
+
+    @ViewBuilder private var large: some View {
+        RCStatTile("Solved", value: "17", detail: "of 20", size: .large)
+        RCStatTile("Rating", value: "1420", detail: "−6", tone: .bad, size: .large)
+    }
 
     private var ratings: [RCRatingPoint] {
         let values = [1146, 1152, 1139, 1144, 1160, 1158, 1171, 1165, 1149, 1156, 1170, 1184, 1192, 1186, 1179, 1184]
@@ -429,14 +449,14 @@ struct GalleryData: View {
 
     var body: some View {
         GallerySection("Avatars") {
-            HStack(spacing: RCSpacing.s12) {
+            RCFlow(spacing: RCSpacing.s12) {
                 RCAvatarView("knightowl_88", size: RCSize.avatarXS)
                 RCAvatarView("Martin K", size: RCSize.avatarS)
                 RCAvatarView("Ada Lovelace", size: RCSize.avatarM)
                 RCAvatarView("Rosa", size: RCSize.avatarL)
                 RCAvatarView("Boris S", size: RCSize.avatarXL)
             }
-            HStack(spacing: RCSpacing.s12) {
+            RCFlow(spacing: RCSpacing.s12) {
                 ForEach(["a", "b", "c", "d", "e", "f"], id: \.self) { RCAvatarView("Player \($0)", seed: $0, size: RCSize.avatarM) }
                 RCAvatarView("Bot", size: RCSize.avatarM, look: .neutral)
                 RCAvatarView("You", size: RCSize.avatarM, look: .ink)
@@ -446,9 +466,9 @@ struct GalleryData: View {
             RCStatGrid([
                 .init("Accuracy", value: "84.2"), .init("Games", value: "128", detail: "+12", tone: .good), .init("Streak", value: "7"),
             ])
-            HStack(spacing: RCSpacing.s8) {
-                RCStatTile("Solved", value: "17", detail: "of 20", size: .large)
-                RCStatTile("Rating", value: "1420", detail: "−6", tone: .bad, size: .large)
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: RCSpacing.s8) { large }
+                VStack(spacing: RCSpacing.s8) { large }
             }
         }
         GallerySection("Rating") {
@@ -502,6 +522,8 @@ struct GalleryPlan: View {
                 RCSegmented(["Monthly", "Yearly"], selection: $period, detail: { $0 == "Yearly" ? "Save 00 %" : nil }) { $0 }
                 RCButton("Start Free Trial", size: .large, fills: true) {}
             }
+        }
+        GallerySection("Table") {
             RCPlanTable(
                 head: .init("What happens after you start", "Free", "Coaching"),
                 rows: [.init("Play people and bots", "Yes", "Yes"), .init("Coach reviews", "1 / day", "All"), .init("Mistake bank", "–", "All")])

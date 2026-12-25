@@ -71,7 +71,7 @@ internal data class FailureText(
          */
         fun of(error: ApiError, subject: String, attempts: Int, isOffline: Boolean): FailureText = when {
             isOffline || error.code == ApiErrorCode.OFFLINE ->
-                FailureText("Needs a Connection", "$subject loads when you’re back online.", isConnection = true)
+                FailureText("Needs a Connection", "This loads when you’re back online.", isConnection = true)
             error.code == ApiErrorCode.RATE_LIMITED || error.code == ApiErrorCode.FAIR_USE_LIMIT -> FailureText(
                 "Slow Down a Little",
                 "There were a lot of requests from this connection in a short time.",

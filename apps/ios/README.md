@@ -40,7 +40,9 @@ scripts/run-sim.sh --release                                       # gives the s
 | Bot games, practice, puzzles, lessons, review steps | `BotGame`, `PracticeSession`, `PuzzleRun`, `OpeningRun`, `LessonPlayer`, `MomentRun`, `GameLine`, `GameGrades` (RCChess) with `services.engine`, the one engine of the app |
 | Now | `services.clock`, never `Date()` |
 | Sounds, haptics | `services.sounds.play(.move)`, and `.prepare()` before a board; `@Environment(\.rcHaptic)`. Settings are applied for you |
-| A short message | `@Environment(\.toasts) var toasts`, `toasts?.show("Link copied.", kind: .success)` |
+| A short message | `@Environment(\.toasts) var toasts`, `toasts?.show("Link copied.", kind: .success)`. Several wait for each other and all are seen. Messages about the same thing share an id and replace each other: `toasts?.show(RCToast("Illegal: the knight is pinned", id: "game"))`. `seconds:` for another time, `toasts?.dismiss(id:)` when the thing is over |
+| Two or three buttons that belong together | `RCButtonRow { RCButton("Decline", kind: .secondary, fills: true) {…}; RCButton("Accept", fills: true) {…} }`: one row, or a column when a title does not fit (large text, small phone). Never an `HStack` of buttons |
+| Words with a button at their end | `RCActionLine { Text(…) } actions: { RCButton("Retry", kind: .text) {…} }`: the button goes below when the words need the width |
 | Pictures | `RCAvatarView`, or `LazyImage` of NukeUI. `AsyncImage` shows nothing in fixture mode |
 | Paywall, other screens | `navigator.showPaywall(…)`, `navigator.push(…)`, `.present(…)`, `.open(path:)` |
 
