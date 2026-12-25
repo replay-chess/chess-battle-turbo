@@ -401,6 +401,7 @@ const MAIN_ENTRIES: readonly EnvEntry[] = [
   // Sentry (one name per service env file, R-09)
   pub("NEXT_PUBLIC_SENTRY_DSN", ["web"], "Sentry project replay-chess-web", { req: ["web"] }),
   pub("SENTRY_DSN", ["socket", "worker"], "Sentry replay-chess-websocket (socket box) / replay-chess-worker (worker VM)", { req: ["socket", "worker"] }),
+  pub("RELEASE_TAG", ["socket", "worker"], "the deployed image tag, written by deploy-oci.yml into the bundle .env; the Sentry release websocket@<tag> / analysis-worker@<tag> (never set by hand)", { turbo: false }),
   sec("SENTRY_AUTH_TOKEN", ["web", "launch", "ci"], "Sentry org token for source maps and releases (Vercel build, GitHub production env)", { req: ["web"] }),
 
   // Ops and system (P11)
@@ -596,6 +597,7 @@ export const IGNORED: Readonly<Record<string, string>> = {
   NEXT_PHASE: "set by Next.js during the build",
   NEXT_RUNTIME: "set by Next.js (nodejs | edge)",
   P11_KNOWN_PAGES: "computed by next.config (config/build/known-pages.mjs) and inlined; never set by hand",
+  RC_SENTRY_RELEASE: "web@<build id>, computed by next.config (config/build/sentry-release.mjs) and inlined for Sentry.init; never set by hand",
   RC_BUILD_BILLING_PAYWALL: "BILLING_PAYWALL as the build saw it, inlined by next.config for client code (lib/auth/member-access.ts); never set by hand",
 };
 

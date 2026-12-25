@@ -260,6 +260,8 @@ jobs:
           {
             printf '%s\n' "$WS_ENV_FILE"
             echo "WS_IMAGE=$WS_IMAGE"
+            # fix-r24 A: the image tag, the socket's and worker's Sentry release (websocket@ / analysis-worker@<tag>).
+            echo "RELEASE_TAG=${WS_IMAGE##*:}"
             echo "WS_HOST=$WS_HOST"
           } > bundle/.env
           if [ -z "$WORKER_ENV_FILE" ]; then echo "::error::secret WORKER_DEV_ENV_FILE is not set"; exit 1; fi
@@ -437,6 +439,8 @@ jobs:
           {
             printf '%s\n' "$WS_ENV_FILE"
             echo "WS_IMAGE=$WS_IMAGE"
+            # fix-r24 A: the image tag, the socket's and worker's Sentry release (websocket@ / analysis-worker@<tag>).
+            echo "RELEASE_TAG=${WS_IMAGE##*:}"
             echo "WS_HOST=$WS_HOST"
             echo "WORKER_UPSTREAM=$WORKER_UPSTREAM"
             # A changed Caddyfile changes the caddy container's label, so `up -d` recreates Caddy (docker-compose.yml).
@@ -565,6 +569,8 @@ jobs:
           mkdir -p bundle
           cp deploy/oci/worker/docker-compose.yml bundle/
           echo "WORKER_IMAGE=$WORKER_IMAGE" > bundle/.env
+          # fix-r24 A: the image tag, the worker's Sentry release (analysis-worker@<tag>; docker-compose.yml passes it).
+          echo "RELEASE_TAG=${WORKER_IMAGE##*:}" >> bundle/.env
           printf '%s\n' "$WORKER_ENV_FILE" > bundle/.env.worker
           # Names only, never values.
           for name in APP_ENV WORKER_DATABASE_URL INTERNAL_API_SECRET WS_INTERNAL_URL WEB_APP_URL; do

@@ -1,4 +1,5 @@
 import * as Sentry from "@sentry/node";
+import { socketSentryRelease } from "./obs/release";
 import { tournamentTraceRate } from "./tournaments/spans";
 
 Sentry.init({
@@ -6,6 +7,8 @@ Sentry.init({
   dsn: process.env.SENTRY_DSN,
   // APP_ENV is "dev" on the dev server and "production" on prod.
   environment: process.env.APP_ENV || process.env.NODE_ENV || "development",
+  // fix-r24 A: `websocket@<image tag>` (RELEASE_TAG, written by deploy-oci.yml); unset locally.
+  release: socketSentryRelease(process.env),
   // Commands are sampled at 10 %; errors are always sent (phase-02 plan 10.2). P12 (phase-12 plan §10.2): the arena's
   // scheduler fires and mirror loads at 1.0, its pairing batches at 0.1 (src/tournaments/spans.ts); a child span keeps
   // its parent's decision.

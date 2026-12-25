@@ -27,7 +27,7 @@ import { gamePath } from "@/lib/api/queries/games";
 import { useEffect, useState } from "react";
 import type { CompleteBody, CompleteResponse, GameCreateInput } from "@repo/contracts/http/games";
 import { remainingRaw } from "@repo/game-core/clock/clock";
-import { reduceClient, type BotView, type ClientGame, type ToastCode } from "@repo/game-core/client/reducer";
+import { absPly, reduceClient, type BotView, type ClientGame, type ToastCode } from "@repo/game-core/client/reducer";
 import { CHECKPOINT_PLIES, DRAW_COOLDOWN_PLIES, FLAG_TIMER_SLACK_MS } from "@repo/game-core/constants";
 import { FALLBACK_BOT_ELO } from "@repo/game-core/bot/strength";
 import { botAcceptsDraw, botThinkDelayMs, canOfferDrawToBot, drawAnswerDelayMs } from "@repo/game-core/local/drawPolicy";
@@ -70,7 +70,13 @@ export interface LocalControllerDeps {
   lock?(ref: string, events: { onLost(): void }): TabLock;
   /** Document hooks (visibility, pagehide, online); null in tests that drive them by hand. */
   dom?: LocalDom | null;
-  track?: typeof trackGame<"hint_used" | "undo_used">;
+  track?: typeof trackGame<"hint_used" | "undo_used" | "resign_confirmed">;
+  /**
+   * fix-r24 B: the game telemetry observer of a local commit (the bot controller writes the store directly, not through
+   * `dispatch`, so ../telemetry.ts never saw its transitions: no `game_over_viewed` for a bot game). Default: the lazy
+   * telemetry chunk's `observeLocal`.
+   */
+  observe?(prev: ClientGame, next: ClientGame): void;
   /**
    * Runs the start of attach() (resume, engine, bot). The browser default (afterHydration.ts) waits for the next
    * frame plus a task, so the first store writes land after hydration has finished (an early write while parts of the
@@ -191,6 +197,7 @@ export function createLocalController(snapshot: GameSnapshot, deps: LocalControl
   const makeLock = deps.lock ?? ((r, events) => createTabLock(r, events));
   const dom = deps.dom === undefined ? browserDom : deps.dom;
   const track = deps.track ?? ((name, props) => trackGame(name, props));
+  const observe = deps.observe ?? ((prev: ClientGame, next: ClientGame) => withTelemetry((m) => m.observeLocal(prev, next)));
   const elo = snapshot.bot?.elo ?? FALLBACK_BOT_ELO;
   const defer = deps.defer ?? ((fn: () => void) => afterHydration(fn));
   let attachGeneration = 0;
@@ -241,10 +248,12 @@ export function createLocalController(snapshot: GameSnapshot, deps: LocalControl
   /** Publishes the runner state; `patch` merges UI fields in the same store update (one render). */
   function publish(opts: { reason?: "local" | "snapshot"; patch?: Partial<ClientGame>; toast?: { code: ToastCode; params?: Record<string, string | number> } } = {}) {
     const t = deps.now();
-    const { store: next } = reduceClient(store.getState(), { type: "replace", state: game.state, reason: opts.reason ?? "local", now: t });
+    const prev = store.getState();
+    const { store: next } = reduceClient(prev, { type: "replace", state: game.state, reason: opts.reason ?? "local", now: t });
     let merged: ClientGame = opts.patch ? { ...next, ...opts.patch } : next;
     if (opts.toast) merged = reduceClient(merged, { type: "toast", code: opts.toast.code, now: t, params: opts.toast.params }).store;
     store.setState(merged, true);
+    if (merged !== prev) observe(prev, merged);
   }
 
   // ── persistence ──
@@ -634,8 +643,12 @@ export function createLocalController(snapshot: GameSnapshot, deps: LocalControl
         store.dispatch({ type: "resign", open: false });
         return;
       }
+      const ply = absPly(game.state);
       const r = runner.resign(game, deps.now());
-      if (r.ok) commit(r.game);
+      if (!r.ok) return;
+      // fix-r24 B: the live controller's resign is a `confirmResign` dispatch the observer reports; this one is not.
+      track("resign_confirmed", { ply });
+      commit(r.game);
     },
 
     offerDraw() {

@@ -36,6 +36,8 @@ services:
       - ENGINE_PATH=/usr/local/bin/stockfish
       - EVAL_CACHE_PATH=/data/evalcache/evals.sqlite
       - WORKER_ID=prod-worker
+      # fix-r24 A: the deployed image tag (deploy-oci.yml writes it into .env), the worker's Sentry release.
+      - RELEASE_TAG=${RELEASE_TAG:-}
       # The lag pause waits while the SOCKET's event-loop lag p99 is above this many ms. On its own VM the worker
       # cannot slow the socket, so the plan turns the pause off ("LAG_PAUSE_MS=0"); the worker accepts 1..10000 and
       # 10000 ms is never reached by a live socket, which is the same thing.

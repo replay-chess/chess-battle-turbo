@@ -88,6 +88,8 @@ interface Rig {
   /** The `onError` of each create (fails it, as a rejected POST /api/games would). */
   createFailed: ((err?: unknown) => void)[];
   tracked: { name: string; props: Record<string, unknown> }[];
+  /** fix-r24 B: the phases of every local commit the telemetry observer saw ([prev, next]). */
+  observed: [string, string][];
   engineCalls: { reply: number; best: number; evaluate: number };
   bus: Bus;
   /** The controller's engine-progress listeners (engine.onLoading). */
@@ -129,6 +131,7 @@ function rig(
     created: [],
     createFailed: [],
     tracked: [],
+    observed: [],
     engineCalls: { reply: 0, best: 0, evaluate: 0 },
     bus,
     loading: [],
@@ -182,6 +185,7 @@ function rig(
     lock: (ref, events) => createTabLock(ref, events, { channel: () => bus.channel(), now: () => t, id: () => `tab${++lockN}-${Math.random()}` }),
     dom: null,
     track: (name, props) => r.tracked.push({ name, props }),
+    observe: (prev, next) => void r.observed.push([prev.state.phase, next.state.phase]),
     defer: (fn) => fn(),
     fetchSnapshot: opts.fetchSnapshot,
     navigationType: () => opts.navigationType ?? "navigate",
@@ -319,6 +323,24 @@ test("Resign ends the game and completes once; success removes the journal", asy
   g.ctl.move(mv("d2d4"));
   await settle();
   assert.equal(g.completes.length, 1);
+  g.detach();
+});
+
+// fix-r24 B (production, consent accepted): resigning a bot game sent `resign_opened` and nothing after it. The live
+// controller's resign is a `confirmResign` dispatch the telemetry observer reports; the bot controller commits its own
+// state, so neither `resign_confirmed` nor the end (`game_over_viewed`, from the observer's ended transition) was sent.
+test("fix-r24 B: a bot resignation reports resign_confirmed once and the ended transition to the telemetry observer", async () => {
+  const g = rig(snapshot(), { replies: ["e7e5"] });
+  g.ctl.move(mv("e2e4"));
+  await advance(900);
+  g.tracked.length = 0;
+  g.observed.length = 0;
+  g.ctl.resign();
+  assert.deepEqual(g.tracked, [{ name: "resign_confirmed", props: { ply: 2 } }]);
+  assert.deepEqual(g.observed.filter(([a, b]) => a !== "ended" && b === "ended"), [["playing", "ended"]]);
+  g.ctl.resign(); // after the end: nothing more
+  await settle();
+  assert.equal(g.tracked.filter((e) => e.name === "resign_confirmed").length, 1);
   g.detach();
 });
 
