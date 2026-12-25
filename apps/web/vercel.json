@@ -3,7 +3,9 @@
   "regions": ["iad1"],
   "git": {
     "deploymentEnabled": {
-      "main": false
+      "main": false,
+      "native-apps": false,
+      "native/*": false
     }
   },
   "crons": [
