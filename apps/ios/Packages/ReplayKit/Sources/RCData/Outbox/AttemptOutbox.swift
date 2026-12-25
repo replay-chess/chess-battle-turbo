@@ -121,7 +121,7 @@ public final class AttemptOutbox: OutboxProtocol, PersonBound {
             do throws(APIError) {
                 guard try await send(batch, ref) else { return .retry(after: nil) }
             } catch {
-                guard ref == self.ref else { return nil }
+                guard isHere(ref) else { return nil }
                 switch error.status {
                 case 402:
                     blockedBy = error
@@ -145,6 +145,7 @@ public final class AttemptOutbox: OutboxProtocol, PersonBound {
             do throws(APIError) {
                 guard try await send([entry], ref) else { return .retry(after: nil) }
             } catch {
+                guard isHere(ref) else { return nil }
                 switch error.status {
                 case 400, 413, 422:
                     ContractLog.refused("training answer", error)
@@ -160,10 +161,13 @@ public final class AttemptOutbox: OutboxProtocol, PersonBound {
         return nil
     }
 
+    /// Whether the person is still here for whom this task sends. It is cancelled when they leave, also when they come back.
+    private func isHere(_ ref: String) -> Bool { ref == self.ref && !Task.isCancelled }
+
     /// False when the server answered without a result for any of them.
     private func send(_ batch: [OutboxEntry], _ ref: String) async throws(APIError) -> Bool {
         let answer = try await api.value(.sendAttempts(batch.map(\.attempt)))
-        guard ref == self.ref else { return true }
+        guard isHere(ref) else { return true }
         blockedBy = nil
         let done = Set((answer["results"]?.arrayValue ?? []).compactMap { $0["clientAttemptId"]?.stringValue })
         let sent = batch.map(\.id).filter(done.contains)

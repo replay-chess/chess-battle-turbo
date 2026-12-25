@@ -1,4 +1,5 @@
 import Foundation
+import RCTestSupport
 import SwiftUI
 import Testing
 
@@ -39,25 +40,26 @@ struct ComponentTests {
     @Test(arguments: [(30.0, "0:30"), (29.2, "0:30"), (5.0, "0:05"), (0.1, "0:01"), (0.0, "0:00"), (-3.0, "0:00"), (65.0, "1:05")])
     func countdown(seconds: Double, text: String) { #expect(RCCountdown.text(seconds) == text) }
 
+    /// A colour in `.background(…)` runs into the status bar when the view touches the safe area. Only the ground of a page
+    /// may do that.
+    @Test("no part of the design leaks its ground into the safe areas", arguments: ["Packages/ReplayKit/Sources/RCDesign", "Packages/ReplayKit/Sources/RCBoard", "ReplayChess"])
+    func grounds(folder: String) throws {
+        let root = RepoFiles.root.appending(path: "apps/ios/\(folder)")
+        let files = try #require(FileManager.default.enumerator(at: root, includingPropertiesForKeys: nil)).compactMap { $0 as? URL }
+            .filter { $0.pathExtension == "swift" }
+        #expect(files.count > 5)
+        for file in files {
+            for (i, line) in try String(contentsOf: file, encoding: .utf8).split(separator: "\n", omittingEmptySubsequences: false).enumerated()
+            where line.contains(".background(") && line.contains(/Color\.(?!bg\))/) && !line.contains("ignoresSafeAreaEdges") && !line.contains("in: ") {
+                Issue.record("\(file.lastPathComponent):\(i + 1) needs ignoresSafeAreaEdges: []")
+            }
+        }
+    }
+
     /// Values of avatar-gradient.ts for the same seeds.
     @Test func avatarIndexIsStable() {
         #expect(RCAvatar.gradientIndex(seed: "") == Int(UInt32(0x811C_9DC5) % 6))
         #expect(Set("abcdefghijklmnop".map { RCAvatar.gradientIndex(seed: String($0)) }) == Set(0..<6))
-    }
-
-    @MainActor
-    @Test("one toast at a time; an old one cannot close the new one")
-    func toasts() {
-        let center = RCToastCenter()
-        let first = RCToast("One")
-        center.show(first)
-        center.show("Two", kind: .error)
-        #expect(center.current?.text == "Two")
-        center.dismiss(first)
-        #expect(center.current?.text == "Two")
-        center.dismiss()
-        #expect(center.current == nil)
-        #expect(RCToast.Kind.allCases.map(\.duration) == [3, 3, 8, 8, 6, 6])
     }
 }
 

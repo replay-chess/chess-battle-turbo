@@ -63,7 +63,7 @@ enum Composition {
             after: {
                 // What was shown to the last person: notifications that lie there, pictures.
                 UNUserNotificationCenter.current().removeAllDeliveredNotifications()
-                Pictures.forget()
+                await Pictures.forget()
             })
         data.listen(to: realtime)
         data.start()

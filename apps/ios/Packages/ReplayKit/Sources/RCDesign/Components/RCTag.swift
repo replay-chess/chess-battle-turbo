@@ -63,7 +63,7 @@ public struct RCTag: View {
     public var body: some View {
         HStack(spacing: RCSpacing.s4) {
             if let icon { icon.view(size: RCSize.iconTag, weight: .bold) }
-            Text(verbatim: title).rcTextStyle(style).lineLimit(1)
+            Text(verbatim: title).rcTextStyle(style, capped: true).lineLimit(1)
                 // The tracking after the last letter would push the word to the left.
                 .padding(.trailing, style.tracking > 0 ? -style.size * style.tracking : 0)
         }

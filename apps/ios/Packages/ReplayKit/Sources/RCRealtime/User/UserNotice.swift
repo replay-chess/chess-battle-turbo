@@ -9,6 +9,10 @@ public struct UserNotice: Identifiable, Hashable, Sendable {
     public struct Action: Hashable, Sendable {
         public var title: String
         public var route: AppRoute
+        public init(title: String, route: AppRoute) {
+            self.title = title
+            self.route = route
+        }
     }
 
     /// The same thing has the same id, on every device and every time it is told.
@@ -18,6 +22,14 @@ public struct UserNotice: Identifiable, Hashable, Sendable {
     public var action: Action?
     /// How long it stays. Nil: as long as others of its kind.
     public var seconds: Double?
+
+    public init(id: String, kind: Kind = .info, text: String, action: Action? = nil, seconds: Double? = nil) {
+        self.id = id
+        self.kind = kind
+        self.text = text
+        self.action = action
+        self.seconds = seconds
+    }
 }
 
 extension UserNotice {
