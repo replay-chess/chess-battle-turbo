@@ -2,7 +2,7 @@ import XCTest
 
 /// Whole games against the server on this Mac, played by touch. Not part of the normal run: they need a one-time ticket
 /// in `RC_SIGN_IN_TICKET` (`rig ticket E`) and games that wait for this person: `RC_GAMES="name:ref:most moves[:kill after]"`
-/// for the computer, `RC_GAME` for the scripted player of the rig.
+/// for the computer, a file with the ref for the scripted player of the rig (`gameOnRequest`).
 ///
 ///     TEST_RUNNER_RC_SIGN_IN_TICKET=… TEST_RUNNER_RC_GAMES=mate:c…:60 scripts/test.sh --ui GameLiveUITests/testComputerGames
 @MainActor
@@ -16,22 +16,46 @@ final class GameLiveUITests: XCTestCase {
     }
 
     private func launch(_ ref: String, signsIn: Bool = true) {
-        if signsIn {
-            // On its own: signing in forgets the address the app was started with.
-            robot.app.launchArguments = ["-RCServer", "local"]
-            robot.app.launchEnvironment = ["RC_SIGN_IN_TICKET": environment["RC_SIGN_IN_TICKET"]!]
-            robot.app.launch()
-            Thread.sleep(forTimeInterval: 10)
-            let home = robot.app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Home'")).firstMatch
-            XCTAssertTrue(home.waitForExistence(timeout: 60), "not signed in")
-            robot.app.terminate()
-        }
+        if signsIn { signIn() }
         robot.app.launchArguments = ["-RCServer", "local", "-RCRoute", "/game/\(ref)"]
         robot.app.launchEnvironment = [:]
         robot.app.launch()
         let isThere = robot.board.waitForExistence(timeout: 90)
         if !isThere { robot.snap("no-board") }
         XCTAssertTrue(isThere, "no board")
+    }
+
+    /// On its own: signing in forgets the address the app was started with. Who is signed in already stays: a ticket after a
+    /// sign-out in the same moment is refused at times.
+    private func signIn() {
+        let account = robot.element("topbar-account")
+        func isMe() -> Bool { (account.value as? String)?.contains("TestPlayer\(environment["RC_USER"] ?? "E")") == true }
+        robot.app.launchArguments = ["-RCServer", "local"]
+        robot.app.launchEnvironment = [:]
+        robot.app.launch()
+        _ = account.waitForExistence(timeout: 15)
+        if !isMe() {
+            robot.app.terminate()
+            robot.app.launchEnvironment = ["RC_SIGN_IN_TICKET": environment["RC_SIGN_IN_TICKET"]!]
+            robot.app.launch()
+            for _ in 0..<60 where !isMe() { Thread.sleep(forTimeInterval: 1) }
+        }
+        XCTAssertTrue(isMe(), "not signed in")
+        robot.app.terminate()
+    }
+
+    /// The game against the scripted player starts its clocks at once, so it is made when the app is signed in: this
+    /// writes "signed-in" into the pictures' folder and waits for a file "game" with the ref.
+    private func gameOnRequest() throws -> String {
+        let folder = URL(filePath: try XCTUnwrap(environment["RC_SHOTS"], "RC_SHOTS is missing"))
+        try Data().write(to: folder.appending(path: "signed-in"))
+        for _ in 0..<240 {
+            if let ref = try? String(contentsOf: folder.appending(path: "game"), encoding: .utf8), !ref.isEmpty {
+                return ref.trimmingCharacters(in: .whitespacesAndNewlines)
+            }
+            Thread.sleep(forTimeInterval: 0.25)
+        }
+        throw XCTSkip("nobody made a game")
     }
 
     private func say(_ text: String) { print("LIVE \(text)") }
@@ -157,7 +181,8 @@ final class GameLiveUITests: XCTestCase {
     /// Plays any legal move whenever it is our turn, until the game ends. `RC_BACKGROUND`: after that many moves the app
     /// goes to the background for some seconds and has to come back into the running game.
     func testAgainstAPerson() throws {
-        launch(try XCTUnwrap(environment["RC_GAME"], "RC_GAME is missing"))
+        signIn()
+        launch(try gameOnRequest(), signsIn: false)
         let name = environment["RC_NAME"] ?? "live-person", background = Int(environment["RC_BACKGROUND"] ?? "")
         let ready = robot.button(startingWith: "I’m Ready")
         if ready.waitForExistence(timeout: 5) {
