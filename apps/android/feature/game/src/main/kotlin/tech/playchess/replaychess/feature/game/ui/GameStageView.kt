@@ -6,11 +6,14 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -100,7 +103,8 @@ internal fun GameStageView(stage: GameStage) {
         Column {
             if (!isLow) picture.TopBar()
             BoxWithConstraints(Modifier.weight(1f)) {
-                val layout = StageLayout(maxWidth, maxHeight)
+                val foot = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+                val layout = StageLayout(maxWidth, maxHeight, foot)
                 if (layout.isSide) picture.Side(layout, holdsTopBar = isLow) else picture.Stack(layout)
             }
         }
@@ -162,7 +166,7 @@ private class StagePicture(
     fun Side(layout: StageLayout, holdsTopBar: Boolean) {
         val side = layout.board(zone = 0.dp)
         Row(Modifier.fillMaxSize()) {
-            Column(Modifier.width(side).align(Alignment.CenterVertically)) {
+            Column(Modifier.align(Alignment.CenterVertically).padding(bottom = layout.foot).width(side)) {
                 Seat(isTop = true, layout)
                 Board(Modifier.size(side))
                 Seat(isTop = false, layout)

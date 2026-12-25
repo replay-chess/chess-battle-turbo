@@ -74,12 +74,12 @@ class WholeGameTest {
         var slowest = 0L
         while (true) {
             if (chess.turn != me) {
-                val last = chess.history.lastOrNull()?.san
+                val last = shownMove()?.takeIf { it.startsWith(name(chess.history.size)) }
                 val sent = SystemClock.elapsedRealtime()
-                waitFor("an answer to $last", 120_000) { isOver() || shownMove().let { it != null && it != last } }
+                waitFor("an answer to $last", 120_000) { isOver() || shownMove()?.startsWith(name(chess.history.size + 1)) == true }
                 if (isOver()) break
                 slowest = maxOf(slowest, SystemClock.elapsedRealtime() - sent)
-                val answer = shownMove()
+                val answer = shownMove()?.substringAfterLast(", ")
                 assertNotNull(chess.playSan("$answer"), "$answer cannot be played in ${chess.fen}")
                 if (chess.isCheckmate || chess.isStalemate) break
             }
@@ -92,7 +92,9 @@ class WholeGameTest {
             chess.play(move.uci)
             mine++
             if (chess.isCheckmate || chess.isStalemate) break
-            waitFor("${move.san} on the screen", 30_000) { isOver() || shownMove() != chess.history.getOrNull(chess.history.size - 2)?.san }
+            waitFor("${move.san} on the screen", 30_000) {
+                isOver() || shownMove().let { it != null && !it.startsWith(name(chess.history.size - 1)) }
+            }
         }
         waitFor("the result", 60_000) { isOver() }
         val card = compose.onAllNodes(hasAnyAncestor(hasTestTag("game-over"))).fetchSemanticsNodes()
@@ -135,9 +137,12 @@ class WholeGameTest {
 
     private fun isOver() = sees(hasTestTag("game-over"))
 
-    /** The last move in the strip, without its number. */
+    /** The last move in the strip: "12. Black, Nxd4". The words before the comma tell two equal captures apart. */
     private fun shownMove(): String? = compose.onAllNodes(isSelected() and hasAnyAncestor(hasTestTag("move-strip"))).fetchSemanticsNodes()
-        .firstOrNull()?.config?.getOrNull(SemanticsProperties.Text)?.firstOrNull()?.text?.substringAfterLast('.')
+        .firstOrNull()?.config?.getOrNull(SemanticsProperties.ContentDescription)?.firstOrNull()
+
+    /** How the strip names the half-move [ply], counted from one. */
+    private fun name(ply: Int) = "${(ply + 1) / 2}. ${if (ply % 2 == 1) "White" else "Black"},"
 
     private fun sees(what: SemanticsMatcher) = compose.onAllNodes(what).fetchSemanticsNodes().isNotEmpty()
 

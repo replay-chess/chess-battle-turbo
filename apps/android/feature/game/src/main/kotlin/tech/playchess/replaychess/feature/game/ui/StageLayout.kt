@@ -12,9 +12,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.offset
 import tech.playchess.replaychess.core.designsystem.generated.RcSize
 
-/** How the stage divides its place. */
+/**
+ * How the stage divides its place.
+ *
+ * @param foot what the system draws over the lower edge. Upright the buttons lie there; beside the board it is a player's clock.
+ */
 @Immutable
-internal data class StageLayout(val width: Dp, val height: Dp) {
+internal data class StageLayout(val width: Dp, val height: Dp, val foot: Dp = 0.dp) {
     /** The board on the left, everything else on the right. */
     val isSide: Boolean = width > height
     val isCompact: Boolean = height <= RcSize.compactStageHeight
@@ -22,7 +26,7 @@ internal data class StageLayout(val width: Dp, val height: Dp) {
 
     /** The widest board. [zone]: what has to stay visible under it. */
     fun board(zone: Dp): Dp {
-        val high = height - bar * 2 - if (isSide) 0.dp else zone
+        val high = height - bar * 2 - if (isSide) foot else zone
         val wide = if (isSide) width - MIN_PANEL else width
         return maxOf(minOf(RcSize.minBoard, wide), minOf(high, wide, RcSize.maxBoardPlay))
     }

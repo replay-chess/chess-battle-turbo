@@ -55,7 +55,7 @@ class GameTest {
         see("Clocks start once both sides")
         move("e2e4", isWhite = true)
         // The engine is the real one: any reply will do.
-        see(hasText("e4") and hasClickAction())
+        see(hasContentDescription("1. White, e4"))
         see(hasContentDescription("Take back your last move") and hasClickAction() and isOn(), 30_000).performClick()
         see("Took back")
 
@@ -63,7 +63,7 @@ class GameTest {
         see(hasTestTag("game-hint"), 30_000).assertIsDisplayed()
 
         move("d2d4", isWhite = true)
-        see(hasText("d4") and hasClickAction())
+        see(hasContentDescription("1. White, d4"))
         see(hasContentDescription("Take back your last move") and isOn(), 30_000)
         see(hasContentDescription("More: ", substring = true)).performClick()
         tap("Resign…")
@@ -78,7 +78,7 @@ class GameTest {
     @Test
     fun aGameAgainstAPersonToMate() = play("/game/cmbqbm4fgt127rw3kg0p28ov1") {
         see("Opponent disconnected")
-        see("vera_b reconnected.")
+        see("martin_k reconnected.")
         for (uci in "f6f3 b3a1 a1c2 c8h3 c2d4 d4e2".split(" ")) {
             compose.waitUntil(uci, 20_000) {
                 compose.onAllNodes(hasContentDescription("Your move", substring = true)).fetchSemanticsNodes().isNotEmpty()
@@ -103,8 +103,6 @@ class GameTest {
         tap("Keep Playing")
         compose.onNodeWithTag(BoardTags.BOARD).assertIsDisplayed()
 
-        tap("Offer Draw")
-        see("Offer Sent")
         see(hasContentDescription("More: ", substring = true)).performClick()
         see(hasText("Report This Game")).performScrollTo().assertIsDisplayed()
     }

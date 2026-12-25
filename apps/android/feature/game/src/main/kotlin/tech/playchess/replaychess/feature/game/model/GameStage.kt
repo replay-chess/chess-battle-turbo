@@ -374,6 +374,8 @@ internal class GameStage(
             GameToastCode.ServerError -> view.zone == GameViewState.Zone.Error
             GameToastCode.PremoveSet -> view.board.ghost?.kind != GameViewState.Ghost.Kind.Premove
             GameToastCode.Hint -> true
+            // The line broke again.
+            GameToastCode.Reconnected -> controller.game.isConnectionDown
             else -> false
         }
         if (isSaid) return null
