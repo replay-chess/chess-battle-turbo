@@ -100,6 +100,18 @@ final class GameStage {
         device.onEnd = { [weak self] in self?.sheet = nil }
     }
 
+    #if DEBUG
+        /// One moment of a game as a still picture: for tests that look at every state.
+        init(still controller: any GameController, services: AppServices) {
+            self.controller = controller
+            (device, live, legend, games, oldRatings, positionSlug) = (nil, nil, nil, nil, nil, nil)
+            ref = controller.game.state.ref
+            isOnServer = true
+            review = ReviewFollower(ref: ref, services: services)
+            self.services = services
+        }
+    #endif
+
     // MARK: Facts
 
     var state: GameState { controller.game.state }
