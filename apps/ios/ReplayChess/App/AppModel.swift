@@ -62,6 +62,7 @@ final class AppModel {
         events?.start()
         #if DEBUG
         DebugMoment.reconnect(connectivity)
+        DebugMoment.challenge(self)
         if let link = options.route, RCGallery.Target(route: link) == nil {
             if let route = AppRoute(debugName: link) { navigator.open(route) } else { open(path: link) }
         }

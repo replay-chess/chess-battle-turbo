@@ -241,6 +241,20 @@ final class SystemUITests: XCTestCase {
         assertShows("home")
     }
 
+    // MARK: Messages
+
+    /// A challenge is told on every screen, and stays long enough to answer it.
+    func testAChallengeIsToldEverywhere() {
+        launch(route: "/train/bank", "-RCShell", "challenged")
+        assertShows("mistakeBank")
+        assertText("salty_sven challenges you to a new game (5+3)")
+        picture("challenge")
+        sleep(6)
+        app.buttons["Accept"].tap()
+        assertShows("join")
+        XCTAssertTrue(element("tab-play").isSelected)
+    }
+
     // MARK: Large text
 
     /// At the largest size every button can still be reached.

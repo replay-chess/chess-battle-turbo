@@ -2,6 +2,7 @@
 import Foundation
 import Observation
 import RCData
+import RCRealtime
 
 /// `-RCShell <name>` in fixture mode: moments that no recorded answer can make.
 enum DebugMoment: String {
@@ -15,6 +16,8 @@ enum DebugMoment: String {
     case closed, closedLate
     /// `/api/me` fails and nothing is on this device: a broken server, and too many requests.
     case broken, limited
+    /// A friend challenges the person, a second after the start.
+    case challenged
 
     static let current: DebugMoment? = {
         let arguments = ProcessInfo.processInfo.arguments
@@ -45,6 +48,17 @@ enum DebugMoment: String {
             while data.layer.session.me == nil { try? await Task.sleep(for: .milliseconds(50)) }
             try? await Task.sleep(for: .seconds(1))
             try? await data.auth.signOut()
+        }
+    }
+
+    @MainActor static func challenge(_ app: AppModel) {
+        guard current == .challenged else { return }
+        Task {
+            try? await Task.sleep(for: .seconds(1))
+            app.show(
+                UserNotice(
+                    id: "chl:K3F9QXAB:invited", text: "salty_sven challenges you to a new game (5+3)",
+                    action: .init(title: "Accept", route: .join(code: "K3F9QXAB")), seconds: 60))
         }
     }
 
