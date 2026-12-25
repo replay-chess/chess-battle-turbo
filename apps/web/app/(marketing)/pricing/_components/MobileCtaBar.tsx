@@ -16,7 +16,7 @@ export function MobileCtaBar({ model, membership }: { model: CtaModel; membershi
     >
       <span className="flex-auto leading-[1.3]">
         <span className="font-medium">
-          Coaching · {membership ? "Your plan" : price}
+          Coaching · {membership ? (membership.tag ?? "Your plan") : price}
         </span>
         <span className="block text-xs text-cb-text-soft">{membership ? `${price} ${per}` : per}</span>
       </span>

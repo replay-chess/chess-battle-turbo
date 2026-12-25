@@ -8,7 +8,7 @@ import type { BillingDetails, MembershipView } from "@repo/contracts/http/billin
 import { Banner } from "@/components/ui/banner";
 import { trackSettings } from "@/features/settings/telemetry";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { membershipPill } from "@/lib/billing/membership-view";
+import { isFreeForNow, membershipPill } from "@/lib/billing/membership-view";
 import { TRIAL_ROW_ID } from "@/lib/billing/billing-details";
 import {
   INCLUDED_ITEMS,
@@ -308,7 +308,7 @@ export function MembershipBody(props: MembershipBodyProps) {
           {PAGE.refreshFailed}
         </Banner>
       ) : null}
-      {view.notes.includes("paywall_off") ? (
+      {view.notes.includes("paywall_off") && !isFreeForNow(view) ? (
         <Banner tone="info" layout="bar" data-testid="mb-paywall-off">
           {PAGE.paywallOff}
         </Banner>

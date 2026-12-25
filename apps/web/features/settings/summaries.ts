@@ -152,8 +152,11 @@ export function connectedSummary(accounts: readonly { provider: string }[]): str
   return "Nothing linked";
 }
 
-/** "Coaching · monthly" / "Coaching · yearly" / "Coaching · trial" / "Coaching · paused" / "No membership". */
-export function membershipRowSummary(e: { state: string; interval: "month" | "year" | null; planKey: string | null }): string {
+/**
+ * "Coaching · monthly" / "Coaching · yearly" / "Coaching · trial" / "Coaching · paused" / "No membership" ("Free for now"
+ * while the paywall is off, fix-r23 B).
+ */
+export function membershipRowSummary(e: { state: string; interval: "month" | "year" | null; planKey: string | null; paywall?: boolean }): string {
   switch (e.state) {
     case "trial":
       return "Coaching · trial";
@@ -165,6 +168,6 @@ export function membershipRowSummary(e: { state: string; interval: "month" | "ye
       if (e.planKey === "lifetime") return "Coaching · lifetime";
       return `Coaching · ${e.interval === "year" ? "yearly" : "monthly"}`;
     default:
-      return "No membership";
+      return e.paywall === false ? "Free for now" : "No membership";
   }
 }

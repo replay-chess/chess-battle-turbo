@@ -19,6 +19,7 @@ import {
   yearlySavePercent,
 } from "@/lib/billing/format";
 import { TRIAL_DAYS } from "@/lib/billing/trial-rules";
+import { FREE_FOR_NOW_LABEL, isFreeForNow } from "@/lib/billing/membership-view";
 import { LIFETIME_COPY, MONEY_BACK_DAYS, periodEndPassed, RENEWAL_UNCONFIRMED, SUPPORT_EMAIL } from "@/lib/billing/copy";
 
 /** The guarantee in one phrase (Terms: a full refund within MONEY_BACK_DAYS days of the first paid charge, once per person). */
@@ -65,7 +66,8 @@ export const PAGE = {
   refreshFailed: "Your change was saved but we couldn't refresh it yet.",
   reload: "Reload",
   adminNote: "Admin access doesn't need a membership",
-  paywallOff: "Billing paywall is off in this environment (BILLING_PAYWALL=off).",
+  // fix-r23 B: production runs with the paywall off; the note is for members, in the product's voice (no env names).
+  paywallOff: "Everything is open to every signed-in player for now.",
   notConfigured: "Billing is not available right now.",
   portalFailed: "Couldn't open the billing portal. Try again.",
   paymentReturn: "Thanks. We're checking your payment.",
@@ -80,8 +82,8 @@ export const INCLUDED_ITEMS = [
 ] as const;
 
 /** "Included in your membership" (paid states, ✓) / "Your membership includes" (free, expired, +). */
-export function includedList(view: Pick<MembershipView, "state">): { title: string; mark: "check" | "plus" } {
-  const unpaid = view.state === "free" || view.state === "expired";
+export function includedList(view: Pick<MembershipView, "state"> & { notes?: MembershipView["notes"] }): { title: string; mark: "check" | "plus" } {
+  const unpaid = (view.state === "free" && !isFreeForNow(view)) || view.state === "expired";
   return unpaid ? { title: "Your membership includes", mark: "plus" } : { title: "Included in your membership", mark: "check" };
 }
 
@@ -121,6 +123,8 @@ function renewalSub(end: string | null, ctx: DateCtx): string {
 
 /** The plan card's three lines per state (§4.15 table). */
 export function planCardCopy(view: MembershipView, ctx: DateCtx): PlanCardCopy {
+  // fix-r23 B: the paywall off and no plan: free for now, not "No membership · Checkout not finished · Start your trial".
+  if (isFreeForNow(view)) return { title: PLAN_NAME, line: FREE_FOR_NOW_LABEL, sub: "Everything is included. There is nothing to pay." };
   const title = planTitle(view);
   const end = view.periodEnd;
   if (isLifetimeView(view)) return { title, line: priceLine(view), sub: LIFETIME_REFUND_NOTE };
@@ -286,6 +290,8 @@ export function planActions(view: MembershipView, ctx: DateCtx = {}): PlanAction
       if (a.portal) out.push({ key: "history", label: "Billing history", tone: "text" });
       return out;
     case "free":
+      // fix-r23 B: free for now (the paywall off): nothing to start or buy.
+      if (isFreeForNow(view)) return out;
       out.push(
         a.startTrial
           ? { key: "start_trial", label: `Start ${TRIAL_DAYS}-day free trial`, tone: "primary", href: "/pricing" }

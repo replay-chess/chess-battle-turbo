@@ -18,7 +18,7 @@ import { PlanToggle } from "@/components/billing/PlanToggle";
 import { PLAN_FEATURE_ROWS, PRICES_TAX_LINE, planPriceNote } from "@/lib/billing/copy";
 import { TRIAL_DAYS } from "@/lib/billing/trial-rules";
 import type { PlanKey } from "@/lib/billing/plans";
-import { isMemberBase, pricingHeadline, type MembershipSummary as Summary, type PricingState } from "@/lib/billing/pricing-state";
+import { pricingHeadline, showsSummary, type MembershipSummary as Summary, type PricingState } from "@/lib/billing/pricing-state";
 import { FeatureDetail, FeatureTable } from "./FeatureTable";
 import { LifetimeOfferRow, type LifetimeModel } from "./LifetimeOfferRow";
 import { MembershipSummary } from "./MembershipSummary";
@@ -39,7 +39,7 @@ export type PricingViewProps = {
   model: CtaModel;
   /** The lifetime offer under the plans (owned, or its CTA). */
   lifetime: LifetimeModel;
-  /** Member (subscription or lifetime): the plan they hold. */
+  /** Member (subscription or lifetime): the plan they hold; the `free` base: free for now. */
   membership: Summary | null;
   banner: Omit<PricingBannerProps, "kind">;
   onPlanChange: (plan: PlanKey) => void;
@@ -65,9 +65,9 @@ function Hint() {
 }
 
 export function PricingView({ state, model, lifetime, membership, banner, onPlanChange, onFaqOpen, footer, live = true }: PricingViewProps) {
-  const member = isMemberBase(state.base) && membership !== null;
-  // A member base always comes with its summary; without one the page falls back to the non-member copy.
-  const headline = pricingHeadline(member || !isMemberBase(state.base) ? state.base : "logged_out");
+  const member = showsSummary(state.base) && membership !== null;
+  // A member (or free) base always comes with its summary; without one the page falls back to the non-member copy.
+  const headline = pricingHeadline(member || !showsSummary(state.base) ? state.base : "logged_out");
   const planHeader = member ? (
     <MembershipSummary summary={membership} cta={model.cta} devTag={state.devTag} priceClassName={PRICE_D} />
   ) : (
@@ -155,7 +155,7 @@ export function PricingView({ state, model, lifetime, membership, banner, onPlan
                 ))}
               </ol>
               <span className="text-xs text-cb-text-soft">
-                Everything is included from day one. Try it free for {TRIAL_DAYS} days; a card is needed at checkout. {PRICES_TAX_LINE}
+                Everything is included from day one.{member ? null : ` Try it free for ${TRIAL_DAYS} days; a card is needed at checkout. ${PRICES_TAX_LINE}`}
               </span>
             </section>
           </div>

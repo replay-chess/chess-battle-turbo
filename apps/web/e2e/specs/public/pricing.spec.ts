@@ -256,6 +256,32 @@ test.describe("pricing v3 signed in @p11", () => {
     await expect(banner).toContainText("Billing for this membership is handled by support: hello@playchess.tech");
   });
 
+  test("fix-r23 B, paywall off: user R without a plan reads Free for now — no plan price as theirs, no Manage Billing, nothing to buy", async ({ page }) => {
+    test.skip(!process.env.E2E_USER_R_EMAIL, "E2E_USER_R (non-member) not provisioned");
+    // The e2e server runs with the paywall on (playwright.config.ts pins BILLING_PAYWALL=on), so the viewer answer is
+    // made the one a BILLING_PAYWALL=off server gives R (lib/auth/membership.ts entitlementOf: state "none", entitled
+    // false, member true, paywall false). Production on 2026-12-25 showed "YOUR PLAN · $5 / month · Manage Billing".
+    await page.route(/\/api\/me(?:\?.*)?$/, async (route) => {
+      const res = await route.fetch();
+      const body = (await res.json()) as { data?: { entitlement?: Record<string, unknown> } };
+      if (body.data?.entitlement) body.data.entitlement = { ...body.data.entitlement, paywall: false, member: true };
+      await route.fulfill({ response: res, json: body });
+    });
+    await signIn(page, process.env.E2E_USER_R_EMAIL!);
+    await openPricing(page);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Free for now");
+    const column = visible(page, "pricing-membership");
+    await expect(column).toContainText("Free for now");
+    await expect(column).not.toContainText("Your plan");
+    await expect(column).not.toContainText("$");
+    await expect(page.getByText("Your plan", { exact: true }).filter({ visible: true })).toHaveCount(0);
+    await expect(page.getByRole("link", { name: /Manage Billing/i })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /Manage Billing/i })).toHaveCount(0);
+    await expect(page.getByTestId("pricing-lifetime")).toHaveCount(0);
+    await expect(page.getByTestId("plan-toggle")).toHaveCount(0);
+    await expect(visible(page, "pricing-cta").or(visible(page, "pricing-continue"))).toHaveAttribute("href", "/home");
+  });
+
   test("member A from a stale 402: You're already a member · Continue", async ({ page }) => {
     await signIn(page, process.env.E2E_USER_A_EMAIL!);
     await openPricing(page, "?reason=required&redirect_url=%2Ftrain");
