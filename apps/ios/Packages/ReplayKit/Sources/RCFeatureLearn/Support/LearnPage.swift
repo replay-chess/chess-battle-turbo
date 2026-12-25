@@ -53,7 +53,7 @@ struct LearnPage<Content: View, Bottom: View>: View {
             .modifier(Refresh(run: refresh))
             .onChange(of: reselected) { toTop(reader) }
             .onChange(of: scrollsToTop) { toTop(reader) }
-            .onChange(of: searching) { if searching != nil { reader.scrollTo(SearchAnchor.id, anchor: SearchAnchor.place) } }
+            .onChange(of: searching) { if searching != nil { reader.scrollTo(SearchAnchor.id, anchor: .top) } }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) { bottom }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
@@ -67,8 +67,6 @@ struct LearnPage<Content: View, Bottom: View>: View {
 
 private enum SearchAnchor {
     static let id = "search"
-    /// A little below the top of the page: the field does not touch the bar above it.
-    static let place = UnitPoint(x: 0.5, y: 0.025)
 }
 
 private struct Refresh: ViewModifier {
@@ -118,7 +116,10 @@ private struct ToastsStayAbove: ViewModifier {
 
 extension View {
     /// The search field of a `LearnPage`.
-    func searchAnchor() -> some View { id(SearchAnchor.id) }
+    func searchAnchor() -> some View {
+        // The anchor begins a little above the field, so that the field does not touch the bar when it is scrolled to the top.
+        padding(.top, RCSpacing.s12).id(SearchAnchor.id).padding(.top, -RCSpacing.s12)
+    }
 
     /// For a bar at the bottom of a screen.
     func toastsStayAbove() -> some View { modifier(ToastsStayAbove()) }
