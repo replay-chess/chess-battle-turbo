@@ -27,9 +27,11 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -285,7 +287,9 @@ private fun LobbyBar(state: ArenaState, model: ArenaModel) = RcBottomActions(ins
     }
     if (me?.participant != true) return@RcBottomActions JoinArena(state, model, "Join Tournament", "lobby-join")
     val seed = @Composable { modifier: Modifier ->
-        RcText(ArenaCopy.seed(me.seed, me.of), RcTextRole.ButtonSecondary, modifier.testTag("lobby-seed"), color = RcTheme.colors.textSoft)
+        // The answer to "Join Tournament" for TalkBack too: a toast would cover the button beside it.
+        val spoken = Modifier.semantics { liveRegion = LiveRegionMode.Polite }.testTag("lobby-seed")
+        RcText(ArenaCopy.seed(me.seed, me.of), RcTextRole.ButtonSecondary, modifier.then(spoken), color = RcTheme.colors.textSoft)
     }
     if (!me.canLeave) return@RcBottomActions seed(Modifier.fillMaxWidth().padding(vertical = RcSpacing.s8))
     WordsAnd(

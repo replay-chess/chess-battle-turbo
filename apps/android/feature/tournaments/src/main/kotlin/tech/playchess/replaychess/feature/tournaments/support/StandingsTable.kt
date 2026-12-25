@@ -52,7 +52,7 @@ internal fun Modifier.boxed(isFirst: Boolean = false, isLast: Boolean = false): 
 
 /** The width of a column of numbers. It grows with the text, so "12" never breaks. */
 @Composable
-private fun numbers(width: Dp): Modifier = Modifier.width(width * LocalDensity.current.fontScale.coerceAtLeast(1f))
+private fun Modifier.numbers(width: Dp): Modifier = this.width(width * LocalDensity.current.fontScale.coerceAtLeast(1f))
 
 /** "#  PLAYER  GP  PTS": the head of the table, for the running arena and for the results. Large text has no columns. */
 @Composable
@@ -68,10 +68,10 @@ internal fun StandingsHead(modifier: Modifier = Modifier) {
         Arrangement.spacedBy(RcSpacing.s8),
         Alignment.CenterVertically,
     ) {
-        Box(numbers(32.dp)) { RcOverline("#") }
+        Box(Modifier.numbers(32.dp)) { RcOverline("#") }
         Box(Modifier.weight(1f)) { RcOverline("Player") }
-        Box(numbers(32.dp), Alignment.CenterEnd) { RcOverline("GP") }
-        Box(numbers(40.dp), Alignment.CenterEnd) { RcOverline("Pts") }
+        Box(Modifier.numbers(32.dp), Alignment.CenterEnd) { RcOverline("GP") }
+        Box(Modifier.numbers(40.dp), Alignment.CenterEnd) { RcOverline("Pts") }
     }
 }
 
@@ -107,7 +107,7 @@ internal fun StandingRowView(row: StandingRow, isMe: Boolean, onOpen: (Person) -
         Arrangement.spacedBy(RcSpacing.s8),
         Alignment.CenterVertically,
     ) {
-        Box(numbers(32.dp)) { Number(row.rank, RcTextRole.ButtonSecondary, colors.textSoft) }
+        Box(Modifier.numbers(32.dp)) { Number(row.rank, RcTextRole.ButtonSecondary, colors.textSoft) }
         if (isLargeText()) {
             Column(Modifier.weight(1f)) {
                 PlayerName(row, isMe)
@@ -123,8 +123,8 @@ internal fun StandingRowView(row: StandingRow, isMe: Boolean, onOpen: (Person) -
                 PlayerName(row, isMe, Modifier.weight(1f, fill = false), maxLines = 1)
                 if (row.fire) RcTag("2×", tone = RcTone.Warn)
             }
-            Box(numbers(32.dp), Alignment.CenterEnd) { RcText("${row.games}", RcTextRole.ButtonSecondary, color = colors.textSoft, maxLines = 1) }
-            Box(numbers(40.dp), Alignment.CenterEnd) { Number(row.score, RcTextRole.Button, colors.text) }
+            Box(Modifier.numbers(32.dp), Alignment.CenterEnd) { RcText("${row.games}", RcTextRole.ButtonSecondary, color = colors.textSoft, maxLines = 1) }
+            Box(Modifier.numbers(40.dp), Alignment.CenterEnd) { Number(row.score, RcTextRole.Button, colors.text) }
         }
     }
 }

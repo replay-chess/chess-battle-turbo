@@ -269,7 +269,7 @@ private fun LegendRow(position: HubPosition, isSelected: Boolean, isLast: Boolea
             onSelect()
         }
     }
-    val theme = @Composable { position.theme?.let { RcTag(it) } }
+    val theme: @Composable () -> Unit = { position.theme?.let { RcTag(it) } }
     Box {
         Row(
             Modifier

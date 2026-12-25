@@ -440,7 +440,6 @@ internal class ArenaModel @AssistedInject constructor(
             is JoinAnswer.Joined -> {
                 own.update { it.copy(me = answer.joined.me) }
                 editTournament { it.copy(players = answer.joined.me.of) }
-                say("You’re in the ${own.value.card?.name ?: "tournament"}", RcToastKind.Success)
                 loadList()
             }
         }

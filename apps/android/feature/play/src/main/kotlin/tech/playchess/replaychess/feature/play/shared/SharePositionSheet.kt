@@ -32,6 +32,7 @@ import tech.playchess.replaychess.core.designsystem.component.RcBanner
 import tech.playchess.replaychess.core.designsystem.component.RcBannerTone
 import tech.playchess.replaychess.core.designsystem.component.RcField
 import tech.playchess.replaychess.core.designsystem.component.RcText
+import tech.playchess.replaychess.core.designsystem.component.RcTextArea
 import tech.playchess.replaychess.core.designsystem.generated.RcIcon
 import tech.playchess.replaychess.core.designsystem.generated.RcSpacing
 import tech.playchess.replaychess.core.designsystem.generated.RcTextRole
@@ -40,7 +41,6 @@ import tech.playchess.replaychess.core.designsystem.theme.RcTheme
 import tech.playchess.replaychess.feature.play.hub.HubCopy
 import tech.playchess.replaychess.feature.play.support.IntentKey
 import tech.playchess.replaychess.feature.play.support.LinkField
-import tech.playchess.replaychess.feature.play.support.NoteField
 import tech.playchess.replaychess.feature.play.support.WideButton
 import tech.playchess.replaychess.feature.play.support.rememberShareLink
 
@@ -131,7 +131,7 @@ internal fun SharePositionForm(position: PositionToShare) {
         val link = model.link
         if (link == null) {
             RcField("Note (optional)", hint = "Links and contact details are removed.") {
-                NoteField(model.note, "Note, optional", "Find what I missed", SharePosition.NOTE_LIMIT)
+                RcTextArea(model.note, "Note, optional", placeholder = "Find what I missed", limit = SharePosition.NOTE_LIMIT, minLines = 2, maxLines = 5)
             }
             WideButton(
                 "Create Link",
