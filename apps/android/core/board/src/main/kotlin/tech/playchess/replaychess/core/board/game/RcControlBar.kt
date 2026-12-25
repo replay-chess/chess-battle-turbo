@@ -89,8 +89,9 @@ private fun Control(control: RcControl, modifier: Modifier) {
         else -> colors.bg
     }
     val ink = when {
-        !control.enabled -> colors.textDisabled
+        // "Offer Sent" is on and cannot be pressed: it is read on the accent all the same.
         control.isOn -> colors.onAccent
+        !control.enabled -> colors.textDisabled
         else -> colors.text
     }
     Column(

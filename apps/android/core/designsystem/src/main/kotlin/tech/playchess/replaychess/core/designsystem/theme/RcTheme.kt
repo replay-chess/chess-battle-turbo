@@ -89,6 +89,9 @@ fun RcTheme(
     }
 }
 
+/** From this text size on, words that stood beside a ring or beside buttons have a row of their own. */
+const val RC_TALL_FONT_SCALE: Float = 1.5f
+
 /** Fixed chrome (bars, clocks, tags) follows the text size of the system up to 1.3 and no further. */
 @Composable
 fun RcChromeFontScale(content: @Composable () -> Unit) {

@@ -40,6 +40,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -61,6 +62,7 @@ import tech.playchess.replaychess.core.designsystem.generated.RcIconWeight
 import tech.playchess.replaychess.core.designsystem.generated.RcSize
 import tech.playchess.replaychess.core.designsystem.generated.RcSpacing
 import tech.playchess.replaychess.core.designsystem.generated.RcTextRole
+import tech.playchess.replaychess.core.designsystem.theme.RC_TALL_FONT_SCALE
 import tech.playchess.replaychess.core.designsystem.theme.RcChromeFontScale
 import tech.playchess.replaychess.core.designsystem.theme.RcTheme
 
@@ -333,26 +335,45 @@ fun RcOfferBar(
     busy: Boolean = false,
 ) {
     val colors = RcTheme.colors
-    Row(
-        modifier
-            .fillMaxWidth()
-            .background(colors.fill)
-            .rcEdges(colors.border, top = true)
-            .padding(start = RcSpacing.s12, end = RcSpacing.sheetGap, top = RcSpacing.s8, bottom = RcSpacing.s8),
-        horizontalArrangement = Arrangement.spacedBy(RcSpacing.s8),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
+    // Words beside a ring and two buttons have no room left at a large text size.
+    val isTall = LocalDensity.current.fontScale >= RC_TALL_FONT_SCALE
+    val words: @Composable (Modifier) -> Unit = { place ->
         RcText(
             buildAnnotatedString {
                 withStyle(SpanStyle(fontWeight = FontWeight.Medium)) { append(name) }
                 append(" $text")
             },
             RcTextRole.Ui,
-            Modifier.weight(1f).semantics { liveRegion = if (accept == null) LiveRegionMode.Polite else LiveRegionMode.Assertive },
+            place.semantics { liveRegion = if (accept == null) LiveRegionMode.Polite else LiveRegionMode.Assertive },
             color = colors.text,
         )
+    }
+    val ring: @Composable () -> Unit = {
         if (until != null) RcCountdown(until, totalMillis, size = RcSize.ringChip, digits = RcTextRole.Rating, gap = RcSpacing.s6)
-        if (decline != null) RcButton(decline, onDecline, variant = RcButtonVariant.Secondary, enabled = !busy)
-        if (accept != null) RcButton(accept, onAccept, loading = busy)
+    }
+    val answers: @Composable (Modifier) -> Unit = { place ->
+        if (decline != null) RcButton(decline, onDecline, place, variant = RcButtonVariant.Secondary, enabled = !busy)
+        if (accept != null) RcButton(accept, onAccept, place, loading = busy)
+    }
+    val bar = modifier
+        .fillMaxWidth()
+        .background(colors.fill)
+        .rcEdges(colors.border, top = true)
+        .padding(start = RcSpacing.s12, end = RcSpacing.sheetGap, top = RcSpacing.s8, bottom = RcSpacing.s8)
+    val gaps = Arrangement.spacedBy(RcSpacing.s8)
+    if (isTall) {
+        Column(bar, verticalArrangement = gaps) {
+            Row(horizontalArrangement = gaps, verticalAlignment = Alignment.CenterVertically) {
+                words(Modifier.weight(1f))
+                ring()
+            }
+            Row(horizontalArrangement = gaps) { answers(Modifier.weight(1f)) }
+        }
+    } else {
+        Row(bar, horizontalArrangement = gaps, verticalAlignment = Alignment.CenterVertically) {
+            words(Modifier.weight(1f))
+            ring()
+            answers(Modifier)
+        }
     }
 }

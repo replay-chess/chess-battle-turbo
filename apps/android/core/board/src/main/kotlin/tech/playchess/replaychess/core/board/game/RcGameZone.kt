@@ -21,6 +21,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -41,6 +42,7 @@ import tech.playchess.replaychess.core.designsystem.generated.RcSize
 import tech.playchess.replaychess.core.designsystem.generated.RcSpacing
 import tech.playchess.replaychess.core.designsystem.generated.RcStroke
 import tech.playchess.replaychess.core.designsystem.generated.RcTextRole
+import tech.playchess.replaychess.core.designsystem.theme.RC_TALL_FONT_SCALE
 import tech.playchess.replaychess.core.designsystem.theme.RcTheme
 
 /**
@@ -65,6 +67,7 @@ fun RcStudyZone(
     onReady: (() -> Unit)? = null,
 ) {
     val soft = RcTheme.colors.textSoft
+    val isTall = LocalDensity.current.fontScale >= RC_TALL_FONT_SCALE
     Column(
         modifier.fillMaxWidth().padding(RcSpacing.s16).testTag("study-zone"),
         verticalArrangement = Arrangement.spacedBy(RcSpacing.s12),
@@ -72,10 +75,11 @@ fun RcStudyZone(
         Row(horizontalArrangement = Arrangement.spacedBy(RcSpacing.s16), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(RcSpacing.s4)) {
                 RcText(title, RcTextRole.Overline, Modifier.semantics { heading() }, color = soft)
-                RcText(note, RcTextRole.Ui, color = soft)
+                if (!isTall) RcText(note, RcTextRole.Ui, color = soft)
             }
             RcCountdown(until, totalMillis, size = 40.dp, digits = RcTextRole.StatNumber)
         }
+        if (isTall) RcText(note, RcTextRole.Ui, color = soft)
         SpokenCountdown(until, totalMillis)
         if (isReady) {
             Row(
@@ -134,6 +138,7 @@ fun RcGameZone(
     action: RcAction? = null,
 ) {
     val colors = RcTheme.colors
+    val isTall = LocalDensity.current.fontScale >= RC_TALL_FONT_SCALE
     Column(modifier.fillMaxWidth().padding(RcSpacing.s16).testTag("game-zone"), verticalArrangement = Arrangement.spacedBy(RcSpacing.s12)) {
         Row(horizontalArrangement = Arrangement.spacedBy(RcSpacing.s12), verticalAlignment = Alignment.CenterVertically) {
             if (until != null) {
@@ -148,8 +153,11 @@ fun RcGameZone(
                 verticalArrangement = Arrangement.spacedBy(RcSpacing.s2),
             ) {
                 RcText(title, RcTextRole.Button, color = colors.text)
-                if (note != null) RcText(note, RcTextRole.Ui, color = colors.textSoft)
+                if (note != null && !isTall) RcText(note, RcTextRole.Ui, color = colors.textSoft)
             }
+        }
+        if (note != null && isTall) {
+            RcText(note, RcTextRole.Ui, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = colors.textSoft)
         }
         if (action != null) {
             RcButton(action.label, action.onClick, Modifier.fillMaxWidth(), icon = action.icon, enabled = action.enabled, loading = action.loading)
