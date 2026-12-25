@@ -34,13 +34,45 @@ struct LessonFinish: Equatable {
     var results: LessonResults
     /// The write that holds the end of the run.
     var writeID: String
-    /// Nil while it is on this device only.
+    /// The server's answer.
     var saved: LessonSaved?
+    /// The server will not take this run, for example of a lesson that is gone.
+    var isRefused = false
+    /// The lesson has another text on the server now.
+    var isOutdated = false
 
     var stars: Int { LessonScore.stars(results) }
+    /// On this device only, until there is a connection.
+    var isWaiting: Bool { saved == nil && !isRefused }
+}
 
-    /// The run that was finished last, for `.lessonComplete`.
-    @MainActor static var last: LessonFinish?
+/// The run that was finished last, for `.lessonComplete`. The server's answer may come after the player is gone.
+@MainActor @Observable
+final class FinishedLessons {
+    static let shared = FinishedLessons()
+    private(set) var last: LessonFinish?
+
+    func finish(_ slug: String, of person: String?) -> LessonFinish? {
+        last.flatMap { $0.slug == slug && $0.person == person ? $0 : nil }
+    }
+
+    func add(_ finish: LessonFinish) { last = finish }
+
+    /// Waits for the answer to a run that is still on the device, until another run is finished.
+    func follow(_ results: AsyncStream<QueuedWriteResult>, _ id: String) async {
+        for await result in results {
+            guard last?.writeID == id else { return }
+            switch result {
+            case .sent(id, let data):
+                last?.saved = try? data.decode(LessonSaved.self)
+                return
+            case .refused(id, _):
+                last?.isRefused = true
+                return
+            default: continue
+            }
+        }
+    }
 }
 
 /// The lesson player: loads a lesson, runs it and sends what happened (docs/native/analysis/09 §5.7).
@@ -55,6 +87,7 @@ final class LessonModel {
     private(set) var isFinishing = false
 
     private let services: AppServices
+    private let finished: FinishedLessons
     private var pace = LessonPace()
     /// Events that are in the queue, by their number.
     private var queued = 0
@@ -65,10 +98,11 @@ final class LessonModel {
     /// Writes go into the queue in the order they were made.
     private var chain: Task<Void, Never>?
 
-    init(slug: String, source: LessonSource?, services: AppServices) {
+    init(slug: String, source: LessonSource?, services: AppServices, finished: FinishedLessons = .shared) {
         self.slug = slug
         self.source = source
         self.services = services
+        self.finished = finished
     }
 
     // MARK: Loading
@@ -258,25 +292,38 @@ final class LessonModel {
         guard let player else { return }
         let batches = pendingWrites()
         var finish = LessonFinish(person: person, slug: slug, source: source, results: player.results, writeID: batches.last?.id ?? "", saved: nil)
-        ending = Task { [services, chain] in
+        ending = Task { [services, chain, finished] in
             await chain?.value
             for write in batches.dropLast() { try? await services.writes.enqueue(write) }
-            if let last = batches.last, case .sent(_, let data)? = try? await services.writes.deliver(last) {
-                finish.saved = try? data.decode(LessonSaved.self)
+            if let last = batches.last {
+                let later = services.writes.results()
+                do {
+                    switch try await services.writes.deliver(last) {
+                    case .sent(_, let data): finish.saved = try? data.decode(LessonSaved.self)
+                    case .refused(_, let error):
+                        finish.isRefused = true
+                        finish.isOutdated = error.code == .conflict
+                    case nil: Task { await finished.follow(later, last.id) }
+                    }
+                } catch {
+                    // Not even the device could keep it.
+                    finish.isRefused = true
+                }
             }
+            if !finish.isOutdated { finished.add(finish) }
             return finish
         }
         watch()
     }
 
-    /// "Finish Lesson": waits for the server, but not longer than three seconds.
+    /// "Finish Lesson": waits for the server, but not longer than three seconds. Nil when the lesson has changed on the
+    /// server: it starts again.
     func end() async -> LessonFinish? {
         guard let ending else { return nil }
         isFinishing = true
         defer { isFinishing = false }
         let finish = await ending.value
-        LessonFinish.last = finish
-        return finish
+        return finish.isOutdated || self.ending != ending ? nil : finish
     }
 
     @ObservationIgnored private var watcher: Task<Void, Never>?

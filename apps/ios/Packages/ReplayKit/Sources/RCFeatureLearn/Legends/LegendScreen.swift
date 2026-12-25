@@ -76,7 +76,7 @@ struct LegendScreen: View {
                 RCEmptyState(
                     "Legend not found",
                     message: "This link may be old, or the legend is not in the catalogue. The other legends are still there.",
-                    art: .error404, primary: .init("Back to Legends") { navigator.popToRoot() })
+                    art: .error404, primary: .init("Back to Legends") { navigator.openLegends(services) })
             } else {
                 LoadFailure(title: "Failed to fetch the legend", message: "The catalogue server didn’t answer. Your connection looks fine.")
                     .view(error) { await load(reload: true) }
@@ -161,7 +161,7 @@ struct LegendScreen: View {
                 RCCard {
                     RCEmptyState(
                         "Nothing to play yet", message: "Positions from \(legend.short)’s games are being prepared. Other legends have some ready.",
-                        style: .card, primary: .init("Browse Legends") { navigator.popToRoot() })
+                        style: .card, primary: .init("Browse Legends") { navigator.openLegends(services) })
                 }
             }
         }

@@ -46,11 +46,12 @@ struct LessonCompleteRoute: View {
     @Environment(\.navigator) private var navigator
     @Environment(\.dynamicTypeSize) private var textSize
     @State private var detail = Loader<LessonDetail>()
-    @State private var finish: LessonFinish?
     @State private var size = CGSize.zero
 
     private var access: LearnAccess { LearnAccess(session: services.session) }
     private var isWide: Bool { size.width >= 700 && !textSize.isAccessibilitySize }
+
+    private var finish: LessonFinish? { FinishedLessons.shared.finish(slug, of: services.session.me?.user.ref) }
 
     /// Nil: there is no finished run, and the player opens instead.
     private var view: LessonCompleteView? {
@@ -77,7 +78,6 @@ struct LessonCompleteRoute: View {
         }
         .onGeometryChange(for: CGSize.self) { $0.size } action: { size = $0 }
         .task(id: slug) { await load() }
-        .task(id: finish?.writeID) { await waitForServer() }
         .onAppear { services.analytics.capture("learn_lesson_complete_viewed", ["lesson": .string(slug)]) }
     }
 
@@ -127,7 +127,7 @@ struct LessonCompleteRoute: View {
                 .accessibilityIdentifier("lesson-sentence")
             if let best = view.bestLine { Text(verbatim: best).rcTextStyle(RCType.rating).foregroundStyle(RCColor.textSoft) }
             if let milestone = view.milestone { RCTag(milestone, tone: .good, size: .medium) }
-            if finish != nil, finish?.saved == nil {
+            if finish?.isWaiting == true {
                 Text(verbatim: "Saved on this device. We’ll sync it when you’re back online.").rcTextStyle(RCType.ui)
                     .foregroundStyle(RCColor.textSoft)
             }
@@ -186,7 +186,7 @@ struct LessonCompleteRoute: View {
         } else if error.code == .notFound {
             RCEmptyState(
                 "We Couldn’t Find That Lesson", message: "It may have moved. The legends and their positions are still there.",
-                art: .error404, primary: .init("Browse Legends") { navigator.replace(.legends) })
+                art: .error404, primary: .init("Browse Legends") { navigator.openLegends(services) })
         } else {
             LoadFailure(title: "The Lesson Didn’t Load", message: "Something went wrong on our side. Try again in a moment.")
                 .view(error) { await load() }
@@ -207,21 +207,8 @@ struct LessonCompleteRoute: View {
     private func capture(_ event: String) { services.analytics.capture(event, ["lesson": .string(slug)]) }
 
     private func load() async {
-        if finish == nil, let last = LessonFinish.last, last.slug == slug, last.person == services.session.me?.user.ref { finish = last }
         await detail.load(.lesson(slug), from: services.api)
         // Opened by a link without a finished run: the lesson itself.
         if detail.value != nil, view == nil { navigator.replace(.lesson(slug: slug, from: nil)) }
-    }
-
-    /// The run was finished without a connection: when it arrives, the next lesson and the milestone appear.
-    private func waitForServer() async {
-        guard let finish, finish.saved == nil else { return }
-        for await result in services.writes.results() {
-            if case .sent(let id, let data) = result, id == finish.writeID {
-                self.finish?.saved = try? data.decode(LessonSaved.self)
-                LessonFinish.last = self.finish
-                return
-            }
-        }
     }
 }

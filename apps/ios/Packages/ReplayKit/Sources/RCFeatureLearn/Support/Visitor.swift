@@ -43,6 +43,12 @@ struct LearnAccess {
 }
 
 extension Navigator {
+    /// All legends, after a screen that leads nowhere: the first screen of the Learn tab. A guest has no tabs and gets the
+    /// list in place of that screen.
+    func openLegends(_ services: AppServices) {
+        if services.session.isSignedIn { push(.legends) } else { replace(.legends) }
+    }
+
     /// A screen for members: sign-in for a guest (the shell comes back here), the paywall for a person without a
     /// membership.
     func openForMember(_ route: AppRoute, _ services: AppServices, surface: String, context: PaywallContext = .coaching) {

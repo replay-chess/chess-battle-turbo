@@ -10,11 +10,13 @@ import Testing
 struct LessonTests {
     private static let slug = "morphy-opera-game"
 
+    private let finished = FinishedLessons()
+
     private func start(_ scenario: String = "member-default") async throws -> (LessonModel, AppServices, FixtureData) {
         let data = try FixtureData(scenario, speed: 1000)
         await data.started()
         let services = AppServices(data)
-        let model = LessonModel(slug: Self.slug, source: .legend, services: services)
+        let model = LessonModel(slug: Self.slug, source: .legend, services: services, finished: finished)
         await model.load()
         return (model, services, data)
     }
@@ -64,7 +66,10 @@ struct LessonTests {
         let finish = try #require(await model.end())
         #expect(finish.stars == 2)
         #expect(finish.saved != nil)
-        #expect(LessonFinish.last == finish)
+        #expect(finished.last == finish)
+        #expect(finished.finish(Self.slug, of: finish.person) == finish)
+        #expect(finished.finish(Self.slug, of: "somebody-else") == nil)
+        #expect(finished.finish("another-lesson", of: finish.person) == nil)
     }
 
     @Test("a lesson finished without a connection is saved later")
@@ -73,7 +78,7 @@ struct LessonTests {
         data.transport.setOffline(true)
         playToTheEnd(model)
         let finish = try #require(await model.end())
-        #expect(finish.saved == nil)
+        #expect(finish.isWaiting)
         #expect(!services.writes.pending.isEmpty)
         // Back in the lesson before that: a new run, not the old progress.
         let again = LessonModel(slug: Self.slug, source: nil, services: services)
@@ -82,6 +87,27 @@ struct LessonTests {
         data.transport.setOffline(false)
         await services.writes.flush()
         #expect(services.writes.pending.isEmpty)
+        // The last page shows the next lesson now, also when the answer came before it opened.
+        await eventually { finished.last?.saved != nil }
+    }
+
+    @Test("what becomes of a run that waited on the device")
+    func answers() async {
+        let (results, server) = AsyncStream.makeStream(of: QueuedWriteResult.self)
+        let store = FinishedLessons()
+        store.add(LessonFinish(person: "p", slug: "a", results: [:], writeID: "1"))
+        let waiting = Task { await store.follow(results, "1") }
+        server.yield(.refused(id: "0", APIError(code: .notFound, status: 404)))
+        server.yield(.refused(id: "1", APIError(code: .notFound, status: 404)))
+        await waiting.value
+        #expect(store.last?.isRefused == true && store.last?.isWaiting == false)
+        // Another run was finished meanwhile: the old one is over.
+        let (more, second) = AsyncStream.makeStream(of: QueuedWriteResult.self)
+        let old = Task { await store.follow(more, "1") }
+        store.add(LessonFinish(person: "p", slug: "a", results: [:], writeID: "2"))
+        second.yield(.sent(id: "1", data: .null))
+        await old.value
+        #expect(store.last?.isWaiting == true)
     }
 
     @Test("hints that were used stay used")
