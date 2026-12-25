@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import OSLog
 import RCData
 import UIKit
 import UserNotifications
@@ -26,6 +27,8 @@ final class PushCenter: NSObject, PushProtocol {
     /// The request that tells the server about this device.
     @ObservationIgnored private var registering: Task<Void, Never>?
     @ObservationIgnored private let defaults: UserDefaults
+    /// What happened, never who or which token.
+    private static let log = Logger(subsystem: "tech.playchess.app", category: "push")
 
     private static let wishKey = "push.enabled"
 
@@ -118,9 +121,11 @@ final class PushCenter: NSObject, PushProtocol {
                 // The viewer may have changed while the answer was on its way.
                 guard session?.me?.user.ref == viewer else { return }
                 (isRegistered, nextReminderAt) = (true, answer.nextReminderAt)
+                Self.log.notice("the server knows this device")
             } catch {
                 // Cancelled: the person signed out. That says nothing about the next one.
                 isRefused = !error.isTransient && error.code != .cancelled
+                Self.log.error("the server did not take this device: \(error.code.rawValue, privacy: .public)")
             }
         }
         registering = task

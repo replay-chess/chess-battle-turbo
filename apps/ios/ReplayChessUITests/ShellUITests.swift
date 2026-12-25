@@ -140,10 +140,14 @@ final class ShellUITests: XCTestCase {
         XCTAssertFalse(app.staticTexts["You’ve Been Signed Out"].exists)
     }
 
+    /// The first key a test types can go to the "Keyboard Detected" notice of iOS (`GalleryUITests.testKeyboardPlaysAMove`).
     func testKeyboardGoesToTheTabs() {
         launch()
         assertShows("home")
-        app.typeKey("3", modifierFlags: .command)
+        for _ in 1...3 {
+            app.typeKey("3", modifierFlags: .command)
+            if screen("train").waitForExistence(timeout: 5) { break }
+        }
         assertShows("train")
         XCTAssertTrue(tab("train").isSelected)
         app.typeKey(",", modifierFlags: .command)
