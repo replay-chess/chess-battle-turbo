@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.dp
 import tech.playchess.replaychess.core.designsystem.generated.RcSize
 import tech.playchess.replaychess.core.designsystem.generated.RcSpacing
 import tech.playchess.replaychess.core.designsystem.generated.RcTextRole
+import tech.playchess.replaychess.core.designsystem.theme.RcChromeFontScale
 import tech.playchess.replaychess.core.designsystem.theme.RcTheme
 
 /** How far a person is: one bar per step, 3 high. [step] counts from 1. */
@@ -65,17 +66,15 @@ fun RcOnboardingFrame(
 ) {
     val colors = RcTheme.colors
     Column(modifier.fillMaxSize().background(colors.bg)) {
-        Box(Modifier.fillMaxWidth().height(RcSize.topBar)) {
-            if (onBack != null) RcBackButton(null, onBack, Modifier.align(Alignment.CenterStart))
-            RcOverline(label, Modifier.align(Alignment.Center), heading = false)
-            if (onSignOut != null) {
-                RcButton(
-                    "Sign Out",
-                    onSignOut,
-                    Modifier.align(Alignment.CenterEnd).padding(end = RcSpacing.screenMargin),
-                    RcButtonVariant.Text,
-                )
-            }
+        RcChromeFontScale {
+            RcBarLayout(
+                leading = { if (onBack != null) RcBackButton(null, onBack) },
+                trailing = {
+                    if (onSignOut != null) {
+                        RcButton("Sign Out", onSignOut, Modifier.padding(end = RcSpacing.screenMargin), RcButtonVariant.Text)
+                    }
+                },
+            ) { RcOverline(label, heading = false) }
         }
         if (step != null && step > 0) RcStepProgress(step, steps, Modifier.padding(horizontal = RcSpacing.screenMargin))
         Box(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()), contentAlignment = Alignment.TopCenter) {

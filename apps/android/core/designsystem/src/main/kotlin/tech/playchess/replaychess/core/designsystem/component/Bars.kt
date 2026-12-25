@@ -77,39 +77,41 @@ fun RcTopBar(
     trailing: @Composable RowScope.() -> Unit = {},
 ) {
     val color = RcTheme.colors.text
-    Layout(
-        modifier = modifier.fillMaxWidth().background(background).heightIn(min = RcSize.topBar),
-        content = {
-            Box { leading() }
-            Row(verticalAlignment = Alignment.CenterVertically, content = trailing)
-            Box {
-                if (title != null) {
-                    RcText(
-                        title,
-                        RcTextRole.NavTitle,
-                        Modifier.semantics { heading() },
-                        color = color,
-                        textAlign = TextAlign.Center,
-                        maxLines = 1,
-                    )
-                }
-            }
-        },
-    ) { (start, end, middle), constraints ->
-        val loose = constraints.copy(minWidth = 0, minHeight = 0)
-        val right = end.measure(loose)
-        val left = start.measure(loose.copy(maxWidth = (loose.maxWidth - right.width).coerceAtLeast(0)))
-        val gap = RcSpacing.s8.roundToPx()
-        val free = (constraints.maxWidth - left.width - right.width - 2 * gap).coerceAtLeast(0)
-        val text = middle.measure(loose.copy(maxWidth = free))
-        val height = maxOf(constraints.minHeight, left.height, right.height, text.height)
-        layout(constraints.maxWidth, height) {
-            left.place(0, (height - left.height) / 2)
-            right.place(constraints.maxWidth - right.width, (height - right.height) / 2)
-            val centred = (constraints.maxWidth - text.width) / 2
-            val x = centred.coerceIn(left.width + gap, (constraints.maxWidth - right.width - gap - text.width).coerceAtLeast(left.width + gap))
-            text.place(x, (height - text.height) / 2)
+    RcBarLayout(modifier.background(background), leading, trailing) {
+        if (title != null) {
+            RcText(title, RcTextRole.NavTitle, Modifier.semantics { heading() }, color = color, textAlign = TextAlign.Center, maxLines = 1)
         }
+    }
+}
+
+/** [middle] stands in the centre while there is room for it, and never over the sides. */
+@Composable
+internal fun RcBarLayout(
+    modifier: Modifier = Modifier,
+    leading: @Composable () -> Unit,
+    trailing: @Composable RowScope.() -> Unit,
+    middle: @Composable () -> Unit,
+) = Layout(
+    modifier = modifier.fillMaxWidth().heightIn(min = RcSize.topBar),
+    content = {
+        Box { leading() }
+        Row(verticalAlignment = Alignment.CenterVertically, content = trailing)
+        Box { middle() }
+    },
+) { (start, end, centre), constraints ->
+    val loose = constraints.copy(minWidth = 0, minHeight = 0)
+    val right = end.measure(loose)
+    val left = start.measure(loose.copy(maxWidth = (loose.maxWidth - right.width).coerceAtLeast(0)))
+    val gap = RcSpacing.s8.roundToPx()
+    val free = (constraints.maxWidth - left.width - right.width - 2 * gap).coerceAtLeast(0)
+    val text = centre.measure(loose.copy(maxWidth = free))
+    val height = maxOf(constraints.minHeight, left.height, right.height, text.height)
+    layout(constraints.maxWidth, height) {
+        left.place(0, (height - left.height) / 2)
+        right.place(constraints.maxWidth - right.width, (height - right.height) / 2)
+        val centred = (constraints.maxWidth - text.width) / 2
+        val x = centred.coerceIn(left.width + gap, (constraints.maxWidth - right.width - gap - text.width).coerceAtLeast(left.width + gap))
+        text.place(x, (height - text.height) / 2)
     }
 }
 

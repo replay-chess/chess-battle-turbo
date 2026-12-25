@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -19,6 +20,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -59,11 +61,12 @@ fun RcPlanCard(
             .padding(PlanPadding),
         verticalArrangement = Arrangement.spacedBy(RcSpacing.sheetGap),
     ) {
-        Row(horizontalArrangement = Arrangement.spacedBy(RcSpacing.s8), verticalAlignment = Alignment.CenterVertically) {
-            RcOverline(name, Modifier.weight(1f))
+        // With large letters the note goes below the name, and the period below the price.
+        FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, itemVerticalAlignment = Alignment.CenterVertically) {
+            RcOverline(name, Modifier.padding(end = RcSpacing.s8))
             if (note != null) RcText(note, RcTextRole.Caption, color = colors.textSoft)
         }
-        Row(
+        FlowRow(
             Modifier.semantics(mergeDescendants = true) { contentDescription = "$price $period" },
             horizontalArrangement = Arrangement.spacedBy(RcSpacing.s4),
         ) {
@@ -111,6 +114,8 @@ fun RcPlanTable(rows: List<Pair<String, String>>, modifier: Modifier = Modifier,
 @Composable
 private fun TimelineLine(minHeight: Int, last: Boolean, first: @Composable () -> Unit, second: @Composable () -> Unit) {
     val colors = RcTheme.colors
+    // Room for "Tomorrow" in large letters.
+    val time = if (LocalDensity.current.fontScale > 1.2f) 0.45f else 0.3f
     Row(
         Modifier
             .fillMaxWidth()
@@ -119,9 +124,9 @@ private fun TimelineLine(minHeight: Int, last: Boolean, first: @Composable () ->
             .semantics(mergeDescendants = true) {}
             .then(if (last) Modifier else Modifier.rcEdges(colors.borderSubtle, bottom = true)),
     ) {
-        Box(Modifier.weight(3f).fillMaxHeight().padding(horizontal = 10.dp, vertical = RcSpacing.s4), Alignment.CenterStart) { first() }
+        Box(Modifier.weight(time).fillMaxHeight().padding(horizontal = 10.dp, vertical = RcSpacing.s4), Alignment.CenterStart) { first() }
         Box(
-            Modifier.weight(7f).fillMaxHeight().background(colors.accentTint).padding(horizontal = 10.dp, vertical = RcSpacing.s4),
+            Modifier.weight(1f - time).fillMaxHeight().background(colors.accentTint).padding(horizontal = 10.dp, vertical = RcSpacing.s4),
             Alignment.CenterStart,
         ) { second() }
     }
