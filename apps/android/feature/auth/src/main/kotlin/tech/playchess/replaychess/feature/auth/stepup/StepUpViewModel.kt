@@ -147,6 +147,9 @@ internal class StepUpViewModel @AssistedInject constructor(@Assisted purpose: St
         }
     }
 
+    /** The sheet is closed: nothing that was typed stays. */
+    fun forget() = answer.clearText()
+
     private fun refuse(failure: AuthFailure) = mutable.update { it.copy(problem = words(failure), about = answer.text.toString()) }
 
     internal companion object {

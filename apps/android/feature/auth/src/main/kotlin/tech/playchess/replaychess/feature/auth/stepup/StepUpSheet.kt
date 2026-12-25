@@ -91,6 +91,7 @@ internal fun StepUpLayer(desk: StepUpDesk) {
         key(shown) {
             val model = hiltViewModel<StepUpViewModel, StepUpViewModel.Factory>(key = "step-up-${shown.id}") { it.create(shown.purpose) }
             val state by model.state.collectAsStateWithLifecycle()
+            LaunchedEffect(question == null) { if (question == null) model.forget() }
             LaunchedEffect(state.page) { if (state.page == StepUpPage.Confirmed) shown.answer.complete(StepUpAnswer.Confirmed) }
             StepUpContent(state, model, onUnavailable = { shown.answer.complete(StepUpAnswer.Unavailable) })
         }

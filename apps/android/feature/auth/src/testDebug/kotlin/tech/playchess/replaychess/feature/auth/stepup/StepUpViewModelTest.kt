@@ -68,6 +68,16 @@ class StepUpViewModelTest {
     }
 
     @Test
+    fun `a password that was typed is gone when the sheet is closed`() = runTest(dispatcher) {
+        val model = StepUpViewModel("sign out everywhere", gateway)
+        advanceUntilIdle()
+        model.choose(StepUpMethod.Password)
+        model.answer.setTextAndPlaceCursorAtEnd("long enough password")
+        model.forget()
+        assertEquals("", model.answer.text.toString())
+    }
+
+    @Test
     fun `without any way, and without a network`() = runTest(dispatcher) {
         gateway.stepUpMethods = emptyList()
         val nothing = StepUpViewModel("delete your account", gateway)
