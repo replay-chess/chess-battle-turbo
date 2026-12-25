@@ -74,9 +74,16 @@ for (const device of ["desktop-1440", "iphone"] as const) {
 
       // fix-r14b item 7: a non-admin member on /admin with `admin-v3` off is sent to `/` (app/admin/layout.tsx), which
       // the landing rule turns into /home; with `admin-v3` on, the admin shell answers the forbidden view in place.
-      if (!/(^|,)admin-v3:on(,|$)/.test(process.env.FLAGS_OVERRIDE ?? "")) {
+      // fix-r20 item 1: the server's own value of `admin-v3` for this member (GET /api/me `flags`), not the runner's
+      // FLAGS_OVERRIDE: the final regression's server had the flag on while the runner's list did not name it, and the
+      // forbidden view in place is then the right answer.
+      const me = (await (await page.request.get("/api/me")).json()) as { data: { flags: Record<string, boolean> } };
+      if (me.data.flags["admin-v3"] !== true) {
         await page.goto("/admin", { waitUntil: "domcontentloaded" });
         await expect(page).toHaveURL(/\/home$/, { timeout: 60_000 });
+      } else {
+        await page.goto("/admin", { waitUntil: "domcontentloaded" });
+        await expect(page.getByTestId("admin-forbidden"), "admin-v3 on: a member gets the forbidden view in place").toBeVisible({ timeout: 60_000 });
       }
 
       // The logo (sidebar on desktop, the top bar on phones) goes to /home.
