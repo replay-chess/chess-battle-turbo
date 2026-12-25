@@ -21,10 +21,10 @@ struct DeviceGameTests {
     @Test("a game that is only on this phone: play, take back, hint, resign")
     func wholeGame() async throws {
         let games = games(ScriptedEngine(replies: ["e7e5", "e7e5"]))
-        let ref = games.create(startFEN: FEN.initial, human: .white, botElo: 800, clock: ClockSetting(initialSeconds: 300, incrementSeconds: 3))
+        let ref = games.create(startFEN: FEN.initial, human: .white, botElo: 2200, clock: ClockSetting(initialSeconds: 300, incrementSeconds: 3))
         #expect(BotGames.isOnDeviceOnly(ref))
         let c = try controller(games, ref)
-        #expect(c.game.state.header.right == "vs Engine 800 · unrated")
+        #expect(c.game.state.header.right == "vs Engine 2200 · unrated")
         c.start()
         #expect(c.view.primary == .bot)
         #expect(c.game.bot?.clocksPending == true)
@@ -67,7 +67,7 @@ struct DeviceGameTests {
     func resume() async throws {
         let folder = temporaryFolder()
         let first = games(ScriptedEngine(replies: ["c7c5"]), folder: folder)
-        let ref = first.create(startFEN: FEN.initial, human: .white, botElo: 1200, clock: nil)
+        let ref = first.create(startFEN: FEN.initial, human: .white, botElo: 2200, clock: nil)
         let c = try controller(first, ref)
         c.start()
         c.move("e2e4")
@@ -85,7 +85,7 @@ struct DeviceGameTests {
     @Test("the engine moves first when the person has Black")
     func black() async throws {
         let games = games(ScriptedEngine(replies: ["d2d4"]))
-        let ref = games.create(startFEN: FEN.initial, human: .black, botElo: 1600, clock: nil)
+        let ref = games.create(startFEN: FEN.initial, human: .black, botElo: 2200, clock: nil)
         let c = try controller(games, ref)
         #expect(c.view.board.orientation == .black)
         c.start()
@@ -96,7 +96,7 @@ struct DeviceGameTests {
     @Test("a reply while an old move is on the board")
     func movedWhileViewing() async throws {
         let games = games(ScriptedEngine(replies: ["e7e5", "b8c6"]))
-        let ref = games.create(startFEN: FEN.initial, human: .white, botElo: 1200, clock: nil)
+        let ref = games.create(startFEN: FEN.initial, human: .white, botElo: 2200, clock: nil)
         let c = try controller(games, ref)
         c.start()
         c.move("e2e4")
