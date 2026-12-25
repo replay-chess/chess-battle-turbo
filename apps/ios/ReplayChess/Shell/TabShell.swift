@@ -62,7 +62,10 @@ struct TabShell: View {
     }
 
     /// The question about analytics comes once, on Home and on nothing else (`docs/native/analysis/11` §13).
-    private var asksConsent: Bool { services.prefs.device.consent == nil && navigator.topRoute == .home }
+    /// Somebody who answered on another device is not asked again.
+    private var asksConsent: Bool {
+        services.prefs.device.consent == nil && services.prefs.knowsConsent && navigator.topRoute == .home
+    }
 
     private func tabs(layout: ShellLayout) -> some View {
         ZStack {
