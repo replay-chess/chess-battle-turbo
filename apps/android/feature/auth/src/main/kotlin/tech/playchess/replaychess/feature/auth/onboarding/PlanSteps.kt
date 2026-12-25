@@ -52,6 +52,7 @@ import tech.playchess.replaychess.core.designsystem.component.RcTag
 import tech.playchess.replaychess.core.designsystem.component.RcTagStyle
 import tech.playchess.replaychess.core.designsystem.component.RcText
 import tech.playchess.replaychess.core.designsystem.component.RcTone
+import tech.playchess.replaychess.core.designsystem.generated.RcArt
 import tech.playchess.replaychess.core.designsystem.generated.RcIcon
 import tech.playchess.replaychess.core.designsystem.generated.RcSize
 import tech.playchess.replaychess.core.designsystem.generated.RcSpacing
@@ -93,7 +94,7 @@ internal fun PlanStep(state: OnboardingState, model: OnboardingViewModel) {
             }
         },
     ) {
-        RcOnboardingTitle(
+        StepTitle(
             when {
                 !isOpen -> "What coaching adds."
                 days != null -> "Start your $days-day free trial."
@@ -105,6 +106,7 @@ internal fun PlanStep(state: OnboardingState, model: OnboardingViewModel) {
                 state.purchases.products.isEmpty() -> "Google Play takes the payment. You can cancel there at any time."
                 else -> "Billing starts today. You can cancel any time in Google Play."
             },
+            art = RcArt.OnbPlan,
         )
         state.planProblem?.let {
             RcNote(it, Modifier.testTag("plan-problem").semantics { liveRegion = LiveRegionMode.Polite }, tone = RcBannerTone.Bad)
@@ -218,7 +220,7 @@ internal fun ActivatingStep(state: OnboardingState, model: OnboardingViewModel) 
                 null -> RcText("Keep the app open for a moment.", RcTextRole.Caption, color = RcTheme.colors.textSoft, textAlign = TextAlign.Center)
             }
         },
-        board = StepBoard.legend("While you wait"),
+        art = RcArt.OnbImporting,
     ) {
         if (waiting == null) {
             Row(horizontalArrangement = Arrangement.spacedBy(RcSpacing.s8), verticalAlignment = Alignment.CenterVertically) {
@@ -279,6 +281,7 @@ internal fun DoneStep(state: OnboardingState, model: OnboardingViewModel) {
             }
         },
         board = StepBoard.legend("Wijk aan Zee · 1999 · White to move"),
+        art = RcArt.OnbDone,
     ) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(RcSpacing.s6), verticalArrangement = Arrangement.spacedBy(RcSpacing.s6)) {
             RcTag("Setup Complete", tone = RcTone.Good, style = RcTagStyle.Tint, icon = RcIcon.Selected)

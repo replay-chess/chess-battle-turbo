@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.semantics
@@ -28,6 +29,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import tech.playchess.replaychess.core.data.route.OnboardingStep
+import tech.playchess.replaychess.core.designsystem.component.RcArtImage
 import tech.playchess.replaychess.core.designsystem.component.RcButton
 import tech.playchess.replaychess.core.designsystem.component.RcButtonSize
 import tech.playchess.replaychess.core.designsystem.component.RcButtonVariant
@@ -39,6 +41,7 @@ import tech.playchess.replaychess.core.designsystem.component.RcOption
 import tech.playchess.replaychess.core.designsystem.component.RcOverline
 import tech.playchess.replaychess.core.designsystem.component.RcSegmented
 import tech.playchess.replaychess.core.designsystem.component.RcText
+import tech.playchess.replaychess.core.designsystem.generated.RcArt
 import tech.playchess.replaychess.core.designsystem.generated.RcHaptic
 import tech.playchess.replaychess.core.designsystem.generated.RcIcon
 import tech.playchess.replaychess.core.designsystem.generated.RcMotion
@@ -99,6 +102,7 @@ internal fun Step(
     model: OnboardingViewModel,
     footer: @Composable ColumnScope.() -> Unit,
     board: StepBoard? = null,
+    art: RcArt? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val overlays = LocalRcOverlays.current
@@ -118,6 +122,7 @@ internal fun Step(
         },
         footer = footer,
         board = board,
+        art = art,
         content = content,
     )
 }
@@ -168,6 +173,7 @@ private fun WelcomeStep(state: OnboardingState, model: OnboardingViewModel) = St
     model,
     footer = { NextButton("Get Started", model::start, loading = state.work == OnboardingWork.Saving) },
     board = StepBoard.legend("Your first legend position"),
+    art = RcArt.OnbWelcome,
 ) {
     RcOnboardingTitle(
         "Welcome, ${state.name}.",
@@ -224,6 +230,7 @@ private fun LevelStep(state: OnboardingState, model: OnboardingViewModel) {
             SkipButton("Skip", state, model::skipLevel)
         },
         board = (state.band ?: RatingBand.From800).samplePuzzle?.let(StepBoard::puzzle),
+        art = RcArt.OnbLevel,
     ) {
         RcOnboardingTitle(
             "Where are you now?",
@@ -328,13 +335,24 @@ private fun DayCard(state: OnboardingState) {
             Row(
                 Modifier.fillMaxWidth().semantics(mergeDescendants = true) { },
                 horizontalArrangement = Arrangement.spacedBy(RcSpacing.s12),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Column(Modifier.weight(1f).alignByBaseline(), verticalArrangement = Arrangement.spacedBy(RcSpacing.s2)) {
+                RcArtImage(row.goal.art)
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(RcSpacing.s2)) {
                     RcText(row.goal.task, RcTextRole.Button, color = colors.text)
                     RcText(row.goal.note, RcTextRole.Ui, color = colors.textSoft)
                 }
-                RcText(row.minutes?.let { "$it min" } ?: "Any time", RcTextRole.Overline, Modifier.alignByBaseline(), color = colors.textSoft)
+                RcText(row.minutes?.let { "$it min" } ?: "Any time", RcTextRole.Overline, color = colors.textSoft)
             }
         }
     }
 }
+
+private val Goal.art: RcArt
+    get() = when (this) {
+        Goal.StopBlundering -> RcArt.OnbGoalBlunders
+        Goal.LearnOpenings -> RcArt.OnbGoalOpenings
+        Goal.ImproveEndgames -> RcArt.OnbGoalEndgames
+        Goal.StudyLegends -> RcArt.OnbGoalLegends
+        Goal.PlayFriends -> RcArt.OnbGoalFriends
+    }

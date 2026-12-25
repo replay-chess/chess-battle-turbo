@@ -70,11 +70,14 @@ import tech.playchess.replaychess.core.designsystem.component.RcTag
 import tech.playchess.replaychess.core.designsystem.component.RcTagStyle
 import tech.playchess.replaychess.core.designsystem.component.RcText
 import tech.playchess.replaychess.core.designsystem.component.RcTone
+import tech.playchess.replaychess.core.designsystem.generated.RcArt
 import tech.playchess.replaychess.core.designsystem.generated.RcIcon
 import tech.playchess.replaychess.core.designsystem.generated.RcSize
 import tech.playchess.replaychess.core.designsystem.generated.RcSpacing
 import tech.playchess.replaychess.core.designsystem.generated.RcTextRole
 import tech.playchess.replaychess.core.designsystem.theme.RcTheme
+import tech.playchess.replaychess.feature.membership.BesideArt
+import tech.playchess.replaychess.feature.membership.LARGE_TEXT
 
 @Composable
 internal fun PaywallScreen(reason: PaywallReason, returnTo: String?) {
@@ -165,9 +168,11 @@ private fun Notice(state: PaywallState, model: PaywallViewModel, openStore: () -
 @Composable
 private fun ColumnScope.Sale(state: PaywallState, model: PaywallViewModel, openStore: () -> Unit) {
     Notice(state, model, openStore)
-    RcText(
-        "Coaching built from your own games.", RcTextRole.OnboardingTitle, Modifier.semantics { heading() }, color = RcTheme.colors.text,
-    )
+    BesideArt(if (state.reason == PaywallReason.Expired) RcArt.MembershipEnded else RcArt.Membership, gap = 0.dp) {
+        RcText(
+            "Coaching built from your own games.", RcTextRole.OnboardingTitle, Modifier.semantics { heading() }, color = RcTheme.colors.text,
+        )
+    }
     if (state.isPaid) {
         // Nothing to choose any more: the money has gone out, only the server has not answered.
         Benefits()
@@ -257,8 +262,6 @@ private fun BenefitRows() = Column {
         }
     }
 }
-
-private const val LARGE_TEXT = 1.5f
 
 private val Steps = listOf(
     "Link Chess.com or Lichess." to "Your games import on their own.",
@@ -367,16 +370,20 @@ private fun Footer(state: PaywallState, model: PaywallViewModel, openStore: () -
 
 @Composable
 private fun ColumnScope.Welcome(state: PaywallState, model: PaywallViewModel, openStore: () -> Unit) {
-    RcTag("Active", tone = RcTone.Good, style = RcTagStyle.Tint, icon = RcIcon.Selected)
-    RcText(
-        if (state.isTrial) "Your free trial has started." else "Your membership is active.",
-        RcTextRole.OnboardingTitle,
-        Modifier.semantics { heading() }.testTag("paywall-welcome"),
-        color = RcTheme.colors.text,
-    )
-    RcText(
-        "Your games are analysed from now on, and your first puzzles come from your own mistakes.", RcTextRole.Body, color = RcTheme.colors.textSoft,
-    )
+    BesideArt(RcArt.Membership, gap = RcSpacing.s12) {
+        RcTag("Active", tone = RcTone.Good, style = RcTagStyle.Tint, icon = RcIcon.Selected)
+        RcText(
+            if (state.isTrial) "Your free trial has started." else "Your membership is active.",
+            RcTextRole.OnboardingTitle,
+            Modifier.semantics { heading() }.testTag("paywall-welcome"),
+            color = RcTheme.colors.text,
+        )
+        RcText(
+            "Your games are analysed from now on, and your first puzzles come from your own mistakes.",
+            RcTextRole.Body,
+            color = RcTheme.colors.textSoft,
+        )
+    }
     Notice(state, model, openStore)
     RcCard(Modifier.fillMaxWidth(), gap = RcSpacing.sheetGap) {
         RcOverline("Included in your membership")

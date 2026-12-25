@@ -113,6 +113,7 @@ internal val membershipLooks: Map<String, @Composable () -> Unit> = mapOf(
     "paywall-lifetime" to paywall(offers.copy(plan = StorePlan.Lifetime, offer = offer(StorePlan.Lifetime))),
     "paywall-ended" to paywall(
         offers.copy(
+            reason = PaywallReason.Expired,
             notice = PaywallNotice("Your membership ended on 19 Dec 2026. Renew to pick up where you left off.", RcBannerTone.Info),
             offer = offer(StorePlan.Monthly, used),
         ),

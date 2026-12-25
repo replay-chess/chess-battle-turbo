@@ -60,6 +60,7 @@ import tech.playchess.replaychess.core.designsystem.component.RcTag
 import tech.playchess.replaychess.core.designsystem.component.RcText
 import tech.playchess.replaychess.core.designsystem.component.RcTextField
 import tech.playchess.replaychess.core.designsystem.component.RcTone
+import tech.playchess.replaychess.core.designsystem.generated.RcArt
 import tech.playchess.replaychess.core.designsystem.generated.RcIcon
 import tech.playchess.replaychess.core.designsystem.generated.RcSize
 import tech.playchess.replaychess.core.designsystem.generated.RcSpacing
@@ -99,9 +100,10 @@ internal fun LinkStep(state: OnboardingState, model: OnboardingViewModel) {
             SkipButton("Skip for Now", state, model::skipLinking)
         },
     ) {
-        RcOnboardingTitle(
+        StepTitle(
             "Bring your games.",
-            body = "We read your public games so the coach can start from how you really play. We never ask for your password.",
+            "We read your public games so the coach can start from how you really play. We never ask for your password.",
+            RcArt.OnbLink,
         )
         ChessComCard(state, model)
         LichessCard(state, model)

@@ -55,6 +55,7 @@ import tech.playchess.replaychess.core.designsystem.component.RcSkeleton
 import tech.playchess.replaychess.core.designsystem.component.RcSkeletonRegion
 import tech.playchess.replaychess.core.designsystem.component.RcTag
 import tech.playchess.replaychess.core.designsystem.component.RcText
+import tech.playchess.replaychess.core.designsystem.generated.RcArt
 import tech.playchess.replaychess.core.designsystem.generated.RcIcon
 import tech.playchess.replaychess.core.designsystem.generated.RcSize
 import tech.playchess.replaychess.core.designsystem.generated.RcSpacing
@@ -64,6 +65,7 @@ import tech.playchess.replaychess.core.designsystem.shell.RcToast
 import tech.playchess.replaychess.core.designsystem.shell.RcToastKind
 import tech.playchess.replaychess.core.designsystem.shell.RcTopBarContent
 import tech.playchess.replaychess.core.designsystem.theme.RcTheme
+import tech.playchess.replaychess.feature.membership.BesideArt
 
 /** The plan, who bills it, and what can be done about it (PR14). */
 @Composable
@@ -152,7 +154,7 @@ private fun PlanCard(state: MembershipState, copy: MembershipCopy, model: Member
             RcOverline("Your plan", heading = false)
             RcTag(copy.tag, tone = copy.tone)
         }
-        Column(verticalArrangement = Arrangement.spacedBy(RcSpacing.s6)) {
+        BesideArt(copy.art, gap = RcSpacing.s6) {
             RcText(copy.title, RcTextRole.OnboardingTitle, Modifier.semantics { heading() }.testTag("membership-title"), color = colors.text)
             copy.line?.let { RcText(it, RcTextRole.Body, color = colors.text) }
             copy.note?.let { RcText(it, RcTextRole.Ui, color = colors.textSoft) }
@@ -243,3 +245,11 @@ private fun StoreRows(state: MembershipState, model: MembershipViewModel) {
 }
 
 private const val REFUND_PAGE = "https://support.google.com/googleplay/answer/2479637"
+
+/** Only where there is no membership: a member looks for dates here. */
+private val MembershipCopy.art: RcArt?
+    get() = when (main) {
+        MembershipAction.Renew -> RcArt.MembershipEnded
+        MembershipAction.SeePlans -> RcArt.Membership
+        else -> null
+    }
