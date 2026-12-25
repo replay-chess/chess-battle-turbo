@@ -142,7 +142,9 @@ class ConsentTest {
         api.answer = { throw noNetwork() }
         world.consent.choose(true, ConsentMethod.AcceptAll)
         runCurrent()
+        assertFalse("Home still waits", world.consent.isAccountRead.value)
         world.consent.joinAccount()
+        assertTrue("Also without an answer", world.consent.isAccountRead.value)
         api.answer = plain
         world.consent.joinAccount()
         assertEquals(2, puts.size)

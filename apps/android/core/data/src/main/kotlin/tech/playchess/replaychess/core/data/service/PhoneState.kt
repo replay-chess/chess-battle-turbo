@@ -43,8 +43,10 @@ internal class AndroidPhoneState @Inject constructor(@ApplicationContext context
                     networks.value = true
                 }
 
+                // The last one is gone: a network that takes over comes with `onAvailable`, and never with this. `activeNetwork`
+                // may not be asked in here, it can still name the one that was lost.
                 override fun onLost(network: Network) {
-                    networks.value = connectivity.activeNetwork != null
+                    networks.value = false
                 }
             },
         )
