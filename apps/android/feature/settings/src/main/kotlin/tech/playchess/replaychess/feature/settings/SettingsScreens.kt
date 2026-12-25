@@ -2,7 +2,10 @@ package tech.playchess.replaychess.feature.settings
 
 import androidx.compose.runtime.Composable
 import dagger.Binds
+import dagger.BindsOptionalOf
+import dagger.Lazy
 import dagger.Module
+import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
 import dagger.multibindings.IntoSet
@@ -10,12 +13,23 @@ import tech.playchess.replaychess.core.data.nav.FeatureScreens
 import tech.playchess.replaychess.core.data.nav.ScreenRegistry
 import tech.playchess.replaychess.core.data.route.AppRoute
 import tech.playchess.replaychess.core.data.route.SettingsSection
+import tech.playchess.replaychess.feature.settings.account.AccountSecurity
+import tech.playchess.replaychess.feature.settings.account.AccountSettings
+import tech.playchess.replaychess.feature.settings.account.ClerkAccountSecurity
+import tech.playchess.replaychess.feature.settings.account.ExportDownload
+import tech.playchess.replaychess.feature.settings.account.ExportSaver
+import tech.playchess.replaychess.feature.settings.connected.ConnectedAccounts
+import tech.playchess.replaychess.feature.settings.connected.LichessInBrowser
+import tech.playchess.replaychess.feature.settings.connected.LichessPage
 import tech.playchess.replaychess.feature.settings.list.SettingsScreen
 import tech.playchess.replaychess.feature.settings.look.AppearanceSettings
 import tech.playchess.replaychess.feature.settings.look.BoardSettings
 import tech.playchess.replaychess.feature.settings.look.PieceSettings
 import tech.playchess.replaychess.feature.settings.look.SoundSettings
+import java.util.Optional
 import javax.inject.Inject
+import javax.inject.Singleton
+import kotlin.jvm.optionals.getOrNull
 
 /** The settings and what belongs to them: account, connected accounts, help, contact and the legal pages. */
 internal class SettingsScreens @Inject constructor() : FeatureScreens {
@@ -33,7 +47,9 @@ internal fun SettingsSectionPage(section: SettingsSection) = when (section) {
     SettingsSection.Pieces -> PieceSettings()
     SettingsSection.Sounds -> SoundSettings()
     SettingsSection.Appearance -> AppearanceSettings()
-    SettingsSection.Training, SettingsSection.Notifications, SettingsSection.Account, SettingsSection.Connected -> Unit
+    SettingsSection.Connected -> ConnectedAccounts()
+    SettingsSection.Account -> AccountSettings()
+    SettingsSection.Training, SettingsSection.Notifications -> Unit
     SettingsSection.Membership -> Unit
 }
 
@@ -43,4 +59,23 @@ internal interface SettingsModule {
     @Binds
     @IntoSet
     fun screens(screens: SettingsScreens): FeatureScreens
+
+    @BindsOptionalOf
+    fun doubles(): SettingsDoubles
+
+    companion object {
+        @Provides
+        fun lichess(doubles: Optional<SettingsDoubles>, browser: Lazy<LichessInBrowser>): LichessPage =
+            doubles.getOrNull()?.lichess ?: browser.get()
+
+        /** One for the app: it remembers which address waits for its code. */
+        @Provides
+        @Singleton
+        fun security(doubles: Optional<SettingsDoubles>, clerk: Lazy<ClerkAccountSecurity>): AccountSecurity =
+            doubles.getOrNull()?.security ?: clerk.get()
+
+        @Provides
+        fun exports(doubles: Optional<SettingsDoubles>, download: Lazy<ExportDownload>): ExportSaver =
+            doubles.getOrNull()?.exports ?: download.get()
+    }
 }

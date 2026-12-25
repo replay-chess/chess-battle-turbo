@@ -3,6 +3,7 @@ package tech.playchess.replaychess.feature.settings.ui
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -27,6 +28,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -39,6 +41,7 @@ import tech.playchess.replaychess.core.data.service.LocalAppServices
 import tech.playchess.replaychess.core.data.service.PreferencesSync
 import tech.playchess.replaychess.core.designsystem.component.RcBanner
 import tech.playchess.replaychess.core.designsystem.component.RcBannerTone
+import tech.playchess.replaychess.core.designsystem.component.RcIconImage
 import tech.playchess.replaychess.core.designsystem.component.RcOption
 import tech.playchess.replaychess.core.designsystem.component.RcOverline
 import tech.playchess.replaychess.core.designsystem.component.RcSegmented
@@ -47,6 +50,7 @@ import tech.playchess.replaychess.core.designsystem.component.RcSwitchRow
 import tech.playchess.replaychess.core.designsystem.component.RcText
 import tech.playchess.replaychess.core.designsystem.component.rcEdges
 import tech.playchess.replaychess.core.designsystem.generated.RC_CHROME_MAX_FONT_SCALE
+import tech.playchess.replaychess.core.designsystem.generated.RcIcon
 import tech.playchess.replaychess.core.designsystem.generated.RcMotion
 import tech.playchess.replaychess.core.designsystem.generated.RcSize
 import tech.playchess.replaychess.core.designsystem.generated.RcSpacing
@@ -247,3 +251,19 @@ internal fun PageTitle(title: String, modifier: Modifier = Modifier) =
 @Composable
 internal fun PartTitle(title: String, modifier: Modifier = Modifier, role: RcTextRole = RcTextRole.Button) =
     RcText(title, role, modifier.semantics { heading() }, color = RcTheme.colors.text)
+
+/** A row that opens another page. */
+@Composable
+internal fun SettingsLinkRow(title: String, modifier: Modifier = Modifier, note: String? = null, last: Boolean = false, onClick: () -> Unit) = Row(
+    modifier
+        .fillMaxWidth()
+        .rowLine(last)
+        .clickable(role = Role.Button, onClick = onClick)
+        .heightIn(min = RcSize.rowSettings)
+        .padding(vertical = RcSpacing.s8),
+    horizontalArrangement = Arrangement.spacedBy(RcSpacing.s12),
+    verticalAlignment = Alignment.CenterVertically,
+) {
+    SettingsWords(title, Modifier.weight(1f), note)
+    RcIconImage(RcIcon.RowChevron, size = 14.dp, tint = RcTheme.colors.textSoft)
+}
