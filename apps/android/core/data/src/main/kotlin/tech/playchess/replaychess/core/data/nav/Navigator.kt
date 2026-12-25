@@ -22,7 +22,10 @@ interface Navigator {
     /** Opens [route] as something to finish or close: a bottom sheet for `RouteChrome.Sheet`, else a screen from below. */
     fun present(route: AppRoute)
 
-    /** Puts [route] in the place of the current screen: a queue that becomes a game, a rematch. Back skips the old one. */
+    /**
+     * Puts [route] in the place of the current screen: a queue that becomes a game, a rematch. Back skips the old one. When the
+     * screen below is [route] already, it goes back to that one.
+     */
     fun replace(route: AppRoute)
 
     /** Closes the current sheet or screen. Does nothing on the first screen of the app. */

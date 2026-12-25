@@ -115,6 +115,16 @@ class AppNavigatorTest {
     }
 
     @Test
+    fun `replacing by the screen below goes back to it`() {
+        navigator.push(AppRoute.Tournaments())
+        val list = navigator.current
+        navigator.push(AppRoute.TournamentJoin("friday"))
+        navigator.replace(AppRoute.Tournaments())
+        assertEquals(list, navigator.current)
+        assertEquals(listOf(AppRoute.Home, AppRoute.Tournaments()), routes())
+    }
+
+    @Test
     fun `pushing the first screen of a tab selects the tab`() {
         navigator.push(AppRoute.MistakeBank())
         navigator.push(AppRoute.Train)

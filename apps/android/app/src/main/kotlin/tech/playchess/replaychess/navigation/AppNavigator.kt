@@ -137,6 +137,8 @@ class AppNavigator(private val links: RouteParser, saved: String? = null) : Navi
         sheet = null
         val stack = currentStack()
         if (stack.size <= 1 || route.isTabRoot || !mayOpen(route)) return push(route)
+        // The screen below is the one that is wanted: a second copy would make Back seem to do nothing.
+        if (stack[stack.lastIndex - 1].route == route) return pop()
         stack[stack.lastIndex] = entry(route, stack.last().presented)
     }
 
