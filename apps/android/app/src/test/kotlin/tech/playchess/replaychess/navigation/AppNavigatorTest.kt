@@ -54,6 +54,19 @@ class AppNavigatorTest {
     }
 
     @Test
+    fun `a first screen that is asked for again is told so`() {
+        val learn = AppTab.Learn
+        navigator.switchTab(learn)
+        navigator.push(AppRoute.Legend("mikhail-tal"))
+        assertEquals(0, navigator.timesReopened(learn))
+        val first = navigator.allEntries.first { it.route == learn.root }
+        navigator.push(learn.root)
+        assertEquals(first, navigator.current)
+        assertEquals(1, navigator.timesReopened(learn))
+        assertEquals(0, navigator.timesReopened(AppTab.Train))
+    }
+
+    @Test
     fun `back leaves the stack, then the tab, and Home is last`() {
         navigator.switchTab(AppTab.Train)
         navigator.push(AppRoute.MistakeBank())

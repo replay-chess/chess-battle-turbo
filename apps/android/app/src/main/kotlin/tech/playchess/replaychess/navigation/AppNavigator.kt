@@ -89,6 +89,8 @@ class AppNavigator(private val links: RouteParser, saved: String? = null) : Navi
     /** How often each tab was tapped while its first screen was open. */
     private val reselected = mutableStateMapOf<AppTab, Int>()
 
+    private val reopened = mutableStateMapOf<AppTab, Int>()
+
     private val outside = Channel<LinkTarget>(Channel.BUFFERED)
 
     /** Links that the activity must open in another app. */
@@ -155,6 +157,8 @@ class AppNavigator(private val links: RouteParser, saved: String? = null) : Navi
     }
 
     fun reselects(tab: AppTab?): Int = reselected[tab] ?: 0
+
+    override fun timesReopened(tab: AppTab): Int = reopened[tab] ?: 0
 
     override fun showPaywall(reason: PaywallReason) =
         present(AppRoute.Paywall(reason, returnTo = current.route.webPath))
@@ -282,6 +286,7 @@ class AppNavigator(private val links: RouteParser, saved: String? = null) : Navi
             }
             gate == Gate.Open && route.isTabRoot && target != null -> {
                 val stack = stacks.getValue(target)
+                if (stack.first().route == route) reopened[target] = timesReopened(target) + 1
                 if (stack.size > 1 || stack.first().route != route) {
                     // The first entry keeps its id when only its settings are the same.
                     stack.setTo(listOf(if (stack.first().route == route) stack.first() else entry(route)))
