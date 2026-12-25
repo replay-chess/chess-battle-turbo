@@ -284,12 +284,11 @@ struct RCDialogPanel: View {
         ZStack {
             RCColor.scrimModal.ignoresSafeArea().opacity(isIn ? 1 : 0).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 0) {
-                VStack(alignment: .leading, spacing: RCSpacing.s12) {
-                    Text(verbatim: title).rcTextStyle(RCType.heading(screenHeight: 0)).foregroundStyle(RCColor.text)
-                        .accessibilityAddTraits(.isHeader)
-                    Text(verbatim: message).rcTextStyle(RCType.body).foregroundStyle(RCColor.textSoft)
+                // Words that are taller than the screen scroll; the buttons stay.
+                ViewThatFits(in: .vertical) {
+                    words
+                    ScrollView { words }
                 }
-                .padding(RCSpacing.dialogPadding)
                 RCRule()
                 ViewThatFits(in: .horizontal) {
                     HStack(spacing: RCSpacing.sheetGap) {
@@ -305,12 +304,24 @@ struct RCDialogPanel: View {
             .background { RCColor.surface.rcShadow(.dialog) }
             .overlay { Rectangle().strokeBorder(RCColor.borderStrong, lineWidth: RCStroke.hairline) }
             .padding(.horizontal, RCSpacing.screenMargin)
+            .padding(.vertical, RCSpacing.s8)
             .scaleEffect(isIn || reduceMotion ? 1 : RCMotion.pop.fromScale)
             .opacity(isIn ? 1 : 0)
         }
         .modifier(RCPanelMotion(token: RCMotion.pop, isIn: $isIn))
         .accessibilityAddTraits(.isModal)
         .accessibilityAction(.escape, close)
+    }
+
+    private var words: some View {
+        VStack(alignment: .leading, spacing: RCSpacing.s12) {
+            Text(verbatim: title).rcTextStyle(RCType.heading(screenHeight: 0)).foregroundStyle(RCColor.text)
+                .accessibilityAddTraits(.isHeader)
+            Text(verbatim: message).rcTextStyle(RCType.body).foregroundStyle(RCColor.textSoft)
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(RCSpacing.dialogPadding)
     }
 
     @ViewBuilder private func buttons(fill: Bool) -> some View {

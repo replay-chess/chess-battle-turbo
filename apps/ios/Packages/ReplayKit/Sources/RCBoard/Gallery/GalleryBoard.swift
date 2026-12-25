@@ -229,6 +229,10 @@ struct GalleryFurniture: View {
             RCOfferBar("knightowl_88", "offers a draw", onDecline: {})
             RCOfferBar("knightowl_88", "wants a rematch · you’d play Black", until: (.now + 22, 30), onDecline: {})
             RCOfferBar("Rematch offered", "· colours swap, you’ll play Black", decline: "Cancel", accept: nil, onDecline: {})
+            RCControlBar([
+                RCControl("Moves Locked", icon: .movesLocked, isDisabled: true) {}, RCControl("Offer Draw", icon: .offerDraw) {},
+                RCControl("Take Back", icon: .takeBack) {}, RCControl("Flip Board", icon: .flipBoard) {}, RCControl("More", icon: .more) {},
+            ])
         }
         GallerySection("Move list") {
             RCMoveList(galleryMoves, earlier: galleryEarlier, current: 30) { _ in }

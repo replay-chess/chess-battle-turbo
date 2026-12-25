@@ -94,22 +94,13 @@ private struct UnreachableView: View {
             RCIcon.offline.view(size: RCSize.iconEmpty).foregroundStyle(RCColor.textSoft)
             Text("Couldn't Load Your Account").rcTextStyle(RCType.cardSerif).foregroundStyle(RCColor.text)
             Text("Check your connection and try again.").rcTextStyle(RCType.body).foregroundStyle(RCColor.textSoft)
-            Button {
+            RCButton("Try Again", size: .large, isLoading: isTrying, loadingTitle: "Trying Again…") {
                 isTrying = true
                 Task {
                     try? await session.refresh()
                     isTrying = false
                 }
-            } label: {
-                Text(isTrying ? "Trying Again…" : "Try Again")
-                    .rcTextStyle(RCType.button)
-                    .foregroundStyle(RCColor.onAccent)
-                    .padding(.horizontal, RCSpacing.buttonPaddingPrimary)
-                    .frame(minHeight: RCSize.buttonLarge)
-                    .background(RCColor.accent)
             }
-            .buttonStyle(.plain)
-            .disabled(isTrying)
         }
         .multilineTextAlignment(.center)
         .padding(RCSpacing.screenMargin)
