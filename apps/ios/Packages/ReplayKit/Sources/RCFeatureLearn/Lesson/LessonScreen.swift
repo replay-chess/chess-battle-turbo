@@ -204,9 +204,9 @@ private struct LessonStage: View {
     // MARK: Parts
 
     private var meta: some View {
-        LearnEnds {
+        RCActionLine(alignment: .firstTextBaseline, rowSpacing: RCSpacing.s4) {
             Text(verbatim: LessonWords.game(lesson)).rcTextStyle(RCType.ui).foregroundStyle(RCColor.textSoft)
-        } trailing: {
+        } actions: {
             Text(verbatim: "\(LessonScore.label(player.stars)) so far").rcTextStyle(RCType.axis).foregroundStyle(RCColor.textSoft)
                 .accessibilityIdentifier("lesson-stars")
         }
@@ -276,8 +276,8 @@ private struct LessonStage: View {
     }
 
     @ViewBuilder private var guessing: some View {
-        LearnButtons {
-            RCButton("Hint", icon: .hint, kind: .secondary, fills: textSize.isAccessibilitySize) { model.showHint() }
+        RCButtonRow(main: 1) {
+            RCButton("Hint", icon: .hint, kind: .secondary, fills: true) { model.showHint() }
                 .disabled(!player.canHint)
                 .accessibilityIdentifier("lesson-hint")
             RCButton(player.showMoveLabel.curly, kind: .secondary, fills: true) { model.showMove() }

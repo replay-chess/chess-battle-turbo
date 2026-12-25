@@ -125,9 +125,9 @@ struct PositionsSection: View {
                 RCBoardPicture(BoardModel(fen: position.fen, orientation: position.heroSide), look: .live, label: position.label)
                     .id(position.slug)
                 VStack(alignment: .leading, spacing: RCSpacing.s12) {
-                    LearnEnds {
+                    RCActionLine(alignment: .firstTextBaseline, rowSpacing: RCSpacing.s4) {
                         Text(verbatim: LearnText.event(position.event, position.year).wrapped).rcTextStyle(RCType.rating)
-                    } trailing: {
+                    } actions: {
                         Text(verbatim: LearnText.toMove(position.sideToMove)).rcTextStyle(RCType.rating)
                     }
                     .foregroundStyle(RCColor.textSoft)
@@ -157,7 +157,7 @@ struct PositionsSection: View {
                 .disabled(model.list.isOffline)
                 .accessibilityIdentifier("positions-play")
             }
-            RCButton("See Details", kind: .secondary, size: .large, fills: !access.showsPractice || textSize.isAccessibilitySize) {
+            RCButton("See Details", kind: .secondary, size: .large, fills: true) {
                 navigator.push(.legendPosition(slug: position.slug))
             }
             .accessibilityIdentifier("positions-details")
@@ -169,12 +169,12 @@ struct PositionsSection: View {
     private var list: some View {
         let shown = model.shown(at: now)
         return VStack(alignment: .leading, spacing: RCSpacing.s12) {
-            LearnEnds(alignment: .center) {
+            RCActionLine {
                 VStack(alignment: .leading, spacing: RCSpacing.s4) {
                     LearnOverline("Featured positions").accessibilityAddTraits(.isHeader)
                     Text(verbatim: LearnText.count(shown.count, "position")).rcTextStyle(RCType.axis).foregroundStyle(RCColor.textSoft)
                 }
-            } trailing: {
+            } actions: {
                 if !model.chips(at: now).isEmpty {
                     RCButton(
                         model.themes.isEmpty ? "Filter" : "Filter · \(model.themes.count)", icon: .filter, kind: .secondary,
@@ -239,8 +239,8 @@ struct PositionsSection: View {
                     }
                 }
             }
-            LearnButtons {
-                if !model.themes.isEmpty { RCButton("Clear", kind: .secondary, size: .large) { model.clearThemes() } }
+            RCButtonRow(main: model.themes.isEmpty ? 0 : 1) {
+                if !model.themes.isEmpty { RCButton("Clear", kind: .secondary, size: .large, fills: true) { model.clearThemes() } }
                 RCButton("Show \(LearnText.count(model.shown(at: now).count, "position"))", size: .large, fills: true) {
                     isFiltering = false
                 }

@@ -109,7 +109,7 @@ struct DrillStage: View {
                         stage(run).frame(width: board)
                         VStack(alignment: .leading, spacing: RCSpacing.s20) {
                             words(run)
-                            LearnButtons { buttons(run) }
+                            RCButtonRow(main: 0) { buttons(run) }
                         }
                         .padding(.top, RCSize.playerBar)
                     }
@@ -157,10 +157,10 @@ struct DrillStage: View {
     }
 
     private func bar(_ name: String, note: String, end: String?) -> some View {
-        LearnEnds {
+        RCActionLine(alignment: .firstTextBaseline, rowSpacing: 0) {
             Text("\(Text(verbatim: name).font(RCType.uiStrong.font).foregroundStyle(RCColor.text)) \(Text(verbatim: "· \(note)"))")
                 .rcTextStyle(RCType.ui)
-        } trailing: {
+        } actions: {
             if let end { Text(verbatim: end).rcTextStyle(RCType.rating).accessibilityIdentifier("drill-count") }
         }
         .foregroundStyle(RCColor.textSoft)
@@ -230,13 +230,13 @@ struct DrillStage: View {
             case .saved, .waiting, .notKept, nil:
                 RCButton("Study the Ideas", size: .large, fills: true, action: study)
             }
-            RCButton("Again", icon: .reload, kind: .secondary, size: .large, fills: textSize.isAccessibilitySize) { model.restart() }
+            RCButton("Again", icon: .reload, kind: .secondary, size: .large, fills: true) { model.restart() }
                 .accessibilityIdentifier("drill-again")
         } else {
             RCButton("Show the Move", icon: .hint, size: .large, fills: true) { model.showMove() }
                 .disabled(!run.isMembersTurn || run.showsMove)
                 .accessibilityIdentifier("drill-show")
-            RCButton("Restart", kind: .secondary, size: .large, fills: textSize.isAccessibilitySize) { model.restart() }
+            RCButton("Restart", kind: .secondary, size: .large, fills: true) { model.restart() }
                 .disabled(run.ply == 0 && run.mistakes == 0 && run.hintsUsed == 0)
                 .accessibilityIdentifier("drill-restart")
         }

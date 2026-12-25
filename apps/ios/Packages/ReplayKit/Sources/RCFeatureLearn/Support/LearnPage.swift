@@ -78,7 +78,7 @@ private struct Refresh: ViewModifier {
     }
 }
 
-/// The main action of a page, always in reach. Buttons stand below each other when the text is very large.
+/// The main action of a page, always in reach. A second button beside it is as wide as its title. Give both `fills: true`.
 struct LearnActions<Content: View>: View {
     private let note: String?
     private let content: Content
@@ -91,7 +91,7 @@ struct LearnActions<Content: View>: View {
 
     var body: some View {
         VStack(spacing: RCSpacing.s8) {
-            LearnButtons { content }
+            RCButtonRow(main: 0) { content }
             if let note, !textSize.isAccessibilitySize {
                 Text(verbatim: note).rcTextStyle(RCType.caption).foregroundStyle(RCColor.textSoft).multilineTextAlignment(.center)
             }
@@ -117,53 +117,15 @@ private struct ToastsStayAbove: ViewModifier {
 }
 
 extension View {
-    /// The search field of a `LearnPage`.
+    /// The search field of a `LearnPage`. The page stops a little above it, to keep it clear of the bar.
     func searchAnchor() -> some View {
-        // The anchor begins a little above the field, to keep it clear of the bar. Not enough on the root of the tab: there the
-        // field still ends right at the rule under the sections (seen on iOS 27.3).
-        padding(.top, RCSpacing.s12).id(SearchAnchor.id).padding(.top, -RCSpacing.s12)
+        overlay(alignment: .top) {
+            Color.clear.frame(height: 1).id(SearchAnchor.id).alignmentGuide(.top) { $0[.top] + RCSpacing.s12 }
+        }
     }
 
     /// For a bar at the bottom of a screen.
     func toastsStayAbove() -> some View { modifier(ToastsStayAbove()) }
-}
-
-/// Two or three buttons beside each other, in very large text below each other.
-struct LearnButtons<Content: View>: View {
-    private let content: Content
-    @Environment(\.dynamicTypeSize) private var textSize
-
-    init(@ViewBuilder content: () -> Content) { self.content = content() }
-
-    var body: some View {
-        let layout =
-            textSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: RCSpacing.s8)) : AnyLayout(HStackLayout(spacing: RCSpacing.s8))
-        layout { content }
-    }
-}
-
-/// Two short facts at both ends of a line, in very large text below each other.
-struct LearnEnds<Leading: View, Trailing: View>: View {
-    var alignment = VerticalAlignment.firstTextBaseline
-    @ViewBuilder var leading: Leading
-    @ViewBuilder var trailing: Trailing
-    @Environment(\.dynamicTypeSize) private var textSize
-
-    var body: some View {
-        if textSize.isAccessibilitySize {
-            VStack(alignment: .leading, spacing: RCSpacing.s4) {
-                leading
-                trailing
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-        } else {
-            HStack(alignment: alignment, spacing: RCSpacing.s12) {
-                leading
-                Spacer(minLength: 0)
-                trailing
-            }
-        }
-    }
 }
 
 /// Cards in one column on a phone and in up to four on a tablet.

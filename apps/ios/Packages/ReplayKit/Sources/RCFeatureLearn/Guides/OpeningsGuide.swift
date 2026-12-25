@@ -166,7 +166,7 @@ struct OpeningsGuideSection: View {
         } else if opening.isLoading {
             RCSkeleton(height: 320).frame(maxWidth: 420)
         }
-        LearnButtons {
+        RCFlow {
             RCButton("Drill the Italian", size: .large) {
                 capture("drill")
                 navigator.push(.openingDrill(slug: OpeningsGuide.drill))

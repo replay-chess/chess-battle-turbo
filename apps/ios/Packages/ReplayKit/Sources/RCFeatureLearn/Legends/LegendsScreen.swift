@@ -98,7 +98,9 @@ struct LegendsSection: View {
     }
 
     private var tools: some View {
-        LearnButtons {
+        let layout =
+            textSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: RCSpacing.s8)) : AnyLayout(HStackLayout(spacing: RCSpacing.s8))
+        return layout {
             RCSearchField("Search legends", text: $model.query)
                 .onSubmit { services.analytics.capture("legends_searched", ["results": .int(Int64(model.shown.count))]) }
             RCButton(

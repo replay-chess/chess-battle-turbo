@@ -87,7 +87,7 @@ struct LessonCompleteRoute: View {
                 board(view, width: min(440, size.width * 0.45))
                 VStack(alignment: .leading, spacing: RCSpacing.s24) {
                     words(view, alignment: .leading)
-                    LearnButtons { main(view) }
+                    main(view)
                     more(view)
                 }
             }

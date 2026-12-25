@@ -175,7 +175,7 @@ struct OpeningScreen: View {
                 .padding(.horizontal, margin)
                 .accessibilityAddTraits(.updatesFrequently)
                 .accessibilityIdentifier("opening-idea")
-            LearnButtons {
+            RCButtonRow {
                 RCButton("Play This Opening", icon: .tabPlay, size: .large, fills: true) { play() }
                     .accessibilityIdentifier("opening-play")
                 if stepper.count >= OpeningLine.minimumPlies {

@@ -67,7 +67,6 @@ struct LegendsGuideSection: View {
     let openLegends: @MainActor () -> Void
     @Environment(\.services) private var services
     @Environment(\.navigator) private var navigator
-    @Environment(\.dynamicTypeSize) private var textSize
     @State private var legends = Loader<[LegendCard]>()
     @State private var lessons = Loader<LessonCatalog>()
 
@@ -174,18 +173,17 @@ struct LegendsGuideSection: View {
     }
 
     private var actions: some View {
-        LearnButtons {
+        RCButtonRow(main: 0) {
             if let first = path.first {
                 RCButton(LegendsGuide.start(first), size: .large, fills: true) { open(first) }
                     .accessibilityIdentifier("guide-start")
             }
-            RCButton(
-                "Browse All Legends", kind: path.isEmpty ? .primary : .secondary, size: .large, fills: textSize.isAccessibilitySize
-            ) {
+            RCButton("Browse All Legends", kind: path.isEmpty ? .primary : .secondary, size: .large, fills: true) {
                 capture("catalogue")
                 openLegends()
             }
         }
+        .frame(maxWidth: 640)
     }
 
     /// A member plays the lesson. Everyone else meets its legend first.
