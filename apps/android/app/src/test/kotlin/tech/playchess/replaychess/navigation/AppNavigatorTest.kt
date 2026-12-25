@@ -5,6 +5,7 @@ import kotlinx.coroutines.test.runTest
 import tech.playchess.replaychess.core.data.route.AppRoute
 import tech.playchess.replaychess.core.data.route.AppTab
 import tech.playchess.replaychess.core.data.route.LinkTarget
+import tech.playchess.replaychess.core.data.route.OnboardingStep
 import tech.playchess.replaychess.core.data.route.PaywallReason
 import tech.playchess.replaychess.core.data.route.RouteParser
 import kotlin.test.Test
@@ -142,6 +143,23 @@ class AppNavigatorTest {
         assertEquals(AppRoute.Home, navigator.current.route)
         navigator.openFromOutside("/blog")
         assertIs<LinkTarget.SitePage>(navigator.outsideLinks.first())
+    }
+
+    @Test
+    fun `a link to the set-up leads into the app once that is done`() {
+        // The app starts with the link, before it knows who is there.
+        navigator.openFromOutside("https://www.playchess.tech/onboarding/goals")
+        navigator.moveGate(Gate.Onboarding)
+        assertEquals(listOf<AppRoute>(AppRoute.Onboarding(OnboardingStep.Goals)), routes())
+        navigator.moveGate(Gate.Open)
+        assertEquals(listOf<AppRoute>(AppRoute.Home), routes())
+        navigator.openFromOutside("https://www.playchess.tech/onboarding")
+        assertEquals(listOf<AppRoute>(AppRoute.Home), routes())
+
+        val other = AppNavigator(links)
+        other.openFromOutside("https://www.playchess.tech/onboarding")
+        other.moveGate(Gate.Open)
+        assertEquals(listOf<AppRoute>(AppRoute.Home), routes(other))
     }
 
     @Test

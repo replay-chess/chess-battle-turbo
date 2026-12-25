@@ -183,6 +183,8 @@ class AppNavigator(private val links: RouteParser, saved: String? = null) : Navi
         // A link can start the app before the session has been read. It must survive the sign-in.
         val asked = if (decided) null else current.route.takeIf { it != AppRoute.Home }
         decided = true
+        // A link to the set-up, and nothing is left to set up.
+        if (gate == Gate.Open) stacks.values.forEach { stack -> stack.removeAll { it.route is AppRoute.Onboarding } }
         if (gate == this.gate && (gate == Gate.Open || gateStack.isNotEmpty())) return
         val wanted = asked?.takeIf { waiting == null } ?: wanted()
         val wasOpen = this.gate == Gate.Open
@@ -192,8 +194,9 @@ class AppNavigator(private val links: RouteParser, saved: String? = null) : Navi
         when (gate) {
             Gate.SignedOut -> gateStack += entry(AppRoute.SignIn())
             Gate.Onboarding -> {
-                waiting = wanted
-                gateStack += entry(AppRoute.Onboarding())
+                // The set-up itself is not a place to go to after it.
+                waiting = wanted.takeIf { it !is AppRoute.Onboarding }
+                gateStack += entry(wanted as? AppRoute.Onboarding ?: AppRoute.Onboarding())
             }
             Gate.Open -> if (!wasOpen) {
                 waiting = null
@@ -216,6 +219,7 @@ class AppNavigator(private val links: RouteParser, saved: String? = null) : Navi
 
     private fun go(route: AppRoute, presented: Boolean) {
         sheet = null
+        if (gate == Gate.Open && decided && route is AppRoute.Onboarding) return go(AppRoute.Home, presented)
         val target = route.tab
         when {
             route.chrome == RouteChrome.Sheet -> sheet = route
