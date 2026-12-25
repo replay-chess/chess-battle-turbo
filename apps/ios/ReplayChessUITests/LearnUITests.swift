@@ -101,4 +101,27 @@ final class LearnUITests: XCTestCase {
         tap("hit-legend:paul-morphy")
         assertShows("screen-legend")
     }
+
+    /// A page without a bar at the bottom once scrolled on until it was empty.
+    func testPagesEndAtTheirEnd() {
+        for (route, last) in [("/legends/paul-morphy", "position-opera-game"), ("/learn/legends", "guide-start")] {
+            launch(route)
+            XCTAssertTrue(element(last).waitForExistence(timeout: 15), route)
+            for _ in 0..<4 { app.swipeUp(velocity: .fast) }
+            XCTAssertTrue(element(last).isHittable, "\(route) scrolls past its end")
+        }
+    }
+
+    /// Letters that are taken back before the answer comes leave the list as it was.
+    func testOpeningsSearchTakenBack() {
+        launch("/openings")
+        assertShows("openings-count")
+        let count = element("openings-count").label
+        let field = app.searchFields.firstMatch
+        field.tap()
+        field.typeText("it" + XCUIKeyboardKey.delete.rawValue)
+        let same = expectation(for: NSPredicate(format: "label == %@", count), evaluatedWith: element("openings-count"))
+        wait(for: [same], timeout: 10)
+        XCTAssertTrue(element("opening-italian-game").exists || app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'opening-'")).count > 0)
+    }
 }

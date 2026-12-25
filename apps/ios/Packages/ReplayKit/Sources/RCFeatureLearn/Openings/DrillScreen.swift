@@ -179,23 +179,28 @@ struct DrillStage: View {
             if let closing = model.closing {
                 closed(closing, run)
             } else {
-                if run.ply == 0, run.notice == nil {
+                let isNew = run.ply == 0 && run.notice == nil
+                if isNew {
                     Text(verbatim: model.instruction).rcTextStyle(RCType.button).foregroundStyle(RCColor.text)
+                    // Before the words about the opening: on a phone these may end below the bar, and the link must not.
+                    link(run.line)
                 }
                 Text(verbatim: model.words).rcTextStyle(RCType.body)
                     .foregroundStyle(run.notice == nil ? RCColor.text : RCColor.bad)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .accessibilityIdentifier("drill-words")
-                if run.ply == 0 {
-                    VStack(alignment: .leading, spacing: 0) {
-                        Text(verbatim: "New to this line?").rcTextStyle(RCType.ui).foregroundStyle(RCColor.textSoft)
-                        RCButton("Step Through the \(run.line.name) First", kind: .text, action: study).padding(.leading, -RCSpacing.s4)
-                    }
-                }
+                if run.ply == 0, !isNew { link(run.line) }
             }
         }
         .frame(maxWidth: 560, alignment: .leading)
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func link(_ line: OpeningLine) -> some View {
+        RCFlow(spacing: RCSpacing.s4) {
+            Text(verbatim: "New to this line?").rcTextStyle(RCType.ui).foregroundStyle(RCColor.textSoft)
+            RCButton("Step Through the \(line.name.curly) First", kind: .text, action: study)
+        }
     }
 
     @ViewBuilder private func closed(_ text: String, _ run: OpeningRun) -> some View {

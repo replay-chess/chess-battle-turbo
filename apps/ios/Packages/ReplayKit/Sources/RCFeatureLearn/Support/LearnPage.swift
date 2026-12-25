@@ -56,7 +56,8 @@ struct LearnPage<Content: View, Bottom: View>: View {
             .onChange(of: scrollsToTop) { toTop(reader) }
             .onChange(of: searching) { if searching != nil { reader.scrollTo(SearchAnchor.id, anchor: .top) } }
         }
-        .safeAreaInset(edge: .bottom, spacing: 0) { bottom }
+        // Always a stack: with no view at all in the inset the page scrolls on until it is empty (iOS 27.3).
+        .safeAreaInset(edge: .bottom, spacing: 0) { VStack(spacing: 0) { bottom } }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .environment(\.learnWidth, width)
     }
