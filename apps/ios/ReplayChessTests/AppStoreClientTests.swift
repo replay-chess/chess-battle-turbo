@@ -4,6 +4,9 @@ import StoreKitTest
 import Testing
 
 /// The real StoreKit code against Xcode's store on this machine: no Apple account, no money.
+///
+/// On a simulator that never had the app the first run finds no products at all, and every test here fails: the test store is
+/// there from the second run on. Run it again before you look for a mistake.
 @Suite("App Store client", .serialized)
 struct AppStoreClientTests {
     private let session: SKTestSession
