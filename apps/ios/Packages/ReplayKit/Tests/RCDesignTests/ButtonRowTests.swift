@@ -45,6 +45,7 @@ struct ButtonRowTests {
         let host = UIHostingController(
             rootView: view { box.parts[$0] = $1 }.frame(width: width).fixedSize(horizontal: false, vertical: true)
                 .coordinateSpace(.named("test")).dynamicTypeSize(size))
+        host.safeAreaRegions = []
         let window = UIWindow(frame: CGRect(x: 0, y: 0, width: width, height: 2000))
         window.rootViewController = host
         window.isHidden = false
@@ -70,6 +71,14 @@ struct ButtonRowTests {
         #expect(small.count == 3)
         #expect(Set(small.map(\.minY)) == [0])
         #expect(small.allSatisfy { abs($0.width - (width - 16) / 3) < 1 && $0.height == 44 })
+        // Beside words the row chooses its width: the titles do not touch their borders.
+        let alone = frames(.large, width: width) { note in
+            VStack {
+                RCButton("Accept", fills: true) {}.fixedSize().onGeometryChange(for: CGRect.self) { $0.frame(in: .named("test")) } action: { note("button", $0) }
+                RCButtonRow { RCButton("Accept", fills: true) {}.onGeometryChange(for: CGRect.self) { $0.frame(in: .named("test")) } action: { note("row", $0) } }.fixedSize()
+            }
+        }.parts
+        #expect(abs((alone["row"]?.width ?? 0) - (alone["button"]?.width ?? 0) - 8) < 0.5)
         let large = row(.accessibility5)
         #expect(large.count == 3)
         #expect(large.allSatisfy { $0.minX == 0 && abs($0.width - width) < 1 })
