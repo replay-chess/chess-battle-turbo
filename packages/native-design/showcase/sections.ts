@@ -256,7 +256,7 @@ export function art(c: Context): string {
     "3D art",
     "Carved chess objects in near-black, ivory and brass. The materials swap between the themes, so a picture never melts into the page. One to a screen, 48 or larger, never in a button and never during a game.",
     `<div class="gallery" data-many="${ready.length > 12}">${ready.map((a) => `<figure><div class="pairart"><div class="rc-light"><img loading="lazy" src="art/${a.id}-light.webp" width="640" height="640" alt="${esc(a.usage)}, light"></div><div class="rc-dark"><img loading="lazy" src="art/${a.id}-dark.webp" width="640" height="640" alt="${esc(a.usage)}, dark"></div></div><figcaption><b>${a.id}</b>${esc(a.usage)}<span class="atsize"><span class="rc-light"><img loading="lazy" src="art/${a.id}-light.webp" width="${Math.min(a.size, 56)}" height="${Math.min(a.size, 56)}" alt=""></span><span class="rc-dark"><img loading="lazy" src="art/${a.id}-dark.webp" width="${Math.min(a.size, 56)}" height="${Math.min(a.size, 56)}" alt=""></span></span></figcaption></figure>`).join("")}</div>
-${missing.length ? `${sub(`${missing.length} pictures to come`, `${ready.length} of ${c.art.length} are rendered. Until a picture exists, the apps show the screen without it.`)}<div class="specs">${missing.map((a) => `<div><b>${a.id}</b><i class="val">${a.size}</i><span>${esc(a.usage)}</span></div>`).join("")}</div>` : ""}`,
+${missing.length ? `${sub(`${missing.length} ${missing.length === 1 ? "picture" : "pictures"} to come`, `${ready.length} of ${c.art.length} are rendered. Until a picture exists, the apps show the screen without it.`)}<div class="specs">${missing.map((a) => `<div><b>${a.id}</b><i class="val">${a.size}</i><span>${esc(a.usage)}</span></div>`).join("")}</div>` : ""}`,
   );
 }
 
