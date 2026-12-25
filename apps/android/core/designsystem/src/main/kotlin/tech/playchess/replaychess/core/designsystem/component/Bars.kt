@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -220,7 +221,7 @@ fun <T> RcNavRail(
     ) {
         val hasRoom = maxHeight >= RailRoom
         Column(
-            Modifier.fillMaxHeight().padding(bottom = if (hasRoom) RcSpacing.s12 else RcSpacing.s4),
+            Modifier.fillMaxSize().padding(bottom = if (hasRoom) RcSpacing.s12 else RcSpacing.s4),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Box(
