@@ -48,9 +48,10 @@ import tech.playchess.replaychess.core.data.service.PreferencesStore
 import tech.playchess.replaychess.core.data.service.PushClickReporter
 import tech.playchess.replaychess.core.data.service.PushGate
 import tech.playchess.replaychess.core.data.service.PushRegistrar
+import tech.playchess.replaychess.core.data.service.PushSwitch
 import tech.playchess.replaychess.core.data.service.PushTokenSink
-import tech.playchess.replaychess.core.data.service.ServerStatus
 import tech.playchess.replaychess.core.data.service.ServerClock
+import tech.playchess.replaychess.core.data.service.ServerStatus
 import tech.playchess.replaychess.core.data.service.SessionStore
 import tech.playchess.replaychess.core.data.service.SignOutStep
 import tech.playchess.replaychess.core.data.service.SystemStatus
@@ -91,6 +92,8 @@ internal interface ClientModule {
     @Binds fun pushClicks(registrar: PushRegistrar): PushClickReporter
 
     @Binds fun pushGate(registrar: PushRegistrar): PushGate
+
+    @Binds fun pushSwitch(registrar: PushRegistrar): PushSwitch
 
     @Multibinds fun signOutSteps(): Set<SignOutStep>
 

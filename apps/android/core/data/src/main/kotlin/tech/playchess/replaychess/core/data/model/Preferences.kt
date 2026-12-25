@@ -241,6 +241,8 @@ data class PlayPreferences(
 data class DevicePreferences(
     /** Ask again about notifications after this time. */
     val notificationPromptSnoozedUntil: Long? = null,
+    /** The question about notifications came up by itself once. It does not do that again. */
+    val notificationPromptShown: Boolean = false,
     /** Push was switched off for this phone, whatever the system permission says. */
     val pushOff: Boolean = false,
     /** Do not offer to change the time zone before this time. */
@@ -252,6 +254,10 @@ data class DevicePreferences(
     val consentAnsweredAt: Long? = null,
     /** `user.ref` of everyone who pressed "Not Now" on the plan step: no endpoint knows it. */
     val planDeclinedBy: List<String> = emptyList(),
+    /** The last notices about planned work that were closed, and in which state each one was. */
+    val closedNotices: List<String> = emptyList(),
+    /** The version in the store whose banner was closed. */
+    val closedVersion: String? = null,
 ) {
     companion object {
         const val FILE = "device_preferences"

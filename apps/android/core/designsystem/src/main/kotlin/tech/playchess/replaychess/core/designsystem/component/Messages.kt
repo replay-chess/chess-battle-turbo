@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
@@ -72,16 +73,21 @@ import kotlin.math.roundToInt
 
 /**
  * Shows the toasts of [center] at the bottom of its place, one at a time: each comes in from below, counts down and leaves. A
- * swipe to a side closes it at once. TalkBack gives people more time.
+ * swipe to a side closes it at once. TalkBack gives people more time. With several hosts the last one shows them.
  */
 @Composable
 fun RcToastHost(center: RcToastCenter, modifier: Modifier = Modifier, maxWidth: Dp = RcSize.toastMaxWidth) {
     val timeFor = rememberTimeForToast()
     SideEffect { center.timeFor = timeFor }
+    val host = remember { Any() }
+    DisposableEffect(center) {
+        center.enter(host)
+        onDispose { center.leave(host) }
+    }
     val reduce = RcTheme.reduceMotion
     val rise = with(LocalDensity.current) { RcMotion.inBottom.fromY.roundToPx() }
     AnimatedContent(
-        targetState = center.turn,
+        targetState = center.turn.takeIf { center.isInFront(host) },
         modifier = modifier,
         transitionSpec = {
             val enter = fadeIn(RcMotion.inBottom.spec(reduce)) +

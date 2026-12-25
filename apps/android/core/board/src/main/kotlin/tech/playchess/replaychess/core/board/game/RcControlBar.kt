@@ -38,6 +38,7 @@ import tech.playchess.replaychess.core.designsystem.generated.RcIcon
 import tech.playchess.replaychess.core.designsystem.generated.RcSize
 import tech.playchess.replaychess.core.designsystem.generated.RcSpacing
 import tech.playchess.replaychess.core.designsystem.generated.RcTextRole
+import tech.playchess.replaychess.core.designsystem.shell.RcToastInset
 import tech.playchess.replaychess.core.designsystem.theme.RcChromeFontScale
 import tech.playchess.replaychess.core.designsystem.theme.RcTheme
 
@@ -65,6 +66,7 @@ class RcControl(
 @Composable
 fun RcControlBar(controls: List<RcControl>, modifier: Modifier = Modifier, insets: Boolean = true) {
     val colors = RcTheme.colors
+    RcToastInset(RcSize.controlBar)
     Row(
         modifier
             .fillMaxWidth()
@@ -125,6 +127,7 @@ fun RcReviewBar(
     insets: Boolean = true,
 ) {
     val colors = RcTheme.colors
+    RcToastInset(RcSize.reviewBar)
     Row(
         modifier
             .fillMaxWidth()

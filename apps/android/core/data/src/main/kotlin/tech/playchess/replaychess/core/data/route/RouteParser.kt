@@ -7,7 +7,10 @@ sealed interface LinkTarget {
     /** A screen of the app. */
     data class Screen(val route: AppRoute) : LinkTarget
 
-    /** A page of our own site without a screen: the in-app browser shows it. */
+    /**
+     * A page of our own site without a screen, such as a press text. The phone's browser shows it, never a window of the app:
+     * our site has prices (ruling R28).
+     */
     data class SitePage(val url: String) : LinkTarget
 
     /** Something that must leave the app: another site, a mail address, or a page of ours that needs the real browser. */
@@ -18,7 +21,8 @@ sealed interface LinkTarget {
  * Web paths, universal links, push payloads and `replaychess://` links to [AppRoute].
  *
  * Specs: `01` section 6.3, `07` section 14, `08` section 1.4, `09` section 9, `10` sections 2.7 and 11, `11` section 1. A bad
- * parameter is dropped and the screen still opens. A path nobody knows opens on our own site in the in-app browser.
+ * parameter is dropped and the screen still opens. A path that belongs to the app and leads nowhere is [AppRoute.NotFound]; every
+ * other page of our site is a [LinkTarget.SitePage].
  *
  * @param siteOrigin the web origin of this build, such as `https://www.playchess.tech`
  * @param hosts every host that counts as our site
@@ -66,8 +70,10 @@ class RouteParser(siteOrigin: String, hosts: Set<String> = PRODUCTION_HOSTS) {
         val address = WebAddress.parse(pathAndQuery)
         val first = address.segments.firstOrNull()
         if (first in BROWSER_ONLY) return LinkTarget.External(origin + address)
-        val route = screen(address) ?: return LinkTarget.SitePage(origin + address)
-        return LinkTarget.Screen(route)
+        screen(address)?.let { return LinkTarget.Screen(it) }
+        // Such a link opens the app wherever it is tapped, so the browser would only send it back.
+        val isOurs = first != null && (first in FAMILIES || first.startsWith("@"))
+        return if (isOurs) LinkTarget.Screen(AppRoute.NotFound(address.path.take(MAX_PATH))) else LinkTarget.SitePage(origin + address)
     }
 
     private fun screen(at: WebAddress): AppRoute? {
@@ -358,9 +364,16 @@ class RouteParser(siteOrigin: String, hosts: Set<String> = PRODUCTION_HOSTS) {
 
         /** Paths of our site that need the real browser: signed-in web pages, downloads and checkout. */
         private val BROWSER_ONLY = setOf("api", "admin", "checkout", "email", "sso-callback", "sign-out", ".well-known")
+
+        /** First parts of the paths that Android hands to the app (`APP_LINK_PATHS` of `apps/web/lib/native/association.ts`). */
+        private val FAMILIES = setOf(
+            "play", "queue", "challenge", "join", "s", "game", "tournaments", "t", "join-tournament", "review", "train", "games",
+            "settings", "onboarding", "home", "coach", "practice", "learn", "legends", "openings", "analysis", "u", "p", "profile",
+        )
         private val TRUTHY = setOf("true", "1", "yes", "on", "y", "enabled")
         private val OPPONENT = Regex("[A-Za-z0-9_]{3,20}")
         private val SOURCE = Regex("[a-z_]{1,24}")
+        private const val MAX_PATH = 200
         private const val MAX_CARDS = 20
         private const val MAX_PLY = 1200
         private const val MAX_MOMENT = 40
