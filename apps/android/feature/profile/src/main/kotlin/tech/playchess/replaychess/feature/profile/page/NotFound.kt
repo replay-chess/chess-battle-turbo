@@ -111,13 +111,14 @@ internal fun PlayerNotFound(missing: String?, query: TextFieldState, found: Play
     Column(Modifier.onPage().padding(top = RcSpacing.s16), verticalArrangement = Arrangement.spacedBy(RcSpacing.s12)) {
         val colors = RcTheme.colors
         RcText(
-            if (missing == null) "This Player Is Gone" else "No Player Called $missing",
+            if (missing == null) "No Public Profile" else "No Player Called $missing",
             RcTextRole.Heading,
             Modifier.semantics { heading() },
             color = colors.text,
         )
         RcText(
-            "Check the spelling, or search for the player. Usernames are not case-sensitive.",
+            if (missing == null) "This player has left or hasn’t chosen a username yet. Search for somebody else."
+            else "Check the spelling, or search for the player. Usernames are not case-sensitive.",
             RcTextRole.Body,
             color = colors.textSoft,
         )

@@ -3,6 +3,7 @@ package tech.playchess.replaychess.feature.profile.page
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -23,8 +24,8 @@ import tech.playchess.replaychess.core.data.nav.LocalNavigator
 import tech.playchess.replaychess.core.data.route.AppRoute
 import tech.playchess.replaychess.core.data.route.AppTab
 import tech.playchess.replaychess.core.data.route.ProfileTab
-import tech.playchess.replaychess.core.designsystem.component.RcAction
 import tech.playchess.replaychess.core.designsystem.chart.RcBarRow
+import tech.playchess.replaychess.core.designsystem.component.RcAction
 import tech.playchess.replaychess.core.designsystem.component.RcEmptyCard
 import tech.playchess.replaychess.core.designsystem.component.RcOption
 import tech.playchess.replaychess.core.designsystem.component.RcOverline
@@ -59,8 +60,12 @@ internal fun LazyListScope.games(state: ProfileState, actions: ProfileActions) {
     }
     item("count") {
         val navigator = LocalNavigator.current
-        Row(Modifier.onPage().heightIn(min = RcSize.touchTarget), verticalAlignment = Alignment.CenterVertically) {
-            RcText(countOf(games), RcTextRole.Overline, Modifier.weight(1f), color = RcTheme.colors.textSoft)
+        // At the largest text sizes the link goes below the count.
+        FlowRow(
+            Modifier.onPage().fillMaxWidth().heightIn(min = RcSize.touchTarget), horizontalArrangement = Arrangement.SpaceBetween,
+            itemVerticalAlignment = Alignment.CenterVertically,
+        ) {
+            RcText(countOf(games), RcTextRole.Overline, Modifier.padding(end = RcSpacing.s16), color = RcTheme.colors.textSoft)
             if (state.isOwn && state.isMember) TextLink("Filters and Export", { navigator.push(AppRoute.Games()) })
         }
     }
