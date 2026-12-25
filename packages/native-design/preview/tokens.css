@@ -496,10 +496,12 @@
   :root {
     --rc-text-soft: #1a1a1a;
     --rc-border: rgba(0, 0, 0, 0.3);
+    --rc-border-strong: rgba(0, 0, 0, 0.5);
   }
   :root[data-theme="dark"] {
     --rc-text-soft: #ffffff;
     --rc-border: rgba(255, 255, 255, 0.35);
+    --rc-border-strong: rgba(255, 255, 255, 0.5);
   }
 }
 
@@ -507,6 +509,7 @@
   :root:not([data-theme="light"]) {
     --rc-text-soft: #ffffff;
     --rc-border: rgba(255, 255, 255, 0.35);
+    --rc-border-strong: rgba(255, 255, 255, 0.5);
   }
 }
 

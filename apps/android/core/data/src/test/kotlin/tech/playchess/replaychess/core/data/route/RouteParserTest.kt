@@ -268,6 +268,7 @@ class RouteParserTest {
         "/terms" to AppRoute.Legal(LegalDocument.Terms),
         "/cookies" to AppRoute.Legal(LegalDocument.Cookies),
         "/licenses" to AppRoute.Legal(LegalDocument.Licenses),
+        "/how-we-grade" to AppRoute.HowWeGrade,
     )
 
     // Links that are not paths
@@ -309,7 +310,7 @@ class RouteParserTest {
     @Test
     fun `unknown paths open on our own site only`() {
         for (path in listOf(
-            "/blog/coaching", "/how-we-grade", "/r/8kq2xm7p", "/position/$REF", "/tournament/$REF", "/game/short",
+            "/blog/coaching", "/r/8kq2xm7p", "/position/$REF", "/tournament/$REF", "/game/short",
             "/review/$REF/other", "/openings/eco/z", "/settings/secret", "/practice", "/@ab", "/try/$REF", "/train/bank/x",
         )) {
             assertEquals(path, LinkTarget.SitePage(DEV + path), parser.parse(path))
@@ -337,7 +338,10 @@ class RouteParserTest {
     @Test
     fun `routes without a web address are known`() {
         val without = RouteSamples.all.filter { it.webPath == null }.map { it::class.simpleName }.toSet()
-        assertEquals(setOf("Search", "TrainSession", "AccountMenu"), without)
+        assertEquals(
+            setOf("Search", "TrainSession", "AccountMenu", "BlockedPlayers", "PrivacyChoices", "Report"),
+            without,
+        )
         val sessions = RouteSamples.all.filterIsInstance<AppRoute.TrainSession>().filter { it.webPath == null }
         assertEquals(
             setOf(SessionStart.Weakness::class, SessionStart.Openings::class, SessionStart.Again::class),

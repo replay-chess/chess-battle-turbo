@@ -199,11 +199,22 @@ sealed interface AppRoute {
     @Serializable
     data object ProfileEdit : AppRoute
 
+    /** The report sheet of every feature: `present` it. Signed out it shows the address to write to. */
+    @Serializable
+    data class Report(val target: ReportTarget) : AppRoute
+
     @Serializable
     data object Settings : AppRoute
 
     @Serializable
     data class SettingsDetail(val section: SettingsSection) : AppRoute
+
+    @Serializable
+    data object BlockedPlayers : AppRoute
+
+    /** The sheet with the choice about analytics. The app shell draws it. */
+    @Serializable
+    data object PrivacyChoices : AppRoute
 
     /** The sheet behind the avatar. */
     @Serializable
@@ -240,6 +251,10 @@ sealed interface AppRoute {
 
     @Serializable
     data class Contact(val topic: ContactTopic? = null, val reference: String? = null) : AppRoute
+
+    /** What the move grades mean and where they come from. */
+    @Serializable
+    data object HowWeGrade : AppRoute
 
     @Serializable
     data class Legal(val document: LegalDocument) : AppRoute
