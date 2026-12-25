@@ -8,9 +8,6 @@ import SwiftUI
 struct RootView: View {
     let app: AppModel
     @Environment(\.scenePhase) private var phase
-    /// The key to `AppModel.savePlace`. The system keeps it for the next start, and forgets it when the person closes the app.
-    /// It is there from the start: what changes on the way to the background comes too late to be kept.
-    @SceneStorage("place") private var place: String?
 
     var body: some View {
         let navigator = app.navigator
@@ -40,13 +37,7 @@ struct RootView: View {
                 if let url = activity.webpageURL { app.open(url) }
             }
             // Also at the start: the session can be restored before the first frame.
-            .onChange(of: app.rootInputs, initial: true) {
-                if place != app.placeKey {
-                    app.start(after: place)
-                    place = app.placeKey
-                }
-                app.updateRoot()
-            }
+            .onChange(of: app.rootInputs, initial: true) { app.updateRoot() }
             .task(id: app.services.session.me?.user.ref) { await app.viewerChanged(app.services.session.me?.user.ref) }
             .onChange(of: app.services.prefs.device.consent, initial: true) { _, consent in
                 app.services.analytics.setConsent(consent)

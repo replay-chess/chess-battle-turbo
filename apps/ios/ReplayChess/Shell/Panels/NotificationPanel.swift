@@ -50,7 +50,7 @@ struct NotificationPanel: View {
         if hasFailed {
             Text("Push couldn’t be turned on. Try again in a moment.").rcTextStyle(RCType.ui).foregroundStyle(RCColor.bad)
         }
-        EqualButtons {
+        RCButtonRow {
             RCButton("Not Now", kind: .secondary, fills: true) {
                 app.notificationAsk.refused(now: services.clock.now)
                 navigator.dismiss()
@@ -106,7 +106,7 @@ struct NotificationPanel: View {
         Text("Notifications Are Blocked").rcTextStyle(RCType.heading).foregroundStyle(RCColor.text).accessibilityAddTraits(.isHeader)
         Text("Your phone blocks notifications from ReplayChess. Allow them in Settings, then come back. Everything else works without them.")
             .rcTextStyle(RCType.body).foregroundStyle(RCColor.textSoft)
-        EqualButtons {
+        RCButtonRow {
             RCButton("Done", kind: .secondary, fills: true) { navigator.dismiss() }
             RCButton("Open Settings", fills: true) {
                 if let url = URL(string: UIApplication.openNotificationSettingsURLString) { navigator.openSystemURL(url) }

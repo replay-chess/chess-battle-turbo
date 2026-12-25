@@ -33,10 +33,10 @@ final class AppModel {
     private var closedVersion: String?
     /// The notice of planned work that the person went past, to what works without the server.
     private var passedNotice: String?
-    /// Names the place that this run keeps.
-    let placeKey = UUID().uuidString
-    /// The key of the last run, until the place is used.
-    @ObservationIgnored private var lastPlaceKey: String?
+    /// The system's name for the window. It outlives a start after the system ended the app in the background; after the
+    /// person closed the app by hand there is a new one.
+    @ObservationIgnored var windowID: () -> String? = { UIApplication.shared.connectedScenes.first?.session.persistentIdentifier }
+    @ObservationIgnored private var didRestore = false
 
     /// Whose messages are on the screen.
     private var viewer: String?
@@ -106,9 +106,6 @@ final class AppModel {
                 && services.system.notice?.id != passedNotice)
     }
 
-    /// At the start: what the system kept of the last run. It keeps `placeKey` for the next one.
-    func start(after key: String?) { lastPlaceKey = key }
-
     /// Whenever `rootInputs` change.
     func updateRoot() {
         let next = RootScreen(rootInputs)
@@ -121,8 +118,8 @@ final class AppModel {
             ended = nil
             if let returning, returning.ref == services.session.me?.user.ref, let route = returning.route { navigator.wait(for: route) }
             returning = nil
-            if let lastPlaceKey { restore(lastPlaceKey) }
-            lastPlaceKey = nil
+            if !didRestore { restore() }
+            didRestore = true
         }
         navigator.setRoot(next)
     }
@@ -170,16 +167,16 @@ final class AppModel {
 
     // MARK: The place
 
-    /// Keeps where the person is, for a start after the system ended the app in the background. The system has the key to it
-    /// (`RootView`) and throws that away when the person closes the app by hand: then the app starts at Home.
+    /// Keeps where the person is, for a start after the system ended the app in the background. In another window, so after
+    /// the person closed the app by hand, it does not count: then the app starts at Home.
     func savePlace() {
-        guard navigator.root == .main, let ref = services.session.me?.user.ref else { return }
-        try? services.files.write(navigator.place(id: placeKey, now: services.clock.now), AppPlace.file, of: ref)
+        guard navigator.root == .main, let ref = services.session.me?.user.ref, let window = windowID() else { return }
+        try? services.files.write(navigator.place(window: window, now: services.clock.now), AppPlace.file, of: ref)
     }
 
-    private func restore(_ key: String) {
+    private func restore() {
         guard let ref = services.session.me?.user.ref, let place = services.files.read(AppPlace.self, AppPlace.file, of: ref),
-            place.id == key, place.isFresh(services.clock.now)
+            place.window == windowID(), place.isFresh(services.clock.now)
         else { return }
         navigator.restore(place)
     }

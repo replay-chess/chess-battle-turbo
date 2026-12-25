@@ -56,19 +56,33 @@ final class LiveShellUITests: XCTestCase {
         assertShows("mistakeBank")
         note("back after 15 s in the background, same screen")
 
-        // The system ends the app in the background: the next start continues there. SwiftUI stores the scene a moment later.
+        // The system ends the app in the background: the next start continues there.
         XCUIDevice.shared.press(.home)
-        sleep(5)
+        sleep(3)
         app.terminate()
         start(signsIn: false)
         assertShows("mistakeBank")
         XCTAssertTrue(element("tab-train").isSelected)
         note("after the end of the app: the session and the place are back")
-        element("topbar-back").tap()
-        assertShows("train")
+        closeByHand()
+        start(signsIn: false)
+        assertShows("home")
+        note("after the person closed the app: Home")
 
         try notifications()
         try endOfTheSession()
+    }
+
+    /// The app switcher, and the card of the app away to the top.
+    private func closeByHand() {
+        let bottom = springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.998))
+        let middle = springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        bottom.press(forDuration: 0.1, thenDragTo: middle, withVelocity: .slow, thenHoldForDuration: 1)
+        let card = springboard.otherElements.matching(NSPredicate(format: "identifier BEGINSWITH 'card:tech.playchess.app'")).firstMatch
+        XCTAssertTrue(card.waitForExistence(timeout: 10), "no card in the app switcher")
+        picture("live-switcher")
+        card.swipeUp(velocity: .fast)
+        XCTAssertTrue(app.wait(for: .notRunning, timeout: 10))
     }
 
     private func notifications() throws {

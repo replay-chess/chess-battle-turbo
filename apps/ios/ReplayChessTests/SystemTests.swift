@@ -235,16 +235,17 @@ struct AppModelTests {
         #expect(app.ended == nil)
     }
 
-    @Test("the place of the last run comes back with its key only")
+    @Test("the place of the last run comes back in the same window only")
     func place() async throws {
         let app = try await app("member-default")
         app.navigator.open(.mistakeBank())
+        app.windowID = { "window" }
         app.savePlace()
-        for (kept, route) in [(app.placeKey, AppRoute.mistakeBank()), ("another", .home), (nil, .home)] as [(String?, AppRoute)] {
+        for (window, route) in [("window", AppRoute.mistakeBank()), ("another", .home), (nil, .home)] as [(String?, AppRoute)] {
             let next = AppModel(
                 config: config, options: LaunchOptions(fixtures: "member-default"), parts: AppParts(services: app.services),
                 push: PushCenter())
-            next.start(after: kept)
+            next.windowID = { window }
             next.updateRoot()
             #expect(next.navigator.topRoute == route)
         }

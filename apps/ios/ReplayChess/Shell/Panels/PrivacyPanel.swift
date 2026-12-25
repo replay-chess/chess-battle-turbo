@@ -48,7 +48,7 @@ struct PrivacyPanel: View {
             .padding(.horizontal, -RCSpacing.sheetPadding)
             VStack(spacing: RCSpacing.s8) {
                 RCButton("Save Choices", fills: true) { answer(.save(analytics: analytics)) }
-                EqualButtons {
+                RCButtonRow {
                     RCButton("Reject Non-Essential", kind: .secondary, fills: true) { answer(.reject) }
                     RCButton("Accept All", kind: .secondary, fills: true) { answer(.acceptAll) }
                 }
@@ -82,7 +82,7 @@ struct ConsentCard: View {
                     Text("Analytics (PostHog) stays off unless you allow it.").rcTextStyle(RCType.ui).foregroundStyle(RCColor.textSoft)
                 }
                 // The same weight for both answers.
-                EqualButtons {
+                RCButtonRow {
                     RCButton("Reject Non-Essential", kind: .secondary, fills: true) { answer(.reject) }
                     RCButton("Accept All", kind: .secondary, fills: true) { answer(.acceptAll) }
                 }
@@ -104,38 +104,4 @@ struct ConsentCard: View {
     }
 
     private func answer(_ answer: ConsentAnswers.Answer) { ConsentAnswers(services: services, toasts: app.toasts).give(answer) }
-}
-
-/// Two buttons of the same width beside each other, or below each other where a label would not fit on one line.
-struct EqualButtons<Buttons: View>: View {
-    @ViewBuilder let buttons: Buttons
-
-    var body: some View {
-        ViewThatFits(in: .horizontal) {
-            EqualColumns { buttons }
-            VStack(spacing: RCSpacing.s8) { buttons }
-        }
-    }
-}
-
-/// Equal columns that report the width they need for one line in the widest one.
-private struct EqualColumns: Layout {
-    private let gap: CGFloat = RCSpacing.s8
-
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        let sizes = subviews.map { $0.sizeThatFits(.unspecified) }
-        let gaps = gap * CGFloat(max(0, subviews.count - 1))
-        let needed = (sizes.map(\.width).max() ?? 0) * CGFloat(subviews.count) + gaps
-        return CGSize(width: max(needed, proposal.width.flatMap { $0.isFinite ? $0 : nil } ?? 0), height: sizes.map(\.height).max() ?? 0)
-    }
-
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        guard !subviews.isEmpty else { return }
-        let width = (bounds.width - gap * CGFloat(subviews.count - 1)) / CGFloat(subviews.count)
-        for (i, view) in subviews.enumerated() {
-            view.place(
-                at: CGPoint(x: bounds.minX + CGFloat(i) * (width + gap), y: bounds.minY),
-                proposal: ProposedViewSize(width: width, height: bounds.height))
-        }
-    }
 }
