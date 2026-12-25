@@ -229,7 +229,7 @@ public final class SessionStore: SessionStoreProtocol {
         let ref = me?.user.ref
         let user = await auth.userID()
         if sendsFirst {
-            await run(beforeSignOut)
+            await run(beforeSignOut, stopsLate: false)
             for part in parts { await limited { await part.finish() } }
         }
         await leave()
@@ -243,12 +243,14 @@ public final class SessionStore: SessionStoreProtocol {
         if await auth.userID() != nil { await begin() }
     }
 
-    private func run(_ steps: [@MainActor () async -> Void]) async {
-        for step in steps { await limited(step) }
+    private func run(_ steps: [@MainActor () async -> Void], stopsLate: Bool = true) async {
+        for step in steps { await limited(step, stopsLate: stopsLate) }
     }
 
-    /// Goes on after three seconds; the step itself may still finish.
-    private func limited(_ step: @escaping @MainActor () async -> Void) async {
+    /// Goes on after three seconds. `stopsLate` false: the step itself may still finish. That is for a request that is on
+    /// its way with this person's token, such as the one that takes this phone off the list for notifications. A part that
+    /// sends one thing after the other has to stop, because the next one could go out for the next person.
+    private func limited(_ step: @escaping @MainActor () async -> Void, stopsLate: Bool = true) async {
         let (done, tell) = AsyncStream<Void>.makeStream()
         let work = Task {
             await step()
@@ -260,6 +262,6 @@ public final class SessionStore: SessionStoreProtocol {
         }
         for await _ in done {}
         timer.cancel()
-        work.cancel()
+        if stopsLate { work.cancel() }
     }
 }

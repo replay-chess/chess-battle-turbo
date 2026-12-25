@@ -55,6 +55,28 @@ struct PurchaseTests {
         #expect(store.finished.isEmpty)
     }
 
+    /// The store and the server take their time, and somebody else can be signed in when they answer.
+    @Test func aLateAnswerIsNotForTheNextPerson() async throws {
+        let store = FixtureStore(pause: .milliseconds(60))
+        let app = try await app("new-user", store)
+        let buying = Task { await app.purchases.buy(.monthly, from: .paywall) }
+        while app.purchases.activity == .none { await Task.yield() }
+        app.session.update { $0.user.storeToken = UUID().uuidString }
+        #expect(await buying.value == .cancelled)
+        #expect(!app.session.isMember)
+        #expect(!app.purchases.hasUnsentPurchase, "\"Your payment went through\" would be somebody else’s.")
+        #expect(store.finished.isEmpty, "The purchase waits for the person who paid.")
+    }
+
+    @Test func aLateApprovalQuestionIsNotForTheNextPerson() async throws {
+        let app = try await app("new-user", FixtureStore(.pending, pause: .milliseconds(60)))
+        let buying = Task { await app.purchases.buy(.monthly, from: .paywall) }
+        while app.purchases.activity == .none { await Task.yield() }
+        app.session.update { $0.user.storeToken = UUID().uuidString }
+        _ = await buying.value
+        #expect(!app.purchases.isWaitingForApproval)
+    }
+
     @Test(arguments: [
         (FixtureStore.Behaviour.cancels, PurchaseCenter.Answer.cancelled), (.fails, .failed), (.offline, .offline),
     ])

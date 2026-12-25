@@ -681,6 +681,24 @@ struct SessionStoreTests {
         #expect(part.log.last == "person ref_b")
     }
 
+    /// The request that takes this phone off the server's list may need longer than the person should wait.
+    @Test("sign-out does not wait for a slow last step, and does not stop it either", .timeLimit(.minutes(1)))
+    func slowSignOut() async throws {
+        let store = session(StubAuth(), server.transport())
+        store.onSignOut(before: { [part] in
+            let isStopped = (try? await Task.sleep(for: SessionStore.finishLimit + .milliseconds(400))) == nil
+            part.log.append(isStopped ? "stopped" : "push off")
+        })
+        store.start()
+        #expect(await until { store.me != nil })
+        part.log = []
+        await store.signOut()
+        #expect(store.state == .signedOut)
+        #expect(part.log == ["finish", "person -", "forget ref_a"])
+        try await Task.sleep(for: .milliseconds(800))
+        #expect(part.log.last == "push off")
+    }
+
     @Test("a sign-out without a connection stays a sign-out at the next launch")
     func offlineSignOut() async throws {
         let auth = StubAuth()

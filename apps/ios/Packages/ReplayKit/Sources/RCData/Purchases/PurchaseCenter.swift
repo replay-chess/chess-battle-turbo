@@ -142,7 +142,7 @@ public final class PurchaseCenter {
         switch outcome {
         case .cancelled: return .cancelled
         case .pending:
-            isWaitingForApproval = true
+            isWaitingForApproval = self.accountToken == accountToken
             return .waitingForApproval
         case .bought(let transaction):
             activity = .activating
@@ -206,16 +206,20 @@ public final class PurchaseCenter {
 
     // MARK: The server
 
+    /// Every answer may come after a sign-out, and then it says nothing about whoever is there now. The purchase of the
+    /// person who left waits for them.
     private func send(_ transaction: StoreTransaction) async -> Answer {
+        guard let buyer = accountToken, isMine(transaction) else { return .cancelled }
         let answer: StorePurchase
         do throws(APIError) { answer = try await api.value(.applePurchase(signedTransaction: transaction.signed)) } catch {
-            return refused(transaction, error)
+            return accountToken == buyer ? refused(transaction, error) : .cancelled
         }
         waiting[transaction.id] = nil
         await store.finish(transaction)
+        guard accountToken == buyer else { return .cancelled }
         hasUnsentPurchase = false
         isWaitingForApproval = false
-        await unlock(answer.entitlement)
+        await unlock(answer.entitlement, for: buyer)
         switch answer.purchase.result {
         case .applied, .unknown: return answer.entitlement.entitled ? .active : .nothingToRestore
         case .besideWeb: return .besideOther(web: true)
@@ -248,9 +252,10 @@ public final class PurchaseCenter {
         }
     }
 
-    private func unlock(_ entitlement: Entitlement) async {
+    private func unlock(_ entitlement: Entitlement, for buyer: UUID) async {
         session.update { $0.entitlement = entitlement }
         try? await session.refresh()
+        guard accountToken == buyer else { return }
         // A copy of the server that is a moment behind must not take the membership away again.
         if entitlement.entitled, session.me?.entitlement.entitled == false { session.update { $0.entitlement = entitlement } }
         if entitlement.entitled { await unlocked() }
