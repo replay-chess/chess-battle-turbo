@@ -34,12 +34,10 @@ struct StreakSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: RCSpacing.s16) {
-            HStack(alignment: .center, spacing: RCSpacing.s16) {
-                VStack(alignment: .leading, spacing: RCSpacing.s4) {
-                    Text(verbatim: "\(streak.current)").rcTextStyle(RCType.statNumber).foregroundStyle(RCColor.text)
-                    Text(verbatim: "\(TrainText.plural(streak.current, "day")) in a row · best \(streak.best)")
-                        .rcTextStyle(RCType.ui).foregroundStyle(RCColor.textSoft)
-                }
+            VStack(alignment: .leading, spacing: RCSpacing.s4) {
+                Text(verbatim: "\(streak.current)").rcTextStyle(RCType.statNumber).foregroundStyle(RCColor.text)
+                Text(verbatim: "\(TrainText.plural(streak.current, "day")) in a row · best \(streak.best)")
+                    .rcTextStyle(RCType.ui).foregroundStyle(RCColor.textSoft)
             }
             .accessibilityElement(children: .combine)
             WeekDots(days: streak.week, label: streak.aria)

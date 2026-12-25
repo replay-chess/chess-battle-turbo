@@ -58,7 +58,7 @@ struct PictureTests {
         profile.preliminary = [
             .init(pattern: "pin", label: "Missed pins", seenIn: 3, of: 12), .init(pattern: "threat", label: "Missed threats", seenIn: 5, of: 12),
         ]
-        try await shoot("weakness-preliminary", services) { InsufficientView(profile: profile, model: model).padding(16) }
+        try await shoot("weakness-preliminary", height: 860, services) { InsufficientView(profile: profile, model: model).padding(16) }
     }
 
     @Test func others() async throws {

@@ -237,10 +237,6 @@ struct DoneBlock: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: RCSpacing.s12) {
-            if RCArt.sessionDone.isAvailable {
-                RCArt.sessionDone.image.resizable().scaledToFit().frame(width: RCArt.sessionDone.size, height: RCArt.sessionDone.size)
-                    .frame(maxWidth: .infinity).accessibilityHidden(true)
-            }
             RCBanner(text, kind: .good)
             if isSaving { Text("Saving your results…").rcTextStyle(RCType.ui).foregroundStyle(RCColor.textSoft) }
             if let note { Text(verbatim: note).rcTextStyle(RCType.ui).foregroundStyle(RCColor.textSoft) }
