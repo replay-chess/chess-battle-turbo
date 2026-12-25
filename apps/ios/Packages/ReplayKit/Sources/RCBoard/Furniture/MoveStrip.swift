@@ -60,8 +60,13 @@ public struct RCMoveStrip: View {
         HStack(spacing: 0) {
             ScrollViewReader { scroll in
                 ScrollView(.horizontal) {
-                    LazyHStack(spacing: RCSpacing.s2) {
-                        ForEach(moves) { cell($0).id($0.ply) }
+                    Group {
+                        // A lazy row only guesses its width, and a jump to the last move of a game can end short of it.
+                        if moves.count <= Self.wholeRow {
+                            HStack(spacing: RCSpacing.s2) { cells }
+                        } else {
+                            LazyHStack(spacing: RCSpacing.s2) { cells }
+                        }
                     }
                     .padding(.horizontal, RCSpacing.s8)
                 }
@@ -70,13 +75,6 @@ public struct RCMoveStrip: View {
                 .onChange(of: current) { show(current, in: scroll, isAnimated: true) }
                 .onChange(of: moves.count) { show(current, in: scroll, isAnimated: true) }
                 .onAppear { show(current, in: scroll, isAnimated: false) }
-                .task {
-                    // Cells get their real width only when they are drawn: the first jump can end beside the move.
-                    for _ in 0..<2 {
-                        try? await Task.sleep(for: .milliseconds(60))
-                        show(current, in: scroll, isAnimated: false)
-                    }
-                }
             }
             if let onList {
                 RCRule(RCColor.border, axis: .vertical)
@@ -89,6 +87,10 @@ public struct RCMoveStrip: View {
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Moves")
     }
+
+    private static let wholeRow = 200
+
+    private var cells: some View { ForEach(moves) { cell($0).id($0.ply) } }
 
     private var height: CGFloat { style == .game ? RCSize.touchTarget : RCSize.buttonLarge }
 
