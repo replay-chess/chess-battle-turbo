@@ -22,6 +22,7 @@ struct AppStoreClientTests {
     @Test("three plans, the price as the store writes it, and the free week")
     func products() async throws {
         let products = try await store.products()
+        try #require(products.count == 3)
         #expect(products.map(\.plan) == [.monthly, .yearly, .lifetime])
         #expect(products.map(\.price) == ["$5.00", "$50.00", "$200.00"])
         #expect(products.map(\.trialDays) == [7, 7, nil])

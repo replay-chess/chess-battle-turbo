@@ -12,7 +12,13 @@ public actor AppStoreClient: StoreClient {
 
     public func products() async throws(StoreError) -> [StoreProduct] {
         do {
-            for product in try await Product.products(for: ids.values) {
+            var found = try await Product.products(for: ids.values)
+            if found.isEmpty, known.isEmpty {
+                // The first question after a start can come before the store on the phone is ready: nothing, and no error.
+                try? await Task.sleep(for: .seconds(1))
+                found = try await Product.products(for: ids.values)
+            }
+            for product in found {
                 if let plan = StorePlan(productID: product.id) { known[plan] = product }
             }
         } catch { throw Self.failure(error) }
