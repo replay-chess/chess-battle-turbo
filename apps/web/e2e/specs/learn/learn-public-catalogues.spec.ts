@@ -68,7 +68,15 @@ test.describe("public Learn catalogues @p8 @smoke @public", () => {
       await expect(page.locator("h1"), `${p.path}: one h1 in the DOM`).toHaveCount(1);
       const description = await page.locator('meta[name="description"]').getAttribute("content");
       expect((description ?? "").length, `${p.path}: a meta description`).toBeGreaterThan(40);
-      await expect(page.getByTestId("mkt-nav").first(), `${p.path}: the marketing header`).toBeVisible();
+      // fix-r20 item 8: on a phone the position page replaces the marketing header with its own back bar (Phase 8 board
+      // V3TryPosition phone: LearnBoardFrame hides the header below the tab-bar breakpoint when a page brings a phone bar).
+      const phoneBar = page.getByTestId("position-phone-bar");
+      if (p.path.startsWith("/legends/positions/") && (await phoneBar.isVisible())) {
+        await expect(page.getByTestId("mkt-nav").first(), `${p.path}: the phone bar instead of the header`).toBeHidden();
+        await expect(phoneBar.getByRole("link", { name: "Back to all positions" })).toHaveAttribute("href", "/legends/positions");
+      } else {
+        await expect(page.getByTestId("mkt-nav").first(), `${p.path}: the marketing header`).toBeVisible();
+      }
       await expect(page.locator("[data-rc-nav]"), `${p.path}: no app navigation`).toHaveCount(0);
     });
   }
