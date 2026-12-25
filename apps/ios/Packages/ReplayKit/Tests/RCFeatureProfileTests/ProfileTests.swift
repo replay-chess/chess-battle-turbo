@@ -72,6 +72,28 @@ struct ProfileTextTests {
     }
 }
 
+/// The fixtures, with every other player private: the server then sends the name and the rating only.
+actor PrivatePlayers: APIClientProtocol {
+    private let fixtures: any APIClientProtocol
+    private(set) var asked: [String] = []
+
+    init(_ fixtures: any APIClientProtocol) { self.fixtures = fixtures }
+
+    func send<Value: Decodable & Sendable>(_ request: APIRequest<Value>) async throws(APIError) -> APIResponse<Value> {
+        asked.append(request.path)
+        var answer = try await fixtures.send(request)
+        guard var profile = answer.value as? PlayerProfile else { return answer }
+        profile.access = .limited
+        profile.overview = nil
+        profile.player.bio = nil
+        if let limited = profile as? Value { answer.value = limited }
+        return answer
+    }
+
+    func data(_ request: APIRequest<Data>) async throws(APIError) -> APIResponse<Data> { try await fixtures.data(request) }
+    nonisolated func events(_ request: APIRequest<ServerSentEvent>) -> AsyncThrowingStream<ServerSentEvent, any Error> { fixtures.events(request) }
+}
+
 @MainActor
 @Suite("A profile's page")
 struct ProfileModelTests {
@@ -103,6 +125,19 @@ struct ProfileModelTests {
         #expect(!model.isBlocked)
     }
 
+    @Test("a private player shows a name and a rating, and nothing else is asked for")
+    func privatePlayer() async throws {
+        let fixtures = try await AppServices.loadedFixtures("member-default")
+        let server = PrivatePlayers(fixtures.api)
+        let services = AppServices(config: fixtures.config, api: server, session: fixtures.session, prefs: fixtures.prefs)
+        let model = ProfileModel(who: .username("tal_fan_77"), services: services)
+        await model.load()
+        #expect(model.isLimited && model.online == nil && !model.isSelf)
+        #expect(model.profile?.player.headline?.rating != nil)
+        let asked = await server.asked
+        #expect(asked == ["/api/players/tal_fan_77", "/api/players/tal_fan_77/me"])
+    }
+
     @Test("their own public page is not somebody else's")
     func asOthers() async throws {
         let services = try await AppServices.loadedFixtures("member-default")
@@ -129,7 +164,9 @@ struct ProfileModelTests {
         #expect(games.rows?.isEmpty == false)
         #expect(games.total == 52)
         games.outcome = .win
-        await games.load()
+        for _ in 0..<400 where games.isLoading || games.rows?.contains(where: { $0.result != .win }) != false {
+            try? await Task.sleep(for: .milliseconds(5))
+        }
         #expect(games.rows?.allSatisfy { $0.result == .win } == true)
     }
 }
