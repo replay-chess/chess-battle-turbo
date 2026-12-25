@@ -222,3 +222,8 @@ extension PreferencesStoreProtocol {
         Binding { self.value[keyPath: path] } set: { value in self.update { $0[keyPath: path] = value } }
     }
 }
+
+extension RCType {
+    /// The name of a row or a card: like the title of a page, and it grows with the person's text size.
+    static let rowTitle = RCType.buttonAuth
+}

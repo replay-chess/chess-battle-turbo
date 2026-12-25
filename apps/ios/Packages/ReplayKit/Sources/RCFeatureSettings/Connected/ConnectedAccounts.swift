@@ -71,7 +71,7 @@ private struct ProviderCard<Content: View>: View {
 
     @ViewBuilder private var head: some View {
         RCTag(provider.title, size: .medium)
-        Text(verbatim: title).rcTextStyle(RCType.navTitle).foregroundStyle(RCColor.text).lineLimit(1)
+        Text(verbatim: title).rcTextStyle(RCType.rowTitle).foregroundStyle(RCColor.text).lineLimit(1)
     }
 
     private var state: some View { RCTag(tag.title, tone: tag.tone) }
@@ -216,7 +216,7 @@ private struct FoundAccount: View {
             HStack(spacing: RCSpacing.s12) {
                 RCAvatarView(found.profile.displayUsername, seed: found.profile.username, size: RCSize.avatarM).accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: RCSpacing.s2) {
-                    Text(verbatim: found.profile.displayUsername).rcTextStyle(RCType.navTitle).foregroundStyle(RCColor.text)
+                    Text(verbatim: found.profile.displayUsername).rcTextStyle(RCType.rowTitle).foregroundStyle(RCColor.text)
                     Text(verbatim: facts).rcTextStyle(RCType.axis).foregroundStyle(RCColor.textSoft)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)

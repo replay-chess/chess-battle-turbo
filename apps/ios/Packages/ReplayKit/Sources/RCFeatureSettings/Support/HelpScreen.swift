@@ -104,7 +104,7 @@ struct HelpScreen: View {
                     RCCard(action: (item.title, { follow(item) })) {
                         VStack(alignment: .leading, spacing: RCSpacing.s4) {
                             overline(item.label)
-                            Text(verbatim: item.title).rcTextStyle(RCType.navTitle).foregroundStyle(RCColor.text)
+                            Text(verbatim: item.title).rcTextStyle(RCType.rowTitle).foregroundStyle(RCColor.text)
                             Text(verbatim: item.body).rcTextStyle(RCType.ui).foregroundStyle(RCColor.textSoft)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)

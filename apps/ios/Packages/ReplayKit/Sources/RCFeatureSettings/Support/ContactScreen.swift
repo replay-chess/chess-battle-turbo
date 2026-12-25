@@ -6,6 +6,7 @@ import SwiftUI
 struct ContactScreen: View {
     @Environment(\.services) private var services
     @Environment(\.navigator) private var navigator
+    @Environment(\.dynamicTypeSize) private var textSize
     @State private var form = ContactForm()
     @State private var isSending = false
     @State private var problem: String?
@@ -49,7 +50,9 @@ struct ContactScreen: View {
     }
 
     private func fact(_ name: String, @ViewBuilder value: () -> some View) -> some View {
-        HStack(spacing: RCSpacing.s12) {
+        let layout = textSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0)) : AnyLayout(HStackLayout(spacing: RCSpacing.s12))
+        return layout {
             Text(verbatim: name).rcTextStyle(RCType.overline).foregroundStyle(RCColor.textSoft).frame(minWidth: 72, alignment: .leading)
             value()
         }
@@ -66,7 +69,7 @@ struct ContactScreen: View {
 
     private var fields: some View {
         VStack(alignment: .leading, spacing: RCSpacing.s16) {
-            Text(verbatim: "Send a Message").rcTextStyle(RCType.navTitle).foregroundStyle(RCColor.text).accessibilityAddTraits(.isHeader)
+            Text(verbatim: "Send a Message").rcTextStyle(RCType.rowTitle).foregroundStyle(RCColor.text).accessibilityAddTraits(.isHeader)
             RCField("Name", error: showsMissing && form.trimmedName.isEmpty ? "Enter your name." : nil) {
                 RCTextField("", text: $form.name)
                     #if os(iOS)

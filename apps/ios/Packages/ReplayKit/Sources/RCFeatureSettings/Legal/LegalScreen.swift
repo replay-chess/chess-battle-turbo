@@ -121,7 +121,7 @@ private struct LegalSectionView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: RCSpacing.s12) {
-            Text(verbatim: "\(number). \(section.title)").rcTextStyle(RCType.navTitle).foregroundStyle(RCColor.text).accessibilityAddTraits(.isHeader)
+            Text(verbatim: "\(number). \(section.title)").rcTextStyle(RCType.rowTitle).foregroundStyle(RCColor.text).accessibilityAddTraits(.isHeader)
             ForEach(Array(section.blocks.enumerated()), id: \.offset) { _, block in
                 switch block {
                 case .paragraph(let runs): words(runs)

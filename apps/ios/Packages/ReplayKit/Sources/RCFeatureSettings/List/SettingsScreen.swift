@@ -182,7 +182,7 @@ private struct SettingsList: View {
                     RCAvatarView(me.user.name, seed: me.user.ref, url: me.user.avatarUrl.flatMap(URL.init(string:)), size: RCSize.touchTarget)
                         .accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: RCSpacing.s2) {
-                        Text(verbatim: me.user.name).rcTextStyle(RCType.navTitle).foregroundStyle(RCColor.text)
+                        Text(verbatim: me.user.name).rcTextStyle(RCType.rowTitle).foregroundStyle(RCColor.text)
                         Text(verbatim: SettingsSummary.membership(me.entitlement)).rcTextStyle(RCType.axis).foregroundStyle(RCColor.textSoft)
                     }
                     .multilineTextAlignment(.leading)
@@ -256,7 +256,7 @@ struct SettingsLink: View {
             HStack(spacing: RCSpacing.s12) {
                 if let icon { icon.scaled(size: RCSize.iconControlBar, weight: .row).foregroundStyle(RCColor.text).frame(width: RCSize.iconTab) }
                 VStack(alignment: .leading, spacing: 0) {
-                    Text(verbatim: title).rcTextStyle(RCType.navTitle).foregroundStyle(RCColor.text)
+                    Text(verbatim: title).rcTextStyle(RCType.rowTitle).foregroundStyle(RCColor.text)
                     if let note { Text(verbatim: note).rcTextStyle(RCType.ui).foregroundStyle(RCColor.textSoft) }
                 }
                 .multilineTextAlignment(.leading)

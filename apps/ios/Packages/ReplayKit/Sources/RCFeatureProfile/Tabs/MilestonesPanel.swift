@@ -51,7 +51,7 @@ struct MilestoneRow: View {
             VStack(alignment: .leading, spacing: RCSpacing.s2) {
                 Text(verbatim: item.achievedAt.map(ProfileText.day) ?? "\(item.progress) / \(item.target)").rcTextStyle(RCType.overline)
                     .foregroundStyle(RCColor.textSoft)
-                Text(verbatim: item.title).rcTextStyle(RCType.navTitle).foregroundStyle(RCColor.text)
+                Text(verbatim: item.title).rcTextStyle(RCType.rowTitle).foregroundStyle(RCColor.text)
                 if let detail = item.detail { Text(verbatim: detail).rcTextStyle(RCType.ui).foregroundStyle(RCColor.textSoft) }
                 if !isReached {
                     RCProgressBar(Double(item.progress) / Double(max(1, item.target)), label: "\(item.progress) of \(item.target)")

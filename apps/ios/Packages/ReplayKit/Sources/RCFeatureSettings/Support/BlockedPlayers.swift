@@ -45,7 +45,7 @@ struct BlockedPlayersScreen: View {
             RCAvatarView(player.displayName, seed: player.username ?? player.displayName, url: player.avatarUrl.flatMap(URL.init(string:)), size: RCSize.avatarM)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: RCSpacing.s2) {
-                Text(verbatim: player.displayName).rcTextStyle(RCType.navTitle).foregroundStyle(RCColor.text)
+                Text(verbatim: player.displayName).rcTextStyle(RCType.rowTitle).foregroundStyle(RCColor.text)
                 Text(verbatim: "Blocked \(player.blockedAt.formatted(.dateTime.day().month(.abbreviated).year().locale(Locale(identifier: "en_GB"))))")
                     .rcTextStyle(RCType.axis).foregroundStyle(RCColor.textSoft)
             }

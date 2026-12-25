@@ -22,6 +22,7 @@ private struct AccountPage: View {
     @Environment(\.navigator) private var navigator
     @Environment(\.toasts) private var toasts
     @Environment(\.screenActive) private var isActive
+    @Environment(\.dynamicTypeSize) private var textSize
     @State private var sheet: Sheet?
     @State private var isDeleting = false
     /// Two sheets cannot be open at the same time: the second one waits until the first is gone.
@@ -70,7 +71,7 @@ private struct AccountPage: View {
             }
         }
         .rcSheet(
-            isPresented: $isDeleting, title: "Can't be undone", height: .large,
+            isPresented: $isDeleting, title: textSize.isAccessibilitySize ? "Delete" : "Can't be undone", height: .large,
             onClosed: {
                 if renamesNext { sheet = .username }
                 renamesNext = false

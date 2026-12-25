@@ -140,3 +140,8 @@ extension MilestoneItem {
         }
     }
 }
+
+extension RCType {
+    /// The name of a row or a card: like the title of a page, and it grows with the person's text size.
+    static let rowTitle = RCType.buttonAuth
+}

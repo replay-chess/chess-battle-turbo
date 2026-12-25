@@ -56,7 +56,7 @@ struct BoardSettings: View {
         .showsPreferencesSync()
     }
 
-    private var columns: Int { textSize.isAccessibilitySize ? 2 : isSplit ? 4 : 2 }
+    private var columns: Int { textSize.isAccessibilitySize ? 1 : isSplit ? 4 : 2 }
 
     /// The Opera Game after 9…b5.
     private static let position = "rn2kb1r/p3qppp/2p2n2/1p2p1B1/2B1P3/1QN5/PPP2PPP/R3K2R w KQkq - 0 10"

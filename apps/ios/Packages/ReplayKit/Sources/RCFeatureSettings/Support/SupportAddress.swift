@@ -24,7 +24,8 @@ struct SupportMailLink: View {
         Button {
             navigator.openSystemURL(SupportAddress.url(subject: subject))
         } label: {
-            Text(verbatim: SupportAddress.mail).rcTextStyle(RCType.body).underline().foregroundStyle(RCColor.text)
+            // A line may end after the @ only.
+            Text(verbatim: SupportAddress.mail.replacingOccurrences(of: "@", with: "@\u{200B}")).rcTextStyle(RCType.body).underline().foregroundStyle(RCColor.text)
                 .frame(minHeight: RCSize.touchTarget).contentShape(.rect)
         }
         .buttonStyle(.plain)

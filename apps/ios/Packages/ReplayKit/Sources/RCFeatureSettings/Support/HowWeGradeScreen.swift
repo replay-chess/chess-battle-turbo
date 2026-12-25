@@ -42,7 +42,7 @@ struct HowWeGradeScreen: View {
                 HStack(alignment: .top, spacing: RCSpacing.s12) {
                     RCGradeBadge(label.grade, size: 28).accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: RCSpacing.s2) {
-                        Text(verbatim: label.name).rcTextStyle(RCType.navTitle).foregroundStyle(RCColor.text)
+                        Text(verbatim: label.name).rcTextStyle(RCType.rowTitle).foregroundStyle(RCColor.text)
                         Text(verbatim: label.text).rcTextStyle(RCType.buttonSecondary).foregroundStyle(RCColor.textSoft)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -88,7 +88,7 @@ struct HowWeGradeScreen: View {
     }
 
     private func heading(_ text: String) -> some View {
-        Text(verbatim: text).rcTextStyle(RCType.navTitle).foregroundStyle(RCColor.text).accessibilityAddTraits(.isHeader)
+        Text(verbatim: text).rcTextStyle(RCType.rowTitle).foregroundStyle(RCColor.text).accessibilityAddTraits(.isHeader)
     }
 
     private func paragraphs(_ texts: [String]) -> some View {

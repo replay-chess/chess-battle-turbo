@@ -214,8 +214,11 @@ struct EditProfileScreen: View {
 
     private func footer(_ model: EditProfileModel) -> some View {
         VStack(alignment: .leading, spacing: RCSpacing.s8) {
-            Text(verbatim: model.status).rcTextStyle(RCType.ui).foregroundStyle(model.phase == .failed ? RCColor.bad : RCColor.textSoft)
-                .accessibilityIdentifier("edit-status")
+            // Large letters: the page needs the room, and the button's look says the same.
+            if !textSize.isAccessibilitySize || model.phase == .failed {
+                Text(verbatim: model.status).rcTextStyle(RCType.ui).foregroundStyle(model.phase == .failed ? RCColor.bad : RCColor.textSoft)
+                    .accessibilityIdentifier("edit-status")
+            }
             RCButton("Save Changes", size: .large, fills: true, isLoading: model.phase == .saving, loadingTitle: "Saving…") {
                 Task {
                     if await model.save() { toasts?.show("Profile saved", kind: .success) }

@@ -14,7 +14,7 @@ struct StatsPanel: View {
         VStack(alignment: .leading, spacing: RCSpacing.s16) {
             VStack(alignment: .leading, spacing: RCSpacing.s8) {
                 overline("\(pool.title) · last 90 days")
-                RCSegmented(model.pools, selection: Binding { model.currentPool } set: { model.pool = $0 }, isCompact: true) { $0.title }
+                PoolPicker(model: model)
             }
             switch model.stats[pool] {
             case .loaded(let stats): content(stats)
@@ -171,6 +171,21 @@ struct ResultTiles: View {
                 .overlay { Rectangle().strokeBorder(RCColor.border, lineWidth: RCStroke.hairline).padding(-RCStroke.hairline / 2) }
                 .accessibilityElement(children: .combine)
             }
+        }
+    }
+}
+
+/// Bullet, blitz, rapid: side by side, or a menu when the letters are too large for that.
+struct PoolPicker: View {
+    let model: ProfileModel
+    @Environment(\.dynamicTypeSize) private var textSize
+
+    var body: some View {
+        let pool = Binding { model.currentPool } set: { model.pool = $0 }
+        if textSize.isAccessibilitySize {
+            RCSelect(model.pools, selection: pool) { $0.title }.accessibilityLabel("Time control")
+        } else {
+            RCSegmented(model.pools, selection: pool, isCompact: true) { $0.title }
         }
     }
 }

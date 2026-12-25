@@ -24,10 +24,10 @@ struct ProfileHeader: View {
             if model.isOwn, profile.states.notLinked {
                 RCButton("Link Chess.com or Lichess", icon: .settingsConnections, kind: .secondary, size: .small) { navigator.push(.settings(.connected)) }
             } else if !model.isLimited, !player.linked.isEmpty {
-                RCFlow(spacing: RCSpacing.s16, rowSpacing: RCSpacing.s4) {
-                    ForEach(player.linked, id: \.provider) { linked in
-                        Text(verbatim: "\(linked.provider.displayName) \(linked.username)").rcTextStyle(RCType.axis).foregroundStyle(RCColor.textSoft)
-                    }
+                if textSize.isAccessibilitySize {
+                    VStack(alignment: .leading, spacing: RCSpacing.s4) { linked }
+                } else {
+                    RCFlow(spacing: RCSpacing.s16, rowSpacing: RCSpacing.s4) { linked }
                 }
             }
             actions
@@ -35,6 +35,12 @@ struct ProfileHeader: View {
         .padding(.horizontal, RCSpacing.screenMargin)
         .padding(.top, RCSpacing.s8)
         .padding(.bottom, RCSpacing.s12)
+    }
+
+    private var linked: some View {
+        ForEach(player.linked, id: \.provider) { linked in
+            Text(verbatim: "\(linked.provider.displayName) \(linked.username)").rcTextStyle(RCType.axis).foregroundStyle(RCColor.textSoft)
+        }
     }
 
     private var identity: some View {
@@ -111,7 +117,7 @@ struct GuestCard: View {
     var body: some View {
         RCCard {
             VStack(alignment: .leading, spacing: RCSpacing.s12) {
-                Text(verbatim: "Play \(name) From a Legend Position").rcTextStyle(RCType.navTitle).foregroundStyle(RCColor.text)
+                Text(verbatim: "Play \(name) From a Legend Position").rcTextStyle(RCType.rowTitle).foregroundStyle(RCColor.text)
                 Text(verbatim: "ReplayChess coaches you from your own games. Create an account to challenge \(name) and keep your history.")
                     .rcTextStyle(RCType.buttonSecondary).foregroundStyle(RCColor.textSoft)
                 RCButton("Start Coaching", fills: true) { navigator.present(.signUp) }

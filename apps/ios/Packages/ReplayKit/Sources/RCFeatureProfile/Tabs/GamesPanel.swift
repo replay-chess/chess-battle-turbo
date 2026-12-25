@@ -94,10 +94,15 @@ struct GamesPanel: View {
     @Bindable var games: PlayerGames
     let model: ProfileModel
     @Environment(\.navigator) private var navigator
+    @Environment(\.dynamicTypeSize) private var textSize
 
     var body: some View {
         LazyVStack(alignment: .leading, spacing: 0) {
-            RCSegmented(PlayerGames.Outcome.allCases, selection: $games.outcome) { $0.rawValue }
+            if textSize.isAccessibilitySize {
+                RCSelect(PlayerGames.Outcome.allCases, selection: $games.outcome) { $0.rawValue }.accessibilityLabel("Results")
+            } else {
+                RCSegmented(PlayerGames.Outcome.allCases, selection: $games.outcome) { $0.rawValue }
+            }
             HStack {
                 Text(verbatim: count).rcTextStyle(RCType.overline).foregroundStyle(RCColor.textSoft)
                 Spacer(minLength: RCSpacing.s8)

@@ -72,7 +72,7 @@ struct OverviewPanel: View {
         if let overview = profile.overview {
             RCCard {
                 VStack(alignment: .leading, spacing: RCSpacing.s12) {
-                    Text(verbatim: "Strengths and Weaknesses").rcTextStyle(RCType.navTitle).foregroundStyle(RCColor.text)
+                    Text(verbatim: "Strengths and Weaknesses").rcTextStyle(RCType.rowTitle).foregroundStyle(RCColor.text)
                         .accessibilityAddTraits(.isHeader)
                     if let facts = overview.strengths {
                         fact("Costs you most", facts.costsMost)
@@ -105,7 +105,7 @@ struct OverviewPanel: View {
     private var bringHistory: some View {
         RCCard {
             VStack(alignment: .leading, spacing: RCSpacing.s12) {
-                Text(verbatim: "Bring Your History").rcTextStyle(RCType.navTitle).foregroundStyle(RCColor.text)
+                Text(verbatim: "Bring Your History").rcTextStyle(RCType.rowTitle).foregroundStyle(RCColor.text)
                 Text(verbatim: "Link Chess.com or Lichess and the coach reads every game you have played there.")
                     .rcTextStyle(RCType.buttonSecondary).foregroundStyle(RCColor.textSoft)
                 RCButton("Link an Account", kind: .secondary) { navigator.push(.settings(.connected)) }
@@ -165,7 +165,7 @@ struct RatingCard: View {
                 }
                 .accessibilityElement(children: .combine)
                 .accessibilityLabel(rating.map { "\(pool.title) rating \($0.rating), peak \($0.peak)" } ?? "No \(pool.title) rating yet")
-                RCSegmented(model.pools, selection: Binding { model.currentPool } set: { model.pool = $0 }, isCompact: true) { $0.title }
+                PoolPicker(model: model)
                 chart(pool, history)
             }
         }
