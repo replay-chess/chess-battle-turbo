@@ -118,8 +118,14 @@ interface RcOverlays {
 
     fun dialog(dialog: RcDialog)
 
-    /** A bottom sheet. [title] is shown in capitals; null: only the grabber. The content closes it with [closeSheet]. */
+    /**
+     * A bottom sheet with the margins and the scrolling of `RcSheet`. [title] is shown in capitals; null: only the grabber and the
+     * close button. The content closes it with [closeSheet].
+     */
     fun sheet(title: String?, content: @Composable () -> Unit)
+
+    /** The same. With [scrolls] false the content, such as a lazy list, scrolls itself and sets its own margins. */
+    fun sheet(title: String?, scrolls: Boolean, content: @Composable () -> Unit) = sheet(title, content)
 
     fun closeSheet()
 
