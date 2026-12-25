@@ -91,7 +91,7 @@ struct PositionsSection: View {
             if model.available(at: now).isEmpty {
                 RCEmptyState(
                     "No positions yet", message: "The legend positions are being prepared. Meet the legends in the meantime.",
-                    art: .entryLegend, primary: .init("Browse Legends", run: openLegends))
+                    art: .legend, primary: .init("Browse Legends", run: openLegends))
             } else if isWide {
                 HStack(alignment: .top, spacing: RCSpacing.s24) {
                     preview.frame(width: min(RCSize.maxBoardReview, width * 0.52))

@@ -186,7 +186,7 @@ struct LessonCompleteRoute: View {
         } else if error.code == .notFound {
             RCEmptyState(
                 "We Couldn’t Find That Lesson", message: "It may have moved. The legends and their positions are still there.",
-                art: .entryLesson, primary: .init("Browse Legends") { navigator.replace(.legends) })
+                art: .error404, primary: .init("Browse Legends") { navigator.replace(.legends) })
         } else {
             LoadFailure(title: "The Lesson Didn’t Load", message: "Something went wrong on our side. Try again in a moment.")
                 .view(error) { await load() }

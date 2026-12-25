@@ -67,7 +67,7 @@ struct LegendsSection: View {
             if legends.isEmpty {
                 RCEmptyState(
                     "No Legends Yet", message: "The legends are being prepared. The legend positions are ready to play.",
-                    art: .entryLegend, primary: .init("Legend Positions", run: openPositions))
+                    art: .legend, primary: .init("Legend Positions", run: openPositions))
             } else {
                 tools.searchAnchor()
                 Text(verbatim: LearnText.count(model.shown.count, "legend")).rcTextStyle(RCType.axis).foregroundStyle(RCColor.textSoft)

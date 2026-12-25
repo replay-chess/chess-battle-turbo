@@ -41,7 +41,7 @@ struct DrillScreen: View {
             if error.code == .notFound {
                 RCEmptyState(
                     "We Couldn’t Find That Opening", message: "It may have moved. Search the catalogue by name, ECO code or moves.",
-                    art: .entryOpenings, primary: .init("Browse Openings") { navigator.replace(.openings) })
+                    art: .error404, primary: .init("Browse Openings") { navigator.replace(.openings) })
             } else {
                 LoadFailure(title: "The Drill Didn’t Load", message: "Something went wrong on our side. Try again in a moment.")
                     .view(error) { await load(reload: true) }

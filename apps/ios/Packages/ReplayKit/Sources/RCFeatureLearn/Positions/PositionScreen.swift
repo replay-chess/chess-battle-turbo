@@ -88,7 +88,7 @@ struct PositionScreen: View {
                 RCEmptyState(
                     "Position not found",
                     message: "This link may be old, or the position was removed. The other legend positions are still there.",
-                    art: .entryLegend, primary: .init("Back to Positions") { navigator.replace(.legendPositions) })
+                    art: .error404, primary: .init("Back to Positions") { navigator.replace(.legendPositions) })
             } else {
                 LoadFailure(title: "Failed to fetch the position", message: "The position server didn’t answer. Your connection looks fine.")
                     .view(error) { await load(reload: true) }

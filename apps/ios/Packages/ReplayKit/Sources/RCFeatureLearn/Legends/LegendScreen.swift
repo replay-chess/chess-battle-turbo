@@ -76,7 +76,7 @@ struct LegendScreen: View {
                 RCEmptyState(
                     "Legend not found",
                     message: "This link may be old, or the legend is not in the catalogue. The other legends are still there.",
-                    art: .entryLegend, primary: .init("Back to Legends") { navigator.popToRoot() })
+                    art: .error404, primary: .init("Back to Legends") { navigator.popToRoot() })
             } else {
                 LoadFailure(title: "Failed to fetch the legend", message: "The catalogue server didn’t answer. Your connection looks fine.")
                     .view(error) { await load(reload: true) }
