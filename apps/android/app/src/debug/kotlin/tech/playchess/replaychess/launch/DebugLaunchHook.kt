@@ -17,9 +17,10 @@ import kotlinx.serialization.json.Json
 import tech.playchess.replaychess.core.board.gallery.GalleryActivity
 import tech.playchess.replaychess.core.data.auth.AuthProvider
 import tech.playchess.replaychess.core.data.auth.TicketSignIn
-import tech.playchess.replaychess.core.data.route.AppRoute
 import tech.playchess.replaychess.core.data.di.AppScope
+import tech.playchess.replaychess.core.data.route.AppRoute
 import tech.playchess.replaychess.core.data.service.LaunchOptions
+import tech.playchess.replaychess.core.data.service.PreferencesStore
 import tech.playchess.replaychess.core.data.service.SessionState
 import tech.playchess.replaychess.core.data.service.SessionStore
 import javax.inject.Inject
@@ -42,6 +43,7 @@ import javax.inject.Inject
  * has no address, as JSON of its `AppRoute`.
  *
  * `--es rc_moment ended` ends the session a few seconds after the start without asking for it, as an expired one does.
+ * `--es rc_moment consent` asks about analytics again, which a scenario has answered.
  *
  * `-S` stops the app first: a scenario and the server are chosen once per process.
  */
@@ -50,6 +52,7 @@ internal class DebugLaunchHook @Inject constructor(
     private val tickets: Lazy<TicketSignIn>,
     private val auth: Lazy<AuthProvider>,
     private val session: Lazy<SessionStore>,
+    private val preferences: Lazy<PreferencesStore>,
     @param:AppScope private val scope: CoroutineScope,
     @param:ApplicationContext private val context: Context,
 ) : LaunchHook {
@@ -62,7 +65,13 @@ internal class DebugLaunchHook @Inject constructor(
         options.store = intent.getStringExtra("rc_store")?.takeIf(String::isNotBlank)
         options.socketScript = intent.getStringExtra("rc_socket")?.takeIf(String::isNotBlank)
         intent.getStringExtra("rc_ticket")?.takeIf(String::isNotBlank)?.let { tickets.get().start(it) }
-        if (intent.getStringExtra("rc_moment") == "ended") endSession()
+        when (intent.getStringExtra("rc_moment")) {
+            "ended" -> endSession()
+            "consent" -> scope.launch {
+                delay(MOMENT_MILLIS)
+                preferences.get().updateDevice { it.copy(consentAnsweredAt = null) }
+            }
+        }
         val route = intent.getStringExtra("rc_route")?.takeIf(String::isNotBlank)
         if (route != null && GalleryActivity.open(context, route)) return null
         return route
@@ -81,7 +90,7 @@ internal class DebugLaunchHook @Inject constructor(
     }
 
     private companion object {
-        const val MOMENT_MILLIS = 4_000L
+        const val MOMENT_MILLIS = 3_000L
 
         /** The Mac, seen from the emulator. `network_security_config.xml` of the debug build allows clear text only there. */
         const val LOCAL_SERVER = "http://10.0.2.2:3100"

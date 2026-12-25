@@ -77,6 +77,8 @@ class MainActivity : ComponentActivity() {
             DisposableEffect(dark) {
                 val bars = SystemBarStyle.auto(Color.Transparent.toArgb(), Color.Transparent.toArgb()) { dark }
                 enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
+                // The system would lay its own white or black behind its three buttons. The shell has the right colour.
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) window.isNavigationBarContrastEnforced = false
                 onDispose {}
             }
             DisposableEffect(state.appearance.theme) {

@@ -12,16 +12,20 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.tappableElement
+import androidx.compose.foundation.layout.windowInsetsBottomHeight
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -104,6 +108,8 @@ internal fun AppShell(model: ShellViewModel, state: ShellState, haptics: RcHapti
                 }
             }
             if (cover != null) SystemCover(cover, model, state)
+            // Bars at the bottom reach the edge of the window by themselves.
+            if (!hasTabs && toastInsets.bottom == 0.dp) ButtonsBackground()
             Toasts(
                 overlays,
                 lift = when {
@@ -166,6 +172,16 @@ private fun BoxScope.BottomBars(
         exit = if (reduce) fadeOut(RcMotion.fade.spec(true)) else slideOutVertically(RcMotion.sheet.spec(false)) { it },
     ) { RcTabBar(tabItems(state.trainDot), model.navigator.tab, model::selectTab) }
 }
+
+/** Behind the three buttons of the system, where a screen scrolls under them. Nothing for a phone with gestures. */
+@Composable
+private fun BoxScope.ButtonsBackground() = Spacer(
+    Modifier
+        .align(Alignment.BottomCenter)
+        .fillMaxWidth()
+        .windowInsetsBottomHeight(WindowInsets.tappableElement)
+        .background(RcTheme.colors.bg.copy(alpha = 0.9f)),
+)
 
 /** @param lift what stands at the bottom of the window, above the navigation bar of the system */
 @Composable
