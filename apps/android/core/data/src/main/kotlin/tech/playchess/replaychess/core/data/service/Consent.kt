@@ -2,6 +2,9 @@ package tech.playchess.replaychess.core.data.service
 
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.map
@@ -12,6 +15,7 @@ import tech.playchess.replaychess.core.data.api.MeApi
 import tech.playchess.replaychess.core.data.auth.AuthProvider
 import tech.playchess.replaychess.core.data.auth.AuthUser
 import tech.playchess.replaychess.core.data.di.AppScope
+import tech.playchess.replaychess.core.data.model.ConsentChoice
 import tech.playchess.replaychess.core.data.model.ConsentMethod
 import tech.playchess.replaychess.core.data.model.ConsentRequest
 import tech.playchess.replaychess.core.data.model.DevicePreferences
@@ -26,6 +30,9 @@ import javax.inject.Singleton
 interface ConsentStore {
     /** Null: not asked yet, so Home shows the card. */
     val analyticsAllowed: Flow<Boolean?>
+
+    /** The account was asked for a choice made on another device, with or without an answer. Before that Home asks nobody. */
+    val isAccountRead: StateFlow<Boolean> get() = MutableStateFlow(true)
 
     /** [method]: which button it was. Counts on this phone at once, and goes to the server as the proof. */
     fun choose(analytics: Boolean, method: ConsentMethod)
@@ -58,6 +65,9 @@ internal class AccountConsent @Inject constructor(
     override val analyticsAllowed: Flow<Boolean?> = preferences.device
         .map { device -> device.consentAnsweredAt?.let { device.analyticsAllowed } }.distinctUntilChanged()
 
+    private val accountRead = MutableStateFlow(false)
+    override val isAccountRead: StateFlow<Boolean> = accountRead.asStateFlow()
+
     override fun choose(analytics: Boolean, method: ConsentMethod) {
         val now = System.currentTimeMillis()
         preferences.updateDevice { it.copy(analyticsAllowed = analytics, replayAllowed = false, consentAnsweredAt = now) }
@@ -69,12 +79,20 @@ internal class AccountConsent @Inject constructor(
 
     /** After a sign-in and at every start with a session. */
     suspend fun joinAccount() {
-        val stored = try {
-            api.send(MeApi.consent()).data.consent
-        } catch (_: ApiException) {
+        try {
             // 404: this server keeps no choices. Without an answer nothing changes; the next start asks again.
-            return
+            val stored = try {
+                api.send(MeApi.consent()).data.consent
+            } catch (_: ApiException) {
+                return
+            }
+            join(stored)
+        } finally {
+            accountRead.value = true
         }
+    }
+
+    private suspend fun join(stored: ConsentChoice?) {
         val device = preferences.device.value
         val here = device.consentAnsweredAt
         val unsent = here != null && installation.texts.read(InstallationFile.UNSENT_CONSENT) == "$here"

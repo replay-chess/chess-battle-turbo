@@ -34,7 +34,9 @@ class NoticesTest {
             "Scheduled maintenance today at 14:00 UTC. Games in progress will resume.",
             text(notice, "2026-11-20T13:00:00Z", ZoneOffset.UTC),
         )
-        assertNull(text(notice, "2026-11-20T14:00:00Z"))
+        // The start is a plan: the server says when it is active.
+        assertEquals("n1:scheduled", notice.banner(Instant.parse("2026-11-20T14:59:00Z"), india)?.key)
+        assertNull(text(notice, "2026-11-20T15:00:00Z"))
     }
 
     @Test
@@ -59,6 +61,21 @@ class NoticesTest {
         assertNull(text(over, "2026-11-20T15:10:00Z"))
         assertEquals("n1:resolved", over.banner(Instant.parse("2026-11-20T15:00:00Z"), india)?.key)
         assertNull(text(over.copy(endsAt = "soon"), "2026-11-20T15:00:00Z"))
+    }
+
+    @Test
+    fun `the share of the planned time`() {
+        assertEquals(0f, notice.share(Instant.parse("2026-11-20T13:00:00Z")))
+        assertEquals(0.25f, notice.share(Instant.parse("2026-11-20T14:15:00Z")))
+        assertEquals(1f, notice.share(Instant.parse("2026-11-20T16:00:00Z")))
+        assertEquals(0f, notice.copy(endsAt = notice.startsAt).share(Instant.parse("2026-11-20T14:15:00Z")))
+    }
+
+    @Test
+    fun `only a safe address of a status page`() {
+        assertEquals("https://status.example", notice.copy(statusUrl = "https://status.example").statusPage)
+        assertNull(notice.copy(statusUrl = "javascript:alert(1)").statusPage)
+        assertNull(notice.statusPage)
     }
 
     @Test

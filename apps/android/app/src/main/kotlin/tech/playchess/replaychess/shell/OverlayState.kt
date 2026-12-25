@@ -5,40 +5,34 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import tech.playchess.replaychess.core.designsystem.component.RcDialogWindow
 import tech.playchess.replaychess.core.designsystem.shell.RcDialog
 import tech.playchess.replaychess.core.designsystem.shell.RcOverlays
 import tech.playchess.replaychess.core.designsystem.shell.RcToast
+import tech.playchess.replaychess.core.designsystem.shell.RcToastCenter
 
-/** What floats over the screens now. [OverlayHost] draws it. */
+/** What the screens ask the shell to show over them. [Overlays] draws the dialog and the sheet. */
 @Stable
-internal class OverlayState : RcOverlays {
-    /** A new number for every toast, so that the same text twice starts a new timer. */
-    class ShownToast(val toast: RcToast, val number: Int, val millis: Long)
+internal class OverlayState(val toasts: RcToastCenter = RcToastCenter()) : RcOverlays {
+    class ShownSheet(val title: String?, val scrolls: Boolean, val content: @Composable () -> Unit)
 
-    class ShownSheet(val title: String?, val content: @Composable () -> Unit)
-
-    private var count = 0
-
-    var toast: ShownToast? by mutableStateOf(null)
-        private set
     var dialog: RcDialog? by mutableStateOf(null)
         private set
     var sheet: ShownSheet? by mutableStateOf(null)
         private set
 
-    override fun toast(toast: RcToast) = toast(toast, toast.kind.millis)
+    override fun toast(toast: RcToast) = toasts.show(toast)
 
-    /** An invitation of a friend stays longer than others of its kind. */
-    fun toast(toast: RcToast, millis: Long) {
-        this.toast = ShownToast(toast, ++count, millis)
-    }
+    override fun closeToast(id: String) = toasts.close(id)
 
     override fun dialog(dialog: RcDialog) {
         this.dialog = dialog
     }
 
-    override fun sheet(title: String?, content: @Composable () -> Unit) {
-        sheet = ShownSheet(title, content)
+    override fun sheet(title: String?, content: @Composable () -> Unit) = sheet(title, scrolls = true, content)
+
+    override fun sheet(title: String?, scrolls: Boolean, content: @Composable () -> Unit) {
+        sheet = ShownSheet(title, scrolls, content)
     }
 
     override fun closeSheet() {
@@ -46,16 +40,20 @@ internal class OverlayState : RcOverlays {
     }
 
     override fun clear() {
-        toast = null
+        toasts.closeAll()
         dialog = null
         sheet = null
-    }
-
-    fun closeToast(shown: ShownToast) {
-        if (toast === shown) toast = null
     }
 
     fun closeDialog() {
         dialog = null
     }
+}
+
+@Composable
+internal fun Overlays(state: OverlayState) {
+    SheetSlot(state.sheet, onDismiss = state::closeSheet, title = { it.title }) { sheet ->
+        if (sheet.scrolls) Panel { sheet.content() } else sheet.content()
+    }
+    state.dialog?.let { dialog -> RcDialogWindow(dialog, onClose = state::closeDialog) }
 }

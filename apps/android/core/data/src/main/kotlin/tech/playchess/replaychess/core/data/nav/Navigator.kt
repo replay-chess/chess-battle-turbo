@@ -31,6 +31,12 @@ interface Navigator {
     /** Shows [tab] as it was left. When it is already shown, goes back to its first screen. */
     fun switchTab(tab: AppTab)
 
+    /**
+     * How often the first screen of [tab] was asked for with [push] while it was already there. A first screen with sections
+     * goes to the section of its route when this number grows: the person may have moved to another one since. Compose state.
+     */
+    fun timesReopened(tab: AppTab): Int = 0
+
     /** The membership screen. Use it only when a member feature was asked for (ruling R12). */
     fun showPaywall(reason: PaywallReason = PaywallReason.Required)
 
@@ -42,6 +48,9 @@ interface Navigator {
 
     /** Leaves the app: the browser, the mail app, a store page. */
     fun openSystemURL(url: String)
+
+    /** Where the person wanted to go when the app asked them to sign in. The app opens it after the sign-in. */
+    val routeAfterSignIn: AppRoute? get() = null
 }
 
 val LocalNavigator: ProvidableCompositionLocal<Navigator> =
@@ -68,3 +77,6 @@ fun OnTabReselected(action: suspend () -> Unit) {
         latest()
     }
 }
+
+/** True inside the first screen of a stack: there is nothing to go back to, so it draws no X and no arrow. */
+val LocalIsFirstScreen: ProvidableCompositionLocal<Boolean> = staticCompositionLocalOf { false }

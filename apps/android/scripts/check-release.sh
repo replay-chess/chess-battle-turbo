@@ -28,7 +28,7 @@ found="$("$tools/aapt2" dump permissions "$apk" | sed -n "s/^uses-permission: na
 [ "$found" = "$allowed" ] || problem "other permissions than planned: $(diff <(echo "$allowed") <(echo "$found") | grep '^[<>]' | tr '\n' ' ')"
 
 if unzip -Z1 "$apk" | grep -qi fixture; then problem "fixture files"; fi
-words=(rc_ticket rc_fixtures rc_socket rc_server TicketSignIn FixtureServer GalleryActivity fixture:// 10.0.2.2 sk_test_ sk_live_ "PRIVATE KEY")
+words=(rc_ticket rc_fixtures rc_socket rc_server rc_moment TicketSignIn FixtureServer GalleryActivity fixture:// 10.0.2.2 sk_test_ sk_live_ "PRIVATE KEY")
 if [ "$kind" = release ]; then words+=(rc_engine replay-chess-dev sslip.io "$(printf 'loving-martin-7959' | base64)"); fi
 for word in "${words[@]}"; do
   if LC_ALL=C grep -qaF -- "$word" "$work/all"; then problem "\"$word\" is in the APK"; fi

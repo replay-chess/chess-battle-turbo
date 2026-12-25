@@ -32,6 +32,14 @@ fun interface FeatureScreens {
 class ScreenRegistry(features: Iterable<FeatureScreens> = emptyList()) {
     private val screens = mutableMapOf<KClass<out AppRoute>, @Composable (AppRoute) -> Unit>()
     private val pages = mutableMapOf<SettingsSection, @Composable () -> Unit>()
+    private val mutableLayers = mutableListOf<@Composable () -> Unit>()
+    private val mutableNotices = mutableListOf<@Composable () -> Unit>()
+
+    /** Drawn over every screen, for sheets that any screen can ask for: "Confirm It’s You". */
+    val layers: List<@Composable () -> Unit> get() = mutableLayers
+
+    /** Drawn under the top bar of every screen that has one: "Your last payment failed." */
+    val notices: List<@Composable () -> Unit> get() = mutableNotices
 
     init {
         features.forEach { it.register(this) }
@@ -39,6 +47,14 @@ class ScreenRegistry(features: Iterable<FeatureScreens> = emptyList()) {
 
     inline fun <reified R : AppRoute> screen(noinline content: @Composable (route: R) -> Unit) {
         add(R::class) { route -> content(route as R) }
+    }
+
+    fun layer(content: @Composable () -> Unit) {
+        mutableLayers += content
+    }
+
+    fun notice(content: @Composable () -> Unit) {
+        mutableNotices += content
     }
 
     fun add(type: KClass<out AppRoute>, content: @Composable (AppRoute) -> Unit) {
@@ -56,6 +72,9 @@ class ScreenRegistry(features: Iterable<FeatureScreens> = emptyList()) {
     fun replace(type: KClass<out AppRoute>, content: @Composable (AppRoute) -> Unit) {
         screens[type] = content
     }
+
+    /** For the test that looks for a route without a screen. */
+    fun isRegistered(type: KClass<*>): Boolean = screens.keys.any { it == type }
 
     /** Null: no feature has this screen yet. */
     fun contentFor(route: AppRoute): (@Composable (AppRoute) -> Unit)? {

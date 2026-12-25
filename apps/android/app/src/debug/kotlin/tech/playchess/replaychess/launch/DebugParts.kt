@@ -7,6 +7,7 @@ import dagger.hilt.android.EntryPointAccessors
 import dagger.hilt.components.SingletonComponent
 import tech.playchess.replaychess.core.data.auth.AuthProvider
 import tech.playchess.replaychess.core.data.service.AppServices
+import tech.playchess.replaychess.core.data.service.LaunchOptions
 import tech.playchess.replaychess.feedback.AppHaptics
 
 /**
@@ -21,6 +22,8 @@ interface DebugParts {
     fun auth(): AuthProvider
 
     fun haptics(): AppHaptics
+
+    fun options(): LaunchOptions
 
     companion object {
         fun of(context: Context): DebugParts = EntryPointAccessors.fromApplication(context, DebugParts::class.java)
