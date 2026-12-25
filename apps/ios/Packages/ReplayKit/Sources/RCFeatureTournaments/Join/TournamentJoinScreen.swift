@@ -111,14 +111,22 @@ private struct JoinCard: View {
             facts
             AdaptiveRow {
                 FaceRow(people: card.topAvatars)
-                Text(verbatim: ArenaCopy.places(card.players, cap: card.cap)).rcTextStyle(RCType.ui).foregroundStyle(RCColor.textSoft)
+                Text(verbatim: ArenaCopy.places(card.players, cap: isOver ? nil : card.cap)).rcTextStyle(RCType.ui).foregroundStyle(RCColor.textSoft)
                     .fixedSize(horizontal: false, vertical: true)
             }
             if let notice = model.notice {
                 RCBanner(notice.text, kind: notice.kind == .good ? .good : notice.kind == .warn ? .warn : .info)
                     .accessibilityIdentifier("join-notice")
             }
-            VStack(alignment: .leading, spacing: RCSpacing.s6) {
+            if !isOver { rules }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var isOver: Bool { [.finished, .cancelled].contains(model.state) }
+
+    private var rules: some View {
+        VStack(alignment: .leading, spacing: RCSpacing.s6) {
                 ForEach(ArenaCopy.rules, id: \.self) { rule in
                     HStack(alignment: .firstTextBaseline, spacing: RCSpacing.s8) {
                         Text("·").accessibilityHidden(true)
@@ -127,9 +135,7 @@ private struct JoinCard: View {
                     .rcTextStyle(RCType.ui)
                     .foregroundStyle(RCColor.textSoft)
                 }
-            }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private var facts: some View {
@@ -137,15 +143,17 @@ private struct JoinCard: View {
             ? AnyLayout(VStackLayout(spacing: RCSpacing.s8)) : AnyLayout(HStackLayout(alignment: .top, spacing: RCSpacing.s8))
         return layout {
             fact(startName, startValue, isMono: true)
-            fact("Format", ArenaCopy.format(card.durationMinutes))
+            fact("Length", "\(card.durationMinutes) min")
             fact("Clock", card.clock.label)
         }
         .fixedSize(horizontal: false, vertical: true)
     }
 
-    private var startName: String { model.state == .finished ? "Finished" : "Starts in" }
+    private var isRunning: Bool { model.untilStart <= 0 && card.endsAt != nil && !isOver }
+    private var startName: String { model.state == .finished ? "Finished" : isRunning ? "Ends" : "Starts in" }
     private var startValue: String {
         switch model.state {
+        case _ where isRunning: ArenaCopy.time(card.endsAt ?? card.startsAt)
         case .finished: ArenaCopy.day(card.finishedAt ?? card.endsAt ?? card.startsAt)
         case .cancelled: "–"
         default: ArenaCopy.startsIn(model.untilStart)

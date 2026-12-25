@@ -162,7 +162,7 @@ private struct PodiumCard: View {
             PersonAvatar(person: row.player, size: RCSize.avatarM)
             Text(verbatim: row.player.displayName).rcTextStyle(isFirst ? RCType.button : RCType.buttonSecondary).foregroundStyle(RCColor.text)
                 .lineLimit(1)
-                .minimumScaleFactor(0.75)
+                .minimumScaleFactor(0.9)
             Overline("\(row.score) pts")
             Text(verbatim: "\(row.rank)").rcTextStyle(RCType.button).foregroundStyle(RCColor.text)
                 .frame(maxWidth: .infinity)
@@ -225,7 +225,7 @@ private struct GameRow: View {
                     Text(verbatim: "vs \(row.opponent.displayName)").rcTextStyle(RCType.button).foregroundStyle(RCColor.text)
                     if let note = row.note {
                         Text(verbatim: note).rcTextStyle(RCType.ui).foregroundStyle(RCColor.textSoft)
-                            .lineLimit(textSize.isAccessibilitySize ? nil : 1)
+                            .lineLimit(textSize.isAccessibilitySize ? nil : 2)
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)

@@ -22,7 +22,7 @@ struct LiveArena: View {
         VStack(spacing: RCSpacing.s12) {
             RCSegmented([TournamentView.standings, .board], selection: $model.view) { $0 == .standings ? "Standings" : "Top Board" }
             ConnectionLine(model: model)
-            if model.view == .standings { StandingsPanel(model: model) } else { ScrollView { TopBoardPanel(model: model) } }
+            if model.view == .standings { StandingsPanel(model: model) } else { TopBoardPlace(model: model) }
         }
         .padding(.horizontal, RCSpacing.screenMargin)
         .padding(.top, RCSpacing.s12)
@@ -44,7 +44,7 @@ struct LiveArena: View {
             }
             .frame(maxWidth: .infinity)
             VStack(spacing: RCSpacing.s12) {
-                ScrollView { TopBoardPanel(model: model) }.scrollBounceBehavior(.basedOnSize)
+                TopBoardPlace(model: model)
                 PairingCard(model: model)
                     .padding(RCSpacing.cardPadding)
                     .background(RCColor.surface, ignoresSafeAreaEdges: [])
@@ -165,8 +165,25 @@ extension StandingRow {
 
 // MARK: Top board
 
+/// Gives the board the size that fits with its two bars and its button, so that both clocks can be seen without scrolling.
+private struct TopBoardPlace: View {
+    let model: ArenaModel
+    @State private var under: CGFloat = RCSize.button
+
+    var body: some View {
+        GeometryReader { place in
+            let bars = 2 * (RCSize.playerBar + RCSpacing.s8)
+            let side = min(place.size.width, place.size.height - bars - under - 2 * RCSpacing.s12, TopBoardPanel.boardMax)
+            ScrollView { TopBoardPanel(model: model, side: max(side, TopBoardPanel.boardMin), under: $under) }
+                .scrollBounceBehavior(.basedOnSize)
+        }
+    }
+}
+
 private struct TopBoardPanel: View {
     let model: ArenaModel
+    let side: CGFloat
+    @Binding var under: CGFloat
 
     var body: some View {
         if let top = model.room.topBoard {
@@ -177,17 +194,18 @@ private struct TopBoardPanel: View {
                         BoardModel(fen: top.fen, lastMove: top.lastMove.flatMap { BoardMove("\($0.from)\($0.to)") }), look: .live,
                         label: "Top board, \(top.white.displayName) against \(top.black.displayName), move \(top.moveNo)"
                     )
-                    .aspectRatio(1, contentMode: .fit)
-                    .frame(maxWidth: Self.boardMax)
+                    .frame(width: side, height: side)
                     bar(top, .white, edge: .top)
                 }
-                .frame(maxWidth: Self.boardMax)
+                .frame(maxWidth: max(side, Self.barMin))
                 AdaptiveRow {
                     Overline("Top board · move \(top.moveNo)").frame(maxWidth: .infinity, alignment: .leading)
                     RCButton("Watch This Game", icon: .spectate, kind: .secondary) { model.watch(top.gameRef) }
                         .accessibilityIdentifier("top-board-watch")
                 }
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { under = $0 }
             }
+            .frame(maxWidth: .infinity)
             .padding(.bottom, RCSpacing.s12)
         } else {
             RCEmptyState(
@@ -206,11 +224,14 @@ private struct TopBoardPanel: View {
             RCPlayer(
                 player.displayName, rating: player.rating.map(String.init), avatar: player.avatarUrl.flatMap(URL.init(string:)),
                 seed: player.ref),
-            note: RCPlayerNote(player.fire ? "\(place) · 2× next win" : place), isToMove: top.clocks?.run == side, clock: clock, boardEdge: edge,
+            note: RCPlayerNote(player.fire ? "\(place) · 2× next" : place), isToMove: top.clocks?.run == side, clock: clock, boardEdge: edge,
             isCompact: true)
     }
 
-    private static let boardMax: CGFloat = 520
+    static let boardMax: CGFloat = 520
+    static let boardMin: CGFloat = 200
+    /// Room for a name, a place and a clock when the board is smaller.
+    private static let barMin: CGFloat = 340
 }
 
 // MARK: Pairing
@@ -225,6 +246,7 @@ struct PairingCard: View {
             AdaptiveRow(alignment: .firstTextBaseline) {
                 Overline(title).frame(maxWidth: .infinity, alignment: .leading).accessibilityAddTraits(.isHeader)
                 Text(verbatim: detail).rcTextStyle(RCType.rating).foregroundStyle(RCColor.textSoft)
+                    .layoutPriority(1)
                     .accessibilityIdentifier("pairing-me")
             }
             if let notice = model.notice {

@@ -92,6 +92,8 @@ struct HubChoicesView: View {
             isOn: binding(selection.friendRated && model.canBeRated) { model.choose(rated: $0) }
         )
         .disabled(!model.canBeRated)
+        .background(RCColor.surface, ignoresSafeAreaEdges: [])
+        .overlay { Rectangle().strokeBorder(RCColor.border, lineWidth: RCStroke.hairline) }
         Hint(HubCopy.friendHint)
     }
 

@@ -49,7 +49,7 @@ struct ChallengeShareView: View {
         }
     }
 
-    private static let boardPart: CGFloat = 0.4
+    private static let boardPart: CGFloat = 0.44
 
     private func stage(_ c: Challenge) -> some View {
         let isJoined = if case .joined = model.phase { true } else { false }

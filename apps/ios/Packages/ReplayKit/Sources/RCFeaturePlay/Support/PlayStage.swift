@@ -105,11 +105,14 @@ struct PlayStage<Top: View, Bottom: View, Details: View, Footer: View>: View {
 
     private func stage(side: CGFloat, isCompact: Bool) -> some View {
         VStack(spacing: 0) {
-            top(isCompact)
+            top(isCompact).frame(maxWidth: max(side, Self.barMin))
             RCBoardPicture(board, look: .live, label: label).frame(width: side, height: side)
-            bottom(isCompact)
+            bottom(isCompact).frame(maxWidth: max(side, Self.barMin))
         }
     }
+
+    /// The bars are as wide as the board, unless it is too small for a name and a clock.
+    private static var barMin: CGFloat { 312 }
 
     /// The least height of the words and the buttons under a large board.
     private static var wordsMin: CGFloat { 300 }

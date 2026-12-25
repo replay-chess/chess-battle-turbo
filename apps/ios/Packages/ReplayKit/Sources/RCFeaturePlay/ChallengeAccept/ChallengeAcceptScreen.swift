@@ -44,7 +44,7 @@ struct ChallengeAcceptView: View {
         }
     }
 
-    private static let boardPart: CGFloat = 0.42
+    private static let boardPart: CGFloat = 0.44
 
     // MARK: A link that works
 
