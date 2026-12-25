@@ -7,12 +7,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asAndroidBitmap
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onRoot
-import androidx.compose.ui.unit.Density
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.github.takahirom.roborazzi.captureScreenRoboImage
@@ -74,7 +72,10 @@ class LooksTest(private val form: String, private val name: String) {
     /** Before the activity of [compose] starts. */
     @get:Rule(order = 0)
     val screen = object : ExternalResource() {
-        override fun before() = RuntimeEnvironment.setQualifiers("+${now.qualifiers}")
+        override fun before() {
+            RuntimeEnvironment.setQualifiers("+${now.qualifiers}")
+            RuntimeEnvironment.setFontScale(now.fontScale)
+        }
     }
 
     @get:Rule(order = 1)
@@ -100,10 +101,8 @@ class LooksTest(private val form: String, private val name: String) {
 
     @Composable
     private fun Frame(content: @Composable () -> Unit) {
-        val density = LocalDensity.current
         CompositionLocalProvider(
             LocalInspectionMode provides true,
-            LocalDensity provides Density(density.density, now.fontScale),
             LocalNavigator provides FakeNavigator(),
             LocalRcOverlays provides FakeOverlays(),
         ) {
@@ -177,6 +176,9 @@ class LooksTest(private val form: String, private val name: String) {
                 World(scope).stage(StillController(game.copy(state = game.state.copy(stakes = RatingStakes(8, 0, -9)))), scope)
                     .also { it.question = GameStage.Question.Resign }
             })
+            put("abort_question", live({ it.question = GameStage.Question.Abort }, GameScreenState.Abort))
+            // The live games come over a real socket.
+            for (sheet in GameStage.Sheet.entries - GameStage.Sheet.Result - GameStage.Sheet.Watch) put("sheet_${sheet.name.lowercase()}", live({ it.sheet = sheet }))
             put("leave_question", live({ it.question = GameStage.Question.Leave }))
             put("locked", live({ it.onBoard(BoardEvent.Locked(Square.of("e2"))) }, GameScreenState.Study))
             put("bot_game", device("cmf8klfshmvb3n26ffkbl678w"))
@@ -210,6 +212,7 @@ class LooksTest(private val form: String, private val name: String) {
             "study", "abort", "premove", "check", "promotion", "viewing", "draw_received", "reconnecting", "opp_disconnected", "already_ended",
             "server_error", "spectate", "tournament", "over_checkmate_win", "over_reviewed", "over_moves", "over_rematch_received",
             "opponent_left", "resign_rated", "bot_game", "bot_hint", "legend_study", "legend_over", "phone_only",
+            "sheet_moves", "sheet_more", "sheet_board", "sheet_share",
         )
     }
 }
