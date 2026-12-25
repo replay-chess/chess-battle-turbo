@@ -33,6 +33,7 @@ struct GameStageView: View {
             }
         }
         .modifier(GameSheets(stage: stage, back: back))
+        .countsLateFrames()
         .onAppear { stage.appear { navigator.replace(.game(ref: $0)) } }
         .onDisappear { stage.disappear() }
         .onChange(of: game) { old, new in stage.changed(from: old, to: new) }
@@ -250,6 +251,16 @@ private struct PlayerSeat: View {
 }
 
 extension View {
+    /// Only in a debug build that is started for it.
+    @ViewBuilder
+    fileprivate func countsLateFrames() -> some View {
+        #if DEBUG && os(iOS)
+            if FrameMeter.isOn { modifier(FrameMeter()) } else { self }
+        #else
+            self
+        #endif
+    }
+
     /// The screen does not go dark while the person thinks about a move.
     @ViewBuilder
     fileprivate func keepsScreenOn(_ isOn: Bool) -> some View {

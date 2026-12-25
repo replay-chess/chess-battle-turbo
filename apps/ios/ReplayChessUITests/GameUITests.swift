@@ -178,3 +178,41 @@ final class GameUITests: XCTestCase {
         robot.snap("leave-3-report")
     }
 }
+
+/// Not a pass or fail of a design: how smooth the board is while a piece is dragged and moves are animated.
+/// `scripts/test.sh --ui GameSpeedUITests`, the numbers are in the lines "SPEED …" of the log.
+@MainActor
+final class GameSpeedUITests: XCTestCase {
+    private let robot = GameRobot()
+
+    func testDragsAndMoves() {
+        robot.launch(game: "cmf8klfshmvb3n26ffkbl678w", more: ["-RCFrames"])
+        let frames = robot.element("frames")
+        XCTAssertTrue(frames.waitForExistence(timeout: 10))
+        Thread.sleep(forTimeInterval: 3)
+        func measure(_ name: String, _ work: () -> Void) {
+            let before = numbers(frames.label)
+            work()
+            Thread.sleep(forTimeInterval: 0.6)
+            let after = numbers(frames.label)
+            print("SPEED \(name): \(after[0] - before[0]) frames, \(after[1] - before[1]) late, at \(after[3]) Hz")
+        }
+        measure("standing still") { Thread.sleep(forTimeInterval: 4) }
+        measure("dragging a piece around") {
+            for (from, to) in [("e2", "b6"), ("g1", "a7"), ("d2", "h6"), ("b1", "g7")] {
+                robot.square(from).press(forDuration: 0.1, thenDragTo: robot.square(to), withVelocity: .slow, thenHoldForDuration: 0.1)
+            }
+        }
+        measure("six moves with answers") {
+            for uci in ["e2e4", "g1f3", "f1e2", "e1g1", "b1c3", "a2a3"] {
+                robot.move(uci)
+                Thread.sleep(forTimeInterval: 2.5)
+            }
+        }
+    }
+
+    private func numbers(_ text: String) -> [Int] {
+        let found = text.split(whereSeparator: { !$0.isNumber }).compactMap { Int($0) }
+        return found.count == 4 ? found : [0, 0, 0, 0]
+    }
+}
