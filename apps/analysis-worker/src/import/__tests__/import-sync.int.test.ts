@@ -644,7 +644,7 @@ describe("IMPORT_SYNC (Postgres, mock upstream)", { skip: skipInt }, () => {
     assert.ok(earlyAt !== null && earlyAt - t0 <= 6_000, `early chunk at ${String(earlyAt && earlyAt - t0)} ms`);
     for (const r of w.upstream.to("lichess")) {
       assert.equal(r.headers.authorization, undefined, "no Authorization header, ever (D4-21)");
-      assert.match(r.headers["user-agent"] ?? "", /^ReplayChess\/1\.0 \(\+https:\/\/playchess\.tech; /);
+      assert.match(r.headers["user-agent"] ?? "", /^ReplayChess\/1\.0 \(\+https:\/\/shatranj\.tech; /);
     }
     const [r] = await w.q(`SELECT imported FROM import_runs WHERE id = $1`, [run.id]);
     assert.equal(r!.imported, 120);
