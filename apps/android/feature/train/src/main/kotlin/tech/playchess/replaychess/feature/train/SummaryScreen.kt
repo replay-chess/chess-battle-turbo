@@ -39,8 +39,10 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import tech.playchess.replaychess.core.data.api.ApiClient
+import tech.playchess.replaychess.core.data.api.ApiException
 import tech.playchess.replaychess.core.data.api.TrainApi
 import tech.playchess.replaychess.core.data.model.Grade
 import tech.playchess.replaychess.core.data.model.GradeCount
@@ -52,8 +54,8 @@ import tech.playchess.replaychess.core.data.service.Analytics
 import tech.playchess.replaychess.core.data.service.HapticCue
 import tech.playchess.replaychess.core.data.service.Haptics
 import tech.playchess.replaychess.core.data.service.LoadFailure
+import tech.playchess.replaychess.core.data.service.LoadState
 import tech.playchess.replaychess.core.data.service.Outbox
-import tech.playchess.replaychess.core.data.service.ScreenLoad
 import tech.playchess.replaychess.core.designsystem.component.RcArtImage
 import tech.playchess.replaychess.core.designsystem.component.RcButton
 import tech.playchess.replaychess.core.designsystem.component.RcButtonSize
@@ -74,6 +76,7 @@ import tech.playchess.replaychess.core.designsystem.generated.RcSpacing
 import tech.playchess.replaychess.core.designsystem.generated.RcTextRole
 import tech.playchess.replaychess.core.designsystem.shell.RcTopBarContent
 import tech.playchess.replaychess.core.designsystem.theme.RcTheme
+import kotlin.math.abs
 
 /** The words and numbers of a summary (07 section 10). */
 internal object SummaryText {
@@ -102,7 +105,7 @@ internal object SummaryText {
 @HiltViewModel(assistedFactory = SummaryViewModel.Factory::class)
 internal class SummaryViewModel @AssistedInject constructor(
     @Assisted route: AppRoute.SessionSummary,
-    api: ApiClient,
+    private val api: ApiClient,
     private val outbox: Outbox,
     private val analytics: Analytics,
     private val haptics: Haptics,
@@ -114,7 +117,9 @@ internal class SummaryViewModel @AssistedInject constructor(
 
     /** Answers given on this phone. */
     val graded: Int = route.gradedHere ?: 0
-    val summary = ScreenLoad(api, viewModelScope) { TrainApi.summary(route.ref) }
+    private val request = TrainApi.summary(route.ref)
+    private val mutable = MutableStateFlow(LoadState<SessionSummary>())
+    val summary: StateFlow<LoadState<SessionSummary>> = mutable.asStateFlow()
 
     private val saving = MutableStateFlow<String?>(null)
 
@@ -127,16 +132,20 @@ internal class SummaryViewModel @AssistedInject constructor(
 
     fun load() {
         viewModelScope.launch {
-            summary.load(fresh = true)
-            val value = summary.state.value.value ?: return@launch
+            // The runner has just put the answer of the server there.
+            val kept = api.cached(request)
+            mutable.update { it.copy(response = kept) }
+            val isNew = kept?.savedAt?.let { abs(System.currentTimeMillis() - it) < JUST_NOW_MILLIS } == true
+            if (!isNew || counted < graded) ask()
+            val value = mutable.value.value ?: return@launch
             if (value.variant == SummaryText.PERFECT) haptics.perform(HapticCue.Achievement)
-            if (value.graded >= graded) return@launch
+            if (counted >= graded) return@launch
             saving.value = "Saving your results…"
             outbox.flush()
             repeat(LOOKS) {
                 delay(LOOK_MILLIS)
-                summary.load(fresh = true)
-                if ((summary.state.value.value?.graded ?: 0) >= graded) {
+                ask()
+                if (counted >= graded) {
                     saving.value = null
                     return@launch
                 }
@@ -145,9 +154,21 @@ internal class SummaryViewModel @AssistedInject constructor(
         }
     }
 
+    private val counted: Int get() = mutable.value.value?.graded ?: 0
+
+    private suspend fun ask() {
+        mutable.update { it.copy(isLoading = true) }
+        try {
+            mutable.value = LoadState(api.send(request))
+        } catch (e: ApiException) {
+            mutable.update { it.copy(error = e.error, failures = it.failures + 1, isLoading = false) }
+        }
+    }
+
     fun nextClicked(target: String) = analytics.track("train_summary_next_clicked", mapOf("target" to target))
 
     private companion object {
+        const val JUST_NOW_MILLIS = 60_000L
         const val LOOKS = 5
         const val LOOK_MILLIS = 1_000L
     }
@@ -157,7 +178,7 @@ internal class SummaryViewModel @AssistedInject constructor(
 @Composable
 internal fun SummaryScreen(route: AppRoute.SessionSummary) {
     val model = hiltViewModel<SummaryViewModel, SummaryViewModel.Factory> { it.create(route) }
-    val state by model.summary.state.collectAsStateWithLifecycle()
+    val state by model.summary.collectAsStateWithLifecycle()
     val saving by model.savingText.collectAsStateWithLifecycle()
     val navigator = LocalNavigator.current
     RcTopBarContent("Session Summary")

@@ -190,7 +190,7 @@ internal fun BankScreen(route: AppRoute.MistakeBank) {
             model.seesInGame()
             navigator.push(AppRoute.Review(row.gameRef, row.gamePly, source = "bank"))
         },
-        menu = if (me?.flags?.get("bank-remove") == true) ({ menuRow = it }) else null,
+        menu = if (me?.flag("bank-remove") == true) ({ menuRow = it }) else null,
         solving = solving,
     )
     val page = ui.page
