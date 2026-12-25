@@ -124,14 +124,14 @@ internal fun LegendPage(state: LegendState, actions: LegendActions) {
                     Cards(state, legend, actions)
                 }
                 page.isMissing -> RcEmptyState(
-                    "Legend Not Found",
+                    "Legend not found",
                     "This link may be old, or the legend is not in the catalogue. The other legends are still there.",
                     art = RcArt.Error404,
-                    action = RcAction("Browse Legends", onClick = actions.openLegends),
+                    action = RcAction("Back to Legends", onClick = actions.openLegends),
                 )
                 page.error != null -> LoadFailure(
                     page.error,
-                    "Failed to Fetch the Legend",
+                    "Failed to fetch the legend",
                     "The catalogue server didn’t answer. Your connection looks fine.",
                     actions.refresh,
                     page.isRefreshing,

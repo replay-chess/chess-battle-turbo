@@ -129,13 +129,13 @@ internal fun PositionsPage(state: PositionsState, actions: PositionsActions) {
                 page.value == null && page.error == null -> PositionsSkeleton(window, isWide)
                 page.value == null -> LoadFailure(
                     page.error!!,
-                    "Failed to Fetch the Positions",
+                    "Failed to fetch chess positions",
                     "The position server didn’t answer. Your connection looks fine.",
                     actions.refresh,
                     page.isRefreshing,
                 )
                 state.available.isEmpty() -> RcEmptyState(
-                    "No Positions Yet",
+                    "No positions yet",
                     "The legend positions are being prepared. Meet the legends in the meantime.",
                     art = RcArt.Legend,
                     action = RcAction("Browse Legends", onClick = actions.openLegends),
@@ -231,7 +231,7 @@ private fun PositionList(
         }
         if (state.shown.isEmpty()) {
             RcEmptyCard(
-                "No Positions Match These Themes",
+                "No positions match these themes",
                 "Choose fewer themes to see more positions.",
                 icon = RcIcon.Filter,
                 action = RcAction("Clear Filters", onClick = actions.clearThemes),

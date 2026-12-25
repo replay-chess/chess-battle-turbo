@@ -132,14 +132,14 @@ internal fun PositionPage(state: PositionState, actions: PositionActions) {
                     Words(state, position, actions, Modifier.padding(RcSpacing.screenMargin))
                 }
                 page.isMissing -> RcEmptyState(
-                    "Position Not Found",
+                    "Position not found",
                     "This link may be old, or the position was removed. The other legend positions are still there.",
                     art = RcArt.Error404,
-                    action = RcAction("Browse Positions", onClick = actions.openPositions),
+                    action = RcAction("Back to Positions", onClick = actions.openPositions),
                 )
                 page.error != null -> LoadFailure(
                     page.error,
-                    "Failed to Fetch the Position",
+                    "Failed to fetch the position",
                     "The position server didn’t answer. Your connection looks fine.",
                     actions.refresh,
                     page.isRefreshing,

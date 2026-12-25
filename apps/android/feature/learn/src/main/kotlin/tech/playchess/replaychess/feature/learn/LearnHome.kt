@@ -31,8 +31,8 @@ internal enum class LearnTab(val title: String) {
     Legends("Legends"),
     Positions("Positions"),
     Openings("Openings"),
-    LegendsGuide("Guide: Learning from Legends"),
-    OpeningsGuide("Guide: Openings"),
+    LegendsGuide("Guide: learning from legends"),
+    OpeningsGuide("Guide: openings"),
     ;
 
     companion object {

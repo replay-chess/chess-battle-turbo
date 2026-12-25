@@ -111,7 +111,7 @@ internal fun LegendsPage(
                 page.value == null -> wide("error") {
                     LoadFailure(
                         page.error!!,
-                        "Failed to Fetch the Legends",
+                        "Failed to fetch the legends",
                         "The catalogue server didn’t answer. Your connection looks fine.",
                         onRefresh,
                         page.isRefreshing,

@@ -143,14 +143,22 @@ private fun Refreshable(isRefreshing: Boolean, onRefresh: () -> Unit, content: @
     ) { content() }
 }
 
-/** A page that is one column of blocks. */
+/**
+ * A page that is one column of blocks.
+ *
+ * @param insets true when nothing stands between the end of the page and the system's navigation
+ */
 @Composable
 internal fun LearnColumn(
     modifier: Modifier = Modifier,
     state: ScrollState = rememberScrollState(),
+    insets: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    Column(modifier.fillMaxSize().verticalScroll(state), content = content)
+    Column(
+        modifier.fillMaxSize().verticalScroll(state).then(if (insets) Modifier.navigationBarsPadding() else Modifier),
+        content = content,
+    )
 }
 
 /** A board of the size it will have, and its [words], while they load. */
@@ -290,7 +298,7 @@ internal fun LoadFailure(
     when {
         error.isConnectionProblem -> RcErrorState(
             "You’re Offline",
-            "This page isn’t on your phone yet. Connect to the internet and try again.",
+            "This page isn’t on your device yet. Connect to the internet and try again.",
             art = RcArt.Offline,
             icon = RcIcon.Offline,
             action = retry,
