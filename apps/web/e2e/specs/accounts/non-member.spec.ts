@@ -13,7 +13,7 @@ test(
   { tag: ["@p4", "@local-only"] },
   async ({ page, leasePersona, p4db, telemetry }, testInfo) => {
     test.skip(testInfo.project.name === "webkit-iphone", "desktop only");
-    test.setTimeout(180_000);
+    test.setTimeout(400_000);
     const me = await leasePersona("connected-nonmember");
     const handle = uniqueHandle("nonmem", testInfo);
     telemetry.forbid(handle);
@@ -34,5 +34,19 @@ test(
     expect(((await res.json()) as { error: { code: string } }).error.code).toBe("subscription_required");
     const runs = await importRuns(p4db, me.email);
     expect(runs.map((r) => r.status)).toEqual(["WAITING_FOR_MEMBERSHIP"]);
+
+    // fix-r19 (dev 8d233989: React #418 on /settings/connected for non-members, 3 of 3 loads at 390 px): the page's
+    // marketing Navbar read the user store, which the client rehydrates from localStorage before hydration. By now the
+    // store holds this member, so these loads are the ones that mismatched; the console guard fails on any #418.
+    await expect.poll(() => page.evaluate(() => (JSON.parse(window.localStorage.getItem("chess-user-store") ?? "{}") as { state?: { user?: unknown } }).state?.user != null), { timeout: 30_000 }).toBe(true);
+    for (const width of [390, 1280]) {
+      await page.setViewportSize({ width, height: 844 });
+      for (let i = 0; i < 2; i += 1) {
+        await gotoOk(page, "/settings/connected");
+        await expect(tid(page, "account-card-chesscom")).toBeVisible({ timeout: 60_000 });
+        await expect(page.getByTestId("marketing-navbar")).toBeVisible();
+        await page.waitForTimeout(1_500);
+      }
+    }
   },
 );

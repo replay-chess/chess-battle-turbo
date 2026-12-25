@@ -12,14 +12,22 @@ import { InstallAppPopover } from "./InstallAppPopover";
 import { NavbarTournaments } from "./NavbarTournaments";
 import { Breadcrumbs } from "./Breadcrumbs";
 import { useUserStore } from "@/lib/stores";
+import { useHydrated } from "@/lib/hooks/useHydrated";
 import { billingPortalAvailable } from "@/lib/stores/user-store-rules";
 
 export const Navbar = ({ breadcrumbLabel }: { breadcrumbLabel?: string }) => {
   const router = useRouter();
-  const { canInstall, isInstalled, isIOS, install } = usePWAInstall();
 
-  const user = useUserStore((s) => s.user);
-  const subscription = useUserStore((s) => s.subscription);
+  // fix-r19 (React #418 on /settings/connected for non-members, whose page uses this Navbar): the store rehydrates from
+  // localStorage synchronously on the client, so the hydration render had the persisted user (Profile, Admin, billing
+  // links) while the server HTML had none. Its values are used only after hydration, so both first renders agree.
+  const hydrated = useHydrated();
+  // (The install prompt can arrive before hydration, which made `canInstall` differ the same way.)
+  const { canInstall, isInstalled, isIOS, install } = usePWAInstall();
+  const storedUser = useUserStore((s) => s.user);
+  const storedSubscription = useUserStore((s) => s.subscription);
+  const user = hydrated ? storedUser : null;
+  const subscription = hydrated ? storedSubscription : null;
 
   const userReferenceId = user?.referenceId ?? null;
   const isAdmin = user?.role === "ADMIN";
@@ -93,7 +101,7 @@ export const Navbar = ({ breadcrumbLabel }: { breadcrumbLabel?: string }) => {
         {/* Right Side Actions */}
         <div className="flex items-center gap-3">
           {/* Install App Popover - only show if can install and not already installed */}
-          {canInstall && !isInstalled && (
+          {hydrated && canInstall && !isInstalled && (
             <InstallAppPopover isIOS={isIOS} onInstall={install} />
           )}
 
