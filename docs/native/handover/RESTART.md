@@ -1,6 +1,9 @@
 # How to continue the native app build
 
-Paused by the owner on 25 Dec 2026, 09:28 IST. All work is committed locally; nothing is pushed, deployed or published. All agents, test phones, monitors and the local server are off.
+Paused by the owner on 25 Dec 2026, 09:28 IST. All work is committed locally; on the owner's request it was also pushed to GitHub the same day (nothing is deployed or published). All agents, test phones, monitors and the local server are off.
+
+## Take it from GitHub
+`git fetch origin`, then `git worktree add ../cbt-wt/native native-apps` and one worktree per feature: `git worktree add ../cbt-wt/native-w/<p>-<feature> native/<p>-<feature>` (p is ios or android). `native/ios-shared` is not on GitHub: it is fully inside `native-apps`. Vercel builds none of these branches (apps/web/vercel.json).
 
 ## State
 Base branch `native-apps` (worktree cbt-wt/native): foundations, 3D art, tokens, engine, fixtures, backend changes, store texts, and since 09:02 `native/ios-shared`. It builds (iOS Debug, 09:05). The gallery UI tests have NOT run on it since that merge. No feature branch is merged yet.
