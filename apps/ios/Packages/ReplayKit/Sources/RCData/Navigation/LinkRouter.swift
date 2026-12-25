@@ -62,6 +62,7 @@ public struct LinkRouter: Sendable {
 
         let path = c.percentEncodedPath.split(separator: "/").map { $0.removingPercentEncoding ?? String($0) }
         if let first = path.first, ["api", ".well-known", "_next", "sso-callback", "callback"].contains(first) { return nil }
+        if path == ["help"], let part = LinkRules.slug(c.fragment) { return .route(.helpPart(part)) }
         if let route = Self.route(path, LinkQuery(c)) { return .route(route) }
         return .web(url)
     }

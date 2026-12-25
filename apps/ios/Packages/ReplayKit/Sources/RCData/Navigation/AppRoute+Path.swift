@@ -91,6 +91,7 @@ extension AppRoute {
         case .settings(let section): section.map { LinkBuilder("settings", $0.rawValue).string } ?? "/settings"
         case .membership: "/settings/membership"
         case .help: "/help"
+        case .helpPart(let part): "/help#\(part)"
         case .contact: "/contact"
         case .howWeGrade: "/how-we-grade"
         case .legal(let page): LinkBuilder(page.rawValue).string

@@ -83,7 +83,7 @@ struct LinkRouterTests {
         ("/profile/\(ref)", .playerRef(ref)), ("/profile/edit", .profileEdit),
         ("/settings", .settings()), ("/settings/sounds", .settings(.sounds)), ("/settings/connected", .settings(.connected)),
         ("/settings/membership", .membership), ("/membership", .membership),
-        ("/help", .help), ("/contact", .contact), ("/how-we-grade#weakness", .howWeGrade), ("/privacy", .legal(.privacy)), ("/licenses", .legal(.licenses)),
+        ("/help", .help), ("/help#fair-use", .helpPart("fair-use")), ("/help#no such part", .help), ("/contact", .contact), ("/how-we-grade#weakness", .howWeGrade), ("/privacy", .legal(.privacy)), ("/licenses", .legal(.licenses)),
         // Membership and auth
         ("/pricing", .paywall(.trialAvailable)), ("/pricing?reason=ended", .paywall(.expired)), ("/checkout/activating", .membership),
         ("/sign-in", .signIn), ("/sign-in/factor-one", .signIn), ("/sign-up/verify", .signUp), ("/reset-password", .resetPassword),
@@ -197,7 +197,7 @@ struct AppRouteTests {
         .practice(.fen("r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 2 3")),
         .coach(), .coach(CoachLink(question: "Why 100% & not +3?", from: .palette)), .coach(CoachLink(gameRef: ref, ply: 0, explain: true, from: .phoneTopBar)),
         .profile(tab: .milestones), .player(username: "Ab_1", tab: .stats), .playerRef(ref), .profileEdit,
-        .settings(), .settings(.training), .membership, .help, .contact, .howWeGrade, .legal(.cookies),
+        .settings(), .settings(.training), .membership, .help, .helpPart("fair-use"), .contact, .howWeGrade, .legal(.cookies),
         .signIn, .signUp, .resetPassword, .onboarding(), .onboarding(.activating),
     ]
 

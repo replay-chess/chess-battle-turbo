@@ -94,6 +94,8 @@ public enum AppRoute: Hashable, Sendable {
     /// Analytics and error replay.
     case privacyChoices
     case help
+    /// "/help#fair-use": one topic or one answer of it.
+    case helpPart(String)
     case contact
     case howWeGrade
     case legal(LegalPage)
@@ -240,7 +242,7 @@ extension AppRoute {
         case .settings(let section): RouteTraits(.settings, section?.title ?? "Settings")
         case .blockedPlayers: RouteTraits(.settings, "Blocked Players")
         case .privacyChoices: RouteTraits(.settings, "Privacy", access: .anyone, presentation: .sheet, topBar: .none)
-        case .help: RouteTraits(.settings, "Help", access: .anyone)
+        case .help, .helpPart: RouteTraits(.settings, "Help", access: .anyone)
         case .contact: RouteTraits(.settings, "Contact", access: .anyone)
         case .howWeGrade: RouteTraits(.settings, "How We Grade", access: .anyone)
         case .legal(let page): RouteTraits(.settings, page.title, access: .anyone)
