@@ -237,6 +237,18 @@ class HttpApiClientTest {
     }
 
     @Test
+    fun `an answer of a write can be kept for the GET of the same thing, for its owner only`() = runBlocking {
+        client.keep(get, Thing("made", 3))
+        assertEquals(Thing("made", 3), client.cached(get)?.data)
+        auth.user.value = AuthUser.Known(FakeAuth.BEN)
+        assertNull(client.cached(get))
+        auth.user.value = AuthUser.Known(FakeAuth.ANNA)
+        client.clearCache()
+        assertNull(client.cached(get))
+        nothingMoreSent()
+    }
+
+    @Test
     fun `without an ETag only what a screen asks for is kept`() = runBlocking {
         repeat(2) { ok("a") }
         client.send(get)

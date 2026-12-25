@@ -53,6 +53,7 @@ internal class InstallationFile(val texts: TextStore) {
         const val DEVICE_ID = "device_id"
         const val PUSH_TOKEN = "push_token"
         const val PUSH_REGISTERED = "push_registered"
+        const val PUSH_ASKED = "push_asked"
         const val ANONYMOUS_ID = "anonymous_id"
         const val UNSENT_CONSENT = "unsent_consent"
     }

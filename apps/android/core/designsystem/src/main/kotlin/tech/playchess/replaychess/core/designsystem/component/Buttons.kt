@@ -36,6 +36,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.constrainHeight
 import androidx.compose.ui.unit.constrainWidth
@@ -312,11 +313,54 @@ fun RcIconButton(
     }
 }
 
-/** Two buttons of the same width side by side, the main one last. */
+/** Two buttons of the same width side by side, the main one last. With large text they stand below each other. */
 @Composable
 fun RcButtonPair(modifier: Modifier = Modifier, first: @Composable (Modifier) -> Unit, second: @Composable (Modifier) -> Unit) {
-    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(RcSpacing.targetGap)) {
-        first(Modifier.weight(1f))
-        second(Modifier.weight(1f))
+    RcButtonRow(modifier.fillMaxWidth()) {
+        first(Modifier)
+        second(Modifier)
+    }
+}
+
+/**
+ * Buttons side by side while every label fits on one line, else below each other over the whole width.
+ *
+ * @param equal true: all as wide as the row allows. False: each as wide as its label, at the end of the row
+ */
+@Composable
+fun RcButtonRow(modifier: Modifier = Modifier, equal: Boolean = true, content: @Composable () -> Unit) {
+    Layout(content, modifier) { buttons, constraints ->
+        if (buttons.isEmpty()) return@Layout layout(constraints.minWidth, constraints.minHeight) {}
+        val gap = RcSpacing.targetGap.roundToPx()
+        val gaps = gap * (buttons.size - 1)
+        val wanted = buttons.map { it.maxIntrinsicWidth(Constraints.Infinity) }
+        val needed = (if (equal) wanted.max() * buttons.size else wanted.sum()) + gaps
+        val room = if (constraints.hasBoundedWidth) constraints.maxWidth else needed
+        val loose = Constraints(maxHeight = constraints.maxHeight)
+        if (needed > room) {
+            val rows = buttons.map { it.measure(loose.copy(minWidth = room, maxWidth = room)) }
+            layout(room, constraints.constrainHeight(rows.sumOf { it.height } + gaps)) {
+                var y = 0
+                for (row in rows) {
+                    row.place(0, y)
+                    y += row.height + gap
+                }
+            }
+        } else {
+            val width = if (equal || constraints.hasFixedWidth) room else needed
+            val each = (width - gaps) / buttons.size
+            val row = buttons.mapIndexed { i, button ->
+                val own = if (equal) each else wanted[i]
+                button.measure(loose.copy(minWidth = own, maxWidth = own))
+            }
+            val height = constraints.constrainHeight(row.maxOf { it.height })
+            layout(width, height) {
+                var x = width - row.sumOf { it.width } - gaps
+                for (button in row) {
+                    button.place(x, (height - button.height) / 2)
+                    x += button.width + gap
+                }
+            }
+        }
     }
 }

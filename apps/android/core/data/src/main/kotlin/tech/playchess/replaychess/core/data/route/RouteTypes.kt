@@ -394,6 +394,22 @@ enum class ContactTopic(override val key: String) : WireKey {
     Other("other"),
 }
 
+/** Where the question about notifications comes up. */
+@Serializable
+enum class NotificationEntry(override val key: String) : WireKey {
+    /** The person pressed a button for it, so it always comes. */
+    Settings("settings"),
+
+    /** After the first review that the person finished. */
+    ReviewComplete("review_complete"),
+
+    /** After the first mistakes went into the bank. */
+    BankAdd("bank_add"),
+
+    /** Somebody waits for a friend to accept a challenge. */
+    Challenge("challenge"),
+}
+
 @Serializable
 enum class LegalDocument(override val key: String) : WireKey {
     Privacy("privacy"),

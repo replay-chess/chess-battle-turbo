@@ -38,6 +38,7 @@ import tech.playchess.replaychess.core.data.testing.json
 import tech.playchess.replaychess.core.data.testing.noNetwork
 import tech.playchess.replaychess.core.data.testing.testConfig
 import tech.playchess.replaychess.core.data.testing.textStore
+import java.util.Optional
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
@@ -52,6 +53,13 @@ class AccountSessionTest {
         answer(request)
     }
     private lateinit var file: DataFile
+    private var mayPush = true
+    private var token: String? = null
+    private val tokens = object : PushTokenSource {
+        override val isAvailable = true
+
+        override suspend fun token(): String? = token
+    }
 
     private fun meOf(name: String) = json("""{"user":{"ref":"ref-$name","name":"$name"},"entitlement":{"state":"none"}}""")
 
@@ -77,7 +85,7 @@ class AccountSessionTest {
         )
         val outbox = AccountOutbox(api, auth, OutboxFile(file), { }, scope.backgroundScope, StandardTestDispatcher(scope.testScheduler))
         val installation = InstallationFile(textStore(scope.backgroundScope))
-        val push = PushRegistrar(api, auth, installation, preferences, PushPermission("tech.playchess.app") { true }, testConfig, scope.backgroundScope)
+        val push = PushRegistrar(api, auth, installation, preferences, PushPermission("tech.playchess.app") { mayPush }, testConfig, scope.backgroundScope, Optional.of(tokens))
         val session = AccountSession(api, auth, signals, phone, preferences, outbox, push, analytics, steps, scope.backgroundScope)
 
         init {
@@ -243,6 +251,59 @@ class AccountSessionTest {
         assertEquals(SessionState.SignedOut, world.session.state.value)
         assertTrue(api.saved.isEmpty())
         assertNull(world.accounts.read(FakeAuth.ANNA))
+    }
+
+    @Test
+    fun `a session that ends by itself is told, a sign-out is not`() = runTest {
+        val world = World(this, FakeAuth())
+        world.session.signOut()
+        assertNull(world.session.ended.value)
+
+        world.auth.user.value = AuthUser.Known(FakeAuth.ANNA)
+        runCurrent()
+        world.auth.user.value = AuthUser.None
+        runCurrent()
+        assertEquals(SessionState.SignedOut to SessionEnd("ref-anna"), world.session.run { state.value to ended.value })
+        world.session.forgetEnd()
+        assertNull(world.session.ended.value)
+
+        world.auth.user.value = AuthUser.Known(FakeAuth.ANNA)
+        runCurrent()
+        me = { throw failure(401, "unauthorized") }
+        world.session.refresh()
+        runCurrent()
+        assertEquals("The server refused it", SessionEnd("ref-anna"), world.session.ended.value)
+        me = { meOf("ben") }
+        world.auth.user.value = AuthUser.Known(FakeAuth.BEN)
+        runCurrent()
+        assertNull(world.session.ended.value)
+    }
+
+    @Test
+    fun `a start after the session has ended says so`() = runTest {
+        api.saved["/api/me"] = meOf("saved")
+        val world = World(this, FakeAuth(AuthUser.Loading(FakeAuth.ANNA)))
+        world.auth.user.value = AuthUser.None
+        runCurrent()
+        assertEquals(SessionEnd("ref-saved"), world.session.ended.value)
+    }
+
+    @Test
+    fun `push is on when the server has this phone`() = runTest {
+        val world = World(this, FakeAuth())
+        world.preferences.updateDevice { it.copy(pushOff = true) }
+        assertNull("No token", world.push.turnOn())
+        token = "t1"
+        api.answer = { json("""{"id":"d1","nextReminderAt":"2026-12-24T19:00:00.000Z"}""") }
+        assertEquals(PushOn("2026-12-24T19:00:00.000Z"), world.push.turnOn())
+        assertEquals("Also when it was on already", PushOn("2026-12-24T19:00:00.000Z"), world.push.turnOn())
+        assertEquals(PushAllowance.Allowed, world.push.allowance())
+        api.answer = { throw failure(503, "not_configured") }
+        assertNull(world.push.turnOn())
+        mayPush = false
+        assertEquals(PushAllowance.Unasked, world.push.allowance())
+        world.push.systemHasAsked()
+        assertEquals(PushAllowance.Blocked, world.push.allowance())
     }
 
     @Test
