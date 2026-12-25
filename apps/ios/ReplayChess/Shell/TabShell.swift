@@ -84,6 +84,8 @@ struct TabShell: View {
         let hidden = navigator.topRoute.traits.hidesTabBar
         return RCTabBar(items, selection: navigator.tab, onSelect: select)
             .modifier(SlideDown(isDown: hidden))
+            // The keyboard covers it. Only a view that fills the height reaches below the keyboard's top.
+            .frame(maxHeight: .infinity, alignment: .bottom)
             .ignoresSafeArea(.keyboard)
             .accessibilityHidden(hidden)
     }
