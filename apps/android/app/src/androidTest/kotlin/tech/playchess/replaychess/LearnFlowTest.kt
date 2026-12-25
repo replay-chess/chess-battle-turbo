@@ -76,7 +76,8 @@ class LearnFlowTest {
         compose.onNodeWithTag("square-d2").performClick()
         compose.onNodeWithTag("square-d4").performClick()
         waitFor(hasText("isn’t the Italian", substring = true))
-        // The wrong move has gone back, and after each right one the other side answers.
+        // The wrong move goes back by itself. After each right one the other side answers.
+        waitFor(hasContentDescription("d2, white", substring = true))
         for ((index, move) in listOf("e2e4", "g1f3", "f1c4", "c2c3", "d2d4").withIndex()) {
             waitFor(hasTestTag("drill-count") and hasText("Move ${index * 2} of 10"))
             waitFor(hasContentDescription("${move.take(2)}, white", substring = true))

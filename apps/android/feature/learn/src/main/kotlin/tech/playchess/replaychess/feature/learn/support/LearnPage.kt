@@ -206,7 +206,8 @@ internal fun Centred(max: Dp, modifier: Modifier = Modifier, content: @Composabl
 }
 
 /**
- * One or two buttons: side by side, and below each other when the text is very large, so that no label is cut.
+ * One or two buttons: side by side, and below each other in a narrow column (the words beside a board on a tablet) or
+ * when the text is very large, so that no label is cut.
  *
  * @param equal both share the width; else [first] takes what [second] leaves
  */
@@ -216,19 +217,22 @@ internal fun LearnButtons(
     equal: Boolean = false,
     second: (@Composable (Modifier) -> Unit)? = null,
     first: @Composable (Modifier) -> Unit,
-) {
-    if (hasLargeText()) {
-        Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(RcSpacing.s8)) {
+) = BoxWithConstraints(modifier.fillMaxWidth()) {
+    if (hasLargeText() || maxWidth < TWO_BUTTONS) {
+        Column(verticalArrangement = Arrangement.spacedBy(RcSpacing.s8)) {
             first(Modifier.fillMaxWidth())
             second?.invoke(Modifier.fillMaxWidth())
         }
     } else {
-        Row(modifier.fillMaxWidth(), Arrangement.spacedBy(RcSpacing.targetGap), Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(RcSpacing.targetGap), Alignment.CenterVertically) {
             first(Modifier.weight(1f))
             second?.invoke(if (equal) Modifier.weight(1f) else Modifier)
         }
     }
 }
+
+/** The room between the margins of a 360 dp phone: "Play This Opening" and "Drill the Line" just fit. */
+private val TWO_BUTTONS = 326.dp
 
 /**
  * The main action of a page, always in reach.
