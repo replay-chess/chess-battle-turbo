@@ -26,6 +26,7 @@ struct CoachScreen: View {
     @Environment(\.screenActive) private var isActive
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.rcReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     private struct ReportTarget: Identifiable { let id: String }
 
@@ -125,7 +126,18 @@ struct CoachScreen: View {
                     "We Couldn’t Find That Game", message: "The link may be wrong, or this game isn’t one of yours.", art: .error404,
                     primary: .init("Back to My Games") { navigator.switchTab(.review) })
             }
-        case .locked(let reason): if model.context == nil { page { members(reason).padding(RCSpacing.screenMargin) } } else { stage }
+        case .locked(let reason): 
+            if model.context == nil {
+                page {
+                    members(reason).padding(RCSpacing.sheetPadding)
+                        .background(RCColor.surface, ignoresSafeAreaEdges: [])
+                        .overlay { Rectangle().strokeBorder(RCColor.border, lineWidth: RCStroke.hairline).allowsHitTesting(false) }
+                        .frame(maxWidth: RCSize.readableMaxWidth)
+                        .padding(RCSpacing.screenMargin)
+                }
+            } else {
+                stage
+            }
         case .failed(let error):
             page {
                 RCErrorState(
@@ -158,6 +170,8 @@ struct CoachScreen: View {
                     }
                     conversation(canExpand: size > 0)
                 }
+                // Large words need the room more than the board does; the button brings it back.
+                .onAppear { if typeSize.isAccessibilitySize { isExpanded = true } }
             }
         }
     }
@@ -230,7 +244,7 @@ struct CoachScreen: View {
 
     private func header(canExpand: Bool) -> some View {
         HStack(spacing: RCSpacing.s8) {
-            RCMoveOverline(about).foregroundStyle(RCColor.textSoft).lineLimit(2)
+            RCMoveOverline(about).foregroundStyle(RCColor.textSoft).lineLimit(typeSize.isAccessibilitySize ? nil : 2)
                 .frame(maxWidth: .infinity, alignment: .leading)
             if canExpand || isExpanded {
                 RCIconButton(.disclosure, label: isExpanded ? "Show Board" : "Expand Conversation", kind: .ghost) {
@@ -448,7 +462,7 @@ struct CoachScreen: View {
     private var composer: some View {
         VStack(alignment: .trailing, spacing: RCSpacing.s4) {
             HStack(alignment: .bottom, spacing: RCSpacing.s8) {
-                RCTextArea(model.isGeneral ? "Ask about your games" : "Ask about this position", text: $model.draft)
+                RCTextArea(typeSize.isAccessibilitySize ? "Ask" : model.isGeneral ? "Ask about your games" : "Ask about this position", text: $model.draft)
                     .focused($isTyping)
                     .accessibilityIdentifier("coach-question")
                 if model.active != nil {
@@ -478,7 +492,10 @@ struct CoachScreen: View {
     }
 
     private var labels: some View {
-        HStack(alignment: .firstTextBaseline, spacing: RCSpacing.s8) {
+        let layout =
+            typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: RCSpacing.s4)) : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: RCSpacing.s8))
+        return layout {
             Group {
                 if model.isPaused, let quota = model.quota {
                     TimelineView(.periodic(from: .now, by: 60)) { _ in Text(verbatim: CoachText.pause(quota, now: services.clock.now)) }
@@ -498,9 +515,15 @@ struct CoachScreen: View {
 
     private func members(_ reason: PaywallReason) -> some View {
         let text = CoachText.members(reason)
-        return RCRenewCard(text.title, message: text.message, button: text.button) { navigator.showPaywall(reason) }
-            .accessibilityElement(children: .contain)
-            .accessibilityIdentifier("members-only")
+        return VStack(alignment: .leading, spacing: RCSpacing.s16) {
+            VStack(alignment: .leading, spacing: RCSpacing.s4) {
+                Text(verbatim: text.title).rcTextStyle(RCType.paywallHead).foregroundStyle(RCColor.text).accessibilityAddTraits(.isHeader)
+                Text(verbatim: text.message).rcTextStyle(RCType.buttonSecondary).foregroundStyle(RCColor.textSoft)
+            }
+            RCButton(text.button, size: .large, fills: true) { navigator.showPaywall(reason) }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("members-only")
     }
 }
 

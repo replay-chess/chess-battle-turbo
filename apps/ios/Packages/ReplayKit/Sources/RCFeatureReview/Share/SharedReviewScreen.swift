@@ -112,7 +112,7 @@ final class SharedReviewModel {
         let day = (try? Date(review.playedOn, strategy: .iso8601.year().month().day())).map {
             $0.formatted(Date.FormatStyle(timeZone: .gmt).year().month(.abbreviated).day())
         }
-        return [review.tcLabel, review.endLabel, day ?? review.playedOn].filter { !$0.isEmpty }.joined(separator: " · ")
+        return [review.tcLabel, ReviewCopy.unbroken(review.endLabel), day ?? review.playedOn].filter { !$0.isEmpty }.joined(separator: " · ")
     }
 }
 

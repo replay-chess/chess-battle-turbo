@@ -10,6 +10,7 @@ struct CompareScreen: View {
     private let services: AppServices
     @State private var model: CompareModel
     @State private var isExpanded = false
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.navigator) private var navigator
     @Environment(\.screenActive) private var isActive
     @Environment(\.scenePhase) private var scenePhase
@@ -75,7 +76,7 @@ struct CompareScreen: View {
                     column.frame(width: metrics.board).frame(maxWidth: .infinity).padding(.vertical, RCSpacing.s12)
                     RCRule(axis: .vertical)
                     VStack(spacing: 0) {
-                        stepper(compare)
+                        if !typeSize.isAccessibilitySize { stepper(compare) }
                         side(compare, metrics)
                     }
                     .frame(width: StageMetrics.panelMaxWidth)
@@ -83,7 +84,8 @@ struct CompareScreen: View {
             } else {
                 VStack(spacing: 0) {
                     column
-                    stepper(compare)
+                    // Large words scroll with the text: the line would not leave the board its room.
+                    if !typeSize.isAccessibilitySize { stepper(compare) }
                     side(compare, metrics)
                 }
             }
@@ -92,9 +94,9 @@ struct CompareScreen: View {
 
     @ViewBuilder private func side(_ compare: LegendCompare, _ metrics: StageMetrics) -> some View {
         RCTabs(LegendCompareTab.shown, selection: $model.tab) { CompareText.title($0, compare.legend.name) }
-            .padding(.horizontal, RCSpacing.screenMargin)
             .background { RCColor.surface }
         StagePanel(isExpanded: $isExpanded, canExpand: metrics.canExpand) {
+            if typeSize.isAccessibilitySize { stepper(compare).padding(.horizontal, -RCSpacing.sheetPadding) }
             switch model.tab {
             case .explanation: explanation(compare)
             case .yourMoves: table(compare, .yours, compare.yourLine.rows, CompareText.yourMoves(compare))

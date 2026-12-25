@@ -199,6 +199,7 @@ struct PracticeScreen: View {
             boardEdge: edge, isCompact: isCompact
         ) {
             Text(verbatim: isMine ? session.memberStatus : session.engineStatus).rcTextStyle(RCType.ui).foregroundStyle(RCColor.textSoft).lineLimit(1)
+                .dynamicTypeSize(...DynamicTypeSize.xxLarge)
         }
     }
 
@@ -212,16 +213,17 @@ struct PracticeScreen: View {
     }
 
     private func panel(_ session: PracticeSession, _ context: PracticeContext, _ metrics: StageMetrics) -> some View {
-        StagePanel(isExpanded: $isExpanded, canExpand: metrics.canExpand) {
+        StagePanel(isExpanded: $isExpanded, canExpand: metrics.canExpand, top: session.hint?.text) {
+            // The answer to the button comes first: on a phone there is room for little more.
+            if let hint = session.hint {
+                ReviewNote(tone: .plain) { RCMoveProse(hint.text, style: RCType.buttonSecondary).foregroundStyle(RCColor.text) }
+            }
             VStack(alignment: .leading, spacing: RCSpacing.s4) {
                 if let from = context.fromLabel { Text(verbatim: from).rcTextStyle(RCType.overline).foregroundStyle(RCColor.textSoft) }
                 Text(verbatim: context.title).rcTextStyle(RCType.heading).foregroundStyle(RCColor.text).accessibilityAddTraits(.isHeader)
                 Text(verbatim: session.intro).rcTextStyle(RCType.buttonSecondary).foregroundStyle(RCColor.textSoft)
             }
             status(session)
-            if let hint = session.hint {
-                ReviewNote(tone: .plain) { RCMoveProse(hint.text, style: RCType.buttonSecondary).foregroundStyle(RCColor.text) }
-            }
             if let plan = context.planLine { CoachBlock(plan) }
             if !session.game.moves.isEmpty { moves(session) }
         }

@@ -68,12 +68,6 @@ struct ShareReviewScreen: View {
                 }
                 SharePreviewCard(preview: preview)
                 status
-                RCSwitchRow(
-                    "Show My Username", isOn: Binding(get: { model.showsUsername }, set: { next in Task { await model.setShowsUsername(next) } })
-                )
-                .disabled(model.isChanging || model.link == .creating)
-                .overlay(alignment: .top) { RCRule() }
-                .overlay(alignment: .bottom) { RCRule() }
                 rows
             }
             .padding(RCSpacing.screenMargin)
@@ -115,6 +109,10 @@ struct ShareReviewScreen: View {
 
     private var rows: some View {
         RCStack {
+            RCSwitchRow(
+                "Show My Username", isOn: Binding(get: { model.showsUsername }, set: { next in Task { await model.setShowsUsername(next) } })
+            )
+            .disabled(model.isChanging || model.link == .creating)
             if let link = model.live {
                 RCRow("Share…", icon: .share) { if let url = URL(string: link.url) { share = ShareItem(link: url, text: ShareReviewText.message) } }
                 RCRow("Download Image", subtitle: "1200 × 630 PNG", icon: .download, action: saveImage) { if isSaving { RCSpinner() } }

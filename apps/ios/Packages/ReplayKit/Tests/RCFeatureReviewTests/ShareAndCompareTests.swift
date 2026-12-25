@@ -173,7 +173,7 @@ struct SharedReviewTests {
         #expect(model.isAtMoment && model.board?.arrows.count == 1)
         #expect(model.title == "knightowl_88 vs tal_fan_77")
         // The day is written as the device writes days.
-        #expect(model.meta.hasPrefix("Rapid 10+0 · 0–1 resigned · ") && model.meta.contains("Dec") && !model.meta.contains("12-24"))
+        #expect(model.meta.replacing("\u{2060}", with: "").hasPrefix("Rapid 10+0 · 0–1 resigned · ") && model.meta.contains("Dec") && !model.meta.contains("12-24"))
         #expect(model.boardLabel.contains("19.Qd2, marked Miss"))
         model.show(-5)
         #expect(model.ply == -1 && model.board?.arrows.isEmpty == true)

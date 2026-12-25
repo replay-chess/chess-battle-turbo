@@ -121,6 +121,8 @@ struct ArchiveScreen: View {
             RCTabs(tabs, selection: Binding(get: { model.filter.source }, set: { model.select($0) })) { source in
                 "\(ArchiveText.source(source)) \(model.count(source))"
             }
+            // The words stand on the margin and the row scrolls to the edge of the screen.
+            .padding(.horizontal, -RCSpacing.screenMargin)
         }
     }
 

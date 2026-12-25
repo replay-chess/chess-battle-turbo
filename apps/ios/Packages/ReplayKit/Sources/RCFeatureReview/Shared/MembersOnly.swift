@@ -38,8 +38,16 @@ struct MembersOnly: View {
 
     var body: some View {
         let text = MembersOnlyText(reason)
-        RCRenewCard(text.title, message: text.message, button: text.button) { navigator.showPaywall(reason) }
-            .overlay { Rectangle().strokeBorder(RCColor.borderStrong, lineWidth: RCStroke.hairline) }
+        VStack(alignment: .leading, spacing: RCSpacing.s16) {
+            VStack(alignment: .leading, spacing: RCSpacing.s4) {
+                Text(verbatim: text.title).rcTextStyle(RCType.paywallHead).foregroundStyle(RCColor.text).accessibilityAddTraits(.isHeader)
+                Text(verbatim: text.message).rcTextStyle(RCType.buttonSecondary).foregroundStyle(RCColor.textSoft)
+            }
+            RCButton(text.button, size: .large, fills: true) { navigator.showPaywall(reason) }
+        }
+        .padding(RCSpacing.sheetPadding)
+        .background(RCColor.surface, ignoresSafeAreaEdges: [])
+        .overlay { Rectangle().strokeBorder(RCColor.border, lineWidth: RCStroke.hairline).allowsHitTesting(false) }
             .frame(maxWidth: RCSize.readableMaxWidth)
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("members-only")

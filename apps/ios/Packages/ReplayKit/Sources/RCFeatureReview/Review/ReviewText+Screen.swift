@@ -43,8 +43,11 @@ enum ReviewCopy {
 
     /// "Rapid 10+0 · C59 Two Knights · 0–1 resigned"
     static func meta(_ game: GameReview.Game) -> String {
-        [game.tc.label, game.opening.map { "\($0.eco) \(shortOpening($0.name))" } ?? "", game.endLabel].filter { !$0.isEmpty }.joined(separator: " · ")
+        [game.tc.label, game.opening.map { "\($0.eco) \(shortOpening($0.name))" } ?? "", unbroken(game.endLabel)].filter { !$0.isEmpty }.joined(separator: " · ")
     }
+
+    /// "0-1 resigned" as "0–1 resigned", with a result that never breaks over two lines.
+    static func unbroken(_ end: String) -> String { end.replacing(/(\d)[-–](\d)/) { "\($0.1)\u{2060}–\u{2060}\($0.2)" } }
 
     /// "Two Knights Defense: Main Line" → "Two Knights"
     static func shortOpening(_ name: String) -> String {

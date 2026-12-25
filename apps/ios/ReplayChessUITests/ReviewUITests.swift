@@ -40,6 +40,13 @@ final class ReviewUITests: XCTestCase {
         thing.tap()
     }
 
+    /// Closes the sheet and waits until it has left.
+    private func close(file: StaticString = #filePath, line: UInt = #line) {
+        tap("Close", file: file, line: line)
+        let gone = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: app.buttons["Close"].firstMatch)
+        XCTAssertEqual(XCTWaiter.wait(for: [gone], timeout: 20), .completed, "the sheet is still there", file: file, line: line)
+    }
+
     /// The middle of a square, White below.
     private func square(_ name: String) -> XCUICoordinate {
         let file = CGFloat(name.utf8.first! - 97), rank = CGFloat(Int(name.suffix(1))!)
@@ -73,11 +80,11 @@ final class ReviewUITests: XCTestCase {
         tap("More options")
         assertComes(app.buttons["Download PGN"])
         snap("review-menu")
-        tap("Close")
+        close()
         tap("Show All Moves")
         assertComes(app.buttons["Close"])
         snap("review-moves")
-        tap("Close")
+        close()
 
         tap("Start Review · 3 Moments")
         assertComes(containing("Moment 1 of 3"))

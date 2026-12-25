@@ -261,7 +261,7 @@ struct ReviewScreen: View {
     private var primary: RCReviewBar.Primary {
         switch model.stage {
         case .queued, .running, .writing, nil:
-            .init("Analysing… \(model.progress.percent)%", isDisabled: true) {}
+            .init(model.progress.percent > 0 ? "Analysing… \(model.progress.percent)%" : "Analysing…", isDisabled: true) {}
         case .failed(let retryable, _):
             retryable
                 ? .init("Retry Analysis", icon: .retry, isLoading: model.isRetrying) { model.retry() }
