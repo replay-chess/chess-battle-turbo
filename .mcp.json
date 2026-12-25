@@ -15,6 +15,26 @@
     "cloudflare-observability": {
       "type": "http",
       "url": "https://observability.mcp.cloudflare.com/mcp"
+    },
+    "polar": {
+      "type": "http",
+      "url": "https://mcp.polar.sh/mcp/polar-mcp"
+    },
+    "polar-sandbox": {
+      "type": "http",
+      "url": "https://mcp.polar.sh/mcp/polar-sandbox"
+    },
+    "clerk": {
+      "type": "http",
+      "url": "https://mcp.clerk.com/mcp"
+    },
+    "resend": {
+      "type": "http",
+      "url": "https://mcp.resend.com/mcp"
+    },
+    "blacksmith": {
+      "type": "http",
+      "url": "https://mcp.blacksmith.sh/mcp"
     }
   }
 }
