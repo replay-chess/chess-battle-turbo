@@ -62,6 +62,7 @@ import tech.playchess.replaychess.core.data.nav.LocalNavigator
 import tech.playchess.replaychess.core.data.route.AppRoute
 import tech.playchess.replaychess.core.data.route.AppTab
 import tech.playchess.replaychess.core.data.service.LocalAppServices
+import tech.playchess.replaychess.core.data.service.OnReconnect
 import tech.playchess.replaychess.core.designsystem.component.RcAction
 import tech.playchess.replaychess.core.designsystem.component.RcAvatarStyle
 import tech.playchess.replaychess.core.designsystem.component.RcBackButton
@@ -134,6 +135,7 @@ private fun NoPosition(phase: PracticeModel.Phase, onRetry: () -> Unit) = StageP
         is PracticeModel.Phase.Locked -> MembersOnly(phase.reason, Modifier.padding(RcSpacing.screenMargin))
         is PracticeModel.Phase.Failed -> {
             val isOffline = phase.error.isConnectionProblem
+            if (isOffline) OnReconnect(onRetry)
             RcErrorState(
                 "Couldn’t Load the Position",
                 if (isOffline) "Check your connection and try again." else "Something went wrong on our side.",

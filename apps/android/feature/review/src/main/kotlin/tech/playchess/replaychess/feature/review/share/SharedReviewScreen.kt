@@ -57,6 +57,7 @@ import tech.playchess.replaychess.core.data.route.AppTab
 import tech.playchess.replaychess.core.data.service.HapticCue
 import tech.playchess.replaychess.core.data.service.Haptics
 import tech.playchess.replaychess.core.data.service.LocalAppServices
+import tech.playchess.replaychess.core.data.service.OnReconnect
 import tech.playchess.replaychess.core.data.service.entitlement
 import tech.playchess.replaychess.core.designsystem.component.RcAction
 import tech.playchess.replaychess.core.designsystem.component.RcAvatarStyle
@@ -212,6 +213,7 @@ internal fun SharedReviewScreen(model: SharedReviewModel) {
             }
             is SharedReviewModel.Phase.Failed -> StagePage {
                 val isOffline = phase.error.isConnectionProblem
+                if (isOffline) OnReconnect(model::load)
                 RcErrorState(
                     "Couldn’t Load the Review",
                     if (isOffline) "Check your connection and try again." else "Something went wrong on our side.",

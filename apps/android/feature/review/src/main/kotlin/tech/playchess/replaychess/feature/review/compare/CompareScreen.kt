@@ -52,6 +52,7 @@ import tech.playchess.replaychess.core.data.nav.LocalNavigator
 import tech.playchess.replaychess.core.data.route.AppRoute
 import tech.playchess.replaychess.core.data.route.CompareTab
 import tech.playchess.replaychess.core.data.route.LearnSection
+import tech.playchess.replaychess.core.data.service.OnReconnect
 import tech.playchess.replaychess.core.designsystem.component.RcAction
 import tech.playchess.replaychess.core.designsystem.component.RcBackButton
 import tech.playchess.replaychess.core.designsystem.component.RcButton
@@ -119,6 +120,7 @@ private fun NoComparison(phase: CompareModel.Phase, onRetry: () -> Unit) = Stage
         is CompareModel.Phase.Locked -> MembersOnly(phase.reason, Modifier.padding(RcSpacing.screenMargin))
         is CompareModel.Phase.Failed -> {
             val isOffline = phase.error.isConnectionProblem
+            if (isOffline) OnReconnect(onRetry)
             RcErrorState(
                 "Couldn’t Load the Comparison",
                 if (isOffline) "Check your connection and try again." else "Something went wrong on our side.",

@@ -60,6 +60,7 @@ import tech.playchess.replaychess.core.data.route.AppRoute
 import tech.playchess.replaychess.core.data.route.AppTab
 import tech.playchess.replaychess.core.data.route.ContactTopic
 import tech.playchess.replaychess.core.data.service.LocalAppServices
+import tech.playchess.replaychess.core.data.service.OnReconnect
 import tech.playchess.replaychess.core.data.service.RealtimeHold
 import tech.playchess.replaychess.core.designsystem.component.RcAction
 import tech.playchess.replaychess.core.designsystem.component.RcBackButton
@@ -176,6 +177,7 @@ private fun NoReview(phase: ReviewModel.Phase, onRetry: () -> Unit) = StagePage 
         is ReviewModel.Phase.Locked -> MembersOnly(phase.reason, Modifier.padding(RcSpacing.screenMargin))
         is ReviewModel.Phase.Failed -> {
             val isOffline = phase.error.isConnectionProblem
+            if (isOffline) OnReconnect(onRetry)
             RcErrorState(
                 "Couldn’t Load This Review",
                 if (isOffline) "Check your connection and try again." else "Something went wrong on our side.",

@@ -105,6 +105,7 @@ import tech.playchess.replaychess.core.data.route.ReportTarget
 import tech.playchess.replaychess.core.data.route.SettingsSection
 import tech.playchess.replaychess.core.data.service.LocalAppServices
 import tech.playchess.replaychess.core.data.service.MemberGate
+import tech.playchess.replaychess.core.data.service.OnReconnect
 import tech.playchess.replaychess.core.data.service.me
 import tech.playchess.replaychess.core.designsystem.component.RcAction
 import tech.playchess.replaychess.core.designsystem.component.RcBackButton
@@ -208,6 +209,7 @@ private fun Content(model: CoachModel, voice: CoachVoice) {
         }
         is CoachModel.Phase.Failed -> Page {
             val isOffline = phase.error.isConnectionProblem
+            if (isOffline) OnReconnect(model::tryAgain)
             RcErrorState(
                 "The Coach Couldn’t Load",
                 if (isOffline) "Check your connection and try again." else "Something went wrong on our side.",

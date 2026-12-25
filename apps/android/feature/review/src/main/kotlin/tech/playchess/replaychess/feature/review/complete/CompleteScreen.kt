@@ -42,6 +42,7 @@ import tech.playchess.replaychess.core.data.route.AppRoute
 import tech.playchess.replaychess.core.data.route.AppTab
 import tech.playchess.replaychess.core.data.route.NotificationEntry
 import tech.playchess.replaychess.core.data.route.SessionStart
+import tech.playchess.replaychess.core.data.service.OnReconnect
 import tech.playchess.replaychess.core.designsystem.component.RcAction
 import tech.playchess.replaychess.core.designsystem.component.RcEmptyState
 import tech.playchess.replaychess.core.designsystem.component.RcErrorState
@@ -111,6 +112,7 @@ internal fun CompleteScreen(model: CompleteModel) {
             is CompleteModel.Phase.Locked -> StagePage { MembersOnly(phase.reason, Modifier.padding(RcSpacing.screenMargin)) }
             is CompleteModel.Phase.Failed -> StagePage {
                 val isOffline = phase.error.isConnectionProblem
+                if (isOffline) OnReconnect(model::retry)
                 RcErrorState(
                     "Couldn’t Load This Page",
                     "Your review is saved.",

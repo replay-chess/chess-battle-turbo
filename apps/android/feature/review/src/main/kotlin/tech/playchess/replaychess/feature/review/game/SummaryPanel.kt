@@ -32,6 +32,7 @@ import tech.playchess.replaychess.core.data.model.Review
 import tech.playchess.replaychess.core.data.model.ReviewContent
 import tech.playchess.replaychess.core.data.model.ReviewTextStatus
 import tech.playchess.replaychess.core.data.service.LocalAppServices
+import tech.playchess.replaychess.core.data.service.OnReconnect
 import tech.playchess.replaychess.core.designsystem.chart.RcEvalGraph
 import tech.playchess.replaychess.core.designsystem.chart.RcGraphTick
 import tech.playchess.replaychess.core.designsystem.component.RcBanner
@@ -58,7 +59,10 @@ import tech.playchess.replaychess.feature.review.shared.text
 internal fun SummaryPanel(model: ReviewModel, isWide: Boolean, isCompact: Boolean) {
     val review = model.review ?: return
     val stage = model.stage ?: return
-    if (model.isStale) RcBanner(ReviewCopy.STALE, tone = RcBannerTone.Warn, actionLabel = "Try Again", onAction = model::tryAgain)
+    if (model.isStale) {
+        OnReconnect(model::tryAgain)
+        RcBanner(ReviewCopy.STALE, tone = RcBannerTone.Warn, actionLabel = "Try Again", onAction = model::tryAgain)
+    }
     if (stage != Stage.Done) {
         AnalysisCard(model, stage, showsNote = !isCompact)
         MoveLineText(model)

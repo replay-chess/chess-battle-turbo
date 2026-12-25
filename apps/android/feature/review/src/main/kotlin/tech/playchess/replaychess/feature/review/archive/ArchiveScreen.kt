@@ -48,6 +48,7 @@ import tech.playchess.replaychess.core.data.nav.OnTabReselected
 import tech.playchess.replaychess.core.data.route.AppRoute
 import tech.playchess.replaychess.core.data.route.AppTab
 import tech.playchess.replaychess.core.data.route.SettingsSection
+import tech.playchess.replaychess.core.data.service.OnReconnect
 import tech.playchess.replaychess.core.designsystem.component.RcAction
 import tech.playchess.replaychess.core.designsystem.component.RcBanner
 import tech.playchess.replaychess.core.designsystem.component.RcBannerTone
@@ -100,6 +101,9 @@ private fun Archive(model: ArchiveModel) {
     var isFiltering by rememberSaveable { mutableStateOf(false) }
     val list = rememberLazyListState()
     OnTabReselected { list.animateScrollToItem(0) }
+    val failure = model.phase as? ArchiveModel.Phase.Failed
+    if (failure?.error?.isConnectionProblem == true) OnReconnect(model::retry)
+    if (model.isStale) OnReconnect(model::tryAgain)
     RcPullToRefresh(model::refresh) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
             // On a tablet the list stays as wide as a hand can follow.

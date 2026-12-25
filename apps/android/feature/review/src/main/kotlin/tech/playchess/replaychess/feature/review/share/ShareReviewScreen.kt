@@ -44,6 +44,7 @@ import tech.playchess.replaychess.core.data.api.ApiException
 import tech.playchess.replaychess.core.data.nav.LocalNavigator
 import tech.playchess.replaychess.core.data.route.AppRoute
 import tech.playchess.replaychess.core.data.route.AppTab
+import tech.playchess.replaychess.core.data.service.OnReconnect
 import tech.playchess.replaychess.core.designsystem.component.RcAction
 import tech.playchess.replaychess.core.designsystem.component.RcBanner
 import tech.playchess.replaychess.core.designsystem.component.RcBannerTone
@@ -109,6 +110,7 @@ internal fun ShareReviewScreen(model: ShareReviewModel) {
             is ShareReviewModel.Phase.Locked -> StagePage { MembersOnly(phase.reason, Modifier.padding(RcSpacing.screenMargin)) }
             is ShareReviewModel.Phase.Failed -> StagePage {
                 val isOffline = phase.error.isConnectionProblem
+                if (isOffline) OnReconnect(model::retry)
                 RcErrorState(
                     "Couldn’t Load This Page",
                     if (isOffline) "Check your connection and try again." else "Something went wrong on our side.",

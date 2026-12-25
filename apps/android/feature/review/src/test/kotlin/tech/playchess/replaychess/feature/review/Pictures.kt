@@ -54,8 +54,12 @@ internal enum class Form(val width: Int, val height: Int, val dpi: Int, val isDa
 }
 
 /** The services a screen takes from the shell. */
-internal fun fakeServices(session: SessionStore, isOnline: Boolean = true): AppServices {
-    val status = mockk<SystemStatus>(relaxed = true) { every { online } returns MutableStateFlow(isOnline) }
+internal fun fakeServices(
+    session: SessionStore,
+    isOnline: Boolean = true,
+    network: MutableStateFlow<Boolean> = MutableStateFlow(isOnline),
+): AppServices {
+    val status = mockk<SystemStatus>(relaxed = true) { every { online } returns network }
     val senses = FakeSenses()
     return mockk(relaxed = true) {
         every { clock } returns FakeClock()
