@@ -54,7 +54,7 @@ scripts/check-release.sh          # what is in the store build: permissions, deb
 
 The scripts use `ANDROID_SERIAL`, or the only phone connected. On a Mac with the farm (`docs/native/ARCHITECTURE.md` section 5.2), lease an emulator first and set `ANDROID_SERIAL`. Elsewhere `run-emu.sh` creates and starts the headless emulator `rc_phone` (1080 x 2400, 420 dpi, API 37).
 
-UI tests need a phone: `ANDROID_SERIAL=… ./gradlew :app:connectedDebugAndroidTest`.
+UI tests need a phone: `ANDROID_SERIAL=… ./gradlew :app:connectedDebugAndroidTest`. A sign-up from the first screen to Home needs a process of its own: `adb shell am instrument -w -e rcNewcomer true -e class tech.playchess.replaychess.NewcomerTest tech.playchess.app.test/androidx.test.runner.AndroidJUnitRunner`.
 
 ## Builds
 
