@@ -3,6 +3,7 @@ package tech.playchess.replaychess.feature.auth
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
@@ -76,7 +77,11 @@ class AccountFlowTest {
         compose.onNodeWithTag("auth-password").performScrollTo().performTextInput(" is not enough")
         compose.onNodeWithTag("auth-submit").performScrollTo().performClick()
         wait("auth-code")
-        compose.onNodeWithTag("auth-code").performTextInput(FixtureAuthGateway.CODE)
+        compose.onNodeWithTag("auth-code").performTextInput("111111")
+        compose.waitUntil(5_000) { model.state.value.problem != null && !model.state.value.isBusy }
+        compose.waitForIdle()
+        // The keyboard stays, and what is typed next takes the place of the wrong code.
+        compose.onNodeWithTag("auth-code").assertIsFocused().performTextInput(FixtureAuthGateway.CODE)
         compose.waitUntil(5_000) { model.state.value.isDone }
     }
 

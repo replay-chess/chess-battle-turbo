@@ -132,7 +132,8 @@ private val StepUpMethod.icon: RcIcon get() = if (this is StepUpMethod.EmailCode
 private fun Question(method: StepUpMethod, state: StepUpState, model: StepUpViewModel) {
     val problem = state.problem?.takeIf { state.about == model.answer.text.toString() }
     val focus = remember { FocusRequester() }
-    LaunchedEffect(Unit) { focus.requestFocus() }
+    // At the start, and after a wrong answer: the field was off while the server looked at it.
+    LaunchedEffect(state.isBusy) { if (!state.isBusy) focus.requestFocus() }
     val label = when (method) {
         is StepUpMethod.EmailCode, is StepUpMethod.PhoneCode, StepUpMethod.Authenticator -> "6-Digit Code"
         StepUpMethod.Password -> "Password"

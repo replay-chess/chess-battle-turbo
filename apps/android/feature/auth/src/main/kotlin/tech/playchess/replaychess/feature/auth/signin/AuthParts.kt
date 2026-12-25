@@ -14,9 +14,13 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -237,7 +241,7 @@ internal fun EmailField(state: AuthFlowState, model: AuthFlowViewModel, imeActio
             RcTextField(
                 model.email,
                 "Email",
-                Modifier.testTag("auth-email"),
+                Modifier.testTag("auth-email").focusRequester(rememberFocusOn(problem, state)),
                 placeholder = "you@example.com",
                 kind = RcInputKind.Email,
                 imeAction = imeAction,
@@ -258,7 +262,7 @@ internal fun PasswordField(state: AuthFlowState, model: AuthFlowViewModel, label
         RcPasswordField(
             model.password,
             label,
-            Modifier.testTag("auth-password"),
+            Modifier.testTag("auth-password").focusRequester(rememberFocusOn(problem, state)),
             newPassword = isNew,
             imeAction = if (isNew) ImeAction.Done else ImeAction.Go,
             error = problem?.message,
@@ -266,6 +270,15 @@ internal fun PasswordField(state: AuthFlowState, model: AuthFlowViewModel, label
             onSubmit = { model.submit() },
         )
     }
+}
+
+/** The cursor goes back to the field that has to be corrected. It lost it while the server looked at the answer. */
+@Composable
+private fun rememberFocusOn(problem: AuthProblem?, state: AuthFlowState): FocusRequester {
+    val focus = remember { FocusRequester() }
+    val isOpen = !state.isBusy && !state.isLocked
+    LaunchedEffect(problem, isOpen) { if (problem != null && isOpen) focus.requestFocus() }
+    return focus
 }
 
 /** The problem of [field], while the field still says what the problem is about. */

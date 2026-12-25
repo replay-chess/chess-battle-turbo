@@ -205,14 +205,16 @@ private fun CodePage(state: AuthFlowState, model: AuthFlowViewModel, address: St
 private fun CodeField(state: AuthFlowState, model: AuthFlowViewModel, label: String, onComplete: (String) -> Unit) {
     val problem = state.problemWith(AuthField.Code, model)
     val focus = remember { FocusRequester() }
-    LaunchedEffect(Unit) { focus.requestFocus() }
+    val isOpen = !state.isBusy && !state.isLocked
+    // At the start, and after a wrong code: the field was off while the server looked at it.
+    LaunchedEffect(isOpen) { if (isOpen) focus.requestFocus() }
     RcField(label, error = problem?.message) {
         RcCodeField(
             model.code,
             label,
             Modifier.testTag("auth-code").focusRequester(focus),
             error = problem?.message,
-            enabled = !state.isBusy && !state.isLocked,
+            enabled = isOpen,
             onComplete = onComplete,
         )
     }
