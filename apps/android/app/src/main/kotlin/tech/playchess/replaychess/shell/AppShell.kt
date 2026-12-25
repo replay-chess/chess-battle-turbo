@@ -15,11 +15,13 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
@@ -43,6 +45,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.coerceAtLeast
 import androidx.compose.ui.unit.dp
 import tech.playchess.replaychess.core.board.model.LocalBoardStyle
 import tech.playchess.replaychess.core.data.nav.LocalNavigator
@@ -94,8 +97,13 @@ internal fun AppShell(model: ShellViewModel, state: ShellState, haptics: RcHapti
         val hasTabs = isOpen && !window.isWide && navigator.current.route.chrome != RouteChrome.Immersive
         val asksConsent = asksConsent(state, navigator.current.route, isOpen)
         var cardHeight by remember { mutableStateOf(0.dp) }
-        // The card does not measure itself any more once it has gone.
-        val consentHeight = if (asksConsent) cardHeight else 0.dp
+        val navigationBar = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+        // Above the bar at the bottom. The card does not measure itself any more once it has gone.
+        val consentHeight = when {
+            !asksConsent -> 0.dp
+            hasTabs -> cardHeight
+            else -> (cardHeight - navigationBar).coerceAtLeast(0.dp)
+        }
         Box(
             Modifier
                 .fillMaxSize()

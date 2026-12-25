@@ -3,6 +3,7 @@ package tech.playchess.replaychess.shell.panel
 import android.Manifest
 import android.app.Activity
 import android.os.Build
+import android.os.SystemClock
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -17,6 +18,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -65,6 +67,9 @@ import tech.playchess.replaychess.shell.cover.SystemArt
 import java.time.Instant
 import java.time.ZoneId
 
+/** Faster than anybody can read the question of the system and answer it. */
+private const val NOT_ASKED_MILLIS = 400L
+
 /**
  * The app's own question before the one of the system (`11` section 7.3). The system asks only once or twice in the life of an
  * installation, so nothing else in the app may lead to its question.
@@ -81,6 +86,7 @@ internal fun NotificationPanel() {
     var isBlocked by remember { mutableStateOf<Boolean?>(null) }
     var isWaiting by remember { mutableStateOf(false) }
     var hasFailed by remember { mutableStateOf(false) }
+    var askedAt by rememberSaveable { mutableLongStateOf(0) }
     var reminder by rememberSaveable { mutableStateOf(true) }
     var challenges by rememberSaveable { mutableStateOf(true) }
     var tournaments by rememberSaveable { mutableStateOf(true) }
@@ -124,8 +130,10 @@ internal fun NotificationPanel() {
                     services.push.systemHasAsked()
                     turnOn()
                 }
-                // Not an answer: the person tapped beside the question of the system. It can come again.
-                !systemStillAsks() && services.push.allowance() == PushAllowance.Unasked -> isWaiting = false
+                // Not an answer: the person tapped beside the question of the system. It can come again. An answer that needs
+                // no time comes from a system that does not ask any more, because it was told no in the settings of the phone.
+                !systemStillAsks() && SystemClock.elapsedRealtime() - askedAt > NOT_ASKED_MILLIS &&
+                    services.push.allowance() == PushAllowance.Unasked -> isWaiting = false
                 else -> {
                     services.push.systemHasAsked()
                     isWaiting = false
@@ -190,6 +198,7 @@ internal fun NotificationPanel() {
                                     } else {
                                         isWaiting = true
                                         hasFailed = false
+                                        askedAt = SystemClock.elapsedRealtime()
                                         question.launch(Manifest.permission.POST_NOTIFICATIONS)
                                     }
                                 }
