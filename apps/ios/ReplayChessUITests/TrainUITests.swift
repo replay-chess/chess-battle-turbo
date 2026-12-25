@@ -1,6 +1,7 @@
 import XCTest
 
-/// Home and training in fixture mode. With TEST_RUNNER_SHOTS=<folder> each stop is also written there as a picture.
+/// Home and training in fixture mode. With TEST_RUNNER_SHOTS=<folder> each stop is also written there as a picture,
+/// with TEST_RUNNER_DARK=yes in dark mode and with TEST_RUNNER_TEXT=UICTContentSizeCategoryAccessibilityXXXL in that text size.
 @MainActor
 final class TrainUITests: XCTestCase {
     private var app: XCUIApplication!
@@ -8,10 +9,16 @@ final class TrainUITests: XCTestCase {
     override func setUp() async throws {
         continueAfterFailure = false
         app = XCUIApplication()
+        if environment["DARK"] == "yes" { XCUIDevice.shared.appearance = .dark }
     }
+
+    override func tearDown() async throws { XCUIDevice.shared.appearance = .light }
+
+    private var environment: [String: String] { ProcessInfo.processInfo.environment }
 
     private func launch(_ route: String, as viewer: String = "member-default") {
         app.launchArguments = ["-RCFixtures", viewer, "-RCRoute", route]
+        if let size = environment["TEXT"] { app.launchArguments += ["-UIPreferredContentSizeCategoryName", size] }
         app.launch()
     }
 
@@ -84,7 +91,8 @@ final class TrainUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Undo"].waitForExistence(timeout: 5))
         shoot("bank-removed")
         app.buttons["Undo"].tap()
-        element("bank-row").tap()
+        // Near its top: with very large text its middle is under the bar.
+        element("bank-row").coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.1)).tap()
         see("trainer-status")
     }
 

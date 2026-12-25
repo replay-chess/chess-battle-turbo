@@ -42,7 +42,9 @@ struct TrainerLayout<Status: View, Stage: View, Line: View, Sheet: View, Bar: Vi
         ScrollViewReader { scroll in
             layout.task(id: showsGrades) {
                 guard showsGrades, (try? await Task.sleep(for: .milliseconds(250))) != nil else { return }
-                withAnimation(RCMotion.fade.animation(reduceMotion: reduceMotion)) { scroll.scrollTo(TrainerLayoutMark.grades, anchor: .bottom) }
+                withAnimation(RCMotion.fade.animation(reduceMotion: reduceMotion)) {
+                    scroll.scrollTo(TrainerLayoutMark.grades, anchor: textSize.isAccessibilitySize ? .top : .bottom)
+                }
             }
         }
     }
@@ -76,7 +78,7 @@ struct TrainerLayout<Status: View, Stage: View, Line: View, Sheet: View, Bar: Vi
                             status(room).padding(.horizontal, RCSpacing.screenMargin)
                             stage(room).frame(width: room.board, height: room.board)
                             line().padding(.horizontal, RCSpacing.screenMargin)
-                            sheet(room).padding(RCSpacing.screenMargin).background(RCColor.surface, ignoresSafeAreaEdges: [])
+                            sheet(room).padding(RCSpacing.screenMargin).frame(maxWidth: .infinity, alignment: .leading)
                         }
                     }
                     bar()

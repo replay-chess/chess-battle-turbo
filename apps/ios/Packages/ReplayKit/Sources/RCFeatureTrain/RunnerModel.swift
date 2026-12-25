@@ -110,7 +110,8 @@ final class RunnerModel {
         note = SessionNote.load(session.ref, services)
         let start = note.resume(session)
         (items, index) = start
-        graded = start.index
+        // Skipped items are behind us too, but the server never gets an answer for them.
+        graded = max(0, start.index - note.steps.count { $0.grade == nil })
         streak = session.header.solveStreak
         rating = session.header.rating.map { PuzzleRating(value: $0.value, deviation: $0.rd, volatility: $0.vol) }
         hasMore = session.stream

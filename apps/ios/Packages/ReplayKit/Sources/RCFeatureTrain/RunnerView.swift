@@ -117,9 +117,10 @@ struct RunnerView: View {
 
     @ViewBuilder private func gameLine() -> some View {
         if let item = model.item, let context = item.context, let side = model.run?.puzzle.side {
-            HStack(spacing: RCSpacing.s8) {
-                Text(verbatim: "You play \(side.name)").rcTextStyle(RCType.ui).foregroundStyle(RCColor.textSoft)
-                Spacer(minLength: 0)
+            let layout =
+                textSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: RCSpacing.s4)) : AnyLayout(HStackLayout(spacing: RCSpacing.s8))
+            layout {
+                Text(verbatim: "You play \(side.name)").rcTextStyle(RCType.ui).foregroundStyle(RCColor.textSoft).frame(maxWidth: .infinity, alignment: .leading)
                 RCButton("See It in Your Game", kind: .text) { seeInGame(context) }
             }
         }

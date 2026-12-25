@@ -426,6 +426,13 @@ private struct BreakdownCard: View {
     let breakdown: WeaknessProfile.Breakdown
     let band: String?
     @State private var tab = Tab.phase
+    @Environment(\.dynamicTypeSize) private var textSize
+
+    /// Words before numbers in a row; under each other when the text is very large.
+    private var pair: AnyLayout {
+        textSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: RCSpacing.s2)) : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: RCSpacing.s12))
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: RCSpacing.s12) {
@@ -471,9 +478,8 @@ private struct BreakdownCard: View {
         sentence(breakdown.phase.sentence)
         ForEach(breakdown.phase.rows, id: \.label) { row in
             VStack(alignment: .leading, spacing: RCSpacing.s6) {
-                HStack {
-                    Text(verbatim: row.label).rcTextStyle(RCType.uiStrong).foregroundStyle(RCColor.text)
-                    Spacer(minLength: RCSpacing.s8)
+                pair {
+                    Text(verbatim: row.label).rcTextStyle(RCType.uiStrong).foregroundStyle(RCColor.text).frame(maxWidth: .infinity, alignment: .leading)
                     Text(verbatim: WeaknessText.phase(row)).rcTextStyle(RCType.rating).foregroundStyle(RCColor.textSoft)
                 }
                 if let you = row.you {
@@ -518,7 +524,7 @@ private struct BreakdownCard: View {
             sentence("Not enough games per opening yet.")
         } else {
             ForEach(breakdown.openings, id: \.family) { row in
-                HStack(alignment: .firstTextBaseline, spacing: RCSpacing.s12) {
+                pair {
                     VStack(alignment: .leading, spacing: RCSpacing.s2) {
                         Text(verbatim: row.family).rcTextStyle(RCType.uiStrong).foregroundStyle(RCColor.text)
                         Text(verbatim: [row.ecoRange, WeaknessText.opening(row.note)].compactMap { $0 }.joined(separator: " · "))
@@ -570,13 +576,14 @@ struct DrillSheet: View {
     let started: (String) -> Void
     @State private var size = 10
     @State private var mix = true
+    @Environment(\.dynamicTypeSize) private var textSize
 
     var body: some View {
         let preview = DrillPreview(row, size: size, mix: mix, rating: rating)
         VStack(alignment: .leading, spacing: RCSpacing.s16) {
             Text(verbatim: "Drill \(row.label.prefix(1).lowercased())\(row.label.dropFirst())").rcTextStyle(RCType.cardSerif).foregroundStyle(RCColor.text)
                 .accessibilityAddTraits(.isHeader)
-            RCSegmented(DrillPreview.sizes, selection: $size) { "\($0) positions" }
+            RCSegmented(DrillPreview.sizes, selection: $size) { textSize.isAccessibilitySize ? "\($0)" : "\($0) positions" }
             RCCheckbox("Fill with matched Lichess puzzles", note: preview.lock, state: preview.mixes ? .on : .off) { mix.toggle() }
                 .disabled(preview.lock != nil)
                 .accessibilityIdentifier("drill-mix")

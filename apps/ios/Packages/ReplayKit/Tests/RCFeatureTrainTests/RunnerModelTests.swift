@@ -124,7 +124,7 @@ struct RunnerModelTests {
         await model.grade(.again)
         model.skip()
         let back = try await runner(dailyRef, services)
-        #expect(back.index == 2)
+        #expect(back.index == 2 && back.graded == 1)
         #expect(back.items.map(\.itemId) == model.items.map(\.itemId))
     }
 

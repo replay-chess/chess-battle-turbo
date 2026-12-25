@@ -407,7 +407,7 @@ private struct FilterSheet: View {
                 SectionLabel(title)
                 RCFlow(spacing: RCSpacing.s8) {
                     ForEach(facets, id: \.key) { facet in
-                        RCChip("\(facet.label) \(facet.n)", isOn: isOn(facet.key)) {
+                        RCChip("\(facet.label) · \(facet.n)", isOn: isOn(facet.key)) {
                             var filter = model.filter
                             set(isOn(facet.key) ? nil : facet.key, &filter)
                             model.choose(filter)

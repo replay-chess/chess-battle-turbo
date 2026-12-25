@@ -108,6 +108,7 @@ struct ButtonRow<Content: View>: View {
 struct BottomBar<Content: View>: View {
     @ViewBuilder let content: () -> Content
     @State private var height = RCSize.reviewBar
+    @Environment(\.screenActive) private var isActive
 
     var body: some View {
         VStack(spacing: RCSpacing.s8) { content() }
@@ -118,8 +119,8 @@ struct BottomBar<Content: View>: View {
             .background(RCColor.bg, ignoresSafeAreaEdges: [])
             .overlay(alignment: .top) { RCRule() }
             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
-            // The higher of two bars wins, and this one stands on the tab bar.
-            .rcToastInset(RCSize.tabBar + height)
+            // The highest bar wins, also one of a screen further down in the stack. This one stands on the tab bar.
+            .rcToastInset(isActive ? RCSize.tabBar + height : 0)
     }
 }
 
