@@ -14,6 +14,8 @@ import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.ProvidableCompositionLocal
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -141,13 +143,20 @@ fun RcCountBadge(count: Int, modifier: Modifier = Modifier) {
 
 private const val MAX_COUNT = 99
 
-/** "Offline" while there is no connection, then "Back online" for 4 seconds. Otherwise nothing. */
+/** The app says "Offline" above this screen. The chip of the screen itself then draws nothing: once is enough. */
+val LocalOfflineIsSaid: ProvidableCompositionLocal<Boolean> = compositionLocalOf { false }
+
+/** "Offline" while there is no connection, then "Back online" for 4 seconds. Otherwise nothing. See [LocalOfflineIsSaid]. */
 @Composable
 fun RcOfflineChip(online: Boolean, modifier: Modifier = Modifier) {
-    var wasOffline by remember { mutableStateOf(!online) }
+    val isSaid = LocalOfflineIsSaid.current
+    var wasOffline by remember { mutableStateOf(!online && !isSaid) }
     var showsBack by remember { mutableStateOf(false) }
-    LaunchedEffect(online) {
-        if (!online) {
+    LaunchedEffect(online, isSaid) {
+        if (isSaid) {
+            wasOffline = false
+            showsBack = false
+        } else if (!online) {
             wasOffline = true
             showsBack = false
         } else if (wasOffline) {
@@ -159,7 +168,7 @@ fun RcOfflineChip(online: Boolean, modifier: Modifier = Modifier) {
     }
     val reduce = RcTheme.reduceMotion
     AnimatedVisibility(
-        visible = !online || showsBack,
+        visible = !isSaid && (!online || showsBack),
         modifier = modifier.semantics { liveRegion = LiveRegionMode.Polite },
         enter = fadeIn(RcMotion.fade.spec(reduce)),
         exit = fadeOut(RcMotion.fade.spec(reduce)),
