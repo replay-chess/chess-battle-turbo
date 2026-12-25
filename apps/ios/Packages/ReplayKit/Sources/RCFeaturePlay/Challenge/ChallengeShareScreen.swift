@@ -29,7 +29,6 @@ struct ChallengeShareView: View {
             .task { await model.load() }
             .task(id: model.phase) { await model.waitForTheEnd() }
             .onChange(of: scenePhase) { if scenePhase == .active { Task { await model.load() } } }
-            .shareSheet(isPresented: $isSharing, text: model.challenge.map(ChallengeCopy.shareText) ?? "", url: model.url)
     }
 
     @ViewBuilder private var content: some View {
@@ -141,6 +140,7 @@ struct ChallengeShareView: View {
         switch model.phase {
         case .waiting:
             RCButton("Share Link", icon: .share, size: .large, fills: true) { isSharing = true }
+                .rcShareSheet(isPresented: $isSharing, text: model.challenge.map(ChallengeCopy.shareText) ?? "", url: model.url)
         case .joined:
             RCButton("Go to the Board", trailingIcon: .forward, size: .large, fills: true, action: model.openGame)
         case .expired, .cancelled:

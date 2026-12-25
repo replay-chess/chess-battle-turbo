@@ -65,7 +65,7 @@ struct ArenaView: View {
                     }
                 }
             }
-            .shareSheet(isPresented: $isSharing, text: model.shareText, url: model.inviteURL)
+            .rcShareSheet(isPresented: $isSharing, text: model.shareText, url: model.inviteURL)
             .rcDialog(
                 isPresented: $isAskingToEnd, title: "End the Arena Now?",
                 message: "No new games start. Games in progress still count, then the results are final.", confirm: "End the Arena",
@@ -90,7 +90,8 @@ struct ArenaView: View {
         }
     }
 
-    private var isOnScreen: Bool { isActive && scenePhase == .active }
+    /// Also under a notification or the control centre: the arena does not lose its place in the room for that.
+    private var isOnScreen: Bool { isActive && scenePhase != .background }
     private struct Visit: Hashable { var isActive, isSignedIn, isMember: Bool }
 
     @ViewBuilder private var content: some View {

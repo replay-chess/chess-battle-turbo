@@ -88,27 +88,3 @@ struct QRCode: View {
         return CIContext().createCGImage(code.composited(over: CIImage(color: .white).cropped(to: place)), from: place)
     }
 }
-
-extension View {
-    /// The system's share sheet with a sentence and a link.
-    @ViewBuilder
-    func shareSheet(isPresented: Binding<Bool>, text: String, url: URL) -> some View {
-        #if canImport(UIKit)
-        sheet(isPresented: isPresented) {
-            ShareSheet(items: [text, url]).presentationDetents([.medium, .large]).ignoresSafeArea()
-        }
-        #else
-        self
-        #endif
-    }
-}
-
-#if canImport(UIKit)
-private struct ShareSheet: UIViewControllerRepresentable {
-    let items: [Any]
-    func makeUIViewController(context: Context) -> UIActivityViewController {
-        UIActivityViewController(activityItems: items, applicationActivities: nil)
-    }
-    func updateUIViewController(_ controller: UIActivityViewController, context: Context) {}
-}
-#endif

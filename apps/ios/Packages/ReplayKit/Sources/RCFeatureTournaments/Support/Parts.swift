@@ -223,27 +223,3 @@ func announce(_ text: String) {
     guard !text.isEmpty else { return }
     AccessibilityNotification.Announcement(text).post()
 }
-
-extension View {
-    /// The system's share sheet with a sentence and a link.
-    @ViewBuilder
-    func shareSheet(isPresented: Binding<Bool>, text: String, url: URL?) -> some View {
-        #if canImport(UIKit)
-        sheet(isPresented: isPresented) {
-            if let url { ShareSheet(items: [text, url]).presentationDetents([.medium, .large]).ignoresSafeArea() }
-        }
-        #else
-        self
-        #endif
-    }
-}
-
-#if canImport(UIKit)
-private struct ShareSheet: UIViewControllerRepresentable {
-    let items: [Any]
-    func makeUIViewController(context: Context) -> UIActivityViewController {
-        UIActivityViewController(activityItems: items, applicationActivities: nil)
-    }
-    func updateUIViewController(_ controller: UIActivityViewController, context: Context) {}
-}
-#endif

@@ -168,6 +168,11 @@ private struct LegendPicker: View {
             LabelledChoice("Legendary Positions") {
                 RCSearchField(HubCopy.searchPrompt, text: Bindable(model).query)
                 list(model.found)
+                if let position = model.selection.position {
+                    RCButton("Share Position", icon: .share, kind: .text) { shared = PositionToShare(position) }
+                        .accessibilityHint(position.name)
+                        .accessibilityIdentifier("hub-share-position")
+                }
             }
             .rcSheet(item: $shared, title: "Share This Position", onClosed: openPaywall) { position in
                 SharePositionSheet(position: position) {

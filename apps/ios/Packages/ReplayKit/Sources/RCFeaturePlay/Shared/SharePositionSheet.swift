@@ -106,7 +106,7 @@ private struct SharePositionForm: View {
             if let link = model.link {
                 LinkField(url: link, justCopied: model.justCopied, copied: model.copied)
                 RCButton("Share…", icon: .share, size: .large, fills: true) { isSharing = true }
-                    .shareSheet(isPresented: $isSharing, text: "\(model.position.title) on ReplayChess", url: link)
+                    .rcShareSheet(isPresented: $isSharing, text: "\(model.position.title) on ReplayChess", url: link)
             } else {
                 RCField("Note (optional)", hint: "Links and contact details are removed.") {
                     RCTextArea("Find what I missed", text: $model.note, limit: SharePositionModel.noteLimit)

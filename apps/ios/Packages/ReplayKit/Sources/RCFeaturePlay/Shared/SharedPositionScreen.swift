@@ -25,7 +25,6 @@ struct SharedPositionView: View {
             .topBarTrailing { reportButton }
             .onAppear { model.toast = { [toasts] in toasts?.show($0) } }
             .task(id: Viewer(ref: services.session.me?.user.ref, isMember: services.session.isMember)) { await model.load() }
-            .shareSheet(isPresented: $isSharing, text: "A chess position on ReplayChess", url: model.url)
             .rcDialog(
                 isPresented: $asksToStop, title: "Stop Sharing?", message: "The link stops working for everybody who has it.",
                 confirm: "Stop Sharing", isDanger: true
@@ -101,6 +100,7 @@ struct SharedPositionView: View {
             LinkField(url: model.url, justCopied: model.justCopied, copied: model.copied)
             RCButtonRow {
                 RCButton("Share…", icon: .share, kind: .secondary, fills: true) { isSharing = true }
+                    .rcShareSheet(isPresented: $isSharing, text: "A chess position on ReplayChess", url: model.url)
                 RCButton(
                     "Stop Sharing", kind: .dangerOutline, fills: true, isLoading: model.running == .stopSharing
                 ) { asksToStop = true }
