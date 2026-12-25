@@ -29,6 +29,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import tech.playchess.replaychess.core.board.BoardTags
 import tech.playchess.replaychess.core.chess.rules.Chess
+import tech.playchess.replaychess.core.chess.rules.INITIAL_FEN
 import tech.playchess.replaychess.core.chess.rules.Move
 import tech.playchess.replaychess.core.chess.rules.PieceKind
 import tech.playchess.replaychess.core.chess.rules.Side
@@ -42,7 +43,8 @@ import kotlin.test.assertNotNull
  * `adb shell am instrument -w -e class tech.playchess.replaychess.WholeGameTest -e rcServer local -e rcTicket <ticket>
  * -e rcGames /game/<ref>:w,/game/<ref>:b tech.playchess.replaychess.test/androidx.test.runner.AndroidJUnitRunner`
  *
- * Without `rcTicket` the person who is signed in plays. `rcMoves`: resign after that many own moves. `rcDrag`: every other move
+ * Without `rcTicket` the person who is signed in plays. A game that starts from another position needs it as a third part, with
+ * `_` for the blanks: `/game/<ref>:w:<fen>`. `rcMoves`: resign after that many own moves. `rcDrag`: every other move
  * is dragged. What happened goes to the log as `RcGame`.
  */
 @RunWith(AndroidJUnit4::class)
@@ -51,24 +53,29 @@ class WholeGameTest {
 
     private val options = InstrumentationRegistry.getArguments()
 
+    /** The half-moves before the start position. */
+    private var firstPly = 0
+
     @Test
     fun wholeGames() {
         val games = options.getString("rcGames")
         assumeTrue(games != null)
         for ((number, game) in games!!.split(',').withIndex()) {
             val (route, side) = game.split(':')
+            val fen = game.split(':').getOrNull(2)?.replace('_', ' ') ?: INITIAL_FEN
             val start = Intent(ApplicationProvider.getApplicationContext<Context>(), MainActivity::class.java)
                 .putExtra("rc_server", options.getString("rcServer"))
                 .putExtra("rc_route", route)
             if (number == 0) options.getString("rcTicket")?.let { start.putExtra("rc_ticket", it) }
-            ActivityScenario.launch<MainActivity>(start).use { play(route, if (side == "w") Side.WHITE else Side.BLACK) }
+            ActivityScenario.launch<MainActivity>(start).use { play(route, if (side == "w") Side.WHITE else Side.BLACK, fen) }
         }
     }
 
-    private fun play(route: String, me: Side) {
+    private fun play(route: String, me: Side, fen: String) {
+        firstPly = fen.split(' ').let { (it[5].toInt() - 1) * 2 + if (it[1] == "b") 1 else 0 }
         waitFor("the board", 90_000) { sees(hasTestTag(BoardTags.BOARD)) }
         if (sees(hasText("I’m Ready", substring = true))) compose.onNode(hasText("I’m Ready", substring = true)).performClick()
-        val chess = Chess()
+        val chess = Chess(fen)
         val most = options.getString("rcMoves")?.toInt() ?: Int.MAX_VALUE
         var mine = 0
         var slowest = 0L
@@ -142,7 +149,7 @@ class WholeGameTest {
         .firstOrNull()?.config?.getOrNull(SemanticsProperties.ContentDescription)?.firstOrNull()
 
     /** How the strip names the half-move [ply], counted from one. */
-    private fun name(ply: Int) = "${(ply + 1) / 2}. ${if (ply % 2 == 1) "White" else "Black"},"
+    private fun name(ply: Int) = (firstPly + ply).let { "${(it + 1) / 2}. ${if (it % 2 == 1) "White" else "Black"}," }
 
     private fun sees(what: SemanticsMatcher) = compose.onAllNodes(what).fetchSemanticsNodes().isNotEmpty()
 
