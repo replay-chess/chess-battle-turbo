@@ -17,6 +17,7 @@ import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -285,6 +286,9 @@ fun RcBanner(
     onClose: (() -> Unit)? = null,
 ) {
     val colors = RcTheme.colors
+    val iconTint = if (tone == RcBannerTone.Info) colors.textSoft else tone.tone.content(colors)
+    // Large letters need the whole width: the button goes below the text.
+    val isStacked = actionLabel != null && LocalDensity.current.fontScale > 1.3f
     Row(
         modifier
             .fillMaxWidth()
@@ -294,11 +298,18 @@ fun RcBanner(
             .semantics { liveRegion = LiveRegionMode.Polite }
             .padding(start = 14.dp, end = if (onClose == null) 14.dp else 0.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
-        verticalAlignment = Alignment.CenterVertically,
+        verticalAlignment = if (isStacked) Alignment.Top else Alignment.CenterVertically,
     ) {
-        RcIconImage(icon, tint = if (tone == RcBannerTone.Info) colors.textSoft else tone.tone.content(colors))
-        RcText(text, RcTextRole.Ui, Modifier.weight(1f).padding(vertical = 10.dp), color = colors.text)
-        if (actionLabel != null) RcButton(actionLabel, onAction, variant = RcButtonVariant.Text)
+        if (isStacked) {
+            Box(Modifier.padding(top = 10.dp)) { RcLeadingIcon(icon, beside = RcTextRole.Ui, tint = iconTint) }
+        } else {
+            RcIconImage(icon, tint = iconTint)
+        }
+        Column(Modifier.weight(1f).padding(top = 10.dp, bottom = if (isStacked) 0.dp else 10.dp)) {
+            RcText(text, RcTextRole.Ui, color = colors.text)
+            if (isStacked) RcButton(actionLabel.orEmpty(), onAction, variant = RcButtonVariant.Text)
+        }
+        if (actionLabel != null && !isStacked) RcButton(actionLabel, onAction, variant = RcButtonVariant.Text)
         if (onClose != null) RcIconButton(RcIcon.Close, "Close", small = false, iconSize = RcSize.iconControl, onClick = onClose)
     }
 }

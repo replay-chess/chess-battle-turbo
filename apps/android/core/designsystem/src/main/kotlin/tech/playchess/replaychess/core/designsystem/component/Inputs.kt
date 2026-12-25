@@ -290,7 +290,9 @@ fun RcCodeField(
     val focused by source.collectIsFocusedAsState()
     val digits = remember(length, onComplete) {
         InputTransformation {
-            val clean = asCharSequence().filter(Char::isDigit).take(length).toString()
+            val typed = asCharSequence().filter(Char::isDigit)
+            // A digit after a full code starts the next one: nobody deletes six wrong digits.
+            val clean = (if (originalText.length == length && typed.length > length) typed.drop(length) else typed).take(length).toString()
             if (clean != toString()) replace(0, this.length, clean)
             if (clean.length == length && originalText.toString() != clean) onComplete(clean)
         }
