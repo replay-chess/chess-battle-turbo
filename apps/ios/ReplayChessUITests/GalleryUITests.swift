@@ -10,8 +10,9 @@ final class GalleryUITests: XCTestCase {
         app = XCUIApplication()
     }
 
-    private func open(_ page: String) {
+    private func open(_ page: String, largestText: Bool = false) {
         app.launchArguments = ["-RCRoute", "/dev/gallery/\(page)"]
+        if largestText { app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"] }
         app.launch()
     }
 
@@ -156,6 +157,47 @@ final class GalleryUITests: XCTestCase {
         XCTAssertFalse(challenge.exists)
         middle(of: app.staticTexts["Link copied."]).press(forDuration: 0.05, thenDragTo: middle(of: app.staticTexts["Link copied."]).withOffset(CGVector(dx: 260, dy: 0)))
         XCTAssertTrue(app.staticTexts["Your export is ready."].waitForExistence(timeout: 2))
+    }
+
+    /// At the largest text size the board stays usable, and what is under it stays on the screen.
+    func testLargestTextLeavesTheBoard() {
+        for (page, buttons) in [
+            ("game/away", ["Back", "Offer Draw"]), ("game/offer", ["Decline", "Accept", "Back", "Offer Draw"]),
+            ("game/viewing", ["Back to Live", "Back"]), ("result", ["See What the Coach Thinks", "Rematch", "New Game", "Share"]),
+        ] {
+            open(page, largestText: true)
+            let board = element("board")
+            XCTAssertTrue(board.waitForExistence(timeout: 15), page)
+            let screen = app.windows.firstMatch.frame
+            XCTAssertGreaterThanOrEqual(board.frame.width, 220, page)
+            XCTAssertGreaterThanOrEqual(board.frame.height, 220, page)
+            for title in buttons {
+                let frame = app.buttons[title].firstMatch.frame
+                XCTAssertTrue(screen.insetBy(dx: -0.5, dy: -0.5).contains(frame), "\(page): \(title) \(frame)")
+                XCTAssertGreaterThanOrEqual(frame.height, 43.9, "\(page): \(title)")
+                XCTAssertGreaterThanOrEqual(frame.minY, board.frame.maxY, "\(page): \(title)")
+            }
+        }
+    }
+
+    /// "More Below" has its own place under the part that scrolls. It goes when the end is in view, and nothing jumps.
+    func testMoreBelowCoversNothing() {
+        for largest in [false, true] {
+            open("result/long", largestText: largest)
+            let hint = app.buttons["More Below"]
+            XCTAssertTrue(hint.waitForExistence(timeout: 15))
+            let words = app.scrollViews.containing(.staticText, identifier: "You won by checkmate").firstMatch
+            let before = words.frame
+            XCTAssertLessThanOrEqual(before.maxY, hint.frame.minY + 0.5)
+            XCTAssertGreaterThan(before.height, 60)
+            // Slots at the largest size can be longer than one step of a finger.
+            hint.tap()
+            assertGone(hint)
+            XCTAssertEqual(words.frame, before)
+            XCTAssertTrue(app.staticTexts["Two positions went to your mistake bank."].isHittable)
+            words.swipeDown()
+            XCTAssertTrue(hint.waitForExistence(timeout: 5))
+        }
     }
 
     /// Things that take a drag along the line must let a page scroll under them.

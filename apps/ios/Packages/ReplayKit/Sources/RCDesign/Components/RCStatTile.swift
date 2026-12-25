@@ -14,6 +14,7 @@ public struct RCStatTile: View {
     private let detail: String?
     private let tone: RCTone
     private let size: Size
+    @Environment(\.dynamicTypeSize) private var textSize
 
     /// `detail`: "+38", "of 12", in `tone`.
     public init(_ label: String, value: String, detail: String? = nil, tone: RCTone = .neutral, size: Size = .small) {
@@ -26,12 +27,16 @@ public struct RCStatTile: View {
 
     public var body: some View {
         VStack(alignment: .leading, spacing: RCSpacing.s6) {
-            Text(verbatim: label).rcTextStyle(RCType.overline).foregroundStyle(RCColor.textSoft).lineLimit(1).minimumScaleFactor(0.7)
-            // Not `minimumScaleFactor`: with a set line height it shrinks numbers that fit, and cuts others.
+            // Not `minimumScaleFactor`: with a set line height it shrinks words that fit, and cuts others.
             ViewThatFits(in: .horizontal) {
-                HStack(alignment: .firstTextBaseline, spacing: RCSpacing.s6) { number(size == .large ? RCType.statNumber : RCType.clock) }
-                VStack(alignment: .leading, spacing: RCSpacing.s2) { number(size == .large ? RCType.statNumber : RCType.clock) }
-                VStack(alignment: .leading, spacing: RCSpacing.s2) { number(size == .large ? RCType.clock : RCType.move) }
+                name(1).lineLimit(1)
+                name(0.8).lineLimit(1)
+                name(0.8)
+            }
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .firstTextBaseline, spacing: RCSpacing.s6) { number(isLarge ? RCType.statNumber : RCType.clock) }
+                VStack(alignment: .leading, spacing: RCSpacing.s2) { number(isLarge ? RCType.statNumber : RCType.clock) }
+                VStack(alignment: .leading, spacing: RCSpacing.s2) { number(isLarge ? RCType.clock : RCType.move) }
             }
         }
         .padding(RCSpacing.cardPaddingCompact)
@@ -39,6 +44,13 @@ public struct RCStatTile: View {
         .background(RCColor.surface, ignoresSafeAreaEdges: [])
         .overlay { Rectangle().strokeBorder(RCColor.border, lineWidth: RCStroke.hairline) }
         .accessibilityElement(children: .combine)
+    }
+
+    /// The style of the small number stops growing, as the clocks do: beside a very large name it would look lost.
+    private var isLarge: Bool { size == .large || textSize.isAccessibilitySize }
+
+    private func name(_ scale: CGFloat) -> some View {
+        Text(verbatim: label).rcTextStyle(RCType.overline.withSize(RCType.overline.size * scale)).foregroundStyle(RCColor.textSoft)
     }
 
     @ViewBuilder private func number(_ style: RCTextStyle) -> some View {
@@ -64,17 +76,24 @@ public struct RCStatGrid: View {
     }
 
     private let items: [Item]
-    private let columns: Int
+    private let asked: Int
+    @Environment(\.dynamicTypeSize) private var textSize
 
     public init(_ items: [Item], columns: Int = 3) {
         self.items = items
-        self.columns = columns
+        asked = columns
+    }
+
+    /// Large names and numbers need wider tiles.
+    static func columns(_ asked: Int, at size: DynamicTypeSize) -> Int {
+        size >= .accessibility3 ? 1 : size.isAccessibilitySize ? min(2, asked) : asked
     }
 
     public var body: some View {
         // Each tile's own border; neighbours share one line. Not a lazy grid: that one measures the numbers too narrow at
         // first and leaves them cut.
         let line = -RCStroke.hairline
+        let columns = Self.columns(asked, at: textSize)
         VStack(spacing: line) {
             ForEach(Array(stride(from: 0, to: items.count, by: columns)), id: \.self) { start in
                 HStack(spacing: line) {
