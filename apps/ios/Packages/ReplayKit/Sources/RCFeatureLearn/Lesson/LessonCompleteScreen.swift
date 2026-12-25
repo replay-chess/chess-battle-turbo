@@ -207,7 +207,7 @@ struct LessonCompleteRoute: View {
     private func capture(_ event: String) { services.analytics.capture(event, ["lesson": .string(slug)]) }
 
     private func load() async {
-        if finish == nil, let last = LessonFinish.last, last.slug == slug { finish = last }
+        if finish == nil, let last = LessonFinish.last, last.slug == slug, last.person == services.session.me?.user.ref { finish = last }
         await detail.load(.lesson(slug), from: services.api)
         // Opened by a link without a finished run: the lesson itself.
         if detail.value != nil, view == nil { navigator.replace(.lesson(slug: slug, from: nil)) }

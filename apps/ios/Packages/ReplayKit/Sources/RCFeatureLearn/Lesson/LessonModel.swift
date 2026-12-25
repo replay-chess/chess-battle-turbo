@@ -27,6 +27,8 @@ struct LessonMemory: Codable, Equatable {
 
 /// A finished run, for the last page of the lesson.
 struct LessonFinish: Equatable {
+    /// Whose run it is.
+    var person: String?
     var slug: String
     var source: LessonSource?
     var results: LessonResults
@@ -255,7 +257,7 @@ final class LessonModel {
     private func finish() {
         guard let player else { return }
         let batches = pendingWrites()
-        var finish = LessonFinish(slug: slug, source: source, results: player.results, writeID: batches.last?.id ?? "", saved: nil)
+        var finish = LessonFinish(person: person, slug: slug, source: source, results: player.results, writeID: batches.last?.id ?? "", saved: nil)
         ending = Task { [services, chain] in
             await chain?.value
             for write in batches.dropLast() { try? await services.writes.enqueue(write) }
