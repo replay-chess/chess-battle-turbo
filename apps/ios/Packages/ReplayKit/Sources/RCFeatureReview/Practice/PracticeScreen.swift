@@ -235,20 +235,22 @@ struct PracticeScreen: View {
                 Text(verbatim: end).rcTextStyle(RCType.button).foregroundStyle(RCColor.text)
             }
         } else if let status = session.status {
-            HStack(spacing: RCSpacing.s8) {
-                if session.isThinking || !session.isEngineReady && !session.engineFailed {
-                    RCSpinner()
-                } else if !session.engineFailed {
-                    Circle().fill(RCColor.good).frame(width: 6, height: 6).accessibilityHidden(true)
+            RCActionLine {
+                HStack(spacing: RCSpacing.s8) {
+                    if session.isThinking || !session.isEngineReady && !session.engineFailed {
+                        RCSpinner()
+                    } else if !session.engineFailed {
+                        Circle().fill(RCColor.good).frame(width: 6, height: 6).accessibilityHidden(true)
+                    }
+                    Text(verbatim: status).rcTextStyle(RCType.uiStrong).foregroundStyle(session.engineFailed ? RCColor.bad : RCColor.text)
                 }
-                Text(verbatim: status).rcTextStyle(RCType.uiStrong).foregroundStyle(session.engineFailed ? RCColor.bad : RCColor.text)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+            } actions: {
                 if session.engineFailed { RCButton("Retry", kind: .secondary, size: .small) { session.retry() } }
                 if session.viewed != nil { RCButton("Back to the Game", kind: .secondary, size: .small) { session.view(after: session.game.moves.count) } }
             }
             .padding(.horizontal, RCSpacing.s12)
             .padding(.vertical, RCSpacing.s4)
-            .frame(minHeight: RCSize.touchTarget)
+            .frame(maxWidth: .infinity, minHeight: RCSize.touchTarget, alignment: .leading)
             .background(RCColor.bg, ignoresSafeAreaEdges: [])
             .overlay { Rectangle().strokeBorder(RCColor.border, lineWidth: RCStroke.hairline).allowsHitTesting(false) }
             .accessibilityElement(children: .contain)
