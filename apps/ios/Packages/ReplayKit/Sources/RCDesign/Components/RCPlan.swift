@@ -25,15 +25,14 @@ public struct RCPlanCard<Footer: View>: View {
 
     public var body: some View {
         VStack(alignment: .leading, spacing: RCSpacing.sheetGap) {
-            HStack(alignment: .firstTextBaseline, spacing: RCSpacing.s8) {
-                Text(verbatim: name).rcTextStyle(RCType.overline).foregroundStyle(RCColor.textSoft)
-                Spacer(minLength: RCSpacing.s8)
-                HStack(alignment: .firstTextBaseline, spacing: RCSpacing.s4) {
-                    Text(verbatim: price).rcTextStyle(RCType.price).foregroundStyle(RCColor.text)
-                    Text(verbatim: period).rcTextStyle(RCType.buttonSecondary).foregroundStyle(RCColor.textSoft)
+            // A price is never cut: it goes below the name, and the period below the price.
+            RCActionLine(alignment: .firstTextBaseline, spacing: RCSpacing.s16, rowSpacing: RCSpacing.s4) {
+                Text(verbatim: name).rcTextStyle(RCType.overline).foregroundStyle(RCColor.textSoft).frame(maxWidth: .infinity, alignment: .leading)
+            } actions: {
+                ViewThatFits(in: .horizontal) {
+                    HStack(alignment: .firstTextBaseline, spacing: RCSpacing.s4) { priceText }
+                    VStack(alignment: .leading, spacing: 0) { priceText }
                 }
-                .lineLimit(1)
-                .minimumScaleFactor(0.6)
             }
             .accessibilityElement(children: .combine)
             if let note { Text(verbatim: note).rcTextStyle(RCType.ui).foregroundStyle(RCColor.textSoft) }
@@ -44,6 +43,11 @@ public struct RCPlanCard<Footer: View>: View {
         .background(RCColor.surface, ignoresSafeAreaEdges: [])
         .overlay { Rectangle().strokeBorder(RCColor.accent, lineWidth: RCStroke.hairline) }
         .overlay(alignment: .top) { RCColor.accent.frame(height: RCStroke.rule) }
+    }
+
+    @ViewBuilder private var priceText: some View {
+        Text(verbatim: price).rcTextStyle(RCType.price).foregroundStyle(RCColor.text)
+        Text(verbatim: period).rcTextStyle(RCType.buttonSecondary).foregroundStyle(RCColor.textSoft)
     }
 
     private static var padding: CGFloat { 18 }

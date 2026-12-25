@@ -208,12 +208,16 @@ public struct RCSwatch<Preview: View>: View {
             VStack(alignment: .leading, spacing: 0) {
                 Color.clear.aspectRatio(2, contentMode: .fit).overlay { preview }.clipped()
                 HStack(spacing: RCSpacing.s8) {
-                    Text(verbatim: title).rcTextStyle(RCType.ui).foregroundStyle(RCColor.text).lineLimit(1).minimumScaleFactor(0.8)
+                    Text(verbatim: title).rcTextStyle(RCType.ui).foregroundStyle(RCColor.text)
+                        .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+                        .padding(.vertical, RCSpacing.s4)
                     Spacer(minLength: 0)
                     if isOn { RCIcon.selected.view(size: RCSize.iconControl).foregroundStyle(RCColor.accent) }
                 }
                 .padding(.horizontal, RCSpacing.sheetGap)
                 .frame(minHeight: RCSize.touchTarget)
+                // Two pictures stand beside each other also with very large text.
+                .dynamicTypeSize(...DynamicTypeSize.accessibility1)
             }
         }
         .buttonStyle(RCRowStyle(ground: RCColor.surface))
