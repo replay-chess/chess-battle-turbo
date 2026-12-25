@@ -179,6 +179,16 @@ struct PaywallTests {
         #expect(model.notice?.help == .openMembership)
     }
 
+    /// ARCHITECTURE R11: no word of buying where nothing is for sale.
+    @Test func aClosedStorePromisesNothing() async throws {
+        for (scenario, reason) in [("lapsed", PaywallReason.expired), ("lapsed", .paymentFailed)] {
+            let model = try await model(scenario, reason, sells: false)
+            let text = try #require(model.notice?.text)
+            #expect(model.page == .closed)
+            for word in ["Renew", "start it again", "$", "buy"] { #expect(!text.contains(word), "\(text)") }
+        }
+    }
+
     @Test func theEndHasItsDay() async throws {
         #expect(try await model("lapsed", .expired).notice?.text == "Your membership ended on 19 Dec 2026. Renew to pick up where you left off.")
     }

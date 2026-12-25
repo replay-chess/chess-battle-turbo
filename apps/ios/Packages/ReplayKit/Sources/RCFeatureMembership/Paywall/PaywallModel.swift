@@ -74,17 +74,19 @@ final class PaywallModel {
         switch reason {
         case .trialAvailable, .trialUsed: return Notice(text: what, kind: .info)
         case .expired:
+            let renew = purchases.isOpen ? " Renew to pick up where you left off." : " Your games, reviews and Mistake Bank are all still here."
             if let end = entitlement?.currentPeriodEnd, end.timeIntervalSince1970 * 1000 < services.clock.nowMs {
-                return Notice(text: "Your membership ended on \(end.membershipDay(zone, isLong: true)). Renew to pick up where you left off.", kind: .info)
+                return Notice(text: "Your membership ended on \(end.membershipDay(zone, isLong: true)).\(renew)", kind: .info)
             }
-            return Notice(text: "Your membership has ended. Renew to pick up where you left off.", kind: .info)
+            return Notice(text: "Your membership has ended.\(renew)", kind: .info)
         case .paymentFailed:
             if entitlement?.managedBy == .appStore {
                 return Notice(
                     text: "The App Store couldn’t take your last payment, so your membership is on hold. Update your payment method there and it goes on.",
                     kind: .warn, help: .manage)
             }
-            return Notice(text: "Your last payment didn’t go through, and your membership has ended. You can start it again here.", kind: .warn)
+            let again = purchases.isOpen ? " You can start it again here." : ""
+            return Notice(text: "Your last payment didn’t go through, and your membership has ended.\(again)", kind: .warn)
         case .paused:
             return Notice(text: "Your membership is paused. Resume it and everything is back at once.", kind: .info, help: .openMembership)
         }
