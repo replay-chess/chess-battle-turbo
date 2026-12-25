@@ -176,8 +176,10 @@ internal class SummaryViewModel @AssistedInject constructor(
 
 /** What a session did, and what comes next. */
 @Composable
-internal fun SummaryScreen(route: AppRoute.SessionSummary) {
-    val model = hiltViewModel<SummaryViewModel, SummaryViewModel.Factory> { it.create(route) }
+internal fun SummaryScreen(
+    route: AppRoute.SessionSummary,
+    model: SummaryViewModel = hiltViewModel<SummaryViewModel, SummaryViewModel.Factory> { it.create(route) },
+) {
     val state by model.summary.collectAsStateWithLifecycle()
     val saving by model.savingText.collectAsStateWithLifecycle()
     val navigator = LocalNavigator.current
@@ -262,12 +264,12 @@ private fun SummaryHead(summary: SessionSummary, saving: String?) = Column(
     if (saving != null) RcText(saving, RcTextRole.Ui, color = colors.textSoft)
     summary.milestone?.let { RcTag(it.label, tone = RcTone.Good, style = RcTagStyle.Tint, icon = RcIcon.Star) }
     val tiles = SummaryText.tiles(summary)
-    if (isLargeText) {
-        tiles.forEach { (value, label) -> Tile(value, label, Modifier.padding(top = RcSpacing.s4)) }
-    } else {
-        Row(Modifier.padding(top = RcSpacing.s12), horizontalArrangement = Arrangement.spacedBy(RcSpacing.s8)) {
-            tiles.forEach { (value, label) -> Tile(value, label, Modifier.weight(1f)) }
-        }
+    FlowRow(
+        Modifier.padding(top = RcSpacing.s12),
+        horizontalArrangement = Arrangement.spacedBy(RcSpacing.s32),
+        verticalArrangement = Arrangement.spacedBy(RcSpacing.s12),
+    ) {
+        tiles.forEach { (value, label) -> Tile(value, label) }
     }
     summary.rating?.let {
         RcText(SummaryText.rating(it.value, it.delta), RcTextRole.Rating, Modifier.padding(top = RcSpacing.s4), color = colors.textSoft)
@@ -275,8 +277,8 @@ private fun SummaryHead(summary: SessionSummary, saving: String?) = Column(
 }
 
 @Composable
-private fun Tile(value: String, label: String, modifier: Modifier) = Column(
-    modifier.semantics(mergeDescendants = true) {},
+private fun Tile(value: String, label: String) = Column(
+    Modifier.semantics(mergeDescendants = true) {},
     verticalArrangement = Arrangement.spacedBy(RcSpacing.s2),
 ) {
     RcText(value, RcTextRole.StatNumber, color = RcTheme.colors.text, maxLines = 1)

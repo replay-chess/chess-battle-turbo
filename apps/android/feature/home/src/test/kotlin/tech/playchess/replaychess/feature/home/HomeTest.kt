@@ -35,16 +35,16 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-class HomeTest {
-    /** Home as the recorded answers have it. */
-    private fun home(scenario: String = "member-default"): HomeData {
-        val file = File(checkNotNull(System.getProperty("rc.repo")), "packages/native-fixtures/scenarios/$scenario/GET_api_home.json")
-        val body = RcJson.parseToJsonElement(file.readText()).jsonObject.getValue("body").jsonObject
-        return RcJson.decodeFromJsonElement(HomeData.serializer(), body.getValue("data"))
-    }
+/** Home as the recorded answers have it. */
+internal fun recordedHome(scenario: String = "member-default"): HomeData {
+    val file = File(checkNotNull(System.getProperty("rc.repo")), "packages/native-fixtures/scenarios/$scenario/GET_api_home.json")
+    val body = RcJson.parseToJsonElement(file.readText()).jsonObject.getValue("body").jsonObject
+    return RcJson.decodeFromJsonElement(HomeData.serializer(), body.getValue("data"))
+}
 
-    private val member = home()
-    private val new = home("empty")
+class HomeTest {
+    private val member = recordedHome()
+    private val new = recordedHome("empty")
     private val next = checkNotNull(member.`continue`)
 
     // The words

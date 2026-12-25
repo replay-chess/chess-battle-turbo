@@ -53,6 +53,7 @@ import tech.playchess.replaychess.core.data.service.FollowLoad
 import tech.playchess.replaychess.core.data.service.LoadFailure
 import tech.playchess.replaychess.core.data.service.LocalAppServices
 import tech.playchess.replaychess.core.data.service.paywallReason
+import tech.playchess.replaychess.core.designsystem.component.RcArtImage
 import tech.playchess.replaychess.core.designsystem.component.RcButton
 import tech.playchess.replaychess.core.designsystem.component.RcButtonSize
 import tech.playchess.replaychess.core.designsystem.component.RcButtonVariant
@@ -69,6 +70,7 @@ import tech.playchess.replaychess.core.designsystem.component.RcSkeletonRegion
 import tech.playchess.replaychess.core.designsystem.component.RcSkeletonRow
 import tech.playchess.replaychess.core.designsystem.component.RcTag
 import tech.playchess.replaychess.core.designsystem.component.RcText
+import tech.playchess.replaychess.core.designsystem.generated.RcArt
 import tech.playchess.replaychess.core.designsystem.generated.RcIcon
 import tech.playchess.replaychess.core.designsystem.generated.RcSize
 import tech.playchess.replaychess.core.designsystem.generated.RcSpacing
@@ -189,9 +191,17 @@ private fun StreakRow(today: TrainToday, isOffline: Boolean, actions: HubActions
         verticalAlignment = Alignment.CenterVertically,
     ) {
         RcIconImage(RcIcon.Streak, size = RcSize.iconControlBar, tint = if (today.streak.current > 0) colors.accent else colors.textMuted)
-        RcText(streak, RcTextRole.UiStrong, Modifier.weight(1f), color = colors.text)
-        RcOfflineChip(!isOffline)
-        RcText(minutes, RcTextRole.Overline, Modifier.weight(1f, fill = false), color = colors.textSoft, textAlign = TextAlign.End)
+        if (isLargeText) {
+            Column(Modifier.weight(1f)) {
+                RcText(streak, RcTextRole.UiStrong, color = colors.text)
+                RcText(minutes, RcTextRole.Overline, color = colors.textSoft)
+                RcOfflineChip(!isOffline)
+            }
+        } else {
+            RcText(streak, RcTextRole.UiStrong, Modifier.weight(1f), color = colors.text)
+            RcOfflineChip(!isOffline)
+            RcText(minutes, RcTextRole.Overline, color = colors.textSoft)
+        }
     }
 }
 
@@ -258,6 +268,8 @@ private fun StepRow(step: PlanStep, index: Int, count: Int, onOpen: () -> Unit) 
     )
 }
 
+private val RowArt = 48.dp
+
 @Composable
 private fun AllTraining(today: TrainToday, startsOpenings: Boolean, actions: HubActions) = RcCard(padding = 0.dp) {
     RcCardHeader("All training")
@@ -269,21 +281,21 @@ private fun AllTraining(today: TrainToday, startsOpenings: Boolean, actions: Hub
         { actions.push(AppRoute.MistakeBank(), "bank") },
         Modifier.testTag("hub-bank"),
         subtitle = HubText.bank(all.bank),
-        icon = RcIcon.MistakeBank,
+        leading = { RcArtImage(RcArt.EntryBank, size = RowArt) },
     )
     RcHubRow(
         "Puzzles by Theme",
         { actions.push(AppRoute.TrainSession(SessionStart.Puzzles(pickTheme = true, source = SessionSource.Hub)), "puzzles") },
         Modifier.testTag("hub-puzzles"),
         subtitle = HubText.puzzles(all.puzzles),
-        icon = RcIcon.Themes,
+        leading = { RcArtImage(RcArt.EntryPuzzles, size = RowArt) },
     )
     RcHubRow(
         "Weakness Profile",
         { actions.push(AppRoute.WeaknessProfile(), "weakness") },
         Modifier.testTag("hub-weakness"),
         subtitle = HubText.weakness(all.weakness),
-        icon = RcIcon.WeaknessDrill,
+        leading = { RcArtImage(RcArt.EntryWeakness, size = RowArt) },
         last = lessons.isEmpty() && lines == null,
     )
     if (lessons.isNotEmpty()) {
@@ -295,7 +307,7 @@ private fun AllTraining(today: TrainToday, startsOpenings: Boolean, actions: Hub
                 actions.push(route, "lessons")
             },
             subtitle = HubText.lessons(lessons),
-            icon = RcIcon.TabLearn,
+            leading = { RcArtImage(RcArt.EntryLesson, size = RowArt) },
             last = lines == null,
         )
     }
@@ -306,7 +318,7 @@ private fun AllTraining(today: TrainToday, startsOpenings: Boolean, actions: Hub
                 if (lines.due > 0) actions.startOpenings() else actions.push(AppRoute.Learn(LearnSection.Openings()), "openings")
             },
             subtitle = if (startsOpenings) "Starting…" else HubText.openings(lines),
-            icon = RcIcon.OpeningLines,
+            leading = { RcArtImage(RcArt.EntryOpenings, size = RowArt) },
             last = true,
         )
     }

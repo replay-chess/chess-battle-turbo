@@ -112,7 +112,7 @@ private fun MilestoneRow(item: Milestone, isReached: Boolean, last: Boolean) {
         horizontalArrangement = Arrangement.spacedBy(RcSpacing.s12),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        MilestonePicture(item, Modifier.alpha(if (isReached) 1f else RcOpacity.milestoneLocked))
+        MilestonePicture(item, isReached)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(RcSpacing.s4)) {
             RcText(item.title, RcTextRole.Button, color = colors.text)
             if (isReached) {
@@ -132,27 +132,29 @@ private fun MilestoneRow(item: Milestone, isReached: Boolean, last: Boolean) {
 }
 
 @Composable
-private fun MilestonePicture(item: Milestone, modifier: Modifier) {
+private fun MilestonePicture(item: Milestone, isReached: Boolean) {
     val size: Dp = RcBoardTokens.miniDefault.dp
-    val art = milestoneArt(item.kind)
+    val art = milestoneArt(item.kind, isReached)
     val fen = item.fen
     when {
-        art != null -> RcArtImage(art, modifier, size = size)
-        fen != null -> Box(modifier) { RcMiniBoard(fen, "") }
-        else -> Box(modifier.size(size).background(RcTheme.colors.fill), contentAlignment = Alignment.Center) {
+        art != null -> RcArtImage(art, size = size)
+        fen != null -> Box(Modifier.alpha(if (isReached) 1f else RcOpacity.milestoneLocked)) { RcMiniBoard(fen, "") }
+        else -> Box(Modifier.size(size).background(RcTheme.colors.fill), contentAlignment = Alignment.Center) {
             RcIconImage(RcIcon.Star, size = RcSize.iconTab, tint = RcTheme.colors.accent)
         }
     }
 }
 
-internal fun milestoneArt(kind: String): RcArt? = when (kind) {
-    "FIRST_REVIEW" -> RcArt.MsFirstReview
-    "REVIEWS_100" -> RcArt.MsReviews100
-    "RATING_PEAK" -> RcArt.MsRatingPeak
-    "STREAK_7" -> RcArt.MsStreak7
-    "BANK_FIXED_50" -> RcArt.MsBank50
-    "MATE_LIKE_LEGEND" -> RcArt.MsMateLegend
-    "LEGEND_SET" -> RcArt.MsLegendSet
-    "TOURNAMENT_PODIUM" -> RcArt.MsPodium
-    else -> null
+/** The picture of a kind, in colour once it is reached. */
+internal fun milestoneArt(kind: String, isReached: Boolean = true): RcArt? = when (kind) {
+    "FIRST_REVIEW" -> if (isReached) RcArt.MsFirstReview else RcArt.MsFirstReviewLocked
+    "REVIEWS_100" -> if (isReached) RcArt.MsReviews100 else RcArt.MsReviews100Locked
+    "RATING_PEAK" -> if (isReached) RcArt.MsRatingPeak else RcArt.MsRatingPeakLocked
+    "STREAK_7" -> if (isReached) RcArt.MsStreak7 else RcArt.MsStreak7Locked
+    "BANK_FIXED_50" -> if (isReached) RcArt.MsBank50 else RcArt.MsBank50Locked
+    "MATE_LIKE_LEGEND" -> if (isReached) RcArt.MsMateLegend else RcArt.MsMateLegendLocked
+    "LEGEND_SET" -> if (isReached) RcArt.MsLegendSet else RcArt.MsLegendSetLocked
+    "TOURNAMENT_PODIUM" -> if (isReached) RcArt.MsPodium else RcArt.MsPodiumLocked
+    // The server may count to other numbers than the set has pictures for ("25 mistakes fixed").
+    else -> RcArt.MilestoneLocked.takeIf { !isReached }
 }

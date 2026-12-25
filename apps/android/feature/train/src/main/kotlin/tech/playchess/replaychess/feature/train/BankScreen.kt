@@ -139,8 +139,10 @@ private class BankActions(
 
 /** Every position from the member's own games that they got wrong (07 section 5). */
 @Composable
-internal fun BankScreen(route: AppRoute.MistakeBank) {
-    val model = hiltViewModel<BankViewModel, BankViewModel.Factory> { it.create(route) }
+internal fun BankScreen(
+    route: AppRoute.MistakeBank,
+    model: BankViewModel = hiltViewModel<BankViewModel, BankViewModel.Factory> { it.create(route) },
+) {
     val ui by model.ui.collectAsStateWithLifecycle()
     val starter by model.starter.state.collectAsStateWithLifecycle()
     val services = LocalAppServices.current

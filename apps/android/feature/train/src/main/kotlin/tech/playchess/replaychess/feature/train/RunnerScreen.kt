@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -234,24 +235,27 @@ private fun RunnerStatus(state: RunnerState) {
     val item = state.item
     val source = item?.let { "${it.theme.label} · ${it.sourceLabel}" }
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(RcSpacing.s2)) {
-        TrainerStatus(state.status, color)
-        if (state.isDone) return@Column
-        val streak: @Composable (Modifier) -> Unit = { modifier ->
+        val streak: @Composable () -> Unit = {
             RcText(
                 state.streakLine,
                 RcTextRole.Rating,
-                modifier.testTag("trainer-streak"),
+                Modifier.testTag("trainer-streak"),
                 color = if (state.isStreakReset) colors.bad else colors.textSoft,
-                textAlign = TextAlign.End,
             )
         }
-        if (isLargeText) {
-            source?.let { TrainerSource(it) }
-            streak(Modifier)
-        } else {
-            Row(horizontalArrangement = Arrangement.spacedBy(RcSpacing.s12)) {
-                TrainerSource(source.orEmpty(), Modifier.weight(1f))
-                streak(Modifier)
+        when {
+            state.isDone -> TrainerStatus(state.status, color)
+            isLargeText -> {
+                TrainerStatus(state.status, color)
+                source?.let { TrainerSource(it) }
+                streak()
+            }
+            else -> {
+                Row(horizontalArrangement = Arrangement.spacedBy(RcSpacing.s12), verticalAlignment = Alignment.CenterVertically) {
+                    TrainerStatus(state.status, color, Modifier.weight(1f))
+                    streak()
+                }
+                source?.let { TrainerSource(it) }
             }
         }
     }
@@ -286,12 +290,12 @@ private fun RunnerBoard(state: RunnerState, runner: Runner, modifier: Modifier) 
 @Composable
 private fun GameLine(context: ItemContext, side: Side) {
     val navigator = LocalNavigator.current
-    Row(
+    FlowRow(
         Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(RcSpacing.s8),
-        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+        itemVerticalAlignment = Alignment.CenterVertically,
     ) {
-        RcText("You play ${side.label}", RcTextRole.Ui, Modifier.weight(1f), color = RcTheme.colors.textSoft)
+        RcText("You play ${side.label}", RcTextRole.Ui, color = RcTheme.colors.textSoft)
         RcButton("See It in Your Game", { navigator.push(context.review) }, variant = RcButtonVariant.Text, size = RcButtonSize.Small)
     }
 }

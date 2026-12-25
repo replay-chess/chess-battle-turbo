@@ -80,7 +80,7 @@ private val ColumnWidth = 620.dp
 private val WideWidth = 1120.dp
 
 @Composable
-private fun MemberHome(model: HomeViewModel = hiltViewModel()) {
+internal fun MemberHome(model: HomeViewModel = hiltViewModel()) {
     val state by model.home.state.collectAsStateWithLifecycle()
     val navigator = LocalNavigator.current
     val overlays = LocalRcOverlays.current

@@ -172,7 +172,8 @@ internal fun TrainerLayout(
                         Modifier
                             .fillMaxWidth()
                             .heightIn(min = if (room.isShort) TrainerRoom.ShortStatus else TrainerRoom.Status)
-                            .padding(horizontal = RcSpacing.screenMargin),
+                            .padding(horizontal = RcSpacing.screenMargin)
+                            .padding(bottom = RcSpacing.s6),
                         contentAlignment = Alignment.CenterStart,
                     ) { status(room) }
                     stage(Modifier.size(room.board))
@@ -208,9 +209,9 @@ internal fun TrainerBar(content: @Composable () -> Unit) = Box(
 
 /** The big line above the board: 20, medium. It is read out when it changes. */
 @Composable
-internal fun TrainerStatus(text: String, color: Color) = BasicText(
+internal fun TrainerStatus(text: String, color: Color, modifier: Modifier = Modifier) = BasicText(
     text,
-    Modifier.testTag("trainer-status").semantics { liveRegion = LiveRegionMode.Polite },
+    modifier.testTag("trainer-status").semantics { liveRegion = LiveRegionMode.Polite },
     style = RcTheme.type.uiStrong.copy(fontSize = 20.sp, color = color),
     maxLines = if (isLargeText) Int.MAX_VALUE else 1,
     overflow = TextOverflow.Ellipsis,

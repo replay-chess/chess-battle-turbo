@@ -49,8 +49,10 @@ import tech.playchess.replaychess.core.designsystem.theme.RcTheme
 
 /** A training session from its link to its end. */
 @Composable
-internal fun SessionScreen(start: SessionStart) {
-    val model = hiltViewModel<SessionViewModel, SessionViewModel.Factory> { it.create(start) }
+internal fun SessionScreen(
+    start: SessionStart,
+    model: SessionViewModel = hiltViewModel<SessionViewModel, SessionViewModel.Factory> { it.create(start) },
+) {
     val stage by model.stage.collectAsStateWithLifecycle()
     val navigator = LocalNavigator.current
     val overlays = LocalRcOverlays.current

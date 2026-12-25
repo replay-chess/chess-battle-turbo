@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -184,18 +185,18 @@ private fun PatternRow(
             .padding(RcSpacing.cardPaddingCompact),
         verticalArrangement = Arrangement.spacedBy(RcSpacing.s8),
     ) {
-        Row(horizontalArrangement = Arrangement.spacedBy(RcSpacing.s8), verticalAlignment = Alignment.CenterVertically) {
+        val rates: @Composable (Modifier) -> Unit = { modifier ->
+            Column(modifier, verticalArrangement = Arrangement.spacedBy(RcSpacing.s4)) {
+                RateBar(row.you, scale, colors.accent)
+                row.band?.takeIf { hasBand }?.let { RateBar(it, scale, colors.textMuted) }
+            }
+        }
+        val large = isLargeText
+        Row(horizontalArrangement = Arrangement.spacedBy(RcSpacing.s12), verticalAlignment = Alignment.CenterVertically) {
             RcText("${row.rank}", RcTextRole.Rating, color = colors.textMuted)
-            FlowRow(
-                Modifier.weight(1f),
-                horizontalArrangement = Arrangement.spacedBy(RcSpacing.s8),
-                verticalArrangement = Arrangement.spacedBy(RcSpacing.s4),
-                itemVerticalAlignment = Alignment.CenterVertically,
-            ) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(RcSpacing.s2)) {
                 RcText(row.label, RcTextRole.UiStrong, color = colors.text)
                 if (row.unit == UNDER_ONE_MINUTE) RcTag("Under 1 min")
-            }
-            if (!isLargeText) {
                 val tint = when (row.trend) {
                     WeaknessTrend.Worse -> colors.bad
                     WeaknessTrend.Better -> colors.good
@@ -203,13 +204,15 @@ private fun PatternRow(
                 }
                 RcText(row.trendLabel, RcTextRole.Caption, color = tint)
             }
+            if (!large) rates(Modifier.width(RatesWidth))
             RcIconImage(RcIcon.Disclosure, Modifier.rotate(if (isOpen) 180f else 0f), tint = colors.textMuted)
         }
-        RateBar(row.you, scale, colors.accent)
-        row.band?.takeIf { hasBand }?.let { RateBar(it, scale, colors.textMuted) }
+        if (large) rates(Modifier)
     }
     AnimatedVisibility(isOpen) { PatternDetails(row, onDrill) }
 }
+
+private val RatesWidth = 120.dp
 
 private const val UNDER_ONE_MINUTE = "per100_under1min"
 
