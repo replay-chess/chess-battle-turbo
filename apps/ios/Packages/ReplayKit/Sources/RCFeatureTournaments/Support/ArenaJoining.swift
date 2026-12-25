@@ -42,11 +42,11 @@ final class ArenaJoining {
         problem = nil
         switch gate {
         case .signedOut:
-            JoinIntent.shared.remember(slug, code: code)
+            JoinIntent.shared.remember(slug, by: nil)
             navigator.push(.signIn)
             return nil
         case .notMember(let reason):
-            JoinIntent.shared.remember(slug, code: code)
+            JoinIntent.shared.remember(slug, by: myRef)
             navigator.showPaywall(reason, context: .tournaments)
             return nil
         case nil: break
@@ -56,11 +56,11 @@ final class ArenaJoining {
         do {
             let joined = try await services.api.value(APIRequest.joinTournament(slug, inviteCode: code))
             JoinIntent.shared.forget()
-            services.haptics.play(.offerReceived)
+            services.haptics.play(.achievement)
             return joined
         } catch {
             if let reason = error.paywallReason {
-                JoinIntent.shared.remember(slug, code: code)
+                JoinIntent.shared.remember(slug, by: myRef)
                 navigator.showPaywall(reason, context: .tournaments)
             } else {
                 problem = ArenaCopy.joinFailed(error, cap: cap)
@@ -71,29 +71,35 @@ final class ArenaJoining {
     }
 
     /// Back from the sign-in or the purchase that a tap on Join began: true once.
-    func takesUpIntent(_ slug: String) -> Bool { gate == nil && services.session.me != nil && JoinIntent.shared.take(slug) }
+    func takesUpIntent(_ slug: String) -> Bool {
+        guard gate == nil, let myRef else { return false }
+        return JoinIntent.shared.take(slug, by: myRef)
+    }
+
+    private var myRef: String? { services.session.me?.user.ref }
 }
 
 /// The arena somebody wanted to join when the app asked them to sign in or to become a member first. It lives in memory
-/// for half an hour (`apps/web/features/tournaments/autojoin.ts`).
+/// for half an hour (`apps/web/features/tournaments/autojoin.ts`), and only for the person who tapped.
 @MainActor
 final class JoinIntent {
     static let shared = JoinIntent()
     private var slug: String?
-    private var code: String?
+    /// Nil when nobody was signed in: whoever signs in then is the one who tapped.
+    private var person: String?
     private var at = Date.distantPast
     static let lasts: TimeInterval = 1800
 
-    func remember(_ slug: String, code: String?, now: Date = .now) {
+    func remember(_ slug: String, by person: String?, now: Date = .now) {
         self.slug = slug
-        self.code = code
+        self.person = person
         at = now
     }
 
     func forget() { slug = nil }
 
-    func take(_ slug: String, now: Date = .now) -> Bool {
-        guard self.slug == slug, now.timeIntervalSince(at) < Self.lasts else { return false }
+    func take(_ slug: String, by person: String, now: Date = .now) -> Bool {
+        guard self.slug == slug, self.person == nil || self.person == person, now.timeIntervalSince(at) < Self.lasts else { return false }
         forget()
         return true
     }

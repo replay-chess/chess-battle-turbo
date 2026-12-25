@@ -125,8 +125,8 @@ struct ListAndJoinTests {
         #expect(model.action == .join(title: "Sign In to Join"))
         model.run()
         #expect(await stage.until { stage.navigator.last == .push(.signIn) })
-        #expect(JoinIntent.shared.take("endgame-evening"))
-        #expect(!JoinIntent.shared.take("endgame-evening"))
+        #expect(JoinIntent.shared.take("endgame-evening", by: "whoever-signed-in"))
+        #expect(!JoinIntent.shared.take("endgame-evening", by: "whoever-signed-in"))
     }
 
     @Test("a non-member sees the membership instead")
@@ -139,6 +139,7 @@ struct ListAndJoinTests {
         model.run()
         #expect(await stage.until { if case .paywall = stage.navigator.last { true } else { false } })
         #expect(!stage.requests.contains { $0.hasPrefix("POST") && $0.contains("/participants") })
+        #expect(!JoinIntent.shared.take("endgame-evening", by: "somebody-else"), "the next person on this device did not tap")
         JoinIntent.shared.forget()
     }
 
@@ -146,9 +147,10 @@ struct ListAndJoinTests {
     func oldIntent() {
         let intent = JoinIntent()
         let start = Date(timeIntervalSince1970: 0)
-        intent.remember("a", code: nil, now: start)
-        #expect(!intent.take("a", now: start.addingTimeInterval(1800)))
-        #expect(!intent.take("b", now: start))
-        #expect(intent.take("a", now: start.addingTimeInterval(60)))
+        intent.remember("a", by: "me", now: start)
+        #expect(!intent.take("a", by: "me", now: start.addingTimeInterval(1800)))
+        #expect(!intent.take("b", by: "me", now: start))
+        #expect(!intent.take("a", by: "you", now: start))
+        #expect(intent.take("a", by: "me", now: start.addingTimeInterval(60)))
     }
 }
