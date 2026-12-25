@@ -11,9 +11,9 @@ Sentry.init({
   dsn: process.env.NEXT_PUBLIC_SENTRY_DSN,
   // "dev" on the dev deployment, "production" on prod, NODE_ENV locally.
   environment: process.env.NEXT_PUBLIC_APP_ENV || process.env.NODE_ENV || "development",
-  // fix-r24 A: `web@<build id>` (config/build/sentry-release.mjs, inlined by next.config.js); unset locally.
-  // eslint-disable-next-line turbo/no-undeclared-env-vars
-  release: process.env.RC_SENTRY_RELEASE || undefined,
+  // fix-r24 A: `web@<build id>` built here from NEXT_PUBLIC_BUILD_ID (not through next.config `env`: that ran the Vercel build out of memory); unset locally.
+   
+  release: process.env.NEXT_PUBLIC_BUILD_ID ? `web@${process.env.NEXT_PUBLIC_BUILD_ID}` : undefined,
 
   // Per-route sampling (plan §10.2): billing and webhooks always, health never, pages 1.0
   // on dev, 0.1 otherwise. An incoming socket-server trace keeps its parent's decision.
