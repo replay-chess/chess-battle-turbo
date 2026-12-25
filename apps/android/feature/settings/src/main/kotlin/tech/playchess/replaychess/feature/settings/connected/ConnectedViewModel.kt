@@ -8,6 +8,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -26,6 +27,7 @@ import tech.playchess.replaychess.core.data.api.ApiErrorCode
 import tech.playchess.replaychess.core.data.api.ApiException
 import tech.playchess.replaychess.core.data.api.LinkedAccountsApi
 import tech.playchess.replaychess.core.data.api.newIdempotencyKey
+import tech.playchess.replaychess.core.data.di.AppScope
 import tech.playchess.replaychess.core.data.model.AccountChange
 import tech.playchess.replaychess.core.data.model.AccountLookup
 import tech.playchess.replaychess.core.data.model.AccountProvider
@@ -43,6 +45,8 @@ import tech.playchess.replaychess.core.data.service.LoadState
 import tech.playchess.replaychess.core.data.service.ScreenLoad
 import tech.playchess.replaychess.core.data.service.ServerClock
 import tech.playchess.replaychess.core.data.service.SessionStore
+import tech.playchess.replaychess.core.data.service.entitlement
+import tech.playchess.replaychess.feature.settings.lasting
 import tech.playchess.replaychess.feature.settings.ui.Words
 import java.time.ZoneId
 import javax.inject.Inject
@@ -72,6 +76,9 @@ internal data class ConnectedState(
     val linkedNow: Set<AccountProvider> = emptySet(),
     val chessCom: ChessComState = ChessComState(),
     val lichess: LichessState = LichessState(),
+    val isUnlinking: Boolean = false,
+    /** Without one, an import waits for the trial or for the membership. */
+    val hasTrial: Boolean = false,
 ) {
     val accounts: List<LinkedAccount> get() = load.value?.items.orEmpty()
 
@@ -92,12 +99,14 @@ internal class ConnectedViewModel @Inject constructor(
     private val page: LichessPage,
     private val returns: LichessReturns,
     private val saved: SavedStateHandle,
+    @AppScope private val app: CoroutineScope,
 ) : ViewModel() {
     private data class Mine(
         val starting: Set<AccountProvider> = emptySet(),
         val linkedNow: Set<AccountProvider> = emptySet(),
         val chessCom: ChessComState = ChessComState(),
         val lichess: LichessState = LichessState(),
+        val isUnlinking: Boolean = false,
     )
 
     val accounts = ScreenLoad(api, viewModelScope) { LinkedAccountsApi.list() }
@@ -105,8 +114,9 @@ internal class ConnectedViewModel @Inject constructor(
     private val said = Channel<Said>(Channel.BUFFERED)
     val messages: Flow<Said> = said.receiveAsFlow()
 
-    val state: StateFlow<ConnectedState> = combine(accounts.state, mine) { load, mine ->
-        ConnectedState(load, mine.starting, mine.linkedNow, mine.chessCom, mine.lichess)
+    val state: StateFlow<ConnectedState> = combine(accounts.state, mine, session.state) { load, mine, person ->
+        val hasTrial = person.entitlement?.trial?.eligible == true
+        ConnectedState(load, mine.starting, mine.linkedNow, mine.chessCom, mine.lichess, mine.isUnlinking, hasTrial)
     }.stateIn(viewModelScope, SharingStarted.Eagerly, ConnectedState())
 
     /** What is typed into the form of Chess.com. */
@@ -160,7 +170,7 @@ internal class ConnectedViewModel @Inject constructor(
     fun sync(provider: AccountProvider) {
         if (provider in mine.value.starting) return
         mine.update { it.copy(starting = it.starting + provider) }
-        viewModelScope.launch {
+        app.lasting().launch {
             try {
                 // After a failure the same run goes on where it stopped.
                 val failed = state.value.account(provider)?.run?.takeIf { it.status == ImportStatus.Failed }?.ref
@@ -169,7 +179,7 @@ internal class ConnectedViewModel @Inject constructor(
             } catch (e: ApiException) {
                 when (e.error.code) {
                     ApiErrorCode.CONFLICT, ApiErrorCode.RATE_LIMITED -> accounts.load(fresh = true)
-                    ApiErrorCode.SUBSCRIPTION_REQUIRED -> say("Importing starts when your trial begins.", false)
+                    ApiErrorCode.SUBSCRIPTION_REQUIRED -> say(ConnectedCard.waiting(state.value.hasTrial), false)
                     else -> say("Couldn’t start the sync. Try again.", false)
                 }
             } finally {
@@ -180,7 +190,7 @@ internal class ConnectedViewModel @Inject constructor(
 
     fun setAutoImport(provider: AccountProvider, on: Boolean) {
         change(provider) { it.copy(autoImport = on) }
-        viewModelScope.launch {
+        app.lasting().launch {
             try {
                 val fresh = api.send(LinkedAccountsApi.change(provider, AccountChange(on, ZoneId.systemDefault().id))).data
                 change(provider) { it.copy(autoImport = fresh.autoImport, nextAutoSyncAt = fresh.nextAutoSyncAt) }
@@ -191,13 +201,24 @@ internal class ConnectedViewModel @Inject constructor(
         }
     }
 
-    /** True when it is gone. */
-    suspend fun unlink(provider: AccountProvider, deleteGames: Boolean): Boolean = try {
+    /** [then] when it is gone. */
+    fun unlink(provider: AccountProvider, deleteGames: Boolean, then: () -> Unit) {
+        if (mine.value.isUnlinking) return
+        mine.update { it.copy(isUnlinking = true) }
+        app.lasting().launch {
+            val isGone = unlinked(provider, deleteGames)
+            mine.update { it.copy(isUnlinking = false) }
+            if (!isGone) return@launch
+            then()
+            session.refresh()
+        }
+    }
+
+    private suspend fun unlinked(provider: AccountProvider, deleteGames: Boolean): Boolean = try {
         val _ = api.send(LinkedAccountsApi.unlink(provider, deleteGames))
         accounts.edit { list -> list.copy(items = list.items.filter { it.provider != provider }) }
         mine.update { it.copy(linkedNow = it.linkedNow - provider) }
-        say("${provider.title} disconnected.", true)
-        viewModelScope.launch { session.refresh() }
+        say("${provider.title} disconnected. ${if (deleteGames) "Imported games are being removed." else "Imported games kept."}", true)
         true
     } catch (e: ApiException) {
         if (e.error.code == ApiErrorCode.NOT_FOUND) {
@@ -218,7 +239,7 @@ internal class ConnectedViewModel @Inject constructor(
         mine.update { it.copy(linkedNow = it.linkedNow + account.provider) }
         val site = account.provider.title
         say(account.totalRatedGames?.let { "$site linked · importing ${Words.count(it, "game")}" } ?: "$site linked", true)
-        viewModelScope.launch { session.refresh() }
+        app.launch { session.refresh() }
     }
 
     // Chess.com
@@ -250,7 +271,7 @@ internal class ConnectedViewModel @Inject constructor(
         val found = mine.value.chessCom.found ?: return
         if (mine.value.chessCom.isLinking) return
         form { it.copy(isLinking = true) }
-        viewModelScope.launch {
+        app.lasting().launch {
             try {
                 val answer = api.send(LinkedAccountsApi.linkChessCom(found.profile.username, LinkContext.Settings, newIdempotencyKey())).data
                 name.clearText()

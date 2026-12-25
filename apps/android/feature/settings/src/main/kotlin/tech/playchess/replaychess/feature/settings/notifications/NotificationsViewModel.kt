@@ -4,6 +4,7 @@ import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -15,6 +16,7 @@ import tech.playchess.replaychess.core.data.api.ApiError
 import tech.playchess.replaychess.core.data.api.ApiErrorCode
 import tech.playchess.replaychess.core.data.api.ApiException
 import tech.playchess.replaychess.core.data.api.TrainApi
+import tech.playchess.replaychess.core.data.di.AppScope
 import tech.playchess.replaychess.core.data.model.DevicePreferences
 import tech.playchess.replaychess.core.data.model.TrainPrefsChange
 import tech.playchess.replaychess.core.data.service.PreferencesStore
@@ -24,6 +26,7 @@ import tech.playchess.replaychess.core.data.service.ServerClock
 import tech.playchess.replaychess.core.data.service.SessionStore
 import tech.playchess.replaychess.core.data.service.entitlement
 import tech.playchess.replaychess.core.data.service.me
+import tech.playchess.replaychess.feature.settings.lasting
 import tech.playchess.replaychess.feature.settings.training.TimeZones
 import tech.playchess.replaychess.feature.settings.ui.Words
 import java.time.Instant
@@ -54,6 +57,7 @@ internal class NotificationsViewModel @Inject constructor(
     private val prefs: PreferencesStore,
     private val session: SessionStore,
     private val clock: ServerClock,
+    @AppScope private val app: CoroutineScope,
 ) : ViewModel() {
     private val mutable = MutableStateFlow(NotificationsState())
     val state: StateFlow<NotificationsState> = mutable.asStateFlow()
@@ -84,7 +88,7 @@ internal class NotificationsViewModel @Inject constructor(
     fun turnOn() {
         if (mutable.value.isTurningOn) return
         mutable.update { it.copy(isTurningOn = true, didFail = false) }
-        viewModelScope.launch {
+        app.lasting().launch {
             val answer = push.turnOn()
             mutable.update { it.copy(isTurningOn = false, didFail = answer == null) }
         }
@@ -128,7 +132,7 @@ internal class NotificationsViewModel @Inject constructor(
 
     fun useZone(zone: String) {
         mutable.update { it.copy(isMovingZone = true) }
-        viewModelScope.launch {
+        app.lasting().launch {
             val answer = try {
                 api.send(TrainApi.savePrefs(TrainPrefsChange(timeZone = zone))).data.timeZone
             } catch (_: ApiException) {

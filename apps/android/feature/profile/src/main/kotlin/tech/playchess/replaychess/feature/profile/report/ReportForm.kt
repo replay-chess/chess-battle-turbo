@@ -2,10 +2,12 @@ package tech.playchess.replaychess.feature.profile.report
 
 import tech.playchess.replaychess.core.data.api.ApiError
 import tech.playchess.replaychess.core.data.api.ApiErrorCode
+import tech.playchess.replaychess.core.data.model.HeadToHeadGame
 import tech.playchess.replaychess.core.data.model.Report
 import tech.playchess.replaychess.core.data.model.ReportReason
 import tech.playchess.replaychess.core.data.route.ReportTarget
 import tech.playchess.replaychess.feature.profile.ProfileText
+import java.time.ZoneId
 
 /** What the sheet asks for each thing that can be reported, and the body it sends (`packages/contracts/src/http/reports.ts`). */
 internal data class ReportForm(
@@ -65,7 +67,14 @@ internal data class ReportForm(
     companion object {
         const val NOTE_LIMIT = 500
 
-        fun gameLabel(playedAt: String): String = "Your game of ${ProfileText.day(playedAt)}"
+        /** The day of each game, and the time when there were more on that day. */
+        fun gameLabels(games: List<HeadToHeadGame>, zone: ZoneId = ZoneId.systemDefault()): List<Pair<String, String>> {
+            val days = games.map { ProfileText.day(it.playedAt, zone) }
+            return games.zip(days) { game, day ->
+                val time = if (days.count { it == day } > 1) ", ${ProfileText.time(game.playedAt, zone)}" else ""
+                game.gameRef to "Your game of $day$time"
+            }
+        }
 
         fun problem(error: ApiError): String {
             if (error.code != ApiErrorCode.RATE_LIMITED) return "Couldn’t send the report. Try again."

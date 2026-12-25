@@ -6,8 +6,10 @@ import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -32,9 +34,11 @@ import tech.playchess.replaychess.core.data.api.PlayersApi
 import tech.playchess.replaychess.core.data.api.ProfileApi
 import tech.playchess.replaychess.core.data.api.apiGet
 import tech.playchess.replaychess.core.data.api.metaAs
+import tech.playchess.replaychess.core.data.di.AppScope
 import tech.playchess.replaychess.core.data.model.GameRow
 import tech.playchess.replaychess.core.data.model.GamesMeta
 import tech.playchess.replaychess.core.data.model.PlayerProfile
+import tech.playchess.replaychess.core.data.model.PlayerViewer
 import tech.playchess.replaychess.core.data.model.TimeClass
 import tech.playchess.replaychess.core.data.route.ProfileTab
 import tech.playchess.replaychess.core.data.route.WebAddress
@@ -43,6 +47,7 @@ import tech.playchess.replaychess.core.data.service.SessionState
 import tech.playchess.replaychess.core.data.service.SessionStore
 import tech.playchess.replaychess.core.data.service.me
 import tech.playchess.replaychess.core.realtime.user.PlayerPresence
+import tech.playchess.replaychess.feature.profile.lasting
 
 /** Whether a player is online, see `Presence.watch`. */
 internal fun interface PresenceSource {
@@ -58,6 +63,7 @@ internal class ProfileViewModel @AssistedInject constructor(
     private val session: SessionStore,
     private val presence: PresenceSource,
     private val config: AppConfig,
+    @AppScope private val app: CoroutineScope,
 ) : ViewModel() {
     @AssistedFactory
     interface Factory {
@@ -82,15 +88,32 @@ internal class ProfileViewModel @AssistedInject constructor(
     private var usedTicket: String? = null
     private var failures = 0
 
+    /** Counts the people who looked: an answer for the last one is not for this one. */
+    private var person = 0
+
     init {
         viewModelScope.launch {
             session.state.filter { it != SessionState.Loading }.collect { now ->
                 val before = mutable.value
-                mutable.update { it.copy(me = now.me, signedIn = now != SessionState.SignedOut) }
+                val isOther = before.me?.user?.ref != now.me?.user?.ref
+                val signedIn = now != SessionState.SignedOut
+                if (before.signedIn && (!signedIn || before.me != null && isOther)) forget()
+                mutable.update { it.copy(me = now.me, signedIn = signedIn) }
                 // Signing in changes what the page may show.
-                if (loading == null || before.me?.user?.ref != now.me?.user?.ref) load()
+                if (loading == null || isOther) load()
             }
         }
+    }
+
+    /** Somebody else signed in: nothing of the last person stays. */
+    private fun forget() {
+        person++
+        loading?.cancel()
+        loading = null
+        listing?.cancel()
+        usedTicket = null
+        failures = 0
+        mutable.update { ProfileState(who, chosenPool = it.chosenPool) }
     }
 
     // The page
@@ -113,9 +136,13 @@ internal class ProfileViewModel @AssistedInject constructor(
         return viewModelScope.launch {
             try {
                 if (who == Who.Me && mutable.value.profile == null) api.cached(ProfileApi.overview())?.let { show(it.data) }
-                show(api.send(request()).data)
+                // Asked together, and shown together: the page must not show for a moment what this person may not see.
+                val early = (who as? Who.Named)?.takeIf { mutable.value.signedIn }?.let { async { viewer(it.username) } }
+                val profile = api.send(request()).data
+                val name = profile.player.username
+                val viewer = if ((who as? Who.Named)?.username.equals(name, ignoreCase = true)) early?.await() else viewer(name)
+                show(profile, viewer)
                 if (fresh) startOver()
-                loadViewer()
             } catch (e: ApiException) {
                 val isMissing = e.error.code == ApiErrorCode.NOT_FOUND || e.error.code == ApiErrorCode.GONE
                 mutable.update {
@@ -135,11 +162,12 @@ internal class ProfileViewModel @AssistedInject constructor(
         is Who.ByRef -> apiGet(WebAddress.of("api", "profile", who.ref), auth = ApiAuth.None)
     }
 
-    private fun show(profile: PlayerProfile) {
+    private fun show(profile: PlayerProfile, viewer: PlayerViewer? = null) {
         mutable.update { now ->
             val history = profile.overview?.ratingHistory
             now.copy(
                 page = Page.Loaded(profile),
+                viewer = viewer ?: now.viewer,
                 ratings = if (history == null) now.ratings else now.ratings + (history.pool to Part.Loaded(history)),
             )
         }
@@ -156,16 +184,19 @@ internal class ProfileViewModel @AssistedInject constructor(
         tab?.let(::open)
     }
 
-    private suspend fun loadViewer() {
-        val username = mutable.value.profile?.player?.username ?: return
-        if (who == Who.Me || !mutable.value.signedIn) return mutable.update { it.copy(viewer = null) }
-        val viewer = try {
+    /** What this person may see and do here. Null: nobody is signed in, or there is no answer, so no button that might not work. */
+    private suspend fun viewer(username: String): PlayerViewer? {
+        if (who == Who.Me || !mutable.value.signedIn) return null
+        return try {
             api.send(PlayersApi.viewer(username)).data
         } catch (_: ApiException) {
-            // The public part stays. Without an answer there is no button that might not work.
-            return
+            null
         }
-        mutable.update { it.copy(viewer = viewer) }
+    }
+
+    private suspend fun loadViewer() {
+        val fresh = viewer(mutable.value.profile?.player?.username ?: return) ?: return
+        mutable.update { it.copy(viewer = fresh) }
     }
 
     /** The first one came with the page; later ones have to be asked for. */
@@ -226,13 +257,14 @@ internal class ProfileViewModel @AssistedInject constructor(
         val now = get(mutable.value)
         if (now is Part.Loaded || now == Part.Loading) return
         mutable.update { set(it, Part.Loading) }
+        val asked = person
         viewModelScope.launch {
             val part = try {
                 Part.Loaded(api.send(request).data)
             } catch (_: ApiException) {
                 Part.Failed
             }
-            mutable.update { set(it, part) }
+            if (asked == person) mutable.update { set(it, part) }
         }
     }
 
@@ -279,13 +311,16 @@ internal class ProfileViewModel @AssistedInject constructor(
 
     // Blocking
 
-    /** The page changes at once and goes back when the server refuses. [then] gets whether it worked. */
+    /**
+     * The page changes at once and goes back when the server refuses. [then] gets whether it worked. "Undo" stands on the screen
+     * for longer than the page, so this works without it too.
+     */
     fun block(blocked: Boolean, then: (Boolean) -> Unit) {
         val username = mutable.value.profile?.player?.username ?: return
         if (mutable.value.blocking) return
         val before = mutable.value.viewer
         mutable.update { it.copy(blocking = true, viewer = it.viewer?.copy(blocked = blocked)) }
-        viewModelScope.launch {
+        app.lasting().launch {
             val worked = try {
                 if (blocked) api.send(PlayersApi.block(username)) else api.send(PlayersApi.unblock(username))
                 true

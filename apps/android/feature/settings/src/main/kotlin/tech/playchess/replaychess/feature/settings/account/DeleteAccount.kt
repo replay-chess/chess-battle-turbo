@@ -94,8 +94,12 @@ internal class DeleteAccount(
                     e.error.code == ApiErrorCode.CONFLICT || e.error.code == ApiErrorCode.VALIDATION_FAILED || e.error.reason == "confirm_mismatch" -> {
                         typed.clearText()
                         reload()
+                        // What stands in the way is on the sheet now.
+                        if (preview?.blockers.isNullOrEmpty()) problem = "Nothing was deleted. Check the details above, then type your username again."
                     }
-                    e.error.isConnectionProblem -> problem = "You are offline, so nothing was deleted. Try again when you have a connection."
+                    e.error.code == ApiErrorCode.OFFLINE -> problem = "You are offline, so nothing was deleted. Try again when you have a connection."
+                    // It was sent, and the answer was lost.
+                    e.error.isConnectionProblem -> problem = "The connection was lost, so we don’t know whether your account was deleted. Try again."
                     e.error.code == ApiErrorCode.RATE_LIMITED -> problem = "Too many tries. Wait a while, then try again. Nothing was deleted."
                     else -> problem = "Something went wrong and nothing was deleted. Try again, or contact support."
                 }

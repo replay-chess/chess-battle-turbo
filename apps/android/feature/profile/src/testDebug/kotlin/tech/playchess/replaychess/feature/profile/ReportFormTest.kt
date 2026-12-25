@@ -12,11 +12,13 @@ import tech.playchess.replaychess.core.data.api.ApiError
 import tech.playchess.replaychess.core.data.api.ApiErrorCode
 import tech.playchess.replaychess.core.data.api.ApiException
 import tech.playchess.replaychess.core.data.fixture.FixtureApi
+import tech.playchess.replaychess.core.data.model.HeadToHeadGame
 import tech.playchess.replaychess.core.data.model.Report
 import tech.playchess.replaychess.core.data.model.ReportReason
 import tech.playchess.replaychess.core.data.route.ReportTarget
 import tech.playchess.replaychess.feature.profile.report.ReportForm
 import tech.playchess.replaychess.feature.profile.report.ReportViewModel
+import java.time.ZoneOffset
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -71,6 +73,17 @@ class ReportFormTest {
     }
 
     @Test
+    fun `two games of one day are told apart by their time`() {
+        val games = listOf(
+            HeadToHeadGame("a", "2026-12-24T18:30:00Z"), HeadToHeadGame("b", "2026-12-24T09:05:00Z"), HeadToHeadGame("c", "2026-12-20T09:05:00Z"),
+        )
+        assertEquals(
+            listOf("a" to "Your game of 24 Dec 2026, 18:30", "b" to "Your game of 24 Dec 2026, 09:05", "c" to "Your game of 20 Dec 2026"),
+            ReportForm.gameLabels(games, ZoneOffset.UTC),
+        )
+    }
+
+    @Test
     fun `too many reports`() {
         assertEquals("Too many reports. Try again in 2 min.", ReportForm.problem(ApiError(ApiErrorCode.RATE_LIMITED, retryAfterSeconds = 61)))
         assertEquals("Too many reports. Try again later.", ReportForm.problem(ApiError(ApiErrorCode.RATE_LIMITED)))
@@ -79,7 +92,7 @@ class ReportFormTest {
     @Test
     fun `sending again after a failure keeps the key, a changed report gets a new one`() = runTest(dispatcher) {
         val api = FixtureApi()
-        val model = ReportViewModel(martin, api, FakeSession.of(api))
+        val model = ReportViewModel(martin, api, FakeSession.of(api), this)
         advanceUntilIdle()
         assertEquals(false, model.state.value.blocked)
         assertTrue(model.state.value.games.isNotEmpty())
@@ -100,7 +113,7 @@ class ReportFormTest {
     @Test
     fun `after a report the person can block`() = runTest(dispatcher) {
         val api = FixtureApi()
-        val model = ReportViewModel(martin, api, FakeSession.of(api))
+        val model = ReportViewModel(martin, api, FakeSession.of(api), this)
         advanceUntilIdle()
         model.send()
         advanceUntilIdle()

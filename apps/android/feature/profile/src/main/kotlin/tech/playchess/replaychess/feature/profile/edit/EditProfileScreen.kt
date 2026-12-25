@@ -237,16 +237,16 @@ private fun Form(state: EditState, draft: ProfileDraft, name: TextFieldState, bi
             limit = ProfileRules.BIO_MAX, error = state.bioProblem(draft), enabled = !state.saving,
         )
     }
-    RcField("Country") { CountryBox(draft.country, actions.chooseCountry) }
+    RcField("Country") { CountryBox(draft.country, enabled = !state.saving, actions.chooseCountry) }
     RcField("Who can see your games") {
         RcRadioGroup("Who can see your games") {
             RcRadioCard(
                 "Everyone", draft.visibility == ProfileVisibility.Public, { actions.chooseVisibility(ProfileVisibility.Public) },
-                note = "Your games, stats and milestones are on your page.",
+                note = "Your games, stats and milestones are on your page.", enabled = !state.saving,
             )
             RcRadioCard(
                 "Only Me", draft.visibility == ProfileVisibility.Private, { actions.chooseVisibility(ProfileVisibility.Private) },
-                note = "Others see your name and rating.",
+                note = "Others see your name and rating.", enabled = !state.saving,
             )
         }
     }
@@ -262,7 +262,7 @@ private fun PhotoRow(state: EditState, draft: ProfileDraft, seed: String, action
                     "Choose Photo", actions.choosePhoto, variant = RcButtonVariant.Secondary,
                     enabled = !state.saving, loading = state.uploading, loadingLabel = "Uploading…",
                 )
-                if (state.hasPicture()) RcButton("Use Initials", actions.useInitials, variant = RcButtonVariant.Text, enabled = !state.uploading)
+                if (state.hasPicture()) RcButton("Use Initials", actions.useInitials, variant = RcButtonVariant.Text, enabled = !state.uploading && !state.saving)
             }
         }
         if (isLargeText) {
@@ -289,7 +289,7 @@ private fun Avatar(state: EditState, draft: ProfileDraft, seed: String, size: Dp
 }
 
 @Composable
-private fun CountryBox(code: String?, onClick: () -> Unit) {
+private fun CountryBox(code: String?, enabled: Boolean, onClick: () -> Unit) {
     val name = code?.let(Countries::name) ?: "Not shown"
     Row(
         Modifier
@@ -297,7 +297,7 @@ private fun CountryBox(code: String?, onClick: () -> Unit) {
             .heightIn(min = RcSize.input)
             .background(RcTheme.colors.surface)
             .border(RcStroke.hairline, RcTheme.colors.borderInput)
-            .clickable(role = Role.DropdownList, onClick = onClick)
+            .clickable(enabled, role = Role.DropdownList, onClick = onClick)
             .clearAndSetSemantics { contentDescription = "Country, $name" }
             .testTag("edit-country")
             .padding(horizontal = RcSpacing.inputPadding, vertical = RcSpacing.s8),

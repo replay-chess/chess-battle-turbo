@@ -107,7 +107,6 @@ private fun ConnectedContent(state: ConnectedState, model: ConnectedViewModel) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val leaving = remember { SheetHost<AccountProvider>() }
-    var busy by remember { mutableStateOf(false) }
     val counts = state.accounts.any { it.nextAllowedSyncAt != null } || state.chessCom.retryAt != null
     val failure = LoadFailure.of(state.load, "your accounts")
     val now by rememberServerNow(if (counts) 1_000 else 30_000)
@@ -128,7 +127,7 @@ private fun ConnectedContent(state: ConnectedState, model: ConnectedViewModel) {
                     val account = state.account(provider)
                     if (account != null) {
                         LinkedCard(
-                            account, ConnectedCard.of(account, now, provider in state.starting, provider in state.linkedNow), now,
+                            account, ConnectedCard.of(account, now, provider in state.starting, provider in state.linkedNow, state.hasTrial), now,
                             onSync = { model.sync(provider) }, onAuto = { model.setAutoImport(provider, it) },
                             onHelp = { navigator.push(AppRoute.Help()) }, onDisconnect = { leaving.show(provider) },
                         )
@@ -145,14 +144,11 @@ private fun ConnectedContent(state: ConnectedState, model: ConnectedViewModel) {
             }
         }
     }
-    HostedSheet(leaving, { "Disconnect" }, locked = busy) { provider ->
-        Disconnect(provider, state.account(provider)?.importedCount ?: 0, busy, onCancel = leaving::close) { deleteGames ->
-            busy = true
-            scope.launch {
-                val gone = model.unlink(provider, deleteGames)
-                busy = false
-                if (gone) leaving.close()
-            }
+    HostedSheet(leaving, { "Disconnect" }, locked = state.isUnlinking) { provider ->
+        // The account is gone before the sheet is.
+        val imported = remember { state.account(provider)?.importedCount ?: 0 }
+        Disconnect(provider, imported, state.isUnlinking, onCancel = leaving::close) { deleteGames ->
+            model.unlink(provider, deleteGames, then = leaving::close)
         }
     }
 }

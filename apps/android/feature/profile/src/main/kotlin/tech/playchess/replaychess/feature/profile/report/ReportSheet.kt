@@ -115,7 +115,7 @@ private fun Fields(state: ReportState, note: TextFieldState, onChange: ((ReportF
     if (form.takesGame && state.games.isNotEmpty()) {
         RcField("Game (optional)") {
             RcSelect(
-                listOf(RcOption<String?>(null, "No game")) + state.games.map { RcOption(it.gameRef, ReportForm.gameLabel(it.playedAt)) },
+                listOf(RcOption<String?>(null, "No game")) + ReportForm.gameLabels(state.games).map { (ref, label) -> RcOption(ref, label) },
                 form.game,
                 { game -> onChange { it.copy(game = game) } },
                 "Game",

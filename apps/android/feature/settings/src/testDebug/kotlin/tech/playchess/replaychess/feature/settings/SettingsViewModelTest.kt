@@ -5,10 +5,12 @@ import android.net.Uri
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
 import androidx.test.core.app.ApplicationProvider
 import app.cash.turbine.test
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -30,6 +32,7 @@ import tech.playchess.replaychess.core.data.api.ApiException
 import tech.playchess.replaychess.core.data.model.AccountProvider
 import tech.playchess.replaychess.core.data.model.ContactMessage
 import tech.playchess.replaychess.core.data.model.ContactTopic
+import tech.playchess.replaychess.core.data.model.ProfileVisibility
 import tech.playchess.replaychess.core.data.model.RcJson
 import tech.playchess.replaychess.core.data.model.WeaknessTimeClass
 import tech.playchess.replaychess.core.data.service.SessionState
@@ -74,7 +77,7 @@ class SettingsViewModelTest {
 
     @Test
     fun `somebody is unblocked, and undo blocks again at the same place`() = runTest(dispatcher) {
-        val model = BlockedViewModel(api)
+        val model = world.blocked()
         model.load()
         val (sven, rick) = model.state.value.players!!
         model.messages.test {
@@ -83,7 +86,7 @@ class SettingsViewModelTest {
             val message = awaitItem()
             assertEquals("salty_sven unblocked", message.text)
             assertEquals(listOf(rick), model.state.value.players)
-            message.undo!!()
+            message.undo!! { error(it) }
             advanceUntilIdle()
             assertEquals(listOf(sven, rick), model.state.value.players)
             expectNoEvents()
@@ -96,7 +99,7 @@ class SettingsViewModelTest {
 
     @Test
     fun `a failed unblock keeps the row`() = runTest(dispatcher) {
-        val model = BlockedViewModel(api)
+        val model = world.blocked()
         model.load()
         api.on("/api/me/blocks/salty_sven") { throw failure(ApiErrorCode.INTERNAL, 500) }
         model.messages.test {
@@ -284,11 +287,23 @@ class SettingsViewModelTest {
         val model = ready(world.connected())
         model.accounts.load()
         runCurrent()
-        assertTrue(model.unlink(AccountProvider.Lichess, deleteGames = true))
+        var gone = 0
+        model.unlink(AccountProvider.Lichess, deleteGames = true) { gone++ }
+        // One tap too many sends nothing.
+        model.unlink(AccountProvider.Lichess, deleteGames = true) { gone++ }
+        assertTrue(model.state.first { it.isUnlinking }.isUnlinking)
+        advanceUntilIdle()
+        assertEquals("Lichess disconnected. Imported games are being removed.", model.messages.first().text)
+        assertEquals(1, gone)
+        assertEquals(1, api.sentTo("/api/accounts/lichess").size)
         assertEquals("1", api.sentTo("/api/accounts/lichess").last().query.toMap()["deleteGames"])
         assertNull(model.state.first { it.account(AccountProvider.Lichess) == null }.account(AccountProvider.Lichess))
         api.on("/api/accounts/chesscom") { throw failure(ApiErrorCode.INTERNAL, 500) }
-        assertFalse(model.unlink(AccountProvider.ChessCom, deleteGames = false))
+        model.unlink(AccountProvider.ChessCom, deleteGames = false) { gone++ }
+        advanceUntilIdle()
+        assertEquals("Couldn’t disconnect Chess.com. Try again.", model.messages.first().text)
+        assertEquals(1, gone)
+        assertFalse(model.state.value.isUnlinking)
         assertNotNull(model.state.value.account(AccountProvider.ChessCom))
     }
 
@@ -404,6 +419,60 @@ class SettingsViewModelTest {
         assertIs<SessionState.SignedIn>(world.session.state.value)
         advanceTimeBy(DeleteAccount.FAREWELL_MILLIS + 1)
         assertIs<SessionState.SignedOut>(world.session.state.value)
+    }
+
+    @Test
+    fun `a change made right before the page is left still arrives`() = runTest(dispatcher) {
+        val training = world.training()
+        training.load()
+        val connected = ready(world.connected())
+        connected.accounts.load()
+        val account = world.account()
+        account.profile.load()
+        advanceUntilIdle()
+        training.change { it.copy(bankDailyCap = 20) }
+        connected.setAutoImport(AccountProvider.Lichess, false)
+        connected.unlink(AccountProvider.ChessCom, deleteGames = false) {}
+        account.setVisibility(ProfileVisibility.Private)
+        listOf(training, connected, account).forEach { it.viewModelScope.cancel() }
+        advanceUntilIdle()
+        val changes = api.sent.filter { it.method.name != "GET" }.map { "${it.method.name} ${it.path}" }
+        assertEquals(
+            setOf("PATCH /api/train/prefs", "PATCH /api/accounts/lichess", "DELETE /api/accounts/chesscom", "PATCH /api/me/profile"), changes.toSet(),
+        )
+    }
+
+    @Test
+    fun `an undo that fails after the page has gone says so`() = runTest(dispatcher) {
+        val model = world.blocked()
+        model.load()
+        val message = model.messages.let { messages ->
+            model.unblock(model.state.value.players!!.first())
+            messages.first()
+        }
+        model.viewModelScope.cancel()
+        api.on("/api/me/blocks") { throw failure(ApiErrorCode.NETWORK) }
+        var problem: String? = null
+        message.undo!! { problem = it }
+        advanceUntilIdle()
+        assertEquals("Couldn’t block salty_sven again. Try it on their profile.", problem)
+    }
+
+    @Test
+    fun `a lost answer is not told as nothing deleted`() = runTest(dispatcher) {
+        val model = DeleteAccount(backgroundScope, api, world.session, world.stepUp)
+        runCurrent()
+        api.on("/api/me") { throw failure(ApiErrorCode.TIMEOUT) }
+        model.typed.setTextAndPlaceCursorAtEnd("knightowl_88")
+        model.delete()
+        runCurrent()
+        assertEquals("The connection was lost, so we don’t know whether your account was deleted. Try again.", model.problem)
+        // The name is another one now, or a game has begun.
+        api.on("/api/me") { throw failure(ApiErrorCode.CONFLICT, 409, "confirm_mismatch") }
+        model.delete()
+        runCurrent()
+        assertEquals("", model.typed.text.toString())
+        assertTrue(model.problem!!.startsWith("Nothing was deleted."))
     }
 
     @Test

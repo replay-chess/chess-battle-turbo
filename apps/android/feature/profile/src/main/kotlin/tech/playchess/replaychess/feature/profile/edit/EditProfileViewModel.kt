@@ -4,8 +4,10 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Rect
 import android.net.Uri
+import android.os.Bundle
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import coil3.SingletonImageLoader
@@ -20,6 +22,7 @@ import dagger.hilt.InstallIn
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -31,12 +34,14 @@ import tech.playchess.replaychess.core.data.api.ApiClient
 import tech.playchess.replaychess.core.data.api.ApiErrorCode
 import tech.playchess.replaychess.core.data.api.ApiException
 import tech.playchess.replaychess.core.data.api.ProfileApi
+import tech.playchess.replaychess.core.data.di.AppScope
 import tech.playchess.replaychess.core.data.model.AvatarChoice
 import tech.playchess.replaychess.core.data.model.MyProfile
 import tech.playchess.replaychess.core.data.model.ProfileChange
 import tech.playchess.replaychess.core.data.model.ProfileVisibility
 import tech.playchess.replaychess.core.data.service.LoadFailure
 import tech.playchess.replaychess.core.data.service.SessionStore
+import tech.playchess.replaychess.feature.profile.lasting
 import javax.inject.Inject
 
 /** The picture that becomes the avatar with the next save. */
@@ -158,6 +163,8 @@ internal class EditProfileViewModel @Inject constructor(
     private val api: ApiClient,
     private val session: SessionStore,
     private val photos: PhotoReader,
+    private val handle: SavedStateHandle,
+    @AppScope private val app: CoroutineScope,
 ) : ViewModel() {
     private val mutable = MutableStateFlow(EditState())
     val state: StateFlow<EditState> = mutable.asStateFlow()
@@ -165,8 +172,28 @@ internal class EditProfileViewModel @Inject constructor(
     val bio = TextFieldState()
     private var failures = 0
 
+    /** What was typed before the system stopped the app, for example while the person was choosing a photo. */
+    private var typed: Bundle? = handle[DRAFT]
+
     init {
+        handle.setSavedStateProvider(DRAFT) { typed ?: draft() }
         load()
+    }
+
+    private fun draft() = Bundle().apply {
+        val now = mutable.value
+        if (now.saved == null) return@apply
+        putString(NAME, name.text.toString())
+        putString(BIO, bio.text.toString())
+        putString(COUNTRY, now.country)
+        putString(VISIBILITY, now.visibility.name)
+    }
+
+    private fun putBack(draft: Bundle) {
+        name.setTextAndPlaceCursorAtEnd(draft.getString(NAME) ?: return)
+        bio.setTextAndPlaceCursorAtEnd(draft.getString(BIO).orEmpty())
+        val visibility = ProfileVisibility.entries.firstOrNull { it.name == draft.getString(VISIBILITY) }
+        mutable.update { it.copy(country = draft.getString(COUNTRY), visibility = visibility ?: it.visibility) }
     }
 
     fun load() {
@@ -174,6 +201,8 @@ internal class EditProfileViewModel @Inject constructor(
         viewModelScope.launch {
             try {
                 show(api.send(ProfileApi.profile()).data)
+                typed?.let(::putBack)
+                typed = null
             } catch (e: ApiException) {
                 failures++
                 mutable.update { it.copy(failure = LoadFailure.of(e.error, "your profile", failures)) }
@@ -254,13 +283,21 @@ internal class EditProfileViewModel @Inject constructor(
                 show(api.send(ProfileApi.saveProfile(change)).data)
                 mutable.update { it.copy(saving = false, savedOnce = true) }
                 then()
-                // The name and the picture of the top bar.
-                session.refresh()
+                // The name and the picture of the top bar, also when the page is left at once.
+                app.lasting().launch { session.refresh() }
             } catch (e: ApiException) {
                 val name = e.error.fields["displayName"]?.let { draft.name to it }
                 val bio = e.error.fields["bio"]?.let { draft.bio to it }
                 mutable.update { it.copy(saving = false, unsaved = draft, refusedName = name, refusedBio = bio) }
             }
         }
+    }
+
+    private companion object {
+        const val DRAFT = "draft"
+        const val NAME = "name"
+        const val BIO = "bio"
+        const val COUNTRY = "country"
+        const val VISIBILITY = "visibility"
     }
 }

@@ -6,6 +6,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.Lazy
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -22,6 +23,7 @@ import tech.playchess.replaychess.core.data.api.ApiClient
 import tech.playchess.replaychess.core.data.api.ApiErrorCode
 import tech.playchess.replaychess.core.data.api.ApiException
 import tech.playchess.replaychess.core.data.api.ProfileApi
+import tech.playchess.replaychess.core.data.di.AppScope
 import tech.playchess.replaychess.core.data.model.DataExport
 import tech.playchess.replaychess.core.data.model.ExportStatus
 import tech.playchess.replaychess.core.data.model.MyProfile
@@ -37,6 +39,7 @@ import tech.playchess.replaychess.core.data.service.StepUpCancelled
 import tech.playchess.replaychess.core.data.service.confirmed
 import tech.playchess.replaychess.core.data.service.me
 import tech.playchess.replaychess.feature.settings.connected.Said
+import tech.playchess.replaychess.feature.settings.lasting
 import tech.playchess.replaychess.feature.settings.ui.SheetHost
 import tech.playchess.replaychess.feature.settings.ui.Words
 import java.io.IOException
@@ -84,6 +87,7 @@ internal class AccountViewModel @Inject constructor(
     private val clock: ServerClock,
     private val saver: ExportSaver,
     confirmation: Optional<Lazy<StepUp>>,
+    @AppScope private val app: CoroutineScope,
 ) : ViewModel() {
     private data class Mine(val isRequesting: Boolean = false, val isSaving: Boolean = false, val exportProblem: String? = null)
 
@@ -119,7 +123,7 @@ internal class AccountViewModel @Inject constructor(
         EmailForm(viewModelScope, security, stepUp, { state.value.email }) { email ->
             sheet.close()
             say("Email changed to ${Words.masked(email)}")
-            viewModelScope.launch {
+            app.launch {
                 // The server hears of it from Clerk a moment later.
                 delay(HEARSAY_MILLIS)
                 session.refresh()
@@ -139,11 +143,11 @@ internal class AccountViewModel @Inject constructor(
             profile.edit { it.copy(username = answer.username, usernameChangeableAt = answer.nextChangeAt) }
             sheet.close()
             say("Username changed to @${answer.username}")
-            viewModelScope.launch { session.refresh() }
+            app.launch { session.refresh() }
         },
     )
 
-    fun deleteAccount() = sheet.show(DeleteAccount(viewModelScope, api, session, stepUp))
+    fun deleteAccount() = sheet.show(DeleteAccount(app.lasting(), api, session, stepUp))
 
     /** From the sheet that deletes the account: the data first. */
     fun exportInstead() {
@@ -168,7 +172,7 @@ internal class AccountViewModel @Inject constructor(
         val before = profile.state.value.value?.visibility ?: return
         if (before == visibility) return
         profile.edit { it.copy(visibility = visibility) }
-        viewModelScope.launch {
+        app.lasting().launch {
             try {
                 val fresh = api.send(ProfileApi.saveProfile(ProfileChange(visibility = visibility))).data
                 profile.edit { fresh }

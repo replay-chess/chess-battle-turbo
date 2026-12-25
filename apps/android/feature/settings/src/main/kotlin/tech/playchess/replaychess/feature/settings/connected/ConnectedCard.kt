@@ -50,12 +50,19 @@ internal data class ConnectedCard(
         /**
          * @param isStarting a sync was asked for and its run is in no answer yet
          * @param isNew linked while this screen was open
+         * @param hasTrial the person can still start one
          */
-        fun of(account: LinkedAccount, now: Long, isStarting: Boolean = false, isNew: Boolean = false): ConnectedCard {
+        fun of(
+            account: LinkedAccount,
+            now: Long,
+            isStarting: Boolean = false,
+            isNew: Boolean = false,
+            hasTrial: Boolean = true,
+        ): ConnectedCard {
             val phase = phaseOf(account, now, isStarting)
             return ConnectedCard(
                 phase, ratings(account.ratings), line(account, phase, now, isNew),
-                if (phase == Phase.Syncing) progress(account) else null, notice(account, phase, now),
+                if (phase == Phase.Syncing) progress(account) else null, notice(account, phase, now, hasTrial),
             )
         }
 
@@ -105,7 +112,9 @@ internal data class ConnectedCard(
             )
         }
 
-        private fun notice(account: LinkedAccount, phase: Phase, now: Long): String? {
+        fun waiting(hasTrial: Boolean): String = "Importing starts when your ${if (hasTrial) "trial" else "membership"} begins."
+
+        private fun notice(account: LinkedAccount, phase: Phase, now: Long, hasTrial: Boolean): String? {
             val site = account.provider.title
             val safe = "Your ${Words.number(account.importedCount)} imported ${if (account.importedCount == 1) "game is" else "games are"} safe"
             return when (phase) {
@@ -115,7 +124,7 @@ internal data class ConnectedCard(
                 Phase.Skipped -> account.run?.let(::skipped)
                 Phase.Closed -> "This $site account was closed, so new games can’t be imported. $safe."
                 Phase.Gone -> "We couldn’t find ${account.username} on $site. If you renamed your account, link it again."
-                Phase.Waiting -> "Importing starts when your trial begins."
+                Phase.Waiting -> waiting(hasTrial)
             }
         }
 

@@ -25,6 +25,7 @@ import kotlin.math.abs
 internal object ProfileText {
     private const val CUT_AT = 79
     private val day = DateTimeFormatter.ofPattern("d MMM yyyy", Locale.ENGLISH)
+    private val time = DateTimeFormatter.ofPattern("HH:mm", Locale.ENGLISH)
     private val month = DateTimeFormatter.ofPattern("MMM yyyy", Locale.ENGLISH)
 
     /** "Blitz 1184 · 412 games incl. imported · Chess.com" */
@@ -50,6 +51,8 @@ internal object ProfileText {
     fun count(number: Int, one: String, many: String = one + "s"): String = "${number(number)} ${if (number == 1) one else many}"
 
     fun day(iso: String, zone: ZoneId = ZoneId.systemDefault()): String = instant(iso)?.let { day.format(it.atZone(zone)) }.orEmpty()
+
+    fun time(iso: String, zone: ZoneId = ZoneId.systemDefault()): String = instant(iso)?.let { time.format(it.atZone(zone)) }.orEmpty()
 
     private fun instant(iso: String): Instant? = runCatching { Instant.parse(iso) }.getOrNull()
 

@@ -118,7 +118,7 @@ internal fun ColumnScope.PasswordSheet(form: PasswordForm) {
 internal fun ColumnScope.UsernameSheet(form: UsernameForm) {
     val hint = form.hint
     val error = form.problem ?: hint.words.takeIf { hint.isError }
-    PartTitle("Change Your Username", role = RcTextRole.SectionSerif)
+    PartTitle(if (form.isFirst) "Choose Your Username" else "Change Your Username", role = RcTextRole.SectionSerif)
     Text(
         "Your profile link is ${AccountText.HOST}/@${form.name.ifEmpty { "you" }}. You can change it once every 30 days; the old link keeps " +
             "working for 90 days.",

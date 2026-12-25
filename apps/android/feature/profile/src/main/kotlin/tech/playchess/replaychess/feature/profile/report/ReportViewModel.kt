@@ -7,6 +7,7 @@ import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -18,11 +19,13 @@ import tech.playchess.replaychess.core.data.api.ApiException
 import tech.playchess.replaychess.core.data.api.PlayersApi
 import tech.playchess.replaychess.core.data.api.SupportApi
 import tech.playchess.replaychess.core.data.api.newIdempotencyKey
+import tech.playchess.replaychess.core.data.di.AppScope
 import tech.playchess.replaychess.core.data.model.HeadToHeadGame
 import tech.playchess.replaychess.core.data.model.Report
 import tech.playchess.replaychess.core.data.route.ReportTarget
 import tech.playchess.replaychess.core.data.service.SessionState
 import tech.playchess.replaychess.core.data.service.SessionStore
+import tech.playchess.replaychess.feature.profile.lasting
 
 internal data class ReportState(
     val form: ReportForm,
@@ -42,6 +45,7 @@ internal class ReportViewModel @AssistedInject constructor(
     @Assisted target: ReportTarget,
     private val api: ApiClient,
     private val session: SessionStore,
+    @AppScope private val app: CoroutineScope,
 ) : ViewModel() {
     @AssistedFactory
     interface Factory {
@@ -79,7 +83,7 @@ internal class ReportViewModel @AssistedInject constructor(
         val key = last?.takeIf { it.first == report }?.second ?: newIdempotencyKey()
         last = report to key
         mutable.update { it.copy(sending = true, problem = null) }
-        viewModelScope.launch {
+        app.lasting().launch {
             try {
                 api.send(SupportApi.report(report, key))
                 mutable.update { it.copy(sending = false, sent = true) }
@@ -93,7 +97,7 @@ internal class ReportViewModel @AssistedInject constructor(
         val player = mutable.value.form.player ?: return
         if (mutable.value.blocking) return
         mutable.update { it.copy(blocking = true) }
-        viewModelScope.launch {
+        app.lasting().launch {
             val worked = try {
                 api.send(PlayersApi.block(player.username))
                 true

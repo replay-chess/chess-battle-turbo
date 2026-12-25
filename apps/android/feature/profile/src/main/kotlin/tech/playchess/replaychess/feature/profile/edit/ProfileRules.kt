@@ -53,7 +53,9 @@ internal object Countries {
         Locale.getISOCountries().map { Country(it, name(it)) }.sortedWith { a, b -> order.compare(a.name, b.name) }
     }
 
-    fun name(code: String): String = Locale.Builder().setRegion(code).build().getDisplayCountry(Locale.ENGLISH)
+    /** [code] itself when it is none that the phone knows. */
+    fun name(code: String): String =
+        if (code.length == 2 && code.all { it in 'A'..'Z' }) Locale.Builder().setRegion(code).build().getDisplayCountry(Locale.ENGLISH) else code
 
     fun search(typed: String): List<Country> {
         val text = plain(typed.trim())

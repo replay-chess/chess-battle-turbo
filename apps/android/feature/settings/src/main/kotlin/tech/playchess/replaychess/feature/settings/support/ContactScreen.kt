@@ -35,6 +35,7 @@ import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -47,6 +48,7 @@ import tech.playchess.replaychess.core.data.api.ApiErrorCode
 import tech.playchess.replaychess.core.data.api.ApiException
 import tech.playchess.replaychess.core.data.api.SupportApi
 import tech.playchess.replaychess.core.data.api.newIdempotencyKey
+import tech.playchess.replaychess.core.data.di.AppScope
 import tech.playchess.replaychess.core.data.model.ContactContext
 import tech.playchess.replaychess.core.data.model.ContactMessage
 import tech.playchess.replaychess.core.data.model.ContactReceipt
@@ -79,6 +81,7 @@ import tech.playchess.replaychess.core.designsystem.generated.RcSpacing
 import tech.playchess.replaychess.core.designsystem.generated.RcTextRole
 import tech.playchess.replaychess.core.designsystem.theme.RcTheme
 import tech.playchess.replaychess.feature.settings.account.AccountText
+import tech.playchess.replaychess.feature.settings.lasting
 import tech.playchess.replaychess.feature.settings.ui.PageTitle
 import tech.playchess.replaychess.feature.settings.ui.PartTitle
 import tech.playchess.replaychess.feature.settings.ui.SettingsPage
@@ -104,6 +107,7 @@ internal class ContactViewModel @AssistedInject constructor(
     private val api: ApiClient,
     session: SessionStore,
     config: AppConfig,
+    @AppScope private val app: CoroutineScope,
     @Assisted private val route: AppRoute.Contact,
 ) : ViewModel() {
     @AssistedFactory
@@ -154,7 +158,7 @@ internal class ContactViewModel @AssistedInject constructor(
         if (message != lastSent) key = newIdempotencyKey()
         lastSent = message
         mutable.update { it.copy(isSending = true, problem = null) }
-        viewModelScope.launch {
+        app.lasting().launch {
             try {
                 val receipt = api.send(SupportApi.contact(message, key)).data
                 mutable.update { it.copy(isSending = false, sent = receipt, sentTo = message.email) }

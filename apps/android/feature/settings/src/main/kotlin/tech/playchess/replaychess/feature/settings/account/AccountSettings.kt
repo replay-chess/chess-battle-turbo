@@ -146,7 +146,9 @@ internal fun ColumnScope.Identity(state: AccountState, onUsername: () -> Unit, o
         val failure = LoadFailure.of(state.profile, "your profile")
         when {
             profile != null -> {
-                SettingsRow("Username", note = AccountText.username(profile.username)) { Change("Change", "Username", onUsername) }
+                SettingsRow("Username", note = AccountText.username(profile.username)) {
+                    Change(if (profile.username == null) "Choose" else "Change", "Username", onUsername)
+                }
                 SettingsRow("Display name and photo", note = profile.displayName) {
                     RcButton("Edit Profile", { navigator.push(AppRoute.ProfileEdit) }, variant = RcButtonVariant.Secondary, size = RcButtonSize.Small)
                 }

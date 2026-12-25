@@ -11,6 +11,8 @@ import androidx.lifecycle.SavedStateHandle
 import dagger.Lazy
 import io.mockk.every
 import io.mockk.mockk
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
@@ -195,6 +197,9 @@ internal class World(
     val navigator = FakeNavigator()
     val overlays = FakeOverlays()
     val returns = LichessReturns("https://site.test")
+
+    /** Lives longer than a page. */
+    val app = CoroutineScope(SupervisorJob())
     val lichess = FixtureLichess(returns)
     val security = FixtureAccountSecurity("knightowl@example.com")
     val config = AppConfig(
@@ -226,21 +231,21 @@ internal class World(
 
     fun list() = SettingsViewModel(api, session, prefs, config)
 
-    fun connected() = ConnectedViewModel(api, session, clock, config, lichess, returns, SavedStateHandle())
+    fun connected() = ConnectedViewModel(api, session, clock, config, lichess, returns, SavedStateHandle(), app)
 
-    fun account() = AccountViewModel(api, session, security, clock, { _, _ -> }, Optional.of(Lazy { stepUp }))
+    fun account() = AccountViewModel(api, session, security, clock, { _, _ -> }, Optional.of(Lazy { stepUp }), app)
 
-    fun training() = TrainingViewModel(api, session, clock)
+    fun training() = TrainingViewModel(api, session, clock, app)
 
-    fun notifications() = NotificationsViewModel(api, push, prefs, session, clock)
+    fun notifications() = NotificationsViewModel(api, push, prefs, session, clock, app)
 
-    fun blocked() = BlockedViewModel(api)
+    fun blocked() = BlockedViewModel(api, app)
 
     fun help() = HelpViewModel(api)
 
     fun legal(document: LegalDocument) = LegalViewModel(api, document)
 
-    fun contact(route: AppRoute.Contact = AppRoute.Contact()) = ContactViewModel(api, session, config, route)
+    fun contact(route: AppRoute.Contact = AppRoute.Contact()) = ContactViewModel(api, session, config, app, route)
 }
 
 /** A screen as in the app: theme, text size, and what the shell provides. */

@@ -4,6 +4,7 @@ import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
@@ -19,6 +20,7 @@ import tech.playchess.replaychess.core.data.api.ApiError
 import tech.playchess.replaychess.core.data.api.ApiErrorCode
 import tech.playchess.replaychess.core.data.api.ApiException
 import tech.playchess.replaychess.core.data.api.TrainApi
+import tech.playchess.replaychess.core.data.di.AppScope
 import tech.playchess.replaychess.core.data.model.RecomputeRequest
 import tech.playchess.replaychess.core.data.model.TrainPrefs
 import tech.playchess.replaychess.core.data.model.TrainPrefsChange
@@ -26,6 +28,7 @@ import tech.playchess.replaychess.core.data.model.WeaknessTimeClass
 import tech.playchess.replaychess.core.data.service.ServerClock
 import tech.playchess.replaychess.core.data.service.SessionStore
 import tech.playchess.replaychess.core.data.service.me
+import tech.playchess.replaychess.feature.settings.lasting
 import tech.playchess.replaychess.feature.settings.ui.Words
 import javax.inject.Inject
 
@@ -63,6 +66,7 @@ internal class TrainingViewModel @Inject constructor(
     private val api: ApiClient,
     private val session: SessionStore,
     private val clock: ServerClock,
+    @AppScope private val app: CoroutineScope,
 ) : ViewModel() {
     private val mutable = MutableStateFlow(TrainingState())
     val state: StateFlow<TrainingState> = mutable.asStateFlow()
@@ -125,7 +129,8 @@ internal class TrainingViewModel @Inject constructor(
         if (plan.newPerDay > plan.bankDailyCap) plan = plan.copy(newPerDay = NEW_COUNTS.last { it <= plan.bankDailyCap })
         mutable.update { it.copy(plan = plan, capProblem = null) }
         saving?.cancel()
-        saving = viewModelScope.launch {
+        // A change right before the page is left counts too.
+        saving = app.lasting().launch {
             delay(WAIT_MILLIS)
             save()
         }

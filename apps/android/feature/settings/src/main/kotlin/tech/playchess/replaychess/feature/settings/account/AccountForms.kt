@@ -232,6 +232,7 @@ internal class UsernameForm(
     }
 
     val name: String get() = UsernameHint.clean(typed.text)
+    val isFirst: Boolean get() = current == null
 
     private suspend fun check(name: String) {
         problem = null

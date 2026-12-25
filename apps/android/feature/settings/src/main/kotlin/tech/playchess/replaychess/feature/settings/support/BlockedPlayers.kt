@@ -20,6 +20,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -33,6 +34,7 @@ import tech.playchess.replaychess.core.data.api.ApiError
 import tech.playchess.replaychess.core.data.api.ApiErrorCode
 import tech.playchess.replaychess.core.data.api.ApiException
 import tech.playchess.replaychess.core.data.api.PlayersApi
+import tech.playchess.replaychess.core.data.di.AppScope
 import tech.playchess.replaychess.core.data.model.BlockedPlayer
 import tech.playchess.replaychess.core.data.service.LoadFailure
 import tech.playchess.replaychess.core.data.service.LocalAppServices
@@ -53,6 +55,7 @@ import tech.playchess.replaychess.core.designsystem.shell.LocalRcOverlays
 import tech.playchess.replaychess.core.designsystem.shell.RcToast
 import tech.playchess.replaychess.core.designsystem.shell.RcToastKind
 import tech.playchess.replaychess.core.designsystem.theme.RcTheme
+import tech.playchess.replaychess.feature.settings.lasting
 import tech.playchess.replaychess.feature.settings.list.Portrait
 import tech.playchess.replaychess.feature.settings.ui.SettingsPage
 import tech.playchess.replaychess.feature.settings.ui.Words
@@ -74,9 +77,9 @@ internal data class BlockedState(
 
 /** Who the person blocked, and the way back (compliance U3). */
 @HiltViewModel
-internal class BlockedViewModel @Inject constructor(private val api: ApiClient) : ViewModel() {
-    /** [undo]: the block can come back. */
-    data class Message(val text: String, val isGood: Boolean, val undo: (() -> Unit)? = null)
+internal class BlockedViewModel @Inject constructor(private val api: ApiClient, @AppScope private val app: CoroutineScope) : ViewModel() {
+    /** [undo]: the block can come back. It gets the sentence when that did not work: the page may be gone by then. */
+    data class Message(val text: String, val isGood: Boolean, val undo: ((onProblem: (String) -> Unit) -> Unit)? = null)
 
     private val mutable = MutableStateFlow(BlockedState())
     val state: StateFlow<BlockedState> = mutable.asStateFlow()
@@ -121,7 +124,7 @@ internal class BlockedViewModel @Inject constructor(private val api: ApiClient) 
         val name = player.username ?: return
         if (name in mutable.value.busy) return
         mutable.update { it.copy(busy = it.busy + name) }
-        viewModelScope.launch {
+        app.lasting().launch {
             try {
                 api.send(PlayersApi.unblock(name))
                 gone(player)
@@ -138,11 +141,11 @@ internal class BlockedViewModel @Inject constructor(private val api: ApiClient) 
     private fun gone(player: BlockedPlayer) {
         val index = mutable.value.players.orEmpty().indexOf(player).coerceAtLeast(0)
         mutable.update { it.copy(players = it.players.orEmpty() - player) }
-        say(Message("${player.shownName} unblocked", true) { blockAgain(player, index) })
+        say(Message("${player.shownName} unblocked", true) { blockAgain(player, index, it) })
     }
 
-    private fun blockAgain(player: BlockedPlayer, index: Int) {
-        viewModelScope.launch {
+    private fun blockAgain(player: BlockedPlayer, index: Int, onProblem: (String) -> Unit) {
+        app.lasting().launch {
             try {
                 val _ = api.send(PlayersApi.block(player.username.orEmpty()))
                 mutable.update { now ->
@@ -150,7 +153,7 @@ internal class BlockedViewModel @Inject constructor(private val api: ApiClient) 
                     now.copy(players = players.take(index) + player + players.drop(index))
                 }
             } catch (_: ApiException) {
-                say(Message("Couldn’t block ${player.shownName} again. Try it on their profile.", false))
+                onProblem("Couldn’t block ${player.shownName} again. Try it on their profile.")
             }
         }
     }
@@ -169,7 +172,9 @@ internal fun BlockedPlayersScreen(model: BlockedViewModel = hiltViewModel()) {
             val undo = message.undo
             overlays.toast(
                 when {
-                    undo != null -> RcToast(message.text, RcToastKind.Undo, "Undo") { undo() }
+                    undo != null -> RcToast(message.text, RcToastKind.Undo, "Undo") {
+                        undo { problem -> overlays.toast(RcToast(problem, RcToastKind.Error)) }
+                    }
                     message.isGood -> RcToast(message.text, RcToastKind.Success)
                     else -> RcToast(message.text, RcToastKind.Error)
                 },

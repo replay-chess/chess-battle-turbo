@@ -1,10 +1,15 @@
 package tech.playchess.replaychess.feature.profile
 
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
@@ -15,6 +20,7 @@ import tech.playchess.replaychess.core.data.api.ApiError
 import tech.playchess.replaychess.core.data.api.ApiErrorCode
 import tech.playchess.replaychess.core.data.api.ApiException
 import tech.playchess.replaychess.core.data.api.PlayersApi
+import tech.playchess.replaychess.core.data.api.ProfileApi
 import tech.playchess.replaychess.core.data.fixture.FixtureApi
 import tech.playchess.replaychess.core.data.model.PlayerProfile
 import tech.playchess.replaychess.core.data.model.PlayerViewer
@@ -23,10 +29,13 @@ import tech.playchess.replaychess.core.data.model.RcJson
 import tech.playchess.replaychess.core.data.model.TimeClass
 import tech.playchess.replaychess.core.data.route.ProfileTab
 import tech.playchess.replaychess.core.data.service.AppConfig
+import tech.playchess.replaychess.core.data.service.SessionState
+import tech.playchess.replaychess.core.data.service.me
 import tech.playchess.replaychess.core.realtime.user.PlayerPresence
 import tech.playchess.replaychess.feature.profile.page.Outcome
 import tech.playchess.replaychess.feature.profile.page.Page
 import tech.playchess.replaychess.feature.profile.page.Part
+import tech.playchess.replaychess.feature.profile.page.ProfileState
 import tech.playchess.replaychess.feature.profile.page.ProfileViewModel
 import tech.playchess.replaychess.feature.profile.page.Who
 import tech.playchess.replaychess.feature.profile.page.value
@@ -55,7 +64,7 @@ class ProfileViewModelTest {
     )
 
     private fun TestScope.model(who: Who, session: FakeSession = FakeSession.of(api)): ProfileViewModel {
-        val model = ProfileViewModel(who, null, api, session, { _, _ -> flowOf(PlayerPresence("ref-1", online = true)) }, config)
+        val model = ProfileViewModel(who, null, api, session, { _, _ -> flowOf(PlayerPresence("ref-1", online = true)) }, config, this)
         advanceUntilIdle()
         return model
     }
@@ -158,6 +167,84 @@ class ProfileViewModelTest {
         assertTrue(state.isLimited)
         assertFalse(state.canChallenge || state.isBlocked)
         assertNull(state.watched)
+    }
+
+    @Test
+    fun `the page never shows for a moment what this person may not see`() = runTest(dispatcher) {
+        val limited = viewer { it.copy(canChallenge = false, access = ProfileAccess.Limited, h2h = null) }
+        val gate = CompletableDeferred<Unit>()
+        api.on("/api/players/martin_k/me") {
+            gate.await()
+            limited
+        }
+        val model = model(Who.Named("martin_k"))
+        val seen = mutableListOf<ProfileState>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { model.state.collect(seen::add) }
+        assertEquals(Page.Loading, seen.last().page)
+        gate.complete(Unit)
+        advanceUntilIdle()
+        assertTrue(seen.last().isLimited)
+        assertTrue(seen.none { it.page is Page.Loaded && !it.isLimited })
+    }
+
+    @Test
+    fun `without an answer about this person the public part stands alone`() = runTest(dispatcher) {
+        api.on("/api/players/martin_k/me") { throw ApiException(ApiError(ApiErrorCode.TIMEOUT)) }
+        val state = model(Who.Named("martin_k")).state.value
+        assertIs<Page.Loaded>(state.page)
+        assertFalse(state.canChallenge || state.isLimited)
+    }
+
+    @Test
+    fun `undo works after the page has gone`() = runTest(dispatcher) {
+        val model = model(Who.Named("martin_k"))
+        val answers = mutableListOf<Boolean>()
+        model.block(true) { answers += it }
+        // Left before the server has answered, and "Undo" is tapped on another page.
+        model.viewModelScope.cancel()
+        advanceUntilIdle()
+        assertEquals(listOf(true), answers)
+        model.block(false) { answers += it }
+        advanceUntilIdle()
+        assertEquals(listOf(true, true), answers)
+        assertEquals(1, api.sentTo("/api/me/blocks/martin_k").size)
+    }
+
+    @Test
+    fun `the next person finds nothing of the last one`() = runTest(dispatcher) {
+        val session = FakeSession.of(api)
+        val model = model(Who.Me, session)
+        model.open(ProfileTab.Games)
+        model.open(ProfileTab.Stats)
+        advanceUntilIdle()
+        assertNotNull(model.state.value.games.rows)
+        assertTrue(model.state.value.stats.isNotEmpty())
+        val slow = CompletableDeferred<Unit>()
+        api.on("/api/me/milestones") {
+            slow.await()
+            JsonObject(emptyMap())
+        }
+        model.open(ProfileTab.Milestones)
+        advanceUntilIdle()
+
+        val me = session.state.value.me!!
+        val own = RcJson.encodeToJsonElement(PlayerProfile.serializer(), api.send(ProfileApi.overview()).data)
+        val answer = CompletableDeferred<Unit>()
+        api.on(ProfileApi.overview().path) {
+            answer.await()
+            own
+        }
+        session.state.value = SessionState.SignedIn(me.copy(user = me.user.copy(ref = "somebody-else")))
+        slow.complete(Unit)
+        advanceUntilIdle()
+        val state = model.state.value
+        assertEquals("somebody-else", state.me?.user?.ref)
+        assertEquals(Page.Loading, state.page)
+        assertNull(state.games.rows)
+        assertTrue(state.stats.isEmpty() && state.milestones == null)
+        answer.complete(Unit)
+        advanceUntilIdle()
+        assertIs<Page.Loaded>(model.state.value.page)
     }
 
     @Test
