@@ -46,6 +46,19 @@ struct SearchTests {
         #expect(!answer.hits.contains { $0.type == .game })
     }
 
+    @Test("an answer for a guest is not shown to a signed-in person")
+    func signsIn() async {
+        let api = StubAPI()
+        api.answer = { $0.hasPrefix("/api/search") ? .init(json: #"{"results":[]}"#) : .init(json: #"{"items":[]}"#) }
+        let model = SearchModel()
+        await model.search("morphy", api: api, signedIn: false)
+        let asked = api.asked.count
+        await model.search("morphy", api: api, signedIn: false)
+        #expect(api.asked.count == asked)
+        await model.search("morphy", api: api, signedIn: true)
+        #expect(api.asked.count > asked)
+    }
+
     @Test("nothing matches")
     func nothing() async {
         let api = StubAPI()

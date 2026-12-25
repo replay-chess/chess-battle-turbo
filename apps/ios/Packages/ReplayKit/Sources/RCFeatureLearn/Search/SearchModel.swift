@@ -27,7 +27,13 @@ final class SearchModel {
     private(set) var state = State.idle
     private(set) var isSearching = false
     /// The last answers, the newest at the end.
-    @ObservationIgnored private var remembered: [(query: String, answer: Answer)] = []
+    @ObservationIgnored private var remembered: [(question: Question, answer: Answer)] = []
+
+    /// A guest and a signed-in person get different answers to the same words.
+    private struct Question: Equatable {
+        var query: String
+        var signedIn: Bool
+    }
 
     /// What is sent: lower case, single spaces, at most 64 characters.
     var query: String { String(text.lowercased().split(whereSeparator: \.isWhitespace).joined(separator: " ").prefix(64)) }
@@ -38,7 +44,8 @@ final class SearchModel {
             isSearching = false
             return state = .idle
         }
-        if let known = remembered.last(where: { $0.query == query }) {
+        let question = Question(query: query, signedIn: signedIn)
+        if let known = remembered.last(where: { $0.question == question }) {
             isSearching = false
             return show(known.answer, for: query)
         }
@@ -55,7 +62,7 @@ final class SearchModel {
             let found = try await api.value(hits)
             let answer = Answer(hits: found.results.filter(SearchTarget.canOpen), players: await players?.items ?? [])
             guard !Task.isCancelled else { return }
-            remember(answer, for: query)
+            remember(answer, for: question)
             show(answer, for: query)
         } catch {
             guard !Task.isCancelled else { return }
@@ -66,9 +73,9 @@ final class SearchModel {
 
     private func show(_ answer: Answer, for query: String) { state = answer.isEmpty ? .nothing(query) : .results(answer) }
 
-    private func remember(_ answer: Answer, for query: String) {
-        remembered.removeAll { $0.query == query }
-        remembered.append((query, answer))
+    private func remember(_ answer: Answer, for question: Question) {
+        remembered.removeAll { $0.question == question }
+        remembered.append((question, answer))
         if remembered.count > Self.mostRemembered { remembered.removeFirst() }
     }
 }
