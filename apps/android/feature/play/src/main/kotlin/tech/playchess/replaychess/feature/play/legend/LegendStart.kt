@@ -51,6 +51,7 @@ import tech.playchess.replaychess.core.data.route.PaywallReason
 import tech.playchess.replaychess.core.data.service.ServerClock
 import tech.playchess.replaychess.core.data.service.SessionStore
 import tech.playchess.replaychess.core.data.service.me
+import tech.playchess.replaychess.core.data.service.paywallReason
 import tech.playchess.replaychess.core.designsystem.component.RcOverline
 import tech.playchess.replaychess.core.designsystem.component.RcSkeleton
 import tech.playchess.replaychess.core.designsystem.component.RcText
@@ -70,7 +71,6 @@ import tech.playchess.replaychess.feature.play.support.START_FEN
 import tech.playchess.replaychess.feature.play.support.StageHeading
 import tech.playchess.replaychess.feature.play.support.Ways
 import tech.playchess.replaychess.feature.play.support.WideButton
-import tech.playchess.replaychess.feature.play.support.paywallReason
 import tech.playchess.replaychess.feature.play.support.secondsLeft
 import tech.playchess.replaychess.feature.play.support.side
 import tech.playchess.replaychess.feature.play.support.toMove
@@ -219,6 +219,11 @@ internal fun LegendStartScreen(route: AppRoute.LegendGame) {
     val model = hiltViewModel<LegendStartModel, LegendStartModel.Factory> { it.create(route) }
     val state by model.state.collectAsStateWithLifecycle()
     FollowWays(model.ways)
+    LegendStartContent(state, model)
+}
+
+@Composable
+internal fun LegendStartContent(state: LegendStartState, model: LegendStartModel) {
     val navigator = LocalNavigator.current
     val board = state.board
     val phase = state.phase

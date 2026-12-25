@@ -27,6 +27,7 @@ import tech.playchess.replaychess.core.data.route.PaywallReason
 import tech.playchess.replaychess.core.data.route.PlayTab
 import tech.playchess.replaychess.core.data.service.Analytics
 import tech.playchess.replaychess.core.data.service.LocalAppServices
+import tech.playchess.replaychess.core.data.service.paywallReason
 import tech.playchess.replaychess.core.designsystem.component.RcBanner
 import tech.playchess.replaychess.core.designsystem.component.RcBannerTone
 import tech.playchess.replaychess.core.designsystem.component.RcField
@@ -41,7 +42,6 @@ import tech.playchess.replaychess.feature.play.support.IntentKey
 import tech.playchess.replaychess.feature.play.support.LinkField
 import tech.playchess.replaychess.feature.play.support.NoteField
 import tech.playchess.replaychess.feature.play.support.WideButton
-import tech.playchess.replaychess.feature.play.support.paywallReason
 import tech.playchess.replaychess.feature.play.support.rememberShareLink
 
 /** The state of one open sheet. It ends with the sheet. */
@@ -103,7 +103,7 @@ internal fun rememberShareSheet(): (PositionToShare) -> Unit {
 
 /** A note, then a link anybody can open. */
 @Composable
-private fun SharePositionForm(position: PositionToShare) {
+internal fun SharePositionForm(position: PositionToShare) {
     val services = LocalAppServices.current
     val navigator = LocalNavigator.current
     val overlays = LocalRcOverlays.current

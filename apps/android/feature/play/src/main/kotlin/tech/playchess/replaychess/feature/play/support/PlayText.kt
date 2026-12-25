@@ -1,14 +1,9 @@
 package tech.playchess.replaychess.feature.play.support
 
 import tech.playchess.replaychess.core.chess.rules.Side
-import tech.playchess.replaychess.core.data.api.ApiError
-import tech.playchess.replaychess.core.data.api.ApiErrorCode
 import tech.playchess.replaychess.core.data.model.ClockSeconds
-import tech.playchess.replaychess.core.data.model.Entitlement
 import tech.playchess.replaychess.core.data.model.HubRating
 import tech.playchess.replaychess.core.data.model.HubRatings
-import tech.playchess.replaychess.core.data.model.MembershipState
-import tech.playchess.replaychess.core.data.model.PaymentIssueState
 import tech.playchess.replaychess.core.data.model.TimeClass
 import tech.playchess.replaychess.core.data.route.ClockPreset
 import tech.playchess.replaychess.core.data.route.ColorChoice
@@ -73,24 +68,6 @@ internal fun elapsedText(millis: Long): String = QueueCopy.clockText(millis)
 internal fun secondsText(seconds: Int): String = "${seconds / 60}:${(seconds % 60).toString().padStart(2, '0')}"
 
 internal fun secondsUntil(until: Long, now: Long): Int = maxOf(0, Math.ceilDiv(until - now, 1_000)).toInt()
-
-/** Why the API refused a member's request, or null when it was something else. */
-internal val ApiError.paywallReason: PaywallReason?
-    get() = when (code) {
-        ApiErrorCode.SUBSCRIPTION_REQUIRED -> PaywallReason.of(reason)
-        ApiErrorCode.PAYMENT_UPDATE_REQUIRED -> PaywallReason.PaymentFailed
-        else -> null
-    }
-
-/** Why a member's part is closed for this account. */
-internal val Entitlement.paywallReason: PaywallReason
-    get() = when {
-        state == MembershipState.Paused -> PaywallReason.Paused
-        state == MembershipState.None -> if (trial.eligible) PaywallReason.TrialAvailable else PaywallReason.TrialUsed
-        paymentIssue?.state == PaymentIssueState.Expired -> PaywallReason.PaymentFailed
-        state == MembershipState.Lapsed && trial.used && planKey == null -> PaywallReason.TrialUsed
-        else -> PaywallReason.Expired
-    }
 
 /** What the app says to somebody without a membership. No price and no trial: the paywall asks the store for both (R11, R29). */
 internal object MemberText {

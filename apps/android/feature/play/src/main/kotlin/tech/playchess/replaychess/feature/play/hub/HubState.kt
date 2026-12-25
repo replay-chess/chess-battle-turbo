@@ -16,9 +16,9 @@ import tech.playchess.replaychess.core.data.route.ColorChoice
 import tech.playchess.replaychess.core.data.route.PaywallReason
 import tech.playchess.replaychess.core.data.route.PlayTab
 import tech.playchess.replaychess.core.data.service.DeviceGame
+import tech.playchess.replaychess.core.data.service.paywallReason
 import tech.playchess.replaychess.core.realtime.queue.ratingPool
 import tech.playchess.replaychess.feature.play.support.get
-import tech.playchess.replaychess.feature.play.support.paywallReason
 
 internal sealed interface HubPhase {
     data object Loading : HubPhase

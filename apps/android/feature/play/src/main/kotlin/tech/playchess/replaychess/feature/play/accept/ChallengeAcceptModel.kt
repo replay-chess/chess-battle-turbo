@@ -34,11 +34,11 @@ import tech.playchess.replaychess.core.data.route.ReportTarget
 import tech.playchess.replaychess.core.data.route.webPath
 import tech.playchess.replaychess.core.data.service.SessionStore
 import tech.playchess.replaychess.core.data.service.me
+import tech.playchess.replaychess.core.data.service.paywallReason
 import tech.playchess.replaychess.feature.play.challenge.ChallengeCopy
 import tech.playchess.replaychess.feature.play.hub.HubCopy
 import tech.playchess.replaychess.feature.play.support.Go
 import tech.playchess.replaychess.feature.play.support.Ways
-import tech.playchess.replaychess.feature.play.support.paywallReason
 
 /** Why a link leads nowhere. */
 internal enum class DeadLink(val message: String) {

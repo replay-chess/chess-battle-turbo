@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -35,20 +36,19 @@ import coil3.compose.rememberAsyncImagePainter
 import kotlinx.coroutines.delay
 import tech.playchess.replaychess.core.data.api.ApiError
 import tech.playchess.replaychess.core.data.route.PaywallReason
+import tech.playchess.replaychess.core.data.service.LoadFailure
 import tech.playchess.replaychess.core.data.service.LocalAppServices
-import tech.playchess.replaychess.core.designsystem.component.RcAction
 import tech.playchess.replaychess.core.designsystem.component.RcButton
 import tech.playchess.replaychess.core.designsystem.component.RcButtonSize
 import tech.playchess.replaychess.core.designsystem.component.RcButtonVariant
 import tech.playchess.replaychess.core.designsystem.component.RcCard
 import tech.playchess.replaychess.core.designsystem.component.RcChipGroup
-import tech.playchess.replaychess.core.designsystem.component.RcErrorState
+import tech.playchess.replaychess.core.designsystem.component.RcLoadFailure
 import tech.playchess.replaychess.core.designsystem.component.RcIconImage
 import tech.playchess.replaychess.core.designsystem.component.RcOption
 import tech.playchess.replaychess.core.designsystem.component.RcOverline
 import tech.playchess.replaychess.core.designsystem.component.RcSegmented
 import tech.playchess.replaychess.core.designsystem.component.RcText
-import tech.playchess.replaychess.core.designsystem.generated.RcArt
 import tech.playchess.replaychess.core.designsystem.generated.RcIcon
 import tech.playchess.replaychess.core.designsystem.generated.RcSize
 import tech.playchess.replaychess.core.designsystem.generated.RcSpacing
@@ -86,16 +86,6 @@ internal fun <T> ChoiceBar(options: List<RcOption<T>>, selected: T, onSelect: (T
         RcChipGroup(options, selected, onSelect, label, modifier)
     } else {
         RcSegmented(options, selected, onSelect, label, modifier)
-    }
-}
-
-/** Two or three buttons beside each other; below each other when the text is very large. */
-@Composable
-internal fun ButtonRow(modifier: Modifier = Modifier, vararg buttons: @Composable (Modifier) -> Unit) {
-    if (isLargeText()) {
-        Column(modifier.fillMaxWidth(), Arrangement.spacedBy(RcSpacing.s8)) { buttons.forEach { it(Modifier.fillMaxWidth()) } }
-    } else {
-        Row(modifier.fillMaxWidth(), Arrangement.spacedBy(RcSpacing.s8)) { buttons.forEach { it(Modifier.weight(1f)) } }
     }
 }
 
@@ -236,18 +226,12 @@ internal fun WideButton(
     loadingLabel = loadingLabel,
 )
 
-/** A screen that did not load, with a way to try again. [what]: "The Challenge" */
+/** A screen that did not load, with a way to try again. [what]: "the challenge" */
 @Composable
 internal fun LoadFailed(error: ApiError, what: String, onRetry: () -> Unit, modifier: Modifier = Modifier) {
-    val offline = error.isConnectionProblem
+    val failure = LoadFailure.of(error, what)
     CenteredState(modifier) {
-        RcErrorState(
-            title = if (offline) "You’re Offline" else "$what Didn’t Load",
-            body = if (offline) "Check your connection and try again." else "Something went wrong on our side. Try again.",
-            art = if (offline) RcArt.Offline else RcArt.Error500,
-            icon = if (offline) RcIcon.Offline else RcIcon.StatusWarn,
-            action = RcAction("Try Again", onClick = onRetry),
-        )
+        RcLoadFailure(failure.title, failure.message, isOffline = failure.isOffline, waitSeconds = failure.waitSeconds, onRetry = onRetry)
     }
 }
 
@@ -265,7 +249,7 @@ private val STATE_MAX: Dp = 560.dp
 @Composable
 internal fun Announcement(text: String) {
     Box(
-        Modifier.semantics {
+        Modifier.size(1.dp).semantics {
             liveRegion = LiveRegionMode.Polite
             contentDescription = text
         },

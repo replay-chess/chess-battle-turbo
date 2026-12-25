@@ -22,6 +22,7 @@ import tech.playchess.replaychess.core.data.model.SharedPosition
 import tech.playchess.replaychess.core.data.nav.LocalNavigator
 import tech.playchess.replaychess.core.designsystem.component.RcAvatarStyle
 import tech.playchess.replaychess.core.designsystem.component.RcButton
+import tech.playchess.replaychess.core.designsystem.component.RcButtonRow
 import tech.playchess.replaychess.core.designsystem.component.RcButtonVariant
 import tech.playchess.replaychess.core.designsystem.component.RcIconButton
 import tech.playchess.replaychess.core.designsystem.component.RcTag
@@ -37,7 +38,6 @@ import tech.playchess.replaychess.feature.play.hub.HubCopy
 import tech.playchess.replaychess.core.data.route.ClockPreset
 import tech.playchess.replaychess.core.data.route.PlayTab
 import tech.playchess.replaychess.feature.play.support.BoardRoom
-import tech.playchess.replaychess.feature.play.support.ButtonRow
 import tech.playchess.replaychess.feature.play.support.FollowWays
 import tech.playchess.replaychess.feature.play.support.GameProblem
 import tech.playchess.replaychess.feature.play.support.GameProblemNote
@@ -59,6 +59,11 @@ internal fun SharedPositionScreen(code: String) {
     val model = hiltViewModel<SharedPositionModel, SharedPositionModel.Factory> { it.create(code) }
     val state by model.state.collectAsStateWithLifecycle()
     FollowWays(model.ways)
+    SharedPositionContent(state, model)
+}
+
+@Composable
+internal fun SharedPositionContent(state: SharedState, model: SharedPositionModel) {
     val navigator = LocalNavigator.current
     OwnBarScreen(
         title = "Shared Position",
@@ -68,7 +73,7 @@ internal fun SharedPositionScreen(code: String) {
     ) {
         when (val phase = state.phase) {
             SharedPhase.Loading -> StageSkeleton()
-            is SharedPhase.Failed -> LoadFailed(phase.error, "The Position", model::retry)
+            is SharedPhase.Failed -> LoadFailed(phase.error, "the position", model::retry)
             SharedPhase.Missing -> Missing(state, model)
             is SharedPhase.Loaded -> Stage(phase.position, state, model)
         }
@@ -138,29 +143,25 @@ private fun OwnerTools(state: SharedState, model: SharedPositionModel) {
     val overlays = LocalRcOverlays.current
     Column(verticalArrangement = Arrangement.spacedBy(RcSpacing.s8)) {
         LinkField(state.url)
-        ButtonRow(
-            Modifier,
-            { RcButton("Share…", model::share, it, RcButtonVariant.Secondary, icon = RcIcon.Share) },
-            { place ->
-                RcButton(
-                    "Stop Sharing",
-                    {
-                        overlays.dialog(
-                            RcDialog(
-                                title = "Stop Sharing?",
-                                text = "The link stops working for everybody who has it.",
-                                confirmLabel = "Stop Sharing",
-                                onConfirm = model::stopSharing,
-                                destructive = true,
-                            ),
-                        )
-                    },
-                    place,
-                    RcButtonVariant.DangerOutline,
-                    loading = state.running == SharedAction.StopSharing,
-                )
-            },
-        )
+        RcButtonRow(Modifier.fillMaxWidth()) {
+            RcButton("Share…", model::share, variant = RcButtonVariant.Secondary, icon = RcIcon.Share)
+            RcButton(
+                "Stop Sharing",
+                {
+                    overlays.dialog(
+                        RcDialog(
+                            title = "Stop Sharing?",
+                            text = "The link stops working for everybody who has it.",
+                            confirmLabel = "Stop Sharing",
+                            onConfirm = model::stopSharing,
+                            destructive = true,
+                        ),
+                    )
+                },
+                variant = RcButtonVariant.DangerOutline,
+                loading = state.running == SharedAction.StopSharing,
+            )
+        }
     }
 }
 
@@ -169,37 +170,29 @@ private fun ColumnScope.Footer(position: SharedPosition, state: SharedState, mod
     when (val viewer = state.viewer) {
         Viewer.Member -> {
             val waits = state.problem is GameProblem.Wait
-            ButtonRow(
-                Modifier,
-                {
-                    WideButton(
-                        "Challenge a Friend",
-                        { model.challengeFriend(position) },
-                        it,
-                        enabled = !waits,
-                        loading = state.running == SharedAction.Challenge,
-                        loadingLabel = HubCopy.creating(PlayTab.Friend),
-                    )
-                },
-                {
-                    WideButton(
-                        "Play vs Bot",
-                        { model.playBot(position) },
-                        it,
-                        RcButtonVariant.Secondary,
-                        enabled = !waits,
-                        loading = state.running == SharedAction.Bot,
-                        loadingLabel = HubCopy.creating(PlayTab.Bot),
-                    )
-                },
-            )
+            RcButtonRow(Modifier.fillMaxWidth()) {
+                WideButton(
+                    "Challenge a Friend",
+                    { model.challengeFriend(position) },
+                    enabled = !waits,
+                    loading = state.running == SharedAction.Challenge,
+                    loadingLabel = HubCopy.creating(PlayTab.Friend),
+                )
+                WideButton(
+                    "Play vs Bot",
+                    { model.playBot(position) },
+                    variant = RcButtonVariant.Secondary,
+                    enabled = !waits,
+                    loading = state.running == SharedAction.Bot,
+                    loadingLabel = HubCopy.creating(PlayTab.Bot),
+                )
+            }
         }
         is Viewer.Paywall -> WideButton(MemberText.button(viewer.reason), { model.openPaywall(viewer.reason) })
-        Viewer.Guest -> ButtonRow(
-            Modifier,
-            { WideButton("Sign In", model::signIn, it) },
-            { WideButton("Create Account", model::signUp, it, RcButtonVariant.Secondary) },
-        )
+        Viewer.Guest -> RcButtonRow(Modifier.fillMaxWidth()) {
+            WideButton("Sign In", model::signIn)
+            WideButton("Create Account", model::signUp, variant = RcButtonVariant.Secondary)
+        }
     }
 }
 

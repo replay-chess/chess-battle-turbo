@@ -57,13 +57,13 @@ import tech.playchess.replaychess.core.data.service.SessionState
 import tech.playchess.replaychess.core.data.service.SessionStore
 import tech.playchess.replaychess.core.data.service.SystemStatus
 import tech.playchess.replaychess.core.data.service.me
+import tech.playchess.replaychess.core.data.service.paywallReason
 import tech.playchess.replaychess.core.realtime.user.UserEvents
 import tech.playchess.replaychess.feature.play.challenge.ChallengeLinks
 import tech.playchess.replaychess.feature.play.support.Go
 import tech.playchess.replaychess.feature.play.support.IntentKey
 import tech.playchess.replaychess.feature.play.support.START_FEN
 import tech.playchess.replaychess.feature.play.support.Ways
-import tech.playchess.replaychess.feature.play.support.paywallReason
 import tech.playchess.replaychess.feature.play.support.seconds
 
 /** PL1: what to play, against whom, how long (docs/native/analysis/10, section 2). */

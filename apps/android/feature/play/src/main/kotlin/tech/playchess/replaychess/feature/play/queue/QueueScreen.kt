@@ -34,6 +34,7 @@ import tech.playchess.replaychess.core.data.route.OnlineStart
 import tech.playchess.replaychess.core.designsystem.component.RcAvatarStyle
 import tech.playchess.replaychess.core.designsystem.component.RcBanner
 import tech.playchess.replaychess.core.designsystem.component.RcBannerTone
+import tech.playchess.replaychess.core.designsystem.component.RcButtonRow
 import tech.playchess.replaychess.core.designsystem.component.RcButtonVariant
 import tech.playchess.replaychess.core.designsystem.component.RcCountdown
 import tech.playchess.replaychess.core.designsystem.component.RcOverline
@@ -50,7 +51,6 @@ import tech.playchess.replaychess.core.realtime.queue.QueueErrorKind
 import tech.playchess.replaychess.core.realtime.queue.QueueState
 import tech.playchess.replaychess.feature.play.support.Announcement
 import tech.playchess.replaychess.feature.play.support.ButtonNote
-import tech.playchess.replaychess.feature.play.support.ButtonRow
 import tech.playchess.replaychess.feature.play.support.Fact
 import tech.playchess.replaychess.feature.play.support.FactRows
 import tech.playchess.replaychess.feature.play.support.FollowWays
@@ -73,7 +73,7 @@ internal fun QueueScreen(route: AppRoute.Queue) {
 }
 
 @Composable
-private fun QueueContent(state: QueueScreenState, model: QueueScreenModel) {
+internal fun QueueContent(state: QueueScreenState, model: QueueScreenModel) {
     val queue = state.queue
     val clock = RcClockFace.Idle(state.clock.initialSeconds * 1_000L)
     val now = rememberServerNow()
@@ -287,11 +287,10 @@ private fun ColumnScope.Buttons(state: QueueScreenState, model: QueueScreenModel
         QueueState.Offline -> WideButton(QueueCopy.BACK_TO_PLAY, model::cancel, variant = RcButtonVariant.Secondary)
         QueueState.Timeout -> {
             WideButton(QueueCopy.PLAY_BOT, model::playBot)
-            ButtonRow(
-                Modifier,
-                { WideButton(QueueCopy.TRY_AGAIN, model::retry, it, RcButtonVariant.Secondary) },
-                { WideButton(QueueCopy.BACK_TO_PLAY, model::cancel, it, RcButtonVariant.Secondary) },
-            )
+            RcButtonRow(Modifier.fillMaxWidth()) {
+                WideButton(QueueCopy.TRY_AGAIN, model::retry, variant = RcButtonVariant.Secondary)
+                WideButton(QueueCopy.BACK_TO_PLAY, model::cancel, variant = RcButtonVariant.Secondary)
+            }
         }
         QueueState.Error -> {
             val error = state.queue.error

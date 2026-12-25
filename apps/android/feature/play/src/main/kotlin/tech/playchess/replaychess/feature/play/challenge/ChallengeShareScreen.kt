@@ -75,6 +75,11 @@ internal fun ChallengeShareScreen(code: String) {
         model.load()
         onStopOrDispose {}
     }
+    ChallengeShareContent(state, model)
+}
+
+@Composable
+internal fun ChallengeShareContent(state: ChallengeShareState, model: ChallengeShareModel) {
     val navigator = LocalNavigator.current
     val challenge = state.challenge
     OwnBarScreen(
@@ -92,7 +97,7 @@ internal fun ChallengeShareScreen(code: String) {
                     action = RcAction(QueueCopy.BACK_TO_PLAY, onClick = model::openHub),
                 )
             }
-            phase is SharePhase.Failed -> LoadFailed(phase.error, "The Challenge", model::retry)
+            phase is SharePhase.Failed -> LoadFailed(phase.error, "the challenge", model::retry)
             challenge == null || phase == SharePhase.Loading -> StageSkeleton(share = BOARD_SHARE)
             else -> Stage(challenge, state, model)
         }

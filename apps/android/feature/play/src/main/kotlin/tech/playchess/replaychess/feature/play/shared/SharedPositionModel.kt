@@ -34,6 +34,7 @@ import tech.playchess.replaychess.core.data.service.AppConfig
 import tech.playchess.replaychess.core.data.service.ServerClock
 import tech.playchess.replaychess.core.data.service.SessionStore
 import tech.playchess.replaychess.core.data.service.me
+import tech.playchess.replaychess.core.data.service.paywallReason
 import tech.playchess.replaychess.core.designsystem.shell.RcToastKind
 import tech.playchess.replaychess.feature.play.challenge.ChallengeLinks
 import tech.playchess.replaychess.feature.play.support.GameProblem
@@ -41,7 +42,6 @@ import tech.playchess.replaychess.feature.play.support.Go
 import tech.playchess.replaychess.feature.play.support.IntentKey
 import tech.playchess.replaychess.feature.play.support.Viewer
 import tech.playchess.replaychess.feature.play.support.Ways
-import tech.playchess.replaychess.feature.play.support.paywallReason
 
 internal sealed interface SharedPhase {
     data object Loading : SharedPhase

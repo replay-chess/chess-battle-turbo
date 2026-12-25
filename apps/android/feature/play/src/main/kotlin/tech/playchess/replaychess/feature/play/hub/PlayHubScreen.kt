@@ -43,13 +43,11 @@ import tech.playchess.replaychess.core.board.game.RcClockFace
 import tech.playchess.replaychess.core.board.game.RcPlayerBar
 import tech.playchess.replaychess.core.board.game.RcPlayerNote
 import tech.playchess.replaychess.core.board.model.BoardLook
-import tech.playchess.replaychess.core.data.api.ApiError
+import tech.playchess.replaychess.core.data.nav.OnTabReselected
 import tech.playchess.replaychess.core.data.route.PlaySetup
-import tech.playchess.replaychess.core.designsystem.component.RcAction
 import tech.playchess.replaychess.core.designsystem.component.RcAvatarStyle
 import tech.playchess.replaychess.core.designsystem.component.RcAvatarView
 import tech.playchess.replaychess.core.designsystem.component.RcBottomActions
-import tech.playchess.replaychess.core.designsystem.component.RcErrorState
 import tech.playchess.replaychess.core.designsystem.component.RcOption
 import tech.playchess.replaychess.core.designsystem.component.RcOverline
 import tech.playchess.replaychess.core.designsystem.component.RcSkeleton
@@ -57,7 +55,6 @@ import tech.playchess.replaychess.core.designsystem.component.RcSkeletonRegion
 import tech.playchess.replaychess.core.designsystem.component.RcSubNav
 import tech.playchess.replaychess.core.designsystem.component.RcText
 import tech.playchess.replaychess.core.designsystem.component.rcEdges
-import tech.playchess.replaychess.core.designsystem.generated.RcArt
 import tech.playchess.replaychess.core.designsystem.generated.RcIcon
 import tech.playchess.replaychess.core.designsystem.generated.RcSize
 import tech.playchess.replaychess.core.designsystem.generated.RcSpacing
@@ -65,8 +62,8 @@ import tech.playchess.replaychess.core.designsystem.generated.RcStroke
 import tech.playchess.replaychess.core.designsystem.generated.RcTextRole
 import tech.playchess.replaychess.core.designsystem.theme.RcTheme
 import tech.playchess.replaychess.feature.play.support.ButtonNote
-import tech.playchess.replaychess.feature.play.support.CenteredState
 import tech.playchess.replaychess.feature.play.support.FollowWays
+import tech.playchess.replaychess.feature.play.support.LoadFailed
 import tech.playchess.replaychess.feature.play.support.PanelFooter
 import tech.playchess.replaychess.feature.play.support.WideButton
 import tech.playchess.replaychess.feature.play.support.isLargeText
@@ -97,7 +94,7 @@ internal fun PlayHubScreen(setup: PlaySetup) {
 internal fun PlayHubContent(state: HubState, model: PlayHubModel) {
     when (val phase = state.facts.phase) {
         HubPhase.Loading -> HubSkeleton()
-        is HubPhase.Failed -> HubFailed(phase.error, model::retry)
+        is HubPhase.Failed -> LoadFailed(phase.error, "the Play page", model::retry)
         HubPhase.Ready -> BoxWithConstraints(Modifier.fillMaxSize().background(RcTheme.colors.bg)) {
             val size = DpSize(maxWidth, maxHeight)
             when {
@@ -105,20 +102,6 @@ internal fun PlayHubContent(state: HubState, model: PlayHubModel) {
                 else -> StackedHub(state, model, isTall = size.width >= 600.dp && size.height >= 700.dp)
             }
         }
-    }
-}
-
-@Composable
-private fun HubFailed(error: ApiError, onRetry: () -> Unit) {
-    val offline = error.isConnectionProblem
-    CenteredState {
-        RcErrorState(
-            title = if (offline) "You’re Offline" else "The Play Hub Didn’t Load",
-            body = if (offline) "Connect to the internet to start a game." else "Something went wrong on our side. Try again.",
-            art = if (offline) RcArt.Offline else RcArt.Error500,
-            icon = if (offline) RcIcon.Offline else RcIcon.StatusWarn,
-            action = RcAction("Try Again", onClick = onRetry),
-        )
     }
 }
 
@@ -162,8 +145,10 @@ private fun WideHub(state: HubState, model: PlayHubModel, size: DpSize) {
 
 @Composable
 private fun HubScroll(state: HubState, model: PlayHubModel, modifier: Modifier, showsOpponent: Boolean, showsCard: Boolean) {
+    val scroll = rememberScrollState()
+    OnTabReselected { scroll.animateScrollTo(0) }
     Column(
-        modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(vertical = RcSpacing.s12),
+        modifier.fillMaxWidth().verticalScroll(scroll).padding(vertical = RcSpacing.s12),
         Arrangement.spacedBy(RcSpacing.s12),
         Alignment.CenterHorizontally,
     ) {

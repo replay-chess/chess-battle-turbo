@@ -60,11 +60,16 @@ internal fun ChallengeAcceptScreen(code: String) {
         model.load()
         onStopOrDispose {}
     }
+    ChallengeAcceptContent(state, model)
+}
+
+@Composable
+internal fun ChallengeAcceptContent(state: ChallengeAcceptState, model: ChallengeAcceptModel) {
     val navigator = LocalNavigator.current
     OwnBarScreen(title = "Challenge", back = null, onBack = navigator::pop) {
         when (val phase = state.phase) {
             AcceptPhase.Loading -> StageSkeleton(share = BOARD_SHARE)
-            is AcceptPhase.Failed -> LoadFailed(phase.error, "The Challenge", model::retry)
+            is AcceptPhase.Failed -> LoadFailed(phase.error, "the challenge", model::retry)
             is AcceptPhase.Missing -> Dead(phase.why, state, model)
             is AcceptPhase.Loaded -> when (val join = JoinState.of(phase.challenge, state.me)) {
                 is JoinState.Unavailable -> Dead(join.why, state, model)

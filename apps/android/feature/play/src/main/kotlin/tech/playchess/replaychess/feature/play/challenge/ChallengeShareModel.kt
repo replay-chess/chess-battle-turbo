@@ -37,6 +37,7 @@ import tech.playchess.replaychess.core.data.service.SessionStore
 import tech.playchess.replaychess.core.data.service.SoundCue
 import tech.playchess.replaychess.core.data.service.SoundPlayer
 import tech.playchess.replaychess.core.data.service.me
+import tech.playchess.replaychess.core.data.service.paywallReason
 import tech.playchess.replaychess.core.realtime.user.HandledHere
 import tech.playchess.replaychess.core.realtime.user.UserEvent
 import tech.playchess.replaychess.core.realtime.user.UserEvents
@@ -44,7 +45,6 @@ import tech.playchess.replaychess.feature.play.hub.HubCopy
 import tech.playchess.replaychess.feature.play.support.Go
 import tech.playchess.replaychess.feature.play.support.IntentKey
 import tech.playchess.replaychess.feature.play.support.Ways
-import tech.playchess.replaychess.feature.play.support.paywallReason
 
 internal sealed interface SharePhase {
     data object Loading : SharePhase
@@ -82,7 +82,7 @@ internal data class ChallengeShareState(
 internal class ChallengeShareModel @AssistedInject constructor(
     @Assisted private val code: String,
     private val api: ApiClient,
-    session: SessionStore,
+    private val session: SessionStore,
     config: AppConfig,
     private val clock: ServerClock,
     private val sounds: SoundPlayer,
@@ -157,9 +157,10 @@ internal class ChallengeShareModel @AssistedInject constructor(
 
     private fun show(challenge: Challenge) {
         // Somebody else's link: their screen is the one with "Accept".
-        if (challenge.creator.ref != own.value.me?.ref) return ways.go(Go.Replace(AppRoute.ChallengeInvite(code)))
+        val me = session.state.value.me?.user
+        if (me != null && challenge.creator.ref != me.ref) return ways.go(Go.Replace(AppRoute.ChallengeInvite(code)))
         if (own.value.phase is SharePhase.Joined) return
-        own.update { it.copy(challenge = challenge) }
+        own.update { it.copy(challenge = challenge, me = me) }
         val gameRef = challenge.gameRef
         val left = (challenge.expiresAt.isoMillis() ?: Long.MAX_VALUE) - clock.nowMillis()
         when (challenge.status) {
