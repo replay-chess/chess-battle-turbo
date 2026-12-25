@@ -7,7 +7,7 @@ const LOCAL_ORIGIN = "http://localhost:3000";
 
 /**
  * The absolute origin for links that leave the app (share URLs, the PGN `Site` header): NEXT_PUBLIC_SITE_URL (the dev
- * URL on dev, https://playchess.tech in production), else Vercel's production host, else the local dev server.
+ * URL on dev, https://shatranj.tech in production), else Vercel's production host, else the local dev server.
  */
 export function siteOrigin(env: Readonly<Record<string, string | undefined>> = process.env): string {
   const explicit = env.NEXT_PUBLIC_SITE_URL?.trim();

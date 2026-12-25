@@ -19,7 +19,7 @@ import { ENGINE_PROFILE } from "./version";
 
 export const PGN_EVENT = "Replay Chess game";
 export const PGN_ANNOTATOR = `Replay Chess · ${ENGINE_PROFILE.engine} (${ENGINE_PROFILE.id})`;
-export const PGN_DEFAULT_SITE = "https://playchess.tech";
+export const PGN_DEFAULT_SITE = "https://shatranj.tech"; // fix-r22: production moved to shatranj.tech
 
 /** NAG per judgement (MISS adds the comment "Miss"). */
 export const NAG: Readonly<Partial<Record<JudgementCode, number>>> = {

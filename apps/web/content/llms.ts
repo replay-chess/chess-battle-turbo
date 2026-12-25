@@ -8,6 +8,7 @@ import { priceLabel } from "@/lib/billing/activation-copy";
 import { LIFETIME_PRODUCT, formatPrice } from "@/lib/billing/plans";
 import { BILLING_PROVIDER_INFO } from "@/lib/billing/providers/info";
 import { TRIAL_DAYS } from "@/lib/billing/trial-rules";
+import { BASE_URL } from "@/lib/seo";
 
 const MONTH = priceLabel("month");
 const YEAR = priceLabel("year");
@@ -16,7 +17,7 @@ const YEAR = priceLabel("year");
 export const LLMS_LEGACY =
   "# ReplayChess\n\n> ReplayChess is an interactive chess platform where players replay iconic positions from chess history, compete in real-time multiplayer, and analyze their moves against legendary grandmasters. Built with Next.js 15, React 19, Socket.IO, and Stockfish WASM.\n\nReplayChess lets you step into the shoes of chess legends like Bobby Fischer, Garry Kasparov, and Magnus Carlsen. Pick a legend, choose a historical position, and play it out — then see how your moves compare to theirs with move-by-move analysis. You can also challenge friends via private invite links, queue for ELO-based matchmaking, play against Stockfish AI at four difficulty levels, or compete in tournaments.\n\nThe platform features 50+ chess legends organized by era (Romantic, Classical, Hypermodern, Soviet, Modern, Contemporary), 3,600+ ECO-coded openings, post-game analysis with divergence detection, and a practice mode to replay positions against Stockfish Expert (~2200 ELO). All games run in real-time over WebSockets with distinct audio cues for moves, captures, checks, castling, and time warnings.\n\n## Game Modes\n\n- [Quick Match](https://www.playchess.tech/play): ELO-based matchmaking with time controls, pairs you with a similarly-rated opponent\n- [Challenge Friend](https://www.playchess.tech/play): Generate a private invite link and play anyone — no account required for the invitee to view\n- [Play the Machine](https://www.playchess.tech/play): Four Stockfish difficulty levels (Easy, Medium, Hard, Expert)\n- [Play as Legend](https://www.playchess.tech/play): Start from a historical position and replay a grandmaster's game\n- [Play Opening](https://www.playchess.tech/play): Begin from any of 3,600+ ECO-coded openings\n\n## Pages\n\n- [Homepage](https://www.playchess.tech/): Hero, how-to-play guide, and feature overview\n- [Legends](https://www.playchess.tech/legends): Hall of Fame — 50+ chess legends grouped by era with bios and famous games\n- [Openings](https://www.playchess.tech/openings): Encyclopedia of ECO-coded chess openings with PGN data\n- [Pricing](https://www.playchess.tech/pricing): Subscription plans and billing\n- [Blog](https://www.playchess.tech/blog): Articles on chess strategy, history, and platform updates\n- [About](https://www.playchess.tech/about): About ReplayChess and the team\n- [Press Kit](https://www.playchess.tech/press): Facts, boilerplate, logos and trailer for writing about ReplayChess\n- [Help](https://www.playchess.tech/help): FAQ and support\n- [Community](https://www.playchess.tech/community): Community page\n- [Contact](https://www.playchess.tech/contact): Contact form\n- [API Docs](https://www.playchess.tech/docs/api): API documentation\n- [Privacy Policy](https://www.playchess.tech/privacy): Privacy policy\n- [Terms of Service](https://www.playchess.tech/terms): Terms of service\n- [Cookies](https://www.playchess.tech/cookies): Cookie policy\n\n## API\n\n- [Create Game](https://www.playchess.tech/docs/api): `POST /api/chess/create-game` — Create a multiplayer game with time controls and optional legend/opening\n- [Create Bot Game](https://www.playchess.tech/docs/api): `POST /api/games` — Start a game against the engine (members; send an `Idempotency-Key`)\n- [Join Game](https://www.playchess.tech/docs/api): `POST /api/chess/join` — Join an existing game by reference ID\n- [Game State](https://www.playchess.tech/docs/api): `GET /api/chess/game-state` — Get current board state, clocks, and move history\n- [Make Move](https://www.playchess.tech/docs/api): `POST /api/chess/move` — Submit a move in algebraic notation\n- [Game Analysis](https://www.playchess.tech/docs/api): `GET /api/analysis/[gameId]` — Post-game analysis comparing player moves to the legend's moves\n- [Matchmaking](https://www.playchess.tech/docs/api): `POST /api/matchmaking/create-match-request` — Queue for ELO-based matchmaking\n- [Match Status](https://www.playchess.tech/docs/api): `GET /api/matchmaking/match-status` — Poll for match result\n- [Legends List](https://www.playchess.tech/docs/api): `GET /api/legends` — All chess legends with bios, eras, and famous games\n- [Legend Detail](https://www.playchess.tech/docs/api): `GET /api/legends/[id]` — Individual legend profile and positions\n- [Openings List](https://www.playchess.tech/docs/api): `GET /api/openings` — All ECO-coded openings with PGN data\n- [Tournaments](https://www.playchess.tech/docs/api): `GET /api/tournament` — List and manage tournaments\n- [Health Check](https://www.playchess.tech/docs/api): `GET /api/healthcheck` — Server health status\n\n## Tech Stack\n\n- [Next.js 15](https://nextjs.org/): App Router with SSR and React Server Components\n- [React 19](https://react.dev/): With React Compiler enabled for automatic memoization\n- [TypeScript 5.9](https://www.typescriptlang.org/): Full type safety across the codebase\n- [Tailwind CSS 4](https://tailwindcss.com/): Utility-first styling with dark theme\n- [Socket.IO](https://socket.io/): Real-time multiplayer game state synchronization\n- [Stockfish WASM](https://github.com/nicfab/stockfish.wasm): Browser-side chess engine for AI games and practice mode\n- [chess.js](https://github.com/jhlywa/chess.js): Move validation and board state management\n- [Prisma ORM](https://www.prisma.io/): Type-safe database access with PostgreSQL on Neon\n- [Clerk](https://clerk.com/): Authentication (email, Google, GitHub sign-in)\n- [Zustand](https://zustand-demo.pmnd.rs/): Client-side state management with localStorage persistence\n- [Sentry](https://sentry.io/): Error tracking and distributed tracing\n- [Motion](https://motion.dev/): Animations and transitions\n- [" + BILLING_PROVIDER_INFO.displayName + "](" + BILLING_PROVIDER_INFO.website + "/): Subscription billing and payments\n\n## Optional\n\n- [Careers](https://www.playchess.tech/careers): Join the team\n- [Privacy Policy](https://www.playchess.tech/privacy): Data handling and privacy practices\n- [Terms of Service](https://www.playchess.tech/terms): Usage terms and conditions\n- [Cookie Policy](https://www.playchess.tech/cookies): Cookie usage details\n";
 
-/** NEXT_PUBLIC_PUBLIC_V3 on. */
+/** NEXT_PUBLIC_PUBLIC_V3 on. Its links use the public origin (fix-r22 B: NEXT_PUBLIC_SITE_URL, shatranj.tech in production). */
 export const LLMS_V3 = `# ReplayChess
 
 > ReplayChess is chess coaching built from your own games. It analyses your Chess.com (and Lichess) games, finds the mistakes you keep making, explains them in plain words and turns them into puzzles you practise until they stick. Coaching costs ${MONTH.price} a month or ${YEAR.price} a year, with a ${TRIAL_DAYS}-day free trial, or ${formatPrice(LIFETIME_PRODUCT.priceCents)} once for lifetime access.
@@ -25,18 +26,18 @@ Every imported game is reviewed: the moments that decided it are graded by how m
 
 ## Pages
 
-- [Homepage](https://www.playchess.tech/): what the coaching does, how it works, prices
-- [Pricing](https://www.playchess.tech/pricing): the Coaching plan, the free trial, what is included
-- [How We Grade](https://www.playchess.tech/how-we-grade): how each move's grade is worked out
-- [Blog](https://www.playchess.tech/blog): legend games explained, openings, training ideas, product notes
-- [Legends](https://www.playchess.tech/legends): chess legends and their famous positions
-- [Openings](https://www.playchess.tech/openings): ECO-coded opening encyclopedia
-- [Help Center](https://www.playchess.tech/help): answers about importing, training, the coach, billing and accounts
-- [About](https://www.playchess.tech/about): why ReplayChess exists and what it believes
-- [Contact](https://www.playchess.tech/contact): contact form, replies within one working day
-- [Press Kit](https://www.playchess.tech/press): facts, boilerplate and logos
-- [Terms of Service](https://www.playchess.tech/terms)
-- [Privacy Policy](https://www.playchess.tech/privacy)
-- [Cookie Policy](https://www.playchess.tech/cookies)
-- [Third-Party Licences](https://www.playchess.tech/licenses): Stockfish (GPL-3.0) and the other open-source parts
+- [Homepage](${BASE_URL}/): what the coaching does, how it works, prices
+- [Pricing](${BASE_URL}/pricing): the Coaching plan, the free trial, what is included
+- [How We Grade](${BASE_URL}/how-we-grade): how each move's grade is worked out
+- [Blog](${BASE_URL}/blog): legend games explained, openings, training ideas, product notes
+- [Legends](${BASE_URL}/legends): chess legends and their famous positions
+- [Openings](${BASE_URL}/openings): ECO-coded opening encyclopedia
+- [Help Center](${BASE_URL}/help): answers about importing, training, the coach, billing and accounts
+- [About](${BASE_URL}/about): why ReplayChess exists and what it believes
+- [Contact](${BASE_URL}/contact): contact form, replies within one working day
+- [Press Kit](${BASE_URL}/press): facts, boilerplate and logos
+- [Terms of Service](${BASE_URL}/terms)
+- [Privacy Policy](${BASE_URL}/privacy)
+- [Cookie Policy](${BASE_URL}/cookies)
+- [Third-Party Licences](${BASE_URL}/licenses): Stockfish (GPL-3.0) and the other open-source parts
 `;

@@ -18,8 +18,8 @@ const kindOf = (kind: string) => (e: unknown) => e instanceof ProviderError && e
 
 describe("userAgent", () => {
   it("names the product and the contact (R-CC-03)", () => {
-    assert.equal(userAgent(), "ReplayChess/1.0 (+https://playchess.tech; hello@playchess.tech)");
-    assert.equal(userAgent("ops@playchess.tech"), "ReplayChess/1.0 (+https://playchess.tech; ops@playchess.tech)");
+    assert.equal(userAgent(), "ReplayChess/1.0 (+https://shatranj.tech; hello@playchess.tech)");
+    assert.equal(userAgent("ops@playchess.tech"), "ReplayChess/1.0 (+https://shatranj.tech; ops@playchess.tech)");
     assert.equal(userAgent("  "), userAgent());
     assert.throws(() => userAgent("a\r\nX-Evil: 1"), RangeError);
   });
