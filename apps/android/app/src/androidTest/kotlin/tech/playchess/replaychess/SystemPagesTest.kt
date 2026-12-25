@@ -89,7 +89,7 @@ class SystemPagesTest {
     fun withoutANetworkThereIsNoEventNumber() {
         isOffline = true
         showNoAccount(dark = false)
-        compose.onNodeWithText("Your Account loads when you’re back online.").assertIsDisplayed()
+        compose.onNodeWithText("This loads when you’re back online.").assertIsDisplayed()
         compose.onNodeWithText("Event ID", substring = true).assertDoesNotExist()
         compose.picture("no-account-offline-light")
     }

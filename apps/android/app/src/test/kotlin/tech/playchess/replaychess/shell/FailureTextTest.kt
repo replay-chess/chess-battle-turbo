@@ -15,7 +15,7 @@ class FailureTextTest {
     fun `without a network the connection is to blame`() {
         val text = of(ApiError(ApiErrorCode.INTERNAL, status = 500), isOffline = true)
         assertEquals("Needs a Connection", text.title)
-        assertEquals("Your Account loads when you’re back online.", text.message)
+        assertEquals("This loads when you’re back online.", text.message)
         assertTrue(text.isConnection)
         assertTrue(of(ApiError(ApiErrorCode.TIMEOUT)).isConnection)
     }

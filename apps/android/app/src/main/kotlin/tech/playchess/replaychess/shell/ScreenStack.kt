@@ -32,7 +32,9 @@ import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
@@ -69,6 +71,8 @@ import tech.playchess.replaychess.shell.cover.NotFoundScreen
 @Composable
 internal fun ScreenStack(navigator: AppNavigator, screens: ScreenRegistry, bars: ShellBars) {
     val motion = rememberScreenMotion(RcTheme.reduceMotion)
+    // An entry is made once and keeps what it was given, so it gets the bars of now through a state.
+    val latestBars by rememberUpdatedState(bars)
     val decorated = rememberDecoratedNavEntries(
         backStack = navigator.allEntries,
         entryDecorators = listOf(
@@ -77,7 +81,7 @@ internal fun ScreenStack(navigator: AppNavigator, screens: ScreenRegistry, bars:
         ),
         entryProvider = { entry ->
             NavEntry(entry, contentKey = entry.id, metadata = motion.of(entry)) {
-                ScreenFrame(entry, navigator, screens, bars)
+                ScreenFrame(entry, navigator, screens, latestBars)
             }
         },
     )
@@ -132,11 +136,7 @@ private fun ScreenFrame(entry: StackEntry, navigator: AppNavigator, screens: Scr
     val below = remember { navigator.below(entry) }
     // The rail has what this bar has, so the first screen of a tab only needs it for its own buttons.
     val hasBar = below != null || !bars.hasRail || bar.actions != null || bar.title != null
-    CompositionLocalProvider(
-        LocalRcTopBar provides bar,
-        LocalTabReselects provides navigator.reselects(route.tab),
-        LocalOfflineIsSaid provides (bars.saysOffline && route.isTabRoot),
-    ) {
+    CompositionLocalProvider(LocalRcTopBar provides bar, LocalTabReselects provides navigator.reselects(route.tab)) {
         // A camera or the navigation bar can be at the side of a phone that lies down.
         Column(background.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))) {
             if (hasBar) {
@@ -160,7 +160,7 @@ private fun ScreenFrame(entry: StackEntry, navigator: AppNavigator, screens: Scr
                     .consumeWindowInsets(WindowInsets.statusBars)
                     .padding(bottom)
                     .consumeWindowInsets(bottom),
-            ) { body() }
+            ) { CompositionLocalProvider(LocalOfflineIsSaid provides (bars.saysOffline && route.isTabRoot)) { body() } }
         }
     }
 }
