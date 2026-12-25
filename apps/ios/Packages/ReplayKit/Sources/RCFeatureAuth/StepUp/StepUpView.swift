@@ -10,7 +10,6 @@ import UIKit
 struct StepUpView: View {
     @State private var model: StepUpModel
     private let done: @MainActor (StepUpAnswer) -> Void
-    @FocusState private var isTyping: Bool
 
     init(_ model: @autoclosure @escaping () -> StepUpModel, done: @escaping @MainActor (StepUpAnswer) -> Void) {
         _model = State(initialValue: model())
@@ -108,11 +107,14 @@ final class StepUpSheet: StepUpProviding {
         isAsking = true
         defer { isAsking = false }
         return await withCheckedContinuation { answer in
-            let host = UIHostingController(rootView: AnyView(EmptyView()))
+            let host = StepUpHost(rootView: AnyView(EmptyView()))
             host.rootView = AnyView(
-                StepUpStage(purpose: purpose) { result in
+                StepUpStage(purpose: purpose) { [weak host] result in
+                    guard let host, host.onGone != nil else { return }
+                    host.onGone = nil
                     host.dismiss(animated: false) { answer.resume(returning: result) }
                 })
+            host.onGone = { answer.resume(returning: .cancelled) }
             host.view.backgroundColor = .clear
             host.modalPresentationStyle = .overFullScreen
             host.overrideUserInterfaceStyle = below.traitCollection.userInterfaceStyle
@@ -132,6 +134,22 @@ final class StepUpSheet: StepUpProviding {
     }
     #endif
 }
+
+#if os(iOS)
+/// The screen below can go, and takes the question with it. Whoever asked must still get an answer.
+private final class StepUpHost: UIHostingController<AnyView> {
+    var onGone: (@MainActor () -> Void)?
+
+    override func viewDidDisappear(_ animated: Bool) {
+        super.viewDidDisappear(animated)
+        Task {
+            guard presentingViewController == nil, let gone = onGone else { return }
+            onGone = nil
+            gone()
+        }
+    }
+}
+#endif
 
 /// An empty screen that opens the sheet as soon as it is there.
 struct StepUpStage: View {
