@@ -43,7 +43,8 @@ public struct RCButtonRow: Layout {
     public func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         let ideals = subviews.map { $0.sizeThatFits(.unspecified).width }
         let count = CGFloat(subviews.count)
-        let ideal = (ideals.max() ?? 0) * count + spacing * max(0, count - 1)
+        // A row that may choose its width (beside words) gives the titles some air; a filling button keeps little of its own.
+        let ideal = ((ideals.max() ?? 0) + RCSpacing.s8) * count + spacing * max(0, count - 1)
         var width = proposal.width ?? ideal
         if width == .infinity { width = ideal }
         guard let widths = Self.widths(ideals, in: width, spacing: spacing, main: main) else {
