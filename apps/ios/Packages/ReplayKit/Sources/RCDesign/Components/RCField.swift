@@ -21,8 +21,7 @@ public struct RCField<Control: View>: View {
             }
             control
                 .environment(\.rcFieldIsInvalid, error != nil)
-                .accessibilityLabel(label ?? "")
-                .accessibilityHint(error ?? hint ?? "")
+                .modifier(Spoken(label: label, hint: error ?? hint))
             if let error {
                 HStack(alignment: .firstTextBaseline, spacing: RCSpacing.s6) {
                     RCIcon.fieldError.scaled(size: 14).alignmentGuide(.firstTextBaseline) { $0[.bottom] - 2.5 }
@@ -35,6 +34,20 @@ public struct RCField<Control: View>: View {
             }
         }
         .onChange(of: error) { if let error { AccessibilityNotification.Announcement(error).post() } }
+    }
+}
+
+/// The words for VoiceOver; a control without a label keeps its own.
+private struct Spoken: ViewModifier {
+    let label: String?
+    let hint: String?
+
+    func body(content: Content) -> some View {
+        if let label {
+            content.accessibilityLabel(label).accessibilityHint(hint ?? "")
+        } else {
+            content.accessibilityHint(hint ?? "")
+        }
     }
 }
 
@@ -111,23 +124,39 @@ public struct RCTextField: View {
             .foregroundStyle(isEnabled ? RCColor.text : RCColor.textDisabled)
             .tint(RCColor.accent)
             .focused($isFocused)
+            // The label of the field would also name the button, so for VoiceOver the button is an action of the field.
+            .accessibilityActions {
+                if isSecret {
+                    Button(revealTitle, action: reveal)
+                } else if showsClear, !text.isEmpty {
+                    Button("Clear", action: clear)
+                }
+            }
             if isSecret {
-                RCIconButton(isRevealed ? .hidePassword : .showPassword, label: isRevealed ? "Hide password" : "Show password", kind: .ghost) {
-                    isRevealed.toggle()
-                    isFocused = true
-                }
-                .padding(.trailing, -RCSpacing.inputPadding)
+                RCIconButton(isRevealed ? .hidePassword : .showPassword, label: revealTitle, kind: .ghost, action: reveal)
+                    .padding(.trailing, -RCSpacing.inputPadding)
+                    .accessibilityHidden(true)
             } else if showsClear, !text.isEmpty {
-                RCIconButton(.close, label: "Clear", kind: .ghost) {
-                    text = ""
-                    isFocused = true
-                }
-                .padding(.trailing, -RCSpacing.inputPadding)
+                RCIconButton(.close, label: "Clear", kind: .ghost, action: clear)
+                    .padding(.trailing, -RCSpacing.inputPadding)
+                    .accessibilityHidden(true)
             }
         }
         .padding(.horizontal, RCSpacing.inputPadding)
         .modifier(RCInputBox(isFocused: isFocused, minHeight: isLarge ? RCSize.inputAuth : RCSize.input))
         .onTapGesture { isFocused = true }
+    }
+
+    private var revealTitle: String { isRevealed ? "Hide password" : "Show password" }
+
+    private func reveal() {
+        isRevealed.toggle()
+        isFocused = true
+    }
+
+    private func clear() {
+        text = ""
+        isFocused = true
     }
 
     private var promptText: Text { Text(verbatim: prompt).foregroundStyle(RCColor.textSecondary) }
