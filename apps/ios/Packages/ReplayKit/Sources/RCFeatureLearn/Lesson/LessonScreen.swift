@@ -59,7 +59,7 @@ struct LessonScreen: View {
         if let reason = error.paywallReason {
             RCEmptyState(
                 "Lessons Are for Members", message: "The coach narrates the game, and you find the legend’s moves on the board.",
-                art: .entryLesson, primary: .init("See Membership") { navigator.showPaywall(reason) },
+                art: .entryLegend, primary: .init("See Membership") { navigator.showPaywall(reason) },
                 link: .init("Browse Legends") { navigator.openLegends(services) })
         } else if error.code == .notFound {
             RCEmptyState(

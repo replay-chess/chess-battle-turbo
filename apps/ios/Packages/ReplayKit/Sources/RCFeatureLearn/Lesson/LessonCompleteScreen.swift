@@ -182,7 +182,7 @@ struct LessonCompleteRoute: View {
         if let reason = error.paywallReason {
             RCEmptyState(
                 "Lessons Are for Members", message: "The coach narrates the game, and you find the legend’s moves on the board.",
-                art: .entryLesson, primary: .init("See Membership") { navigator.showPaywall(reason) })
+                art: .entryLegend, primary: .init("See Membership") { navigator.showPaywall(reason) })
         } else if error.code == .notFound {
             RCEmptyState(
                 "We Couldn’t Find That Lesson", message: "It may have moved. The legends and their positions are still there.",
