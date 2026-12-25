@@ -15,6 +15,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertHeightIsAtLeast
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertRangeInfoEquals
@@ -28,11 +29,13 @@ import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.width
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import tech.playchess.replaychess.core.designsystem.component.RcButton
+import tech.playchess.replaychess.core.designsystem.component.RcButtonPair
 import tech.playchess.replaychess.core.designsystem.component.RcButtonSize
 import tech.playchess.replaychess.core.designsystem.component.RcMenuCard
 import tech.playchess.replaychess.core.designsystem.component.RcMenuItem
@@ -42,8 +45,12 @@ import tech.playchess.replaychess.core.designsystem.component.RcSettingsRow
 import tech.playchess.replaychess.core.designsystem.component.RcStepper
 import tech.playchess.replaychess.core.designsystem.component.RcTag
 import tech.playchess.replaychess.core.designsystem.component.RcTextField
+import tech.playchess.replaychess.core.designsystem.component.RcToastHost
 import tech.playchess.replaychess.core.designsystem.haptic.LocalRcHaptics
 import tech.playchess.replaychess.core.designsystem.haptic.RcHaptics
+import tech.playchess.replaychess.core.designsystem.shell.RcToast
+import tech.playchess.replaychess.core.designsystem.shell.RcToastCenter
+import tech.playchess.replaychess.core.designsystem.shell.RcToastKind
 import tech.playchess.replaychess.core.designsystem.theme.RcTheme
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -154,5 +161,46 @@ class ComponentTest {
         compose.onNodeWithText("Flip board").performClick()
         compose.onNodeWithText("Take back").assertIsNotEnabled().performClick()
         assertEquals(listOf("closed", "flip"), log)
+    }
+
+    @Test
+    fun `a toast leaves by itself, its button runs once, and the next one follows`() {
+        var undone = 0
+        compose.mainClock.autoAdvance = false
+        val toasts = RcToastCenter { compose.mainClock.currentTime }
+        show { RcToastHost(toasts) }
+        compose.runOnIdle {
+            toasts.show(RcToast("Mistake removed.", RcToastKind.Undo, "Undo") { undone++ })
+            toasts.show(RcToast("Link copied."))
+        }
+        compose.waitForIdle()
+        compose.mainClock.advanceTimeBy(500)
+        compose.onNodeWithText("Undo").performClick()
+        compose.mainClock.advanceTimeBy(500)
+        assertEquals(1, undone)
+        compose.onNodeWithText("Mistake removed.").assertDoesNotExist()
+        compose.onNodeWithText("Link copied.").assertIsDisplayed()
+        compose.mainClock.advanceTimeBy(3_500)
+        compose.onNodeWithText("Link copied.").assertDoesNotExist()
+        assertEquals(null, toasts.current)
+    }
+
+    @Test
+    fun `two buttons stand side by side, and below each other when a label does not fit`() {
+        var width by mutableStateOf(320.dp)
+        show {
+            RcButtonPair(
+                Modifier.width(width),
+                first = { RcButton("Reject Non-Essential", {}, it) },
+                second = { RcButton("Accept All", {}, it) },
+            )
+        }
+        val first = compose.onNodeWithText("Reject Non-Essential")
+        val second = compose.onNodeWithText("Accept All")
+        assertEquals(first.getUnclippedBoundsInRoot().top, second.getUnclippedBoundsInRoot().top)
+        assertEquals(first.getUnclippedBoundsInRoot().width, second.getUnclippedBoundsInRoot().width)
+        width = 100.dp
+        assertEquals(8.dp, second.getUnclippedBoundsInRoot().top - first.getUnclippedBoundsInRoot().bottom)
+        assertEquals(100.dp, second.getUnclippedBoundsInRoot().width)
     }
 }

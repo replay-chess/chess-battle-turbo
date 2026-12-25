@@ -112,7 +112,9 @@ val AppRoute.webPath: String?
         AppRoute.ProfileEdit -> "/profile/edit"
         AppRoute.Settings -> "/settings"
         is AppRoute.SettingsDetail -> WebAddress.of("settings", section.key)
-        AppRoute.AccountMenu, AppRoute.BlockedPlayers, AppRoute.PrivacyChoices, is AppRoute.Report -> null
+        AppRoute.AccountMenu, AppRoute.BlockedPlayers, AppRoute.PrivacyChoices, is AppRoute.Report,
+        is AppRoute.NotFound, AppRoute.Offline, is AppRoute.NotificationPrompt,
+        -> null
         is AppRoute.Paywall -> WebAddress.of(
             "pricing",
             query = listOf("reason" to reason.key.takeIf { reason != PaywallReason.Required }, "returnTo" to returnTo),

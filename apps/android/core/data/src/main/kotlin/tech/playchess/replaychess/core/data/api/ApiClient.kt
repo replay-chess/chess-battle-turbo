@@ -25,6 +25,12 @@ interface ApiClient {
     suspend fun <T> cached(request: ApiRequest<T>): ApiResponse<T>? = null
 
     /**
+     * Keeps [value] as the last answer of the GET [request], as if the server had just sent it: a session that a POST made can
+     * then be opened again without a network.
+     */
+    suspend fun <T> keep(request: ApiRequest<T>, value: T) = Unit
+
+    /**
      * Sends a file to storage outside our API (`AvatarUpload`): with the given headers only, never with our token.
      */
     suspend fun upload(url: String, headers: Map<String, String>, bytes: ByteArray): Unit =

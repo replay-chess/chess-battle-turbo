@@ -16,6 +16,7 @@ import tech.playchess.replaychess.core.data.service.Outbox
 import tech.playchess.replaychess.core.data.service.PreferencesStore
 import tech.playchess.replaychess.core.data.service.PushClickReporter
 import tech.playchess.replaychess.core.data.service.PushTokenSink
+import tech.playchess.replaychess.core.data.service.PushTokenSource
 import tech.playchess.replaychess.core.data.service.Realtime
 import tech.playchess.replaychess.core.data.service.ServerClock
 import tech.playchess.replaychess.core.data.service.SessionStore
@@ -56,6 +57,9 @@ internal interface ServiceSlots {
     @BindsOptionalOf fun pushTokens(): PushTokenSink
 
     @BindsOptionalOf fun pushClicks(): PushClickReporter
+
+    /** `:app` fills it. Without one no phone is registered. */
+    @BindsOptionalOf fun pushSource(): PushTokenSource
 
     @BindsOptionalOf fun store(): StoreClient
 

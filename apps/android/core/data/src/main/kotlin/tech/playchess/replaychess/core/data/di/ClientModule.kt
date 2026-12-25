@@ -9,6 +9,7 @@ import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
+import dagger.multibindings.IntoSet
 import dagger.multibindings.Multibinds
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -36,6 +37,8 @@ import tech.playchess.replaychess.core.data.service.AndroidPhoneState
 import tech.playchess.replaychess.core.data.service.AppConfig
 import tech.playchess.replaychess.core.data.service.AuthTokens
 import tech.playchess.replaychess.core.data.service.ConsentStore
+import tech.playchess.replaychess.core.data.service.DeviceGameFiles
+import tech.playchess.replaychess.core.data.service.DeviceGames
 import tech.playchess.replaychess.core.data.service.GatedAnalytics
 import tech.playchess.replaychess.core.data.service.LaunchOptions
 import tech.playchess.replaychess.core.data.service.Outbox
@@ -45,9 +48,10 @@ import tech.playchess.replaychess.core.data.service.PreferencesStore
 import tech.playchess.replaychess.core.data.service.PushClickReporter
 import tech.playchess.replaychess.core.data.service.PushGate
 import tech.playchess.replaychess.core.data.service.PushRegistrar
+import tech.playchess.replaychess.core.data.service.PushSwitch
 import tech.playchess.replaychess.core.data.service.PushTokenSink
-import tech.playchess.replaychess.core.data.service.ServerStatus
 import tech.playchess.replaychess.core.data.service.ServerClock
+import tech.playchess.replaychess.core.data.service.ServerStatus
 import tech.playchess.replaychess.core.data.service.SessionStore
 import tech.playchess.replaychess.core.data.service.SignOutStep
 import tech.playchess.replaychess.core.data.service.SystemStatus
@@ -89,7 +93,14 @@ internal interface ClientModule {
 
     @Binds fun pushGate(registrar: PushRegistrar): PushGate
 
+    @Binds fun pushSwitch(registrar: PushRegistrar): PushSwitch
+
     @Multibinds fun signOutSteps(): Set<SignOutStep>
+
+    @Binds fun deviceGames(games: DeviceGameFiles): DeviceGames
+
+    @Binds @IntoSet
+    fun deviceGamesSignOut(games: DeviceGameFiles): SignOutStep
 
     /** `:app` fills it. Without one nothing is collected. */
     @BindsOptionalOf fun analyticsSink(): AnalyticsSink

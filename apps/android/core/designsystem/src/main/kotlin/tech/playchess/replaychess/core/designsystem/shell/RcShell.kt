@@ -9,6 +9,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
+import java.util.UUID
 
 /** What a screen puts into the top bar that the shell draws above it. */
 @Stable
@@ -64,7 +65,7 @@ fun RcTopBarContent(
     }
 }
 
-/** Kinds of a toast (`05` section 8). [millis]: how long it stays. */
+/** Kinds of a toast (`05` section 8). [millis]: how long it stays, unless the toast says otherwise. */
 enum class RcToastKind(val millis: Long) {
     Success(3_000),
     Info(3_000),
@@ -74,12 +75,24 @@ enum class RcToastKind(val millis: Long) {
     Undo(6_000),
 }
 
+/** Toasts take turns: when several come at once, each is seen ([RcToastCenter]). */
 data class RcToast(
     val text: String,
     val kind: RcToastKind = RcToastKind.Info,
     val actionLabel: String? = null,
+    /**
+     * What it is about. The next one with the same id takes its place, whether it is shown or still waits: `"chl:K3F9QX"`, or
+     * `"game"` for everything that a game says about the last move. Without an id the same words replace each other, and a
+     * message with a button stands for itself.
+     */
+    val id: String = if (actionLabel == null) "$kind:$text" else "action:${UUID.randomUUID()}",
+    /** How long it stays on the screen. */
+    val millis: Long = kind.millis,
     val onAction: (() -> Unit)? = null,
-)
+) {
+    constructor(text: String, kind: RcToastKind, actionLabel: String?, onAction: (() -> Unit)?) :
+        this(text = text, kind = kind, actionLabel = actionLabel, millis = kind.millis, onAction = onAction)
+}
 
 /** A question with one or two answers. */
 data class RcDialog(
@@ -96,9 +109,12 @@ data class RcDialog(
     val dismissible: Boolean = true,
 )
 
-/** Things that float over every screen. The shell shows one of each kind at a time; a new toast replaces the old one. */
+/** Things that float over every screen. The shell shows one of each kind at a time; toasts take turns. */
 interface RcOverlays {
     fun toast(toast: RcToast)
+
+    /** The thing that a toast was about is over: a challenge was taken back. */
+    fun closeToast(id: String) {}
 
     fun dialog(dialog: RcDialog)
 
@@ -107,7 +123,7 @@ interface RcOverlays {
 
     fun closeSheet()
 
-    /** Closes the toast, the dialog and the sheet. */
+    /** Closes the toasts, the dialog and the sheet. */
     fun clear()
 }
 

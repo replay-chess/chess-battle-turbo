@@ -30,6 +30,7 @@ class AppServices @Inject internal constructor(
     serverClock: Optional<Lazy<ServerClock>>,
     consentStore: Lazy<ConsentStore>,
     systemStatus: Lazy<SystemStatus>,
+    pushSwitch: Lazy<PushSwitch>,
     purchaseCenter: Lazy<PurchaseCenter>,
     confirmation: Optional<Lazy<StepUp>>,
     backgroundWork: BackgroundWork,
@@ -47,6 +48,7 @@ class AppServices @Inject internal constructor(
 
     val consent: ConsentStore by lazy { consentStore.get() }
     val system: SystemStatus by lazy { systemStatus.get() }
+    val push: PushSwitch by lazy { pushSwitch.get() }
 
     /** Buys, restores and unlocks. Its `state.isOpen` false hides every price and every buy button (ruling R11). */
     val purchases: PurchaseCenter by lazy { purchaseCenter.get() }
