@@ -63,6 +63,7 @@ struct TabShell: View {
             }
         }
         .environment(\.shellLayout, layout)
+        .environment(\.shellHasRail, layout.isWide)
     }
 
     // MARK: Bars

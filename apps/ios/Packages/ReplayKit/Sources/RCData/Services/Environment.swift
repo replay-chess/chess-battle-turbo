@@ -19,6 +19,10 @@ private struct TabReselectKey: EnvironmentKey {
     static let defaultValue = 0
 }
 
+private struct ShellRailKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
 extension EnvironmentValues {
     /// The app's services. Outside the app: everything unavailable.
     public var services: AppServices {
@@ -36,6 +40,13 @@ extension EnvironmentValues {
     public var tabReselectCount: Int {
         get { self[TabReselectKey.self] }
         set { self[TabReselectKey.self] = newValue }
+    }
+
+    /// The wide layout: the tabs are a rail at the side, and a tab's first screen has no brand bar. It has to offer the
+    /// buttons of that bar itself.
+    public var shellHasRail: Bool {
+        get { self[ShellRailKey.self] }
+        set { self[ShellRailKey.self] = newValue }
     }
 
     /// False while the screen's tab is not the current one, or a full-screen cover hides it. Tabs keep their screens
