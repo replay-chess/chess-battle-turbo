@@ -161,6 +161,7 @@ public struct RCTextArea: View {
     @Binding private var text: String
     private let limit: Int?
     @FocusState private var isFocused: Bool
+    @State private var promptHeight: CGFloat = 0
 
     /// `limit`: the longest text; what is typed after it is dropped.
     public init(_ prompt: String, text: Binding<String>, limit: Int? = nil) {
@@ -170,13 +171,22 @@ public struct RCTextArea: View {
     }
 
     public var body: some View {
-        TextField("", text: $text, prompt: Text(verbatim: prompt).foregroundStyle(RCColor.textSecondary), axis: .vertical)
+        TextField("", text: $text, axis: .vertical)
             .textFieldStyle(.plain)
             .font(RCType.input.font)
             .foregroundStyle(RCColor.text)
             .tint(RCColor.accent)
             .lineLimit(1...4)
             .focused($isFocused)
+            .accessibilityLabel(prompt)
+            .background(alignment: .topLeading) {
+                // Its own text: the system's prompt has one line and is cut in large text.
+                Text(verbatim: prompt).font(RCType.input.font).foregroundStyle(RCColor.textSecondary).fixedSize(horizontal: false, vertical: true)
+                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { promptHeight = $0 }
+                    .opacity(text.isEmpty ? 1 : 0)
+                    .accessibilityHidden(true)
+            }
+            .frame(minHeight: text.isEmpty ? promptHeight : 0, alignment: .topLeading)
             .padding(.horizontal, RCSpacing.inputPadding)
             .padding(.vertical, RCSpacing.s12)
             .modifier(RCInputBox(isFocused: isFocused, minHeight: RCSize.buttonLarge))
