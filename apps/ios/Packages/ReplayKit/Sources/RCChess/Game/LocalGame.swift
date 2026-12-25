@@ -298,9 +298,6 @@ public struct LocalGame: Sendable {
         pausedAt = nil
     }
 
-    /// The clocks wait: the app is out of sight.
-    public var isPaused: Bool { pausedAt != nil }
-
     /// Clocks to show: the running side counts down from `at`, without the time of a pause.
     public func shown(at now: Milliseconds) -> Clocks {
         guard let pausedAt else { return clocks }
