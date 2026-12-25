@@ -93,12 +93,16 @@ enum Composition {
         let data: FixtureData
         // A scenario that does not exist is a mistake in the launch arguments.
         do { data = try FixtureData(scenario, config: config) } catch { fatalError("-RCFixtures \(scenario): \(error)") }
+        // RC_STORE: how the store behaves, or "closed" for a build that sells nothing (ARCHITECTURE R11).
+        let store = ProcessInfo.processInfo.environment["RC_STORE"]
+        var config = config
+        if store == "closed" { config.storePurchasesEnabled = false }
         if asksConsent { data.layer.prefs.updateDevice { $0.consent = nil } }
         AuthFeature.useFixtures(data)
         let realtime = RealtimeConnection.fixtures(scenario)
         let services = AppServices(
             data, config: config, engine: engine, realtime: realtime, sounds: feedback.sounds, haptics: feedback.haptics, push: FixturePush(),
-            store: FixtureStore(ProcessInfo.processInfo.environment["RC_STORE"].flatMap(FixtureStore.Behaviour.init(rawValue:)) ?? .buys))
+            store: FixtureStore(store.flatMap(FixtureStore.Behaviour.init(rawValue:)) ?? .buys))
         Pictures.useFixtures()
         data.layer.listen(to: realtime)
         data.start()
