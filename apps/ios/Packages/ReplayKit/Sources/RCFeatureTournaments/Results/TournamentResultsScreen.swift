@@ -109,7 +109,6 @@ private struct ResultsPage: View {
             .frame(minHeight: RCSize.button)
             RCRule()
             StandingsHead()
-            RCRule()
             if results.standings.isEmpty {
                 Text("Nobody played a game in this arena.").rcTextStyle(RCType.buttonSecondary).foregroundStyle(RCColor.textSoft)
                     .padding(RCSpacing.cardPadding)

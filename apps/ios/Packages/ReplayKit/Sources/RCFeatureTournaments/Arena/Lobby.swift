@@ -46,6 +46,7 @@ struct Lobby: View {
 /// The large clock.
 private struct StartCard: View {
     let model: ArenaModel
+    @Environment(\.dynamicTypeSize) private var textSize
 
     var body: some View {
         RCCard {
@@ -57,13 +58,17 @@ private struct StartCard: View {
                         .minimumScaleFactor(0.6)
                         .lineLimit(1)
                     if let card = model.card {
-                        Text(verbatim: ArenaCopy.start(card.startsAt, now: model.now)).rcTextStyle(RCType.ui).foregroundStyle(RCColor.textSoft)
+                        Text(verbatim: ArenaCopy.start(card.startsAt, now: model.now)).rcTextStyle(RCType.ui).foregroundStyle(
+                            RCColor.textSoft)
                     }
                 }
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(model.untilStart > 0 ? "Starts in" : "Starting now")
                 .accessibilityValue(model.untilStart > 0 ? ArenaCopy.spoken(model.untilStart) : "")
                 RCProgressBar(model.lobbyShare, label: "Time until the start")
+                if textSize.isAccessibilitySize, let me = model.me, me.participant {
+                    Text(verbatim: ArenaCopy.seed(me.seed, of: me.of)).rcTextStyle(RCType.buttonSecondary).foregroundStyle(RCColor.textSoft)
+                }
                 if let delayed = model.room.delayedTo {
                     RCBanner("Not enough players yet. We moved the start to \(ArenaCopy.time(Date(serverTime: delayed))).", kind: .warn)
                 } else if model.me?.isHost == true {
@@ -85,7 +90,7 @@ private struct ArenaFactsCard: View {
                     AdaptiveRow(alignment: .top, spacing: RCSpacing.s12) {
                         RCMiniBoard(fen: first.fen, orientation: .white, size: 96, label: ArenaCopy.boardLabel(first))
                         VStack(alignment: .leading, spacing: RCSpacing.s4) {
-                            Overline(card.positionsCount > 1 ? "Round 1 position · \(card.positionsCount) positions" : "The position")
+                            Overline(card.positionsCount > 1 ? "First of \(card.positionsCount) positions" : "The position")
                             Text(verbatim: first.label).rcTextStyle(RCType.navTitle, capped: false).foregroundStyle(RCColor.text)
                             Text(verbatim: [first.note, ArenaCopy.studyLine].compactMap(\.self).joined(separator: " "))
                                 .rcTextStyle(RCType.ui).foregroundStyle(RCColor.textSoft)
@@ -171,7 +176,9 @@ private struct PlayerRow: View {
 
     var body: some View {
         let isMe = player.player.ref != nil && player.player.ref == model.myRef
-        Button { model.openPlayer(player.player) } label: {
+        Button {
+            model.openPlayer(player.player)
+        } label: {
             HStack(spacing: RCSpacing.s12) {
                 PersonAvatar(person: player.player)
                 AdaptiveRow(alignment: .firstTextBaseline, spacing: RCSpacing.s6) {
@@ -204,25 +211,35 @@ private struct PlayerRow: View {
 /// Join, or your place and the way out; for the host the start.
 private struct LobbyBar: View {
     let model: ArenaModel
+    @Environment(\.dynamicTypeSize) private var textSize
     @Environment(\.leaveArena) private var leave
 
     var body: some View {
         ActionBar {
             if let me = model.me, me.participant || me.isHost {
                 if me.isHost {
-                    RCButton("Start Now", icon: .tabPlay, size: .large, fills: true, isLoading: model.isStarting, loadingTitle: "Starting…") {
+                    RCButton("Start Now", icon: .tabPlay, size: .large, fills: true, isLoading: model.isStarting, loadingTitle: "Starting…")
+                    {
                         model.start()
                     }
                     .accessibilityIdentifier("lobby-start")
                 }
                 if me.participant {
-                    AdaptiveRow {
-                        Text(verbatim: ArenaCopy.seed(me.seed, of: me.of)).rcTextStyle(RCType.buttonSecondary).foregroundStyle(RCColor.textSoft)
+                    HStack(spacing: RCSpacing.s8) {
+                        // With very large text the card at the top says it.
+                        if !textSize.isAccessibilitySize {
+                            Text(verbatim: ArenaCopy.seed(me.seed, of: me.of)).rcTextStyle(RCType.buttonSecondary).foregroundStyle(
+                                RCColor.textSoft
+                            )
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .accessibilityIdentifier("lobby-seed")
+                        }
                         if me.canLeave {
-                            RCButton("Leave", kind: .dangerOutline, isLoading: model.isLeaving, loadingTitle: "Leaving…") { leave() }
-                                .accessibilityIdentifier("lobby-leave")
+                            RCButton(
+                                "Leave", kind: .dangerOutline, fills: textSize.isAccessibilitySize, isLoading: model.isLeaving,
+                                loadingTitle: "Leaving…"
+                            ) { leave() }
+                            .accessibilityIdentifier("lobby-leave")
                         }
                     }
                 } else {

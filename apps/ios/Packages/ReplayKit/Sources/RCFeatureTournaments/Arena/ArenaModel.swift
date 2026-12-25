@@ -121,7 +121,10 @@ final class ArenaModel {
     }
 
     private func loadMe() async {
-        guard services.session.isSignedIn else { return room.me = nil }
+        guard services.session.isSignedIn else {
+            room.me = nil
+            return
+        }
         if let me = try? await services.api.value(.myTournament(slug)) { room.me = me }
     }
 
@@ -145,7 +148,8 @@ final class ArenaModel {
 
     func loadStandings(minVersion: Int?) async {
         do {
-            room.standings = ArenaStandings(try await services.api.value(APIRequest.standings(slug, minVersion: minVersion, code: code).reloading()))
+            room.standings = ArenaStandings(
+                try await services.api.value(APIRequest.standings(slug, minVersion: minVersion, code: code).reloading()))
             standingsFailed = false
         } catch { standingsFailed = error.code != .cancelled }
     }
@@ -183,7 +187,10 @@ final class ArenaModel {
     /// The search in the lobby's players, a moment after the last letter.
     func searchPlayers() async {
         let text = search.trimmingCharacters(in: .whitespaces)
-        guard text.count >= 2 else { return found = nil }
+        guard text.count >= 2 else {
+            found = nil
+            return
+        }
         do { try await Task.sleep(for: .milliseconds(300)) } catch { return }
         if let answer = try? await services.api.value(APIRequest.participants(slug, search: text, code: code)), !Task.isCancelled {
             found = answer
@@ -198,12 +205,13 @@ final class ArenaModel {
         roomNow = room.now
         guard phase == .ready, let card else { return }
         let phase = card.phase(at: now)
-        let wait: TimeInterval? = switch phase {
-        case .upcoming, .lobby: card.startsAt <= now ? 5 : nil
-        case .finishing: 10
-        case .live: services.session.isSignedIn ? nil : 30
-        default: nil
-        }
+        let wait: TimeInterval? =
+            switch phase {
+            case .upcoming, .lobby: card.startsAt <= now ? 5 : nil
+            case .finishing: 10
+            case .live: services.session.isSignedIn ? nil : 30
+            default: nil
+            }
         guard let wait, now.timeIntervalSince(checkedAt) >= wait else { return }
         await reload(.snapshot)
         if phase == .live { await loadStandings(minVersion: nil) }
@@ -245,7 +253,9 @@ final class ArenaModel {
     var isClosed: Bool { card?.phase(at: now) == .finishing }
     var untilStart: Milliseconds { left(to: room.delayedTo.map(Date.init(serverTime:)) ?? card?.startsAt) }
     var untilEnd: Milliseconds { left(to: card?.endsAt) }
-    private func left(to date: Date?) -> Milliseconds { date.map { max(0, Milliseconds(($0.timeIntervalSince(now) * 1000).rounded(.up))) } ?? 0 }
+    private func left(to date: Date?) -> Milliseconds {
+        date.map { max(0, Milliseconds(($0.timeIntervalSince(now) * 1000).rounded(.up))) } ?? 0
+    }
 
     /// How much of the hour before the start is over.
     var lobbyShare: Double {
@@ -276,7 +286,9 @@ final class ArenaModel {
         return card?.visibility == .public ? services.config.webURL("/t/\(slug)/join") : nil
     }
 
-    var shareText: String { card.map { "Join me in the \($0.name) on ReplayChess: \($0.clock.label), \(ArenaCopy.start($0.startsAt, now: now))." } ?? "" }
+    var shareText: String {
+        card.map { "Join me in the \($0.name) on ReplayChess: \($0.clock.label), \(ArenaCopy.start($0.startsAt, now: now))." } ?? ""
+    }
 
     /// Somebody else made this arena: its name and words can be reported.
     var reportTarget: ReportTarget? {
@@ -289,6 +301,10 @@ final class ArenaModel {
     enum Pairing: Hashable {
         case idle, searching, matched, inGame, closed
         case watching(canJoin: Bool)
+
+        var hasButton: Bool { self != .closed && self != .watching(canJoin: false) }
+        /// The words explain the button and stand above it; "Find Match" explains itself.
+        var saysFirst: Bool { self != .idle }
     }
 
     var pairing: Pairing {

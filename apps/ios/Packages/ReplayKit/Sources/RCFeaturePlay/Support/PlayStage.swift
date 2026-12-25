@@ -112,7 +112,7 @@ struct PlayStage<Top: View, Bottom: View, Details: View, Footer: View>: View {
     }
 
     /// The bars are as wide as the board, unless it is too small for a name and a clock.
-    private static var barMin: CGFloat { 312 }
+    private static var barMin: CGFloat { 352 }
 
     /// The least height of the words and the buttons under a large board.
     private static var wordsMin: CGFloat { 300 }

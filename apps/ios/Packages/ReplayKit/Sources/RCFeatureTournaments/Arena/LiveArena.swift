@@ -8,19 +8,54 @@ import SwiftUI
 /// The running arena: who leads, the best game, and the next opponent, always at hand at the bottom.
 struct LiveArena: View {
     @Bindable var model: ArenaModel
+    @Environment(\.dynamicTypeSize) private var textSize
 
     var body: some View {
         GeometryReader { place in
-            if place.size.width >= 760 { wide(place.size) } else { phone }
+            if textSize.isAccessibilitySize {
+                scrolling(place.size)
+            } else if place.size.width >= 760 {
+                wide(place.size)
+            } else {
+                phone
+            }
         }
         .background(RCColor.bg)
         .rcKeepsScreenOn(model.room.entry.state == .searching)
         .accessibilityIdentifier("arena-live")
     }
 
+    private var views: some View {
+        RCSegmented([TournamentView.standings, .board], selection: $model.view) { $0 == .standings ? "Standings" : "Top Board" }
+    }
+
+    /// Very large text needs the whole height: everything scrolls, only the main button stays.
+    private func scrolling(_ size: CGSize) -> some View {
+        ScrollView {
+            VStack(spacing: RCSpacing.s16) {
+                ConnectionLine(model: model)
+                PairingCard(model: model, part: .words)
+                views
+                if model.view == .standings {
+                    StandingsPanel(model: model, isFlat: true)
+                } else {
+                    TopBoardPanel(
+                        model: model, side: min(size.width - 2 * RCSpacing.screenMargin, TopBoardPanel.boardMax), under: .constant(0))
+                }
+            }
+            .padding(RCSpacing.screenMargin)
+            .frame(maxWidth: RCSize.readableMaxWidth)
+            .frame(maxWidth: .infinity)
+        }
+        .refreshable { await model.loadStandings(minVersion: nil) }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if model.pairing.hasButton { ActionBar(ground: RCColor.surface) { PairingCard(model: model, part: .button) } }
+        }
+    }
+
     private var phone: some View {
         VStack(spacing: RCSpacing.s12) {
-            RCSegmented([TournamentView.standings, .board], selection: $model.view) { $0 == .standings ? "Standings" : "Top Board" }
+            views
             ConnectionLine(model: model)
             if model.view == .standings { StandingsPanel(model: model) } else { TopBoardPlace(model: model) }
         }
@@ -29,7 +64,8 @@ struct LiveArena: View {
         .frame(maxHeight: .infinity, alignment: .top)
         .safeAreaInset(edge: .bottom, spacing: 0) {
             PairingCard(model: model)
-                .padding(RCSpacing.cardPaddingCompact)
+                .padding(.horizontal, RCSpacing.screenMargin)
+                .padding(.vertical, RCSpacing.cardPaddingCompact)
                 .frame(maxWidth: .infinity)
                 .background { RCColor.surface.ignoresSafeArea(edges: .bottom) }
                 .overlay(alignment: .top) { RCRule() }
@@ -88,24 +124,30 @@ private struct ConnectionLine: View {
 
 private struct StandingsPanel: View {
     let model: ArenaModel
+    /// Inside a page that scrolls: no list of its own, the own row stands first.
+    var isFlat = false
     @Environment(\.rcReduceMotion) private var reduceMotion
     @State private var isMineVisible = false
 
     var body: some View {
         VStack(spacing: 0) {
-            HStack {
+            AdaptiveRow {
                 Overline(ArenaCopy.standingsHeading(model.card?.players ?? 0, isFinal: false)).accessibilityAddTraits(.isHeader)
-                Spacer(minLength: RCSpacing.s8)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 LiveMark(isLive: !model.isReconnecting)
             }
             .padding(.horizontal, RCSpacing.cardPaddingCompact)
+            .padding(.vertical, isFlat ? RCSpacing.cardPaddingCompact : 0)
             .frame(minHeight: RCSize.buttonSmall)
             RCRule()
             if let standings = model.room.standings {
                 StandingsHead()
-                RCRule()
-                rows(standings)
-                if let mine = pinned(standings) {
+                if isFlat {
+                    list(standings)
+                } else {
+                    ScrollView { list(standings) }.refreshable { await model.loadStandings(minVersion: nil) }
+                }
+                if !isFlat, let mine = pinned(standings) {
                     RCRule(RCColor.borderStrong)
                     StandingRowView(mine, isMe: true, open: { model.openPlayer(mine.player) }).accessibilityIdentifier("standings-mine")
                 }
@@ -123,32 +165,31 @@ private struct StandingsPanel: View {
         .padding(.bottom, RCSpacing.s12)
     }
 
-    private func rows(_ standings: ArenaStandings) -> some View {
-        ScrollView {
-            LazyVStack(spacing: 0) {
-                ForEach(standings.rows, id: \.self.id) { row in
-                    let isMe = row.player.ref != nil && row.player.ref == model.myRef
-                    VStack(spacing: 0) {
-                        StandingRowView(row, isMe: isMe, open: { model.openPlayer(row.player) })
-                        RCRule(RCColor.borderSubtle)
-                    }
-                    .onGeometryChange(for: Bool.self) { place in
-                        // The visible part of the list, seen from the row.
-                        guard isMe, let list = place.bounds(of: .scrollView) else { return false }
-                        return (list.minY...max(list.minY, list.maxY)).contains(place.size.height / 2)
-                    } action: { if isMe { isMineVisible = $0 } }
-                    .onDisappear { if isMe { isMineVisible = false } }
+    private func list(_ standings: ArenaStandings) -> some View {
+        LazyVStack(spacing: 0) {
+            ForEach(standings.rows, id: \.self.id) { row in
+                let isMe = row.player.ref != nil && row.player.ref == model.myRef
+                VStack(spacing: 0) {
+                    StandingRowView(row, isMe: isMe, open: { model.openPlayer(row.player) })
+                    RCRule(RCColor.borderSubtle)
                 }
-                if model.hasMore {
-                    RCButton("Show More", kind: .text, isLoading: model.isLoadingMore, loadingTitle: "Loading…") {
-                        Task { await model.loadMore() }
-                    }
-                    .padding(RCSpacing.s8)
+                .onGeometryChange(for: Bool.self) { place in
+                    // The visible part of the list, seen from the row.
+                    guard isMe, let list = place.bounds(of: .scrollView) else { return false }
+                    return (list.minY...max(list.minY, list.maxY)).contains(place.size.height / 2)
+                } action: {
+                    if isMe { isMineVisible = $0 }
                 }
+                .onDisappear { if isMe { isMineVisible = false } }
             }
-            .animation(RCMotion.fade.animation(reduceMotion: reduceMotion), value: standings.version)
+            if model.hasMore {
+                RCButton("Show More", kind: .text, isLoading: model.isLoadingMore, loadingTitle: "Loading…") {
+                    Task { await model.loadMore() }
+                }
+                .padding(RCSpacing.s8)
+            }
         }
-        .refreshable { await model.loadStandings(minVersion: nil) }
+        .animation(RCMotion.fade.animation(reduceMotion: reduceMotion), value: standings.version)
     }
 
     /// The person's own row, while the list does not show it.
@@ -203,7 +244,11 @@ private struct TopBoardPanel: View {
                     RCButton("Watch This Game", icon: .spectate, kind: .secondary) { model.watch(top.gameRef) }
                         .accessibilityIdentifier("top-board-watch")
                 }
-                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { under = $0 }
+                .onGeometryChange(for: CGFloat.self) {
+                    $0.size.height
+                } action: {
+                    under = $0
+                }
             }
             .frame(maxWidth: .infinity)
             .padding(.bottom, RCSpacing.s12)
@@ -224,7 +269,8 @@ private struct TopBoardPanel: View {
             RCPlayer(
                 player.displayName, rating: player.rating.map(String.init), avatar: player.avatarUrl.flatMap(URL.init(string:)),
                 seed: player.ref),
-            note: RCPlayerNote(player.fire ? "\(place) · 2× next" : place), isToMove: top.clocks?.run == side, clock: clock, boardEdge: edge,
+            note: RCPlayerNote(player.fire ? "\(place) · 2× next" : place), isToMove: top.clocks?.run == side, clock: clock,
+            boardEdge: edge,
             isCompact: true)
     }
 
@@ -238,26 +284,36 @@ private struct TopBoardPanel: View {
 
 /// Find Match, the search, the opponent, the way back to the game.
 struct PairingCard: View {
+    enum Part { case all, words, button }
+
     let model: ArenaModel
+    /// The words and the button stand apart where very large text makes the page scroll.
+    var part = Part.all
     @Environment(\.rcReduceMotion) private var reduceMotion
 
     var body: some View {
         VStack(alignment: .leading, spacing: RCSpacing.s12) {
-            AdaptiveRow(alignment: .firstTextBaseline) {
-                Overline(title).frame(maxWidth: .infinity, alignment: .leading).accessibilityAddTraits(.isHeader)
-                Text(verbatim: detail).rcTextStyle(RCType.rating).foregroundStyle(RCColor.textSoft)
-                    .layoutPriority(1)
-                    .accessibilityIdentifier("pairing-me")
-            }
-            if let notice = model.notice {
-                RCBanner(
-                    notice.text, kind: notice.kind == .warn ? .warn : .info, dismiss: notice.isDismissable ? model.dismissNotice : nil)
-            }
-            content
+            if part != .button { heading }
+            if part != .button, model.pairing.saysFirst { words }
+            if part != .words { button }
+            if part != .button, !model.pairing.saysFirst { words }
         }
         .animation(RCMotion.fade.animation(reduceMotion: reduceMotion), value: model.pairing)
         .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("pairing-\(identifier)")
+        .accessibilityIdentifier(part == .button ? "pairing-button" : "pairing-\(identifier)")
+    }
+
+    @ViewBuilder private var heading: some View {
+        AdaptiveRow(alignment: .firstTextBaseline) {
+            Overline(title).frame(maxWidth: .infinity, alignment: .leading).accessibilityAddTraits(.isHeader)
+            Text(verbatim: detail).rcTextStyle(RCType.rating).foregroundStyle(RCColor.textSoft)
+                .layoutPriority(1)
+                .accessibilityIdentifier("pairing-me")
+        }
+        if let notice = model.notice {
+            RCBanner(
+                notice.text, kind: notice.kind == .warn ? .warn : .info, dismiss: notice.isDismissable ? model.dismissNotice : nil)
+        }
     }
 
     private var title: String {
@@ -284,13 +340,9 @@ struct PairingCard: View {
         }
     }
 
-    @ViewBuilder private var content: some View {
+    @ViewBuilder private var words: some View {
         switch model.pairing {
-        case .idle:
-            RCButton("Find Match", icon: .tabPlay, size: .large, fills: true) { model.find() }
-                .disabled(!model.canFind)
-                .accessibilityIdentifier("find-match")
-            soft(!model.isConnected ? "Needs a connection." : ArenaCopy.streak(model.me?.row))
+        case .idle: soft(!model.isConnected ? "Needs a connection." : ArenaCopy.streak(model.me?.row))
         case .searching:
             HStack(spacing: RCSpacing.s12) {
                 RCSpinner(size: RCSize.iconTab)
@@ -300,32 +352,42 @@ struct PairingCard: View {
             }
             .accessibilityElement(children: .combine)
             if model.isSearchSlow { soft(ArenaCopy.searchingSlow) }
-            RCButton("Cancel", kind: .secondary, size: .large, fills: true) { model.cancelSearch() }
-                .accessibilityIdentifier("cancel-search")
         case .matched:
             opponent(
                 "vs \(name)",
                 "You play \(model.room.entry.side == .black ? "Black" : "White") · study starts in \(ClockText.countdown(model.opensIn))")
-            RCButton("Go to Game", trailingIcon: .forward, size: .large, fills: true) { model.room.openGame() }
-                .accessibilityIdentifier("go-to-game")
         case .inGame:
             opponent(
                 model.room.entry.opponent == nil ? "You have a game in progress" : "You’re playing \(name)", "Your clock keeps running.")
+        case .closed: soft(ArenaCopy.closed)
+        case .watching(canJoin: true):
+            soft("You’re watching. Late entries are open\(model.card?.lateEntryEnds.map { " until \(ArenaCopy.time($0))" } ?? "").")
+        case .watching: soft(model.isClosed ? ArenaCopy.closed : "You’re watching. Registration is closed.")
+        }
+    }
+
+    @ViewBuilder private var button: some View {
+        switch model.pairing {
+        case .idle:
+            RCButton("Find Match", icon: .tabPlay, size: .large, fills: true) { model.find() }
+                .disabled(!model.canFind)
+                .accessibilityIdentifier("find-match")
+        case .searching:
+            RCButton("Cancel", kind: .secondary, size: .large, fills: true) { model.cancelSearch() }
+                .accessibilityIdentifier("cancel-search")
+        case .matched:
+            RCButton("Go to Game", trailingIcon: .forward, size: .large, fills: true) { model.room.openGame() }
+                .accessibilityIdentifier("go-to-game")
+        case .inGame:
             RCButton("Return to Game", trailingIcon: .forward, size: .large, fills: true) { model.room.openGame() }
                 .accessibilityIdentifier("return-to-game")
-        case .closed: soft(ArenaCopy.closed)
-        case .watching(let canJoin):
-            if canJoin {
-                let until = model.card?.lateEntryEnds.map { " until \(ArenaCopy.time($0))" } ?? ""
-                soft("You’re watching. Late entries are open\(until).")
-                RCButton(
-                    model.joining.gate?.title ?? "Join the Arena", size: .large, fills: true, isLoading: model.joining.isJoining,
-                    loadingTitle: "Joining…"
-                ) { Task { await model.join() } }
-                .accessibilityIdentifier("arena-join")
-            } else {
-                soft(model.isClosed ? ArenaCopy.closed : "You’re watching. Registration is closed.")
-            }
+        case .watching(canJoin: true):
+            RCButton(
+                model.joining.gate?.title ?? "Join the Arena", size: .large, fills: true, isLoading: model.joining.isJoining,
+                loadingTitle: "Joining…"
+            ) { Task { await model.join() } }
+            .accessibilityIdentifier("arena-join")
+        case .closed, .watching: EmptyView()
         }
     }
 

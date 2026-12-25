@@ -92,10 +92,10 @@ private struct JoinCard: View {
     }
 
     private func picture(side: CGFloat) -> some View {
-        VStack(alignment: .leading, spacing: RCSpacing.s8) {
+        VStack(spacing: RCSpacing.s8) {
             RCBoardPicture(BoardModel(fen: card.source.fen), look: .lesson, label: ArenaCopy.boardLabel(card.source))
                 .frame(width: side, height: side)
-            Overline(ArenaCopy.caption(card.source)).frame(maxWidth: textSize.isAccessibilitySize ? .infinity : side, alignment: .leading)
+            Overline(ArenaCopy.caption(card.source)).multilineTextAlignment(.center).frame(maxWidth: .infinity)
         }
         .accessibilityElement(children: .combine)
     }

@@ -9,7 +9,11 @@ struct ArenaScreen: View {
     let code: String?
 
     var body: some View {
-        ScreenModel { ArenaModel(slug, view: view, code: code, services: $0, navigator: $1) } content: { ArenaView(model: $0) }
+        ScreenModel {
+            ArenaModel(slug, view: view, code: code, services: $0, navigator: $1)
+        } content: {
+            ArenaView(model: $0)
+        }
     }
 }
 

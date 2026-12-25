@@ -73,7 +73,7 @@ final class QueueScreenModel {
     var me: RCPlayer { ownPlayer(services, pool: link.timeControl.pool, ratings: ratings) }
 
     var opponent: RCPlayer {
-        guard let found = model.match?.match.opponent else { return RCPlayer(QueueCopy.opponent, look: .ink) }
+        guard let found = model.match?.match.opponent else { return RCPlayer(QueueCopy.opponent, look: .ink, initials: "?") }
         return RCPlayer(
             found.displayName, rating: RatingText.text(found.rating, isProvisional: found.provisional),
             avatar: found.avatarUrl.flatMap(URL.init(string:)), seed: found.ref)

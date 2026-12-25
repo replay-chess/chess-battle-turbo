@@ -3,19 +3,27 @@ import RCDesign
 import SwiftUI
 
 /// "#  PLAYER  GP  PTS": the head of the table and one row, for the running arena and for the results.
+/// With very large text a row says its numbers in words, and there is no head.
 struct StandingsHead: View {
+    @Environment(\.dynamicTypeSize) private var textSize
+
     var body: some View {
-        StandingsColumns {
-            Overline("#")
-        } player: {
-            Overline("Player")
-        } games: {
-            Overline("GP")
-        } points: {
-            Overline("Pts")
+        if !textSize.isAccessibilitySize {
+            VStack(spacing: 0) {
+                StandingsColumns {
+                    Overline("#")
+                } player: {
+                    Overline("Player")
+                } games: {
+                    Overline("GP")
+                } points: {
+                    Overline("Pts")
+                }
+                .frame(minHeight: RCSize.buttonSmall)
+                RCRule()
+            }
+            .accessibilityHidden(true)
         }
-        .frame(minHeight: RCSize.buttonSmall)
-        .accessibilityHidden(true)
     }
 }
 
@@ -33,32 +41,49 @@ struct StandingRowView: View {
 
     var body: some View {
         Button(action: open) {
-            StandingsColumns {
-                Text(verbatim: "\(row.rank)").rcTextStyle(RCType.buttonSecondary).monospacedDigit().foregroundStyle(RCColor.textSoft)
-                    .contentTransition(.numericText())
-            } player: {
-                HStack(spacing: RCSpacing.s12) {
-                    if !textSize.isAccessibilitySize { PersonAvatar(person: row.player, size: RCSize.avatarXS) }
-                    Text(verbatim: isMe ? "\(row.player.displayName) (you)" : row.player.displayName)
-                        .rcTextStyle(isMe ? RCType.button : RCType.buttonSecondary).foregroundStyle(RCColor.text)
-                        .lineLimit(textSize.isAccessibilitySize ? 2 : 1)
-                    if row.fire { RCTag("2×", tone: .warn) }
-                }
-            } games: {
-                Text(verbatim: "\(row.games)").rcTextStyle(RCType.buttonSecondary).monospacedDigit().foregroundStyle(RCColor.textSoft)
-            } points: {
-                Text(verbatim: "\(row.score)").rcTextStyle(RCType.button).monospacedDigit().foregroundStyle(RCColor.text)
-                    .contentTransition(.numericText())
-            }
-            .frame(minHeight: Self.height)
-            .background(isMe ? RCColor.fill : RCColor.surface, ignoresSafeAreaEdges: [])
-            .contentShape(.rect)
+            Group { if textSize.isAccessibilitySize { words } else { columns } }
+                .frame(minHeight: Self.height)
+                .background(isMe ? RCColor.fill : RCColor.surface, ignoresSafeAreaEdges: [])
+                .contentShape(.rect)
         }
         .buttonStyle(.rcCard)
         .disabled(row.player.username == nil)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(label)
         .accessibilityHint(row.player.username == nil ? "" : "Opens the profile")
+    }
+
+    private var name: String { isMe ? "\(row.player.displayName) (you)" : row.player.displayName }
+
+    /// For very large text: the name, and its numbers under it.
+    private var words: some View {
+        VStack(alignment: .leading, spacing: RCSpacing.s4) {
+            Text(verbatim: name).rcTextStyle(isMe ? RCType.button : RCType.buttonSecondary).foregroundStyle(RCColor.text)
+            Text(verbatim: ArenaCopy.mine(row) + (row.fire ? " · 2×" : "")).rcTextStyle(RCType.ui).foregroundStyle(RCColor.textSoft)
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .padding(RCSpacing.cardPaddingCompact)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var columns: some View {
+        StandingsColumns {
+            Text(verbatim: "\(row.rank)").rcTextStyle(RCType.buttonSecondary).monospacedDigit().foregroundStyle(RCColor.textSoft)
+                .contentTransition(.numericText())
+        } player: {
+            HStack(spacing: RCSpacing.s12) {
+                PersonAvatar(person: row.player, size: RCSize.avatarXS)
+                Text(verbatim: name)
+                    .rcTextStyle(isMe ? RCType.button : RCType.buttonSecondary).foregroundStyle(RCColor.text)
+                    .lineLimit(1)
+                if row.fire { RCTag("2×", tone: .warn) }
+            }
+        } games: {
+            Text(verbatim: "\(row.games)").rcTextStyle(RCType.buttonSecondary).monospacedDigit().foregroundStyle(RCColor.textSoft)
+        } points: {
+            Text(verbatim: "\(row.score)").rcTextStyle(RCType.button).monospacedDigit().foregroundStyle(RCColor.text)
+                .contentTransition(.numericText())
+        }
     }
 
     private var label: String {

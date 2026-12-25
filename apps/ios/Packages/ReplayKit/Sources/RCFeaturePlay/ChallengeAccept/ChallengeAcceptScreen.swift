@@ -90,7 +90,7 @@ struct ChallengeAcceptView: View {
     private func creatorNote(_ c: Challenge, _ state: JoinState) -> RCPlayerNote {
         let side = ChallengeCopy.side(ChallengeCopy.creatorSide(c))
         if case .started = state { return RCPlayerNote(side) }
-        return RCPlayerNote("\(side) · waiting for you", pulses: true)
+        return RCPlayerNote("\(side) · waiting", pulses: true)
     }
 
     @ViewBuilder private func words(_ c: Challenge, _ state: JoinState) -> some View {

@@ -48,7 +48,7 @@ enum QueueCopy {
     }
 
     static func colorWish(_ color: ColorChoice) -> String {
-        color.side.map { "You play \($0.title)" } ?? "Colour picked at the match"
+        color.side.map { "You play \($0.title)" } ?? "Random colour"
     }
 
     static func held(_ seconds: Int?) -> String {

@@ -141,7 +141,7 @@ private struct HubOpponentStrip: View {
             RCAvatarView(opponent.initials, size: RCSize.avatarM, look: .ink).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 0) {
                 HStack(alignment: .firstTextBaseline, spacing: RCSpacing.s6) {
-                    Text(verbatim: "vs \(opponent.name)").rcTextStyle(RCType.navTitle).foregroundStyle(RCColor.text)
+                    Text(verbatim: "vs \(opponent.name)").rcTextStyle(RCType.navTitle, capped: false).foregroundStyle(RCColor.text)
                     Text(verbatim: clock).rcTextStyle(RCType.axis).foregroundStyle(RCColor.textSoft)
                 }
                 Text(verbatim: opponent.note).rcTextStyle(RCType.caption).foregroundStyle(RCColor.textSoft)

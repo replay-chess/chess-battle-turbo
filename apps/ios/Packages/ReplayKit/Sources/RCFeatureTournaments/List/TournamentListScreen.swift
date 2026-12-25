@@ -22,6 +22,7 @@ struct TournamentListView: View {
     @Environment(\.screenActive) private var isActive
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.rcReduceMotion) private var reduceMotion
+    @State private var isHeaderVisible = true
 
     var body: some View {
         GeometryReader { screen in
@@ -38,6 +39,8 @@ struct TournamentListView: View {
             }
         }
         .background(RCColor.bg)
+        // The bar takes over the name when the big one has scrolled away.
+        .topBarTitle(isHeaderVisible ? "" : "Tournaments")
         .topBarTrailing {
             RCIconButton(.copyLink, label: "Join With an Invite Link", kind: .ghost) { model.isAskingForInvite = true }
                 .accessibilityIdentifier("tournaments-invite")
@@ -63,6 +66,10 @@ struct TournamentListView: View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 0, pinnedViews: .sectionHeaders) {
                 RCPageHeader("Tournaments")
+                    .onGeometryChange(for: Bool.self) { place in
+                        place.bounds(of: .scrollView).map { $0.minY < place.size.height / 2 } ?? true
+                    } action: { isHeaderVisible = $0 }
+                    .onDisappear { isHeaderVisible = false }
                 Section {
                     content(isWide: isWide).padding(.horizontal, RCSpacing.screenMargin).padding(.vertical, RCSpacing.s12)
                 } header: {
