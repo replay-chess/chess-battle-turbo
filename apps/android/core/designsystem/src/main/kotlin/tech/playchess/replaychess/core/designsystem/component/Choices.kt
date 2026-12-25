@@ -18,8 +18,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.relocation.BringIntoViewRequester
-import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -27,10 +25,15 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -312,23 +315,36 @@ fun <T> RcTabs(
     line: Boolean = true,
 ) {
     val colors = RcTheme.colors
+    // Only the row moves. A request to bring a tab into view would also scroll the page around it.
+    val scroll = rememberScrollState()
+    var chosen by remember { mutableStateOf<IntRange?>(null) }
+    val margin = with(LocalDensity.current) { sidePadding.roundToPx() }
+    LaunchedEffect(chosen, scroll.viewportSize, scroll.maxValue, margin) {
+        val place = chosen ?: return@LaunchedEffect
+        val end = place.last + margin * 2 - scroll.viewportSize
+        if (place.first < scroll.value) scroll.animateScrollTo(place.first) else if (end > scroll.value) scroll.animateScrollTo(end)
+    }
     Row(
         modifier
             .fillMaxWidth()
             .then(if (line) Modifier.rcEdges(colors.border, bottom = true) else Modifier)
-            .horizontalScroll(rememberScrollState())
+            .horizontalScroll(scroll)
             .selectableGroup()
             .padding(horizontal = sidePadding),
         horizontalArrangement = Arrangement.spacedBy(gap),
     ) {
         tabs.forEach { tab ->
             val on = tab.value == selected
-            val intoView = remember { BringIntoViewRequester() }
-            LaunchedEffect(on) { if (on) intoView.bringIntoView() }
             val source = remember { MutableInteractionSource() }
             Row(
                 Modifier
-                    .bringIntoViewRequester(intoView)
+                    .then(
+                        if (on) {
+                            Modifier.onPlaced { it.positionInParent().x.toInt().let { x -> chosen = x..x + it.size.width } }
+                        } else {
+                            Modifier
+                        },
+                    )
                     .heightIn(min = RcSize.subNav)
                     .then(if (on) Modifier.rcEdges(colors.accent, bottom = true, width = RcStroke.rule) else Modifier)
                     .selectable(

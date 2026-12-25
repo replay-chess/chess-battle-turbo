@@ -1,7 +1,13 @@
 package tech.playchess.replaychess.core.designsystem
 
+import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -40,6 +46,7 @@ import tech.playchess.replaychess.core.designsystem.component.RcOption
 import tech.playchess.replaychess.core.designsystem.component.RcSegmented
 import tech.playchess.replaychess.core.designsystem.component.RcSettingsRow
 import tech.playchess.replaychess.core.designsystem.component.RcStepper
+import tech.playchess.replaychess.core.designsystem.component.RcTabs
 import tech.playchess.replaychess.core.designsystem.component.RcTag
 import tech.playchess.replaychess.core.designsystem.component.RcTextField
 import tech.playchess.replaychess.core.designsystem.haptic.LocalRcHaptics
@@ -154,5 +161,28 @@ class ComponentTest {
         compose.onNodeWithText("Flip board").performClick()
         compose.onNodeWithText("Take back").assertIsNotEnabled().performClick()
         assertEquals(listOf("closed", "flip"), log)
+    }
+
+    @Test
+    fun `tabs show the chosen one and leave the page where it is`() {
+        val page = ScrollState(0)
+        val names = listOf("By phase", "Clock", "Openings", "Strengths", "Endgames")
+        var selected by mutableStateOf("Endgames")
+        show {
+            Column(Modifier.size(100.dp, 300.dp).verticalScroll(page)) {
+                Spacer(Modifier.height(500.dp))
+                RcTabs(names.map { RcOption(it, it) }, selected, { selected = it })
+                Spacer(Modifier.height(500.dp))
+            }
+        }
+        compose.waitForIdle()
+        assertEquals(0, page.value)
+        fun place(name: String) = compose.onNodeWithText(name).getUnclippedBoundsInRoot()
+        assertTrue(place("Endgames").right <= 100.dp)
+        assertTrue(place("By phase").left < 0.dp)
+        selected = "By phase"
+        compose.waitForIdle()
+        assertTrue(place("By phase").left >= 0.dp)
+        assertEquals(0, page.value)
     }
 }
