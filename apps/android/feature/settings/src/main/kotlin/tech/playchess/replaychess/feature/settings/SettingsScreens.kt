@@ -21,11 +21,18 @@ import tech.playchess.replaychess.feature.settings.account.ExportSaver
 import tech.playchess.replaychess.feature.settings.connected.ConnectedAccounts
 import tech.playchess.replaychess.feature.settings.connected.LichessInBrowser
 import tech.playchess.replaychess.feature.settings.connected.LichessPage
+import tech.playchess.replaychess.feature.settings.legal.LegalScreen
 import tech.playchess.replaychess.feature.settings.list.SettingsScreen
 import tech.playchess.replaychess.feature.settings.look.AppearanceSettings
 import tech.playchess.replaychess.feature.settings.look.BoardSettings
 import tech.playchess.replaychess.feature.settings.look.PieceSettings
 import tech.playchess.replaychess.feature.settings.look.SoundSettings
+import tech.playchess.replaychess.feature.settings.notifications.NotificationSettings
+import tech.playchess.replaychess.feature.settings.support.BlockedPlayersScreen
+import tech.playchess.replaychess.feature.settings.support.ContactScreen
+import tech.playchess.replaychess.feature.settings.support.HelpScreen
+import tech.playchess.replaychess.feature.settings.support.HowWeGradeScreen
+import tech.playchess.replaychess.feature.settings.training.TrainingSettings
 import java.util.Optional
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -37,6 +44,11 @@ internal class SettingsScreens @Inject constructor() : FeatureScreens {
         screen<AppRoute.Settings> { SettingsScreen() }
         // The page of the membership belongs to the feature that sells it.
         for (section in SettingsSection.entries - SettingsSection.Membership) settings(section) { SettingsSectionPage(section) }
+        screen<AppRoute.BlockedPlayers> { BlockedPlayersScreen() }
+        screen<AppRoute.Help> { HelpScreen(it.anchor) }
+        screen<AppRoute.Contact> { ContactScreen(it) }
+        screen<AppRoute.HowWeGrade> { HowWeGradeScreen() }
+        screen<AppRoute.Legal> { LegalScreen(it.document) }
     }
 }
 
@@ -49,7 +61,8 @@ internal fun SettingsSectionPage(section: SettingsSection) = when (section) {
     SettingsSection.Appearance -> AppearanceSettings()
     SettingsSection.Connected -> ConnectedAccounts()
     SettingsSection.Account -> AccountSettings()
-    SettingsSection.Training, SettingsSection.Notifications -> Unit
+    SettingsSection.Training -> TrainingSettings()
+    SettingsSection.Notifications -> NotificationSettings()
     SettingsSection.Membership -> Unit
 }
 

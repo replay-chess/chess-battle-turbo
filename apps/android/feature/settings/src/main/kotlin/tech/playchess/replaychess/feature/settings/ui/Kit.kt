@@ -3,6 +3,7 @@ package tech.playchess.replaychess.feature.settings.ui
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -26,6 +27,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -81,12 +83,13 @@ internal fun SettingsPage(
     title: String,
     modifier: Modifier = Modifier,
     gap: Dp = RcSpacing.s24,
+    scroll: ScrollState = rememberScrollState(),
     actions: (@Composable RowScope.() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     PageBar(title, actions)
     Column(
-        modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()),
+        modifier.fillMaxSize().imePadding().verticalScroll(scroll),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Column(
@@ -266,4 +269,11 @@ internal fun SettingsLinkRow(title: String, modifier: Modifier = Modifier, note:
 ) {
     SettingsWords(title, Modifier.weight(1f), note)
     RcIconImage(RcIcon.RowChevron, size = 14.dp, tint = RcTheme.colors.textSoft)
+}
+
+/** Wider than the page by its [margin] on both sides: a row that scrolls sideways ends at the edge of the screen. */
+internal fun Modifier.edgeToEdge(margin: Dp): Modifier = layout { measurable, constraints ->
+    val more = margin.roundToPx() * 2
+    val placeable = measurable.measure(constraints.copy(minWidth = constraints.maxWidth + more, maxWidth = constraints.maxWidth + more))
+    layout(constraints.maxWidth, placeable.height) { placeable.place(-more / 2, 0) }
 }

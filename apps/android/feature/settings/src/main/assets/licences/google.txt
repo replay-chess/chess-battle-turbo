@@ -1,0 +1,3 @@
+Google Play services, Google Play Billing and Google sign-in are libraries of Google LLC. They are used under the Android Software Development Kit License Agreement:
+
+https://developer.android.com/studio/terms.html
