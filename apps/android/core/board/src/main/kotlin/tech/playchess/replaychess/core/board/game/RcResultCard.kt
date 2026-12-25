@@ -1,9 +1,9 @@
 package tech.playchess.replaychess.core.board.game
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -23,18 +23,22 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import tech.playchess.replaychess.core.designsystem.component.RcAction
+import tech.playchess.replaychess.core.designsystem.component.RcArtImage
 import tech.playchess.replaychess.core.designsystem.component.RcButton
 import tech.playchess.replaychess.core.designsystem.component.RcButtonRow
 import tech.playchess.replaychess.core.designsystem.component.RcButtonSize
 import tech.playchess.replaychess.core.designsystem.component.RcButtonVariant
 import tech.playchess.replaychess.core.designsystem.component.RcText
 import tech.playchess.replaychess.core.designsystem.component.rcEdges
+import tech.playchess.replaychess.core.designsystem.generated.RcArt
 import tech.playchess.replaychess.core.designsystem.generated.RcColors
 import tech.playchess.replaychess.core.designsystem.generated.RcIcon
 import tech.playchess.replaychess.core.designsystem.generated.RcSpacing
 import tech.playchess.replaychess.core.designsystem.generated.RcTextRole
+import tech.playchess.replaychess.core.designsystem.theme.RC_TALL_FONT_SCALE
 import tech.playchess.replaychess.core.designsystem.theme.RcTheme
 
 /** How the game ended for the person who looks at it. */
@@ -54,6 +58,15 @@ enum class RcResultOutcome(internal val title: String) {
         Defeat -> colors.bad
         Draw, Cancelled, Watched, Neutral -> colors.textSoft
     }
+
+    /** Only a result of one's own has a picture. */
+    internal val art: RcArt?
+        get() = when (this) {
+            Victory -> RcArt.ResultWin
+            Defeat -> RcArt.ResultLoss
+            Draw -> RcArt.ResultDraw
+            Cancelled, Watched, Neutral -> null
+        }
 }
 
 /**
@@ -88,14 +101,18 @@ fun RcResultCard(
             Modifier.weight(1f, fill = false).fillMaxWidth().verticalScroll(scroll).padding(RcSpacing.s16),
             verticalArrangement = Arrangement.spacedBy(RcSpacing.s12),
         ) {
-            Column(
-                Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
-                verticalArrangement = Arrangement.spacedBy(RcSpacing.s6),
-            ) {
-                RcText(outcome.title, RcTextRole.Overline, color = outcome.color(colors))
-                RcText(title, RcTextRole.Result, Modifier.semantics { heading() }, color = colors.text)
-                if (method != null) RcText(method, RcTextRole.Body, color = colors.textSoft)
-                if (rating != null) RcText(rating, RcTextRole.Rating, color = colors.text)
+            Row(horizontalArrangement = Arrangement.spacedBy(RcSpacing.s12), verticalAlignment = Alignment.CenterVertically) {
+                Column(
+                    Modifier.weight(1f).semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
+                    verticalArrangement = Arrangement.spacedBy(RcSpacing.s6),
+                ) {
+                    RcText(outcome.title, RcTextRole.Overline, color = outcome.color(colors))
+                    RcText(title, RcTextRole.Result, Modifier.semantics { heading() }, color = colors.text)
+                    if (method != null) RcText(method, RcTextRole.Body, color = colors.textSoft)
+                    if (rating != null) RcText(rating, RcTextRole.Rating, color = colors.text)
+                }
+                // Large text needs the whole width.
+                if (LocalDensity.current.fontScale < RC_TALL_FONT_SCALE) outcome.art?.let { RcArtImage(it, size = ART) }
             }
             slots()
         }
@@ -114,13 +131,14 @@ fun RcResultCard(
     }
 }
 
+private val ART = 72.dp
+
 @Composable
 private fun ResultActions(primary: RcAction?, actions: List<RcControl>, insets: Boolean) {
     val colors = RcTheme.colors
     Column(
         Modifier
             .fillMaxWidth()
-            .background(colors.bg)
             .rcEdges(colors.border, top = true)
             .then(if (insets) Modifier.navigationBarsPadding() else Modifier)
             .padding(horizontal = RcSpacing.screenMargin, vertical = RcSpacing.s8),

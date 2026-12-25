@@ -66,6 +66,8 @@ private fun configureLint(lint: Lint) {
     lint.disable += setOf("GradleDependency", "NewerVersionAvailable", "AndroidGradlePluginVersion", "OldTargetApi")
     // The palette, the pieces and the sounds are generated as whole sets. R8 leaves the unused ones out of the store build.
     lint.disable += "UnusedResources"
+    // The 3D art is generated too: two ids may share a picture, and mdpi phones scale the hdpi one.
+    lint.disable += setOf("IconDuplicates", "IconMissingDensityFolder")
 }
 
 /** Java 17 bytecode, and a warning in our code fails the build. While you work: `-Prc.werror=false`. */
