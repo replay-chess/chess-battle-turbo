@@ -43,6 +43,8 @@ scripts/run-sim.sh --release                                       # gives the s
 | A short message | `@Environment(\.toasts) var toasts`, `toasts?.show("Link copied.", kind: .success)`. Several wait for each other and all are seen. Messages about the same thing share an id and replace each other: `toasts?.show(RCToast("Illegal: the knight is pinned", id: "game"))`. `seconds:` for another time, `toasts?.dismiss(id:)` when the thing is over |
 | Pictures | `RCAvatarView`, or `LazyImage` of NukeUI. `AsyncImage` shows nothing in fixture mode |
 | Paywall, other screens | `navigator.showPaywall(…)`, `navigator.push(…)`, `.present(…)`, `.open(path:)` |
+| No connection | `@Environment(\.isOffline)`. The chip under the top bar of a tab, and the sheet behind it with what still works, are the shell's |
+| Ask for notifications | `navigator.present(.notificationPrompt(.reviewComplete))` at the end of a review, `.bankAdd` after a mistake was saved, `.challenge` and `.settings` from a button. The shell knows whether it may ask now; nothing else may lead to the system's question |
 
 Components of RCDesign (every one with all its states: `scripts/screenshot.sh --route /dev/gallery/<page>`, pages in `RCBoard/Gallery/RCGallery.swift`):
 
@@ -67,6 +69,7 @@ scripts/test.sh --ui                 # UI tests; --ui ShellUITests/testTabsKeepT
 scripts/test.sh --mac [filter]       # package tests on the Mac
 scripts/test.sh --package [targets]  # package tests in the simulator (snapshots, UIKit)
 scripts/live-check.sh O P            # the whole app against a real server
+scripts/live-shell.sh A              # links, background, restart, notifications against a real server
 ```
 
 The scripts print only our own warnings, errors and test results; the full log is in `~/.config/replay-chess/build/native/logs/`. On the shared Mac they build and lease simulators through `farm` (ARCHITECTURE §5.2).
@@ -128,6 +131,7 @@ The shell gives every screen its ground, its top bar and the room for both bars 
 | `-RCConsent ask` | fixture mode shows the privacy question, as after an install |
 | `-RCServer local` | the server on this Mac, `http://localhost:3100`, instead of the dev site. Live games stay on the dev game server |
 | `-RCSocket <name>` | fixture mode plays only this socket story |
+| `-RCShell <name>` | fixture mode, moments without a recorded answer: `ended`, `reconnects`, `pushDenied`, `closed`, `closedLate`, `broken`, `limited`, `challenged` (`ReplayChess/App/Debug.swift`) |
 
 Without `-RCFixtures` and `-RCServer` the app talks to the dev site. The environment value `RC_SIGN_IN_TICKET` (from a script, `SIMCTL_CHILD_RC_SIGN_IN_TICKET` for `simctl launch`) signs in with a one-time ticket of Clerk's Backend API, after signing out whoever is there; the dev secret stays on the Mac (`docs/native/analysis/02` §12.2).
 
@@ -137,6 +141,14 @@ Without `-RCFixtures` and `-RCServer` the app talks to the dev site. The environ
 
 ## Links
 
-`replaychess://…`, `tech.playchess.app://…` and https links of `www.playchess.tech` (and of the dev host in Debug and Staging) go through `LinkRouter`. A link that arrives before sign-in is kept and opened afterwards. Universal links need `/.well-known/apple-app-site-association` on both hosts, with the team id.
+`replaychess://…`, `tech.playchess.app://…` and https links of `www.playchess.tech` (and of the dev host in Debug and Staging) go through `LinkRouter`. A link that arrives before sign-in is kept and opened afterwards. One of ours that names nothing (a bad id) shows "Page Not Found"; an address that only the web has opens in the system's browser, never inside the app. Universal links need `/.well-known/apple-app-site-association` on both hosts, with the team id.
 
     xcrun simctl openurl booted "replaychess://train/bank"
+
+In UI tests `XCUIDevice.shared.system.open(url)` opens a link in the running app; `XCUIApplication.open(url)` ends the app first.
+
+## Coming back
+
+- From the background: the same screen; the socket closes by itself after ten seconds without a game and comes back at once.
+- After the system ended the app: the tabs and their screens of the last three hours (`AppPlace`), only for the same person. After the person closed the app by hand: Home.
+- After the session ended by itself: a sheet says so, and the same person comes back to the screen they were on.

@@ -123,6 +123,10 @@ struct AppModelTests {
         bundleID: "invalid", version: "1.0.0", build: "1")
 
     private func app(_ scenario: String, asksConsent: Bool = false) async throws -> AppModel {
+        try await parts(scenario, asksConsent: asksConsent).app
+    }
+
+    private func parts(_ scenario: String, asksConsent: Bool = false) async throws -> (app: AppModel, data: FixtureData) {
         let data = try FixtureData(scenario, config: config, speed: 1000)
         if asksConsent { data.layer.prefs.updateDevice { $0.consent = nil } }
         let services = AppServices(data, realtime: RealtimeConnection.fixtures(scenario), push: FixturePush())
@@ -135,7 +139,52 @@ struct AppModelTests {
             if !["maintenance", "maintenance-soon", "update-available", "update-required"].contains(scenario) { break }
         }
         app.updateRoot()
-        return app
+        return (app, data)
+    }
+
+    private func until(_ condition: () -> Bool) async throws {
+        for _ in 0..<600 where !condition() { try await Task.sleep(for: .milliseconds(5)) }
+        #expect(condition())
+    }
+
+    @Test("a session that ends by itself: the sheet, and the way back to the same screen", arguments: [true, false])
+    func ended(keepsPlace: Bool) async throws {
+        let (app, data) = try await parts("member-default")
+        let ref = try #require(app.services.session.me?.user.ref)
+        app.navigator.open(.mistakeBank())
+        try await data.auth.signOut()
+        try await until { app.services.session.state == .signedOut }
+        app.updateRoot()
+        #expect(app.navigator.root == .signedOut)
+        #expect(app.ended == EndedSession(ref: ref, route: .mistakeBank()))
+        #expect(app.ended?.title == "Mistake Bank")
+        app.closeEndedSession(keepsPlace: keepsPlace)
+        #expect(app.ended == nil)
+        data.auth.signIn(as: ref)
+        try await until { app.services.session.me != nil }
+        app.updateRoot()
+        #expect(app.navigator.root == .main)
+        #expect(app.navigator.topRoute == (keepsPlace ? .mistakeBank() : .home))
+        // It is used once.
+        app.navigator.switchTab(.home)
+        app.updateRoot()
+        #expect(app.navigator.topRoute == .home)
+    }
+
+    @Test("a link that waits for the sign-in is more than the old place")
+    func linkBeforePlace() async throws {
+        let (app, data) = try await parts("member-default")
+        let ref = try #require(app.services.session.me?.user.ref)
+        app.navigator.open(.mistakeBank())
+        try await data.auth.signOut()
+        try await until { app.services.session.state == .signedOut }
+        app.updateRoot()
+        app.open(URL(string: "replaychess://games")!)
+        data.auth.signIn(as: ref)
+        try await until { app.services.session.me != nil }
+        app.updateRoot()
+        #expect(app.navigator.topRoute.name == "games")
+        #expect(app.ended == nil)
     }
 
     @Test("planned work closes the app, and what works offline stays within reach")
