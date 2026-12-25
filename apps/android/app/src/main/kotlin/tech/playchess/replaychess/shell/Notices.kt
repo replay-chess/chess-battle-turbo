@@ -7,6 +7,7 @@ import tech.playchess.replaychess.core.designsystem.component.RcBannerTone
 import java.time.DateTimeException
 import java.time.Duration
 import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneId
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
@@ -20,12 +21,8 @@ internal fun SystemNotice.banner(now: Instant, zone: ZoneId): NoticeBanner? {
     val start = instant(startsAt) ?: return null
     val end = instant(endsAt) ?: return null
     return when (mode) {
-        NoticeMode.Scheduled -> if (now < start && Duration.between(now, start) <= Duration.ofHours(24)) {
-            val day = when (val date = start.atZone(zone).toLocalDate()) {
-                now.atZone(zone).toLocalDate() -> "today"
-                now.atZone(zone).toLocalDate().plusDays(1) -> "tomorrow"
-                else -> "on ${DAY.format(date)}"
-            }
+        NoticeMode.Scheduled -> if (now < end && Duration.between(now, start) <= Duration.ofHours(24)) {
+            val day = dayText(start.atZone(zone).toLocalDate(), now.atZone(zone).toLocalDate())
             val text = "Scheduled maintenance $day at ${clockText(start, zone)}. Games in progress will resume."
             NoticeBanner("$id:scheduled", RcBannerTone.Info, text, canClose = true)
         } else {
@@ -62,6 +59,24 @@ internal fun countdownText(left: Duration): String {
     val seconds = left.seconds.coerceAtLeast(0)
     val (hours, minutes, rest) = Triple(seconds / 3600, seconds / 60 % 60, seconds % 60)
     return if (hours > 0) "%d:%02d:%02d".format(Locale.ROOT, hours, minutes, rest) else "%02d:%02d".format(Locale.ROOT, minutes, rest)
+}
+
+/** How much of the planned time is over, 0 to 1. */
+internal fun SystemNotice.share(now: Instant): Float {
+    val start = instant(startsAt) ?: return 0f
+    val end = instant(endsAt) ?: return 0f
+    val all = Duration.between(start, end).toMillis()
+    return if (all <= 0) 0f else (Duration.between(start, now).toMillis().toFloat() / all).coerceIn(0f, 1f)
+}
+
+/** Only an address that the browser can open safely. */
+internal val SystemNotice.statusPage: String? get() = statusUrl?.takeIf { it.startsWith("https://") }
+
+/** `today`, `tomorrow` or `on Fri 20 Nov`. */
+internal fun dayText(date: LocalDate, today: LocalDate): String = when (date) {
+    today -> "today"
+    today.plusDays(1) -> "tomorrow"
+    else -> "on ${DAY.format(date)}"
 }
 
 internal fun instant(text: String): Instant? = try {

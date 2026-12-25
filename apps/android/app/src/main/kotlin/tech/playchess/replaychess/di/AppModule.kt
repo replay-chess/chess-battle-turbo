@@ -14,6 +14,7 @@ import tech.playchess.replaychess.core.data.service.AnalyticsSink
 import tech.playchess.replaychess.core.data.service.AppConfig
 import tech.playchess.replaychess.core.data.service.Haptics
 import tech.playchess.replaychess.core.data.service.LaunchOptions
+import tech.playchess.replaychess.core.data.service.PushTokenSource
 import tech.playchess.replaychess.core.data.service.SignOutStep
 import tech.playchess.replaychess.core.data.service.SoundPlayer
 import tech.playchess.replaychess.feedback.AppHaptics
@@ -21,6 +22,7 @@ import tech.playchess.replaychess.feedback.AppSounds
 import tech.playchess.replaychess.feedback.PostHogSink
 import tech.playchess.replaychess.launch.LaunchHook
 import tech.playchess.replaychess.pictures.PictureComponents
+import tech.playchess.replaychess.push.PushTokens
 import tech.playchess.replaychess.shell.ShellSignOut
 import javax.inject.Singleton
 
@@ -32,6 +34,8 @@ internal interface AppModule {
     @Binds fun sounds(sounds: AppSounds): SoundPlayer
 
     @Binds fun analytics(analytics: PostHogSink): AnalyticsSink
+
+    @Binds fun pushTokens(tokens: PushTokens): PushTokenSource
 
     @Binds
     @IntoSet
