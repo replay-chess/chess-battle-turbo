@@ -80,6 +80,8 @@ final class StepUpModel {
             offer(second)
             if let first = second.first { await send(first) }
         } catch {
+            // The next code is typed at once, not after six deletes.
+            if method != .password { answer = "" }
             problem = Self.message(error)
         }
     }

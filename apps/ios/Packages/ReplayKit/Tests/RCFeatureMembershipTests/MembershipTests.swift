@@ -109,6 +109,7 @@ struct MembershipCopyTests {
         #expect(none.main == .seePlans)
         // The switch takes every way to buy away.
         #expect(try await copy("lapsed", sells: false).main == nil)
+        #expect(try await copy("lapsed", sells: false).note == "Your games, reviews and Mistake Bank are all still here.")
         #expect(try await copy("non-member", sells: false).main == nil)
         #expect(try await copy("store-member-ios", sells: false).line == "Billed yearly")
     }

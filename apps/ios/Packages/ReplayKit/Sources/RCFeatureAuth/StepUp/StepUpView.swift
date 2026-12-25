@@ -57,7 +57,7 @@ struct StepUpView: View {
                 }
             }
         }
-        .disabled(model.isBusy)
+        // It stays enabled while the code is checked: a disabled field loses the keyboard. The model takes one answer at a time.
         .id(method)
         if let note = model.note, model.problem == nil {
             Text(verbatim: note).rcTextStyle(RCType.ui).foregroundStyle(RCColor.good)

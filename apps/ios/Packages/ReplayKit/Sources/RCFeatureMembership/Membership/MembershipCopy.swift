@@ -148,7 +148,7 @@ struct MembershipCopy: Hashable {
             hasEnded = true
             tone = .neutral
             line = view.periodEnd.map { "Ended on \(long($0))" } ?? "Your membership has ended"
-            note = "\(view.trial.used ? "Your free trial has been used. " : "")Your games, reviews and Mistake Bank are all still here."
+            note = "\(offers && view.trial.used ? "Your free trial has been used. " : "")Your games, reviews and Mistake Bank are all still here."
             isMember = false
             biller = nil
             main = offers ? .renew : nil

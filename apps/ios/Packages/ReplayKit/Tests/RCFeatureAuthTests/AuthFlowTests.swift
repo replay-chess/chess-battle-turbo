@@ -258,6 +258,7 @@ struct StepUpTests {
         model.answer = "111111"
         await model.confirm()
         #expect(model.problem == "That code isn’t right. Check it and try again.")
+        #expect(model.answer.isEmpty, "The next code is typed at once.")
         model.answer = "424242"
         #expect(model.problem == nil)
         await model.confirm()

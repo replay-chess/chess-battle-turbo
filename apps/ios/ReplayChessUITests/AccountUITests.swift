@@ -129,7 +129,7 @@ final class AccountUITests: AccountTestCase {
         let prices = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS '$' OR label CONTAINS[c] 'free trial'"))
         for (route, viewer, id) in [
             ("app:paywall/trial_available", "non-member", "screen-paywall"), ("/settings/membership", "lapsed", "membership-title"),
-            ("app:onboarding/plan", "new-user", "onboarding-next"),
+            ("app:onboarding/plan", "new-user", "plan-notnow"),
         ] {
             launch(route, as: viewer, store: "closed")
             XCTAssertTrue(element(id).waitForExistence(timeout: 10), route)
