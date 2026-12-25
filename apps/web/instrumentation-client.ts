@@ -64,6 +64,10 @@ void loadSentry().then(async (Sentry) => {
     dsn: process.env.NEXT_PUBLIC_SENTRY_DSN,
     // "dev" on the dev deployment, "production" on prod, NODE_ENV locally.
     environment: process.env.NEXT_PUBLIC_APP_ENV || process.env.NODE_ENV || "development",
+    // fix-r24 A: `web@<build id>` (config/build/sentry-release.mjs, inlined by next.config.js), the name the build
+    // uploaded the source maps under; unset locally.
+    // eslint-disable-next-line turbo/no-undeclared-env-vars
+    release: process.env.RC_SENTRY_RELEASE || undefined,
 
     // Session Replay is lazy-loaded below (FIX-1): bundled, it put ~38 kB gzipped of rrweb into every route's first load.
     integrations: [],

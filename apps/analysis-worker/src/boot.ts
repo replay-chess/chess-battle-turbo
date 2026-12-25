@@ -35,7 +35,7 @@ import { OpeningBook } from "./pipeline/openings";
 import { SqlAnalysisStore } from "./pipeline/sql-store";
 import { createProductEvents, type ProductEvents } from "./obs/posthog";
 import { runJob } from "./jobs/runner";
-import { WORKER_VERSION } from "./version";
+import { WORKER_VERSION, workerSentryRelease } from "./version";
 import { createLogger, type Logger } from "./obs/log";
 import { InteractiveEngine, interactiveEngineFactory } from "./engine/interactive";
 import { engineAnalyseRoute } from "./http/routes/engine-analyse";
@@ -119,7 +119,7 @@ export async function bootWorker(env: WorkerEnv, o: WorkerOverrides = {}): Promi
       ? await sentryTelemetry({
           dsn: env.sentryDsn,
           environment: env.appEnv,
-          release: `analysis-worker@${WORKER_VERSION}`,
+          release: workerSentryRelease(),
         })
       : noopTelemetry);
   log.info("worker booting", {

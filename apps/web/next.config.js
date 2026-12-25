@@ -10,6 +10,7 @@ import { sharedChunksWebpack } from "./config/build/shared-chunks.mjs";
 import { appRouteManifestExclude } from "./config/build/sentry-route-manifest.mjs";
 import { cspHeaders } from "./config/build/csp.mjs";
 import { launchVariantOfBuild } from "./config/build/launch-variant.mjs";
+import { webSentryRelease } from "./config/build/sentry-release.mjs";
 import { pwaHeaders, pwaOptions } from "./config/pwa/p11.mjs";
 import { allRedirects, mediaUrlOf } from "./config/redirects/index.mjs";
 import { allRewrites } from "./config/rewrites/index.mjs";
@@ -119,6 +120,8 @@ const nextConfig = {
   env: {
     RC_LAUNCH_VARIANT: launchVariantOfBuild(process.env),
     RC_BUILD_BILLING_PAYWALL: process.env.BILLING_PAYWALL?.trim().toLowerCase() === "off" ? "off" : "on",
+    // fix-r24 A: the Sentry release of this build (`web@<build id>`, config/build/sentry-release.mjs) for Sentry.init.
+    RC_SENTRY_RELEASE: webSentryRelease(process.env) ?? "",
   },
   // One file per phase in config/rewrites/ (the PostHog proxy, unchanged, and P8's LEARN_PUBLIC_V3 switch).
   async rewrites() {
@@ -264,6 +267,9 @@ const withBot = process.env.NEXT_PUBLIC_PUBLIC_V3 === "on" ? withBotId : (/** @t
 export default withSentryConfig(withBot(withMDX(withPWA(nextConfig))), {
   org: "replay-chess-uf",
   project: "replay-chess-web",
+  // fix-r24 A: one release name for the bundles and the source-map upload (`web@<build id>`, the same RC_SENTRY_RELEASE
+  // the Sentry.init calls set). Without a build id it is undefined and the plugin keeps its own detection.
+  release: { name: webSentryRelease(process.env) },
   silent: !process.env.CI,
   widenClientFileUpload: true,
   tunnelRoute: "/monitoring",

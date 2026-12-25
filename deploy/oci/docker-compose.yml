@@ -62,6 +62,8 @@ services:
       - ENGINE_PATH=/usr/local/bin/stockfish
       - EVAL_CACHE_PATH=/data/evalcache/evals.sqlite
       - WS_INTERNAL_URL=http://websocket:3002
+      # fix-r24 A: the deployed image tag (deploy-oci.yml writes it into .env), the worker's Sentry release.
+      - RELEASE_TAG=${RELEASE_TAG:-}
     # APP_ENV=dev, WORKER_DATABASE_URL (role replay_worker), INTERNAL_API_SECRET (ring: wk first, then ws, webwk, opswk;
     # never web or ops, the worker refuses to boot holding them), WORKER_ID=dev-worker, EVAL_CACHE_SEED_URL,
     # SENTRY_DSN, POSTHOG_PROJECT_KEY, POSTHOG_HOST come from .env.worker. Every worker that runs at the same time
