@@ -5,6 +5,7 @@ import android.os.Build
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -52,6 +53,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
@@ -368,7 +370,6 @@ private fun Board(model: CoachModel, modifier: Modifier) {
 @Composable
 private fun Conversation(model: CoachModel, voice: CoachVoice, isExpanded: Boolean?, onExpand: (Boolean) -> Unit, modifier: Modifier) {
     val list = rememberLazyListState()
-    val scope = rememberCoroutineScope()
     val log = remember(list) { LogScroll(list) }
     log.Follow(model)
     Column(modifier.background(RcTheme.colors.surface).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom))) {
@@ -386,37 +387,63 @@ private fun Conversation(model: CoachModel, voice: CoachVoice, isExpanded: Boole
             if (model.phase == CoachModel.Phase.NotReady) item("not-ready") { NotReady(model) }
         }
         val isWriting = model.active != null && model.turns.lastOrNull()?.answer?.sentences?.isNotEmpty() == true
-        Footer(model, onNewAnswer = if (isWriting && !log.follows) ({ scope.launch { log.toEnd() } }) else null)
+        Footer(model, onNewAnswer = if (isWriting && !log.follows) log::follow else null)
     }
 }
 
-/** Keeps the end of the conversation in view while an answer is written, until the person scrolls away from it. */
+/** Keeps the end of the conversation in view, from the first question on, until the person scrolls away from it. */
 private class LogScroll(private val list: LazyListState) {
-    var follows by mutableStateOf(true)
+    var follows by mutableStateOf(false)
         private set
 
+    /** The scroll that goes on is ours, not the person's. */
+    private var isOurs = false
+
     suspend fun toEnd(animated: Boolean = true) {
-        follows = true
+        // What is new has to be laid out first.
+        withFrameNanos { }
         val last = list.layoutInfo.totalItemsCount - 1
         if (last < 0) return
-        // The end of the last one, however long it is.
-        if (animated) list.animateScrollToItem(last, FAR) else list.scrollToItem(last, FAR)
+        isOurs = true
+        try {
+            // The end of the last one, however long it is.
+            if (animated) list.animateScrollToItem(last, FAR) else list.scrollToItem(last, FAR)
+        } finally {
+            isOurs = false
+        }
+    }
+
+    /** Goes to the end, and stays there. */
+    fun follow() {
+        follows = true
     }
 
     @Composable
     fun Follow(model: CoachModel) {
         val isLoaded = model.context != null
-        LaunchedEffect(isLoaded) { if (isLoaded && model.turns.isNotEmpty()) toEnd(animated = false) }
+        LaunchedEffect(isLoaded) {
+            if (isLoaded && model.turns.isNotEmpty()) {
+                toEnd(animated = false)
+                follows = true
+            }
+        }
         LaunchedEffect(this) {
-            snapshotFlow { list.isScrollInProgress }.collect { if (!it) follows = !list.canScrollForward }
+            launch { list.interactionSource.interactions.collect { if (it is DragInteraction.Start) follows = false } }
+            launch {
+                snapshotFlow { list.isScrollInProgress }.collect { isScrolling ->
+                    if (isScrolling) {
+                        if (!isOurs) follows = false
+                    } else if (!list.canScrollForward && model.turns.isNotEmpty()) {
+                        follows = true
+                    }
+                }
+            }
+            snapshotFlow { follows && !list.isScrollInProgress && list.canScrollForward }.collect { if (it) toEnd() }
         }
         val count = remember { mutableIntStateOf(model.turns.size) }
         LaunchedEffect(model.turns.size) {
-            if (model.turns.size > count.intValue && model.active != null) toEnd()
+            if (model.turns.size > count.intValue && model.active != null) follow()
             count.intValue = model.turns.size
-        }
-        LaunchedEffect(this) {
-            snapshotFlow { model.turns.lastOrNull()?.answer }.collect { if (follows && !list.isScrollInProgress && model.turns.isNotEmpty()) toEnd() }
         }
     }
 

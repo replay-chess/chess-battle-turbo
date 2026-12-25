@@ -58,9 +58,11 @@ class ReviewFlowTest {
         wait(hasTestTag("coach-question"))
         compose.onNodeWithTag("coach-question").performTextInput("Why not take the bishop?")
         tap(hasTestTag("coach-send"))
-        wait(hasText("Why not take the bishop?"))
+        wait(hasContentDescription("You asked: Why not take the bishop?"))
+        // The button stops the answer while it comes; then it sends again.
+        wait(hasTestTag("coach-send"))
         wait(hasTestTag("report-answer"))
-        compose.onNode(isHeading() and hasText("Coach")).assertIsDisplayed()
+        compose.onNode(isHeading() and hasText("Ask the coach")).assertIsDisplayed()
     }
 
     private companion object {
