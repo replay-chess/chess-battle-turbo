@@ -60,6 +60,7 @@ import tech.playchess.replaychess.core.designsystem.generated.RcSpacing
 import tech.playchess.replaychess.core.designsystem.generated.RcStroke
 import tech.playchess.replaychess.core.designsystem.generated.RcTextRole
 import tech.playchess.replaychess.core.designsystem.generated.RcMoveGrade
+import tech.playchess.replaychess.core.designsystem.shell.RcTopBarContent
 import tech.playchess.replaychess.core.designsystem.theme.RcTheme
 import java.time.Instant
 import java.time.ZoneId
@@ -78,11 +79,12 @@ internal val isLargeText: Boolean @Composable get() = LocalDensity.current.fontS
 
 // Members only
 
-internal enum class TrainPlace(val offer: String) {
+/** [title]: for the bar of the shell, which says it again when the screen itself is not there. */
+internal enum class TrainPlace(val offer: String, val title: String? = null) {
     Hub("Your mistakes come back as puzzles on a schedule, until you find the right move every time."),
     Session("Your mistakes come back as puzzles on a schedule, until you find the right move every time."),
-    Bank("Every review adds the moments where a better move was there. Each one comes back until you find it."),
-    Weakness("See what costs you points compared with players of your rating, and drill exactly that."),
+    Bank("Every review adds the moments where a better move was there. Each one comes back until you find it.", "Mistake Bank"),
+    Weakness("See what costs you points compared with players of your rating, and drill exactly that.", "Weakness Profile"),
 }
 
 /** The screen for a member, the membership card for anybody else (ruling R12). */
@@ -100,6 +102,7 @@ internal fun GatePage(place: TrainPlace, reason: PaywallReason) {
     // The runner has no bar of the shell.
     val bare = place == TrainPlace.Session
     Column(Modifier.fillMaxSize().then(if (bare) Modifier.background(RcTheme.colors.bg).safeDrawingPadding() else Modifier)) {
+        place.title?.let { RcTopBarContent(it) }
         if (bare) RcTopBar(leading = { RcBackButton("Train", navigator::pop) })
         TrainPage { GateContent(place, reason) }
     }

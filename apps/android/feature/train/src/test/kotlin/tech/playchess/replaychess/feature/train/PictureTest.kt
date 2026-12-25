@@ -264,14 +264,16 @@ class PictureTest(private val look: Look) {
     @Test
     fun themes() = bench {
         val start = SessionStart.Puzzles(pickTheme = true)
-        show(this) { SessionScreen(start, SessionViewModel(start, SavedStateHandle(), kit, starter)) }
+        val model = SessionViewModel(start, SavedStateHandle(), kit, starter)
+        show(this) { SessionScreen(start, model) }
         shoot("themes")
     }
 
     @Test
     fun bank() = bench { scope ->
         val route = AppRoute.MistakeBank()
-        show(this) { BankScreen(route, BankViewModel(route, api, session, analytics, clock, starter, events, scope)) }
+        val model = BankViewModel(route, api, session, analytics, clock, starter, events, scope)
+        show(this) { BankScreen(route, model) }
         shoot("bank")
         compose.onNodeWithTag("bank-filter").performClick()
         shoot("bank-filter")
@@ -280,7 +282,8 @@ class PictureTest(private val look: Look) {
     @Test
     fun emptyBank() = bench("empty") { scope ->
         val route = AppRoute.MistakeBank()
-        show(this) { BankScreen(route, BankViewModel(route, api, session, analytics, clock, starter, events, scope)) }
+        val model = BankViewModel(route, api, session, analytics, clock, starter, events, scope)
+        show(this) { BankScreen(route, model) }
         shoot("bank-empty")
     }
 
@@ -336,7 +339,8 @@ class PictureTest(private val look: Look) {
             api.keep(TrainApi.summary(DAILY), summary)
         }
         val route = AppRoute.SessionSummary(DAILY)
-        show(this) { SummaryScreen(route, SummaryViewModel(route, api, outbox, analytics, haptics)) }
+        val model = SummaryViewModel(route, api, outbox, analytics, haptics)
+        show(this) { SummaryScreen(route, model) }
         shoot("summary")
         swipe("summary")
         shoot("summary-2")

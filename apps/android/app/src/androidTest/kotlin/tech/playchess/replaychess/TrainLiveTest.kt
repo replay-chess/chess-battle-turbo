@@ -3,6 +3,7 @@ package tech.playchess.replaychess
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
+import android.os.ParcelFileDescriptor
 import android.util.Log
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
@@ -150,8 +151,11 @@ class TrainLiveTest {
         say(what)
     }
 
-    private fun airplaneMode(on: Boolean) =
-        automation.executeShellCommand("cmd connectivity airplane-mode ${if (on) "enable" else "disable"}").close()
+    /** Reads to the end: the command is stopped when nobody listens. */
+    private fun airplaneMode(on: Boolean) {
+        val output = automation.executeShellCommand("cmd connectivity airplane-mode ${if (on) "enable" else "disable"}")
+        ParcelFileDescriptor.AutoCloseInputStream(output).use { stream -> say("airplane mode $on ${stream.readBytes().decodeToString()}") }
+    }
 
     private fun shoot(name: String) {
         val folder = File(context.getExternalFilesDir("shots"), options.getString("shots") ?: return)

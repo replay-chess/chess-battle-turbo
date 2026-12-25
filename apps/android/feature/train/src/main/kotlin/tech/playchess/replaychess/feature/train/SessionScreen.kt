@@ -84,7 +84,7 @@ internal fun SessionScreen(
     // Here and not in the runner, because a choice replaces the runner.
     val puzzles = (stage as? SessionStage.Puzzles)?.runner
     if (showsThemes && puzzles != null) {
-        val session = puzzles.state.value.session
+        val session = puzzles.state.collectAsStateWithLifecycle().value.session
         RcSheet({ showsThemes = false }, title = "Choose a Theme", height = RcSheetHeight.Ninety) {
             ThemePicker(session.themes, session.theme?.key) { if (play(it)) showsThemes = false }
         }

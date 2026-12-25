@@ -9,6 +9,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
@@ -60,7 +61,7 @@ class TrainFlowTest {
         see("hub-plan").assertIsDisplayed()
         shoot("hub")
         see("hub-start").performClick()
-        see("trainer-status")
+        see("trainer-hint")
         shoot("runner-1-start")
         see("trainer-hint").performClick()
         see("trainer-note")
@@ -99,11 +100,20 @@ class TrainFlowTest {
         see(hasContentDescription("More for", substring = true)).performClick()
         see(hasText("Remove From Bank"))
         shoot("bank-menu")
+        // The clock of the test runs on until nothing moves: a free clock would close the toast at once.
+        compose.mainClock.autoAdvance = false
         see(hasText("Remove From Bank")).performClick()
-        see(hasText("Undo"))
+        compose.mainClock.advanceTimeBy(1_500)
+        compose.onNodeWithText("Undo").assertIsDisplayed()
         shoot("bank-removed")
-        see(hasText("Undo")).performClick()
+        compose.onNodeWithText("Undo").performClick()
+        compose.mainClock.advanceTimeBy(1_500)
+        compose.mainClock.autoAdvance = true
         see("bank-row").performClick()
+        // On a wide screen a tap shows the position beside the list first.
+        val solve = hasText("Solve This One")
+        see(hasTestTag("trainer-status") or solve)
+        if (compose.onAllNodes(solve).fetchSemanticsNodes().isNotEmpty()) see(solve).performClick()
         see("trainer-status")
         shoot("bank-solve")
     }
@@ -118,6 +128,9 @@ class TrainFlowTest {
         theme.performClick()
         see("trainer-board")
         shoot("puzzle")
+        // The move of the other side has been shown, and the board is the person's.
+        compose.waitUntil(20_000) { compose.onAllNodes(hasText("to move", substring = true)).fetchSemanticsNodes().isNotEmpty() }
+        shoot("puzzle-2")
     }
 
     @Test

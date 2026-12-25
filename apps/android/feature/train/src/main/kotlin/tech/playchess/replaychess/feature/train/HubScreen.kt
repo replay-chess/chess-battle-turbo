@@ -16,7 +16,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -65,6 +68,7 @@ import tech.playchess.replaychess.core.designsystem.component.RcLoadFailure
 import tech.playchess.replaychess.core.designsystem.component.RcOfflineChip
 import tech.playchess.replaychess.core.designsystem.component.RcProgressBar
 import tech.playchess.replaychess.core.designsystem.component.RcPullToRefresh
+import tech.playchess.replaychess.core.designsystem.component.RcSheet
 import tech.playchess.replaychess.core.designsystem.component.RcSkeleton
 import tech.playchess.replaychess.core.designsystem.component.RcSkeletonRegion
 import tech.playchess.replaychess.core.designsystem.component.RcSkeletonRow
@@ -91,6 +95,7 @@ internal fun HubScreen(model: HubViewModel = hiltViewModel()) {
     val navigator = LocalNavigator.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val scope = rememberCoroutineScope()
+    var showsStreak by rememberSaveable { mutableStateOf(false) }
     FollowLoad(model.today)
     LaunchedEffect(model, lifecycle) { lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { model.watchTheClock() } }
 
@@ -104,16 +109,7 @@ internal fun HubScreen(model: HubViewModel = hiltViewModel()) {
     }
     val actions = HubActions(
         startOpenings = { start(model::startOpenings) },
-        openStreak = {
-            state.value?.let { value ->
-                overlays.sheet("Your Streak") {
-                    StreakSheet(value.streak) {
-                        overlays.closeSheet()
-                        navigator.push(AppRoute.Profile(tab = ProfileTab.Milestones))
-                    }
-                }
-            }
-        },
+        openStreak = { showsStreak = true },
         open = { href, target ->
             model.clicked(target)
             navigator.open(href)
@@ -123,6 +119,14 @@ internal fun HubScreen(model: HubViewModel = hiltViewModel()) {
             navigator.push(route)
         },
     )
+    state.value?.takeIf { showsStreak }?.let { value ->
+        RcSheet({ showsStreak = false }, title = "Your Streak") {
+            StreakSheet(value.streak) {
+                showsStreak = false
+                navigator.push(AppRoute.Profile(tab = ProfileTab.Milestones))
+            }
+        }
+    }
     Column(Modifier.fillMaxSize()) {
         RcPullToRefresh(model::refresh, Modifier.weight(1f)) {
             BoxWithConstraints(Modifier.fillMaxSize()) {

@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
@@ -215,6 +216,8 @@ internal fun TrainerStatus(text: String, color: Color, modifier: Modifier = Modi
     style = RcTheme.type.uiStrong.copy(fontSize = 20.sp, color = color),
     maxLines = if (isLargeText) Int.MAX_VALUE else 1,
     overflow = TextOverflow.Ellipsis,
+    // "Watch the last move…" beside the rating on a small phone.
+    autoSize = if (isLargeText) null else TextAutoSize.StepBased(minFontSize = 13.sp, maxFontSize = 20.sp, stepSize = 1.sp),
 )
 
 /** What the coach says about the move: a round C, the words, "Verified" when the engine checked them. */
