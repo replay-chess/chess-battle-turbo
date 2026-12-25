@@ -74,7 +74,7 @@ export function appBuildOf(sha: string | undefined): string {
 /** The super properties of this tab now (browser only; on the server it returns the neutral values). */
 export function currentSuperProps(signedIn: boolean, memberState: MemberState = "unknown"): SuperProps {
   const appEnv = process.env.NEXT_PUBLIC_APP_ENV || process.env.NODE_ENV || "development";
-  const appBuild = appBuildOf(process.env.NEXT_PUBLIC_VERCEL_GIT_COMMIT_SHA);
+  const appBuild = appBuildOf(process.env.NEXT_PUBLIC_BUILD_ID || process.env.NEXT_PUBLIC_VERCEL_GIT_COMMIT_SHA);
   if (typeof window === "undefined") {
     return {
       app_env: appEnv,

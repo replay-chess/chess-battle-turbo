@@ -284,7 +284,7 @@ export function pwaV3Options(env = process.env) {
   const kill = env.SW_KILL_SWITCH === "1";
   const switches = p11SwitchesOf(env);
   const maintenancePage = existsSync(path.join(WEB_DIR, "app/(system)/maintenance/page.tsx"));
-  const revision = env.NEXT_PUBLIC_VERCEL_GIT_COMMIT_SHA || env.VERCEL_GIT_COMMIT_SHA || String(Date.now());
+  const revision = env.NEXT_PUBLIC_BUILD_ID || env.NEXT_PUBLIC_VERCEL_GIT_COMMIT_SHA || env.VERCEL_GIT_COMMIT_SHA || String(Date.now());
   // A navigation answered by NetworkOnly (no timeout: a slow page is waited for, a 5xx is shown as the server sent it).
   // A fetch that rejects goes to RECOVER_NAVIGATION (worker/navigation.ts: retries while the browser is online, then the
   // precached /offline page); because the route has its own handlerDidError, next-pwa adds no second fallback.

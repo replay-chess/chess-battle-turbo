@@ -171,7 +171,8 @@ export function appEnvName(env: Env = currentDeps.env): AppEnvName {
 
 /** The deployed commit, the same value the client sends as x-rc-build (lib/api/client.ts BUILD_ID). */
 export function serverBuildId(env: Env = currentDeps.env): string {
-  return env.VERCEL_GIT_COMMIT_SHA || env.NEXT_PUBLIC_VERCEL_GIT_COMMIT_SHA || "dev";
+  // fix-r22 D: an explicit NEXT_PUBLIC_BUILD_ID first (CLI deploys carry no git SHA), as lib/api/client.ts BUILD_ID.
+  return env.NEXT_PUBLIC_BUILD_ID || env.VERCEL_GIT_COMMIT_SHA || env.NEXT_PUBLIC_VERCEL_GIT_COMMIT_SHA || "dev";
 }
 
 /** Next's data cache (unstable_cache) through the seam, for route handlers' public data (openings). */
