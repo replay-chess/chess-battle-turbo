@@ -89,8 +89,10 @@ import tech.playchess.replaychess.feature.review.shared.swipeSteps
 
 /** RV8: your game and the legend's from the same position. */
 @Composable
-internal fun CompareScreen(route: AppRoute.LegendCompare) {
-    val model = hiltViewModel<CompareModel, CompareModel.Factory> { it.create(route) }
+internal fun CompareScreen(route: AppRoute.LegendCompare) = CompareScreen(hiltViewModel<CompareModel, CompareModel.Factory> { it.create(route) })
+
+@Composable
+internal fun CompareScreen(model: CompareModel) {
     val navigator = LocalNavigator.current
     LifecycleResumeEffect(model) { onPauseOrDispose { model.narration?.pause() } }
     Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))) {

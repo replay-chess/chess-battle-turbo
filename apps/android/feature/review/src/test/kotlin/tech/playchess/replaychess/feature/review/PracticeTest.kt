@@ -14,9 +14,9 @@ import tech.playchess.replaychess.core.chess.rules.Move
 import tech.playchess.replaychess.core.chess.rules.Side
 import tech.playchess.replaychess.core.data.api.ApiError
 import tech.playchess.replaychess.core.data.api.ApiErrorCode
-import tech.playchess.replaychess.core.data.model.HintQuestion
 import tech.playchess.replaychess.core.data.model.AiPermission
 import tech.playchess.replaychess.core.data.model.AiPreferences
+import tech.playchess.replaychess.core.data.model.HintQuestion
 import tech.playchess.replaychess.core.data.model.Preferences
 import tech.playchess.replaychess.core.data.route.AppRoute
 import tech.playchess.replaychess.core.data.route.PracticeStart

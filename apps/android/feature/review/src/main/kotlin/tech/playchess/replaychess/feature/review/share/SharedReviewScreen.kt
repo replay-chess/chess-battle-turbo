@@ -182,8 +182,10 @@ internal val SharedReview.meta: String
     }
 
 @Composable
-internal fun SharedReviewScreen(route: AppRoute.SharedReview) {
-    val model = hiltViewModel<SharedReviewModel, SharedReviewModel.Factory> { it.create(route.code) }
+internal fun SharedReviewScreen(route: AppRoute.SharedReview) = SharedReviewScreen(hiltViewModel<SharedReviewModel, SharedReviewModel.Factory> { it.create(route.code) })
+
+@Composable
+internal fun SharedReviewScreen(model: SharedReviewModel) {
     val leave = LocalNavigator.current.let { navigator -> RcAction("Go Back", onClick = navigator::pop) }
     ReviewWindow("Shared Review") {
         when (val phase = model.phase) {

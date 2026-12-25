@@ -169,8 +169,9 @@ private fun Verified() = Row(
 
 @Composable
 private fun Buttons(answer: CoachAnswer, actions: TurnActions) = FlowRow(
-    // The words of a control button stand under the text above them.
-    Modifier.offset(x = -RcSpacing.buttonPaddingControl),
+    // A box stands under the text above it; so does the drawing of an icon, whose box is not to be seen.
+    if (actions.retry == null && actions.drawing == null) Modifier.offset(x = -RcSpacing.buttonPaddingControl) else Modifier,
+    Arrangement.spacedBy(RcSpacing.s4),
     Arrangement.spacedBy(RcSpacing.s4),
     itemVerticalAlignment = Alignment.CenterVertically,
 ) {

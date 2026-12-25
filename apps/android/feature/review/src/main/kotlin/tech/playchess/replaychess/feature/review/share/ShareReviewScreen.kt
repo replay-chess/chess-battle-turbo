@@ -78,8 +78,10 @@ import java.io.ByteArrayOutputStream
 
 /** RV6: share a review. */
 @Composable
-internal fun ShareReviewScreen(route: AppRoute.ReviewShare) {
-    val model = hiltViewModel<ShareReviewModel, ShareReviewModel.Factory> { it.create(route.ref) }
+internal fun ShareReviewScreen(route: AppRoute.ReviewShare) = ShareReviewScreen(hiltViewModel<ShareReviewModel, ShareReviewModel.Factory> { it.create(route.ref) })
+
+@Composable
+internal fun ShareReviewScreen(model: ShareReviewModel) {
     val navigator = LocalNavigator.current
     ReviewWindow("Share Analysis") {
         when (val phase = model.phase) {

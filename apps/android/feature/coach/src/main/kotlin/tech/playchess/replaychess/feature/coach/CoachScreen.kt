@@ -142,8 +142,10 @@ import tech.playchess.replaychess.core.designsystem.theme.RcTheme
 
 /** RV9 and RV10: questions about one game, or in general. */
 @Composable
-internal fun CoachScreen(link: CoachLink) {
-    val model = hiltViewModel<CoachModel, CoachModel.Factory> { it.create(link) }
+internal fun CoachScreen(link: CoachLink) = CoachScreen(hiltViewModel<CoachModel, CoachModel.Factory> { it.create(link) })
+
+@Composable
+internal fun CoachScreen(model: CoachModel) {
     val navigator = LocalNavigator.current
     val overlays = LocalRcOverlays.current
     val voice = rememberCoachVoice()
@@ -303,6 +305,7 @@ internal fun coachBoard(size: DpSize): Dp {
 
 private val ConversationMin = 264.dp
 private val PanelWidth = 440.dp
+private val ChipWidth = 320.dp
 
 /** The room above what the keyboard will take, and above the navigation bar. */
 @OptIn(ExperimentalLayoutApi::class)
@@ -315,7 +318,7 @@ private fun Stage(content: @Composable (size: DpSize, isWide: Boolean) -> Unit) 
 @Composable
 private fun CoachStage(model: CoachModel, voice: CoachVoice) = Stage { size, isWide ->
     // Large words need the room more than the board does; the button brings it back.
-    val isLarge = LocalDensity.current.fontScale >= 1.4f
+    val isLarge = isLargeText()
     /** The conversation has the whole height, the board is away. */
     var isExpanded by rememberSaveable { mutableStateOf(isLarge) }
     if (isWide) {
@@ -689,11 +692,16 @@ private fun Chips(model: CoachModel, isOnline: Boolean) {
                     focus.clearFocus()
                     model.ask(suggestion)
                 },
+                // A scrolling row has no width of its own; without a limit a chip has no room for its words.
+                modifier = Modifier.widthIn(max = ChipWidth),
                 enabled = model.canAsk && isOnline,
             )
         }
     }
 }
+
+@Composable
+private fun isLargeText(): Boolean = LocalDensity.current.fontScale >= 1.4f
 
 @Composable
 private fun Composer(model: CoachModel, isOnline: Boolean) {
@@ -706,6 +714,7 @@ private fun Composer(model: CoachModel, isOnline: Boolean) {
     Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(RcSpacing.s4)) {
         Row(horizontalArrangement = Arrangement.spacedBy(RcSpacing.s8), verticalAlignment = Alignment.Bottom) {
             val label = if (model.isGeneral) "Ask about your games" else "Ask about this position"
+            val isLarge = isLargeText()
             RcTextArea(
                 model.draft,
                 label,
@@ -718,7 +727,12 @@ private fun Composer(model: CoachModel, isOnline: Boolean) {
                         if (isEnter && event.type == KeyEventType.KeyDown && canSend) send()
                         isEnter
                     },
-                placeholder = if (isOnline) label else "Needs a connection",
+                placeholder = when {
+                    !isOnline -> if (isLarge) "Offline" else "Needs a connection"
+                    // The long one would end in the middle.
+                    isLarge -> "Ask"
+                    else -> label
+                },
                 minLines = 1,
                 maxLines = 4,
             )

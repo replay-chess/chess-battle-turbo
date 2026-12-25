@@ -71,8 +71,10 @@ import tech.playchess.replaychess.feature.review.shared.look
 
 /** RV5: the end of a review, and what to do with it. */
 @Composable
-internal fun CompleteScreen(route: AppRoute.ReviewComplete) {
-    val model = hiltViewModel<CompleteModel, CompleteModel.Factory> { it.create(route.ref) }
+internal fun CompleteScreen(route: AppRoute.ReviewComplete) = CompleteScreen(hiltViewModel<CompleteModel, CompleteModel.Factory> { it.create(route.ref) })
+
+@Composable
+internal fun CompleteScreen(model: CompleteModel) {
     val navigator = LocalNavigator.current
     LifecycleResumeEffect(model) {
         model.load()
@@ -95,7 +97,7 @@ internal fun CompleteScreen(route: AppRoute.ReviewComplete) {
                     "The Analysis Isn’t Ready Yet",
                     "Come back when every move is graded.",
                     icon = RcIcon.TabReview,
-                    action = RcAction("Open the Review") { navigator.replace(AppRoute.Review(route.ref)) },
+                    action = RcAction("Open the Review") { navigator.replace(AppRoute.Review(model.ref)) },
                 )
             }
             CompleteModel.Phase.Missing -> StagePage {

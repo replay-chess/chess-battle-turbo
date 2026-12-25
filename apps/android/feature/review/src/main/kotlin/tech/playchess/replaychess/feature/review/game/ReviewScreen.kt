@@ -101,8 +101,10 @@ import tech.playchess.replaychess.feature.review.shared.swipeSteps
 
 /** RV2, RV3 and RV4: a game with its grades, the analysis while it runs, and the key moments. */
 @Composable
-internal fun ReviewScreen(route: AppRoute.Review) {
-    val model = hiltViewModel<ReviewModel, ReviewModel.Factory> { it.create(route) }
+internal fun ReviewScreen(route: AppRoute.Review) = ReviewScreen(hiltViewModel<ReviewModel, ReviewModel.Factory> { it.create(route) })
+
+@Composable
+internal fun ReviewScreen(model: ReviewModel) {
     val services = LocalAppServices.current
     val overlays = LocalRcOverlays.current
     LifecycleStartEffect(model) {

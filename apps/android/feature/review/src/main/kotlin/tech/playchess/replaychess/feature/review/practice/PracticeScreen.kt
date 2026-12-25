@@ -44,6 +44,7 @@ import tech.playchess.replaychess.core.board.RcBoard
 import tech.playchess.replaychess.core.board.game.BoardEdge
 import tech.playchess.replaychess.core.board.game.RcControl
 import tech.playchess.replaychess.core.board.game.RcControlBar
+import tech.playchess.replaychess.core.board.game.RcMoveOverline
 import tech.playchess.replaychess.core.board.game.RcMoveProse
 import tech.playchess.replaychess.core.board.game.RcPlayer
 import tech.playchess.replaychess.core.board.game.RcPlayerBar
@@ -96,8 +97,10 @@ import tech.playchess.replaychess.feature.review.shared.targetsOf
 
 /** RV11: a position played on against the engine. */
 @Composable
-internal fun PracticeScreen(route: AppRoute.Practice) {
-    val model = hiltViewModel<PracticeModel, PracticeModel.Factory> { it.create(route) }
+internal fun PracticeScreen(route: AppRoute.Practice) = PracticeScreen(hiltViewModel<PracticeModel, PracticeModel.Factory> { it.create(route) })
+
+@Composable
+internal fun PracticeScreen(model: PracticeModel) {
     val navigator = LocalNavigator.current
     val services = LocalAppServices.current
     val phase = model.phase
@@ -180,20 +183,18 @@ private fun Stage(model: PracticeModel, context: PracticeContext, session: Pract
         footer = { Controls(model, context, session) },
         footerHeight = RcSize.controlBar,
         isPlayed = true,
+        // A new hint stands first and the panel goes back to its top: a small phone has room for little else.
+        place = session.hint,
     ) {
         val colors = RcTheme.colors
+        Hint(session)
         Column(verticalArrangement = Arrangement.spacedBy(RcSpacing.s4)) {
-            context.fromLabel?.let { RcMoveProse(it, RcTextRole.Tag, color = colors.textSoft) }
+            context.fromLabel?.let { RcMoveOverline(it) }
             RcMoveProse(context.title, RcTextRole.Heading, Modifier.semantics { heading() }, color = colors.text)
             RcText(session.intro, RcTextRole.ButtonSecondary, color = colors.textSoft)
         }
         Status(session)
         if (!isOnline && model.hasCoach) RcText(PracticeText.OFFLINE, RcTextRole.Ui, color = colors.textSoft)
-        session.hint?.let { hint ->
-            ReviewNote(NoteTone.Plain, Modifier.testTag("practice-hint").semantics { liveRegion = LiveRegionMode.Polite }) {
-                RcMoveProse(hint.text, RcTextRole.ButtonSecondary, color = colors.text)
-            }
-        }
         context.planLine?.let { CoachBlock(it) }
         if (session.game.line.size > 0) Moves(session)
     }
@@ -243,6 +244,14 @@ private fun Board(session: PracticeSession, orientation: Side, size: Dp) {
         label = session.boardLabel,
         onEvent = { if (it is BoardEvent.Move) session.play(it.move.uci) },
     )
+}
+
+@Composable
+private fun Hint(session: PracticeSession) {
+    val hint = session.hint ?: return
+    ReviewNote(NoteTone.Plain, Modifier.testTag("practice-hint").semantics { liveRegion = LiveRegionMode.Polite }) {
+        RcMoveProse(hint.text, RcTextRole.ButtonSecondary, color = RcTheme.colors.text)
+    }
 }
 
 @Composable

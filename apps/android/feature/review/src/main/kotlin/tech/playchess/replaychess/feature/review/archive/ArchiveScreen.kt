@@ -83,8 +83,10 @@ import tech.playchess.replaychess.feature.review.shared.isLargeText
 
 /** RV1, My Games: the first screen of the Review tab. */
 @Composable
-internal fun ArchiveScreen(route: AppRoute.Games) {
-    val model = hiltViewModel<ArchiveModel, ArchiveModel.Factory> { it.create(route.filter) }
+internal fun ArchiveScreen(route: AppRoute.Games) = ArchiveScreen(hiltViewModel<ArchiveModel, ArchiveModel.Factory> { it.create(route.filter) })
+
+@Composable
+internal fun ArchiveScreen(model: ArchiveModel) {
     LifecycleResumeEffect(model) {
         model.shown()
         onPauseOrDispose { }
@@ -292,7 +294,8 @@ private fun Who(row: GameRow, isLarge: Boolean, modifier: Modifier) {
         }
         Row(horizontalArrangement = Arrangement.spacedBy(RcSpacing.s6), verticalAlignment = Alignment.CenterVertically) {
             if (note.isBusy) RcSpinner(size = RcSize.iconTag, color = colors.textSoft)
-            RcText(note.text, RcTextRole.Ui, color = colors.textSoft, maxLines = lines)
+            // Two lines on a narrow phone: the number of the move stands at the end.
+            RcText(note.text, RcTextRole.Ui, color = colors.textSoft, maxLines = maxOf(lines, 2))
         }
     }
 }
