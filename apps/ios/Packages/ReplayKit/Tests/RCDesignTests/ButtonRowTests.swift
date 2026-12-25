@@ -14,8 +14,10 @@ struct ButtonRowTests {
         #expect(RCButtonRow.widths([400], in: 316, spacing: 8) == nil)
         #expect(RCButtonRow.widths([], in: 316, spacing: 8) == [])
         // One main button takes the room that is left.
-        #expect(RCButtonRow.widths([100, 80], in: 308, spacing: 8, main: 0) == [220, 80])
-        #expect(RCButtonRow.widths([60, 180], in: 308, spacing: 8, main: 1) == [60, 240])
+        let room = 2 * (RCSpacing.buttonPaddingSecondary - RCSpacing.s6)
+        #expect(RCButtonRow.widths([100, 80], in: 308, spacing: 8, main: 0) == [220 - room, 80 + room])
+        #expect(RCButtonRow.widths([60, 180], in: 308, spacing: 8, main: 1) == [60 + room, 240 - room])
+        #expect(RCButtonRow.widths([200, 90], in: 308, spacing: 8, main: 0) == [205, 95])
         #expect(RCButtonRow.widths([200, 120], in: 308, spacing: 8, main: 0) == nil)
         #expect(RCButtonRow.widths([100], in: 308, spacing: 8, main: 0) == [308])
         #expect(RCButtonRow.widths([], in: 308, spacing: 8, main: 0) == [])

@@ -18,6 +18,9 @@ public struct RCButtonRow: Layout {
         self.main = main
     }
 
+    /// What a button that hugs its title has more than one that fills its place.
+    private static let sideRoom = 2 * (RCSpacing.buttonPaddingSecondary - RCSpacing.s6)
+
     /// The widths of the buttons in one row, or nil when they go below each other.
     static func widths(_ ideals: [CGFloat], in width: CGFloat, spacing: CGFloat, main: Int? = nil) -> [CGFloat]? {
         guard let widest = ideals.max() else { return [] }
@@ -25,9 +28,11 @@ public struct RCButtonRow: Layout {
         let place = width - spacing * (count - 1)
         if let main, ideals.indices.contains(main) {
             let rest = place - ideals.reduce(0, +)
-            var widths = ideals
-            widths[main] += rest
-            return rest < -0.5 ? nil : widths
+            guard rest >= -0.5 else { return nil }
+            let side = min(sideRoom, max(0, rest) / count)
+            var widths = ideals.map { $0 + side }
+            widths[main] = ideals[main] + rest - side * (count - 1)
+            return widths
         }
         // Half a point of tolerance: a width that was measured must fit when it is proposed again.
         if widest <= place / count + 0.5 { return ideals.map { _ in place / count } }
