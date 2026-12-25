@@ -15,6 +15,7 @@ import org.junit.Rule
 import org.junit.Test
 import tech.playchess.replaychess.core.chess.lesson.CheckpointOutcome
 import tech.playchess.replaychess.core.chess.lesson.LessonPhase
+import tech.playchess.replaychess.core.chess.lesson.LessonRun
 import tech.playchess.replaychess.core.data.api.ApiError
 import tech.playchess.replaychess.core.data.api.ApiErrorCode
 import tech.playchess.replaychess.core.data.api.LearnApi
@@ -322,6 +323,19 @@ class LessonTest {
         assertEquals("17.Rd8# · 1–0", LessonWords.ending(opera))
         assertEquals("Final position: Rd8 is checkmate.", LessonWords.finalBoard(opera))
         assertEquals("That’s it", "That's it".curly())
+    }
+
+    @Test
+    fun `a step back to an answered question still says something`() {
+        var run = LessonRun.start(opera.script(), "run", 0)
+        while (!run.isGuessing) run = run.next(0)
+        run = run.show(0).next(0)
+        assertEquals(26, run.ply)
+        assertTrue(LessonWords.coach(run, run.view).startsWith("Black takes back"))
+        run = run.previous()
+        assertEquals("", run.view.text, "the web shows nothing here")
+        assertTrue(LessonWords.coach(run, run.view).startsWith("Correct: Rxd7"))
+        assertTrue(LessonWords.coach(run.previous(), run.previous().view).startsWith("The rook joins the guard"))
     }
 
     @Test

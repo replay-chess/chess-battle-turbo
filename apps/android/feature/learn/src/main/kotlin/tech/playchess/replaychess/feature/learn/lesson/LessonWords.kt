@@ -6,9 +6,11 @@ import tech.playchess.replaychess.core.chess.lesson.CheckpointOutcome
 import tech.playchess.replaychess.core.chess.lesson.LessonChallenge
 import tech.playchess.replaychess.core.chess.lesson.LessonCounts
 import tech.playchess.replaychess.core.chess.lesson.LessonResume
+import tech.playchess.replaychess.core.chess.lesson.LessonRun
 import tech.playchess.replaychess.core.chess.lesson.LessonScript
 import tech.playchess.replaychess.core.chess.lesson.LessonSignal
 import tech.playchess.replaychess.core.chess.lesson.LessonText
+import tech.playchess.replaychess.core.chess.lesson.LessonView
 import tech.playchess.replaychess.core.data.model.CheckpointResult
 import tech.playchess.replaychess.core.data.model.Lesson
 import tech.playchess.replaychess.core.data.model.LessonEvent
@@ -111,6 +113,13 @@ internal object LessonWords {
         val event = lesson.event.trim()
         return LearnText.line(lesson.legend.short, if (year in event) event else "$event $year".trim())
     }
+
+    /**
+     * What the coach says. A step back to a question that is answered has no narration of its own in most lessons (the web
+     * shows nothing there): the words of the answer say what the move did.
+     */
+    fun coach(run: LessonRun, view: LessonView): String =
+        view.text.ifEmpty { run.script.stepAt(run.ply)?.checkpoint?.correctText.orEmpty() }.curly()
 
     /** "17.Rd8# · 1–0": under the last board. */
     fun ending(lesson: Lesson): String {

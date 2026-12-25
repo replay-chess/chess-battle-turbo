@@ -332,19 +332,21 @@ private fun Coach(lesson: Lesson, run: LessonRun, view: LessonView, actions: Les
     val colors = RcTheme.colors
     Column(modifier.fillMaxWidth(), Arrangement.spacedBy(RcSpacing.sheetGap)) {
         if (view.challenge.total > 0) Challenge(view.challenge)
-        Row(horizontalArrangement = Arrangement.spacedBy(RcSpacing.s12)) {
-            RcAvatarView(lesson.legend.name, size = RcSize.avatarS, style = RcAvatarStyle.Ink)
-            val words = view.text.curly() to (run.phase == LessonPhase.WRONG)
-            Crossfade(
-                words,
-                Modifier
-                    .weight(1f)
-                    .padding(top = RcSpacing.s4)
-                    .testTag("lesson-text")
-                    .semantics { if (view.isAnnounced) liveRegion = LiveRegionMode.Polite },
-                RcMotion.coachSentence.spec(RcTheme.reduceMotion),
-                label = "coach",
-            ) { (text, isWrong) -> RcText(text, RcTextRole.Body, color = if (isWrong) colors.bad else colors.text) }
+        val said = LessonWords.coach(run, view)
+        if (said.isNotEmpty()) {
+            Row(horizontalArrangement = Arrangement.spacedBy(RcSpacing.s12)) {
+                RcAvatarView(lesson.legend.name, size = RcSize.avatarS, style = RcAvatarStyle.Ink)
+                Crossfade(
+                    said to (run.phase == LessonPhase.WRONG),
+                    Modifier
+                        .weight(1f)
+                        .padding(top = RcSpacing.s4)
+                        .testTag("lesson-text")
+                        .semantics { if (view.isAnnounced) liveRegion = LiveRegionMode.Polite },
+                    RcMotion.coachSentence.spec(RcTheme.reduceMotion),
+                    label = "coach",
+                ) { (text, isWrong) -> RcText(text, RcTextRole.Body, color = if (isWrong) colors.bad else colors.text) }
+            }
         }
         if (run.isGuessing) {
             LearnButtons(
