@@ -127,18 +127,6 @@ extension MilestoneItem {
         default: nil
         }
     }
-
-    /// Stands where the picture is not in the app.
-    var symbol: RCIcon {
-        switch kind {
-        case "RATING_PEAK": .star
-        case "LEGEND_SET", "MATE_LIKE_LEGEND": .tabLearn
-        case "TOURNAMENT_PODIUM": .tournaments
-        case _ where kind.hasPrefix("STREAK_"): .streak
-        case _ where kind.hasPrefix("BANK_FIXED_"): .mistakeBank
-        default: .tabReview
-        }
-    }
 }
 
 extension RCType {

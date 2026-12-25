@@ -74,7 +74,7 @@ struct MilestoneRow: View {
         } else if let art = isReached ? item.art : .milestoneLocked, art.isAvailable {
             art.image.resizable().scaledToFit()
         } else {
-            Rectangle().fill(RCColor.fill).overlay { item.symbol.scaled(size: RCSize.iconTab).foregroundStyle(RCColor.text) }
+            Rectangle().fill(RCColor.fill).overlay { RCIcon.star.scaled(size: RCSize.iconTab).foregroundStyle(RCColor.text) }
         }
     }
 }

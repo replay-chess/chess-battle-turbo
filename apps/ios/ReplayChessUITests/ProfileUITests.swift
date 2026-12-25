@@ -27,6 +27,13 @@ final class ProfileUITests: XCTestCase {
         button.tap()
     }
 
+    private func keep(_ name: String) {
+        let picture = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        picture.name = name
+        picture.lifetime = .keepAlways
+        add(picture)
+    }
+
     private func assertText(_ text: String, file: StaticString = #filePath, line: UInt = #line) {
         let found = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
         XCTAssertTrue(found.waitForExistence(timeout: 10), "\(text) is not on screen", file: file, line: line)
@@ -62,6 +69,22 @@ final class ProfileUITests: XCTestCase {
         app.buttons["topbar-back"].firstMatch.tap()
         tap("Leave")
         XCTAssertFalse(name.waitForExistence(timeout: 2))
+    }
+
+    /// The simulator's own library has photos.
+    func testChoosingAPhoto() throws {
+        launch("/profile/edit")
+        tap("Choose Photo")
+        let photo = app.images.matching(NSPredicate(format: "identifier CONTAINS 'PXG' OR label BEGINSWITH 'Photo'")).firstMatch
+        try XCTSkipUnless(photo.waitForExistence(timeout: 20), "this simulator shows no photos")
+        photo.tap()
+        assertText("Drag and pinch")
+        keep("crop")
+        tap("Use Photo")
+        assertText("You have unsaved changes.")
+        keep("crop-used")
+        tap("Save Changes")
+        assertText("Profile saved")
     }
 
     func testReportThenBlockThenUndo() {
