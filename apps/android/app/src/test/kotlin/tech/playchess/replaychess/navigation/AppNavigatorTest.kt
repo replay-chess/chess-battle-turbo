@@ -4,7 +4,9 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import tech.playchess.replaychess.core.data.route.AppRoute
 import tech.playchess.replaychess.core.data.route.AppTab
+import tech.playchess.replaychess.core.data.route.ClockPreset
 import tech.playchess.replaychess.core.data.route.LinkTarget
+import tech.playchess.replaychess.core.data.route.NotificationEntry
 import tech.playchess.replaychess.core.data.route.PaywallReason
 import tech.playchess.replaychess.core.data.route.RouteParser
 import kotlin.test.Test
@@ -49,6 +51,19 @@ class AppNavigatorTest {
         navigator.push(AppRoute.WeaknessProfile())
         navigator.switchTab(AppTab.Train)
         assertEquals(AppRoute.Train, navigator.current.route)
+    }
+
+    @Test
+    fun `a first screen that is asked for again is told so`() {
+        val learn = AppTab.Learn
+        navigator.switchTab(learn)
+        navigator.push(AppRoute.Legend("mikhail-tal"))
+        assertEquals(0, navigator.timesReopened(learn))
+        val first = navigator.allEntries.first { it.route == learn.root }
+        navigator.push(learn.root)
+        assertEquals(first, navigator.current)
+        assertEquals(1, navigator.timesReopened(learn))
+        assertEquals(0, navigator.timesReopened(AppTab.Train))
     }
 
     @Test
@@ -140,8 +155,95 @@ class AppNavigatorTest {
         assertEquals(AppRoute.Home, navigator.current.route)
         navigator.openFromOutside("javascript:alert(1)")
         assertEquals(AppRoute.Home, navigator.current.route)
-        navigator.openFromOutside("/blog")
+        assertNull(navigator.below(navigator.current))
+        navigator.openFromOutside("https://www.playchess.tech/blog")
         assertIs<LinkTarget.SitePage>(navigator.outsideLinks.first())
+        assertEquals(AppRoute.Home, navigator.current.route)
+    }
+
+    @Test
+    fun `a dead link says so, from the web and with our own scheme`() {
+        navigator.openFromOutside("https://www.playchess.tech/train/nothing/here")
+        assertIs<AppRoute.NotFound>(navigator.current.route)
+        navigator.openFromOutside("replaychess://nowhere")
+        assertEquals(AppRoute.NotFound("nowhere"), navigator.current.route)
+        // It is not worth a second look after the app was closed.
+        assertEquals(listOf<AppRoute>(AppRoute.Home), routes(AppNavigator(links, navigator.save())))
+    }
+
+    @Test
+    fun `a push message of a newer server opens Home`() {
+        navigator.openFromPush("/train/bank?view=due")
+        assertEquals(AppTab.Train, navigator.tab)
+        for (link in listOf("/train/nothing/here", "/blog", "", "https://evil.example/train")) {
+            navigator.openFromPush(link)
+            assertEquals(AppRoute.Home, navigator.current.route, link)
+        }
+    }
+
+    @Test
+    fun `a tap on the tab whose first screen is open is counted`() {
+        navigator.switchTab(AppTab.Train)
+        assertEquals(0, navigator.reselects(AppTab.Train))
+        navigator.push(AppRoute.MistakeBank())
+        navigator.switchTab(AppTab.Train)
+        assertEquals(0, navigator.reselects(AppTab.Train))
+        navigator.switchTab(AppTab.Train)
+        assertEquals(1, navigator.reselects(AppTab.Train))
+        assertEquals(0, navigator.reselects(AppTab.Home))
+    }
+
+    @Test
+    fun `the same person comes back to the same place after a session that ended by itself`() {
+        fun ended() = AppNavigator(links).apply {
+            moveGate(Gate.Open, "ann")
+            switchTab(AppTab.Train)
+            push(AppRoute.MistakeBank())
+            keepPlace("ann")
+            moveGate(Gate.SignedOut)
+        }
+        val same = AppNavigator(links, ended().save())
+        assertEquals(AppRoute.MistakeBank(), same.placeRoute)
+        same.moveGate(Gate.Open, "ann")
+        assertEquals(listOf(AppRoute.Home, AppRoute.Train, AppRoute.MistakeBank()), routes(same))
+        assertNull(same.placeRoute)
+
+        val other = ended()
+        other.moveGate(Gate.Open, "ben")
+        assertEquals(listOf<AppRoute>(AppRoute.Home), routes(other))
+        val chosen = ended().apply { forgetPlace() }
+        chosen.moveGate(Gate.Open, "ann")
+        assertEquals(listOf<AppRoute>(AppRoute.Home), routes(chosen))
+    }
+
+    @Test
+    fun `a screen can only suggest the question about notifications`() = runTest {
+        navigator.moveGate(Gate.Open)
+        val question = AppRoute.NotificationPrompt(NotificationEntry.ReviewComplete)
+        navigator.present(question)
+        assertNull(navigator.sheet)
+        assertEquals(question, navigator.questions.first())
+        navigator.present(AppRoute.AccountMenu)
+        assertFalse(navigator.ask(question))
+        navigator.closeSheet()
+        assertTrue(navigator.ask(question))
+        assertEquals(question, navigator.sheet)
+        navigator.push(AppRoute.Game("g1"))
+        assertFalse(navigator.ask(question))
+        // In the settings the person has asked for it.
+        navigator.pop()
+        navigator.present(AppRoute.NotificationPrompt(NotificationEntry.Settings))
+        assertIs<AppRoute.NotificationPrompt>(navigator.sheet)
+    }
+
+    @Test
+    fun `a search for an opponent does not start again after the end of the process`() {
+        navigator.moveGate(Gate.Open)
+        navigator.switchTab(AppTab.Play)
+        navigator.push(AppRoute.Queue(ClockPreset.entries.first()))
+        val back = AppNavigator(links, navigator.save())
+        assertEquals(AppTab.Play, back.tab)
+        assertEquals(AppTab.Play.root, back.current.route)
     }
 
     @Test

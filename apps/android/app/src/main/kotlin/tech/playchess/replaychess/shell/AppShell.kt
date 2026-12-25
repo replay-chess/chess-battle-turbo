@@ -1,130 +1,229 @@
 package tech.playchess.replaychess.shell
 
 import androidx.activity.compose.LocalActivity
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.tappableElement
+import androidx.compose.foundation.layout.windowInsetsBottomHeight
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.dp
 import tech.playchess.replaychess.core.board.model.LocalBoardStyle
 import tech.playchess.replaychess.core.data.nav.LocalNavigator
+import tech.playchess.replaychess.core.data.route.AppRoute
 import tech.playchess.replaychess.core.data.route.RouteChrome
 import tech.playchess.replaychess.core.data.route.chrome
 import tech.playchess.replaychess.core.data.service.LocalAppServices
-import tech.playchess.replaychess.core.designsystem.component.RcBanner
+import tech.playchess.replaychess.core.designsystem.component.RcTabBar
+import tech.playchess.replaychess.core.designsystem.component.RcToastHost
+import tech.playchess.replaychess.core.designsystem.generated.RcMotion
+import tech.playchess.replaychess.core.designsystem.generated.RcSize
+import tech.playchess.replaychess.core.designsystem.generated.RcSpacing
 import tech.playchess.replaychess.core.designsystem.haptic.LocalRcHaptics
 import tech.playchess.replaychess.core.designsystem.haptic.RcHaptics
 import tech.playchess.replaychess.core.designsystem.shell.LocalRcOverlays
+import tech.playchess.replaychess.core.designsystem.shell.LocalRcToastInsets
+import tech.playchess.replaychess.core.designsystem.shell.LocalRcToasts
 import tech.playchess.replaychess.core.designsystem.shell.RcToast
+import tech.playchess.replaychess.core.designsystem.shell.RcToastInsets
 import tech.playchess.replaychess.core.designsystem.shell.RcToastKind
 import tech.playchess.replaychess.core.designsystem.theme.RcTheme
 import tech.playchess.replaychess.core.realtime.user.UserToast
 import tech.playchess.replaychess.navigation.Gate
 import tech.playchess.replaychess.navigation.openOutside
-import java.time.Instant
-import java.time.ZoneId
+import tech.playchess.replaychess.shell.cover.SystemCover
+import tech.playchess.replaychess.shell.panel.ConsentCard
 
-/** The screens, the tab bar over them, and everything that floats. */
+/** The screens, the bars around them, and everything that floats. */
 @Composable
 internal fun AppShell(model: ShellViewModel, state: ShellState, haptics: RcHaptics) {
-    val navigator = model.navigator
     val overlays = remember { OverlayState() }
-    val colors = RcTheme.colors
+    val toastInsets = remember { RcToastInsets() }
     CompositionLocalProvider(
         LocalAppServices provides model.services,
-        LocalNavigator provides navigator,
+        LocalNavigator provides model.navigator,
         LocalRcOverlays provides overlays,
+        LocalRcToasts provides overlays.toasts,
+        LocalRcToastInsets provides toastInsets,
         LocalBoardStyle provides state.board,
         LocalRcHaptics provides haptics,
     ) {
+        val navigator = model.navigator
+        val window = LocalWindowInfo.current.containerDpSize
+        val cover = state.cover(navigator.decided, navigator.showsGame)
+        val isOpen = cover == null && navigator.gate == Gate.Open
+        val hasRail = isOpen && window.isWide
+        val hasTabs = isOpen && !window.isWide && navigator.current.route.chrome != RouteChrome.Immersive
+        var consentHeight by remember { mutableStateOf(0.dp) }
         Box(
             Modifier
                 .fillMaxSize()
-                .background(colors.bg)
+                .background(RcTheme.colors.bg)
                 .semantics { testTagsAsResourceId = true },
         ) {
-            // Nothing hides a running game, except a server that does not answer this version any more.
-            val cover = state.cover?.takeIf { it is Cover.Update || !navigator.showsGame }
             // Under a cover the screens keep their state, but nothing reads them out.
-            Box(if (cover == null) Modifier else Modifier.clearAndSetSemantics {}) {
-                ScreenStack(navigator, model.screens, state.user) { ShellBanners(model, state) }
+            Row(if (cover == null) Modifier.fillMaxSize() else Modifier.fillMaxSize().clearAndSetSemantics {}) {
+                if (hasRail) AppRail(model, state)
+                val beside = WindowInsets.safeDrawing.only(WindowInsetsSides.Start)
+                Box(Modifier.weight(1f).fillMaxHeight().then(if (hasRail) Modifier.consumeWindowInsets(beside) else Modifier)) {
+                    // Nobody knows yet whose screens these are.
+                    if (navigator.decided) Screens(model, state, window, consentHeight)
+                    BottomBars(model, state, hasTabs, asksConsent(state, navigator.current.route, isOpen), window) { consentHeight = it }
+                }
             }
-            val tabsVisible = cover == null && navigator.gate == Gate.Open && navigator.current.route.chrome != RouteChrome.Immersive
-            AppTabBar(
-                current = navigator.tab,
-                // The server sends it only while the weakness profile is switched on.
-                trainDot = state.badges.weaknessReady,
-                visible = tabsVisible,
-                onSelect = navigator::switchTab,
-                modifier = Modifier.align(Alignment.BottomCenter),
+            if (cover != null) SystemCover(cover, model, state)
+            // Bars at the bottom reach the edge of the window by themselves.
+            if (!hasTabs && toastInsets.bottom == 0.dp) ButtonsBackground()
+            Toasts(
+                overlays,
+                lift = when {
+                    !isOpen -> 0.dp
+                    navigator.current.route.chrome == RouteChrome.Immersive -> toastInsets.bottom
+                    else -> (if (hasTabs) RcSize.tabBar else 0.dp) + consentHeight
+                },
+                maxWidth = if (window.width >= TabletWidth) RcSize.toastMaxWidthTablet else RcSize.toastMaxWidth,
             )
-            cover?.let { SystemCover(it, onSignOut = model::signOut) }
-            OverlayHost(overlays, aboveTabs = tabsVisible)
         }
-        navigator.sheet?.let { route -> RouteSheet(route, model, state) }
+        RouteSheets(model, state)
+        Overlays(overlays)
+        Messages(model, state, overlays)
     }
+}
 
+/** Landscape windows from here on: a tablet on its side, an unfolded phone. An upright tablet keeps the tab bar, as on the web. */
+private val DpSize.isWide: Boolean get() = width >= 840.dp && width > height
+
+private val TabletWidth = 600.dp
+
+/** The question about analytics comes once, on Home and on nothing else (`11` section 13). */
+private fun asksConsent(state: ShellState, route: AppRoute, isOpen: Boolean): Boolean =
+    isOpen && state.device.consentAnsweredAt == null && route == AppRoute.Home
+
+@Composable
+private fun Screens(model: ShellViewModel, state: ShellState, window: DpSize, consentHeight: Dp) {
+    val navigator = model.navigator
+    // Signed out, the catalogue is open too, without a tab bar.
+    val hasTabs = navigator.gate == Gate.Open && !window.isWide
+    val bars = ShellBars(
+        hasRail = navigator.gate == Gate.Open && window.isWide,
+        bottom = { route -> (if (hasTabs) RcSize.tabBar else 0.dp) + (if (route == AppRoute.Home) consentHeight else 0.dp) },
+        account = { AccountButton(state.user, navigator) },
+        notices = { route -> NoticeArea(route, model, state) },
+    )
+    ScreenStack(navigator, model.screens, bars)
+}
+
+@Composable
+private fun BoxScope.BottomBars(
+    model: ShellViewModel,
+    state: ShellState,
+    hasTabs: Boolean,
+    asksConsent: Boolean,
+    window: DpSize,
+    onConsentHeight: (Dp) -> Unit,
+) = Column(Modifier.align(Alignment.BottomCenter)) {
+    val reduce = RcTheme.reduceMotion
+    val density = LocalDensity.current
+    AnimatedVisibility(
+        visible = asksConsent,
+        modifier = Modifier.onSizeChanged { size -> onConsentHeight(with(density) { size.height.toDp() }) },
+        enter = fadeIn(RcMotion.fade.spec(reduce)),
+        exit = fadeOut(RcMotion.fade.spec(reduce)),
+    ) { ConsentCard(maxHeight = window.height / 2, atEdge = !hasTabs) }
+    AnimatedVisibility(
+        visible = hasTabs,
+        enter = if (reduce) fadeIn(RcMotion.fade.spec(true)) else slideInVertically(RcMotion.sheet.spec(false)) { it },
+        exit = if (reduce) fadeOut(RcMotion.fade.spec(true)) else slideOutVertically(RcMotion.sheet.spec(false)) { it },
+    ) { RcTabBar(tabItems(state.trainDot), model.navigator.tab, model::selectTab) }
+}
+
+/** Behind the three buttons of the system, where a screen scrolls under them. Nothing for a phone with gestures. */
+@Composable
+private fun BoxScope.ButtonsBackground() = Spacer(
+    Modifier
+        .align(Alignment.BottomCenter)
+        .fillMaxWidth()
+        .windowInsetsBottomHeight(WindowInsets.tappableElement)
+        .background(RcTheme.colors.bg.copy(alpha = 0.9f)),
+)
+
+/** @param lift what stands at the bottom of the window, above the navigation bar of the system */
+@Composable
+private fun BoxScope.Toasts(overlays: OverlayState, lift: Dp, maxWidth: Dp) = RcToastHost(
+    overlays.toasts,
+    Modifier
+        .align(Alignment.BottomCenter)
+        .navigationBarsPadding()
+        .padding(bottom = lift)
+        .consumeWindowInsets(PaddingValues(bottom = lift))
+        .imePadding()
+        .padding(horizontal = RcSpacing.screenMargin, vertical = RcSpacing.s12),
+    maxWidth = maxWidth,
+)
+
+/** What comes in while the app runs: news for the person, and links that lead out of it. */
+@Composable
+private fun Messages(model: ShellViewModel, state: ShellState, overlays: OverlayState) {
+    val navigator = model.navigator
     LaunchedEffect(model) {
         model.messages.collect { message ->
             // During a game nothing may lead away from it.
             val action = message.action?.takeIf { !navigator.showsGame }
-            val toast = RcToast(message.text, message.kind.look, action?.label) { action?.let { navigator.push(it.route) } }
-            overlays.toast(toast, message.millis ?: toast.kind.millis)
+            val kind = message.kind.look
+            overlays.toast(
+                RcToast(message.text, kind, action?.label, message.id, message.millis ?: kind.millis) { action?.let { navigator.push(it.route) } },
+            )
         }
     }
-    LaunchedEffect(state.signedIn) {
+    LaunchedEffect(state.user?.ref) {
         // What floats belongs to the person who has just left.
-        if (!state.signedIn) overlays.clear()
+        if (state.user == null) overlays.clear()
     }
-
     val activity = LocalActivity.current
-    val dark by rememberUpdatedState(colors.isDark)
-    val barColor by rememberUpdatedState(colors.bg.toArgb())
     LaunchedEffect(navigator, activity) {
         navigator.outsideLinks.collect { target ->
-            if (activity?.openOutside(target, dark, barColor) != true) {
+            if (activity?.openOutside(target) != true) {
                 overlays.toast(RcToast("No app on this phone can open that link.", RcToastKind.Error))
             }
         }
     }
 }
-
-/** Under the top bar: a notice of the server, or a newer version of the app. Never over a game, which has no top bar. */
-@Composable
-private fun ShellBanners(model: ShellViewModel, state: ShellState) {
-    val notice = remember(state.notice) {
-        state.notice?.banner(Instant.ofEpochMilli(model.services.clock.nowMillis()), ZoneId.systemDefault())
-    }
-    val update = state.newVersion
-    when {
-        notice != null && notice.key !in model.closedNotices -> RcBanner(
-            notice.text,
-            tone = notice.tone,
-            onClose = if (notice.canClose) ({ model.closedNotices += notice.key }) else null,
-        )
-        update != null && NEW_VERSION !in model.closedNotices -> {
-            val openStore = rememberOpenStore()
-            RcBanner(
-                "A new version of ReplayChess is ready.",
-                actionLabel = "Update",
-                onAction = { openStore(update.storeUrl) },
-                onClose = { model.closedNotices += NEW_VERSION },
-            )
-        }
-    }
-}
-
-private const val NEW_VERSION = "new-version"
 
 private val UserToast.Kind.look: RcToastKind
     get() = when (this) {

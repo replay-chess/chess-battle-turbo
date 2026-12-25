@@ -7,8 +7,10 @@ import android.provider.MediaStore
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -21,12 +23,13 @@ import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import tech.playchess.replaychess.core.designsystem.component.RcToastHost
 import tech.playchess.replaychess.core.designsystem.shell.RcDialog
 import tech.playchess.replaychess.core.designsystem.shell.RcToast
 import tech.playchess.replaychess.core.designsystem.shell.RcToastKind
 import tech.playchess.replaychess.core.designsystem.theme.RcTheme
-import tech.playchess.replaychess.shell.OverlayHost
 import tech.playchess.replaychess.shell.OverlayState
+import tech.playchess.replaychess.shell.Overlays
 import kotlin.test.assertEquals
 
 /** The toast, the dialog and the sheet that a screen asks for. Pictures go to Pictures/replaychess-test on the phone. */
@@ -39,7 +42,10 @@ class OverlayTest {
 
     private fun show(dark: Boolean) = compose.setContent {
         RcTheme(dark = dark) {
-            Box(Modifier.fillMaxSize().background(RcTheme.colors.bg)) { OverlayHost(overlays, aboveTabs = true) }
+            Box(Modifier.fillMaxSize().background(RcTheme.colors.bg)) {
+                RcToastHost(overlays.toasts, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(16.dp))
+            }
+            Overlays(overlays)
         }
     }
 
@@ -49,7 +55,7 @@ class OverlayTest {
         show(dark = false)
         // The test clock runs on until nothing moves: a free clock would close the toast at once.
         compose.mainClock.autoAdvance = false
-        overlays.toast(RcToast("Mistake removed from the bank.", RcToastKind.Undo, actionLabel = "Undo", onAction = { undone++ }))
+        compose.runOnIdle { overlays.toast(RcToast("Mistake removed from the bank.", RcToastKind.Undo, actionLabel = "Undo", onAction = { undone++ })) }
         compose.mainClock.advanceTimeBy(1_000)
         compose.onNodeWithText("Mistake removed from the bank.").assertIsDisplayed()
         picture("toast-undo-light")
@@ -63,7 +69,7 @@ class OverlayTest {
     fun toastGoesAwayByItself() {
         show(dark = true)
         compose.mainClock.autoAdvance = false
-        overlays.toast(RcToast("You are offline. Cached pages still work.", RcToastKind.Warning))
+        compose.runOnIdle { overlays.toast(RcToast("You are offline. Cached pages still work.", RcToastKind.Warning)) }
         compose.mainClock.advanceTimeBy(1_000)
         compose.onNodeWithText("You are offline. Cached pages still work.").assertIsDisplayed()
         picture("toast-warning-dark")
@@ -104,6 +110,7 @@ class OverlayTest {
         picture("sheet-dark")
         compose.onNodeWithContentDescription("Close").performClick()
         compose.waitUntil(10_000) { overlays.sheet == null }
+        compose.onNodeWithText("Rapid").assertDoesNotExist()
     }
 
     private fun picture(name: String) {
