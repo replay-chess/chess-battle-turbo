@@ -21,11 +21,13 @@ import { Prisma } from "@repo/db";
 import { installTestDeps } from "../../test/helpers/route-harness";
 import { countQueries } from "../../test/helpers/query-counter";
 import { withCatalogLock } from "../../test/helpers/catalog-lock";
+import { publicOrigin } from "../public-origin";
 
 const url = process.env.TEST_DATABASE_URL;
 if (url) process.env.DATABASE_URL = url;
 
-const BASE = "https://www.playchess.tech";
+// The public origin the sitemaps and robots.txt name (fix-r22: NEXT_PUBLIC_SITE_URL, else the production origin).
+const BASE = publicOrigin();
 const CUID = /^c[a-z0-9]{20,31}$/;
 
 /** In-memory stand-in for Next's Data Cache (unstable_cache semantics: JSON round trip, keyed by keyParts). */
