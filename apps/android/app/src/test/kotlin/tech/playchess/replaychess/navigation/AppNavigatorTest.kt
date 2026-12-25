@@ -204,6 +204,7 @@ class AppNavigatorTest {
         }
         val same = AppNavigator(links, ended().save())
         assertEquals(AppRoute.MistakeBank(), same.placeRoute)
+        assertEquals(AppRoute.MistakeBank(), same.routeAfterSignIn)
         same.moveGate(Gate.Open, "ann")
         assertEquals(listOf(AppRoute.Home, AppRoute.Train, AppRoute.MistakeBank()), routes(same))
         assertNull(same.placeRoute)

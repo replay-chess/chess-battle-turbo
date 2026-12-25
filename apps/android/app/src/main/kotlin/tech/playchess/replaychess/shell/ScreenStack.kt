@@ -43,6 +43,7 @@ import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.scene.Scene
 import androidx.navigation3.ui.NavDisplay
 import androidx.navigationevent.NavigationEvent
+import tech.playchess.replaychess.core.data.nav.LocalIsFirstScreen
 import tech.playchess.replaychess.core.data.nav.LocalTabReselects
 import tech.playchess.replaychess.core.data.nav.ScreenRegistry
 import tech.playchess.replaychess.core.data.route.AppRoute
@@ -117,7 +118,9 @@ private fun ScreenFrame(entry: StackEntry, navigator: AppNavigator, screens: Scr
     }
     val background = Modifier.fillMaxSize().background(RcTheme.colors.bg)
     if (route.chrome == RouteChrome.Immersive) {
-        Box(background) { body() }
+        // Once: on its way out it is on no stack any more.
+        val isFirst = remember { navigator.below(entry) == null }
+        CompositionLocalProvider(LocalIsFirstScreen provides isFirst) { Box(background) { body() } }
         return
     }
     val bar = remember { RcTopBarState() }

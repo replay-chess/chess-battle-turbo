@@ -29,6 +29,7 @@ import tech.playchess.replaychess.core.data.nav.ScreenRegistry
 import tech.playchess.replaychess.core.data.route.AppRoute
 import tech.playchess.replaychess.core.data.route.AppTab
 import tech.playchess.replaychess.core.data.route.RouteParser
+import tech.playchess.replaychess.core.data.route.webPath
 import tech.playchess.replaychess.core.data.service.AppConfig
 import tech.playchess.replaychess.core.data.service.AppServices
 import tech.playchess.replaychess.core.data.service.HapticCue
@@ -137,7 +138,8 @@ class ShellViewModel @Inject constructor(
 
     /** @param keepsPlace false: somebody else signs in, and starts at Home */
     fun closeEndedSession(keepsPlace: Boolean) {
-        if (!keepsPlace) navigator.forgetPlace()
+        // Home has no name on the sign-in screen, and the first page there is the welcome of a new person.
+        if (!keepsPlace) navigator.forgetPlace() else if (navigator.placeRoute == null) navigator.push(AppRoute.SignIn(AppRoute.Home.webPath))
         services.session.forgetEnd()
     }
 

@@ -39,6 +39,8 @@ internal fun NoticeArea(route: AppRoute, model: ShellViewModel, state: ShellStat
     val notice = state.server.notice?.banner(Instant.ofEpochMilli(now), ZoneId.systemDefault())?.takeIf { it.key !in state.device.closedNotices }
     val update = state.server.newVersion?.takeIf { route == AppRoute.Home && it.minVersion != state.device.closedVersion }
     Column(Modifier.background(RcTheme.colors.bg)) {
+        // A payment that failed, from the feature that knows about it.
+        model.screens.notices.forEach { it() }
         if (notice != null) {
             RcBanner(
                 notice.text,

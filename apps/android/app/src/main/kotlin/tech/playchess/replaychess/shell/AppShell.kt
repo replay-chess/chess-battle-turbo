@@ -50,6 +50,7 @@ import tech.playchess.replaychess.core.data.route.AppRoute
 import tech.playchess.replaychess.core.data.route.RouteChrome
 import tech.playchess.replaychess.core.data.route.chrome
 import tech.playchess.replaychess.core.data.service.LocalAppServices
+import tech.playchess.replaychess.core.data.service.LocalStepUp
 import tech.playchess.replaychess.core.designsystem.component.RcTabBar
 import tech.playchess.replaychess.core.designsystem.component.RcToastHost
 import tech.playchess.replaychess.core.designsystem.generated.RcMotion
@@ -78,6 +79,7 @@ internal fun AppShell(model: ShellViewModel, state: ShellState, haptics: RcHapti
     CompositionLocalProvider(
         LocalAppServices provides model.services,
         LocalNavigator provides model.navigator,
+        LocalStepUp provides model.services.stepUp,
         LocalRcOverlays provides overlays,
         LocalRcToasts provides overlays.toasts,
         LocalRcToastInsets provides toastInsets,
@@ -121,6 +123,7 @@ internal fun AppShell(model: ShellViewModel, state: ShellState, haptics: RcHapti
             )
         }
         RouteSheets(model, state)
+        model.screens.layers.forEach { it() }
         Overlays(overlays)
         Messages(model, state, overlays)
     }

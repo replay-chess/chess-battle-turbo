@@ -48,7 +48,7 @@ internal class DebugFixtureWorld @Inject constructor(
     private val api: Lazy<ApiClient>,
     private val preferences: Lazy<PreferencesStore>,
     @AppScope scope: CoroutineScope,
-) : FixtureWorld {
+) : FixtureWorld, FixtureSignIn {
     private val isOffline = options.fixtures == OFFLINE
     private val scenario = requireNotNull(FixtureFiles(context).scenario(if (isOffline) MEMBER else options.fixtures.orEmpty())) {
         "No fixture scenario \"${options.fixtures}\": see packages/native-fixtures/scenarios/index.json"
@@ -84,6 +84,10 @@ internal class DebugFixtureWorld @Inject constructor(
             }
             user.value = if (scenario.session.signedIn) AuthUser.Known(ACCOUNT) else AuthUser.None
         }
+    }
+
+    override fun signIn() {
+        if (scenario.session.userRef != null) user.value = AuthUser.Known(ACCOUNT)
     }
 
     /** What the phone has kept since yesterday. */
@@ -145,8 +149,15 @@ internal class DebugFixtureWorld @Inject constructor(
     }
 }
 
+/** For the double of the sign-in service: the person of the scenario comes back. Without one, as in "signed-out", nothing happens. */
+interface FixtureSignIn {
+    fun signIn()
+}
+
 @Module
 @InstallIn(SingletonComponent::class)
 internal interface DebugFixtureModule {
     @Binds fun world(world: DebugFixtureWorld): FixtureWorld
+
+    @Binds fun signIn(world: DebugFixtureWorld): FixtureSignIn
 }
