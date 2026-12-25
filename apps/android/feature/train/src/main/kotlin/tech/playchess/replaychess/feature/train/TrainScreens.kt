@@ -10,15 +10,12 @@ import tech.playchess.replaychess.core.data.nav.ScreenRegistry
 import tech.playchess.replaychess.core.data.route.AppRoute
 import javax.inject.Inject
 
-/**
- * This module holds the Train hub, Mistake Bank, the runner, summaries, the weakness profile.
- *
- * Screens of [AppRoute.Train], [AppRoute.MistakeBank], [AppRoute.TrainSession], [AppRoute.SessionSummary],
- * [AppRoute.WeaknessProfile].
- * Add each with `registry.screen<…>`; until then the shell shows its placeholder for the route.
- */
+/** The Train tab: the hub, the Mistake Bank, the runner, the summaries and the weakness profile. */
 internal class TrainScreens @Inject constructor() : FeatureScreens {
-    override fun register(registry: ScreenRegistry) = Unit
+    override fun register(registry: ScreenRegistry) = with(registry) {
+        screen<AppRoute.Train> { MembersOnly(TrainPlace.Hub) { HubScreen() } }
+        screen<AppRoute.TrainSession> { route -> MembersOnly(TrainPlace.Session) { SessionScreen(route.start) } }
+    }
 }
 
 @Module

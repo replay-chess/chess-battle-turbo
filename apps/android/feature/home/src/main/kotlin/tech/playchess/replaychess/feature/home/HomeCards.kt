@@ -263,7 +263,7 @@ internal fun BankCard(home: HomeData, model: HomeViewModel, start: (SessionStart
             {
                 model.track("home_bank_cta_clicked", "due" to home.bank.due)
                 when (action) {
-                    HomeText.BankAction.HowItWorks -> navigator.open("/how-we-grade")
+                    HomeText.BankAction.HowItWorks -> navigator.push(AppRoute.HowWeGrade)
                     HomeText.BankAction.Review -> start(SessionStart.Bank(source = SessionSource.Home))
                     HomeText.BankAction.Open -> navigator.push(AppRoute.MistakeBank())
                 }
