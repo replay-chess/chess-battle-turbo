@@ -16,9 +16,9 @@ enum CoachText {
     static func limit(_ quota: CoachQuota) -> String {
         let day = date(quota.resetsAt)
         return switch (quota.period, quota.scope) {
-        case (.trial, .day): "You’ve used today’s trial questions. They reset at midnight in your time zone."
+        case (.trial, .day): "You’ve used today’s trial questions. They reset \(clock(quota.resetsAt))."
         case (.trial, _): "You’ve used the coach questions included in your trial. Full fair use starts with your membership on \(day)."
-        case (_, .day): "You’ve reached today’s fair-use limit for coach questions. It resets at midnight in your time zone."
+        case (_, .day): "You’ve reached today’s fair-use limit for coach questions. It resets \(clock(quota.resetsAt))."
         default: "You’ve reached this month’s fair-use limit for coach questions. It resets on \(day)."
         }
     }
@@ -31,8 +31,17 @@ enum CoachText {
         }
         if left >= 24 * 3600 { return "Fair-use pause · resets \(date(quota.resetsAt))" }
         let minutes = Int(left / 60)
-        let time = quota.resetsAt.formatted(.dateTime.hour(.twoDigits(amPM: .omitted)).minute(.twoDigits).locale(Locale(identifier: "en_GB")))
+        let time = hour(quota.resetsAt)
         return "Fair-use pause · resets \(time) · in " + (minutes >= 60 ? "\(minutes / 60)h \(minutes % 60)m" : "\(minutes)m")
+    }
+
+    /// The day ends where the member's account is, which is not always where the phone is.
+    private static func clock(_ date: Date) -> String {
+        Calendar.current.startOfDay(for: date) == date ? "at midnight in your time zone" : "at \(hour(date))"
+    }
+
+    private static func hour(_ date: Date) -> String {
+        date.formatted(.dateTime.hour(.twoDigits(amPM: .omitted)).minute(.twoDigits).locale(Locale(identifier: "en_GB")))
     }
 
     /// "1 Dec"

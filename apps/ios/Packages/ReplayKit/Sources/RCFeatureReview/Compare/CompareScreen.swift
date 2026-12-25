@@ -64,7 +64,7 @@ struct CompareScreen: View {
                 size: proxy.size, bars: isWide ? RCSize.playerBar + RCSpacing.s24 : RCSize.playerBar + RCSize.touchTarget * 2 + RCSize.reviewBar,
                 isExpanded: isExpanded)
             let column = VStack(spacing: 0) {
-                opponent(compare)
+                opponent(compare).stageColumn()
                 if let board = model.board {
                     RCBoardView(board, look: .lesson, label: model.boardLabel)
                         .frame(width: metrics.board, height: metrics.board)
@@ -94,6 +94,7 @@ struct CompareScreen: View {
 
     @ViewBuilder private func side(_ compare: LegendCompare, _ metrics: StageMetrics) -> some View {
         RCTabs(LegendCompareTab.shown, selection: $model.tab) { CompareText.title($0, compare.legend.name) }
+            .stageColumn()
             .background { RCColor.surface }
         StagePanel(isExpanded: $isExpanded, canExpand: metrics.canExpand) {
             if typeSize.isAccessibilitySize { stepper(compare).padding(.horizontal, -RCSpacing.sheetPadding) }
@@ -131,6 +132,7 @@ struct CompareScreen: View {
         .padding(.leading, RCSpacing.screenMargin)
         .padding(.trailing, RCSpacing.s8)
         .frame(minHeight: RCSize.touchTarget)
+        .stageColumn()
         .background { RCColor.surface }
         .overlay(alignment: .bottom) { RCRule(RCColor.borderSubtle) }
     }
@@ -243,7 +245,7 @@ struct CompareScreen: View {
         if services.session.flag("learn-v3") {
             trailing.append(RCControl("Another Legend Position", icon: .tabLearn) { navigator.push(.legendPositions) })
         }
-        return RCReviewBar(leading: [], primary: .init("Practice from Here") { navigator.push(.practice(model.practice)) }, trailing: trailing)
+        return RCReviewBar(leading: [], primary: .init("Practice from Here") { navigator.push(.practice(model.practice)) }, trailing: trailing).stageFooter()
     }
 
     private var skeleton: some View {

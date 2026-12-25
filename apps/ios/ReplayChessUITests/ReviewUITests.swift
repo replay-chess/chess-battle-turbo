@@ -42,8 +42,11 @@ final class ReviewUITests: XCTestCase {
 
     /// Closes the sheet and waits until it has left.
     private func close(file: StaticString = #filePath, line: UInt = #line) {
-        tap("Close", file: file, line: line)
-        let gone = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: app.buttons["Close"].firstMatch)
+        let cross = app.buttons["Close"].firstMatch
+        XCTAssertTrue(cross.waitForExistence(timeout: 20), "no button Close", file: file, line: line)
+        // Without a title the element is as wide as the sheet; the cross stands at its end.
+        cross.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.7)).tap()
+        let gone = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: cross)
         XCTAssertEqual(XCTWaiter.wait(for: [gone], timeout: 20), .completed, "the sheet is still there", file: file, line: line)
     }
 
@@ -109,6 +112,22 @@ final class ReviewUITests: XCTestCase {
         snap("complete")
         app.buttons["topbar-back"].firstMatch.tap()
         assertShows("games")
+    }
+
+    /// What is on screen when an answer does not come as it should.
+    func testAnswersThatFail() {
+        launch("\(loss)/coach?ply=36")
+        assertShows("coach")
+        for (name, question) in [("cut", "test cut"), ("error", "test error"), ("fallback", "test fallback"), ("last", "test last-answer")] {
+            let field = app.textViews.firstMatch.exists ? app.textViews.firstMatch : app.textFields.firstMatch
+            assertComes(field)
+            field.tap()
+            field.typeText(question)
+            tap("Send Question")
+            assertComes(labelled("You asked: \(question)"))
+            XCTAssertTrue(app.buttons["Stop Answer"].waitForNonExistence(timeout: 20))
+            snap("coach-\(name)")
+        }
     }
 
     func testAskTheCoachAndReportTheAnswer() {

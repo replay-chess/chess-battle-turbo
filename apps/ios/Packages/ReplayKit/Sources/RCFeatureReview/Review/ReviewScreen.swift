@@ -168,7 +168,7 @@ struct ReviewScreen: View {
                 }
             } else {
                 VStack(spacing: 0) {
-                    opponentBar(isCompact: isCompact)
+                    opponentBar(isCompact: isCompact).stageColumn()
                     board(line).frame(width: metrics.board, height: metrics.board).frame(maxWidth: .infinity)
                     if !isWalking { strip(line) }
                     panel(metrics)
@@ -245,6 +245,7 @@ struct ReviewScreen: View {
         Group {
             if let walk = model.walk { momentFooter(walk) } else { summaryFooter }
         }
+        .stageFooter()
     }
 
     private var summaryFooter: some View {

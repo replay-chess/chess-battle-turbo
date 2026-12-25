@@ -13,6 +13,8 @@ struct StageMetrics: Equatable {
 
     static let panelMin: CGFloat = 136
     static let panelMaxWidth: CGFloat = 420
+    /// On a tablet held upright the words keep to the width of the board, with its margin on both sides.
+    static let columnWidth = RCSize.maxBoardReview + RCSpacing.screenMargin * 2
 
     var isWide: Bool { size.width >= 700 && size.width > size.height }
     /// Little height: smaller bars, no long notes.
@@ -54,6 +56,7 @@ struct StagePanel<Content: View>: View {
                         .padding(.horizontal, RCSpacing.sheetPadding)
                         .padding(.top, canExpand ? 0 : RCSpacing.s12)
                         .padding(.bottom, RCSpacing.s12)
+                        .stageColumn()
                         .id("content")
                 }
                 .scrollBounceBehavior(.basedOnSize)
@@ -86,6 +89,18 @@ struct StagePanel<Content: View>: View {
 
     private func set(_ next: Bool) {
         withAnimation(RCMotion.disclosure.animation(reduceMotion: reduceMotion)) { isExpanded = next }
+    }
+}
+
+extension View {
+    /// Keeps what stands under the board to the board's width.
+    func stageColumn() -> some View { frame(maxWidth: StageMetrics.columnWidth).frame(maxWidth: .infinity) }
+
+    /// The same for the bar at the bottom, whose ground and line go from edge to edge.
+    func stageFooter() -> some View {
+        stageColumn()
+            .background { RCColor.surface.ignoresSafeArea(edges: .bottom) }
+            .overlay(alignment: .top) { RCRule() }
     }
 }
 

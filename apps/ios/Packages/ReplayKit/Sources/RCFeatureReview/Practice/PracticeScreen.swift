@@ -163,9 +163,9 @@ struct PracticeScreen: View {
             let bar = isCompact ? RCSize.playerBarCompact : RCSize.playerBar
             let metrics = StageMetrics(size: proxy.size, bars: bar * 2 + (isWide ? RCSpacing.s24 : RCSize.controlBar), isExpanded: isExpanded)
             let column = VStack(spacing: 0) {
-                playerBar(session, model.orientation.opposite, .bottom, isCompact)
+                playerBar(session, model.orientation.opposite, .bottom, isCompact).stageColumn()
                 board(session).frame(width: metrics.board, height: metrics.board).frame(maxWidth: .infinity)
-                playerBar(session, model.orientation, .top, isCompact)
+                playerBar(session, model.orientation, .top, isCompact).stageColumn()
             }
             if isWide {
                 HStack(alignment: .top, spacing: 0) {
@@ -277,7 +277,7 @@ struct PracticeScreen: View {
             RCControl("Reset", icon: .reload, isDisabled: !session.canReset) { model.reset() },
             RCControl(session.hint?.level == 1 ? "Show Arrow" : "Hint", icon: .hint, isDisabled: !session.canHint) { session.showHint() },
         ]
-        return RCControlBar(controls)
+        return RCControlBar(controls).stageFooter()
     }
 
     private var skeleton: some View {

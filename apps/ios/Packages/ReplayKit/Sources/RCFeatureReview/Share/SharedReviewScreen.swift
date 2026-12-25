@@ -174,6 +174,7 @@ struct SharedReviewScreen: View {
                         whiteShare: model.evaluation?.whiteShare ?? 50, orientation: model.orientation,
                         score: model.evaluation.map { scoreText($0, for: model.orientation) })
                 }
+                .stageColumn()
                 if let board = model.board {
                     RCBoardView(board, look: .lesson, label: model.boardLabel)
                         .frame(width: metrics.board, height: metrics.board)
@@ -227,7 +228,9 @@ struct SharedReviewScreen: View {
         }
         RCReviewBar(
             leading: [RCControl("Previous Move", icon: .movePrevious, isDisabled: model.ply < 0) { model.show(model.ply - 1) }], primary: primary,
-            trailing: [RCControl("Next Move", icon: .moveNext, isDisabled: model.ply >= line.moves.count - 1) { model.show(model.ply + 1) }])
+            trailing: [RCControl("Next Move", icon: .moveNext, isDisabled: model.ply >= line.moves.count - 1) { model.show(model.ply + 1) }]
+        )
+        .stageFooter()
     }
 
     private func whole(_ value: Double?) -> Int? { value.map { Int($0.rounded()) } }

@@ -223,7 +223,7 @@ struct SharePreviewCard: View {
     private var words: some View {
         VStack(alignment: .leading, spacing: RCSpacing.s6) {
             Text("Game review").rcTextStyle(RCType.tag).foregroundStyle(RCColor.textSoft)
-            Text(verbatim: preview.title).rcTextStyle(RCType.heading).foregroundStyle(RCColor.text)
+            Text(verbatim: preview.title).rcTextStyle(RCType.cardSerif).foregroundStyle(RCColor.text)
             Text(verbatim: preview.meta).rcTextStyle(RCType.ui).foregroundStyle(RCColor.textSoft)
             if let accuracy = preview.accuracy {
                 Text(verbatim: "Accuracy \(accuracy)").rcTextStyle(RCType.moveReview).foregroundStyle(RCColor.text)

@@ -20,6 +20,9 @@ struct CoachScreen: View {
     @State private var reported: ReportTarget?
     @State private var afterSheet: (@MainActor () -> Void)?
     @State private var isAtEnd = true
+    /// The end of the conversation was on screen, which is where it opens.
+    @State private var hasOpened = false
+    @State private var seesOldest = false
     @FocusState private var isTyping: Bool
     @Environment(\.navigator) private var navigator
     @Environment(\.toasts) private var toasts
@@ -206,17 +209,23 @@ struct CoachScreen: View {
             header(canExpand: canExpand)
             ScrollViewReader { scroll in
                 ScrollView {
-                    LazyVStack(alignment: .leading, spacing: RCSpacing.s20) {
+                    // Not a lazy stack: with large words it opened on an empty page, because it only guesses its height.
+                    VStack(alignment: .leading, spacing: RCSpacing.s20) {
                         if model.hasOlder { older(scroll) }
                         if model.turns.isEmpty { intro } else { log }
                         explainCard
                         if model.phase == .notReady { notReady }
                         Color.clear.frame(height: 1).id(Self.end)
-                            .onAppear { isAtEnd = true }
-                            .onDisappear { isAtEnd = false }
+                            .onGeometryChange(for: Bool.self) { proxy in
+                                (proxy.bounds(of: .scrollView)?.maxY ?? 0) > -RCSize.touchTarget
+                            } action: { isVisible in
+                                isAtEnd = isVisible
+                                if isVisible { hasOpened = true }
+                            }
                     }
                     .padding(.horizontal, RCSpacing.screenMargin)
                     .padding(.vertical, RCSpacing.s12)
+                    .readable()
                 }
                 .defaultScrollAnchor(model.turns.isEmpty ? .top : .bottom)
                 .scrollDismissesKeyboard(.interactively)
@@ -256,6 +265,7 @@ struct CoachScreen: View {
         }
         .padding(.horizontal, RCSpacing.screenMargin)
         .frame(minHeight: RCSize.touchTarget)
+        .readable()
         .overlay(alignment: .bottom) { RCRule(RCColor.borderSubtle) }
     }
 
@@ -269,7 +279,12 @@ struct CoachScreen: View {
     private func older(_ scroll: ScrollViewProxy) -> some View {
         RCSpinner().foregroundStyle(RCColor.textSoft).frame(maxWidth: .infinity, minHeight: RCSize.touchTarget)
             .accessibilityLabel("Loading older questions")
-            .task {
+            .onGeometryChange(for: Bool.self) { proxy in
+                (proxy.bounds(of: .scrollView)?.minY ?? 0) < proxy.size.height
+            } action: { seesOldest = $0 }
+            .task(id: hasOpened && seesOldest) {
+                // The conversation opens at its end; what is older is loaded when somebody goes there.
+                guard hasOpened, seesOldest else { return }
                 let first = model.turns.first?.id
                 await model.loadOlder()
                 // The person keeps their place.
@@ -410,6 +425,7 @@ struct CoachScreen: View {
         .padding(.horizontal, RCSpacing.screenMargin)
         .padding(.vertical, RCSpacing.s8)
         .frame(maxWidth: .infinity, alignment: .leading)
+        .readable()
         .overlay(alignment: .top) { RCRule(RCColor.borderSubtle) }
         .rcToastInset(RCSize.reviewBar)
     }
@@ -525,6 +541,11 @@ struct CoachScreen: View {
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("members-only")
     }
+}
+
+extension View {
+    /// On a tablet a line of the conversation stays short enough to read.
+    fileprivate func readable() -> some View { frame(maxWidth: 640).frame(maxWidth: .infinity) }
 }
 
 private struct CoachSkeleton: View {
