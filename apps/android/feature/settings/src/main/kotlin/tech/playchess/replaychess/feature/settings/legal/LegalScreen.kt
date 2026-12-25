@@ -88,8 +88,10 @@ internal class LegalViewModel @AssistedInject constructor(api: ApiClient, @Assis
 
 /** Privacy, terms, cookies and licences as text of the app, never a web page in a frame (ruling R28). */
 @Composable
-internal fun LegalScreen(document: LegalDocument) {
-    val model = hiltViewModel<LegalViewModel, LegalViewModel.Factory> { it.create(document) }
+internal fun LegalScreen(
+    document: LegalDocument,
+    model: LegalViewModel = hiltViewModel<LegalViewModel, LegalViewModel.Factory> { it.create(document) },
+) {
     val state by model.text.state.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     FollowLoad(model.text)

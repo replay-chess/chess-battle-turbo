@@ -82,11 +82,10 @@ internal enum class NotificationTopic(
 
 /** `11` section 7. */
 @Composable
-internal fun NotificationSettings() {
+internal fun NotificationSettings(model: NotificationsViewModel = hiltViewModel()) {
     val services = LocalAppServices.current
     val navigator = LocalNavigator.current
     val context = LocalContext.current
-    val model = hiltViewModel<NotificationsViewModel>()
     val state by model.state.collectAsStateWithLifecycle()
     val device by services.prefs.device.collectAsStateWithLifecycle()
     val session by services.session.state.collectAsStateWithLifecycle()
@@ -166,7 +165,9 @@ internal fun PushBox(push: PushState, state: NotificationsState, actions: PushAc
         if (push != PushState.Missing) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(RcSpacing.s8), verticalArrangement = Arrangement.spacedBy(RcSpacing.s8)) {
                 when (push) {
-                    PushState.Off -> RcButton("Enable Push", actions.onTurnOn, Modifier.testTag("push-enable"), loading = state.isTurningOn, loadingLabel = "One moment…")
+                    PushState.Off -> RcButton(
+                        "Enable Push", actions.onTurnOn, Modifier.testTag("push-enable"), loading = state.isTurningOn, loadingLabel = "One moment…",
+                    )
                     PushState.Failed -> RcButton("Try Again", actions.onTurnOn, loading = state.isTurningOn, loadingLabel = "One moment…")
                     PushState.On -> {
                         RcButton(
@@ -266,7 +267,9 @@ private fun Reminder(prefs: Preferences, zone: String?, change: Change, onZone: 
             )
         }
         if (zone != null) {
-            Row(Modifier.fillMaxWidth().rowLine(last = false), verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                Modifier.fillMaxWidth().rowLine(last = false), Arrangement.spacedBy(RcSpacing.s8), Alignment.CenterVertically,
+            ) {
                 RcText("In ${TimeZones.city(zone)} time", RcTextRole.Ui, color = RcTheme.colors.textSoft)
                 RcButton("Change", onZone, variant = RcButtonVariant.Text, description = "Change your time zone")
             }

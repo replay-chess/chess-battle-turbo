@@ -42,7 +42,7 @@ internal enum class Licence(val title: String, val note: String, val file: Strin
     Hilt("Dagger and Hilt", "Google. Apache License 2.0", APACHE, listOf("com.google.dagger")),
     OkHttp("OkHttp, Okio, Retrofit and Curtains", "Square. Apache License 2.0", APACHE, listOf("com.squareup")),
     Coil("Coil", "Pictures. Apache License 2.0", APACHE, listOf("io.coil-kt")),
-    ZXing("ZXing", "The code of an invitation. Apache License 2.0", APACHE, listOf("com.google.zxing")),
+    ZXing("ZXing", "QR codes of invitations. Apache License 2.0", APACHE, listOf("com.google.zxing")),
     Firebase(
         "Firebase Cloud Messaging and Gson", "Google. Apache License 2.0", APACHE,
         listOf("com.google.firebase", "com.google.android.datatransport", "com.google.code.gson", "com.google.errorprone"),

@@ -56,12 +56,11 @@ import tech.playchess.replaychess.feature.settings.ui.rememberServerNow
 
 /** `11` section 5.6. Training belongs to the membership; without one the page says so. */
 @Composable
-internal fun TrainingSettings() {
+internal fun TrainingSettings(model: TrainingViewModel = hiltViewModel()) {
     val services = LocalAppServices.current
     val session by services.session.state.collectAsStateWithLifecycle()
     val entitlement = session.entitlement
     if (entitlement != null && !entitlement.entitled) return TrainingGate(entitlement)
-    val model = hiltViewModel<TrainingViewModel>()
     val state by model.state.collectAsStateWithLifecycle()
     val online by services.system.online.collectAsStateWithLifecycle()
     val overlays = LocalRcOverlays.current

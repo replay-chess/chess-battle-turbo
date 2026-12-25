@@ -83,8 +83,7 @@ import tech.playchess.replaychess.feature.settings.ui.rememberServerNow
 
 /** `11` section 6: Chess.com and Lichess, their imports, linking and unlinking. */
 @Composable
-internal fun ConnectedAccounts() {
-    val model = hiltViewModel<ConnectedViewModel>()
+internal fun ConnectedAccounts(model: ConnectedViewModel = hiltViewModel()) {
     val state by model.state.collectAsStateWithLifecycle()
     val overlays = LocalRcOverlays.current
     val owner = LocalLifecycleOwner.current

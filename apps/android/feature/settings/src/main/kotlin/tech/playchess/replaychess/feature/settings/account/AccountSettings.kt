@@ -68,8 +68,7 @@ import tech.playchess.replaychess.feature.settings.ui.Words
 
 /** `11` section 8: sign-in, identity, privacy, the person's data and the end of the account. */
 @Composable
-internal fun AccountSettings() {
-    val model = hiltViewModel<AccountViewModel>()
+internal fun AccountSettings(model: AccountViewModel = hiltViewModel()) {
     val state by model.state.collectAsStateWithLifecycle()
     val overlays = LocalRcOverlays.current
     val owner = LocalLifecycleOwner.current

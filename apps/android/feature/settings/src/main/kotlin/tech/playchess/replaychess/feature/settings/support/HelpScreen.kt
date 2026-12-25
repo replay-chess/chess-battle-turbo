@@ -1,14 +1,9 @@
 package tech.playchess.replaychess.feature.settings.support
 
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.runtime.Composable
@@ -42,9 +37,10 @@ import tech.playchess.replaychess.core.data.service.me
 import tech.playchess.replaychess.core.designsystem.component.RcButton
 import tech.playchess.replaychess.core.designsystem.component.RcButtonVariant
 import tech.playchess.replaychess.core.designsystem.component.RcCard
-import tech.playchess.replaychess.core.designsystem.component.RcChip
+import tech.playchess.replaychess.core.designsystem.component.RcChipGroup
 import tech.playchess.replaychess.core.designsystem.component.RcEmptyCard
 import tech.playchess.replaychess.core.designsystem.component.RcLoadFailure
+import tech.playchess.replaychess.core.designsystem.component.RcOption
 import tech.playchess.replaychess.core.designsystem.component.RcOverline
 import tech.playchess.replaychess.core.designsystem.component.RcSearchField
 import tech.playchess.replaychess.core.designsystem.component.RcSkeleton
@@ -58,7 +54,6 @@ import tech.playchess.replaychess.feature.settings.ui.ExpandableRow
 import tech.playchess.replaychess.feature.settings.ui.PageTitle
 import tech.playchess.replaychess.feature.settings.ui.RowBox
 import tech.playchess.replaychess.feature.settings.ui.SettingsPage
-import tech.playchess.replaychess.feature.settings.ui.edgeToEdge
 import java.text.Normalizer
 import javax.inject.Inject
 
@@ -69,8 +64,7 @@ internal class HelpViewModel @Inject constructor(api: ApiClient) : ViewModel() {
 
 /** Search, topics, answers, and the way to a person. [anchor]: a topic or an answer to open. */
 @Composable
-internal fun HelpScreen(anchor: String?) {
-    val model = hiltViewModel<HelpViewModel>()
+internal fun HelpScreen(anchor: String?, model: HelpViewModel = hiltViewModel()) {
     val state by model.help.state.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     FollowLoad(model.help)
@@ -113,23 +107,14 @@ internal fun HelpContent(state: LoadState<HelpCenter>, anchor: String?, onRetry:
     if (help != null) {
         RcSearchField(typed, "Search help", Modifier.testTag("help-search"), placeholder = "Search, e.g. “import games”")
         if (query.isEmpty()) {
-            Row(
-                Modifier.edgeToEdge(RcSpacing.screenMargin).horizontalScroll(rememberScrollState()).selectableGroup(),
-                horizontalArrangement = Arrangement.spacedBy(RcSpacing.s8),
-            ) {
-                Spacer(Modifier)
-                help.topics.forEach { item ->
-                    RcChip(
-                        item.name, item.id == topic,
-                        {
-                            topic = item.id
-                            open = null
-                        },
-                        Modifier.testTag("topic-${item.id}"),
-                    )
-                }
-                Spacer(Modifier)
-            }
+            RcChipGroup(
+                help.topics.map { RcOption(it.id, it.name) }, topic,
+                {
+                    topic = it
+                    open = null
+                },
+                "Topics", Modifier.testTag("help-topics"),
+            )
         }
         val found = if (query.isEmpty()) help.answers.filter { it.topic == topic } else HelpSearch.find(query, help.answers)
         if (found.isEmpty() && query.isNotEmpty()) {

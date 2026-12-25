@@ -5,6 +5,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -69,11 +72,11 @@ internal fun BoardSettings() = PreferencesPage("Board") { prefs, change ->
             verticalArrangement = Arrangement.spacedBy(RcSpacing.s8),
         ) {
             BoardTheme.entries.chunked(columns).forEach { line ->
-                Row(horizontalArrangement = Arrangement.spacedBy(RcSpacing.s8)) {
+                Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(RcSpacing.s8)) {
                     line.forEach { theme ->
                         RcSwatchCard(
                             theme.title, theme == board.theme, { change { it.copy(board = it.board.copy(theme = theme)) } },
-                            Modifier.weight(1f).testTag("theme-${theme.key}"),
+                            Modifier.weight(1f).fillMaxHeight().testTag("theme-${theme.key}"),
                         ) { Squares(RcBoardTheme.fromKey(theme.key)) }
                     }
                 }

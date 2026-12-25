@@ -71,8 +71,7 @@ import tech.playchess.replaychess.feature.settings.ui.SplitWidth
 
 /** The list of the settings; on a wide tablet with the open page beside it. */
 @Composable
-internal fun SettingsScreen() {
-    val model = hiltViewModel<SettingsViewModel>()
+internal fun SettingsScreen(model: SettingsViewModel = hiltViewModel()) {
     val state by model.state.collectAsStateWithLifecycle()
     if (state.hasTraining) FollowLoad(model.training)
     val overlays = LocalRcOverlays.current

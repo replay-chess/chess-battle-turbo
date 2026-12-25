@@ -56,6 +56,7 @@ import tech.playchess.replaychess.core.designsystem.theme.RcTheme
 import tech.playchess.replaychess.feature.settings.list.Portrait
 import tech.playchess.replaychess.feature.settings.ui.SettingsPage
 import tech.playchess.replaychess.feature.settings.ui.Words
+import tech.playchess.replaychess.feature.settings.ui.isLargeText
 import tech.playchess.replaychess.feature.settings.ui.rowLine
 import javax.inject.Inject
 
@@ -158,8 +159,7 @@ internal class BlockedViewModel @Inject constructor(private val api: ApiClient) 
 private val BlockedPlayer.shownName: String get() = displayName.ifEmpty { username ?: "Player" }
 
 @Composable
-internal fun BlockedPlayersScreen() {
-    val model = hiltViewModel<BlockedViewModel>()
+internal fun BlockedPlayersScreen(model: BlockedViewModel = hiltViewModel()) {
     val state by model.state.collectAsStateWithLifecycle()
     val online by LocalAppServices.current.system.online.collectAsStateWithLifecycle()
     val overlays = LocalRcOverlays.current
@@ -215,22 +215,37 @@ internal fun BlockedContent(state: BlockedState, onUnblock: (BlockedPlayer) -> U
     }
 
 @Composable
-private fun BlockedRow(player: BlockedPlayer, busy: Boolean, last: Boolean, onUnblock: () -> Unit) = Row(
-    Modifier.fillMaxWidth().rowLine(last).heightIn(min = RcSize.rowSettings).padding(vertical = RcSpacing.sheetGap),
-    horizontalArrangement = Arrangement.spacedBy(RcSpacing.s12), verticalAlignment = Alignment.CenterVertically,
-) {
+private fun BlockedRow(player: BlockedPlayer, busy: Boolean, last: Boolean, onUnblock: () -> Unit) {
     val name = player.shownName
-    Portrait(name, player.username ?: name, player.avatarUrl, Modifier.clearAndSetSemantics {})
-    Column(Modifier.weight(1f).semantics(mergeDescendants = true) {}, verticalArrangement = Arrangement.spacedBy(RcSpacing.s2)) {
-        RcText(name, RcTextRole.Button, color = RcTheme.colors.text)
-        val day = Words.dayOfYear(player.blockedAt)
-        if (day.isNotEmpty()) RcText("Blocked $day", RcTextRole.Axis, color = RcTheme.colors.textSoft)
+    val day = Words.dayOfYear(player.blockedAt)
+    val row = Modifier.fillMaxWidth().rowLine(last).heightIn(min = RcSize.rowSettings).padding(vertical = RcSpacing.sheetGap)
+    val person = @Composable { modifier: Modifier ->
+        Row(modifier, horizontalArrangement = Arrangement.spacedBy(RcSpacing.s12), verticalAlignment = Alignment.CenterVertically) {
+            Portrait(name, player.username ?: name, player.avatarUrl, Modifier.clearAndSetSemantics {})
+            Column(Modifier.weight(1f).semantics(mergeDescendants = true) {}, verticalArrangement = Arrangement.spacedBy(RcSpacing.s2)) {
+                RcText(name, RcTextRole.Button, color = RcTheme.colors.text)
+                if (day.isNotEmpty()) RcText("Blocked $day", RcTextRole.Axis, color = RcTheme.colors.textSoft)
+            }
+        }
     }
-    // Without a name there is nothing to unblock by: the account is gone.
-    if (player.username != null) {
-        RcButton(
-            "Unblock", onUnblock, Modifier.testTag("unblock-${player.username}"), RcButtonVariant.Secondary, RcButtonSize.Small, loading = busy,
-            description = "Unblock $name",
-        )
+    val button = @Composable {
+        // Without a name there is nothing to unblock by: the account is gone.
+        if (player.username != null) {
+            RcButton(
+                "Unblock", onUnblock, Modifier.testTag("unblock-${player.username}"), RcButtonVariant.Secondary, RcButtonSize.Small,
+                loading = busy, description = "Unblock $name",
+            )
+        }
+    }
+    if (isLargeText) {
+        Column(row, verticalArrangement = Arrangement.spacedBy(RcSpacing.s8)) {
+            person(Modifier.fillMaxWidth())
+            button()
+        }
+    } else {
+        Row(row, horizontalArrangement = Arrangement.spacedBy(RcSpacing.s12), verticalAlignment = Alignment.CenterVertically) {
+            person(Modifier.weight(1f))
+            button()
+        }
     }
 }

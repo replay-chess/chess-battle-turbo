@@ -1,7 +1,9 @@
 package tech.playchess.replaychess.feature.settings.support
 
 import android.os.Build
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -17,9 +19,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
@@ -60,7 +66,6 @@ import tech.playchess.replaychess.core.designsystem.component.RcCard
 import tech.playchess.replaychess.core.designsystem.component.RcCheckbox
 import tech.playchess.replaychess.core.designsystem.component.RcField
 import tech.playchess.replaychess.core.designsystem.component.RcInputKind
-import tech.playchess.replaychess.core.designsystem.component.RcLink
 import tech.playchess.replaychess.core.designsystem.component.RcNote
 import tech.playchess.replaychess.core.designsystem.component.RcOption
 import tech.playchess.replaychess.core.designsystem.component.RcOverline
@@ -181,7 +186,10 @@ internal class ContactViewModel @AssistedInject constructor(
 }
 
 @Composable
-internal fun ContactScreen(route: AppRoute.Contact) {
+internal fun ContactScreen(
+    route: AppRoute.Contact,
+    model: ContactViewModel = hiltViewModel<ContactViewModel, ContactViewModel.Factory> { it.create(route) },
+) {
     val signedIn = LocalAppServices.current.session.state.collectAsStateWithLifecycle().value.me != null
     val navigator = LocalNavigator.current
     SettingsPage("Contact", Modifier.testTag("contact"), gap = RcSpacing.s16) {
@@ -193,7 +201,6 @@ internal fun ContactScreen(route: AppRoute.Contact) {
             Fact("Answers") { PageLink("Help") { navigator.push(AppRoute.Help()) } }
         }
         if (signedIn) {
-            val model = hiltViewModel<ContactViewModel, ContactViewModel.Factory> { it.create(route) }
             val state by model.state.collectAsStateWithLifecycle()
             if (state.sent == null) RcCard(Modifier.fillMaxWidth(), gap = RcSpacing.s16) { Form(model, state) } else Thanks(state, model::another)
         } else {
@@ -225,7 +232,12 @@ private fun Fact(name: String, value: @Composable () -> Unit) {
 }
 
 @Composable
-private fun PageLink(title: String, onClick: () -> Unit) = RcLink(title, onClick, Modifier.heightIn(min = RcSize.touchTarget), RcTextRole.Body)
+private fun PageLink(title: String, onClick: () -> Unit) = Box(
+    Modifier.clickable(role = Role.Button, onClick = onClick).heightIn(min = RcSize.touchTarget).widthIn(min = RcSize.touchTarget),
+    contentAlignment = Alignment.CenterStart,
+) {
+    RcText(AnnotatedString(title, SpanStyle(textDecoration = TextDecoration.Underline)), RcTextRole.Body, color = RcTheme.colors.text)
+}
 
 @Composable
 private fun Form(model: ContactViewModel, state: ContactState) {
