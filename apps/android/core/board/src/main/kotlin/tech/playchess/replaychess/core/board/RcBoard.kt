@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
@@ -18,6 +19,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -58,6 +60,7 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.constrainHeight
 import androidx.compose.ui.unit.constrainWidth
@@ -75,6 +78,7 @@ import tech.playchess.replaychess.core.board.model.LocalBoardStyle
 import tech.playchess.replaychess.core.board.model.badgeOrigin
 import tech.playchess.replaychess.core.board.model.isDrawablePlacement
 import tech.playchess.replaychess.core.board.model.squareAt
+import tech.playchess.replaychess.core.board.render.BoardBitmaps
 import tech.playchess.replaychess.core.board.render.BoardPalette
 import tech.playchess.replaychess.core.board.render.BoardPen
 import tech.playchess.replaychess.core.board.render.PieceStage.Companion.seenFrom
@@ -216,10 +220,30 @@ internal fun rememberPen(look: BoardLook, style: BoardStyle, orientation: () -> 
     }
 }
 
+/**
+ * Makes the pieces of a board of this size while the game is still on its way, so that the board is not empty at first. For the
+ * screen's loading state; it shows nothing.
+ */
+@Composable
+fun RcBoardWarmUp(size: Dp) {
+    val style = LocalBoardStyle.current
+    val isDark = RcTheme.colors.isDark
+    val density = LocalDensity.current
+    val resources = LocalResources.current
+    if (LocalInspectionMode.current) return
+    LaunchedEffect(size, style, isDark, density) {
+        val side = with(density) { RcBoardTokens.squareSidePx(size.toPx()) }.toInt().coerceAtLeast(1)
+        val palette = BoardPalette.of(BoardLook.Live, style, isDark)
+        BoardBitmaps.prepare(resources, BoardPen(palette, Side.WHITE, side, density, resources, waitsForPieces = false).standing)
+    }
+}
+
 /** What is drawn, each part in a layer of its own: a frame of a slide draws the pieces again and nothing else. */
 @Composable
 private fun BoxScope.BoardLayers(controller: BoardController, model: BoardModel, look: BoardLook, style: BoardStyle) {
     val pen by rememberPen(look, style, { controller.model.orientation }, { controller.side })
+    val isTouched = model.input != BoardInput.None
+    LaunchedEffect(isTouched) { if (isTouched) snapshotFlow { pen }.collect { it?.prepareHand() } }
     val measurer = rememberTextMeasurer(cacheSize = 32)
     val colors = RcTheme.colors
     val coordinates by remember(look, style, colors) { derivedStateOf { pen?.coordinates(measurer, look, style.coordinates, colors.textSoft) } }

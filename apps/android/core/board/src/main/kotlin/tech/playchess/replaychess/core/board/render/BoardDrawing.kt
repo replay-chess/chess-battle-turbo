@@ -135,8 +135,37 @@ internal class BoardPen(
 
     // Pieces
 
-    private fun pictures(size: PieceSize): PiecePictures? =
-        if (waitsForPieces) BoardBitmaps.piecesNow(resources, size) else BoardBitmaps.pieces(resources, size)
+    /** [zoom]: how much larger [picture] has to be drawn. Not 1 only while the right one is being made. */
+    private class Drawn(val picture: PiecePicture, val zoom: Float)
+
+    private var standIn: Pair<PieceSize, PiecePictures>? = null
+
+    private fun drawn(size: PieceSize, piece: Piece): Drawn? {
+        val pictures = if (waitsForPieces) BoardBitmaps.piecesNow(resources, size) else BoardBitmaps.pieces(resources, size)
+        if (pictures != null) return Drawn(pictures[piece], 1f)
+        val (other, nearest) = standIn ?: BoardBitmaps.standIn(size)?.also { standIn = it } ?: return null
+        return Drawn(nearest[piece], size.canvas / other.canvas.toFloat())
+    }
+
+    /** [corner] of the piece itself, without its shadow. */
+    private fun DrawScope.draw(drawn: Drawn, corner: Offset, alpha: Float = 1f) {
+        val inset = drawn.picture.inset * drawn.zoom
+        val place = corner - Offset(inset, inset)
+        if (drawn.zoom == 1f) return drawImage(drawn.picture.image, place, alpha)
+        val now = (drawn.picture.image.width * drawn.zoom).roundToInt()
+        drawImage(
+            image = drawn.picture.image,
+            dstOffset = IntOffset(place.x.roundToInt(), place.y.roundToInt()),
+            dstSize = IntSize(now, now),
+            alpha = alpha,
+            filterQuality = FilterQuality.Medium,
+        )
+    }
+
+    /** Makes the larger pieces for the hand before the first one is picked up. */
+    fun prepareHand() {
+        if (!waitsForPieces) BoardBitmaps.prepare(resources, lifted)
+    }
 
     val standing = PieceSize.of(side, palette.pieceScale, if (palette.pieceShadows) PieceShade.Standing else PieceShade.None, density.density)
 
@@ -151,22 +180,22 @@ internal class BoardPen(
 
     /** [place]: the top left corner of its square, in squares, as it is on the screen. */
     fun DrawScope.piece(piece: Piece, place: BoardPoint, alpha: Float = 1f, shiftX: Float = 0f) {
-        val picture = pictures(standing)?.get(piece) ?: return
-        val inset = (side - standing.canvas) / 2 - picture.inset
-        drawImage(picture.image, Offset(place.x * side + inset + shiftX, place.y * side + inset), alpha)
+        val inset = (side - standing.canvas) / 2
+        draw(drawn(standing, piece) ?: return, Offset(place.x * side + inset + shiftX, place.y * side + inset), alpha)
     }
 
     /** The piece above the finger. [centre] in pixels, [scale] 1: as large as it gets. */
     fun DrawScope.pieceInHand(piece: Piece, centre: Offset, scale: Float) {
-        val picture = pictures(lifted)?.get(piece) ?: return
-        val width = picture.image.width
-        if (scale == 1f) {
-            drawImage(picture.image, Offset((centre.x - width / 2f).roundToInt().toFloat(), (centre.y - width / 2f).roundToInt().toFloat()))
+        val drawn = drawn(lifted, piece) ?: return
+        val width = drawn.picture.image.width
+        val zoom = scale * drawn.zoom
+        if (zoom == 1f) {
+            drawImage(drawn.picture.image, Offset((centre.x - width / 2f).roundToInt().toFloat(), (centre.y - width / 2f).roundToInt().toFloat()))
             return
         }
-        val now = (width * scale).roundToInt()
+        val now = (width * zoom).roundToInt()
         drawImage(
-            image = picture.image,
+            image = drawn.picture.image,
             dstOffset = IntOffset((centre.x - now / 2f).roundToInt(), (centre.y - now / 2f).roundToInt()),
             dstSize = IntSize(now, now),
             filterQuality = FilterQuality.Medium,
@@ -175,9 +204,9 @@ internal class BoardPen(
 
     fun DrawScope.ghost(ghost: BoardGhost) {
         val corner = corner(ghost.square)
-        pictures(ghostly)?.get(ghost.piece)?.let { picture ->
-            val inset = (side - ghostly.canvas) / 2
-            drawImage(picture.image, corner + Offset(inset.toFloat(), inset.toFloat()), RcBoardTokens.ghostOpacity)
+        drawn(ghostly, ghost.piece)?.let {
+            val inset = (side - ghostly.canvas) / 2f
+            draw(it, corner + Offset(inset, inset), RcBoardTokens.ghostOpacity)
         }
         val line = line(RcBoardTokens.ghostOutline)
         val inset = line(RcBoardTokens.ghostOutlineInset) + line / 2

@@ -79,27 +79,34 @@ internal object BoardBitmaps {
     fun pieces(resources: Resources, size: PieceSize): PiecePictures? {
         (cache[size] as PiecePictures?)?.let { return it }
         arrivals // Read, so that the drawing depends on it.
-        if (waiting.add(size)) {
-            scope.launch {
-                val pictures = draw(resources, size)
-                withContext(Dispatchers.Main) {
-                    cache.put(size, pictures)
-                    waiting -= size
-                    arrivals++
-                }
-            }
-        }
+        prepare(resources, size)
         return null
     }
+
+    /** Makes the pictures before something draws them. On the main thread. */
+    fun prepare(resources: Resources, size: PieceSize) {
+        if (cache[size] != null || !waiting.add(size)) return
+        scope.launch {
+            val pictures = draw(resources, size)
+            withContext(Dispatchers.Main) {
+                cache.put(size, pictures)
+                waiting -= size
+                arrivals++
+            }
+        }
+    }
+
+    /**
+     * The nearest pictures there are, to be drawn larger or smaller for the few frames until those of [size] are made. Without
+     * them a board that changes its size, or a piece that is picked up for the first time, would be empty for a moment.
+     */
+    fun standIn(size: PieceSize): Pair<PieceSize, PiecePictures>? = cache.snapshot().entries
+        .mapNotNull { (key, value) -> if (key is PieceSize && value is PiecePictures) key to value else null }
+        .minByOrNull { (other, _) -> abs(other.canvas - size.canvas) + if ((other.shade == PieceShade.None) == (size.shade == PieceShade.None)) 0 else 1_000 }
 
     /** Waits for the pictures: previews and screenshot tests, which draw one frame only. */
     fun piecesNow(resources: Resources, size: PieceSize): PiecePictures =
         cache[size] as PiecePictures? ?: runBlocking { draw(resources, size) }.also { cache.put(size, it) }
-
-    /** Makes the pictures before a board is on the screen. */
-    suspend fun warm(resources: Resources, size: PieceSize) {
-        if (cache[size] == null) draw(resources, size).let { withContext(Dispatchers.Main) { cache.put(size, it) } }
-    }
 
     private suspend fun draw(resources: Resources, size: PieceSize): PiecePictures = withContext(Dispatchers.Default) {
         PiecePictures(RcPiece.entries.map { async { draw(resources, it, size) } }.awaitAll())
