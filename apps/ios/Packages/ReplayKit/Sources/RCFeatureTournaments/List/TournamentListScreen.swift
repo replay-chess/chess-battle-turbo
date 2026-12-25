@@ -22,6 +22,7 @@ struct TournamentListView: View {
     @Environment(\.screenActive) private var isActive
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.rcReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var textSize
     @State private var isHeaderVisible = true
 
     var body: some View {
@@ -66,8 +67,8 @@ struct TournamentListView: View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 0, pinnedViews: .sectionHeaders) {
                 RCPageHeader("Tournaments") {
-                    // An empty list brings its own picture.
-                    if !model.rows.isEmpty {
+                    // An empty list brings its own picture; very large words need the line for themselves.
+                    if !model.rows.isEmpty, !textSize.isAccessibilitySize {
                         RCArt.entryTournament.image.resizable().scaledToFit().frame(width: 56, height: 56).accessibilityHidden(true)
                     }
                 }

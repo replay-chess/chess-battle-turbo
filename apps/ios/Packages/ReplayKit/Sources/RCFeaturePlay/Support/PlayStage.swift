@@ -45,7 +45,7 @@ struct PlayStage<Top: View, Bottom: View, Details: View, Footer: View>: View {
         let bars = 2 * (isCompact ? RCSize.playerBarCompact : RCSize.playerBar)
         let width = min(size.width, Self.columnMax)
         return VStack(spacing: 0) {
-            stage(side: side(width: width, height: size.height - bars), isCompact: isCompact).frame(maxWidth: width)
+            stage(side: side(width: width, height: size.height - bars), column: width, isCompact: isCompact)
             RCRule()
             ScrollView {
                 details
@@ -73,7 +73,7 @@ struct PlayStage<Top: View, Bottom: View, Details: View, Footer: View>: View {
         let width = min(size.width, Self.columnMax)
         return ScrollView {
             VStack(spacing: 0) {
-                stage(side: max(min(width, size.height * 0.36), RCSize.minBoard), isCompact: false)
+                stage(side: max(min(width, size.height * 0.36), RCSize.minBoard), column: width, isCompact: false)
                 RCRule()
                 details.padding(RCSpacing.screenMargin).frame(maxWidth: .infinity, alignment: .leading)
             }
@@ -90,7 +90,7 @@ struct PlayStage<Top: View, Bottom: View, Details: View, Footer: View>: View {
         let gap = isCompact ? RCSpacing.s8 : RCSpacing.s16
         let side = max(min(size.width - panel - 3 * gap, size.height - bars - 2 * gap, RCSize.maxBoardPlay), 0)
         return HStack(spacing: gap) {
-            stage(side: side, isCompact: isCompact).frame(width: side).frame(maxWidth: .infinity)
+            stage(side: side, column: nil, isCompact: isCompact).frame(width: side).frame(maxWidth: .infinity)
             VStack(spacing: 0) {
                 ScrollView { details.padding(RCSpacing.cardPadding).frame(maxWidth: .infinity, alignment: .leading) }
                     .scrollBounceBehavior(.basedOnSize)
@@ -103,20 +103,25 @@ struct PlayStage<Top: View, Bottom: View, Details: View, Footer: View>: View {
         .padding(gap)
     }
 
-    private func stage(side: CGFloat, isCompact: Bool) -> some View {
+    /// `column`: the width of the words below the board; the players line up with them, also when the board is smaller. Nil:
+    /// the words are elsewhere, the players line up with the board.
+    private func stage(side: CGFloat, column: CGFloat?, isCompact: Bool) -> some View {
         VStack(spacing: 0) {
-            top(isCompact).frame(maxWidth: max(side, Self.barMin))
+            top(isCompact).padding(.horizontal, column == nil ? 0 : StageBar.inset)
             RCBoardPicture(board, look: .live, label: label).frame(width: side, height: side)
-            bottom(isCompact).frame(maxWidth: max(side, Self.barMin))
+            bottom(isCompact).padding(.horizontal, column == nil ? 0 : StageBar.inset)
         }
+        .frame(width: column)
     }
 
-    /// The bars are as wide as the board, unless it is too small for a name and a clock.
-    private static var barMin: CGFloat { 352 }
-
     /// The least height of the words and the buttons under a large board.
-    private static var wordsMin: CGFloat { 300 }
+    private static var wordsMin: CGFloat { 324 }
     private static var columnMax: CGFloat { 560 }
+}
+
+enum StageBar {
+    /// A player bar brings 12 of the 16 points of the margin.
+    static let inset = RCSpacing.screenMargin - RCSpacing.s12
 }
 
 /// The words of a stage: a small heading, a serif title and a sentence.
@@ -171,11 +176,11 @@ struct StageSkeleton: View {
                 let side = max(min(place.size.width, place.size.height * part, RCSize.maxBoardPlay), 0)
                 VStack(spacing: RCSpacing.s12) {
                     VStack(spacing: 0) {
-                        RCPlayerBarSkeleton()
+                        RCPlayerBarSkeleton().padding(.horizontal, StageBar.inset)
                         RCSkeleton(width: side, height: side)
-                        RCPlayerBarSkeleton()
+                        RCPlayerBarSkeleton().padding(.horizontal, StageBar.inset)
                     }
-                    .frame(width: side)
+                    .frame(maxWidth: 560)
                     VStack(alignment: .leading, spacing: RCSpacing.s12) {
                         RCSkeleton(width: 160, height: RCSpacing.s12)
                         RCSkeleton(width: 240, height: RCSpacing.s24)

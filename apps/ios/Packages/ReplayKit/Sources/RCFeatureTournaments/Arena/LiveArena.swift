@@ -214,9 +214,11 @@ private struct TopBoardPlace: View {
 
     var body: some View {
         GeometryReader { place in
-            let bars = 2 * (RCSize.playerBar + RCSpacing.s8)
+            let bars = 2 * RCSize.playerBarCompact
             let side = min(place.size.width, place.size.height - bars - under - 2 * RCSpacing.s12, TopBoardPanel.boardMax)
-            ScrollView { TopBoardPanel(model: model, side: max(side, TopBoardPanel.boardMin), under: $under) }
+            ScrollView {
+                TopBoardPanel(model: model, side: max(side, TopBoardPanel.boardMin), isFull: side >= place.size.width - 1, under: $under)
+            }
                 .scrollBounceBehavior(.basedOnSize)
         }
     }
@@ -225,6 +227,8 @@ private struct TopBoardPlace: View {
 private struct TopBoardPanel: View {
     let model: ArenaModel
     let side: CGFloat
+    /// The board has no room beside it.
+    var isFull = true
     @Binding var under: CGFloat
 
     var body: some View {
@@ -239,7 +243,6 @@ private struct TopBoardPanel: View {
                     .frame(width: side, height: side)
                     bar(top, .white, edge: .top)
                 }
-                .frame(maxWidth: max(side, Self.barMin))
                 AdaptiveRow {
                     Overline("Top board · move \(top.moveNo)").frame(maxWidth: .infinity, alignment: .leading)
                     RCButton("Watch This Game", icon: .spectate, kind: .secondary) { model.watch(top.gameRef) }
@@ -270,15 +273,16 @@ private struct TopBoardPanel: View {
             RCPlayer(
                 player.displayName, rating: player.rating.map(String.init), avatar: player.avatarUrl.flatMap(URL.init(string:)),
                 seed: player.ref),
-            note: RCPlayerNote(player.fire ? "\(place) · 2× next" : place), isToMove: top.clocks?.run == side, clock: clock,
-            boardEdge: edge,
-            isCompact: true)
+            note: RCPlayerNote(player.fire ? "\(place) · 2× next" : place),
+            // Beside a smaller board the line would stick out; the dark clock says it too.
+            isToMove: isFull && top.clocks?.run == side, clock: clock, boardEdge: edge, isCompact: true
+        )
+        // The names line up with the board and the words, not twelve points further in.
+        .padding(.horizontal, isFull ? 0 : -RCSpacing.s12)
     }
 
     static let boardMax: CGFloat = 520
     static let boardMin: CGFloat = 200
-    /// Room for a name, a place and a clock when the board is smaller.
-    private static let barMin: CGFloat = 340
 }
 
 // MARK: Pairing

@@ -151,7 +151,7 @@ struct QueueView: View {
             if let start = screen.matchStart {
                 HStack(spacing: RCSpacing.s12) {
                     if search.remaining > 0 {
-                        RCCountdown(until: start, total: Double(match.total) / 1000)
+                        RCCountdown(until: start, total: Double(match.total) / 1000, isUrgent: false)
                         Overline(QueueCopy.countdown(studySeconds: studySeconds))
                     } else {
                         RCSpinner(size: RCSize.iconControl)

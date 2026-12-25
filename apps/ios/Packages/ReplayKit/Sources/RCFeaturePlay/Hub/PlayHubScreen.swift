@@ -136,12 +136,17 @@ private struct HubOpponentStrip: View {
     let opponent: HubCopy.Opponent
     let art: RCArt
     let clock: String
+    @Environment(\.dynamicTypeSize) private var textSize
 
     var body: some View {
-        HStack(spacing: RCSpacing.sheetGap) {
+        // Below each other when the name needs the whole line.
+        let title = textSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0))
+            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: RCSpacing.s6))
+        HStack(alignment: textSize.isAccessibilitySize ? .top : .center, spacing: RCSpacing.sheetGap) {
             art.image.resizable().scaledToFit().frame(width: Self.picture, height: Self.picture).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 0) {
-                HStack(alignment: .firstTextBaseline, spacing: RCSpacing.s6) {
+                title {
                     Text(verbatim: "vs \(opponent.name)").rcTextStyle(RCType.navTitle, capped: false).foregroundStyle(RCColor.text)
                     Text(verbatim: clock).rcTextStyle(RCType.axis).foregroundStyle(RCColor.textSoft)
                 }
