@@ -22,10 +22,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -41,6 +43,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import tech.playchess.replaychess.core.chess.game.MoveText
 import tech.playchess.replaychess.core.chess.rules.Side
@@ -140,18 +143,24 @@ fun RcMoveStrip(
 @Composable
 private fun KeepInTheMiddle(list: LazyListState, index: Int, count: Int) {
     val reduce = RcTheme.reduceMotion
-    var isPlaced by remember(list) { mutableStateOf(false) }
-    LaunchedEffect(index, count) {
+    val density = LocalDensity.current
+    val wide by remember(list) { derivedStateOf { list.layoutInfo.viewportSize.width } }
+    // What the line was last scrolled for. In another place, such as a turned phone or larger text, the move is simply there.
+    var place by remember(list) { mutableStateOf<Pair<Int, Density>?>(null) }
+    LaunchedEffect(index, count, wide, density) {
         if (index < 0) {
             // The position before the first move: the line shows its beginning again.
-            if (isPlaced) list.animateScrollToItem(0)
+            if (place != null) list.animateScrollToItem(0)
             return@LaunchedEffect
         }
+        val here = wide to density
+        val isNewPlace = place != here
+        if (isNewPlace && place != null) withFrameNanos { }
         val shown = list.layoutInfo.visibleItemsInfo
         val width = (shown.firstOrNull { it.index == index } ?: shown.firstOrNull())?.size ?: 0
-        val offset = -(list.layoutInfo.viewportSize.width - width) / 2
-        if (reduce || !isPlaced) list.scrollToItem(index, offset) else list.animateScrollToItem(index, offset)
-        isPlaced = true
+        val offset = -(wide - width) / 2
+        if (reduce || isNewPlace) list.scrollToItem(index, offset) else list.animateScrollToItem(index, offset)
+        place = here
     }
 }
 
