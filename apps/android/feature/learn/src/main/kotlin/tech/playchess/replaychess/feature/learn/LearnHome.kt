@@ -19,6 +19,8 @@ import tech.playchess.replaychess.core.data.route.LearnSection
 import tech.playchess.replaychess.core.designsystem.component.RcOption
 import tech.playchess.replaychess.core.designsystem.component.RcTabs
 import tech.playchess.replaychess.core.designsystem.shell.RcTopBarContent
+import tech.playchess.replaychess.feature.learn.guides.LegendsGuideSection
+import tech.playchess.replaychess.feature.learn.guides.OpeningsGuideSection
 import tech.playchess.replaychess.feature.learn.legends.LegendsSection
 import tech.playchess.replaychess.feature.learn.openings.OpeningsSection
 import tech.playchess.replaychess.feature.learn.positions.PositionsSection
@@ -29,6 +31,8 @@ internal enum class LearnTab(val title: String) {
     Legends("Legends"),
     Positions("Positions"),
     Openings("Openings"),
+    LegendsGuide("Guide: Learning from Legends"),
+    OpeningsGuide("Guide: Openings"),
     ;
 
     companion object {
@@ -36,7 +40,8 @@ internal enum class LearnTab(val title: String) {
             is LearnSection.Legends -> Legends
             is LearnSection.Positions -> Positions
             is LearnSection.Openings -> Openings
-            LearnSection.LegendsGuide, LearnSection.OpeningsGuide -> Legends
+            LearnSection.LegendsGuide -> LegendsGuide
+            LearnSection.OpeningsGuide -> OpeningsGuide
         }
     }
 }
@@ -67,6 +72,8 @@ internal fun LearnHome(start: LearnSection) {
                     LearnTab.Positions ->
                         PositionsSection(start as? LearnSection.Positions ?: LearnSection.Positions()) { tab = LearnTab.Legends }
                     LearnTab.Openings -> OpeningsSection(start as? LearnSection.Openings ?: LearnSection.Openings()) { tab = LearnTab.Legends }
+                    LearnTab.LegendsGuide -> LegendsGuideSection { tab = LearnTab.Legends }
+                    LearnTab.OpeningsGuide -> OpeningsGuideSection { tab = LearnTab.Openings }
                 }
             }
         }

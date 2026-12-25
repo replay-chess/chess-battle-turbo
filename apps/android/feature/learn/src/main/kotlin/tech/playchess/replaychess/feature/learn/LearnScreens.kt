@@ -13,10 +13,11 @@ import tech.playchess.replaychess.feature.learn.legends.LegendScreen
 import tech.playchess.replaychess.feature.learn.lesson.LessonScreen
 import tech.playchess.replaychess.feature.learn.openings.OpeningScreen
 import tech.playchess.replaychess.feature.learn.positions.PositionScreen
+import tech.playchess.replaychess.feature.learn.search.SearchScreen
 import javax.inject.Inject
 
 /**
- * This module holds legends, positions, openings, drills, lessons.
+ * This module holds legends, positions, openings, drills, lessons, guides and the search.
  *
  * Everything here but the lessons works without an account (ruling R24).
  */
@@ -28,6 +29,7 @@ internal class LearnScreens @Inject constructor() : FeatureScreens {
         registry.screen<AppRoute.Opening> { OpeningScreen(it.slug) }
         registry.screen<AppRoute.OpeningDrill> { DrillScreen(it.slug) }
         registry.screen<AppRoute.Lesson> { LessonScreen(it.slug, it.source) }
+        registry.screen<AppRoute.Search> { SearchScreen(it.query) }
     }
 }
 
