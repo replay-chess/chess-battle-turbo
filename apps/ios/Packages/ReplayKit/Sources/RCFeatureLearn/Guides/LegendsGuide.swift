@@ -119,7 +119,7 @@ struct LegendsGuideSection: View {
         VStack(alignment: .leading, spacing: RCSpacing.s12) {
             Text(verbatim: "Four eras, four ideas").rcTextStyle(RCType.sectionSerif).foregroundStyle(RCColor.text)
                 .accessibilityAddTraits(.isHeader)
-            LearnGrid(minimum: 300) {
+            LearnGrid(minimum: 300, limit: 2) {
                 ForEach(LegendsGuide.eras(legends.value ?? [])) { era in
                     RCCard {
                         VStack(alignment: .leading, spacing: RCSpacing.s6) {

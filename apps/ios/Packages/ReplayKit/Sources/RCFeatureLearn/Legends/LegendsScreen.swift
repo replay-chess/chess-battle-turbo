@@ -146,8 +146,8 @@ struct LegendRow: View {
                 LegendPortrait(name: legend.name, url: legend.portrait?.url96, size: 44)
                 VStack(alignment: .leading, spacing: RCSpacing.s2) {
                     Text(verbatim: legend.name).rcTextStyle(RCType.wordmark, capped: false).foregroundStyle(RCColor.text)
-                    Text(verbatim: LearnText.legendMeta(legend)).rcTextStyle(RCType.rating).foregroundStyle(RCColor.textSoft)
-                    Text(verbatim: LearnText.legendCounts(legend)).rcTextStyle(RCType.rating).foregroundStyle(RCColor.textSoft)
+                    Text(verbatim: LearnText.legendMeta(legend).wrapped).rcTextStyle(RCType.rating).foregroundStyle(RCColor.textSoft)
+                    Text(verbatim: LearnText.legendCounts(legend).wrapped).rcTextStyle(RCType.rating).foregroundStyle(RCColor.textSoft)
                 }
                 .multilineTextAlignment(.leading)
                 .frame(maxWidth: .infinity, alignment: .leading)

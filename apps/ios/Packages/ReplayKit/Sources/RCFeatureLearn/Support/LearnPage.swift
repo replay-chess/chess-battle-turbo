@@ -165,17 +165,25 @@ struct LearnEnds<Leading: View, Trailing: View>: View {
 /// Cards in one column on a phone and in up to four on a tablet.
 struct LearnGrid<Content: View>: View {
     private let content: Content
+    private let limit: Int?
     @ScaledMetric(relativeTo: .body) private var minimum: CGFloat = 232
+    @Environment(\.learnWidth) private var width
 
-    init(minimum: CGFloat = 232, @ViewBuilder content: () -> Content) {
+    /// `limit`: at most this many columns, so that a short list leaves no card alone in the last row.
+    init(minimum: CGFloat = 232, limit: Int? = nil, @ViewBuilder content: () -> Content) {
         _minimum = ScaledMetric(wrappedValue: minimum, relativeTo: .body)
+        self.limit = limit
         self.content = content()
     }
 
+    private var columns: [GridItem] {
+        guard let limit else { return [GridItem(.adaptive(minimum: minimum), spacing: RCSpacing.s8, alignment: .top)] }
+        let count = max(1, min(limit, Int((width - 2 * RCSpacing.screenMargin) / minimum)))
+        return Array(repeating: GridItem(.flexible(), spacing: RCSpacing.s8, alignment: .top), count: count)
+    }
+
     var body: some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: minimum), spacing: RCSpacing.s8, alignment: .top)], spacing: RCSpacing.s8) {
-            content
-        }
+        LazyVGrid(columns: columns, spacing: RCSpacing.s8) { content }
     }
 }
 
