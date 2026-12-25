@@ -69,6 +69,9 @@ internal data class ArenaNotice(val text: String, val isWarning: Boolean = false
 /** A button that waits for the server. */
 internal enum class ArenaTask { Joining, Starting, Ending, Leaving, LoadingMore }
 
+/** One player of the lobby. Somebody who has deleted their account has no reference. */
+internal val Participant.key: String get() = player.ref ?: "seed-$seed"
+
 internal data class ArenaState(
     /** The server's time, once a second. */
     val now: Long,
@@ -112,7 +115,8 @@ internal data class ArenaState(
 
     /** No new games: the last ones end. */
     val isClosed: Boolean get() = card?.phaseAt(now) == TournamentPhase.Finishing
-    private val startsAt: Long get() = live.delayedTo ?: card?.startsMillis ?: now
+    /** The start may move while the lobby is open. */
+    val startsAt: Long get() = live.delayedTo ?: card?.startsMillis ?: now
     val untilStart: Long get() = maxOf(0, startsAt - now)
     val untilEnd: Long get() = maxOf(0, (card?.endsMillis ?: now) - now)
     val isEndingSoon: Boolean get() = stage == ArenaStage.Live && !isClosed && untilEnd <= LAST_GAMES
@@ -145,7 +149,7 @@ internal data class ArenaState(
         get() = me?.inviteUrl ?: card?.takeIf { it.isPublic }?.let { "$siteOrigin/t/${it.slug}/join" }
 
     val shareText: String
-        get() = card?.let { "Join me in the ${it.name} on ReplayChess: ${it.clock.label}, ${ArenaCopy.start(it.startsMillis, now)}." }.orEmpty()
+        get() = card?.let { "Join me in the ${it.name} on ReplayChess: ${it.clock.label}, ${ArenaCopy.start(startsAt, now)}." }.orEmpty()
 
     /** Somebody else made this arena: its name and its words can be reported. */
     val reportTarget: ReportTarget?

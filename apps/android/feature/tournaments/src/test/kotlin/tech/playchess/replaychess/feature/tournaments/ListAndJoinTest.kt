@@ -1,5 +1,11 @@
 package tech.playchess.replaychess.feature.tournaments
 
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertIs
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first
@@ -14,6 +20,7 @@ import tech.playchess.replaychess.core.data.route.AppRoute
 import tech.playchess.replaychess.core.data.route.ArenaView
 import tech.playchess.replaychess.core.data.route.RouteParser
 import tech.playchess.replaychess.core.data.route.TournamentListTab
+import tech.playchess.replaychess.core.data.service.SessionState
 import tech.playchess.replaychess.feature.testing.FakeClock
 import tech.playchess.replaychess.feature.testing.FakeSenses
 import tech.playchess.replaychess.feature.testing.FakeSession
@@ -33,11 +40,6 @@ import tech.playchess.replaychess.feature.tournaments.support.ArenaJoining
 import tech.playchess.replaychess.feature.tournaments.support.Go
 import tech.playchess.replaychess.feature.tournaments.support.JoinIntent
 import tech.playchess.replaychess.feature.tournaments.support.Ways
-import kotlin.test.assertEquals
-import kotlin.test.assertIs
-import kotlin.test.assertNotNull
-import kotlin.test.assertNull
-import kotlin.test.assertTrue
 
 /** The next way a view model sends its screen; null when it sends none. */
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -155,14 +157,65 @@ class ListAndJoinTest {
         val model = list(api)
         model.load()
         runCurrent()
-        val first = api.requests.size
+        val lists = { api.requests.count { it.startsWith("GET /api/tournaments?") } }
+        val first = lists()
         model.load()
         runCurrent()
-        assertEquals(first, api.requests.size)
+        assertEquals(first, lists())
         advanceTimeBy(30_001)
         model.load()
         runCurrent()
-        assertTrue(api.requests.size > first)
+        assertTrue(lists() > first)
+    }
+
+    @Test
+    fun `the marks belong to the person who is signed in`() = runTest(main.dispatcher) {
+        val session = FakeSession()
+        val model = TournamentListModel(AppRoute.Tournaments(TournamentListTab.Upcoming), FixtureClient(), session, FakeClock(), RouteParser(ORIGIN))
+        model.load()
+        runCurrent()
+        assertTrue(model.state.value.rows.any { it.isMine })
+        session.state.value = SessionState.SignedOut
+        runCurrent()
+        assertTrue(model.state.value.rows.none { it.isMine })
+        session.state.value = personOf("member-default")
+        runCurrent()
+        assertTrue(model.state.value.rows.any { it.isMine })
+    }
+
+    @Test
+    fun `without a network the list does not ask again and again when a phase changes`() = runTest(main.dispatcher) {
+        val api = FixtureClient()
+        val model = list(api, AppRoute.Tournaments(TournamentListTab.Upcoming))
+        model.load()
+        runCurrent()
+        api.problems[""] = FixtureClient.OFFLINE
+        val before = api.requests.size
+        val then = model.state.value.now
+        val following = backgroundScope.launch { model.followPhases() }
+        advanceTimeBy(12 * 3_600_000)
+        runCurrent()
+        assertTrue(following.isCompleted)
+        assertTrue(model.state.value.now > then)
+        assertTrue(api.requests.size - before in 1..3)
+        assertTrue(model.state.value.isStale)
+    }
+
+    @Test
+    fun `Try Again asks even when the list is young`() = runTest(main.dispatcher) {
+        val api = FixtureClient()
+        val model = list(api)
+        model.load()
+        runCurrent()
+        api.problems[""] = FixtureClient.OFFLINE
+        model.reload()
+        assertTrue(model.state.value.isStale)
+        api.problems.clear()
+        val before = api.requests.size
+        model.retry()
+        runCurrent()
+        assertTrue(api.requests.size > before)
+        assertFalse(model.state.value.isStale)
     }
 
     @Test

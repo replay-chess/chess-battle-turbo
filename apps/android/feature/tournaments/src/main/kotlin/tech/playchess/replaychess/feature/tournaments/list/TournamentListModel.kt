@@ -12,6 +12,9 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import tech.playchess.replaychess.core.data.api.ApiClient
@@ -29,6 +32,7 @@ import tech.playchess.replaychess.core.data.route.TournamentListTab
 import tech.playchess.replaychess.core.data.service.ServerClock
 import tech.playchess.replaychess.core.data.service.SessionState
 import tech.playchess.replaychess.core.data.service.SessionStore
+import tech.playchess.replaychess.core.data.service.me
 import tech.playchess.replaychess.feature.tournaments.support.ArenaRow
 import tech.playchess.replaychess.feature.tournaments.support.Go
 import tech.playchess.replaychess.feature.tournaments.support.InviteText
@@ -109,18 +113,38 @@ internal class TournamentListModel @AssistedInject constructor(
     val ways = Ways()
     val state: StateFlow<TournamentListState> = own.asStateFlow()
 
+    init {
+        // The marks belong to a person, and the list opens without one.
+        viewModelScope.launch {
+            session.state.map { it.me?.user?.ref }.distinctUntilChanged().drop(1).collect { ref ->
+                if (ref == null) own.update { it.copy(mine = emptyList()) } else loadMine()
+            }
+        }
+    }
+
     // Loading
 
-    /** When the screen comes to the front. A list younger than half a minute stays. */
+    /** When the screen comes to the front. A list younger than half a minute stays, unless the person joined or left an arena. */
     fun load() {
         own.update { it.copy(now = clock.nowMillis()) }
-        if (own.value.failure == null && isFresh(own.value.page) || loading?.isActive == true) return
-        loading = viewModelScope.launch { reload() }
+        if (loading?.isActive == true) return
+        loading = viewModelScope.launch {
+            if (own.value.failure != null || !isFresh(own.value.page)) return@launch reload()
+            val before = own.value.mine
+            loadMine()
+            val tab = own.value.tab
+            if (tab != null && own.value.mine.map { it.slug } != before.map { it.slug }) fetch(tab)
+        }
     }
 
     fun retry() {
         own.update { it.copy(failure = null) }
-        load()
+        refresh()
+    }
+
+    private fun refresh() {
+        loading?.cancel()
+        loading = viewModelScope.launch { reload() }
     }
 
     private fun isFresh(page: ListPage?): Boolean = page?.loadedAt != null && clock.nowMillis() - page.loadedAt < FRESH_FOR
@@ -199,13 +223,15 @@ internal class TournamentListModel @AssistedInject constructor(
         }
     }
 
-    /** Until an arena on the screen changes its phase, and a moment longer: then the server has done it too. */
+    /**
+     * Until an arena on the screen changes its phase, and a moment longer: then the server has done it too. The screen starts it
+     * again whenever [TournamentListState.now] moves.
+     */
     suspend fun followPhases() {
-        while (true) {
-            val next = own.value.rows.mapNotNull { it.card.nextChangeAfter(own.value.now) }.minOrNull() ?: return
-            delay(maxOf(1_000, next - clock.nowMillis() + SERVER_NEEDS))
-            reload()
-        }
+        val next = own.value.rows.mapNotNull { it.card.nextChangeAfter(own.value.now) }.minOrNull() ?: return
+        delay(maxOf(1_000, next - clock.nowMillis() + SERVER_NEEDS))
+        own.update { it.copy(now = clock.nowMillis()) }
+        refresh()
     }
 
     // Buttons

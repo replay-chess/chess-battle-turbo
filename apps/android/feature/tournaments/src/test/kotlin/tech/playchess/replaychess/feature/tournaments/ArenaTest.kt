@@ -3,6 +3,13 @@ package tech.playchess.replaychess.feature.tournaments
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertIs
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -47,12 +54,6 @@ import tech.playchess.replaychess.feature.tournaments.support.ArenaJoining
 import tech.playchess.replaychess.feature.tournaments.support.Go
 import tech.playchess.replaychess.feature.tournaments.support.JoinIntent
 import tech.playchess.replaychess.feature.tournaments.support.ResultsCopy
-import kotlin.test.assertEquals
-import kotlin.test.assertFalse
-import kotlin.test.assertIs
-import kotlin.test.assertNotNull
-import kotlin.test.assertNull
-import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class ArenaTest {
@@ -175,6 +176,45 @@ class ArenaTest {
         events.emit(ArenaEvent.Cancelled("not_enough_players"))
         runCurrent()
         assertEquals(ArenaPhase.Cancelled("not_enough_players"), model.state.value.phase)
+    }
+
+    @Test
+    fun `after a lost connection the lobby asks what it has missed`() = runTest(main.dispatcher) {
+        val api = FixtureClient()
+        val model = arena("boxing-day-blitz", api)
+        val path = "GET /api/tournaments/boxing-day-blitz"
+        val before = api.requests.count { it == path }
+        events.emit(ArenaEvent.Connected(standingsVersion = 0))
+        runCurrent()
+        assertEquals(before + 1, api.requests.count { it == path })
+        assertEquals(ArenaStage.Lobby, model.state.value.stage)
+    }
+
+    @Test
+    fun `an arena that did not load loads by itself with the connection`() = runTest(main.dispatcher) {
+        val api = FixtureClient()
+        api.problems[""] = FixtureClient.OFFLINE
+        val model = arena("christmas-eve-arena", api)
+        assertIs<ArenaPhase.Failed>(model.state.value.phase)
+        api.problems.clear()
+        events.emit(ArenaEvent.Connected(standingsVersion = 1))
+        runCurrent()
+        assertEquals(ArenaPhase.Ready, model.state.value.phase)
+    }
+
+    @Test
+    fun `the clocks go on while the server takes its time`() = runTest(main.dispatcher) {
+        val api = FixtureClient("signed-out")
+        val model = arena("christmas-eve-arena", api, FakeSession("signed-out"))
+        api.gate = CompletableDeferred()
+        advanceTimeBy(31_000)
+        val then = model.state.value.untilEnd
+        val asked = api.requests.size
+        advanceTimeBy(5_000)
+        assertEquals(then - 5_000, model.state.value.untilEnd)
+        // And it asks once, not every second.
+        assertEquals(asked, api.requests.size)
+        api.gate?.complete(Unit)
     }
 
     @Test

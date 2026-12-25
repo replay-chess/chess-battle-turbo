@@ -92,7 +92,7 @@ internal class TournamentResultsModel @AssistedInject constructor(
     init {
         viewModelScope.launch {
             session.state.map { it.me?.user?.ref }.distinctUntilChanged().drop(1).collect { ref ->
-                own.update { it.copy(myRef = ref) }
+                own.update { it.copy(myRef = ref, mine = null) }
                 load()
             }
         }

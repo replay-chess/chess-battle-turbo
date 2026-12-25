@@ -67,7 +67,7 @@ internal fun ArenaScreen(route: AppRoute.Tournament) {
             {
                 if (state.stage == ArenaStage.Live) EndsIn(state)
                 RcIconButton(RcIcon.More, "About This Arena", Modifier.testTag("arena-more")) {
-                    overlays.sheet("About This Arena") { AboutArena(model) }
+                    overlays.sheet("About This Arena", scrolls = false) { AboutArena(model) }
                 }
             }
         },

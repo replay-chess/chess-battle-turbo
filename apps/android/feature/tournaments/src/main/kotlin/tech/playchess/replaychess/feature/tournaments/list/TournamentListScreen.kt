@@ -117,7 +117,7 @@ internal fun TournamentListScreen(route: AppRoute.Tournaments) {
     }
     RcTopBarContent(actions = {
         RcIconButton(RcIcon.CopyLink, "Join With an Invite Link", Modifier.testTag("tournaments-invite")) {
-            overlays.sheet("Join With an Invite Link") { InviteForm(model) }
+            overlays.sheet("Join With an Invite Link", scrolls = false) { InviteForm(model) }
         }
     })
     TournamentListPage(state, model)

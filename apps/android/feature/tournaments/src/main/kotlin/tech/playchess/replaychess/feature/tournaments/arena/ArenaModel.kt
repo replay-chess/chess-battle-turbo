@@ -100,6 +100,7 @@ internal class ArenaModel @AssistedInject constructor(
     private var room: ArenaRoom? = null
     private var isShown = false
     private var checkedAt = 0L
+    private var checking: Job? = null
 
     /** The person's last game in this arena. */
     private var myGame: String? = null
@@ -170,8 +171,8 @@ internal class ArenaModel @AssistedInject constructor(
         }
     }
 
-    /** The events of the room come first; this is for a lost one, and for a guest. */
-    private suspend fun tick() {
+    /** The events of the room come first; this is for a lost one, and for a guest. The clocks go on while it asks. */
+    private fun tick() {
         val now = clock.nowMillis()
         own.update { it.copy(now = now) }
         val state = own.value
@@ -184,9 +185,11 @@ internal class ArenaModel @AssistedInject constructor(
             TournamentPhase.Live -> 30_000L.takeIf { !state.isSignedIn }
             else -> null
         }
-        if (wait == null || now - checkedAt < wait) return
-        reloadSnapshot()
-        if (phase == TournamentPhase.Live) loadStandings()
+        if (wait == null || now - checkedAt < wait || checking?.isActive == true) return
+        checking = viewModelScope.launch {
+            reloadSnapshot()
+            if (phase == TournamentPhase.Live) loadStandings()
+        }
     }
 
     // Loading
@@ -298,7 +301,7 @@ internal class ArenaModel @AssistedInject constructor(
                 val answer = api.send(TournamentsApi.participants(slug, cursor = cursor, code = state.code))
                 own.update {
                     val known = it.participants.orEmpty()
-                    val more = answer.data.filter { new -> known.none { old -> old.player.ref == new.player.ref } }
+                    val more = answer.data.filter { new -> known.none { old -> old.key == new.key } }
                     it.copy(participants = known + more, morePlayers = answer.nextCursor)
                 }
             } else {
@@ -343,10 +346,13 @@ internal class ArenaModel @AssistedInject constructor(
             is ArenaEvent.PlayerJoined -> {
                 own.update { it.copy(participants = it.participants?.after(event), me = it.me?.after(event, it.myRef)) }
                 editTournament { it.copy(players = event.count) }
+                // On another device.
+                if (event.player.ref == state.myRef && state.me?.participant != true) launched { loadMe() }
             }
             is ArenaEvent.PlayerLeft -> {
                 own.update { it.copy(participants = it.participants?.after(event), me = it.me?.after(event, it.myRef, it.participants.orEmpty())) }
                 editTournament { it.copy(players = event.count) }
+                if (event.playerRef == state.myRef && state.me?.participant == true) launched { loadMe() }
             }
             is ArenaEvent.StandingsDelta -> when (val update = state.standings.after(event)) {
                 StandingsUpdate.Ignore -> Unit
@@ -359,8 +365,12 @@ internal class ArenaModel @AssistedInject constructor(
             is ArenaEvent.Started, is ArenaEvent.Updated, ArenaEvent.Unknown -> launched { reloadSnapshot() }
             is ArenaEvent.GameEnded -> if (event.gameRef == myGame) launched { loadMe() }
             is ArenaEvent.EndingSoon -> editTournament { it.copy(endsAt = isoTime(event.endsAt)) }
-            is ArenaEvent.Connected -> if (state.stage == ArenaStage.Live) {
-                if (state.standings != null && state.standings.version != event.standingsVersion) launched { loadStandings(event.standingsVersion) }
+            is ArenaEvent.Connected -> when {
+                state.phase is ArenaPhase.Failed -> launched { load() }
+                state.snapshot == null -> Unit
+                state.stage == ArenaStage.Lobby -> launched { catchUp() }
+                state.standings != null && state.standings.version != event.standingsVersion ->
+                    launched { loadStandings(event.standingsVersion) }
             }
             is ArenaEvent.OpenGame -> openGame(event.gameRef)
             is ArenaEvent.Ended -> launched {
@@ -369,6 +379,16 @@ internal class ArenaModel @AssistedInject constructor(
             }
             is ArenaEvent.Cancelled -> own.update { it.copy(phase = ArenaPhase.Cancelled(event.reason)) }
             is ArenaEvent.GameStarted -> Unit
+        }
+    }
+
+    /** What the lobby missed without a connection: a start by the host, a new time, players who came and went. */
+    private suspend fun catchUp() {
+        val before = own.value.card?.players
+        reloadSnapshot()
+        if (own.value.stage == ArenaStage.Lobby && own.value.card?.players != before) {
+            loadMe()
+            loadPlayers()
         }
     }
 

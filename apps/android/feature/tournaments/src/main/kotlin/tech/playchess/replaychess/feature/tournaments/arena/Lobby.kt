@@ -68,7 +68,6 @@ import tech.playchess.replaychess.feature.tournaments.support.WordsAnd
 import tech.playchess.replaychess.feature.tournaments.support.boxed
 import tech.playchess.replaychess.feature.tournaments.support.isLargeText
 import tech.playchess.replaychess.feature.tournaments.support.joinStateAt
-import tech.playchess.replaychess.feature.tournaments.support.startsMillis
 
 /** Before the start: how long, where, who. */
 @Composable
@@ -116,7 +115,7 @@ private fun StartCard(state: ArenaState) {
         Column(Modifier.clearAndSetSemantics { contentDescription = spoken }, Arrangement.spacedBy(RcSpacing.s4)) {
             RcOverline(title, heading = false)
             RcText(ArenaCopy.countdown(state.untilStart), RcTextRole.StatNumber, color = colors.text, maxLines = 1)
-            RcText(ArenaCopy.start(card.startsMillis, state.now), RcTextRole.Ui, color = colors.textSoft)
+            RcText(ArenaCopy.start(state.startsAt, state.now), RcTextRole.Ui, color = colors.textSoft)
         }
         RcProgressBar(state.lobbyShare, "Time until the start")
         val delayed = state.live.delayedTo
@@ -212,7 +211,7 @@ private fun LazyListScope.players(state: ArenaState, model: ArenaModel, search: 
             }
         }
         else -> {
-            items(state.players, key = { "player-${it.player.ref ?: it.seed}" }) { player ->
+            items(state.players, key = { "player-${it.key}" }) { player ->
                 PlayerRow(state, player, isLast = !state.hasMorePlayers && player === state.players.last()) { model.openPlayer(player.player) }
             }
             if (state.hasMorePlayers) {
