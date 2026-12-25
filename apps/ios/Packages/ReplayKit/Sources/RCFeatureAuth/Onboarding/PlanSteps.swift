@@ -176,7 +176,7 @@ struct ActivatingStep: View {
                     loadingTitle: "Checking…"
                 ) { Task { await model.checkAgain() } }
                     .accessibilityIdentifier("activating-check")
-                PairOfButtons {
+                RCButtonRow(spacing: RCSpacing.sheetGap) {
                     RCButton("Contact Support", kind: .secondary, size: .large, fills: true) { navigator.present(.contact) }
                     RCButton("Continue Without", kind: .secondary, size: .large, fills: true) { model.declinePlan() }
                 }

@@ -201,7 +201,7 @@ private struct WelcomePage: View {
     }
 
     private var buttons: some View {
-        PairOfButtons {
+        RCButtonRow(spacing: RCSpacing.sheetGap) {
             RCButton("Create Account", size: .large, fills: true) { model.show(.signUp) }.accessibilityIdentifier("welcome-signup")
             RCButton("Sign In", kind: .secondary, size: .large, fills: true) { model.show(.signIn) }.accessibilityIdentifier("welcome-signin")
         }

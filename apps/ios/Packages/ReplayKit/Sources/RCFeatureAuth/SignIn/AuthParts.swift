@@ -35,19 +35,6 @@ struct BoxedIcon: View {
     }
 }
 
-/// Two buttons beside each other, or below each other when their words need the room.
-struct PairOfButtons<Buttons: View>: View {
-    @ViewBuilder let buttons: () -> Buttons
-    @Environment(\.dynamicTypeSize) private var textSize
-
-    var body: some View {
-        let layout =
-            textSize.isAccessibilitySize
-            ? AnyLayout(VStackLayout(spacing: RCSpacing.sheetGap)) : AnyLayout(HStackLayout(spacing: RCSpacing.sheetGap))
-        layout { buttons() }
-    }
-}
-
 /// Two links at the ends of a line, or below each other.
 struct LinkPair<First: View, Second: View>: View {
     @ViewBuilder let first: () -> First
