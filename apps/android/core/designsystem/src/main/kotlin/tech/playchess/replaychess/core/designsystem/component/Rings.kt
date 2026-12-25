@@ -66,6 +66,7 @@ fun RcRing(share: () -> Float, modifier: Modifier = Modifier, size: Dp = 36.dp, 
  * @param until when it ends, on the clock of `SystemClock.elapsedRealtime()`
  * @param totalMillis the length of the whole countdown, for the ring
  * @param digits null: only the ring
+ * @param isUrgent false when the end is something to look forward to: no red, no beat
  */
 @Composable
 fun RcCountdown(
@@ -76,11 +77,12 @@ fun RcCountdown(
     color: Color = RcTheme.colors.accent,
     digits: RcTextRole? = RcTextRole.Clock,
     gap: Dp = RcSpacing.sheetGap,
+    isUrgent: Boolean = true,
 ) {
     val still = RcTheme.reduceMotion
     val left = rememberTimeLeft(until, if (still) 250 else 33)
     val seconds by remember(left) { derivedStateOf { wholeSeconds(left.longValue) } }
-    val isLast = seconds <= LAST_SECONDS
+    val isLast = isUrgent && seconds <= LAST_SECONDS
     val bad = RcTheme.colors.bad
     Row(
         modifier.clearAndSetSemantics { contentDescription = if (seconds == 1) "1 second left" else "$seconds seconds left" },
@@ -95,7 +97,7 @@ fun RcCountdown(
                 rcCountdown(seconds),
                 digits,
                 Modifier.graphicsLayer {
-                    val scale = if (still) 1f else countdownBeat(left.longValue)
+                    val scale = if (still || !isUrgent) 1f else countdownBeat(left.longValue)
                     scaleX = scale
                     scaleY = scale
                 },

@@ -61,6 +61,7 @@ import tech.playchess.replaychess.core.designsystem.theme.RcTheme
  * @param rating as it is shown: "1184", "1184?" while it is provisional, "≈1400" for a bot
  * @param playsAs the player of the real game whose side it is: "· as Morphy", whole or not at all
  * @param seed the reference id: it decides the colours of the avatar
+ * @param initials what the avatar shows instead of the first letters of the name: "?" for somebody who is not known yet
  */
 @Immutable
 data class RcPlayer(
@@ -70,6 +71,7 @@ data class RcPlayer(
     val picture: Painter? = null,
     val seed: String = name,
     val style: RcAvatarStyle = RcAvatarStyle.Gradient,
+    val initials: String? = null,
 )
 
 /**
@@ -164,7 +166,7 @@ private fun Who(player: RcPlayer, note: RcPlayerNote?, outcome: RcPlayerOutcome?
         horizontalArrangement = Arrangement.spacedBy(RcSpacing.sheetGap),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (!narrow) RcAvatarView(player.name, seed = player.seed, picture = player.picture, size = RcSize.avatarS, style = player.style)
+        if (!narrow) RcAvatarView(player.initials ?: player.name, seed = player.seed, picture = player.picture, size = RcSize.avatarS, style = player.style)
         Column {
             NameLine(player)
             if (note != null) {
