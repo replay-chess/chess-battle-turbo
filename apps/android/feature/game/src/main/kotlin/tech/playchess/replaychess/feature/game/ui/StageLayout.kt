@@ -27,6 +27,9 @@ internal data class StageLayout(val width: Dp, val height: Dp) {
         return maxOf(minOf(RcSize.minBoard, wide), minOf(high, wide, RcSize.maxBoardPlay))
     }
 
+    /** How wide a player bar is. */
+    val seat: Dp get() = if (isSide) board(zone = 0.dp) else minOf(width, RcSize.maxBoardPlay)
+
     companion object {
         val MIN_PANEL = 320.dp
 

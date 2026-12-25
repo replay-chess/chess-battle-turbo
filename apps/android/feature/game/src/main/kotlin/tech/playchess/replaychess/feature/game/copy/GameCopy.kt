@@ -103,7 +103,8 @@ internal object GameCopy {
 
     // Player bars
 
-    fun note(bar: GameViewState.Bar, showsMaterial: Boolean): RcPlayerNote? {
+    /** [isNarrow]: there is no room for the longest ones. */
+    fun note(bar: GameViewState.Bar, showsMaterial: Boolean, isNarrow: Boolean = false): RcPlayerNote? {
         val material = if (showsMaterial && bar.material > 0) "+${bar.material} material" else null
         when (bar.state) {
             GameViewState.BarState.Skeleton -> return null
@@ -118,10 +119,12 @@ internal object GameCopy {
             GameViewState.BarState.Normal -> Unit
         }
         val sub = bar.sub ?: return material?.let { RcPlayerNote(it) }
-        val text = subLine(sub, bar.side)
+        val text = if (isNarrow && sub in CLOCK_WAITS) subLine(GameViewState.SubLine.ClockNotStarted, bar.side) else subLine(sub, bar.side)
         if (sub == GameViewState.SubLine.YourMove && material != null) return RcPlayerNote("$text · $material")
         return RcPlayerNote(text, isWarning = sub == GameViewState.SubLine.LowTime || sub == GameViewState.SubLine.Check)
     }
+
+    private val CLOCK_WAITS = setOf(GameViewState.SubLine.YourMoveClockNotStarted, GameViewState.SubLine.ClockStartsAfterYourMove)
 
     private fun subLine(sub: GameViewState.SubLine, side: Side): String = when (sub) {
         GameViewState.SubLine.YourMove -> "Your move"

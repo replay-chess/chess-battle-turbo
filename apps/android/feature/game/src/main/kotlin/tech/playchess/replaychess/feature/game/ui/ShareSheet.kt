@@ -109,7 +109,7 @@ internal fun ShareSheet(stage: GameStage) {
                     try {
                         save.launch("ReplayChess-${stage.ref.takeLast(8)}.pgn")
                     } catch (_: ActivityNotFoundException) {
-                        overlays.toast(RcToast("This phone has no app that can save files", RcToastKind.Error))
+                        overlays.toast(RcToast("Couldn’t find an app that saves files", RcToastKind.Error))
                     }
                 },
                 icon = RcIcon.Download,

@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -25,6 +26,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.keepScreenOn
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
@@ -57,9 +59,12 @@ import tech.playchess.replaychess.core.designsystem.component.RcButton
 import tech.playchess.replaychess.core.designsystem.component.RcButtonSize
 import tech.playchess.replaychess.core.designsystem.component.RcButtonVariant
 import tech.playchess.replaychess.core.designsystem.component.RcTopBar
+import tech.playchess.replaychess.core.designsystem.generated.RC_CHROME_MAX_FONT_SCALE
 import tech.playchess.replaychess.core.designsystem.generated.RcSize
 import tech.playchess.replaychess.core.designsystem.generated.RcSpacing
 import tech.playchess.replaychess.core.designsystem.generated.RcStroke
+import tech.playchess.replaychess.core.designsystem.theme.RC_TALL_FONT_SCALE
+import tech.playchess.replaychess.core.designsystem.theme.RcChromeFontScale
 import tech.playchess.replaychess.core.designsystem.theme.RcTheme
 import tech.playchess.replaychess.core.realtime.game.ClientGame
 import tech.playchess.replaychess.core.realtime.game.GameViewState
@@ -128,9 +133,10 @@ private class StagePicture(
 
     @Composable
     fun Stack(layout: StageLayout) {
-        val hasCard = showsCard && !layout.isCompact
-        // On a short screen the card would push the board away: it opens over it, once.
-        val opensCard = showsCard && layout.isCompact
+        // On a short screen, and with large text, the card would push the board away: it opens over it, once.
+        val isTight = layout.isCompact || LocalDensity.current.fontScale >= RC_TALL_FONT_SCALE
+        val hasCard = showsCard && !isTight
+        val opensCard = showsCard && isTight
         LaunchedEffect(opensCard) { if (opensCard) stage.openCardOnce() }
         StageStack(
             above = { Seat(isTop = true, layout) },
@@ -181,7 +187,7 @@ private class StagePicture(
                             contentPadding = PaddingValues(horizontal = RcSpacing.s16, vertical = RcSpacing.s8),
                         )
                     }
-                    Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
+                    Column(Modifier.heightIn(max = layout.height * ZONE_SHARE).verticalScroll(rememberScrollState())) {
                         if (view.zone == GameViewState.Zone.Viewing) ViewingBar()
                         StageZone(stage, game, view, layout.isCompact)
                     }
@@ -199,13 +205,15 @@ private class StagePicture(
             leading = { RcBackButton(null, back) },
         ) {
             if (view.zone == GameViewState.Zone.Result) {
-                RcButton(
-                    if (stage.isBrowsing) "Result" else "Moves",
-                    stage::toggleBrowsing,
-                    Modifier.padding(end = RcSpacing.s8).testTag("game-browse"),
-                    variant = RcButtonVariant.Text,
-                    size = RcButtonSize.Small,
-                )
+                RcChromeFontScale {
+                    RcButton(
+                        if (stage.isBrowsing) "Result" else "Moves",
+                        stage::toggleBrowsing,
+                        Modifier.padding(end = RcSpacing.s8).testTag("game-browse"),
+                        variant = RcButtonVariant.Text,
+                        size = RcButtonSize.Small,
+                    )
+                }
             }
         }
     }
@@ -220,7 +228,7 @@ private class StagePicture(
     private fun Seat(isTop: Boolean, layout: StageLayout) {
         val isMineBelow = stage.orientation(view, whiteBelow) == view.me.side
         val isMe = isTop != isMineBelow
-        PlayerSeat(stage, game, view, if (isMe) view.me else view.opponent, isMe, isTop, layout.isCompact, prefs.pieces.materialDiff)
+        PlayerSeat(stage, game, view, if (isMe) view.me else view.opponent, isMe, isTop, layout, prefs.pieces.materialDiff)
     }
 
     @Composable
@@ -269,9 +277,10 @@ private fun PlayerSeat(
     bar: GameViewState.Bar,
     isMe: Boolean,
     isTop: Boolean,
-    isCompact: Boolean,
+    layout: StageLayout,
     showsMaterial: Boolean,
 ) {
+    val isCompact = layout.isCompact
     if (bar.state == GameViewState.BarState.Skeleton) return RcPlayerBarSkeleton(compact = isCompact)
     val seat = game.state.players[bar.side]
     val playsAs = stage.playsAs
@@ -287,7 +296,7 @@ private fun PlayerSeat(
             style = if (seat.isBot) RcAvatarStyle.Neutral else RcAvatarStyle.Gradient,
         ),
         boardEdge = if (isTop) BoardEdge.Bottom else BoardEdge.Top,
-        note = GameCopy.note(bar, showsMaterial),
+        note = GameCopy.note(bar, showsMaterial, isNarrow = layout.seat < NARROW_SEAT * LocalDensity.current.fontScale.coerceIn(1f, RC_CHROME_MAX_FONT_SCALE)),
         outcome = when (bar.tag) {
             GameViewState.Tag.Won -> RcPlayerOutcome.Won
             GameViewState.Tag.Lost -> RcPlayerOutcome.Lost
@@ -302,6 +311,12 @@ private fun PlayerSeat(
         compact = isCompact,
     )
 }
+
+/** Under this a player bar cuts "Your move · clock not started". */
+private val NARROW_SEAT = 400.dp
+
+/** The part of the panel beside the board that words may take from the moves. */
+private const val ZONE_SHARE = 0.5f
 
 /** "≈1200" for an engine whose name does not say it already. */
 private val GamePlayer.shownRating: String?
