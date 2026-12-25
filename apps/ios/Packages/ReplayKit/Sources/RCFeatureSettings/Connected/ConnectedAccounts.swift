@@ -69,13 +69,26 @@ private struct ProviderCard<Content: View>: View {
     let tag: (title: String, tone: RCTone)
     @ViewBuilder let content: Content
 
+    @ViewBuilder private var head: some View {
+        RCTag(provider.title, size: .medium)
+        Text(verbatim: title).rcTextStyle(RCType.navTitle).foregroundStyle(RCColor.text).lineLimit(1)
+    }
+
+    private var state: some View { RCTag(tag.title, tone: tag.tone) }
+
     var body: some View {
         RCCard(padding: .regular) {
             VStack(alignment: .leading, spacing: RCSpacing.s12) {
-                RCFlow(spacing: RCSpacing.sheetGap, rowSpacing: RCSpacing.s8) {
-                    RCTag(provider.title, size: .medium)
-                    Text(verbatim: title).rcTextStyle(RCType.navTitle).foregroundStyle(RCColor.text).lineLimit(1)
-                    RCTag(tag.title, tone: tag.tone)
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: RCSpacing.sheetGap) {
+                        head
+                        Spacer(minLength: 0)
+                        state
+                    }
+                    VStack(alignment: .leading, spacing: RCSpacing.s8) {
+                        head
+                        state
+                    }
                 }
                 content
             }
