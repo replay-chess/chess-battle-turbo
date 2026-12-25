@@ -38,7 +38,7 @@ data class RcColors(
     val border: Color,
     /** Dividers inside a card. */
     val borderSubtle: Color,
-    /** Secondary buttons, chips, sheets, dialogs. Fails 3:1, so never the only sign that something is a control. */
+    /** Secondary buttons, chips, sheets, dialogs. Fails 3:1 (passes with increased contrast), so never the only sign that something is a control. */
     val borderStrong: Color,
     /** Text fields, checkbox, radio ring, off switch thumb (3:1). */
     val borderInput: Color,
@@ -340,6 +340,7 @@ val RcLightHighContrastColors: RcColors = RcLightColors.copy(
     isHighContrast = true,
     textSoft = Color(0xFF1A1A1A),
     border = Color(0x4D000000),
+    borderStrong = Color(0x80000000),
 )
 
 /** RcDarkColors with increased contrast. */
@@ -347,6 +348,7 @@ val RcDarkHighContrastColors: RcColors = RcDarkColors.copy(
     isHighContrast = true,
     textSoft = Color(0xFFFFFFFF),
     border = Color(0x59FFFFFF),
+    borderStrong = Color(0x80FFFFFF),
 )
 
 /** [highContrast]: the system contrast setting (UiModeManager.getContrast, API 34) or high contrast text. */
