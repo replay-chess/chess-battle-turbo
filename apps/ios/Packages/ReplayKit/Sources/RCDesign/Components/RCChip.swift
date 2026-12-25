@@ -28,10 +28,12 @@ public struct RCChip: View {
         Button(action: action) {
             HStack(spacing: RCSpacing.s6) {
                 if let icon { icon.scaled(size: RCSize.iconControl) }
-                Text(verbatim: title).rcTextStyle(isMono ? RCType.moveReview : RCType.buttonSecondary).lineLimit(1)
-                if isRemovable { RCIcon.close.view(size: Self.removeIcon) }
+                Text(verbatim: title).rcTextStyle(isMono ? RCType.moveReview : RCType.buttonSecondary)
+                    .lineLimit(isMono ? 1 : nil).fixedSize(horizontal: false, vertical: true)
+                if isRemovable { RCIcon.close.scaled(size: Self.removeIcon) }
             }
             .padding(.horizontal, isMono ? RCSpacing.s4 : RCSpacing.buttonPaddingSecondary)
+            .padding(.vertical, RCSpacing.s4)
             .frame(maxWidth: fills || isMono ? .infinity : nil, minHeight: RCSize.chip)
         }
         .buttonStyle(RCControlStyle(colors: isOn ? .on : .outline))
@@ -49,8 +51,10 @@ public struct RCChipGroup<Option: Hashable>: View {
     private let columns: Int?
     private let title: (Option) -> String
     @Environment(\.rcHaptic) private var haptic
+    @Environment(\.dynamicTypeSize) private var textSize
 
-    /// `columns`: an even grid of mono chips, as for time controls; nil lets the chips flow.
+    /// `columns`: an even grid of mono chips, as for time controls, with half as many columns at accessibility text sizes;
+    /// nil lets the chips flow.
     public init(_ options: [Option], selection: Binding<Option>, columns: Int? = nil, title: @escaping (Option) -> String) {
         self.options = options
         _selection = selection
@@ -61,7 +65,8 @@ public struct RCChipGroup<Option: Hashable>: View {
     public var body: some View {
         Group {
             if let columns {
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: RCSpacing.s6), count: columns), spacing: RCSpacing.s6) {
+                let count = textSize.isAccessibilitySize ? (columns + 1) / 2 : columns
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: RCSpacing.s6), count: count), spacing: RCSpacing.s6) {
                     chips(isMono: true)
                 }
             } else {
@@ -122,7 +127,8 @@ public struct RCFlow: Layout {
         var rows: [Row] = []
         for index in subviews.indices {
             var size = subviews[index].sizeThatFits(.unspecified)
-            size.width = min(size.width, width)
+            // Wider than the whole row: it gets the row, and the height for a second line.
+            if size.width > width { size = CGSize(width: width, height: subviews[index].sizeThatFits(ProposedViewSize(width: width, height: nil)).height) }
             // Half a point of tolerance: a width that was measured must fit when it is proposed again.
             if var row = rows.last, row.width + spacing + size.width <= width + 0.5 {
                 row.items.append((index, size))
