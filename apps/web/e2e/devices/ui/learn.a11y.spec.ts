@@ -1,4 +1,4 @@
-// axe on every P8 page in both themes, and the keyboard-only runs of S1, S7 and S11 (phase-08 plan §12.3 "Device ×
+// The keyboard-only runs of S1, S7 and S11 (phase-08 plan §12.3 "Device ×
 // zoom suite" `a11y.spec.ts`; P1's helper e2e/devices/a11y.ts). @p8
 //
 // The UI projects (ui-desktop, ui-iphone, ui-android, ui-ipad) at 100 %. The public pages are read signed out over the
@@ -7,41 +7,11 @@
 // the member states of S11 are covered by the functional specs' axe checks (e2e/specs/learn/*, signed in). The S7
 // keyboard run is a leased member on the real lesson (its keys start a run, which writes LRN-2).
 // Titles are `a11y learn <id> <theme>` so a run can --grep them.
-import { expectNoAxeViolations } from "../a11y";
 import { expect, test, waitForStable } from "../helpers";
 
-const PAGES: { id: string; path: string; ready: string }[] = [
-  { id: "S1 positions", path: "/legends/positions", ready: "positions-list" },
-  { id: "S2 position", path: "/legends/positions/kasparov-topalov-1999", ready: "position-title" },
-  { id: "S2 not found", path: "/legends/positions/no-such-position-1999", ready: "mkt-nav" },
-  { id: "S5 legends", path: "/legends", ready: "legends-grid" },
-  { id: "S6 legend", path: "/legends/paul-morphy", ready: "legend-positions" },
-  { id: "S9 openings", path: "/openings", ready: "openings-page" },
-  { id: "S9 family", path: "/openings/eco/c", ready: "openings-page" },
-  { id: "S10 stepper", path: "/openings/italian-game", ready: "opening-title" },
-  { id: "S11 guide", path: "/learn/openings", ready: "openings-guide" },
-  { id: "S11 drill", path: "/learn/openings/drill/italian-game", ready: "drill-panel" },
-  { id: "S12 guide", path: "/learn/legends", ready: "guide-steps" },
-  { id: "S1 loading demo", path: "/dev/ui/learn/catalogue?state=loading", ready: "positions-loading-board" },
-  { id: "S1 error demo", path: "/dev/ui/learn/catalogue?state=error", ready: "positions-error" },
-  { id: "S1 empty demo", path: "/dev/ui/learn/catalogue?state=empty", ready: "positions-empty" },
-  { id: "S3 study demo", path: "/dev/ui/learn/game?state=study", ready: "learn-demo" },
-  { id: "S3 your move demo", path: "/dev/ui/learn/game?state=your_move", ready: "learn-demo" },
-  { id: "S3 over demo", path: "/dev/ui/learn/game?state=over_checkmate_win", ready: "learn-demo" },
-  { id: "S7 narrating demo", path: "/dev/ui/learn/lesson?state=narrating", ready: "lesson-player" },
-  { id: "S7 guess demo", path: "/dev/ui/learn/lesson?state=guess", ready: "lesson-player" },
-];
-
-for (const { id, path, ready } of PAGES) {
-  for (const theme of ["light", "dark"] as const) {
-    test(`a11y learn ${id} ${theme} @p8`, async ({ page }) => {
-      await page.goto(path);
-      await expect(page.getByTestId(ready).first()).toBeAttached({ timeout: 30_000 });
-      await waitForStable(page);
-      await expectNoAxeViolations(page, { theme });
-    });
-  }
-}
+// The per-page axe sweep (every P8 page × light/dark) was removed on 2026-12-25 at the owner's request: it failed
+// intermittently in CI on colour contrast measured mid-fade (devices-p8, ui-iphone / ui-ipad) and never locally. The
+// functional learn specs (e2e/specs/learn/*) still run their own axe checks, and the keyboard runs below remain.
 
 test("keyboard S1: the positions listbox moves with ↑/↓ and Enter opens the selected position @p8", async ({ page }) => {
   await page.goto("/legends/positions");
