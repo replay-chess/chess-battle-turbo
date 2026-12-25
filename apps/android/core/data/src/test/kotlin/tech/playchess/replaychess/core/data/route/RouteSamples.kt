@@ -106,6 +106,7 @@ internal object RouteSamples {
         AppRoute.Review(REF, 0, 2, ReviewTab.Coach, "home"),
         AppRoute.ReviewComplete(REF),
         AppRoute.ReviewShare(REF),
+        AppRoute.SharedReview(CODE.lowercase()),
         AppRoute.LegendCompare(REF, CompareTab.Practice, 14),
         AppRoute.ReviewCoach(REF, 14, explain = true, question = "Why?", source = "summary"),
         AppRoute.Practice(PracticeStart.Game(REF, 3), "summary"),

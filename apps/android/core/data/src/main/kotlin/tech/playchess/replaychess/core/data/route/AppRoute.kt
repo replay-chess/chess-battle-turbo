@@ -167,6 +167,10 @@ sealed interface AppRoute {
     @Serializable
     data class ReviewShare(val ref: String) : AppRoute
 
+    /** A review that somebody shared, `/r/{code}`. It needs no account. */
+    @Serializable
+    data class SharedReview(val code: String) : AppRoute
+
     @Serializable
     data class LegendCompare(val ref: String, val tab: CompareTab? = null, val ply: Int? = null) : AppRoute
 

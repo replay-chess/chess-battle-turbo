@@ -90,6 +90,7 @@ val AppRoute.webPath: String?
         )
         is AppRoute.ReviewComplete -> WebAddress.of("review", ref, "complete")
         is AppRoute.ReviewShare -> WebAddress.of("review", ref, "share")
+        is AppRoute.SharedReview -> WebAddress.of("r", code)
         is AppRoute.LegendCompare -> WebAddress.of("review", ref, "legend", query = listOf("tab" to tab?.key, "ply" to ply))
         is AppRoute.ReviewCoach -> WebAddress.of(
             "review",

@@ -25,8 +25,8 @@ val AppRoute.chrome: RouteChrome
 
         is AppRoute.Queue, is AppRoute.ChallengeShare, is AppRoute.ChallengeInvite, is AppRoute.LegendGame, is AppRoute.Game,
         is AppRoute.SharedPosition, is AppRoute.TrainSession, is AppRoute.OpeningDrill, is AppRoute.Lesson,
-        is AppRoute.Review, is AppRoute.ReviewComplete, is AppRoute.ReviewShare, is AppRoute.LegendCompare,
-        is AppRoute.ReviewCoach, is AppRoute.Coach, is AppRoute.Practice,
+        is AppRoute.Review, is AppRoute.ReviewComplete, is AppRoute.ReviewShare, is AppRoute.SharedReview,
+        is AppRoute.LegendCompare, is AppRoute.ReviewCoach, is AppRoute.Coach, is AppRoute.Practice,
         is AppRoute.SignIn, is AppRoute.SignUp, AppRoute.ResetPassword, is AppRoute.Onboarding, is AppRoute.Paywall,
         -> RouteChrome.Immersive
 
@@ -61,7 +61,7 @@ val AppRoute.tab: AppTab?
         -> AppTab.Learn
 
         is AppRoute.Games, is AppRoute.Review, is AppRoute.ReviewComplete, is AppRoute.ReviewShare,
-        is AppRoute.LegendCompare, is AppRoute.ReviewCoach, is AppRoute.Practice,
+        is AppRoute.SharedReview, is AppRoute.LegendCompare, is AppRoute.ReviewCoach, is AppRoute.Practice,
         -> AppTab.Review
 
         is AppRoute.Coach, is AppRoute.Search, is AppRoute.Profile, is AppRoute.Player, is AppRoute.PlayerByRef,
@@ -75,8 +75,8 @@ val AppRoute.tab: AppTab?
 /** True when the screen has something to show without a session. Every other route waits behind sign-in. */
 val AppRoute.worksSignedOut: Boolean
     get() = when (this) {
-        is AppRoute.ChallengeInvite, is AppRoute.SharedPosition, is AppRoute.Tournaments, is AppRoute.Tournament,
-        is AppRoute.TournamentJoin, is AppRoute.TournamentInvite, is AppRoute.TournamentResults,
+        is AppRoute.ChallengeInvite, is AppRoute.SharedPosition, is AppRoute.SharedReview, is AppRoute.Tournaments,
+        is AppRoute.Tournament, is AppRoute.TournamentJoin, is AppRoute.TournamentInvite, is AppRoute.TournamentResults,
         is AppRoute.Learn, is AppRoute.Legend, is AppRoute.LegendPosition, is AppRoute.Opening, is AppRoute.OpeningDrill,
         is AppRoute.Player, is AppRoute.PlayerByRef, is AppRoute.Search,
         is AppRoute.SignIn, is AppRoute.SignUp, AppRoute.ResetPassword, is AppRoute.Help, is AppRoute.Contact, is AppRoute.Legal,
@@ -127,6 +127,7 @@ val AppRoute.label: String
         is AppRoute.Games -> "My Games"
         is AppRoute.Review, is AppRoute.ReviewComplete -> "Review"
         is AppRoute.ReviewShare -> "Share"
+        is AppRoute.SharedReview -> "Shared Review"
         is AppRoute.LegendCompare -> "Compare"
         is AppRoute.Practice -> "Practice"
         is AppRoute.Profile, is AppRoute.Player, is AppRoute.PlayerByRef -> "Profile"

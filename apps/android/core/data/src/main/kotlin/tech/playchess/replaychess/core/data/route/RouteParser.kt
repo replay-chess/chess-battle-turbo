@@ -105,6 +105,7 @@ class RouteParser(siteOrigin: String, hosts: Set<String> = PRODUCTION_HOSTS) {
 
             "games" -> AppRoute.Games(gamesFilter(at)).takeIf { s.size == 1 }
             "review" -> review(at)
+            "r" -> only(s, 2) { WebRef.shareCode(it)?.let(AppRoute::SharedReview) }
             "analysis" -> only(s, 2) { ref -> AppRoute.Review(ref).takeIf { WebRef.isRef(ref) } }
             "practice" -> practice(at).takeIf { s.size == 1 }
 
@@ -369,6 +370,7 @@ class RouteParser(siteOrigin: String, hosts: Set<String> = PRODUCTION_HOSTS) {
         private val FAMILIES = setOf(
             "play", "queue", "challenge", "join", "s", "game", "tournaments", "t", "join-tournament", "review", "train", "games",
             "settings", "onboarding", "home", "coach", "practice", "learn", "legends", "openings", "analysis", "u", "p", "profile",
+            "r",
         )
         private val TRUTHY = setOf("true", "1", "yes", "on", "y", "enabled")
         private val OPPONENT = Regex("[A-Za-z0-9_]{3,20}")

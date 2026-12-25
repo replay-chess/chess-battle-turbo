@@ -310,7 +310,7 @@ class RouteParserTest {
     @Test
     fun `unknown paths open on our own site only`() {
         for (path in listOf(
-            "/blog/coaching", "/r/8kq2xm7p", "/position/$REF", "/tournament/$REF", "/try/$REF", "/native/other", "/\\evil.example",
+            "/blog/coaching", "/position/$REF", "/tournament/$REF", "/try/$REF", "/native/other", "/\\evil.example",
         )) {
             assertEquals(path, LinkTarget.SitePage(DEV + path.replace("\\", "%5C")), parser.parse(path))
         }
@@ -321,7 +321,7 @@ class RouteParserTest {
     fun `a link of the app that leads nowhere says so`() {
         for (path in listOf(
             "/game/short", "/review/$REF/other", "/openings/eco/z", "/settings/secret", "/practice", "/@ab", "/train/bank/x", "/join/1",
-            "/home/x", "/coach/x", "/queue/x", "/learn/x", "/legends/a/b", "/onboarding/x", "/profile/x", "/t/", "/s/!", "/u/a",
+            "/home/x", "/coach/x", "/queue/x", "/learn/x", "/legends/a/b", "/onboarding/x", "/profile/x", "/t/", "/s/!", "/u/a", "/r/!",
         )) {
             val route = AppRoute.NotFound(WebAddress.parse(path).path)
             for (link in listOf(path, "$path?utm_source=mail", "https://www.playchess.tech$path", "replaychess:/$path")) {

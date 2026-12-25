@@ -45,7 +45,7 @@ class WebPagesTest {
         val families = Regex("\"(/[^\"]+)\"").findAll(list).map { it.groupValues[1].removeSuffix("*") }.toList()
         assertTrue("$families", families.size > 25)
         val screens = RouteSamples.all.mapNotNull { it.webPath } + ALSO_UNDERSTOOD
-        val without = families.filter { family -> family != "/native/lichess" && family != SHARED_REVIEW && screens.none { it.startsWith(family) && isScreen(it) } }
+        val without = families.filter { family -> family != "/native/lichess" && screens.none { it.startsWith(family) && isScreen(it) } }
         assertEquals(emptyList<String>(), without)
     }
 
@@ -56,9 +56,6 @@ class WebPagesTest {
 
         /** These mean nothing without a query. */
         val NEEDS_MORE = mapOf("/practice" to "/practice?game=$REF&ply=3")
-
-        /** Shared reviews are a page of the web: it is shown in the browser over the app. */
-        const val SHARED_REVIEW = "/r/"
 
         /** Older addresses, which the web app redirects. */
         val ALSO_UNDERSTOOD = listOf(
