@@ -84,7 +84,7 @@ final class GameLiveUITests: XCTestCase {
         let whiteBelow = robot.myColor == "White"
         if !robot.button("Hint").exists {
             robot.button(startingWith: "More").tap()
-            robot.button("Hints and Undo").tap()
+            robot.button(startingWith: "Hints and Undo").tap()
         }
         XCTAssertTrue(robot.button("Hint").waitForExistence(timeout: 10))
         var moves = 0
@@ -223,11 +223,14 @@ final class GameLiveUITests: XCTestCase {
     /// One legal move of ours, found the way a VoiceOver user finds it: a piece of ours, then a square that says "legal move".
     private func playAnything() -> Bool {
         let color = robot.myColor
-        guard !color.isEmpty, !robot.board.label.contains("locked"), robot.text(containing: "Your move").exists else { return false }
+        guard !color.isEmpty, !robot.board.label.contains("locked") else { return false }
+        // In check the seat says "Check" in place of "Your move".
+        let inCheck = robot.text(containing: "Check · block").exists
+        guard inCheck || robot.text(containing: "Your move").exists else { return false }
         let whiteBelow = color == "White"
         let mine = robot.app.descendants(matching: .any).matching(
             NSPredicate(format: "identifier BEGINSWITH 'square-' AND label CONTAINS %@", color.lowercased() + " "))
-        for piece in mine.allElementsBoundByIndex.map(\.identifier).shuffled().prefix(10) {
+        for piece in mine.allElementsBoundByIndex.map(\.identifier).shuffled().prefix(inCheck ? 16 : 10) {
             let from = piece.replacingOccurrences(of: "square-", with: "")
             robot.square(from, whiteBelow: whiteBelow).tap()
             let targets = robot.app.descendants(matching: .any).matching(
