@@ -9,14 +9,26 @@ import SwiftUI
 ///     }
 public struct RCButtonRow: Layout {
     private let spacing: CGFloat
+    private let main: Int?
 
-    public init(spacing: CGFloat = RCSpacing.s8) { self.spacing = spacing }
+    /// `main`: the button at this place gets all the room that is left, and the others are as wide as their titles: "Play vs Bot"
+    /// beside a small "See Details".
+    public init(spacing: CGFloat = RCSpacing.s8, main: Int? = nil) {
+        self.spacing = spacing
+        self.main = main
+    }
 
     /// The widths of the buttons in one row, or nil when they go below each other.
-    static func widths(_ ideals: [CGFloat], in width: CGFloat, spacing: CGFloat) -> [CGFloat]? {
+    static func widths(_ ideals: [CGFloat], in width: CGFloat, spacing: CGFloat, main: Int? = nil) -> [CGFloat]? {
         guard let widest = ideals.max() else { return [] }
         let count = CGFloat(ideals.count)
         let place = width - spacing * (count - 1)
+        if let main, ideals.indices.contains(main) {
+            let rest = place - ideals.reduce(0, +)
+            var widths = ideals
+            widths[main] += rest
+            return rest < -0.5 ? nil : widths
+        }
         // Half a point of tolerance: a width that was measured must fit when it is proposed again.
         if widest <= place / count + 0.5 { return ideals.map { _ in place / count } }
         let rest = place - ideals.reduce(0, +)
@@ -29,7 +41,7 @@ public struct RCButtonRow: Layout {
         let ideal = (ideals.max() ?? 0) * count + spacing * max(0, count - 1)
         var width = proposal.width ?? ideal
         if width == .infinity { width = ideal }
-        guard let widths = Self.widths(ideals, in: width, spacing: spacing) else {
+        guard let widths = Self.widths(ideals, in: width, spacing: spacing, main: main) else {
             let heights = subviews.map { $0.sizeThatFits(ProposedViewSize(width: width, height: nil)).height }
             return CGSize(width: width, height: heights.reduce(0, +) + spacing * max(0, count - 1))
         }
@@ -37,7 +49,7 @@ public struct RCButtonRow: Layout {
     }
 
     public func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        let widths = Self.widths(subviews.map { $0.sizeThatFits(.unspecified).width }, in: bounds.width, spacing: spacing)
+        let widths = Self.widths(subviews.map { $0.sizeThatFits(.unspecified).width }, in: bounds.width, spacing: spacing, main: main)
         var place = bounds.origin
         for (i, view) in subviews.enumerated() {
             let size = ProposedViewSize(width: widths?[i] ?? bounds.width, height: nil)
