@@ -61,6 +61,7 @@ import tech.playchess.replaychess.feature.learn.support.LearnButtons
 import tech.playchess.replaychess.feature.learn.support.LearnColumn
 import tech.playchess.replaychess.feature.learn.support.LearnPage
 import tech.playchess.replaychess.feature.learn.support.LearnText
+import tech.playchess.replaychess.feature.learn.support.OfflineNote
 import tech.playchess.replaychess.feature.learn.support.Page
 import tech.playchess.replaychess.feature.learn.support.PageLoader
 import tech.playchess.replaychess.feature.learn.support.Viewer
@@ -89,6 +90,9 @@ internal data class LegendsGuideState(
         get() = IDEAS.map { era -> era.copy(names = legends.value?.filter { it.eraKey == era.key }?.map { LearnText.shortName(it.name) }) }
 
     val isRefreshing: Boolean get() = legends.isRefreshing || lessons.isRefreshing
+
+    /** The guide itself is in the app. Only what it leads to needs a connection. */
+    val isOffline: Boolean get() = legends.isUnreachable || lessons.isUnreachable
 
     companion object {
         val STEPS = listOf(
@@ -179,6 +183,7 @@ internal fun LegendsGuidePage(
         LearnColumn {
             Centred(960.dp) {
                 Column(Modifier.padding(RcSpacing.screenMargin), Arrangement.spacedBy(RcSpacing.s24)) {
+                    if (state.isOffline) OfflineNote(onRefresh)
                     RcPageHeader(
                         "How to learn from the games that shaped chess",
                         overline = "Guide · Learning from the legends",

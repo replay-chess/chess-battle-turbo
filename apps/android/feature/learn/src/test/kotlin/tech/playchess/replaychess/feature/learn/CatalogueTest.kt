@@ -157,6 +157,33 @@ class CatalogueTest {
     }
 
     @Test
+    fun `the progress goes with the membership`() = runTest {
+        val model = legend()
+        settle()
+        assertNotNull(model.state.value.progress)
+        session.state.value = FakeSession.state("lapsed")
+        settle()
+        assertNull(model.state.value.progress)
+        assertEquals("Renew to Play", model.state.value.playLabel)
+        session.state.value = FakeSession.state("member-default")
+        settle()
+        assertNotNull(model.state.value.progress)
+    }
+
+    @Test
+    fun `without a network a page says so, although nothing failed`() = runTest {
+        val model = position()
+        settle()
+        status.online.value = false
+        settle()
+        assertTrue(model.state.value.page.isOffline)
+        assertEquals("Connect to Start a Game", model.state.value.playLabel)
+        status.online.value = true
+        settle()
+        assertFalse(model.state.value.page.isOffline)
+    }
+
+    @Test
     fun `an old link says that the legend is not there`() = runTest {
         val model = legend("nobody")
         settle()
@@ -253,6 +280,10 @@ class CatalogueTest {
         val model = OpeningsGuideViewModel(api, session, status, analytics)
         settle()
         assertEquals("Italian Game", model.opening.value.value?.name)
+        assertFalse(model.opening.value.isUnreachable)
+        status.online.value = false
+        settle()
+        assertTrue(model.opening.value.isUnreachable)
     }
 
     @Test

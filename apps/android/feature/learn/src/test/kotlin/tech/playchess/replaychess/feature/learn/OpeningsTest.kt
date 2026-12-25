@@ -4,6 +4,7 @@ package tech.playchess.replaychess.feature.learn
 
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.runtime.snapshots.Snapshot
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
@@ -21,6 +22,7 @@ import tech.playchess.replaychess.core.data.api.ApiRequest
 import tech.playchess.replaychess.core.data.api.ApiResponse
 import tech.playchess.replaychess.core.data.model.DrillCard
 import tech.playchess.replaychess.core.data.model.DrillSaved
+import tech.playchess.replaychess.core.data.model.OpeningDetail
 import tech.playchess.replaychess.core.data.route.LearnSection
 import tech.playchess.replaychess.core.data.service.HapticCue
 import tech.playchess.replaychess.core.data.service.OutboxResult
@@ -129,14 +131,104 @@ class OpeningsTest {
 
         api.problem = ApiError(ApiErrorCode.RATE_LIMITED, status = 429, retryAfterSeconds = 12)
         model.query.setTextAndPlaceCursorAtEnd("sicilian")
-        settle()
+        Snapshot.sendApplyNotifications()
+        advanceTimeBy(300)
         assertEquals("Couldn’t search the openings. Try again in 12\u00A0s.", model.state.value.statusText)
         assertEquals(emptyList(), model.state.value.rows)
+        advanceTimeBy(2_000)
+        assertEquals("Couldn’t search the openings. Try again in 10\u00A0s.", model.state.value.statusText)
+        settle()
+        assertEquals("Couldn’t search the openings.", model.state.value.statusText)
 
         api.problem = null
         model.refresh()
         settle()
         assertTrue("sicilian-defense" in model.state.value.slugs)
+    }
+
+    @Test
+    fun `a search that is taken back leaves the list as it was`() = runTest {
+        val model = openings()
+        settle()
+        val before = model.state.value
+        assertEquals("18 openings", before.statusText)
+
+        // The network goes while the person types, and the words are gone before the search has failed.
+        api.problem = FakeApi.OFFLINE
+        model.query.setTextAndPlaceCursorAtEnd("ital")
+        Snapshot.sendApplyNotifications()
+        advanceTimeBy(50)
+        assertEquals("Searching…", model.state.value.statusText)
+        assertTrue(model.state.value.isStale)
+        model.clearSearch()
+        settle()
+        assertEquals("18 openings", model.state.value.statusText)
+        assertEquals(before.slugs, model.state.value.slugs)
+        assertFalse(model.state.value.isStale)
+        assertTrue(model.state.value.isOffline)
+    }
+
+    @Test
+    fun `after a search that failed the list comes from the phone`() = runTest {
+        api.keeps = true
+        val model = openings()
+        settle()
+        api.problem = FakeApi.OFFLINE
+        model.query.setTextAndPlaceCursorAtEnd("ital")
+        settle()
+        assertEquals(emptyList(), model.state.value.rows)
+
+        model.clearSearch()
+        settle()
+        assertEquals(18, model.state.value.rows.size)
+        assertEquals("18 openings", model.state.value.statusText)
+    }
+
+    @Test
+    fun `another family that does not come does not hide the way back`() = runTest {
+        val model = openings()
+        settle()
+        api.problem = FakeApi.OFFLINE
+        model.pick(EcoFamily.E)
+        settle()
+        assertEquals(ApiErrorCode.OFFLINE, model.state.value.error?.code)
+        assertNull(model.state.value.statusText, "the number belongs to the list of before")
+
+        api.keeps = true
+        model.pick(null)
+        settle()
+        assertNull(model.state.value.error)
+        assertEquals(18, model.state.value.rows.size)
+    }
+
+    @Test
+    fun `without a network the list says so, although nothing failed`() = runTest {
+        val model = openings()
+        settle()
+        assertFalse(model.state.value.isOffline)
+        // An answer with a catalogue version never changes, so the client does not ask again.
+        status.online.value = false
+        model.refresh()
+        settle()
+        assertTrue(model.state.value.isOffline)
+        status.online.value = true
+        settle()
+        assertFalse(model.state.value.isOffline)
+    }
+
+    @Test
+    fun `a search that needs the network is asked again when it is back`() = runTest {
+        val model = openings()
+        settle()
+        status.online.value = false
+        api.problem = FakeApi.OFFLINE
+        model.query.setTextAndPlaceCursorAtEnd("italian")
+        settle()
+        assertEquals(OpeningsState.Status.SearchFailed(null), model.state.value.status)
+        api.problem = null
+        status.online.value = true
+        settle()
+        assertEquals(listOf("italian-game"), model.state.value.slugs)
     }
 
     @Test
@@ -294,6 +386,66 @@ class OpeningsTest {
         assertEquals(DrillState.Save.NeedsMembership(Visitor.Out), model.state.value.save)
         assertEquals(emptyList(), outbox.added)
         assertTrue("learn_paywall_hit" in analytics.names)
+    }
+
+    @Test
+    fun `the line of a person who joins at the end is kept after all`() = runTest {
+        session = FakeSession.of("lapsed")
+        val model = drill()
+        playAll(model)
+        assertEquals(DrillState.Save.NeedsMembership(Visitor.Lapsed), model.state.value.save)
+        assertEquals("Line complete. Renew your membership to get this line back tomorrow.", model.state.value.closing)
+
+        outbox.server = { OutboxResult.Drill("italian-game", it.id, DrillSaved(DrillCard("card", "2026-12-28T00:00:00.000Z", "in 4 days"))) }
+        session.state.value = FakeSession.state("member-default")
+        settle()
+        assertEquals(DrillState.Save.Saved("in 4 days"), model.state.value.save)
+        assertEquals(1, outbox.added.size)
+    }
+
+    @Test
+    fun `a result that a connection alone cannot send does not promise it`() = runTest {
+        val model = drill()
+        playAll(model)
+        settle()
+        assertEquals("Line complete. Saved on this device. It goes to your review queue when you’re back online.", model.state.value.closing)
+
+        val ended = drill()
+        settle()
+        outbox.server = {
+            session.state.value = FakeSession.state("lapsed")
+            null
+        }
+        playAll(ended)
+        settle()
+        assertEquals(DrillState.Save.NeedsMembership(Visitor.Lapsed), ended.state.value.save)
+    }
+
+    @Test
+    fun `a newer line replaces the one on the phone, but not while somebody plays`() = runTest {
+        api.keeps = true
+        val gate = CompletableDeferred<Unit>()
+        api.gate = gate
+        val newer = ChangedLine(api)
+        val fresh = DrillViewModel("italian-game", newer, session, status, senses, senses, outbox, FakeClock { testScheduler.currentTime }, analytics)
+        val busy = DrillViewModel("italian-game", newer, session, status, senses, senses, outbox, FakeClock { testScheduler.currentTime }, analytics)
+        settle()
+        assertEquals("Drill the Italian", fresh.state.value.title)
+        busy.play("e2e4")
+        gate.complete(Unit)
+        settle()
+        assertEquals("Drill the Changed", fresh.state.value.title)
+        assertEquals("Drill the Italian", busy.state.value.title)
+        assertEquals(2, busy.state.value.run?.ply)
+    }
+
+    /** The server has another name for the opening than the phone. */
+    private class ChangedLine(private val api: FakeApi) : ApiClient by api {
+        @Suppress("UNCHECKED_CAST")
+        override suspend fun <T> send(request: ApiRequest<T>): ApiResponse<T> {
+            val answer = api.send(request)
+            return answer.copy(data = (answer.data as OpeningDetail).copy(name = "Changed Game") as T)
+        }
     }
 
     @Test

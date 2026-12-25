@@ -18,7 +18,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -45,8 +44,10 @@ internal data class OpeningsState(
     val status: Status = Status.Browsing(null),
     /** The first page did not come. */
     val error: ApiError? = null,
-    /** The list is on the screen from the phone's memory, and the server could not be reached. */
+    /** The list is on the screen from the phone's memory, and the server cannot be reached. */
     val isOffline: Boolean = false,
+    /** The rows are those of before: another family, or the list without the search. */
+    val isStale: Boolean = false,
     val isLoading: Boolean = true,
     val isRefreshing: Boolean = false,
     val hasMore: Boolean = false,
@@ -63,8 +64,13 @@ internal data class OpeningsState(
 
         data class NoMatch(val query: String) : Status
 
+        /** [retryAfterSeconds] counts down. Null: the person can try again. */
         data class SearchFailed(val retryAfterSeconds: Int?) : Status
     }
+
+    /** Something that a connection would mend. */
+    val isWaitingForNetwork: Boolean
+        get() = isOffline || error?.isConnectionProblem == true || status == Status.SearchFailed(null)
 
     val statusText: String?
         get() = when (status) {
@@ -77,7 +83,7 @@ internal data class OpeningsState(
             }
             is Status.NoMatch -> null
             is Status.SearchFailed ->
-                "Couldn’t search the openings." + status.retryAfterSeconds?.let { " Try again in ${maxOf(1, it)}\u00A0s." }.orEmpty()
+                "Couldn’t search the openings." + status.retryAfterSeconds?.let { " Try again in $it\u00A0s." }.orEmpty()
         }
 }
 
@@ -101,8 +107,15 @@ internal class OpeningsViewModel @AssistedInject constructor(
     private var wanted: Key? = null
     private var loaded: Key? = null
     private var cursor: String? = null
+
+    /** The phone has no network. */
+    private var isCutOff = false
     private var more: Job? = null
     private var again: Job? = null
+    private var countdown: Job? = null
+
+    /** What the line above the list says without a search. */
+    private var browsing = OpeningsState.Status.Browsing(null)
 
     init {
         val family = MutableStateFlow(shown.value.family)
@@ -117,8 +130,13 @@ internal class OpeningsViewModel @AssistedInject constructor(
             }
         }
         viewModelScope.launch {
-            status.online.drop(1).filter { it }.collect {
-                if (shown.value.isOffline || shown.value.error?.isConnectionProblem == true) refresh()
+            status.online.collect { isOnline ->
+                isCutOff = !isOnline
+                if (isCutOff) {
+                    shown.update { it.copy(isOffline = it.rows.isNotEmpty()) }
+                } else if (shown.value.isWaitingForNetwork) {
+                    refresh()
+                }
             }
         }
     }
@@ -148,11 +166,20 @@ internal class OpeningsViewModel @AssistedInject constructor(
      */
     private suspend fun load(key: Key, waits: Boolean) {
         more?.cancel()
+        countdown?.cancel()
         shown.update {
             it.copy(
                 isLoading = true,
                 isLoadingMore = false,
-                status = if (key.search == null) it.status else OpeningsState.Status.Searching,
+                isStale = loaded != key,
+                // What went wrong belongs to the list of before.
+                error = it.error.takeIf { !waits },
+                status = when {
+                    key.search != null -> OpeningsState.Status.Searching
+                    // The search was taken back before its answer came: the list is still here.
+                    loaded == key -> browsing
+                    else -> OpeningsState.Status.Browsing(null)
+                },
             )
         }
         if (key.search != null && waits) delay(PAUSE_MILLIS)
@@ -168,16 +195,29 @@ internal class OpeningsViewModel @AssistedInject constructor(
         }
     }
 
-    private fun failed(error: ApiError, key: Key) = shown.update {
-        when {
-            key.search != null -> it.copy(
-                isLoading = false,
-                status = OpeningsState.Status.SearchFailed(error.retryAfterSeconds),
-                rows = if (loaded == key) it.rows else emptyList(),
-                hasMore = false,
-            )
-            loaded == key -> it.copy(isLoading = false, isOffline = error.isConnectionProblem)
-            else -> it.copy(isLoading = false, error = error, rows = emptyList(), hasMore = false)
+    private fun failed(error: ApiError, key: Key) {
+        val isHere = loaded == key
+        // Without its rows a list has to load again.
+        if (!isHere) loaded = null
+        shown.update {
+            val rows = it.copy(isLoading = false, isStale = false, rows = if (isHere) it.rows else emptyList(), hasMore = isHere && it.hasMore)
+            when {
+                key.search != null -> rows.copy(status = OpeningsState.Status.SearchFailed(error.retryAfterSeconds?.coerceAtLeast(1)))
+                isHere -> rows.copy(isOffline = isCutOff || error.isConnectionProblem)
+                else -> rows.copy(error = error)
+            }
+        }
+        if (key.search != null && error.retryAfterSeconds != null) countDown()
+    }
+
+    /** Nobody can search again before the server lets them. */
+    private fun countDown() {
+        countdown = viewModelScope.launch {
+            while (true) {
+                val left = (shown.value.status as? OpeningsState.Status.SearchFailed)?.retryAfterSeconds ?: return@launch
+                delay(1_000)
+                shown.update { it.copy(status = OpeningsState.Status.SearchFailed((left - 1).takeIf { rest -> rest > 0 })) }
+            }
         }
     }
 
@@ -185,16 +225,18 @@ internal class OpeningsViewModel @AssistedInject constructor(
         loaded = key
         cursor = answer.nextCursor.takeIf { key.search == null }
         val rows = answer.data
+        if (key.search == null) browsing = OpeningsState.Status.Browsing(answer.total ?: rows.size.takeIf { cursor == null })
         shown.update {
             it.copy(
                 rows = rows,
                 status = when {
-                    key.search == null -> OpeningsState.Status.Browsing(answer.total ?: rows.size.takeIf { cursor == null })
+                    key.search == null -> browsing
                     rows.isEmpty() -> OpeningsState.Status.NoMatch(query.text.toString().trim())
                     else -> OpeningsState.Status.Matches(rows.size, isCut = rows.size >= BEST_MATCHES)
                 },
                 error = null,
-                isOffline = false,
+                isOffline = isCutOff && rows.isNotEmpty(),
+                isStale = false,
                 isLoading = false,
                 hasMore = cursor != null,
                 couldNotLoadMore = false,

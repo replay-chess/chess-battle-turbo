@@ -38,6 +38,7 @@ import tech.playchess.replaychess.core.chess.train.DrillRun
 import tech.playchess.replaychess.core.data.nav.LocalNavigator
 import tech.playchess.replaychess.core.data.route.AppRoute
 import tech.playchess.replaychess.core.data.route.LearnSection
+import tech.playchess.replaychess.core.data.route.webPath
 import tech.playchess.replaychess.core.designsystem.component.RcAction
 import tech.playchess.replaychess.core.designsystem.component.RcButton
 import tech.playchess.replaychess.core.designsystem.component.RcButtonSize
@@ -101,7 +102,13 @@ internal fun DrillScreen(slug: String) {
             study = { if (DrillOrigin.opening == slug) navigator.pop() else navigator.replace(AppRoute.Opening(slug)) },
             join = {
                 val visitor = (state.save as? DrillState.Save.NeedsMembership)?.visitor
-                if (visitor == Visitor.Out) navigator.push(AppRoute.SignIn()) else navigator.showPaywall(state.viewer.paywall)
+                if (visitor == Visitor.Out) {
+                    // The app comes back here after the sign-in, and then without the page of the opening below.
+                    DrillOrigin.opening = null
+                    navigator.push(AppRoute.SignIn(returnTo = AppRoute.OpeningDrill(slug).webPath))
+                } else {
+                    navigator.showPaywall(state.viewer.paywall)
+                }
             },
             openOpenings = { navigator.replace(AppRoute.Learn(LearnSection.Openings())) },
         ),
@@ -117,7 +124,7 @@ internal fun DrillPage(state: DrillState, actions: DrillActions) {
         actions.back,
         bottom = { window -> if (run != null && !window.isWide(WIDE)) LearnActions(insets = true) { Buttons(state, run, actions) } },
     ) { window ->
-        LearnColumn {
+        LearnColumn(insets = run == null || window.isWide(WIDE)) {
             val page = state.page
             when {
                 run != null && window.isWide(WIDE) -> Centred(1_080.dp) {

@@ -102,6 +102,8 @@ internal fun OpeningsPage(state: OpeningsState, query: TextFieldState, actions: 
         LearnGrid(list, minCard = 300.dp) {
             if (state.isOffline) wide("offline") { OfflineNote(actions.refresh, Modifier.padding(bottom = RcSpacing.s8)) }
             wide("header") { Header(state.family) }
+            // The way back to another family, when it is this one that did not come.
+            if (state.error == null || state.family != null) wide("tools") { Tools(state, query, actions) }
             if (state.error != null) {
                 wide("error") {
                     LoadFailure(
@@ -115,7 +117,6 @@ internal fun OpeningsPage(state: OpeningsState, query: TextFieldState, actions: 
                 }
                 return@LearnGrid
             }
-            wide("tools") { Tools(state, query, actions) }
             val status = state.status
             when {
                 status is OpeningsState.Status.NoMatch -> wide("no-match") {
@@ -131,7 +132,7 @@ internal fun OpeningsPage(state: OpeningsState, query: TextFieldState, actions: 
             items(state.rows, key = OpeningCard::slug, contentType = { "opening" }) { opening ->
                 OpeningRow(
                     opening,
-                    Modifier.alpha(if (status == OpeningsState.Status.Searching) RcOpacity.disconnected else 1f),
+                    Modifier.alpha(if (state.isStale) RcOpacity.disconnected else 1f),
                 ) { actions.open(opening.slug) }
             }
             if (state.isLoadingMore) {
@@ -192,7 +193,7 @@ private fun Tools(state: OpeningsState, query: TextFieldState, actions: Openings
                     Modifier.weight(1f, fill = false).testTag("openings-count").semantics { liveRegion = LiveRegionMode.Polite },
                     color = RcTheme.colors.textSoft,
                 )
-                if (state.status is OpeningsState.Status.SearchFailed) RcButton("Try Again", actions.refresh, variant = RcButtonVariant.Text)
+                if (state.status == OpeningsState.Status.SearchFailed(null)) RcButton("Try Again", actions.refresh, variant = RcButtonVariant.Text)
             }
         }
     }

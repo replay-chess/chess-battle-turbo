@@ -7,7 +7,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
@@ -29,9 +28,13 @@ internal data class Page<T>(
     val error: ApiError? = null,
     /** The person asked for it again. */
     val isRefreshing: Boolean = false,
+    /** The phone has no network. An answer that never changes comes from the phone then, and no request fails. */
+    val isCutOff: Boolean = false,
 ) {
-    /** The page is on the screen from the phone's memory, and the server could not be reached. */
-    val isOffline: Boolean get() = value != null && error?.isConnectionProblem == true
+    val isUnreachable: Boolean get() = isCutOff || error?.isConnectionProblem == true
+
+    /** The page is on the screen from the phone's memory, and the server cannot be reached. */
+    val isOffline: Boolean get() = value != null && isUnreachable
 
     val isMissing: Boolean get() = value == null && error?.code == ApiErrorCode.NOT_FOUND
 }
@@ -61,7 +64,10 @@ internal class PageLoader<T>(
             }
         }
         scope.launch {
-            online.drop(1).filter { it }.collect { if (page.value.error?.isConnectionProblem == true) refresh() }
+            online.collect { isOnline ->
+                page.update { it.copy(isCutOff = !isOnline) }
+                if (isOnline && page.value.error?.isConnectionProblem == true) refresh()
+            }
         }
     }
 

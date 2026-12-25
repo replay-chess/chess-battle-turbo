@@ -108,7 +108,7 @@ internal data class DrillState(
                         " Members get this line back tomorrow, before they forget it."
                     }
                 is Save.Saved -> " In your review queue" + (if (save.due.isBlank()) "" else " · ${save.due}") + "."
-                Save.Waiting -> " Saved on this phone. It goes to your review queue when you’re back online."
+                Save.Waiting -> " Saved on this device. It goes to your review queue when you’re back online."
                 Save.Failed -> " We couldn’t save it to your queue."
                 Save.Saving, Save.NotKept, null -> ""
             }
@@ -158,12 +158,27 @@ internal class DrillViewModel @AssistedInject constructor(
     init {
         viewModelScope.launch {
             loader.state.collect { page ->
-                // An answer that comes later never takes a run away.
-                if (attempt.value.run == null) page.value?.let(DrillState::lineOf)?.let(::begin)
+                val line = page.value?.let(DrillState::lineOf) ?: return@collect
+                val run = attempt.value.run
+                // The copy on the phone comes first. A newer line takes its place, but never while somebody plays.
+                if (run == null) begin(line) else if (line != run.line && !run.isTouched) put(line)
             }
         }
         viewModelScope.launch { outbox.results.collect(::hear) }
+        viewModelScope.launch {
+            viewer.collect { who ->
+                val (_, run, save) = attempt.value
+                when {
+                    // Back from the paywall: the result of this line is kept after all.
+                    who.isMember && save is DrillState.Save.NeedsMembership -> run?.let(::keep)
+                    // The membership has ended. A connection alone sends nothing now.
+                    !who.isMember && save == DrillState.Save.Waiting -> saved(DrillState.Save.NeedsMembership(who.visitor))
+                }
+            }
+        }
     }
+
+    private val DrillRun.isTouched: Boolean get() = mistakes > 0 || isShown || (0 until ply).any(line::isPlayersPly)
 
     fun refresh() = loader.refresh()
 
@@ -172,9 +187,13 @@ internal class DrillViewModel @AssistedInject constructor(
     }
 
     private fun begin(line: OpeningLine) {
-        attempt.value = Attempt(UUID.randomUUID().toString(), DrillRun.start(line, clock.nowMillis()))
+        put(line)
         cues.prepare()
         analytics.track("opening_drill_started", mapOf("opening" to slug))
+    }
+
+    private fun put(line: OpeningLine) {
+        attempt.value = Attempt(UUID.randomUUID().toString(), DrillRun.start(line, clock.nowMillis()))
         waitForTimer()
     }
 
@@ -215,14 +234,15 @@ internal class DrillViewModel @AssistedInject constructor(
             mapOf("opening" to slug, "mistakes" to score.mistakes, "hints" to score.shown, "time_ms" to score.timeMillis),
         )
         val who = viewer.value
-        when {
-            !who.isMember -> {
-                analytics.track("learn_paywall_hit", mapOf("surface" to "drill_save", "visitor" to who.visitor.key))
-                saved(DrillState.Save.NeedsMembership(who.visitor))
-            }
-            !who.showsPractice -> saved(DrillState.Save.NotKept)
-            else -> send(score)
-        }
+        if (who.isMember) return keep(run)
+        analytics.track("learn_paywall_hit", mapOf("surface" to "drill_save", "visitor" to who.visitor.key))
+        saved(DrillState.Save.NeedsMembership(who.visitor))
+    }
+
+    /** The result of a member. */
+    private fun keep(run: DrillRun) {
+        val score = run.score ?: return
+        if (viewer.value.showsPractice) send(score) else saved(DrillState.Save.NotKept)
     }
 
     /** Also "Try Again": the server counts one attempt once, however often it comes. */
@@ -245,7 +265,8 @@ internal class DrillViewModel @AssistedInject constructor(
             outbox.flush(PATIENCE_MILLIS)
             // The answer comes through the results. Without one it waits on the phone.
             val waits = outbox.entries(OutboxEntry.STREAM_DRILL).any { it.id == id }
-            attempt.update { if (it.id == id && it.save == DrillState.Save.Saving && waits) it.copy(save = DrillState.Save.Waiting) else it }
+            val unsent = viewer.value.run { if (isMember) DrillState.Save.Waiting else DrillState.Save.NeedsMembership(visitor) }
+            attempt.update { if (it.id == id && it.save == DrillState.Save.Saving && waits) it.copy(save = unsent) else it }
         }
     }
 
@@ -257,7 +278,10 @@ internal class DrillViewModel @AssistedInject constructor(
                 saved(if (result.error.code == ApiErrorCode.NOT_FOUND) DrillState.Save.NotKept else DrillState.Save.Failed)
             }
             is OutboxResult.NeedsMembership ->
-                if (attempt.value.save == DrillState.Save.Saving) saved(DrillState.Save.NeedsMembership(Visitor.Lapsed))
+                if (attempt.value.save == DrillState.Save.Saving) {
+                    // The account on the phone may still say "member": the server knows better.
+                    saved(DrillState.Save.NeedsMembership(viewer.value.visitor.takeIf { it != Visitor.Member } ?: Visitor.Lapsed))
+                }
             else -> Unit
         }
     }

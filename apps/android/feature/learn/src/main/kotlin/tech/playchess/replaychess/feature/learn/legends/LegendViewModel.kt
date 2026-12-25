@@ -13,7 +13,6 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import tech.playchess.replaychess.core.data.api.ApiClient
@@ -100,7 +99,6 @@ internal class LegendViewModel @AssistedInject constructor(
         viewModelScope.launch {
             combine(loader.state, viewer) { page, who -> hasProgress(page, who) }
                 .distinctUntilChanged()
-                .filter { it }
                 .collect { loadProgress() }
         }
     }
@@ -112,11 +110,11 @@ internal class LegendViewModel @AssistedInject constructor(
 
     /** Also when the person comes back from a lesson. It is only a note on two buttons: when it fails, they show nothing. */
     fun loadProgress() {
+        asked?.cancel()
         if (!hasProgress(loader.state.value, viewer.value)) {
             progress.value = null
             return
         }
-        asked?.cancel()
         asked = viewModelScope.launch {
             try {
                 progress.value = LegendState.progress(api.send(LearnApi.progressOf(slug)).data, slug)

@@ -59,6 +59,7 @@ import tech.playchess.replaychess.feature.learn.support.Centred
 import tech.playchess.replaychess.feature.learn.support.LearnButtons
 import tech.playchess.replaychess.feature.learn.support.LearnColumn
 import tech.playchess.replaychess.feature.learn.support.LearnPage
+import tech.playchess.replaychess.feature.learn.support.OfflineNote
 import tech.playchess.replaychess.feature.learn.support.Page
 import tech.playchess.replaychess.feature.learn.support.PageLoader
 import tech.playchess.replaychess.feature.learn.support.learnRow
@@ -155,17 +156,21 @@ internal class OpeningsGuideViewModel @Inject constructor(
     status: SystemStatus,
     val analytics: Analytics,
 ) : ViewModel() {
-    val opening: StateFlow<Page<OpeningDetail>> = PageLoader(viewModelScope, api, session.viewer(viewModelScope), status.online) {
+    private val loader = PageLoader(viewModelScope, api, session.viewer(viewModelScope), status.online) {
         CatalogApi.opening(OpeningsGuide.DRILL, it)
-    }.state
+    }
+    val opening: StateFlow<Page<OpeningDetail>> = loader.state
 
     init {
         analytics.track("guide_viewed", mapOf("guide" to "openings"))
     }
+
+    fun refresh() = loader.refresh()
 }
 
 /** What can be done in the guide about openings. */
 internal class OpeningsGuideActions(
+    val refresh: () -> Unit = {},
     val drill: () -> Unit = {},
     val study: () -> Unit = {},
     val openOpenings: () -> Unit = {},
@@ -180,6 +185,7 @@ internal fun OpeningsGuideSection(openOpenings: () -> Unit) {
     OpeningsGuidePage(
         opening,
         OpeningsGuideActions(
+            refresh = model::refresh,
             drill = {
                 clicked("drill")
                 DrillOrigin.opening = null
@@ -200,10 +206,11 @@ internal fun OpeningsGuidePage(opening: Page<OpeningDetail>, actions: OpeningsGu
     val scope = rememberCoroutineScope()
     /** Where each part begins. */
     val places = remember { mutableStateMapOf<Int, Int>() }
-    LearnPage {
+    LearnPage(isRefreshing = opening.isRefreshing, onRefresh = actions.refresh) {
         LearnColumn(state = scroll) {
             Centred(640.dp + RcSpacing.screenMargin * 2) {
                 Column(Modifier.padding(RcSpacing.screenMargin), Arrangement.spacedBy(RcSpacing.s32)) {
+                    if (opening.isUnreachable) OfflineNote(actions.refresh)
                     RcPageHeader("Learn plans, not move lists", overline = "Guide · Openings", padding = PaddingValues())
                     Contents { part -> places[part]?.let { scope.launch { scroll.animateScrollTo(it) } } }
                     OpeningsGuide.parts.forEach { part ->
