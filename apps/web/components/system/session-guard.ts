@@ -256,6 +256,40 @@ export function postAuthMessage(type: AuthMessage["type"], from: string = TAB_ID
   }
 }
 
+/** The longest a tab waits for another tab's sign-out to reach the shared cookies before it leaves anyway. */
+export const SIGNED_OUT_COOKIE_WAIT_MS = 10_000;
+const SIGNED_OUT_COOKIE_POLL_MS = 100;
+
+/**
+ * Resolves once this browser's Clerk cookies say "signed out" (`__client_uat` 0 or gone), or after `timeoutMs`
+ * (resolves `false` then). The other-tab sign-out path waits for it before `location.assign("/")`: the `signed_out`
+ * broadcast goes out (signOutEverywhere step 7) before the sending tab's `clerk.signOut()` has ended the session, so
+ * a "/" requested at once still carried the live `__session` and the landing rule sent the tab to the member's /home,
+ * rendered from the server (core3-fix A). `signedIn` reads the cookie (lib/auth/client-hint.ts `readClientHint`);
+ * the deps are injectable for the unit tests.
+ */
+export async function waitForSignedOutCookies(
+  signedIn: () => boolean,
+  opts: { timeoutMs?: number; pollMs?: number; sleep?: (ms: number) => Promise<void>; now?: () => number } = {},
+): Promise<boolean> {
+  const timeoutMs = opts.timeoutMs ?? SIGNED_OUT_COOKIE_WAIT_MS;
+  const pollMs = opts.pollMs ?? SIGNED_OUT_COOKIE_POLL_MS;
+  const sleep = opts.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
+  const now = opts.now ?? Date.now;
+  const end = now() + timeoutMs;
+  for (;;) {
+    let inside = true;
+    try {
+      inside = signedIn();
+    } catch {
+      return false;
+    }
+    if (!inside) return true;
+    if (now() >= end) return false;
+    await sleep(pollMs);
+  }
+}
+
 /** Messages from other tabs only (`self` is this tab's id; tests pass their own). */
 export function subscribeAuthMessages(onMessage: (msg: AuthMessage) => void, self: string = TAB_ID): () => void {
   if (typeof BroadcastChannel === "undefined") return () => {};

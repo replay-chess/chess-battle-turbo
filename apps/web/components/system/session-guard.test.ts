@@ -24,6 +24,7 @@ import {
   skipRefreshAfterSetActive,
   subscribeAuthMessages,
   type ClerkSessionLike,
+  waitForSignedOutCookies,
 } from "./session-guard";
 
 const err401 = () => new ApiError({ status: 401, code: "unauthorized" });
@@ -338,5 +339,38 @@ describe("redirectSignedOutVisitor (useRequireAuth)", () => {
   it("a session that ended on this page stays for the dialog; a visitor never signed in here goes to sign-in", () => {
     assert.equal(redirectSignedOutVisitor({ wasSignedIn: true, signOutIntent: false }), false);
     assert.equal(redirectSignedOutVisitor({ wasSignedIn: false, signOutIntent: false }), true);
+  });
+});
+
+describe("waitForSignedOutCookies (core3-fix A: the other tab leaves only once the session cookie is gone)", () => {
+  const clock = () => {
+    let t = 0;
+    return { now: () => t, sleep: async (ms: number) => void (t += ms) };
+  };
+
+  it("resolves true at once when the cookies already say signed out", async () => {
+    const c = clock();
+    let reads = 0;
+    assert.equal(await waitForSignedOutCookies(() => (reads++, false), c), true);
+    assert.equal(reads, 1);
+  });
+
+  it("polls until the other tab's sign-out reaches the cookies", async () => {
+    const c = clock();
+    const seq = [true, true, true, false];
+    assert.equal(await waitForSignedOutCookies(() => seq.shift() ?? false, { ...c, pollMs: 100 }), true);
+    assert.equal(c.now(), 300);
+  });
+
+  it("gives up after the timeout (resolves false) and when the cookie cannot be read", async () => {
+    const c = clock();
+    assert.equal(await waitForSignedOutCookies(() => true, { ...c, timeoutMs: 1_000, pollMs: 100 }), false);
+    assert.equal(c.now(), 1_000);
+    assert.equal(
+      await waitForSignedOutCookies(() => {
+        throw new Error("no document");
+      }, clock()),
+      false,
+    );
   });
 });

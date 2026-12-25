@@ -10,7 +10,9 @@
 // A live game the viewer plays holds the modal back until it ends (session-guard `holdSessionExpired`, phase-02 plan
 // 4.7); the in-game auth chip stands in for it meanwhile.
 // It closes the modal when Clerk signs in again (here or in another tab: `signed_in`), and runs the local
-// sign-out steps then goes to "/" when another tab broadcasts `signed_out`.
+// sign-out steps then goes to "/" when another tab broadcasts `signed_out`: once the shared Clerk cookies say signed
+// out (at most SIGNED_OUT_COOKIE_WAIT_MS), since the broadcast precedes the other tab's `clerk.signOut()` and a "/"
+// loaded with the session still alive was sent on to the member's /home (core3-fix A).
 //
 // Two more duties (FIX-B):
 //   (e) When the session ends on its own on a non-public route (revoked, expired), Clerk's Next provider calls
@@ -28,6 +30,7 @@ import { useAuth, useClerk } from "@clerk/nextjs";
 import { useQueryClient } from "@tanstack/react-query";
 import { setApiErrorDeps } from "@/lib/api/errors";
 import { clearAfterExternalSignOut, clearLocalSession } from "@/lib/auth/sign-out";
+import { readClientHint } from "@/lib/auth/client-hint";
 import { SessionExpiredModal } from "./SessionExpiredModal";
 import { isPublicByRouteClass } from "./public-paths";
 import {
@@ -43,6 +46,7 @@ import {
   setSignOutIntent,
   skipRefreshAfterSetActive,
   subscribeAuthMessages,
+  waitForSignedOutCookies,
   type ClerkSessionLike,
 } from "./session-guard";
 
@@ -183,7 +187,11 @@ export function SessionWatcher() {
           sessionExpiredStore.close();
         } else {
           setSignOutIntent(true);
-          void clearLocalSession(queryClient).finally(() => window.location.assign("/"));
+          const cookieSignedIn = () => readClientHint(document.cookie, Math.floor(Date.now() / 1000)).signedIn;
+          void clearLocalSession(queryClient)
+            .catch(() => undefined)
+            .then(() => waitForSignedOutCookies(cookieSignedIn))
+            .finally(() => window.location.assign("/"));
         }
       }),
     [queryClient],
