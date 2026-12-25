@@ -16,8 +16,18 @@ final class GameLiveUITests: XCTestCase {
     }
 
     private func launch(_ ref: String, signsIn: Bool = true) {
+        if signsIn {
+            // On its own: signing in forgets the address the app was started with.
+            robot.app.launchArguments = ["-RCServer", "local"]
+            robot.app.launchEnvironment = ["RC_SIGN_IN_TICKET": environment["RC_SIGN_IN_TICKET"]!]
+            robot.app.launch()
+            Thread.sleep(forTimeInterval: 10)
+            let home = robot.app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Home'")).firstMatch
+            XCTAssertTrue(home.waitForExistence(timeout: 60), "not signed in")
+            robot.app.terminate()
+        }
         robot.app.launchArguments = ["-RCServer", "local", "-RCRoute", "/game/\(ref)"]
-        robot.app.launchEnvironment = signsIn ? ["RC_SIGN_IN_TICKET": environment["RC_SIGN_IN_TICKET"]!] : [:]
+        robot.app.launchEnvironment = [:]
         robot.app.launch()
         let isThere = robot.board.waitForExistence(timeout: 90)
         if !isThere { robot.snap("no-board") }
