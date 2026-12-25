@@ -12,107 +12,123 @@ import tech.playchess.replaychess.core.designsystem.R
  */
 enum class RcArt(val id: String, val size: Dp, @param:DrawableRes private val light: Int = 0, @param:DrawableRes private val dark: Int = 0) {
     /** Play hub, Online */
-    EntryOnline("entry-online", 56.dp),
+    EntryOnline("entry-online", 56.dp, R.drawable.art_entry_online_light, R.drawable.art_entry_online_dark),
     /** Play hub, Bot */
-    EntryBot("entry-bot", 56.dp),
+    EntryBot("entry-bot", 56.dp, R.drawable.art_entry_bot_light, R.drawable.art_entry_bot_dark),
     /** Play hub, Friend (56); challenge link screen (120) */
-    EntryFriend("entry-friend", 120.dp),
+    EntryFriend("entry-friend", 120.dp, R.drawable.art_entry_friend_light, R.drawable.art_entry_friend_dark),
     /** Play hub, Legend (56); Learn (120) */
-    EntryLegend("entry-legend", 120.dp),
+    EntryLegend("entry-legend", 120.dp, R.drawable.art_entry_legend_light, R.drawable.art_entry_legend_dark),
     /** Tournaments (56, 120) */
-    EntryTournament("entry-tournament", 120.dp),
+    EntryTournament("entry-tournament", 120.dp, R.drawable.art_entry_tournament_light, R.drawable.art_entry_tournament_dark),
     /** Train, Mistake Bank card */
-    EntryBank("entry-bank", 56.dp),
+    EntryBank("entry-bank", 56.dp, R.drawable.art_entry_bank_light, R.drawable.art_entry_bank_dark),
     /** Train, Puzzles */
-    EntryPuzzles("entry-puzzles", 56.dp),
+    EntryPuzzles("entry-puzzles", 56.dp, R.drawable.art_entry_puzzles_light, R.drawable.art_entry_puzzles_dark),
     /** Train, Weakness Profile */
-    EntryWeakness("entry-weakness", 56.dp),
+    EntryWeakness("entry-weakness", 56.dp, R.drawable.art_entry_weakness_light, R.drawable.art_entry_weakness_dark),
     /** Learn, Openings */
-    EntryOpenings("entry-openings", 56.dp),
+    EntryOpenings("entry-openings", 56.dp, R.drawable.art_entry_openings_light, R.drawable.art_entry_openings_dark),
     /** Learn, lessons */
-    EntryLesson("entry-lesson", 56.dp),
+    EntryLesson("entry-lesson", 56.dp, R.drawable.art_entry_lesson_light, R.drawable.art_entry_lesson_dark),
     /** Coach intro (72); coach empty state (120) */
-    Coach("coach", 120.dp),
+    Coach("coach", 120.dp, R.drawable.art_coach_light, R.drawable.art_coach_dark),
     /** Onboarding, Welcome */
-    OnbWelcome("onb-welcome", 200.dp),
+    OnbWelcome("onb-welcome", 200.dp, R.drawable.art_onb_welcome_light, R.drawable.art_onb_welcome_dark),
     /** Onboarding, Link account */
-    OnbLink("onb-link", 160.dp),
+    OnbLink("onb-link", 160.dp, R.drawable.art_onb_link_light, R.drawable.art_onb_link_dark),
     /** Onboarding, Level */
-    OnbLevel("onb-level", 160.dp),
+    OnbLevel("onb-level", 160.dp, R.drawable.art_onb_level_light, R.drawable.art_onb_level_dark),
     /** Goal: Stop blundering (shield) */
-    OnbGoalBlunders("onb-goal-blunders", 48.dp),
+    OnbGoalBlunders("onb-goal-blunders", 48.dp, R.drawable.art_onb_goal_blunders_light, R.drawable.art_onb_goal_blunders_dark),
     /** Goal: Learn openings (book) */
-    OnbGoalOpenings("onb-goal-openings", 48.dp),
+    OnbGoalOpenings("onb-goal-openings", 48.dp, R.drawable.art_onb_goal_openings_light, R.drawable.art_onb_goal_openings_dark),
     /** Goal: Improve endgames (king and pawn) */
-    OnbGoalEndgames("onb-goal-endgames", 48.dp),
+    OnbGoalEndgames("onb-goal-endgames", 48.dp, R.drawable.art_onb_goal_endgames_light, R.drawable.art_onb_goal_endgames_dark),
     /** Goal: Study legends (crown) */
-    OnbGoalLegends("onb-goal-legends", 48.dp),
+    OnbGoalLegends("onb-goal-legends", 48.dp, R.drawable.art_onb_goal_legends_light, R.drawable.art_onb_goal_legends_dark),
     /** Goal: Play friends (two pawns) */
-    OnbGoalFriends("onb-goal-friends", 48.dp),
+    OnbGoalFriends("onb-goal-friends", 48.dp, R.drawable.art_onb_goal_friends_light, R.drawable.art_onb_goal_friends_dark),
     /** Onboarding, Plan */
-    OnbPlan("onb-plan", 160.dp),
+    OnbPlan("onb-plan", 160.dp, R.drawable.art_onb_plan_light, R.drawable.art_onb_plan_dark),
     /** Activating, import progress */
-    OnbImporting("onb-importing", 160.dp),
+    OnbImporting("onb-importing", 160.dp, R.drawable.art_onb_importing_light, R.drawable.art_onb_importing_dark),
     /** Onboarding, Done */
-    OnbDone("onb-done", 160.dp),
+    OnbDone("onb-done", 160.dp, R.drawable.art_onb_done_light, R.drawable.art_onb_done_dark),
     /** Primer before the push permission */
-    NotifPermission("notif-permission", 160.dp),
+    NotifPermission("notif-permission", 160.dp, R.drawable.art_notif_permission_light, R.drawable.art_notif_permission_dark),
     /** Share card (240); result card (72) */
-    ResultWin("result-win", 240.dp),
+    ResultWin("result-win", 240.dp, R.drawable.art_result_win_light, R.drawable.art_result_win_dark),
     /** Share card (240); result card (72) */
-    ResultLoss("result-loss", 240.dp),
+    ResultLoss("result-loss", 240.dp, R.drawable.art_result_loss_light, R.drawable.art_result_loss_dark),
     /** Share card (240); result card (72) */
-    ResultDraw("result-draw", 240.dp),
+    ResultDraw("result-draw", 240.dp, R.drawable.art_result_draw_light, R.drawable.art_result_draw_dark),
     /** Session summary */
-    SessionDone("session-done", 120.dp),
+    SessionDone("session-done", 120.dp, R.drawable.art_session_done_light, R.drawable.art_session_done_dark),
     /** Perfect session */
-    SessionPerfect("session-perfect", 120.dp),
+    SessionPerfect("session-perfect", 120.dp, R.drawable.art_session_perfect_light, R.drawable.art_session_perfect_dark),
     /** Milestone FIRST_REVIEW */
-    MsFirstReview("ms-first-review", 160.dp),
+    MsFirstReview("ms-first-review", 160.dp, R.drawable.art_ms_first_review_light, R.drawable.art_ms_first_review_dark),
     /** Milestone REVIEWS_100 */
-    MsReviews100("ms-reviews-100", 160.dp),
+    MsReviews100("ms-reviews-100", 160.dp, R.drawable.art_ms_reviews_100_light, R.drawable.art_ms_reviews_100_dark),
     /** Milestone RATING_PEAK */
-    MsRatingPeak("ms-rating-peak", 160.dp),
+    MsRatingPeak("ms-rating-peak", 160.dp, R.drawable.art_ms_rating_peak_light, R.drawable.art_ms_rating_peak_dark),
     /** Milestone STREAK_7 */
-    MsStreak7("ms-streak-7", 160.dp),
+    MsStreak7("ms-streak-7", 160.dp, R.drawable.art_ms_streak_7_light, R.drawable.art_ms_streak_7_dark),
     /** Milestone BANK_FIXED_50 */
-    MsBank50("ms-bank-50", 160.dp),
+    MsBank50("ms-bank-50", 160.dp, R.drawable.art_ms_bank_50_light, R.drawable.art_ms_bank_50_dark),
     /** Milestone MATE_LIKE_LEGEND */
-    MsMateLegend("ms-mate-legend", 160.dp),
+    MsMateLegend("ms-mate-legend", 160.dp, R.drawable.art_ms_mate_legend_light, R.drawable.art_ms_mate_legend_dark),
     /** Milestone LEGEND_SET */
-    MsLegendSet("ms-legend-set", 160.dp),
+    MsLegendSet("ms-legend-set", 160.dp, R.drawable.art_ms_legend_set_light, R.drawable.art_ms_legend_set_dark),
     /** Milestone TOURNAMENT_PODIUM */
-    MsPodium("ms-podium", 160.dp),
-    /** The next milestone, flat graphite */
-    MilestoneLocked("milestone-locked", 160.dp),
+    MsPodium("ms-podium", 160.dp, R.drawable.art_ms_podium_light, R.drawable.art_ms_podium_dark),
+    /** Milestone FIRST_REVIEW, not reached yet */
+    MsFirstReviewLocked("ms-first-review-locked", 160.dp, R.drawable.art_ms_first_review_locked_light, R.drawable.art_ms_first_review_locked_dark),
+    /** Milestone REVIEWS_100, not reached yet */
+    MsReviews100Locked("ms-reviews-100-locked", 160.dp, R.drawable.art_ms_reviews_100_locked_light, R.drawable.art_ms_reviews_100_locked_dark),
+    /** Milestone RATING_PEAK, not reached yet */
+    MsRatingPeakLocked("ms-rating-peak-locked", 160.dp, R.drawable.art_ms_rating_peak_locked_light, R.drawable.art_ms_rating_peak_locked_dark),
+    /** Milestone STREAK_7, not reached yet */
+    MsStreak7Locked("ms-streak-7-locked", 160.dp, R.drawable.art_ms_streak_7_locked_light, R.drawable.art_ms_streak_7_locked_dark),
+    /** Milestone BANK_FIXED_50, not reached yet */
+    MsBank50Locked("ms-bank-50-locked", 160.dp, R.drawable.art_ms_bank_50_locked_light, R.drawable.art_ms_bank_50_locked_dark),
+    /** Milestone MATE_LIKE_LEGEND, not reached yet */
+    MsMateLegendLocked("ms-mate-legend-locked", 160.dp, R.drawable.art_ms_mate_legend_locked_light, R.drawable.art_ms_mate_legend_locked_dark),
+    /** Milestone LEGEND_SET, not reached yet */
+    MsLegendSetLocked("ms-legend-set-locked", 160.dp, R.drawable.art_ms_legend_set_locked_light, R.drawable.art_ms_legend_set_locked_dark),
+    /** Milestone TOURNAMENT_PODIUM, not reached yet */
+    MsPodiumLocked("ms-podium-locked", 160.dp, R.drawable.art_ms_podium_locked_light, R.drawable.art_ms_podium_locked_dark),
+    /** Any milestone before it is reached, when its kind is not known */
+    MilestoneLocked("milestone-locked", 160.dp, R.drawable.art_milestone_locked_light, R.drawable.art_milestone_locked_dark),
     /** No games yet */
-    EmptyGames("empty-games", 160.dp),
+    EmptyGames("empty-games", 160.dp, R.drawable.art_empty_games_light, R.drawable.art_empty_games_dark),
     /** Mistake Bank, empty */
-    EmptyBank("empty-bank", 160.dp),
+    EmptyBank("empty-bank", 160.dp, R.drawable.art_empty_bank_light, R.drawable.art_empty_bank_dark),
     /** Bank caught up, daily cap */
-    CaughtUp("caught-up", 160.dp),
+    CaughtUp("caught-up", 160.dp, R.drawable.art_caught_up_light, R.drawable.art_caught_up_dark),
     /** Weakness Profile, too few games */
-    EmptyWeakness("empty-weakness", 160.dp),
+    EmptyWeakness("empty-weakness", 160.dp, R.drawable.art_empty_weakness_light, R.drawable.art_empty_weakness_dark),
     /** No tournaments */
-    EmptyTournaments("empty-tournaments", 160.dp),
+    EmptyTournaments("empty-tournaments", 160.dp, R.drawable.art_empty_tournaments_light, R.drawable.art_empty_tournaments_dark),
     /** No legends or legend positions */
-    Legend("legend", 160.dp),
+    Legend("legend", 160.dp, R.drawable.art_legend_light, R.drawable.art_legend_dark),
     /** Offline, coach load error */
-    Offline("offline", 160.dp),
+    Offline("offline", 160.dp, R.drawable.art_offline_light, R.drawable.art_offline_dark),
     /** Not found */
-    Error404("error-404", 160.dp),
+    Error404("error-404", 160.dp, R.drawable.art_error_404_light, R.drawable.art_error_404_dark),
     /** Something went wrong on our side */
-    Error500("error-500", 160.dp),
+    Error500("error-500", 160.dp, R.drawable.art_error_500_light, R.drawable.art_error_500_dark),
     /** Maintenance */
-    Maintenance("maintenance", 160.dp),
+    Maintenance("maintenance", 160.dp, R.drawable.art_maintenance_light, R.drawable.art_maintenance_dark),
     /** Update required */
-    Update("update", 160.dp),
+    Update("update", 160.dp, R.drawable.art_update_light, R.drawable.art_update_dark),
     /** Paywall header */
-    Membership("membership", 120.dp),
+    Membership("membership", 120.dp, R.drawable.art_membership_light, R.drawable.art_membership_dark),
     /** Membership ended */
-    MembershipEnded("membership-ended", 120.dp),
+    MembershipEnded("membership-ended", 120.dp, R.drawable.art_membership_ended_light, R.drawable.art_membership_ended_dark),
     /** Locked study card */
-    StudyLocked("study-locked", 56.dp),
+    StudyLocked("study-locked", 56.dp, R.drawable.art_study_locked_light, R.drawable.art_study_locked_dark),
     ;
 
     /** False until the artist delivers the picture. Hide its slot. */

@@ -77,7 +77,23 @@ public enum RCArt: String, CaseIterable, Sendable {
   case msLegendSet = "ms-legend-set"
   /// Milestone TOURNAMENT_PODIUM
   case msPodium = "ms-podium"
-  /// The next milestone, flat graphite
+  /// Milestone FIRST_REVIEW, not reached yet
+  case msFirstReviewLocked = "ms-first-review-locked"
+  /// Milestone REVIEWS_100, not reached yet
+  case msReviews100Locked = "ms-reviews-100-locked"
+  /// Milestone RATING_PEAK, not reached yet
+  case msRatingPeakLocked = "ms-rating-peak-locked"
+  /// Milestone STREAK_7, not reached yet
+  case msStreak7Locked = "ms-streak-7-locked"
+  /// Milestone BANK_FIXED_50, not reached yet
+  case msBank50Locked = "ms-bank-50-locked"
+  /// Milestone MATE_LIKE_LEGEND, not reached yet
+  case msMateLegendLocked = "ms-mate-legend-locked"
+  /// Milestone LEGEND_SET, not reached yet
+  case msLegendSetLocked = "ms-legend-set-locked"
+  /// Milestone TOURNAMENT_PODIUM, not reached yet
+  case msPodiumLocked = "ms-podium-locked"
+  /// Any milestone before it is reached, when its kind is not known
   case milestoneLocked = "milestone-locked"
   /// No games yet
   case emptyGames = "empty-games"
@@ -114,14 +130,14 @@ public enum RCArt: String, CaseIterable, Sendable {
     case .onbGoalBlunders, .onbGoalOpenings, .onbGoalEndgames, .onbGoalLegends, .onbGoalFriends: 48
     case .entryOnline, .entryBot, .entryBank, .entryPuzzles, .entryWeakness, .entryOpenings, .entryLesson, .studyLocked: 56
     case .entryFriend, .entryLegend, .entryTournament, .coach, .sessionDone, .sessionPerfect, .membership, .membershipEnded: 120
-    case .onbLink, .onbLevel, .onbPlan, .onbImporting, .onbDone, .notifPermission, .msFirstReview, .msReviews100, .msRatingPeak, .msStreak7, .msBank50, .msMateLegend, .msLegendSet, .msPodium, .milestoneLocked, .emptyGames, .emptyBank, .caughtUp, .emptyWeakness, .emptyTournaments, .legend, .offline, .error404, .error500, .maintenance, .update: 160
+    case .onbLink, .onbLevel, .onbPlan, .onbImporting, .onbDone, .notifPermission, .msFirstReview, .msReviews100, .msRatingPeak, .msStreak7, .msBank50, .msMateLegend, .msLegendSet, .msPodium, .msFirstReviewLocked, .msReviews100Locked, .msRatingPeakLocked, .msStreak7Locked, .msBank50Locked, .msMateLegendLocked, .msLegendSetLocked, .msPodiumLocked, .milestoneLocked, .emptyGames, .emptyBank, .caughtUp, .emptyWeakness, .emptyTournaments, .legend, .offline, .error404, .error500, .maintenance, .update: 160
     case .onbWelcome: 200
     case .resultWin, .resultLoss, .resultDraw: 240
     }
   }
 
   /// Pictures that are in the bundle now. Hide the slot of the others.
-  public static let available: Set<RCArt> = []
+  public static let available: Set<RCArt> = [.caughtUp, .coach, .emptyBank, .emptyGames, .emptyTournaments, .emptyWeakness, .entryBank, .entryBot, .entryFriend, .entryLegend, .entryLesson, .entryOnline, .entryOpenings, .entryPuzzles, .entryTournament, .entryWeakness, .error404, .error500, .legend, .maintenance, .membership, .membershipEnded, .milestoneLocked, .msBank50, .msBank50Locked, .msFirstReview, .msFirstReviewLocked, .msLegendSet, .msLegendSetLocked, .msMateLegend, .msMateLegendLocked, .msPodium, .msPodiumLocked, .msRatingPeak, .msRatingPeakLocked, .msReviews100, .msReviews100Locked, .msStreak7, .msStreak7Locked, .notifPermission, .offline, .onbDone, .onbGoalBlunders, .onbGoalEndgames, .onbGoalFriends, .onbGoalLegends, .onbGoalOpenings, .onbImporting, .onbLevel, .onbLink, .onbPlan, .onbWelcome, .resultDraw, .resultLoss, .resultWin, .sessionDone, .sessionPerfect, .studyLocked, .update]
   public var isAvailable: Bool { Self.available.contains(self) }
 
   /// Name in the asset catalogue. The light and the dark picture are in one image set.
