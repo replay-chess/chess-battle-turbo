@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
@@ -26,6 +27,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import kotlinx.coroutines.delay
 import tech.playchess.replaychess.core.board.RcMiniBoard
 import tech.playchess.replaychess.core.board.game.RcMoveProse
 import tech.playchess.replaychess.core.chess.review.MoveGrade
@@ -38,6 +40,7 @@ import tech.playchess.replaychess.core.data.nav.LocalNavigator
 import tech.playchess.replaychess.core.data.nav.Navigator
 import tech.playchess.replaychess.core.data.route.AppRoute
 import tech.playchess.replaychess.core.data.route.AppTab
+import tech.playchess.replaychess.core.data.route.NotificationEntry
 import tech.playchess.replaychess.core.data.route.SessionStart
 import tech.playchess.replaychess.core.designsystem.component.RcAction
 import tech.playchess.replaychess.core.designsystem.component.RcEmptyState
@@ -76,6 +79,13 @@ internal fun CompleteScreen(route: AppRoute.ReviewComplete) {
         onPauseOrDispose { }
     }
     val phase = model.phase
+    val isFinished = (phase as? CompleteModel.Phase.Ready)?.text?.state == CompleteText.State.Done
+    LaunchedEffect(isFinished) {
+        if (!isFinished) return@LaunchedEffect
+        // The person sees the result first. The shell knows whether the question about notifications comes at all.
+        delay(QUESTION_AFTER_MILLIS)
+        navigator.present(AppRoute.NotificationPrompt(NotificationEntry.ReviewComplete))
+    }
     ReviewWindow((phase as? CompleteModel.Phase.Ready)?.let { ReviewText.title(it.page.header.opponentName) } ?: "Review") {
         when (phase) {
             CompleteModel.Phase.Loading -> CompleteSkeleton()
@@ -110,6 +120,8 @@ internal fun CompleteScreen(route: AppRoute.ReviewComplete) {
         }
     }
 }
+
+private const val QUESTION_AFTER_MILLIS = 1_500L
 
 private fun primary(primary: CompleteText.Primary, model: CompleteModel, navigator: Navigator): RcAction = when (primary) {
     is CompleteText.Primary.Drill -> RcAction(primary.label) {

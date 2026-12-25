@@ -189,12 +189,16 @@ class ArchiveTest {
 
     @Test
     fun `an import counts up in the banner`() = runTest {
+        api.answers["/imports"] = { _, _ ->
+            RcJson.parseToJsonElement("""{"runs":[{"ref":"run","provider":"chesscom","status":"running","imported":120,"total":480}]}""")
+        }
+        api.answers["/import/status"] = api.answers.getValue("/imports")
         val model = model(GamesFilter(source = GameSource.ChessCom))
         assertTrue(model.canImport && model.isSourceLinked)
-        val run = model.importing ?: return@runTest
-        news.events.emit(UserEvent.ImportProgress(runRef = run.ref, imported = 300, total = 480))
+        assertEquals(120, model.importing?.imported)
+        news.events.emit(UserEvent.ImportProgress("run", AccountProvider.ChessCom, imported = 300))
         settle()
-        assertEquals(300, model.importing?.imported)
+        assertEquals("Importing from Chess.com · 300 / 480", model.importing?.let(ArchiveText::importing))
     }
 
     @Test

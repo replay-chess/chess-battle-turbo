@@ -314,8 +314,10 @@ private fun Stage(content: @Composable (size: DpSize, isWide: Boolean) -> Unit) 
 
 @Composable
 private fun CoachStage(model: CoachModel, voice: CoachVoice) = Stage { size, isWide ->
+    // Large words need the room more than the board does; the button brings it back.
+    val isLarge = LocalDensity.current.fontScale >= 1.4f
     /** The conversation has the whole height, the board is away. */
-    var isExpanded by rememberSaveable { mutableStateOf(false) }
+    var isExpanded by rememberSaveable { mutableStateOf(isLarge) }
     if (isWide) {
         Row {
             Box(Modifier.weight(1f).fillMaxHeight(), Alignment.Center) {
