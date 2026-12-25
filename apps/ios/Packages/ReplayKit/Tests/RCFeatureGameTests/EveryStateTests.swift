@@ -39,21 +39,48 @@ struct EveryStateTests {
                 #expect(GameCopy.note(bar, showsMaterial: false) != nil, "\(role): \(String(describing: bar.sub))")
             }
             #if os(iOS)
-                try await picture(stage, "\(file.replacingOccurrences(of: ".json", with: ""))-\(role)-\(view.primary.rawValue)")
+                try await picture(GameStageView(stage: stage), stage.services, "\(file.replacingOccurrences(of: ".json", with: ""))-\(role)-\(view.primary.rawValue)")
             #endif
         }
     }
 
+    /// Nobody opens these from an address: the hub of the Play tab makes them for a person without a membership.
+    @Test("a game that is only on this phone says so, while it runs and when it is over")
+    func onThisPhone() async throws {
+        let services = AppServices.fixtures("non-member", engine: ScriptedEngine(replies: ["e7e5", "b8c6"]))
+        let games = BotGames(api: services.api, engine: services.engine, folder: temporaryFolder())
+        let ref = games.create(startFEN: FEN.initial, human: .white, botElo: 2200, clock: nil)
+        let game = try #require(games.deviceGame(ref))
+        let stage = try #require(GameStage(device: game, detail: nil, games: games, services: services))
+        stage.appear { _ in }
+        #if os(iOS)
+            try await picture(GameStageView(stage: stage), services, "phone-only-1-start")
+        #endif
+        stage.appear { _ in }
+        for move in ["e2e4", "g1f3"] {
+            stage.controller.move(move)
+            #expect(await until { stage.state.moveList.count.isMultiple(of: 2) && stage.state.turn == .white })
+        }
+        stage.controller.resign()
+        #expect(stage.result(stage.controller.view)?.title == "You resigned")
+        #expect(!stage.isOnServer && !stage.canHaveReview)
+        #if os(iOS)
+            for text in [DynamicTypeSize.large, .accessibility5] {
+                try await picture(GameStageView(stage: stage), services, "phone-only-2-over\(text == .large ? "" : "-largest")", text: text)
+            }
+        #endif
+    }
+
     #if os(iOS)
         /// With `TEST_RUNNER_RC_SHOTS` in the environment: writes what a phone shows, light and dark.
-        private func picture(_ stage: GameStage, _ name: String) async throws {
+        private func picture(_ view: some View, _ services: AppServices, _ name: String, text: DynamicTypeSize = .large) async throws {
             guard let folder = ProcessInfo.processInfo.environment["RC_SHOTS"] else { return }
             RCFonts.register()
             let place = URL(filePath: folder)
             try FileManager.default.createDirectory(at: place, withIntermediateDirectories: true)
             for style in [UIUserInterfaceStyle.light, .dark] {
                 let screen = CGRect(x: 0, y: 0, width: 402, height: 760)
-                let root = GameStageView(stage: stage).background(RCColor.bg).environment(\.services, stage.services)
+                let root = view.background(RCColor.bg).environment(\.services, services).dynamicTypeSize(text)
                 let host = UIHostingController(rootView: root)
                 let window = UIWindow(frame: screen)
                 window.overrideUserInterfaceStyle = style
