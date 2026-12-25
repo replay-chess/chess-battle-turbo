@@ -500,14 +500,23 @@ final class OnboardingModel {
 
     private func finish() async {
         guard !canLeave else { return }
-        guard isMember else { return canLeave = true }
+        guard isMember, let person = me?.user.ref else { return canLeave = true }
+        // An answer that could not be saved yet: the last call of the set-up takes no answers.
+        if let unsaved { Task { await persist(unsaved) } }
         for wait in [.zero] + pace.retries {
             if wait > .zero { try? await Task.sleep(for: wait) }
+            guard me?.user.ref == person else { return }
             do throws(APIError) {
                 completed = try await services.api.value(.updateOnboarding(OnboardingPatch(complete: true))).onboarding
                 break
             } catch {
-                if error.code == .conflict { return step = .plan }
+                if error.code == .conflict {
+                    // The server knows of no membership. What this phone remembers may be old, so it asks once; if the two
+                    // still do not agree, the person goes on and `SetupFinisher` tries again later.
+                    try? await services.session.refresh()
+                    if !isMember { return step = .plan }
+                    break
+                }
                 guard Self.isWorthAnotherTry(error) else { break }
             }
         }
@@ -596,15 +605,23 @@ final class OnboardingModel {
     }
 
     private func persist(_ patch: OnboardingPatch) async {
+        // The tries go on for a while. After a sign-out they would write into the account of whoever is there then.
+        guard let person = me?.user.ref else { return }
         var patch = patch
         if let zone = me?.user.timeZone, zone != TimeZone.current.identifier { patch.timeZone = TimeZone.current.identifier }
         // What an earlier step could not save goes along; the newer answers win.
         let all = unsaved.map { patch.over($0) } ?? patch
         unsaved = all
         for wait in [.zero] + pace.retries {
-            if wait > .zero { try? await Task.sleep(for: wait) }
+            if wait > .zero {
+                try? await Task.sleep(for: wait)
+                // A later answer took this one along.
+                guard unsaved == all else { return }
+            }
+            guard me?.user.ref == person else { return }
             do throws(APIError) {
                 let saved = try await services.api.value(.updateOnboarding(all))
+                guard me?.user.ref == person else { return }
                 if unsaved == all { unsaved = nil }
                 services.session.update { me in
                     if !saved.onboarding.done { me.onboarding = saved.onboarding }
@@ -618,7 +635,7 @@ final class OnboardingModel {
                 }
             }
         }
-        if services.session.isSignedIn { notice = "Couldn’t save. We’ll retry." }
+        if me?.user.ref == person { notice = "Couldn’t save. We’ll retry." }
     }
 
     private static func isWorthAnotherTry(_ error: APIError) -> Bool { error.isTransient || error.isConnectivity || error.code == .rateLimited }

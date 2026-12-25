@@ -329,6 +329,55 @@ struct OnboardingTests {
         #expect(!app.session.isSignedIn)
     }
 
+    /// A save that did not work is tried again for a while. By then somebody else may be signed in.
+    @Test func aLateSaveIsNotForTheNextPerson() async throws {
+        let data = try FixtureData("new-user", speed: 0)
+        await data.started()
+        let app = AppServices(data, config: .placeholder, store: FixtureStore(pause: .zero))
+        let model = OnboardingModel(
+            app, at: .welcome, lichess: FixtureLichess(), pace: OnboardingModel.Pace(patience: .zero, retries: [.milliseconds(80), .milliseconds(80)]))
+        func saves() -> Int { data.transport.requests.count { $0.contains("PATCH") && $0.contains("/api/me/onboarding") } }
+        data.transport.setOffline(true)
+        await model.start()
+        #expect(model.step == .link, "The person does not wait for the network.")
+        try await Task.sleep(for: .milliseconds(30))
+        let before = saves()
+        app.session.update { $0.user.ref = "usr_somebody_else" }
+        data.transport.setOffline(false)
+        try await Task.sleep(for: .milliseconds(300))
+        #expect(saves() == before)
+        #expect(model.notice == nil)
+    }
+
+    /// The same without a change of person: the save arrives by itself.
+    @Test func aSaveIsTriedAgain() async throws {
+        let data = try FixtureData("new-user", speed: 0)
+        await data.started()
+        let app = AppServices(data, config: .placeholder, store: FixtureStore(pause: .zero))
+        let model = OnboardingModel(
+            app, at: .welcome, lichess: FixtureLichess(), pace: OnboardingModel.Pace(patience: .zero, retries: [.milliseconds(80), .milliseconds(80)]))
+        data.transport.setOffline(true)
+        await model.start()
+        try await Task.sleep(for: .milliseconds(30))
+        #expect(app.session.me?.onboarding?.step == .welcome)
+        data.transport.setOffline(false)
+        for _ in 0..<100 where app.session.me?.onboarding?.step != .link { try await Task.sleep(for: .milliseconds(10)) }
+        #expect(app.session.me?.onboarding?.step == .link)
+        #expect(model.notice == nil)
+    }
+
+    /// The phone says "member", the server says "no plan": the last page must not send the person round in circles.
+    @Test func twoAnswersAboutTheMembership() async throws {
+        let (model, app) = try await model("errors", at: .done)
+        app.session.update {
+            $0.entitlement.entitled = true
+            $0.entitlement.member = true
+        }
+        await model.entered()
+        #expect(model.step == .plan || model.canLeave)
+        if model.step == .plan { #expect(!app.session.isMember, "The plan step would lead straight back.") }
+    }
+
     @Test func aMemberHasNoPlanStep() async throws {
         let (model, _) = try await model("member-default", at: .goals)
         await model.saveGoals()
