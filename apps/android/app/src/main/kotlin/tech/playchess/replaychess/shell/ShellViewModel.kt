@@ -89,11 +89,16 @@ class ShellViewModel @Inject constructor(
     val state: StateFlow<ShellState> = combine(
         combine(services.session.state, services.session.ended, ::Pair),
         services.prefs.preferences,
-        services.prefs.device,
+        combine(services.prefs.device, services.consent.isAccountRead, ::Pair),
         server,
         isOffline,
-    ) { (session, ended), preferences, device, server, isOffline ->
-        ShellState(session, ended, isOffline, server, device, preferences.appearance, preferences.boardStyle())
+    ) { (session, ended), preferences, (device, isAccountRead), server, isOffline ->
+        ShellState(
+            session, ended, isOffline, server, device,
+            asksAnalytics = isAccountRead && device.consentAnsweredAt == null,
+            appearance = preferences.appearance,
+            board = preferences.boardStyle(),
+        )
     }.stateIn(viewModelScope, SharingStarted.Eagerly, ShellState())
 
     init {

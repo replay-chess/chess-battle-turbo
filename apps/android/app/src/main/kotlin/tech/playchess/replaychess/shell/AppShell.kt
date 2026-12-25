@@ -92,7 +92,10 @@ internal fun AppShell(model: ShellViewModel, state: ShellState, haptics: RcHapti
         val isOpen = cover == null && navigator.gate == Gate.Open
         val hasRail = isOpen && window.isWide
         val hasTabs = isOpen && !window.isWide && navigator.current.route.chrome != RouteChrome.Immersive
-        var consentHeight by remember { mutableStateOf(0.dp) }
+        val asksConsent = asksConsent(state, navigator.current.route, isOpen)
+        var cardHeight by remember { mutableStateOf(0.dp) }
+        // The card does not measure itself any more once it has gone.
+        val consentHeight = if (asksConsent) cardHeight else 0.dp
         Box(
             Modifier
                 .fillMaxSize()
@@ -106,7 +109,7 @@ internal fun AppShell(model: ShellViewModel, state: ShellState, haptics: RcHapti
                 Box(Modifier.weight(1f).fillMaxHeight().then(if (hasRail) Modifier.consumeWindowInsets(beside) else Modifier)) {
                     // Nobody knows yet whose screens these are.
                     if (navigator.decided) Screens(model, state, window, consentHeight)
-                    BottomBars(model, state, hasTabs, asksConsent(state, navigator.current.route, isOpen), window) { consentHeight = it }
+                    BottomBars(model, state, hasTabs, asksConsent, window) { cardHeight = it }
                 }
             }
             if (cover != null) SystemCover(cover, model, state)
@@ -136,7 +139,7 @@ private val TabletWidth = 600.dp
 
 /** The question about analytics comes once, on Home and on nothing else (`11` section 13). */
 private fun asksConsent(state: ShellState, route: AppRoute, isOpen: Boolean): Boolean =
-    isOpen && state.device.consentAnsweredAt == null && route == AppRoute.Home
+    isOpen && state.asksAnalytics && route == AppRoute.Home
 
 @Composable
 private fun Screens(model: ShellViewModel, state: ShellState, window: DpSize, consentHeight: Dp) {

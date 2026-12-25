@@ -25,6 +25,8 @@ data class ShellState(
     val isOffline: Boolean = false,
     val server: ServerState = ServerState(),
     val device: DevicePreferences = DevicePreferences(),
+    /** Nobody has answered the question about analytics, neither on this phone nor for this account elsewhere. */
+    val asksAnalytics: Boolean = false,
     val appearance: AppearancePreferences = AppearancePreferences(),
     /** For every board of the app. */
     val board: BoardStyle = BoardStyle(),
