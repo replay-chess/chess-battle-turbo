@@ -17,7 +17,7 @@ import { settledStatements } from "@repo/db/testing/query-log";
 
 // The INSERTs among the logged statements. Exact statement totals raced with Prisma's asynchronous query log in CI (a late
 // event from the previous step: 3 of 2 on 1d3c6928), so the checks count what matters: how many rows a call writes.
-const inserts = (qs: string[]) => qs.filter((q) => /^\s*INSERT\b/i.test(q)).length;
+const inserts = (qs: readonly string[]) => qs.filter((q) => /^\s*INSERT\b/i.test(q)).length;
 
 const TEST_URL = process.env.TEST_DATABASE_URL;
 const APP_URL = process.env.TEST_APP_DATABASE_URL ?? TEST_URL;
