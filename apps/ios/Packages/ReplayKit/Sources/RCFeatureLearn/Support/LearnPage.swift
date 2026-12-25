@@ -117,7 +117,8 @@ private struct ToastsStayAbove: ViewModifier {
 extension View {
     /// The search field of a `LearnPage`.
     func searchAnchor() -> some View {
-        // The anchor begins a little above the field, so that the field does not touch the bar when it is scrolled to the top.
+        // The anchor begins a little above the field, to keep it clear of the bar. Not enough on the root of the tab: there the
+        // field still ends right at the rule under the sections (seen on iOS 27.3).
         padding(.top, RCSpacing.s12).id(SearchAnchor.id).padding(.top, -RCSpacing.s12)
     }
 
