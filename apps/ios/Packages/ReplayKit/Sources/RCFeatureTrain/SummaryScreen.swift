@@ -142,7 +142,7 @@ struct SummaryScreen: View {
             if let text = model.savingText { Text(verbatim: text).rcTextStyle(RCType.ui).foregroundStyle(RCColor.textSoft) }
             if let milestone = summary.milestone { RCTag(milestone.label, tone: .good, size: .tint, icon: .star) }
         }
-        RCFlow(spacing: RCSpacing.s20, rowSpacing: RCSpacing.s12) {
+        RCFlow(spacing: RCSpacing.s32, rowSpacing: RCSpacing.s12) {
             ForEach(SummaryModel.tiles(summary), id: \.label) { tile in
                 VStack(alignment: .leading, spacing: RCSpacing.s4) {
                     Text(verbatim: tile.value).rcTextStyle(RCType.statNumber).foregroundStyle(RCColor.text).lineLimit(1).fixedSize()
