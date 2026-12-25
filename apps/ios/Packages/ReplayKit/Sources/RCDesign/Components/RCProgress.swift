@@ -149,13 +149,16 @@ public struct RCCountdown: View {
     private let color: Color
     private let digits: RCTextStyle?
     private let gap: CGFloat
+    private let isUrgent: Bool
     @Environment(\.rcReduceMotion) private var reduceMotion
 
-    /// `total`: the length of the whole countdown, for the ring. `digits` nil: only the ring.
+    /// `total`: the length of the whole countdown, for the ring. `digits` nil: only the ring. `isUrgent` false: something
+    /// good is about to start, so the last seconds do not turn red.
     public init(
         until end: Date, total: TimeInterval, size: CGFloat = 36, color: Color = RCColor.accent, digits: RCTextStyle? = RCType.clock,
-        gap: CGFloat = RCSpacing.sheetGap
+        gap: CGFloat = RCSpacing.sheetGap, isUrgent: Bool = true
     ) {
+        self.isUrgent = isUrgent
         self.end = end
         self.total = total
         self.size = size
@@ -168,7 +171,7 @@ public struct RCCountdown: View {
         // The ring moves 0.3 % of its length per tick at most; 30 a second is smooth for any countdown of ten seconds or more.
         TimelineView(.animation(minimumInterval: reduceMotion ? 0.25 : 1 / 30)) { context in
             let left = max(0, end.timeIntervalSince(context.date))
-            let isLast = left <= Self.lastSeconds
+            let isLast = isUrgent && left <= Self.lastSeconds
             HStack(spacing: gap) {
                 if !reduceMotion || digits == nil {
                     RCRing(share: left / max(total, 0.1), size: size, color: isLast ? RCColor.bad : color)

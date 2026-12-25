@@ -40,6 +40,8 @@ public struct RCTabs<Option: Hashable>: View {
             .scrollIndicators(.hidden)
             .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
             .onAppear { reader.scrollTo(selection) }
+            // Numbers that arrive later make the words wider and would push the current one out of sight.
+            .onChange(of: options.map(count)) { reader.scrollTo(selection) }
             .onChange(of: selection) {
                 withAnimation(RCMotion.fade.animation(reduceMotion: reduceMotion)) { reader.scrollTo(selection, anchor: .center) }
             }
