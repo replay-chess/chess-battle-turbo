@@ -88,9 +88,16 @@ final class BoardUIView: UIView, UIGestureRecognizerDelegate {
 
     /// Once, when the board comes on screen and can be played on. Later a touch brings the keys back, so that a text field
     /// beside the board keeps them while the game goes on.
+    ///
+    /// Always in the next turn of the main loop: a first responder that changes while SwiftUI updates its views makes the
+    /// graph of SwiftUI ask itself for ever, and the app stands still.
     func takeKeys() {
         guard isWaitingForKeys, canBecomeFirstResponder else { return }
-        isWaitingForKeys = !becomeFirstResponder()
+        isWaitingForKeys = false
+        DispatchQueue.main.async { [weak self] in
+            guard let self, window != nil else { return }
+            isWaitingForKeys = !(canBecomeFirstResponder && becomeFirstResponder())
+        }
     }
 
     override func resignFirstResponder() -> Bool {
