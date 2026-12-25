@@ -253,6 +253,24 @@ test.describe("sign in · prebuilt (auth-v3 off) @p11", () => {
     await expect(page.getByTestId("sign-in-form")).toHaveCount(0);
   });
 
+  test("an unknown email gets Clerk's error and the link to /sign-up, never the sign-in-or-up /sign-in/create step", async ({ page }) => {
+    // core3-fix B: with a sign-in URL and no provider-level sign-up URL, Clerk's <SignIn> runs sign-in-or-up unless
+    // withSignUp={false}: an unknown email went to /sign-in/create ("Create your account"), past our /sign-up page.
+    const email = unknownEmail("prebuilt");
+    await openSignedOut(page, "/sign-in?redirect_url=%2Ftrain");
+    await clerkLoaded(page);
+    await page.locator("input[name=identifier]").fill(email);
+    await page.locator(".cl-formButtonPrimary").first().click();
+    // The field error (Clerk also repeats it in a live region, hence first()).
+    await expect(page.getByText(/couldn.t find your account/i).first()).toBeVisible({ timeout: 30_000 });
+    expect(new URL(page.url()).pathname).toBe("/sign-in");
+    await expect(page.getByRole("heading", { name: "Create your account" })).toHaveCount(0);
+    // Clerk's own "Sign up" link points at our /sign-up (lib/clerk-theme.ts hides Clerk's footer in the AuthShell).
+    const signUp = page.locator(".cl-footerActionLink").first();
+    await expect(signUp).toBeAttached();
+    expect(new URL((await signUp.getAttribute("href"))!, "http://x").pathname).toBe("/sign-up");
+  });
+
   test("a real sign-in through the prebuilt component lands on redirect_url", async ({ page }) => {
     const { email, password } = letterCredentials(AUTH_SIGN_IN_LETTER);
     await openSignedOut(page, "/sign-in?redirect_url=%2Ftrain");

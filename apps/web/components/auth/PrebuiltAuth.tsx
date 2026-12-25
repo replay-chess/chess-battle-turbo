@@ -35,6 +35,10 @@ export function PrebuiltSignIn({ returnPath, banner }: { returnPath: string | nu
         routing="path"
         path="/sign-in"
         signUpUrl={returnPath ? `/sign-up?redirect_url=${encodeURIComponent(returnPath)}` : "/sign-up"}
+        // Never Clerk's sign-in-or-up: with a sign-in URL and no provider-level sign-up URL, <SignIn> turns an unknown
+        // email into its own /sign-in/create sign-up (skipping our /sign-up page and its onboarding redirect). Off: the
+        // "couldn't find your account" error and the link to /sign-up (core3-fix B).
+        withSignUp={false}
         fallbackRedirectUrl={returnPath ?? "/home"}
         appearance={getClerkAuthShellAppearance(resolvedTheme)}
       />

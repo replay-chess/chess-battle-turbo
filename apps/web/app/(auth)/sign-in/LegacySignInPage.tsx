@@ -65,6 +65,8 @@ export function LegacySignInPage() {
 
                 {/* Clerk SignIn with custom appearance */}
                 <SignIn
+                    // No sign-in-or-up (/sign-in/create): an unknown email gets the error and the sign-up link.
+                    withSignUp={false}
                     fallbackRedirectUrl={redirectUrl}
                     appearance={getClerkSignInAppearance(resolvedTheme)}
                 />
