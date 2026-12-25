@@ -9,12 +9,12 @@ struct PickedPhoto: Identifiable {
 /// The part that others will see: drag and pinch, or the slider and the VoiceOver actions.
 struct PhotoCropper: View {
     let photo: PickedPhoto
-    let use: @MainActor (Data) -> Void
+    /// Nil when the picture could not be cut.
+    let use: @MainActor (Data?) -> Void
     let cancel: @MainActor () -> Void
 
     @State private var crop: SquareCrop?
     @State private var start: SquareCrop?
-    @Environment(\.dynamicTypeSize) private var textSize
 
     var body: some View {
         GeometryReader { screen in
@@ -29,12 +29,10 @@ struct PhotoCropper: View {
                     RCSlider("Zoom", value: Binding { crop?.zoom ?? 1 } set: { crop?.setZoom($0) }, in: 1...SquareCrop.maxZoom, step: 0.1) {
                         "\(Int(($0 * 100).rounded())) percent"
                     }
-                    let layout = textSize.isAccessibilitySize
-                        ? AnyLayout(VStackLayout(spacing: RCSpacing.s8)) : AnyLayout(HStackLayout(spacing: RCSpacing.s8))
-                    layout {
+                    RCButtonRow {
                         RCButton("Cancel", kind: .secondary, size: .large, fills: true, action: cancel)
                         RCButton("Use Photo", size: .large, fills: true) {
-                            if let crop, let data = AvatarImage.jpeg(photo.image, crop.rect) { use(data) } else { cancel() }
+                            use(crop.flatMap { AvatarImage.jpeg(photo.image, $0.rect) })
                         }
                     }
                 }

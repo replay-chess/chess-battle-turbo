@@ -63,6 +63,11 @@ enum AvatarImage {
             ] as CFDictionary)
     }
 
+    /// `decode` beside the main thread: a photo of 48 megapixels takes a while.
+    static func read(_ data: Data) async -> CGImage? {
+        await Task.detached(priority: .userInitiated) { decode(data) }.value
+    }
+
     /// 256 × 256 JPEG without the place and the camera of the original.
     static func jpeg(_ image: CGImage, _ rect: CGRect) -> Data? {
         guard let square = image.cropping(to: rect.integral.intersection(CGRect(x: 0, y: 0, width: image.width, height: image.height))),

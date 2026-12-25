@@ -19,13 +19,15 @@ final class PlayerGames {
     private(set) var hasMore = false
     private(set) var failed = false
     private(set) var isLoading = false
+    /// The filter that `rows` belong to. It follows `outcome` when the answer is there.
+    private(set) var shown = Outcome.all
     var outcome = Outcome.all {
         didSet { if outcome != oldValue { Task { await load() } } }
     }
 
     @ObservationIgnored private var cursor: String?
     @ObservationIgnored private var generation = 0
-    @ObservationIgnored private let username: String
+    @ObservationIgnored let username: String
     @ObservationIgnored private let isOwn: Bool
     @ObservationIgnored private let services: AppServices
 
@@ -40,27 +42,40 @@ final class PlayerGames {
 
     func loadFirst() async { if rows == nil { await load() } }
 
-    func reload() async { if rows != nil { await load(fresh: true) } }
+    /// False when that failed; the games that are there stay.
+    @discardableResult
+    func reload() async -> Bool {
+        guard rows != nil || failed else { return true }
+        return await load(fresh: true)
+    }
 
-    func load(fresh: Bool = false) async {
+    @discardableResult
+    func load(fresh: Bool = false) async -> Bool {
         generation += 1
-        let mine = generation
+        let mine = generation, asked = outcome
         isLoading = true
         failed = false
+        defer { if mine == generation { isLoading = false } }
         do {
             let page = try await services.api.send(fresh ? request(after: nil).reloading() : request(after: nil))
-            guard mine == generation else { return }
+            guard mine == generation else { return true }
             rows = page.value
+            shown = asked
             total = page.total ?? page.games?.filteredTotal
             cursor = page.nextCursor
             hasMore = cursor != nil
+            return true
         } catch {
-            guard mine == generation, error.code != .cancelled else { return }
+            guard mine == generation, error.code != .cancelled else { return true }
+            guard rows == nil || shown != asked else { return false }
             rows = nil
             failed = true
+            return false
         }
-        isLoading = false
     }
+
+    /// The games of another filter are still on the screen.
+    var isSwitching: Bool { rows != nil && shown != outcome }
 
     func more() async {
         guard let cursor, !isLoading else { return }
@@ -116,7 +131,9 @@ struct GamesPanel: View {
             }
             .frame(minHeight: RCSize.touchTarget)
             if let rows = games.rows {
-                if rows.isEmpty { empty } else { list(rows) }
+                Group { if rows.isEmpty { empty } else { list(rows) } }
+                    .opacity(games.isSwitching ? RCOpacity.disabled : 1)
+                    .allowsHitTesting(!games.isSwitching)
             } else if games.failed {
                 PartError { await games.load() }
             } else {
@@ -148,7 +165,7 @@ struct GamesPanel: View {
     }
 
     @ViewBuilder private var empty: some View {
-        if games.outcome != .all {
+        if games.shown != .all {
             RCEmptyState(
                 "No Games Match", message: "Clear the filter to see all games.", style: .card,
                 primary: .init("Show All Games") { games.outcome = .all })

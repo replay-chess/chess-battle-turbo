@@ -92,9 +92,7 @@ struct ProfileHeader: View {
         } else {
             let watched = model.online?.activity.flatMap { $0.spectatable ? $0.gameRef : nil }
             if model.canChallenge || watched != nil {
-                let layout = textSize.isAccessibilitySize
-                    ? AnyLayout(VStackLayout(spacing: RCSpacing.s8)) : AnyLayout(HStackLayout(spacing: RCSpacing.s8))
-                layout {
+                RCButtonRow {
                     if model.canChallenge {
                         RCButton("Challenge", icon: .tabPlay, fills: true) {
                             navigator.push(.play(PlayHubLink(tab: .friend, opponent: player.username.lowercased())))

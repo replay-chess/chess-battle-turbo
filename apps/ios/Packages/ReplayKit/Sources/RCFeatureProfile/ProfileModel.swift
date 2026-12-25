@@ -40,6 +40,8 @@ final class ProfileModel {
     private(set) var isBlocking = false
     var pool: TimeClass?
 
+    @ObservationIgnored private var isVisible = true
+    @ObservationIgnored private var refreshing: Task<Void, Never>?
     @ObservationIgnored private let services: AppServices
     @ObservationIgnored let who: Who
 
@@ -69,25 +71,37 @@ final class ProfileModel {
 
     // MARK: - Loading
 
-    func load(reload: Bool = false) async {
+    /// False when a page that is already shown could not be loaded again.
+    @discardableResult
+    func load(reload: Bool = false) async -> Bool {
         if isOwn, profile == nil, let copy = await services.api.cached(.myProfileOverview())?.value { show(copy) }
+        let before = profile
+        // The viewer's part comes with the page, not after it: it may say that the page is not for them.
+        async let asked = viewer(of: name)
+        let fresh: PlayerProfile
         do {
-            show(try await services.api.value(reload ? request.reloading() : request))
-            if reload {
-                stats = [:]
-                ratings = ratings.filter { $0.key == profile?.overview?.ratingHistory?.pool }
-                milestones = .loading
-            }
+            fresh = try await services.api.value(reload ? request.reloading() : request)
         } catch {
             switch error.code {
-            case .cancelled: return
+            case .cancelled: return true
             case .notFound, .gone: state = .missing
-            default: if profile == nil { state = .failed }
+            default:
+                if profile == nil { state = .failed }
+                return profile == nil
             }
-            return
+            return true
         }
-        await loadRelation()
+        var viewer = await asked
+        // An address with a ref, or an old name: now the name is known.
+        if viewer == nil { viewer = await self.viewer(of: fresh.player.username) }
+        guard !Task.isCancelled else { return true }
+        if let viewer { take(viewer, of: fresh.player) }
+        show(fresh)
+        if reload || (before != nil && before != fresh) { await refreshParts() }
+        return true
     }
+
+    private var name: String? { if case .username(let name) = who { name } else { nil } }
 
     private var request: APIRequest<PlayerProfile> {
         switch who {
@@ -102,50 +116,115 @@ final class ProfileModel {
         if let history = profile.overview?.ratingHistory { ratings[history.pool] = .loaded(history) }
     }
 
-    private func loadRelation() async {
-        guard !isOwn, isSignedIn, let player = profile?.player else { return }
-        guard let answer = try? await services.api.value(.playerRelation(player.username)) else { return }
+    /// What was opened is asked for again and stays on the screen meanwhile; the rest loads when it is opened.
+    private func refreshParts() async {
+        let pool = currentPool, shipped = profile?.overview?.ratingHistory?.pool
+        ratings = ratings.filter { $0.key == shipped || $0.key == pool }
+        stats = stats.filter { $0.key == pool }
+        async let rating: Void = loadRating(pool, again: true)
+        async let numbers: Void = loadStats(pool, again: true)
+        async let reached: Void = loadMilestones(again: true)
+        _ = await (rating, numbers, reached)
+    }
+
+    // MARK: - Who looks
+
+    private func viewer(of username: String?) async -> PlayerRelation? {
+        guard let username, !isOwn, isSignedIn else { return nil }
+        return try? await services.api.value(.playerRelation(username))
+    }
+
+    private func take(_ answer: PlayerRelation, of player: PlayerProfile.Player) {
         relation = answer
-        guard presence == nil, let ticket = answer.presenceTicket else { return }
+        guard let ticket = answer.presenceTicket else { return forgetPresence() }
+        guard presence == nil else { return }
         let api = services.api
         let watch = PresenceWatch(of: player.ref, ticket: ticket, realtime: services.realtime) {
             (try? await api.value(.playerRelation(player.username)))?.presenceTicket
         }
         presence = watch
-        watch.attach()
+        if isVisible { watch.attach() }
     }
 
+    private func forgetPresence() {
+        presence?.detach()
+        presence = nil
+    }
+
+    /// The page is on the screen, or is not any more: only then the server tells who is online.
     func watch(_ isVisible: Bool) {
+        self.isVisible = isVisible
         if isVisible { presence?.attach() } else { presence?.detach() }
     }
 
-    func loadRating(_ pool: TimeClass) async {
-        guard ratings[pool]?.value == nil, let name = profile?.player.username else { return }
-        ratings[pool] = .loading
+    // MARK: - Changes elsewhere
+
+    /// The own page follows reviews that end, milestones and edits on another device; the page of a player follows a block
+    /// from the report sheet. Runs until it is cancelled. `changed`: the page was loaded again.
+    func follow(pause: Duration = .seconds(3), _ changed: @escaping @MainActor () async -> Void) async {
+        let events = services.realtime.events(
+            isOwn ? ["analysis:done", "analysis:batch", "milestone:awarded", "profile:updated"] : ["blocks:changed"])
+        defer {
+            refreshing?.cancel()
+            refreshing = nil
+        }
+        for await event in events {
+            guard isOwn else {
+                if event.payload["username"]?.stringValue?.lowercased() == profile?.player.username.lowercased(), !isBlocking { await loadRelation() }
+                continue
+            }
+            // The reviews of an import end one after another.
+            guard refreshing == nil else { continue }
+            refreshing = Task {
+                guard (try? await Task.sleep(for: pause)) != nil else { return }
+                refreshing = nil
+                await load(reload: true)
+                await changed()
+            }
+        }
+    }
+
+    private func loadRelation() async {
+        guard let player = profile?.player, let answer = await viewer(of: player.username) else { return }
+        take(answer, of: player)
+    }
+
+    // MARK: - Parts
+
+    /// `again`: what was opened before. The old value stays until the new one is there, also when that fails.
+    func loadRating(_ pool: TimeClass, again: Bool = false) async {
+        // The rating of the usual pool comes with the page.
+        guard again ? ratings[pool] != nil && profile?.overview?.ratingHistory?.pool != pool : ratings[pool]?.value == nil,
+              let name = profile?.player.username
+        else { return }
+        let old = ratings[pool]
+        if !again { ratings[pool] = .loading }
         do {
             ratings[pool] = .loaded(try await services.api.value(isOwn ? .myRatingHistory(pool: pool) : .ratingHistory(of: name, pool: pool)))
         } catch {
-            ratings[pool] = error.code == .cancelled ? nil : .failed
+            ratings[pool] = again ? old : error.code == .cancelled ? nil : .failed
         }
     }
 
-    func loadStats(_ pool: TimeClass) async {
-        guard stats[pool]?.value == nil, let name = profile?.player.username else { return }
-        stats[pool] = .loading
+    func loadStats(_ pool: TimeClass, again: Bool = false) async {
+        guard again ? stats[pool] != nil : stats[pool]?.value == nil, let name = profile?.player.username else { return }
+        let old = stats[pool]
+        if !again { stats[pool] = .loading }
         do {
             stats[pool] = .loaded(try await services.api.value(isOwn ? .myStats(pool: pool) : .stats(of: name, pool: pool)))
         } catch {
-            stats[pool] = error.code == .cancelled ? nil : .failed
+            stats[pool] = again ? old : error.code == .cancelled ? nil : .failed
         }
     }
 
-    func loadMilestones() async {
-        guard milestones.value == nil, let name = profile?.player.username else { return }
-        milestones = .loading
+    func loadMilestones(again: Bool = false) async {
+        guard again == (milestones.value != nil), let name = profile?.player.username else { return }
+        let old = milestones
+        if !again { milestones = .loading }
         do {
             milestones = .loaded(try await services.api.value(isOwn ? .myMilestones() : .milestones(of: name)))
         } catch {
-            milestones = error.code == .cancelled ? .loading : .failed
+            milestones = again ? old : error.code == .cancelled ? .loading : .failed
         }
     }
 
@@ -164,7 +243,7 @@ final class ProfileModel {
             relation = before
             return false
         }
-        if !blocked { await loadRelation() }
+        if blocked { forgetPresence() } else { await loadRelation() }
         return true
     }
 }

@@ -1,3 +1,4 @@
+import CoreGraphics
 import Foundation
 import Observation
 import RCData
@@ -6,7 +7,7 @@ import RCData
 struct ProfileDraft: Equatable {
     enum Picture: Equatable {
         case keep
-        case upload(key: String, data: Data)
+        case upload(key: String)
         case initials
     }
 
@@ -21,6 +22,18 @@ struct ProfileDraft: Equatable {
         bio = profile.bio ?? ""
         country = profile.countryCode
         visibility = profile.visibility
+    }
+
+    /// The same edits on top of what the server has now.
+    func moved(from old: MyProfile, to new: MyProfile) -> ProfileDraft {
+        let before = ProfileDraft(old)
+        var next = ProfileDraft(new)
+        if name != before.name { next.name = name }
+        if bio != before.bio { next.bio = bio }
+        if country != before.country { next.country = country }
+        if visibility != before.visibility { next.visibility = visibility }
+        next.picture = picture
+        return next
     }
 
     /// A value is checked only after it changed: an old name that breaks the rule must not stop the rest.
@@ -40,7 +53,7 @@ struct ProfileDraft: Equatable {
         if visibility != saved.visibility { patch.visibility = visibility }
         switch picture {
         case .keep: break
-        case .upload(let key, _): patch.avatar = .upload(key: key)
+        case .upload(let key): patch.avatar = .upload(key: key)
         case .initials: if saved.avatarUrl != nil { patch.avatar = .initials }
         }
         return patch == ProfilePatch() ? nil : patch
@@ -60,6 +73,8 @@ final class EditProfileModel {
     private(set) var state = State.loading
     private(set) var phase = Phase.idle
     private(set) var uploadProblem: String?
+    /// The new picture, as others will see it.
+    private(set) var picture: CGImage?
     /// What the server said about a value: a blocked word, for example.
     private(set) var refused: (name: String?, bio: String?)
     var draft: ProfileDraft? {
@@ -78,6 +93,8 @@ final class EditProfileModel {
     var saved: MyProfile? { if case .ready(let profile) = state { profile } else { nil } }
     var patch: ProfilePatch? { saved.flatMap { draft?.patch(against: $0) } }
     var isDirty: Bool { patch != nil }
+    /// Leaving now would lose something.
+    var hasUnsaved: Bool { isDirty || phase == .uploading }
     var problems: (name: String?, bio: String?) {
         guard let saved, let found = draft?.problems(against: saved) else { return (nil, nil) }
         return (found.name ?? refused.name, found.bio ?? refused.bio)
@@ -97,8 +114,15 @@ final class EditProfileModel {
         }
     }
 
+    /// Also each time the page comes back: the username may have been chosen in between, or the visibility changed.
     func load() async {
-        guard draft == nil else { return }
+        guard let saved, let draft else { return await loadFirst() }
+        guard phase != .saving, let fresh = try? await services.api.value(.myProfile()), fresh != saved, phase != .saving else { return }
+        state = .ready(fresh)
+        self.draft = (self.draft ?? draft).moved(from: saved, to: fresh)
+    }
+
+    private func loadFirst() async {
         state = .loading
         do {
             show(try await services.api.value(.myProfile()))
@@ -121,7 +145,8 @@ final class EditProfileModel {
             let place = try await services.api.value(.avatarUpload(.jpeg, bytes: picture.count))
             try await services.api.upload(picture, to: place)
             phase = .idle
-            draft?.picture = .upload(key: place.key, data: picture)
+            self.picture = AvatarImage.decode(picture, maxSide: AvatarImage.side)
+            draft?.picture = .upload(key: place.key)
         } catch {
             phase = .idle
             if error.code != .cancelled {

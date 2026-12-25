@@ -17,7 +17,7 @@ struct OverviewPanel: View {
             if model.showsWeakness {
                 RCButton("See Weakness Profile", trailingIcon: .forward, size: .large, fills: true) { navigator.push(.weaknessProfile) }
             }
-            if !model.isOwn, !model.isSelf, let relation = model.relation, relation.relation == .member { headToHead(relation.h2h) }
+            if !model.isOwn, !model.isSelf, !model.isBlocked, let relation = model.relation, relation.relation == .member { headToHead(relation.h2h) }
             recent
             if model.isOwn { strengths }
             if model.isOwn, profile.states.notLinked { bringHistory }

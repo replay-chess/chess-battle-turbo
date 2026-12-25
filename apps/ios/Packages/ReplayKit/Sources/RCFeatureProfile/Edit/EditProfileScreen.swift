@@ -14,6 +14,8 @@ struct EditProfileScreen: View {
     @State private var model: EditProfileModel?
     @State private var picked: PhotosPickerItem?
     @State private var photo: PickedPhoto?
+    /// The chosen photo is on its way out of the library, perhaps from iCloud.
+    @State private var isReading = false
     @State private var isChoosingCountry = false
     @State private var asksToLeave = false
 
@@ -29,7 +31,7 @@ struct EditProfileScreen: View {
                         }
                     }
                 case .failed: RCErrorState("Couldn't Load Your Profile", message: "Check your connection and try again.") { await model?.load() }
-                case .ready(let saved): if let model { form(model, saved) }
+                case .ready(let saved): if let model { form(model, saved).disabled(model.phase == .saving) }
                 }
             }
             .frame(maxWidth: 600, alignment: .leading)
@@ -60,6 +62,10 @@ struct EditProfileScreen: View {
         .fullScreenCover(item: $photo) { photo in
             PhotoCropper(photo: photo) { data in
                 self.photo = nil
+                guard let data else {
+                    model?.reject(Self.unreadable)
+                    return
+                }
                 Task { await model?.upload(data) }
             } cancel: {
                 self.photo = nil
@@ -70,7 +76,7 @@ struct EditProfileScreen: View {
 
     /// Asks before typed text is lost.
     private var leave: (@MainActor () -> Void)? {
-        guard model?.isDirty == true else { return nil }
+        guard model?.hasUnsaved == true else { return nil }
         return { asksToLeave = true }
     }
 
@@ -78,12 +84,16 @@ struct EditProfileScreen: View {
     private func open() async {
         guard let picked else { return }
         self.picked = nil
-        guard let data = try? await picked.loadTransferable(type: Data.self), let image = AvatarImage.decode(data) else {
-            model?.reject("This picture can't be read. Choose another one.")
+        isReading = true
+        defer { isReading = false }
+        guard let data = try? await picked.loadTransferable(type: Data.self), let image = await AvatarImage.read(data) else {
+            model?.reject(Self.unreadable)
             return
         }
         photo = PickedPhoto(image: image)
     }
+
+    private static let unreadable = "This picture can't be read. Choose another one."
 
     // MARK: - The form
 
@@ -152,10 +162,10 @@ struct EditProfileScreen: View {
             layout {
                 avatar(draft, size: 84).accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: RCSpacing.s8) {
-                    let title = model.phase == .uploading ? "Uploading…" : "Choose Photo"
+                    let title = model.phase == .uploading ? "Uploading…" : isReading ? "Opening…" : "Choose Photo"
                     PhotosPicker(selection: $picked, matching: .images, photoLibrary: .shared()) { PickerLabel(title: title) }
                     .buttonStyle(.plain)
-                    .disabled(model.phase == .uploading || model.phase == .saving)
+                    .disabled(isReading || model.phase == .uploading || model.phase == .saving)
                     if hasPicture(draft) { RCButton("Use Initials", kind: .text) { model.useInitials() } }
                 }
             }
@@ -175,8 +185,8 @@ struct EditProfileScreen: View {
         let name = ProfileRules.name(draft.name)
         let seed = services.session.me?.user.ref
         switch draft.picture {
-        case .upload(_, let data):
-            if let image = AvatarImage.decode(data, maxSide: AvatarImage.side) {
+        case .upload:
+            if let image = model?.picture {
                 Image(decorative: image, scale: 1).resizable().scaledToFill().frame(width: size, height: size).clipShape(.circle)
             }
         case .keep: RCAvatarView(name, seed: seed, url: model?.saved?.avatarUrl.flatMap(URL.init(string:)), size: size)

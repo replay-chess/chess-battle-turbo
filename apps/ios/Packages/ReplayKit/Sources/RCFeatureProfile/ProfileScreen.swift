@@ -19,6 +19,10 @@ struct ProfileScreen: View {
     @State private var showsMenu = false
     @State private var asksToBlock = false
     @State private var isSharing = false
+    /// What was chosen in the menu. It runs when the menu has left: two sheets cannot be open at the same time.
+    @State private var chosen: (@MainActor () -> Void)?
+    /// Who looked when the page was loaded.
+    @State private var viewer: String?
 
     var body: some View {
         ScrollView {
@@ -31,8 +35,9 @@ struct ProfileScreen: View {
         }
         .scrollDismissesKeyboard(.interactively)
         .refreshable {
-            await model?.load(reload: true)
-            await games?.reload()
+            let isFresh = await model?.load(reload: true)
+            let hasRows = await games?.reload()
+            if isFresh == false || hasRows == false { toasts?.show("Couldn't refresh. Check your connection and try again.", kind: .error) }
         }
         .topBarTitle(who == .me ? "Profile" : "Player")
         .topBarTrailing {
@@ -41,8 +46,11 @@ struct ProfileScreen: View {
             }
         }
         .task(id: services.session.me?.user.ref) { await start() }
+        .task(id: model.map(ObjectIdentifier.init)) { await model?.follow { _ = await games?.reload() } }
         .onChange(of: isActive) { model?.watch(isActive) }
-        .rcSheet(isPresented: $showsMenu, title: model?.profile?.player.displayName ?? "Profile") { if let model { menu(model) } }
+        .onAppear { model?.watch(isActive) }
+        .onDisappear { model?.watch(false) }
+        .rcSheet(isPresented: $showsMenu, title: model?.profile?.player.displayName ?? "Profile", onClosed: runChoice) { if let model { menu(model) } }
         .rcDialog(
             isPresented: $asksToBlock, title: "Block \(name)?",
             message: "They can't challenge you and you won't be paired with them. They aren't told.", confirm: "Block"
@@ -54,11 +62,17 @@ struct ProfileScreen: View {
     private var profileURL: URL { services.config.webURL("/@\(model?.profile?.player.username ?? "")") }
 
     private func start() async {
-        let model = ProfileModel(who: who, services: services)
-        // Signing in changes what the page may show.
-        if self.model?.profile == nil || self.model?.isSignedIn != (services.session.me != nil) || self.model == nil { self.model = model }
-        await self.model?.load()
-        if games == nil, let name = self.model?.profile?.player.username { games = PlayerGames(username: name, isOwn: who == .me, services: services) }
+        // Somebody else looks, or somebody signed in on this page: nothing of the page before counts.
+        let person = services.session.me?.user.ref
+        if model == nil || viewer != person {
+            model = ProfileModel(who: who, services: services)
+            games = nil
+            viewer = person
+        }
+        guard let model else { return }
+        await model.load()
+        guard !Task.isCancelled, let name = model.profile?.player.username, games?.username != name else { return }
+        games = PlayerGames(username: name, isOwn: who == .me, services: services)
     }
 
     // MARK: - States
@@ -96,10 +110,7 @@ struct ProfileScreen: View {
 
     @ViewBuilder private func menu(_ model: ProfileModel) -> some View {
         VStack(spacing: 0) {
-            RCMenuRow("Share Profile Link", icon: .share) {
-                showsMenu = false
-                isSharing = true
-            }
+            RCMenuRow("Share Profile Link", icon: .share) { leave { isSharing = true } }
             if model.isOwn {
                 RCMenuRow("See It as Others Do", icon: .showSolution) {
                     leave { navigator.push(.player(username: model.profile?.player.username ?? "")) }
@@ -121,13 +132,15 @@ struct ProfileScreen: View {
         }
     }
 
-    /// The menu closes first: two sheets cannot be open at the same time.
     private func leave(_ then: @escaping @MainActor () -> Void) {
+        chosen = then
         showsMenu = false
-        Task {
-            try? await Task.sleep(for: .milliseconds(350))
-            then()
-        }
+    }
+
+    private func runChoice() {
+        let run = chosen
+        chosen = nil
+        run?()
     }
 
     private func setBlocked(_ blocked: Bool, _ model: ProfileModel) {

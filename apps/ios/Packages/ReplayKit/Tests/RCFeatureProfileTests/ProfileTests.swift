@@ -94,6 +94,169 @@ actor PrivatePlayers: APIClientProtocol {
     nonisolated func events(_ request: APIRequest<ServerSentEvent>) -> AsyncThrowingStream<ServerSentEvent, any Error> { fixtures.events(request) }
 }
 
+/// The fixtures, where the test takes some paths away and holds others back.
+actor FlakyServer: APIClientProtocol {
+    private let fixtures: any APIClientProtocol
+    private(set) var asked: [String] = []
+    private var broken: Set<String> = []
+    private var held: Set<String> = []
+
+    init(_ fixtures: any APIClientProtocol) { self.fixtures = fixtures }
+
+    func breaks(_ paths: String...) { broken = Set(paths) }
+    func holds(_ paths: String...) { held = Set(paths) }
+    func forget() { asked = [] }
+
+    func send<Value: Decodable & Sendable>(_ request: APIRequest<Value>) async throws(APIError) -> APIResponse<Value> {
+        asked.append(request.path)
+        for _ in 0..<400 where held.contains(request.path) { try? await Task.sleep(for: .milliseconds(5)) }
+        if broken.contains(request.path) { throw APIError(code: .offline) }
+        return try await fixtures.send(request)
+    }
+
+    func data(_ request: APIRequest<Data>) async throws(APIError) -> APIResponse<Data> { try await fixtures.data(request) }
+    nonisolated func events(_ request: APIRequest<ServerSentEvent>) -> AsyncThrowingStream<ServerSentEvent, any Error> { fixtures.events(request) }
+}
+
+/// A socket that says what the test tells it.
+@MainActor @Observable
+final class ScriptedSocket: RealtimeProtocol {
+    let status = RealtimeStatus.live
+    @ObservationIgnored private var readers: [(names: Set<String>, AsyncStream<RealtimeEvent>.Continuation)] = []
+    var isHeard: Bool { !readers.isEmpty }
+
+    func say(_ name: String, _ payload: JSONValue = .object([:])) {
+        for (names, reader) in readers where names.contains(name) { reader.yield(RealtimeEvent(name: name, payload: payload)) }
+    }
+
+    func hold(_ kind: RealtimeHoldKind) -> RealtimeHold { RealtimeHold(kind: kind) {} }
+    func events(_ names: Set<String>) -> AsyncStream<RealtimeEvent> {
+        let (stream, reader) = AsyncStream<RealtimeEvent>.makeStream()
+        readers.append((names, reader))
+        return stream
+    }
+    func request(_ name: String, _ payload: JSONValue, timeout: Duration) async throws -> JSONValue { .null }
+    func send(_ name: String, _ payload: JSONValue) {}
+    func reconnect() {}
+}
+
+@MainActor
+@Suite("A profile that changes while it is open")
+struct ProfileRefreshTests {
+    private func open(_ who: ProfileModel.Who, socket: ScriptedSocket? = nil) async throws -> (ProfileModel, FlakyServer, AppServices) {
+        let fixtures = try await AppServices.loadedFixtures("member-default")
+        let server = FlakyServer(fixtures.api)
+        let services = AppServices(config: fixtures.config, api: server, session: fixtures.session, prefs: fixtures.prefs, realtime: socket)
+        let model = ProfileModel(who: who, services: services)
+        await model.load()
+        return (model, server, services)
+    }
+
+    private func until(_ done: @MainActor () async -> Bool) async {
+        for _ in 0..<400 { if await done() { return } else { try? await Task.sleep(for: .milliseconds(5)) } }
+    }
+
+    @Test("pulling down loads every opened part again and never leaves one empty")
+    func pull() async throws {
+        let (model, server, _) = try await open(.me)
+        model.pool = .blitz
+        await model.loadRating(.blitz)
+        await model.loadStats(.blitz)
+        await model.loadStats(.rapid)
+        await model.loadMilestones()
+        await server.forget()
+        #expect(await model.load(reload: true))
+        #expect(model.ratings[.blitz]?.value != nil && model.stats[.blitz]?.value != nil && model.milestones.value != nil)
+        // The other pool loads when it is chosen.
+        #expect(model.stats[.rapid] == nil)
+        #expect(await server.asked.sorted() == ["/api/me/milestones", "/api/me/profile/overview", "/api/me/rating-history", "/api/me/stats"])
+
+        await server.breaks("/api/me/stats", "/api/me/milestones")
+        #expect(await model.load(reload: true))
+        #expect(model.stats[.blitz]?.value != nil && model.milestones.value != nil)
+
+        await server.breaks("/api/me/profile/overview")
+        #expect(await model.load(reload: true) == false)
+        #expect(model.profile != nil)
+    }
+
+    @Test("a page is not shown before it is known whether it is for this person")
+    func waits() async throws {
+        let fixtures = try await AppServices.loadedFixtures("member-default")
+        let server = FlakyServer(fixtures.api)
+        await server.holds("/api/players/tal_fan_77/me")
+        let services = AppServices(config: fixtures.config, api: server, session: fixtures.session, prefs: fixtures.prefs)
+        let model = ProfileModel(who: .username("tal_fan_77"), services: services)
+        let loading = Task { _ = await model.load() }
+        await until { await server.asked.count == 2 }
+        try? await Task.sleep(for: .milliseconds(50))
+        #expect(model.profile == nil && model.relation == nil)
+        await server.holds()
+        await loading.value
+        #expect(model.profile != nil && model.canChallenge)
+    }
+
+    @Test("a profile whose viewer part does not load still shows, without a challenge")
+    func withoutViewer() async throws {
+        let fixtures = try await AppServices.loadedFixtures("member-default")
+        let server = FlakyServer(fixtures.api)
+        await server.breaks("/api/players/tal_fan_77/me")
+        let services = AppServices(config: fixtures.config, api: server, session: fixtures.session, prefs: fixtures.prefs)
+        let model = ProfileModel(who: .username("tal_fan_77"), services: services)
+        await model.load()
+        #expect(model.profile != nil && !model.canChallenge && model.relation == nil)
+    }
+
+    @Test("reviews that end one after another load the own page once")
+    func follows() async throws {
+        let socket = ScriptedSocket()
+        let (model, server, _) = try await open(.me, socket: socket)
+        var changes = 0
+        let following = Task { await model.follow(pause: .milliseconds(30)) { changes += 1 } }
+        await until { socket.isHeard }
+        await server.forget()
+        for _ in 0..<5 { socket.say("analysis:done") }
+        await until { changes > 0 }
+        try? await Task.sleep(for: .milliseconds(80))
+        #expect(changes == 1)
+        #expect(await server.asked == ["/api/me/profile/overview"])
+        following.cancel()
+    }
+
+    @Test("a block from the report sheet reaches the page behind it")
+    func blockedElsewhere() async throws {
+        let socket = ScriptedSocket()
+        let (model, server, _) = try await open(.username("tal_fan_77"), socket: socket)
+        let following = Task { await model.follow {} }
+        await until { socket.isHeard }
+        await server.forget()
+        socket.say("blocks:changed", ["username": "somebody_else", "blocked": true])
+        socket.say("blocks:changed", ["username": "Tal_Fan_77", "blocked": true])
+        await until { await !server.asked.isEmpty }
+        try? await Task.sleep(for: .milliseconds(30))
+        #expect(await server.asked == ["/api/players/tal_fan_77/me"])
+        following.cancel()
+    }
+
+    @Test("games: a refresh that fails keeps them, another filter that fails says so, and both can be tried again")
+    func games() async throws {
+        let (_, server, services) = try await open(.me)
+        let games = PlayerGames(username: "knightowl_88", isOwn: true, services: services)
+        await games.loadFirst()
+        let count = try #require(games.rows?.count)
+        await server.breaks("/api/me/games", "/api/games")
+        #expect(await games.reload() == false)
+        #expect(games.rows?.count == count && !games.failed && !games.isLoading)
+        games.outcome = .win
+        #expect(games.isSwitching)
+        await until { games.failed }
+        #expect(games.rows == nil && games.failed && !games.isLoading)
+        await server.breaks()
+        #expect(await games.reload())
+        #expect(games.shown == .win && games.rows?.allSatisfy { $0.result == .win } == true && !games.isSwitching)
+    }
+}
+
 @MainActor
 @Suite("A profile's page")
 struct ProfileModelTests {
@@ -135,7 +298,8 @@ struct ProfileModelTests {
         #expect(model.isLimited && model.online == nil && !model.isSelf)
         #expect(model.profile?.player.headline?.rating != nil)
         let asked = await server.asked
-        #expect(asked == ["/api/players/tal_fan_77", "/api/players/tal_fan_77/me"])
+        // Both at the same time, so in any order.
+        #expect(asked.sorted() == ["/api/players/tal_fan_77", "/api/players/tal_fan_77/me"])
     }
 
     @Test("their own public page is not somebody else's")
@@ -231,6 +395,39 @@ struct EditProfileTests {
         #expect(model.status == "You have unsaved changes." && model.canSave)
         #expect(await model.save())
         #expect(model.status == "All changes saved.")
+    }
+
+    @Test("what was typed moves on top of what the server has now")
+    func moves() throws {
+        let old = try saved()
+        let new = try saved {
+            $0.username = "maya_k"
+            $0.visibility = .private
+            $0.bio = "Changed elsewhere"
+        }
+        var draft = ProfileDraft(old)
+        draft.name = "Maya K"
+        draft.picture = .upload(key: "k")
+        let moved = draft.moved(from: old, to: new)
+        #expect(moved.name == "Maya K" && moved.bio == "Changed elsewhere" && moved.visibility == .private)
+        #expect(moved.patch(against: new) == ProfilePatch(displayName: "Maya K", avatar: .upload(key: "k")))
+    }
+
+    @MainActor
+    @Test("a name chosen in Account settings is there when the page comes back, and the typed text stays")
+    func comesBack() async throws {
+        let fixtures = try await AppServices.loadedFixtures("member-default")
+        let server = FlakyServer(fixtures.api)
+        let services = AppServices(config: fixtures.config, api: server, session: fixtures.session, prefs: fixtures.prefs)
+        let model = EditProfileModel(services: services)
+        await model.load()
+        model.draft?.name = "Knight Owl"
+        await model.load()
+        #expect(await server.asked == ["/api/me/profile", "/api/me/profile"])
+        #expect(model.draft?.name == "Knight Owl" && model.hasUnsaved)
+        await server.breaks("/api/me/profile")
+        await model.load()
+        #expect(model.saved != nil && model.draft?.name == "Knight Owl")
     }
 
     @MainActor
