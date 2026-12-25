@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -20,6 +21,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -114,7 +116,10 @@ private fun Control(control: RcControl, modifier: Modifier) {
     }
 }
 
-/** The bar of a review: small buttons around the one that goes on. */
+/**
+ * The bar of a review: small buttons around the one that goes on. With large text that one has a line of its own, so that its
+ * words do not break inside.
+ */
 @Composable
 fun RcReviewBar(
     primary: RcAction,
@@ -124,32 +129,41 @@ fun RcReviewBar(
     insets: Boolean = true,
 ) {
     val colors = RcTheme.colors
-    RcToastInset(RcSize.reviewBar)
-    Row(
+    val isTall = LocalDensity.current.fontScale >= TALL_FROM && leading.size + trailing.size > 0
+    RcToastInset(if (isTall) RcSize.reviewBar * 2 else RcSize.reviewBar)
+    val button = @Composable { width: Modifier ->
+        RcButton(
+            primary.label,
+            primary.onClick,
+            width,
+            size = RcButtonSize.Large,
+            icon = primary.icon,
+            enabled = primary.enabled,
+            loading = primary.loading,
+        )
+    }
+    Column(
         modifier
             .fillMaxWidth()
             .background(colors.bg)
             .rcEdges(colors.border, top = true)
             .then(if (insets) Modifier.navigationBarsPadding() else Modifier)
             .heightIn(min = RcSize.reviewBar)
-            .padding(horizontal = RcSpacing.screenMargin, vertical = RcSpacing.s4)
+            .padding(horizontal = RcSpacing.screenMargin, vertical = if (isTall) RcSpacing.s8 else RcSpacing.s4)
             .testTag("review-bar"),
-        horizontalArrangement = Arrangement.spacedBy(RcSpacing.targetGap),
-        verticalAlignment = Alignment.CenterVertically,
+        verticalArrangement = Arrangement.spacedBy(RcSpacing.targetGap, Alignment.CenterVertically),
     ) {
-        leading.forEach { SmallControl(it) }
-        RcButton(
-            primary.label,
-            primary.onClick,
-            Modifier.weight(1f),
-            size = RcButtonSize.Large,
-            icon = primary.icon,
-            enabled = primary.enabled,
-            loading = primary.loading,
-        )
-        trailing.forEach { SmallControl(it) }
+        if (isTall) button(Modifier.fillMaxWidth())
+        Row(horizontalArrangement = Arrangement.spacedBy(RcSpacing.targetGap), verticalAlignment = Alignment.CenterVertically) {
+            leading.forEach { SmallControl(it) }
+            if (isTall) Spacer(Modifier.weight(1f)) else button(Modifier.weight(1f))
+            trailing.forEach { SmallControl(it) }
+        }
     }
 }
+
+/** From this font scale on, three small buttons leave too little width for a label. */
+private const val TALL_FROM = 1.4f
 
 @Composable
 private fun SmallControl(control: RcControl) = RcIconButton(
