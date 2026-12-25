@@ -77,7 +77,7 @@ public final class PreferencesStore: PreferencesStoreProtocol, PersonBound {
         device.consent?.replay = false
         guard device != before else { return }
         saveDevice()
-        if let choice = device.consent, choice != before.consent { consent.made(choice, signedIn: ref != nil) }
+        if let choice = device.consent, choice != before.consent { consent.made(choice, by: ref) }
     }
 
     public func retrySync() { schedule(after: .zero) }
@@ -142,7 +142,7 @@ public final class PreferencesStore: PreferencesStoreProtocol, PersonBound {
         while let patch = stored.unsent, ref == self.ref {
             do throws(APIError) {
                 let document = try await api.value(.patchPreferences(patch, baseVersion: stored.document.version))
-                guard ref == self.ref else { return }
+                guard ref == self.ref, !Task.isCancelled else { return }
                 // What changed while this was on its way stays for the next round.
                 stored.unsent = Self.rest(of: stored.unsent, after: patch)
                 stored.document = document
@@ -151,7 +151,7 @@ public final class PreferencesStore: PreferencesStoreProtocol, PersonBound {
                 if stored.unsent == nil { showSaved() }
                 attempt = 0
             } catch {
-                guard ref == self.ref else { return }
+                guard ref == self.ref, !Task.isCancelled else { return }
                 if [400, 413, 422].contains(error.status) {
                     // The server will never take this change: go back to what it has.
                     stored.unsent = Self.rest(of: stored.unsent, after: patch)
@@ -212,17 +212,24 @@ public final class PreferencesStore: PreferencesStoreProtocol, PersonBound {
         guard ref != nil else { return }
         Task {
             await refresh()
+            guard let ref, ref == self.ref else { return }
             schedule(after: .zero)
-            if let account = await consent.signedIn(device: device.consent), ref == self.ref {
+            if let account = await consent.signedIn(ref, device: device.consent), ref == self.ref {
                 device.consent = account
                 saveDevice()
             }
         }
     }
 
-    public func finish() async { await flush() }
+    public func finish() async {
+        await flush()
+        if let ref { await consent.sendWaiting(device.consent, of: ref) }
+    }
 
-    public func forget(_ ref: String) async { files.remove(Self.file, of: ref) }
+    public func forget(_ ref: String) async {
+        files.remove(Self.file, of: ref)
+        consent.forget(ref)
+    }
 
     // MARK: Disk
 

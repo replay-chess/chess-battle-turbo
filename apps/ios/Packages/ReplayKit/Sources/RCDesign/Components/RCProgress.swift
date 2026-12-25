@@ -176,6 +176,7 @@ public struct RCCountdown: View {
                 if let digits {
                     Text(verbatim: Self.text(left))
                         .rcTextStyle(digits, capped: true)
+                        .lineLimit(1).fixedSize()
                         .foregroundStyle(isLast ? RCColor.bad : RCColor.text)
                         .scaleEffect(beat(left))
                 }

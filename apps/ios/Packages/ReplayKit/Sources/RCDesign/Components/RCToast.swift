@@ -29,7 +29,7 @@ public struct RCToast: Identifiable, Equatable, Sendable {
             }
         }
 
-        /// Seconds on the screen.
+        /// Seconds on the screen, unless the toast says otherwise.
         public var duration: Double {
             switch self {
             case .success, .info: 3
@@ -48,15 +48,26 @@ public struct RCToast: Identifiable, Equatable, Sendable {
         }
     }
 
-    public let id = UUID()
+    /// What it is about. The next one with the same id takes its place, whether it is shown or still waits.
+    public let id: String
     public let text: String
     public let kind: Kind
     public let action: Action?
+    /// Seconds on the screen.
+    public let duration: Double
+    /// This very message: an old one with the same id cannot close the new one.
+    fileprivate let token = UUID()
 
-    public init(_ text: String, kind: Kind = .info, action: Action? = nil) {
+    /// - Parameters:
+    ///   - id: messages about the same thing share one: "chl:K3F9QX", or "game" for everything that a game says about the
+    ///     last move. Without an id the same words replace each other, and a message with a button stands for itself.
+    ///   - seconds: how long it stays; nil = as long as others of its kind
+    public init(_ text: String, kind: Kind = .info, action: Action? = nil, id: String? = nil, seconds: Double? = nil) {
         self.text = text
         self.kind = kind
         self.action = action
+        self.id = id ?? (action == nil ? "\(kind):\(text)" : UUID().uuidString)
+        duration = seconds ?? kind.duration
     }
 
     /// "Game removed." with an Undo button.
@@ -64,26 +75,147 @@ public struct RCToast: Identifiable, Equatable, Sendable {
         RCToast(text, kind: .undo, action: Action("Undo", run: run))
     }
 
-    public static func == (a: RCToast, b: RCToast) -> Bool { a.id == b.id }
+    public static func == (a: RCToast, b: RCToast) -> Bool { a.token == b.token }
 }
 
-/// The one place where toasts go. The next one takes the place of the one before.
+/// The one place where toasts go. One is on the screen; the others wait and are shown one after the other. While others wait,
+/// one that stays long (a challenge: 60 s) gives way after its turn and comes back for the rest of its time.
 @MainActor
 @Observable
 public final class RCToastCenter {
-    public private(set) var current: RCToast?
-    public init() {}
+    /// The one on the screen.
+    public var current: RCToast? { shown?.toast }
+    /// Those that come after it.
+    public var waiting: [RCToast] { queue.map(\.toast) }
+
+    /// How long a toast is safe from the ones that wait.
+    static let turn = Duration.seconds(6)
+    /// Less than this is not worth coming back for.
+    static let leastRest = Duration.seconds(3)
+    /// With VoiceOver somebody first has to find the button.
+    static let leastWithVoiceOver = Duration.seconds(20)
+
+    private struct Entry {
+        let toast: RCToast
+        /// What is left of its time.
+        var left: Duration
+        var isTold = false
+    }
+
+    private var shown: Entry?
+    private var queue: [Entry] = []
+    /// The time since `shown` came to the screen.
+    @ObservationIgnored private var elapsed: () -> Duration = { .zero }
+    @ObservationIgnored private var timer: Task<Void, Never>?
+    @ObservationIgnored private let clock: any Clock<Duration>
+    @ObservationIgnored private let announce: @MainActor (RCToast) -> Void
+    @ObservationIgnored private let hasVoiceOver: @MainActor () -> Bool
+
+    public convenience init() { self.init(clock: ContinuousClock()) }
+
+    init(
+        clock: any Clock<Duration>, announce: @escaping @MainActor (RCToast) -> Void = { $0.announce() },
+        hasVoiceOver: @escaping @MainActor () -> Bool = { RCToast.hasVoiceOver }
+    ) {
+        self.clock = clock
+        self.announce = announce
+        self.hasVoiceOver = hasVoiceOver
+    }
 
     public func show(_ toast: RCToast) {
-        current = toast
-        AccessibilityNotification.Announcement(toast.text).post()
+        var left = Duration.seconds(toast.duration)
+        if toast.action != nil, hasVoiceOver() { left = max(left, Self.leastWithVoiceOver) }
+        let entry = Entry(toast: toast, left: left)
+        if shown == nil || shown?.toast.id == toast.id {
+            present(entry)
+        } else if let i = queue.firstIndex(where: { $0.toast.id == toast.id }) {
+            queue[i] = entry
+        } else {
+            queue.append(entry)
+            startTimer()
+        }
     }
 
     public func show(_ text: String, kind: RCToast.Kind = .info) { show(RCToast(text, kind: kind)) }
 
-    /// Only when it is still the one on the screen.
+    /// Takes away the one on the screen, or this one wherever it is. The next one follows.
     public func dismiss(_ toast: RCToast? = nil) {
-        if toast == nil || toast == current { current = nil }
+        if toast == nil || toast == current { next() } else { queue.removeAll { $0.toast == toast } }
+    }
+
+    /// The thing that the message was about is over: a challenge was taken back.
+    public func dismiss(id: String) {
+        queue.removeAll { $0.toast.id == id }
+        if current?.id == id { next() }
+    }
+
+    /// Nothing more: somebody else is here now.
+    public func dismissAll() {
+        queue = []
+        next()
+    }
+
+    // MARK: Turns
+
+    private func present(_ entry: Entry) {
+        shown = entry
+        shown?.isTold = true
+        elapsed = clock.stopwatch()
+        if !entry.isTold { announce(entry.toast) }
+        startTimer()
+    }
+
+    private func next() {
+        timer?.cancel()
+        if queue.isEmpty { shown = nil } else { present(queue.removeFirst()) }
+    }
+
+    private func startTimer() {
+        timer?.cancel()
+        guard let shown else { return }
+        let wait = (queue.isEmpty ? shown.left : min(shown.left, Self.turn)) - elapsed()
+        timer = Task { [weak self, clock] in
+            if wait > .zero { guard (try? await clock.sleep(for: wait)) != nil else { return } }
+            if !Task.isCancelled { self?.turnIsOver() }
+        }
+    }
+
+    private func turnIsOver() {
+        if var shown {
+            shown.left -= elapsed()
+            if shown.left >= Self.leastRest { queue.append(shown) }
+        }
+        next()
+    }
+
+    /// Of the time of `toast`, how much is left: a screen that opens later draws its line from there.
+    func rest(of toast: RCToast) -> Duration { shown?.toast == toast ? max(.zero, (shown?.left ?? .zero) - elapsed()) : .zero }
+}
+
+extension Clock where Duration == Swift.Duration {
+    /// Says how long ago it was made.
+    fileprivate func stopwatch() -> () -> Swift.Duration {
+        let start = now
+        return { start.duration(to: now) }
+    }
+}
+
+extension RCToast {
+    /// VoiceOver says it when it has finished the sentence it is in, a fault at once, and names the button.
+    var spoken: AttributedString {
+        var words = AttributedString(action.map { "\(text) \($0.title), button." } ?? text)
+        words.accessibilitySpeechAnnouncementPriority = kind == .error || kind == .warning ? .high : .low
+        return words
+    }
+
+    fileprivate func announce() { AccessibilityNotification.Announcement(spoken).post() }
+
+    @MainActor fileprivate static var hasVoiceOver: Bool {
+        #if os(iOS)
+        UIAccessibility.isVoiceOverRunning
+        #else
+        false
+        #endif
     }
 }
 
@@ -125,8 +257,8 @@ private struct RCToastStage: View {
     var body: some View {
         ZStack(alignment: .bottom) {
             if let toast = center.current {
-                RCToastView(toast) { center.dismiss(toast) }
-                    .id(toast.id)
+                RCToastView(toast, rest: center.rest(of: toast)) { center.dismiss(toast) }
+                    .id(toast.token)
                     .transition(
                         reduceMotion ? .opacity : .opacity.combined(with: .offset(y: RCMotion.inBottom.fromY)))
             }
@@ -138,50 +270,70 @@ private struct RCToastStage: View {
 /// The toast itself. Screens do not use it directly: `toasts?.show(…)`.
 public struct RCToastView: View {
     private let toast: RCToast
+    /// What is left of its time, when a centre closes it.
+    private let rest: Duration?
     private let dismiss: @MainActor () -> Void
     @Environment(\.rcReduceMotion) private var reduceMotion
     @Environment(\.horizontalSizeClass) private var width
     @State private var pull = CGSize.zero
     @State private var isRunning = false
 
+    /// Without a centre it closes itself when its time is over.
     public init(_ toast: RCToast, dismiss: @escaping @MainActor () -> Void) {
+        self.init(toast, rest: nil, dismiss: dismiss)
+    }
+
+    init(_ toast: RCToast, rest: Duration?, dismiss: @escaping @MainActor () -> Void) {
         self.toast = toast
+        self.rest = rest
         self.dismiss = dismiss
     }
+
+    private var seconds: Double { rest.map { Double($0.components.seconds) + Double($0.components.attoseconds) / 1e18 } ?? toast.duration }
 
     public var body: some View {
         HStack(spacing: RCSpacing.sheetGap) {
             toast.kind.icon.scaled(size: RCSize.iconControl).foregroundStyle(toast.kind.color)
-            Text(verbatim: toast.text).rcTextStyle(RCType.buttonSecondary).foregroundStyle(RCColor.text)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.vertical, RCSpacing.s8)
-            if let action = toast.action {
-                RCButton(action.title, kind: .text) {
-                    action.run()
-                    dismiss()
+            RCActionLine(rowSpacing: 0) {
+                Text(verbatim: toast.text).rcTextStyle(RCType.buttonSecondary).foregroundStyle(RCColor.text)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.vertical, RCSpacing.s8)
+            } actions: {
+                if let action = toast.action {
+                    RCButton(action.title, kind: .text) {
+                        dismiss()
+                        action.run()
+                    }
                 }
             }
         }
+        // A message on top of the page: it may not cover all of it.
+        .dynamicTypeSize(...DynamicTypeSize.accessibility3)
         .padding(.leading, RCSpacing.cardPaddingCompact)
         .padding(.trailing, toast.action == nil ? RCSpacing.cardPaddingCompact : RCSpacing.sheetGap)
         .frame(minHeight: RCSize.toastMinHeight)
         .background { RCColor.surface.rcShadow(.toast) }
         .overlay(alignment: .bottomLeading) {
             if !reduceMotion {
-                RCColor.toastTimer.frame(height: RCStroke.rule).scaleEffect(x: isRunning ? 0 : 1, anchor: .leading)
+                RCColor.toastTimer.frame(height: RCStroke.rule)
+                    .scaleEffect(x: isRunning ? 0 : min(1, seconds / max(toast.duration, 0.1)), anchor: .leading)
             }
         }
         .overlay { Rectangle().strokeBorder(RCColor.borderStrong, lineWidth: RCStroke.hairline) }
         .frame(maxWidth: width == .regular ? RCSize.toastMaxWidthTablet : RCSize.toastMaxWidth)
         .padding(.horizontal, RCSpacing.screenMargin)
         .offset(pull)
-        .gesture(swipe)
-        .onAppear { withAnimation(.linear(duration: toast.kind.duration)) { isRunning = true } }
+        // Also from the button: a tap still is a tap.
+        .highPriorityGesture(swipe)
+        .onAppear { withAnimation(.linear(duration: seconds)) { isRunning = true } }
         .task {
-            try? await Task.sleep(for: .seconds(toast.kind.duration))
+            guard rest == nil else { return }
+            try? await Task.sleep(for: .seconds(toast.duration))
             if !Task.isCancelled { dismiss() }
         }
         .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("toast")
         .accessibilityAction(.escape, dismiss)
     }
 

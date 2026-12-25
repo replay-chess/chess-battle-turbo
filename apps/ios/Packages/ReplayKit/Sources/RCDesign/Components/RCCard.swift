@@ -39,13 +39,13 @@ public struct RCCard<Content: View>: View {
     public var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             if let header {
-                HStack(spacing: RCSpacing.s8) {
+                RCActionLine(spacing: RCSpacing.s8, rowSpacing: 0) {
                     Text(verbatim: header).rcTextStyle(RCType.overline).foregroundStyle(RCColor.textSoft)
                         .accessibilityAddTraits(.isHeader)
-                    Spacer(minLength: 0)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                } actions: {
                     if let headerAction {
-                        RCButton(headerAction.title, kind: .text, action: headerAction.run)
-                            .padding(.trailing, -RCSpacing.s4)
+                        RCButton(headerAction.title, kind: .text, action: headerAction.run).padding(.horizontal, -RCSpacing.s4)
                     }
                 }
                 .padding(.horizontal, padding == .none ? RCSpacing.cardPadding : padding.value)
