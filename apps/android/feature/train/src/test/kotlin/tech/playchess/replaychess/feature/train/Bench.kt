@@ -155,7 +155,19 @@ internal class FakeOutbox : Outbox {
         waiting.value = added.size
     }
 
-    override suspend fun flush(timeoutMillis: Long) = true
+    /** What a flush waits for. */
+    var flushing: suspend () -> Unit = {}
+
+    override suspend fun flush(timeoutMillis: Long): Boolean {
+        flushing()
+        return true
+    }
+
+    /** The server has them all. */
+    fun delivered() {
+        added.clear()
+        waiting.value = 0
+    }
 
     override suspend fun clear() = added.clear()
 }
@@ -234,7 +246,7 @@ internal class Bench(val scope: TestScope, scenario: String = "member-default") 
             cues += cue
         }
     }
-    val kit = TrainKit(api, outbox, session, analytics, clock, sounds, haptics, system)
+    val kit = TrainKit(api, outbox, session, analytics, clock, sounds, haptics, system, scope.backgroundScope)
     val starter = SessionStarter(api, analytics, clock)
 
     val sentEvents = MutableSharedFlow<UserEvent>(extraBufferCapacity = 8)

@@ -12,16 +12,19 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -30,10 +33,17 @@ import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -57,9 +67,9 @@ import tech.playchess.replaychess.core.designsystem.component.RcBannerTone
 import tech.playchess.replaychess.core.designsystem.component.RcButton
 import tech.playchess.replaychess.core.designsystem.component.RcButtonSize
 import tech.playchess.replaychess.core.designsystem.component.RcButtonVariant
-import tech.playchess.replaychess.core.designsystem.theme.RcChromeFontScale
 import tech.playchess.replaychess.core.designsystem.component.RcDivider
 import tech.playchess.replaychess.core.designsystem.component.RcOverline
+import tech.playchess.replaychess.core.designsystem.component.RcSpinner
 import tech.playchess.replaychess.core.designsystem.component.RcTag
 import tech.playchess.replaychess.core.designsystem.component.RcText
 import tech.playchess.replaychess.core.designsystem.component.RcTone
@@ -71,20 +81,36 @@ import tech.playchess.replaychess.core.designsystem.generated.RcSize
 import tech.playchess.replaychess.core.designsystem.generated.RcSpacing
 import tech.playchess.replaychess.core.designsystem.generated.RcStroke
 import tech.playchess.replaychess.core.designsystem.generated.RcTextRole
+import tech.playchess.replaychess.core.designsystem.theme.RcChromeFontScale
 import tech.playchess.replaychess.core.designsystem.theme.RcTheme
+import kotlin.math.roundToInt
 
 /** Room for a trainer in this window (07 section 7.1): the board as large as it can be, with a readable sheet under it. */
 @Immutable
-internal data class TrainerRoom(val width: Dp, val height: Dp) {
+internal data class TrainerRoom(
+    val width: Dp,
+    val height: Dp,
+    /** Of [height], under the navigation bar of the phone. */
+    val covered: Dp = 0.dp,
+) {
     /** Two columns: a tablet, an unfolded phone, a phone on its side. */
-    val isWide: Boolean get() = width >= TwoColumnsFrom
+    val isWide: Boolean get() = width >= TwoColumnsFrom || (width > height && width >= LeastColumns)
+
+    /** A phone on its side: the board takes the whole height, everything else goes beside it. */
+    val isLow: Boolean get() = isWide && height < LowHeight
 
     /** Under 620 the line under the board goes and the grades come first. */
     val isShort: Boolean get() = !isWide && height <= RcSize.compactStageHeight
+    val gradesFirst: Boolean get() = isShort || height < LeastSheet * 2
+
+    /** Half a phone, in a split screen: no room for a sheet, so the page scrolls as one. */
+    val isTiny: Boolean get() = !isWide && height - ShortStatus - board - RcSize.controlBar < LeastSheet / 2
 
     val board: Dp
         get() {
-            if (isWide) return minOf(height - 88.dp, width * 0.56f, RcSize.maxBoardPlay).coerceAtLeast(RcSize.minBoard)
+            val open = height - covered - RcSpacing.s16 * 2
+            if (isLow) return minOf(open, width / 2)
+            if (isWide) return minOf(open - RcSpacing.s12 - RcSize.touchTarget, width * 0.56f, RcSize.maxBoardPlay).coerceAtLeast(RcSize.minBoard)
             val above = if (isShort) ShortStatus else Status + GameLine
             return minOf(width - RcSpacing.screenMargin * 2, height - above - RcSize.controlBar - LeastSheet).coerceAtLeast(RcSize.minBoard)
         }
@@ -94,6 +120,8 @@ internal data class TrainerRoom(val width: Dp, val height: Dp) {
         val ShortStatus = 44.dp
         val GameLine = 36.dp
         private val LeastSheet = 176.dp
+        private val LeastColumns = 480.dp
+        private val LowHeight = 480.dp
     }
 }
 
@@ -108,6 +136,8 @@ internal fun TrainerLayout(
     bar: (@Composable () -> Unit)?,
     /** Another item: the sheet starts at its top again. */
     sheetKey: Any?,
+    /** The grades wait in the sheet: where the whole page scrolls, it moves to them. */
+    asksForGrade: Boolean = false,
 ) {
     val colors = RcTheme.colors
     Column(
@@ -115,7 +145,9 @@ internal fun TrainerLayout(
     ) {
         topBar()
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
-            val room = TrainerRoom(maxWidth, maxHeight)
+            val room = TrainerRoom(maxWidth, maxHeight, WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding())
+            // With little height, or large text, what stands above the sheet scrolls with it.
+            val headScrolls = room.isLow || (room.isWide && isLargeText)
             val sheetScroll: @Composable (Modifier) -> Unit = { modifier ->
                 key(sheetKey) {
                     Column(
@@ -126,7 +158,11 @@ internal fun TrainerLayout(
                             .then(if (bar == null) Modifier.navigationBarsPadding() else Modifier)
                             .padding(horizontal = RcSpacing.screenMargin, vertical = RcSpacing.s12),
                         verticalArrangement = Arrangement.spacedBy(RcSpacing.sheetGap),
-                    ) { sheet(room) }
+                    ) {
+                        if (headScrolls) status(room)
+                        if (room.isLow) line?.invoke()
+                        sheet(room)
+                    }
                 }
             }
             when {
@@ -136,20 +172,29 @@ internal fun TrainerLayout(
                         verticalArrangement = Arrangement.spacedBy(RcSpacing.s12),
                     ) {
                         stage(Modifier.size(room.board))
-                        if (line != null) Box(Modifier.size(room.board, RcSize.touchTarget)) { line() }
+                        if (line != null && !room.isLow) Box(Modifier.width(room.board).heightIn(min = RcSize.touchTarget)) { line() }
                     }
                     Column(Modifier.weight(1f).fillMaxHeight().background(colors.surface).rcEdges(colors.border, left = true)) {
-                        Box(Modifier.padding(RcSpacing.s16)) { status(room) }
-                        RcDivider()
+                        if (!headScrolls) {
+                            Box(Modifier.padding(RcSpacing.s16)) { status(room) }
+                            RcDivider()
+                        }
                         sheetScroll(Modifier.weight(1f))
                         bar?.invoke()
                     }
                 }
-                // Very large text needs the whole page: only the bar stays.
-                isLargeText -> Column(Modifier.fillMaxSize()) {
+                // Very large text, or a very small window, needs the whole page: only the bar stays.
+                isLargeText || room.isTiny -> Column(Modifier.fillMaxSize()) {
                     key(sheetKey) {
+                        val page = rememberScrollState()
+                        var sheetTop by remember { mutableIntStateOf(0) }
+                        val jumps = RcTheme.reduceMotion
+                        LaunchedEffect(asksForGrade) {
+                            if (!asksForGrade) return@LaunchedEffect
+                            if (jumps) page.scrollTo(sheetTop) else page.animateScrollTo(sheetTop)
+                        }
                         Column(
-                            Modifier.weight(1f).verticalScroll(rememberScrollState()),
+                            Modifier.weight(1f).verticalScroll(page),
                             verticalArrangement = Arrangement.spacedBy(RcSpacing.s12),
                             horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
@@ -158,6 +203,7 @@ internal fun TrainerLayout(
                             if (line != null) Box(Modifier.padding(horizontal = RcSpacing.screenMargin)) { line() }
                             Column(
                                 Modifier
+                                    .onPlaced { sheetTop = it.positionInParent().y.roundToInt() }
                                     .fillMaxWidth()
                                     .background(colors.surface)
                                     .then(if (bar == null) Modifier.navigationBarsPadding() else Modifier)
@@ -361,6 +407,15 @@ internal fun DoneBar(isEnding: Boolean, onSummary: () -> Unit) = TrainerBar {
         size = RcButtonSize.Large,
         loading = isEnding,
     )
+}
+
+/** The answers are on their way, a few seconds at most. */
+@Composable
+internal fun EndingBar() = TrainerBar {
+    Row(horizontalArrangement = Arrangement.spacedBy(RcSpacing.s8), verticalAlignment = Alignment.CenterVertically) {
+        RcSpinner(size = 16.dp)
+        BarHint("Saving your answers")
+    }
 }
 
 /** The theme and where the item is from, in small capitals. */

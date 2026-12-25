@@ -2,6 +2,7 @@ package tech.playchess.replaychess.feature.train
 
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
@@ -220,6 +221,66 @@ class RunnerTest {
         assertEquals(RunnerExit.Offline, runner.end(EndReason.User))
         assertFalse(runner.state.value.isEnding)
         assertEquals(1, outbox.added.size)
+    }
+
+    @Test
+    fun `an answer is safe when the person leaves right after the tap`() = bench { scope ->
+        val runner = runner(scope)
+        solve(runner)
+        runner.answer(Grade.Good)
+        runner.close()
+        this.scope.runCurrent()
+        assertEquals(Grade.Good, TrainingOutbox.attemptOf(outbox.added.single()).grade)
+        assertEquals(1, checkNotNull(api.cached(TrainApi.session(DAILY))).data.resumeIndex)
+    }
+
+    @Test
+    fun `a skipped card reaches the server when the person leaves right after the tap`() = bench { scope ->
+        val runner = runner(scope)
+        runner.skip()
+        runner.close()
+        this.scope.runCurrent()
+        assertTrue(api.sent.any { it.path.endsWith("/skip") })
+        assertEquals(1, checkNotNull(api.cached(TrainApi.session(DAILY))).data.resumeIndex)
+    }
+
+    @Test
+    fun `a closed runner neither moves nor sounds`() = bench { scope ->
+        val runner = runner(scope)
+        runner.showSolution()
+        runner.close()
+        val before = cues.size to runner.state.value.phase
+        this.scope.advanceTimeBy(20_000)
+        this.scope.runCurrent()
+        assertEquals(before, cues.size to runner.state.value.phase)
+    }
+
+    @Test
+    fun `while it ends nothing can be played, and when that is broken off it goes on`() = bench { scope ->
+        val runner = runner(scope)
+        outbox.flushing = { awaitCancellation() }
+        val ending = scope.launch { runner.end(EndReason.User) }
+        this.scope.runCurrent()
+        assertTrue(runner.state.value.isEnding)
+        val before = runner.state.value.run
+        runner.play(checkNotNull(UciMove.parse("c1b1")))
+        assertEquals(before, runner.state.value.run)
+        ending.cancel()
+        this.scope.runCurrent()
+        assertFalse(runner.state.value.isEnding)
+        runner.play(checkNotNull(UciMove.parse("c1b1")))
+        assertEquals(ExercisePhase.WRONG, runner.state.value.phase)
+    }
+
+    @Test
+    fun `Counts as Hard is not said after a miss`() = bench { scope ->
+        val runner = runner(scope)
+        runner.hint()
+        assertEquals("Hint used · counts as Hard", runner.state.value.hintNote)
+        runner.play(checkNotNull(UciMove.parse("c1b1")))
+        assertNull(runner.state.value.hintNote)
+        runner.tryAgain()
+        assertNull(runner.state.value.hintNote)
     }
 
     @Test

@@ -4,6 +4,7 @@ import androidx.compose.runtime.Immutable
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -67,7 +68,8 @@ internal data class OpeningsState(
 }
 
 /** The member's opening lines that are due (07 section 7.10): play the moves from memory, then grade the line. */
-internal class OpeningsRunner(session: TrainSession, queued: List<QueuedGrade>, private val kit: TrainKit, private val scope: CoroutineScope) {
+internal class OpeningsRunner(session: TrainSession, queued: List<QueuedGrade>, private val kit: TrainKit, parent: CoroutineScope) {
+    private val scope = parent.child()
     private val mutable: MutableStateFlow<OpeningsState>
     val state: StateFlow<OpeningsState>
     private val untold = Channel<RunnerNews>(Channel.BUFFERED)
@@ -113,7 +115,10 @@ internal class OpeningsRunner(session: TrainSession, queued: List<QueuedGrade>, 
         }
     }
 
+    fun close() = scope.cancel()
+
     fun play(move: UciMove) {
+        if (mutable.value.isEnding) return
         val before = mutable.value.run?.takeIf { it.isPlayersTurn } ?: return
         val after = before.play(move.uci, now)
         if (after === before) return
@@ -130,11 +135,16 @@ internal class OpeningsRunner(session: TrainSession, queued: List<QueuedGrade>, 
         kit.haptics.perform(HapticCue.Select)
     }
 
+    /** Goes on when the screen is covered or left right after the tap. */
+    fun answer(grade: Grade) {
+        scope.toTheEnd { grade(grade) }
+    }
+
     suspend fun grade(grade: Grade) {
         val state = mutable.value
         val item = state.item ?: return
         val score = state.run?.score ?: return
-        if (state.isGrading) return
+        if (state.isGrading || state.isEnding) return
         mutable.update { it.copy(isGrading = true) }
         val attempt = Attempt(
             clientAttemptId = UUID.randomUUID().toString(),
@@ -175,8 +185,11 @@ internal class OpeningsRunner(session: TrainSession, queued: List<QueuedGrade>, 
         if (state.isEnding) return null
         timer?.cancel()
         mutable.update { it.copy(isEnding = true) }
-        val exit = endSession(kit, state.session.ref, reason, state.graded)
-        mutable.update { it.copy(isEnding = false) }
+        val exit = try {
+            endSession(kit, state.session.ref, reason, state.graded)
+        } finally {
+            mutable.update { it.copy(isEnding = false) }
+        }
         if (exit == RunnerExit.Offline) goOn()
         return exit
     }

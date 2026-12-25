@@ -126,6 +126,7 @@ internal class SessionViewModel @AssistedInject constructor(
     }
 
     private suspend fun play(session: TrainSession) {
+        closeRunner()
         val isOver = session.status == SessionState.Completed || session.status == SessionState.Abandoned
         if (session.items.isEmpty()) {
             mutable.value = SessionStage.Empty(session)
@@ -150,13 +151,25 @@ internal class SessionViewModel @AssistedInject constructor(
         }
     }
 
-    /** Another session in place of this one: a theme, "Start Again". False: the old one stays, and [say] got the reason. */
+    private fun closeRunner() = when (val old = mutable.value) {
+        is SessionStage.Puzzles -> old.runner.close()
+        is SessionStage.Openings -> old.runner.close()
+        else -> Unit
+    }
+
+    /** Another session in place of this one: a theme, "Start Again". False: this one stays, and [say] got the reason. */
     suspend fun change(to: NewSession, words: String, say: (String) -> Unit): Boolean {
         if (starter.state.value.isBusy) return false
         return try {
             play(starter.create(to))
             true
         } catch (e: ApiException) {
+            // The membership ended in the meantime: the card says so, and what was answered is safe.
+            e.error.paywallReason?.let {
+                closeRunner()
+                mutable.value = SessionStage.Paywall(it)
+                return true
+            }
             say(if (e.error.isConnectionProblem) "Needs a connection" else SessionProblem.of(e.error)?.message ?: words)
             false
         }

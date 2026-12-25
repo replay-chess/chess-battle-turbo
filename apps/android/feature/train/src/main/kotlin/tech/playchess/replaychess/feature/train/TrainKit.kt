@@ -1,7 +1,12 @@
 package tech.playchess.replaychess.feature.train
 
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
 import tech.playchess.replaychess.core.chess.rules.PlayedMove
 import tech.playchess.replaychess.core.data.api.ApiClient
+import tech.playchess.replaychess.core.data.api.ApiException
+import tech.playchess.replaychess.core.data.api.ApiRequest
+import tech.playchess.replaychess.core.data.di.AppScope
 import tech.playchess.replaychess.core.data.service.Analytics
 import tech.playchess.replaychess.core.data.service.HapticCue
 import tech.playchess.replaychess.core.data.service.Haptics
@@ -23,7 +28,19 @@ internal class TrainKit @Inject constructor(
     val sounds: SoundPlayer,
     val haptics: Haptics,
     val system: SystemStatus,
+    /** For what must reach the server also when the person leaves right after the tap. */
+    @AppScope private val appScope: CoroutineScope,
 ) {
+    fun sendAnyway(request: ApiRequest<*>, onFailure: () -> Unit = {}) {
+        appScope.launch {
+            try {
+                api.send(request)
+            } catch (_: ApiException) {
+                onFailure()
+            }
+        }
+    }
+
     fun sound(move: PlayedMove, byOpponent: Boolean = false) = sounds.play(
         when {
             move.move.isCheck -> SoundCue.Check

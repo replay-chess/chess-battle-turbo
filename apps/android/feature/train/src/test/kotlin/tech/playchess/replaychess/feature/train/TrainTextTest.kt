@@ -1,5 +1,6 @@
 package tech.playchess.replaychess.feature.train
 
+import androidx.compose.ui.unit.dp
 import org.junit.Test
 import tech.playchess.replaychess.core.data.api.ApiError
 import tech.playchess.replaychess.core.data.api.ApiErrorCode
@@ -18,7 +19,9 @@ import tech.playchess.replaychess.core.data.api.TrainApi
 import tech.playchess.replaychess.core.data.model.EndReason
 import java.time.Instant
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class TrainTextTest {
     // The hub
@@ -114,6 +117,31 @@ class TrainTextTest {
         assertEquals("Good, next review in 4 days, suggested", Grade.Good.spoken("4 days", isSuggested = true, isPractice = false))
         assertEquals("Again, next review in under 10 min", Grade.Again.spoken("< 10 min", isSuggested = false, isPractice = false))
         assertEquals("Easy, practice: no schedule change", Grade.Easy.spoken(null, isSuggested = true, isPractice = true))
+    }
+
+    @Test
+    fun `board, bar and sheet fit every window`() {
+        val bar = 56.dp
+        // A phone, a small one, both on their side, a tablet both ways, a fold, half of a phone.
+        listOf(411 to 800, 360 to 560, 860 to 331, 640 to 280, 800 to 1200, 1280 to 700, 690 to 780, 411 to 330).forEach { (width, height) ->
+            val room = TrainerRoom(width.dp, height.dp, covered = 24.dp)
+            val name = "$width x $height, board ${room.board}"
+            assertTrue(room.board >= 200.dp, name)
+            when {
+                room.isWide -> {
+                    val line = if (room.isLow) 0.dp else 60.dp
+                    assertTrue(room.board + line + 32.dp + room.covered <= room.height, name)
+                    assertTrue(room.width - room.board >= 280.dp, name)
+                }
+                !room.isTiny -> assertTrue(room.height - room.board - TrainerRoom.ShortStatus - bar >= 88.dp, name)
+            }
+        }
+        assertEquals(
+            listOf(true, true, false, false),
+            listOf(860 to 331, 640 to 280, 1280 to 700, 411 to 800).map { (width, height) -> TrainerRoom(width.dp, height.dp).isLow },
+        )
+        assertTrue(TrainerRoom(411.dp, 330.dp).isTiny)
+        assertFalse(TrainerRoom(360.dp, 560.dp).isTiny)
     }
 
     @Test

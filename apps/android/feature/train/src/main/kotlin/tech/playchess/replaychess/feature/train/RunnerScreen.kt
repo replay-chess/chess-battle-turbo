@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
@@ -22,7 +21,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.launch
@@ -63,7 +61,6 @@ import tech.playchess.replaychess.core.designsystem.component.RcText
 import tech.playchess.replaychess.core.designsystem.component.RcTone
 import tech.playchess.replaychess.core.designsystem.component.RcTopBar
 import tech.playchess.replaychess.core.designsystem.generated.RcIcon
-import tech.playchess.replaychess.core.designsystem.generated.RcSize
 import tech.playchess.replaychess.core.designsystem.generated.RcSpacing
 import tech.playchess.replaychess.core.designsystem.generated.RcTextRole
 import tech.playchess.replaychess.core.designsystem.shell.LocalRcOverlays
@@ -120,6 +117,7 @@ internal fun RunnerScreen(runner: Runner, session: SessionViewModel, onChooseThe
         stage = { modifier -> RunnerBoard(state, runner, modifier) },
         line = state.item?.context?.let { context -> { GameLine(context, state.run.prepared?.side ?: Side.WHITE) } },
         sheetKey = state.run.index to state.isDone,
+        asksForGrade = state.isGraded && !state.isDone,
         sheet = { room ->
             if (state.isDone) {
                 DoneBlock(
@@ -131,11 +129,12 @@ internal fun RunnerScreen(runner: Runner, session: SessionViewModel, onChooseThe
                     onAgain = startAgain.takeIf { state.graded > 0 && !state.isPractice },
                 )
             } else {
-                RunnerSheet(state, room) { grade -> scope.launch { runner.grade(grade) } }
+                RunnerSheet(state, room, runner::answer)
             }
         },
         bar = when {
             state.isDone -> ({ DoneBar(state.isEnding) { end(EndReason.Done) } })
+            state.isEnding -> ({ EndingBar() })
             state.view != null -> ({ RunnerBar(state, runner) { showsMenu = true } })
             else -> null
         },
@@ -319,12 +318,12 @@ private fun ColumnScope.RunnerSheet(state: RunnerState, room: TrainerRoom, onGra
             onGrade = onGrade,
         )
     }
-    if (room.isShort && state.isGraded) grades()
+    if (room.gradesFirst && state.isGraded) grades()
     RunnerCoach(view)
-    view.hintNote?.let { RcText(it, RcTextRole.Tag, color = RcTheme.colors.warn) }
+    state.hintNote?.let { RcText(it, RcTextRole.Tag, color = RcTheme.colors.warn) }
     when {
         !state.isGraded -> if (!state.isPuzzles) FromYourGame(item, hasTried = state.run.state?.hasTried == true, room)
-        !room.isShort -> grades()
+        !room.gradesFirst -> grades()
     }
 }
 

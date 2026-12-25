@@ -3,7 +3,11 @@ package tech.playchess.replaychess.feature.train
 import androidx.compose.runtime.Immutable
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -14,6 +18,7 @@ import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import tech.playchess.replaychess.core.chess.rating.GlickoState
 import tech.playchess.replaychess.core.chess.rules.UciMove
 import tech.playchess.replaychess.core.chess.train.Exercise
@@ -79,6 +84,9 @@ internal data class RunnerState(
     fun itemOf(exercise: Exercise): TrainItem? =
         sources[exercise.id] ?: sources[exercise.copyOf]?.secondPass(exercise.id)
 
+    /** Only as long as it is true: after a miss the item counts as Again. */
+    val hintNote: String? get() = view?.hintNote?.takeIf { run.state?.let { it.shown || it.wrongs > 0 } != true }
+
     /** "Mistake Bank · 2 of 10" */
     val title: String get() = "${session.header.title} · ${run.progress}"
 
@@ -108,7 +116,8 @@ internal data class RunnerState(
 }
 
 /** Plays the items of one session one after the other: puzzles, mistakes, positions to review (07 section 7). */
-internal class Runner(session: TrainSession, queued: List<QueuedGrade>, private val kit: TrainKit, private val scope: CoroutineScope) {
+internal class Runner(session: TrainSession, queued: List<QueuedGrade>, private val kit: TrainKit, parent: CoroutineScope) {
+    private val scope = parent.child()
     private val mutable: MutableStateFlow<RunnerState>
     val state: StateFlow<RunnerState>
 
@@ -193,7 +202,11 @@ internal class Runner(session: TrainSession, queued: List<QueuedGrade>, private 
         }
     }
 
+    /** Another session takes the place of this one: nothing of it may still move, sound or speak. */
+    fun close() = scope.cancel()
+
     fun play(move: UciMove) {
+        if (mutable.value.isEnding) return
         val before = mutable.value.run
         val state = before.state?.takeIf { it.isPlayersTurn && before.current != null } ?: return
         change { it.after(ExerciseEvent.Play(move.uci)) }
@@ -222,12 +235,17 @@ internal class Runner(session: TrainSession, queued: List<QueuedGrade>, private 
 
     // Grading
 
+    /** Goes on when the screen is covered or left right after the tap. */
+    fun answer(grade: Grade) {
+        scope.toTheEnd { grade(grade) }
+    }
+
     /** The answer is on the disk before the next item comes (07 section 8.5). It is sent in the background. */
     suspend fun grade(grade: Grade) {
         val state = mutable.value
         val item = state.item ?: return
         val result = state.run.result(TrainGrade.entries[grade.ordinal], now) ?: return
-        if (state.isGrading) return
+        if (state.isGrading || state.isEnding) return
         mutable.update { it.copy(isGrading = true) }
         val suggested = Grade.entries[result.flags.suggested.ordinal]
         val attempt = Attempt(
@@ -302,17 +320,8 @@ internal class Runner(session: TrainSession, queued: List<QueuedGrade>, private 
         val state = mutable.value
         val item = state.item ?: return
         change(jumps = true) { it.skipped(now) }
-        scope.launch { remember() }
-        val card = item.cardRef
-        if (card != null) {
-            scope.launch {
-                try {
-                    kit.api.send(TrainApi.skip(card, state.session.ref))
-                } catch (_: ApiException) {
-                    untold.trySend(RunnerNews.NotSkipped)
-                }
-            }
-        }
+        scope.toTheEnd(::remember)
+        item.cardRef?.let { card -> kit.sendAnyway(TrainApi.skip(card, state.session.ref)) { untold.trySend(RunnerNews.NotSkipped) } }
         shown()
     }
 
@@ -330,13 +339,8 @@ internal class Runner(session: TrainSession, queued: List<QueuedGrade>, private 
                 puzzle != null -> Report.Puzzle(puzzle, ReportReason.IllegalMove, fen = item.fen)
                 else -> return@forEach
             }
-            scope.launch {
-                try {
-                    kit.api.send(SupportApi.report(report, newIdempotencyKey()))
-                } catch (_: ApiException) {
-                    // The next member who gets it reports it too.
-                }
-            }
+            // When it fails, the next member who gets the position reports it too.
+            kit.sendAnyway(SupportApi.report(report, newIdempotencyKey()))
         }
     }
 
@@ -388,8 +392,12 @@ internal class Runner(session: TrainSession, queued: List<QueuedGrade>, private 
                 "duration_s" to (now - startedAt) / 1000,
             ),
         )
-        val exit = endSession(kit, state.session.ref, reason, state.graded)
-        mutable.update { it.copy(isEnding = false) }
+        val exit = try {
+            endSession(kit, state.session.ref, reason, state.graded)
+        } finally {
+            // Also when another screen came on top in the meantime: whoever comes back can go on.
+            mutable.update { it.copy(isEnding = false) }
+        }
         if (exit == RunnerExit.Offline) goOn()
         return exit
     }
@@ -406,6 +414,14 @@ internal class Runner(session: TrainSession, queued: List<QueuedGrade>, private 
             }
         }
     }
+}
+
+/** Ends with [this], or earlier on its own. */
+internal fun CoroutineScope.child(): CoroutineScope = CoroutineScope(coroutineContext + SupervisorJob(coroutineContext[Job]))
+
+/** Begins now, and is not cut off when the scope ends. For short work on the phone, not for requests. */
+internal fun CoroutineScope.toTheEnd(work: suspend () -> Unit) {
+    launch(start = CoroutineStart.UNDISPATCHED) { withContext(NonCancellable) { work() } }
 }
 
 /** Both runners close a session in the same way. */

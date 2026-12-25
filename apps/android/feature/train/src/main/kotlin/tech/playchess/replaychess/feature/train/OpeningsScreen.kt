@@ -90,6 +90,7 @@ internal fun OpeningsScreen(runner: OpeningsRunner) {
             }
         },
         sheetKey = state.index,
+        asksForGrade = run?.isComplete == true,
         sheet = { room ->
             if (run == null) {
                 DoneBlock(
@@ -98,18 +99,24 @@ internal fun OpeningsScreen(runner: OpeningsRunner) {
                     isShort = room.isShort,
                 )
             } else {
+                val score = run.score
+                val grades: @Composable () -> Unit = {
+                    if (score != null) {
+                        GradeBar(
+                            state.item?.preview,
+                            Grade.entries[score.suggested.ordinal],
+                            score.note,
+                            columns = if (room.isWide) 4 else 2,
+                            enabled = !state.isGrading,
+                            onGrade = runner::answer,
+                        )
+                    }
+                }
+                if (room.gradesFirst) grades()
                 RcText(run.line.name, RcTextRole.CardSerif, color = colors.text)
                 run.notice?.let { CoachNote(it, if (run.wrong != null) RcTone.Bad else RcTone.Neutral) }
-                val score = run.score
-                if (score != null) {
-                    GradeBar(
-                        state.item?.preview,
-                        Grade.entries[score.suggested.ordinal],
-                        score.note,
-                        columns = if (room.isWide) 4 else 2,
-                        enabled = !state.isGrading,
-                    ) { grade -> scope.launch { runner.grade(grade) } }
-                } else if (run.idea.isNotEmpty() && run.notice == null) {
+                if (!room.gradesFirst) grades()
+                if (score == null && run.idea.isNotEmpty() && run.notice == null) {
                     RcText(run.idea, RcTextRole.Body, color = colors.textSoft)
                 }
             }

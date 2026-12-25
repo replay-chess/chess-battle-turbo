@@ -134,6 +134,26 @@ class SessionTest {
     }
 
     @Test
+    fun `another theme ends the runner of before`() = bench {
+        val model = screen(SessionStart.Puzzles(theme = "fork", source = SessionSource.Hub))
+        val old = assertIs<SessionStage.Puzzles>(model.stage.value).runner
+        assertTrue(model.change(NewSession.Puzzles(SessionSource.Picker, "pin"), "No") { error(it) })
+        val new = assertIs<SessionStage.Puzzles>(model.stage.value).runner
+        scope.runCurrent()
+        outbox.waiting.value = 1
+        scope.runCurrent()
+        assertEquals(false to true, old.state.value.hasUnsent to new.state.value.hasUnsent)
+    }
+
+    @Test
+    fun `a membership that ended shows the card in place of a new theme`() = bench {
+        val model = screen(SessionStart.Puzzles(theme = "fork", source = SessionSource.Hub))
+        api.answer = { throw failure(ApiErrorCode.SUBSCRIPTION_REQUIRED, reason("expired"), status = 402) }
+        assertTrue(model.change(NewSession.Puzzles(SessionSource.Picker, "pin"), "No") { error(it) })
+        assertEquals(SessionStage.Paywall(PaywallReason.Expired), model.stage.value)
+    }
+
+    @Test
     fun `at most twenty cards in one session`() {
         val body = SessionStart.Cards(List(30) { "m_$it" }, SessionSource.SolveOne).newSession()
         assertEquals(20, assertIs<NewSession.Bank>(body).cardRefs?.size)
