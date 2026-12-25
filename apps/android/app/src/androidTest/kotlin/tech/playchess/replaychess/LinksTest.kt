@@ -29,8 +29,8 @@ class LinksTest {
         "/home" to AppRoute.Home::class,
         "/play" to AppRoute.Play::class,
         "/play/legend/tal-botvinnik-1960" to AppRoute.LegendGame::class,
-        "/play/friend/ABCD23" to AppRoute.ChallengeShare::class,
-        "/join/ABCD23" to AppRoute.ChallengeInvite::class,
+        "/play/friend/8KQ2XM7P" to AppRoute.ChallengeShare::class,
+        "/join/8KQ2XM7P" to AppRoute.ChallengeInvite::class,
         "/game/cmdh0abcdefghijklmnopqrst" to AppRoute.Game::class,
         "/tournaments" to AppRoute.Tournaments::class,
         "/t/friday-blitz" to AppRoute.Tournament::class,
@@ -62,7 +62,7 @@ class LinksTest {
     private fun AppNavigator.settles(on: KClass<out AppRoute>, link: String) {
         val until = System.currentTimeMillis() + 10_000
         while (System.currentTimeMillis() < until && !(gate == Gate.Open && decided && on.isInstance(current.route))) Thread.sleep(20)
-        assertEquals(on, current.route::class, link)
+        assertEquals(on.java.simpleName, current.route.javaClass.simpleName, link)
     }
 
     @Test

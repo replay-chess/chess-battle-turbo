@@ -57,6 +57,9 @@ class ScreenRegistry(features: Iterable<FeatureScreens> = emptyList()) {
         screens[type] = content
     }
 
+    /** For the test that looks for a route without a screen. */
+    fun isRegistered(type: KClass<*>): Boolean = screens.keys.any { it == type }
+
     /** Null: no feature has this screen yet. */
     fun contentFor(route: AppRoute): (@Composable (AppRoute) -> Unit)? {
         val page = (route as? AppRoute.SettingsDetail)?.let { pages[it.section] }

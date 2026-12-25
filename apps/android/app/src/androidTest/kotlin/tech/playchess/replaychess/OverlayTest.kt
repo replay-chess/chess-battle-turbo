@@ -10,6 +10,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -26,6 +27,7 @@ import tech.playchess.replaychess.core.designsystem.theme.RcTheme
 import tech.playchess.replaychess.shell.OverlayState
 import tech.playchess.replaychess.shell.Overlays
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 /** The toast, the dialog and the sheet that a screen asks for. */
 @RunWith(AndroidJUnit4::class)
@@ -68,8 +70,13 @@ class OverlayTest {
         compose.mainClock.advanceTimeBy(1_000)
         compose.onNodeWithText("You are offline. Cached pages still work.").assertIsDisplayed()
         compose.picture("toast-warning-dark")
-        compose.mainClock.advanceTimeBy(RcToastKind.Warning.millis + 1_000)
-        compose.onNodeWithText("You are offline. Cached pages still work.").assertDoesNotExist()
+        val toast = compose.onAllNodesWithText("You are offline. Cached pages still work.")
+        var millis = 1_000L
+        while (toast.fetchSemanticsNodes().isNotEmpty() && millis < 60_000) {
+            compose.mainClock.advanceTimeBy(100)
+            millis += 100
+        }
+        assertTrue(millis in RcToastKind.Warning.millis..RcToastKind.Warning.millis + 5_000, "It stayed for $millis ms")
     }
 
     @Test

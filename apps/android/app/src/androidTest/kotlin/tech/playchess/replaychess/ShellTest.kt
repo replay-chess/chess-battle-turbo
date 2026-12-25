@@ -81,11 +81,11 @@ class ShellTest {
     }
 
     @Test
-    fun aKeyboardReachesTheTabs() = start { scenario ->
+    fun aKeyboardReachesTheTabs() = start {
         tab("Home").assertIsSelected()
-        scenario.onActivity { it.press(KeyEvent.KEYCODE_4) }
+        press(KeyEvent.KEYCODE_4)
         tab("Learn").assertIsSelected()
-        scenario.onActivity { it.press(KeyEvent.KEYCODE_COMMA) }
+        press(KeyEvent.KEYCODE_COMMA)
         compose.onNode(hasText("Settings") and isHeading()).assertIsDisplayed()
         back("Learn").assertIsDisplayed()
     }
@@ -120,10 +120,11 @@ class ShellTest {
         compose.onNodeWithText("Get a Nudge When Mistakes Are Due").assertDoesNotExist()
     }
 
-    private fun MainActivity.press(keyCode: Int) {
+    private fun press(keyCode: Int) {
         val now = SystemClock.uptimeMillis()
         for (action in listOf(KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP)) {
-            dispatchKeyEvent(KeyEvent(now, now, action, keyCode, 0, KeyEvent.META_CTRL_ON or KeyEvent.META_CTRL_LEFT_ON))
+            InstrumentationRegistry.getInstrumentation()
+                .sendKeySync(KeyEvent(now, now, action, keyCode, 0, KeyEvent.META_CTRL_ON or KeyEvent.META_CTRL_LEFT_ON))
         }
     }
 }
