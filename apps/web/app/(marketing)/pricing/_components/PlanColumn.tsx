@@ -32,7 +32,7 @@ export function priceParts(plan: PlanKey): { price: string; per: string } {
 /** The line under the CTA: trial terms (with the visitor's date after mount), or the trial-used note. */
 export function CtaNote({ model, className }: { model: CtaModel; className?: string }) {
   const { cta, plan, staticRender } = model;
-  if (cta.kind === "skeleton" || cta.kind === "manage" || cta.kind === "billing_support") return null;
+  if (cta.kind === "skeleton" || cta.kind === "manage" || cta.kind === "billing_support" || cta.kind === "open") return null;
   const interval = plan === "yearly" ? "year" : "month";
   if (!cta.trial) {
     return (

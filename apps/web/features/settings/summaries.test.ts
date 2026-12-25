@@ -49,6 +49,9 @@ describe("settings summaries (phase-10 §4.5)", () => {
     assert.equal(membershipRowSummary({ state: "trial", interval: null, planKey: null }), "Coaching · trial");
     assert.equal(membershipRowSummary({ state: "paused", interval: "month", planKey: "monthly" }), "Coaching · paused");
     assert.equal(membershipRowSummary({ state: "lapsed", interval: null, planKey: null }), "No membership");
+    // fix-r23 B: the paywall off, no plan held.
+    assert.equal(membershipRowSummary({ state: "none", interval: null, planKey: null, paywall: false }), "Free for now");
+    assert.equal(membershipRowSummary({ state: "none", interval: null, planKey: null, paywall: true }), "No membership");
   });
 
   it("D14: non-members see the Account group only; Training needs P5's flag", () => {

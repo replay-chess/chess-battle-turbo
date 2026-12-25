@@ -14,6 +14,8 @@ import {
   pricingCheckoutSource,
   pricingCta,
   pricingHeadline,
+  freeForNowSummary,
+  showsSummary,
   type PricingStateInput,
   type PricingViewer,
 } from "./pricing-state";
@@ -118,7 +120,8 @@ describe("derivePricingState (plan §8.1)", () => {
     const admin = run({ me: viewer({}, { role: "admin" }) });
     assert.equal(admin.base, "member");
     assert.equal(admin.devTag, "admin");
-    const off = run({ me: viewer({ paywall: false }) });
+    // BILLING_PAYWALL=off for someone who holds a plan: their plan, with the dev tag. Without a plan: `free` (below).
+    const off = run({ me: viewer({ ...MEMBER, paywall: false }) });
     assert.equal(off.base, "member");
     assert.equal(off.devTag, "paywall_off");
   });
@@ -314,5 +317,47 @@ describe("membershipSummary (S2 member, lifetime, trial)", () => {
     assert.equal(endedOnLabel(viewer(LAPSED).entitlement, fmt), "9 Nov");
     assert.equal(endedOnLabel(viewer(TRIAL_USED).entitlement, fmt), null);
     assert.equal(endedOnLabel(null, fmt), null);
+  });
+});
+
+// fix-r23 B: production (BILLING_PAYWALL=off until the billing provider approves the account) showed a signed-in user
+// without a plan "Your membership · YOUR PLAN · $5 / month · Monthly · Manage Billing" and a "Get lifetime · $200"
+// button, although the account has no plan and no billing customer (/api/me: state none, member true, entitled false).
+describe("paywall off, no plan held (fix-r23 B)", () => {
+  const FREE = viewer({ paywall: false, hasBillingPortal: false });
+  it("the base is free: not a member base, no dev tag, no banner", () => {
+    const s = run({ me: FREE });
+    assert.deepEqual(s, { base: "free", banner: null, plan: "monthly", resolving: false, devTag: null });
+    assert.equal(showsSummary(s.base), true);
+  });
+  it("also after the trial or a lapsed plan, and for an admin: the route opens for them and nothing is charged", () => {
+    assert.equal(run({ me: viewer({ ...TRIAL_USED, paywall: false }) }).base, "free");
+    assert.equal(run({ me: viewer({ ...LAPSED, paywall: false }) }).base, "free");
+    assert.equal(run({ me: viewer({ paywall: false }, { role: "admin" }) }).base, "free");
+  });
+  it("says plainly that membership is free for now: no plan price, no 'Your plan'", () => {
+    const h = pricingHeadline("free");
+    assert.equal(h.h1, "Free for now");
+    assert.match(h.sub, /free for now/i);
+    const sum = freeForNowSummary();
+    assert.equal(sum.tag, "Free for now");
+    for (const text of [h.h1, h.sub, sum.price, sum.per, sum.line, sum.tag ?? ""]) {
+      assert.doesNotMatch(text, /\$|your plan|monthly|yearly|trial/i, text);
+    }
+  });
+  it("no Manage Billing (no customer behind it) and nothing to buy: the CTA goes on, the lifetime offer is gone", () => {
+    const s = run({ me: FREE });
+    for (const accountV3 of [false, true]) {
+      const cta = pricingCta(s, FREE, null, { accountV3 });
+      assert.deepEqual(cta, { kind: "open", href: "/home", label: "Go to Home" });
+    }
+    assert.deepEqual(pricingCta(s, FREE, "/play/legend/opera-game"), { kind: "open", href: "/play/legend/opera-game", label: "Continue" });
+    assert.deepEqual(lifetimeOffer(s, FREE, null), { kind: "none" });
+  });
+  it("a stale 402 link reads 'already a member' (the route lets them in)", () => {
+    assert.equal(run({ me: FREE, query: { reason: "required" } }).banner, "already_member");
+  });
+  it("the paywall on: the same viewer is the ordinary trial offer", () => {
+    assert.equal(run({ me: viewer({ hasBillingPortal: false }) }).base, "logged_in");
   });
 });

@@ -5,6 +5,7 @@
 //
 // Pure, so every case is unit-tested; middleware.ts holds one P5 block that calls it for `pathname === "/"` only.
 import type { RcPublicMetadata } from "@/lib/auth/claims";
+import { hasMemberAccess, paywallOnFrom } from "@/lib/auth/member-access";
 
 export const HOME_PATH = "/home";
 export const LANDING_PATH = "/";
@@ -18,8 +19,7 @@ export function landingTarget(md: unknown, env: Readonly<Record<string, string |
   if (!md || typeof md !== "object" || Array.isArray(md)) return null;
   const c = md as Partial<RcPublicMetadata>;
   if (c.onboarded !== true) return null;
-  const paywallOff = env.BILLING_PAYWALL?.trim().toLowerCase() === "off";
-  if (c.entitled === true || c.role === "ADMIN" || paywallOff) return HOME_PATH;
+  if (hasMemberAccess({ entitled: c.entitled === true, admin: c.role === "ADMIN", paywall: paywallOnFrom(env.BILLING_PAYWALL) })) return HOME_PATH;
   return null;
 }
 

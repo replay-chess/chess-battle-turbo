@@ -429,3 +429,33 @@ describe("cancel flow entry (§8.5)", () => {
     assert.deepEqual(cancelFlowEntry(v), { step: "reason", offers: { pause: false, yearly: false }, offerShown: "none" });
   });
 });
+
+// fix-r23 B: production runs with BILLING_PAYWALL=off; a signed-in user without a plan (no subscription, no customer)
+// saw "No membership · Checkout not finished · Start your 7-day free trial", an Inactive pill and a trial to start.
+describe("paywall off, no plan held: free for now (fix-r23 B)", () => {
+  const FREE_ROW: Partial<MembershipRow> = { plan: null, planInterval: null, subscriptionId: null, subscriptionStatus: null, subscriptionProductId: null, currentPeriodEnd: null, billingCustomerId: null };
+  it("free state, nothing to start, renew or manage; the pill and the Settings row say Free for now", () => {
+    const v = view(FREE_ROW, NOW, { paywallOff: true });
+    assert.equal(v.state, "free");
+    assert.deepEqual(v.actions, { ...NONE, portal: false }, "no customer: no portal either");
+    assert.equal(v.summary, "Free for now");
+    assert.deepEqual(membershipPill(v), { text: "Free for now", tone: "good" });
+    assert.equal(v.plan.priceCents, null);
+  });
+  it("after a used trial too", () => {
+    const v = view({ ...FREE_ROW, trialStartedAt: new Date("2026-09-01T00:00:00Z"), trialEndsAt: new Date("2026-09-08T00:00:00Z") }, NOW, { paywallOff: true });
+    assert.equal(v.state, "expired", "a used trial is an ended membership, not free");
+  });
+  it("the paywall on: the ordinary free state (trial to start, No membership)", () => {
+    const v = view(FREE_ROW);
+    assert.equal(v.actions.startTrial, true);
+    assert.equal(v.summary, "No membership");
+    assert.deepEqual(membershipPill(v), { text: "Inactive", tone: "neutral" });
+  });
+  it("a paying member keeps their plan while the paywall is off", () => {
+    const v = view({}, NOW, { paywallOff: true });
+    assert.equal(v.state, "active");
+    assert.equal(v.actions.cancel, true);
+    assert.equal(v.actions.portal, true);
+  });
+});

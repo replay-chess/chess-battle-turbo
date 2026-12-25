@@ -192,13 +192,25 @@ function actionsFor(
 
 export type PillTone = "good" | "warn" | "bad" | "neutral";
 
+/** The pill, the Settings row and the plan card's line while the paywall is off and no plan is held (fix-r23 B). */
+export const FREE_FOR_NOW_LABEL = "Free for now";
+
+/**
+ * BILLING_PAYWALL=off and no plan held (fix-r23 B): every member page opens for them and nothing is on sale, so the
+ * screen says membership is free for now instead of "No membership · Inactive" with a trial to start.
+ */
+export function isFreeForNow(view: Pick<MembershipView, "state"> & { notes?: readonly MembershipNote[] }): boolean {
+  return view.state === "free" && (view.notes?.includes("paywall_off") ?? false);
+}
+
 /**
  * The status pill of the plan card (§4.15 "Pill" column). Dates are short ("12 Nov") in the viewer's locale and zone.
  */
 export function membershipPill(
-  view: Pick<MembershipView, "state" | "periodEnd" | "trial">,
+  view: Pick<MembershipView, "state" | "periodEnd" | "trial"> & { notes?: readonly MembershipNote[] },
   options: { locale?: string; timeZone?: string; now?: Date } = {},
 ): { text: string; tone: PillTone } {
+  if (isFreeForNow(view)) return { text: FREE_FOR_NOW_LABEL, tone: "good" };
   const locale = options.locale ?? DEFAULT_MEMBERSHIP_LOCALE;
   const short = (value: string | null) => formatDateShort(value, locale, options.timeZone, options.now);
   switch (view.state) {
@@ -239,9 +251,10 @@ export function planDisplayName(view: Pick<MembershipView, "state" | "plan">): s
  * pill's first letter lowercased (the board lowercases the whole pill; a date such as "12 Nov" keeps its casing here).
  */
 export function membershipSummary(
-  view: Pick<MembershipView, "state" | "plan" | "periodEnd" | "trial">,
+  view: Pick<MembershipView, "state" | "plan" | "periodEnd" | "trial"> & { notes?: readonly MembershipNote[] },
   options: { locale?: string; timeZone?: string; now?: Date } = {},
 ): string {
+  if (isFreeForNow(view)) return FREE_FOR_NOW_LABEL;
   if (view.state === "free") return "No membership";
   if (view.state === "trial" || view.state === "trial_cancelled") return `${PLAN_NAME} · trial`;
   if (view.state === "paused") return `${PLAN_NAME} · paused`;
@@ -306,6 +319,11 @@ export function deriveMembershipView(row: MembershipRow, now: Date, options: Mem
   const notes: MembershipNote[] = [];
   if (row.role === "ADMIN" && (state === "free" || state === "expired")) notes.push("admin_no_membership");
   if (options.paywallOff) notes.push("paywall_off");
+  // Free for now (fix-r23 B): no trial to start and nothing to renew while everything is open.
+  if (isFreeForNow({ state, notes })) {
+    actions.startTrial = false;
+    actions.renew = false;
+  }
 
   // An ended membership reports when it ended (P4's membershipEndedAt) where the row has it.
   // Expired: when it ended. A trial that ended without a charge has no period end: its trial end is the date

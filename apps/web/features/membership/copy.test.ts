@@ -20,7 +20,8 @@ import {
   trialStrip,
 } from "./copy";
 import { BILLING_PROVIDER_INFO } from "@/lib/billing/providers/info";
-import { DEMO_NOW, DEMO_TZ, demoView } from "./fixtures";
+import { deriveMembershipView } from "@/lib/billing/membership-view";
+import { DEMO_CATALOG, DEMO_NOW, DEMO_ROWS, DEMO_TZ, demoView } from "./fixtures";
 
 const ctx = { timeZone: DEMO_TZ, now: DEMO_NOW };
 const card = (state: string) => planCardCopy(demoView(state), ctx);
@@ -92,6 +93,13 @@ describe("plan card per state (§4.15 table)", () => {
     assert.deepEqual(labels("free"), ["Start 7-day free trial", "See what's included"]);
     assert.deepEqual(includedList(demoView("free")), { title: "Your membership includes", mark: "plus" });
     assert.deepEqual(includedList(demoView("active")), { title: "Included in your membership", mark: "check" });
+  });
+
+  it("fix-r23 B, the paywall off and no plan: free for now — no trial to start, no price, the ✓ list", () => {
+    const v = deriveMembershipView(DEMO_ROWS.free!, DEMO_NOW, { catalog: DEMO_CATALOG, timeZone: DEMO_TZ, paywallOff: true });
+    assert.deepEqual(planCardCopy(v, ctx), { title: "Coaching", line: "Free for now", sub: "Everything is included. There is nothing to pay." });
+    assert.deepEqual(planActions(v, ctx), []);
+    assert.deepEqual(includedList(v), { title: "Included in your membership", mark: "check" });
   });
 
   it("paused: active and scheduled phases (D6 copy: the skipped month is the one at the pause start)", () => {

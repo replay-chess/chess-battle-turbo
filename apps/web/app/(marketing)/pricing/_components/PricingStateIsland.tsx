@@ -33,6 +33,7 @@ import {
   derivePricingState,
   endedOnLabel,
   goBackHref,
+  freeForNowSummary,
   isMemberBase,
   lifetimeOffer,
   membershipSummary,
@@ -215,7 +216,8 @@ export function PricingStateIsland({ footer }: { footer?: React.ReactNode }) {
     onCheckout: () => start(lifetimeCheckout, "lifetime"),
     error: lifetimeCheckout.isError ? <CheckoutError error={lifetimeCheckout.error} onReady={() => lifetimeCheckout.reset()} /> : null,
   };
-  const membership = isMemberBase(state.base) && me.data ? membershipSummary(me.data.entitlement, shortDate) : null;
+  const membership =
+    state.base === "free" ? freeForNowSummary() : isMemberBase(state.base) && me.data ? membershipSummary(me.data.entitlement, shortDate) : null;
 
   return (
     <PricingView

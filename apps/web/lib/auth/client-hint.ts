@@ -12,12 +12,14 @@
  *
  * Visitor kinds (plan §4 "Visitor kinds"): `out` signed out; `none` signed in, never subscribed (`!md.entitled &&
  * !md.lapsed`, also when the claim is missing or unreadable, so a signed-in visitor never sees the sign-up CTA);
- * `lapsed` (`md.lapsed`); `member` (`md.entitled`).
+ * `lapsed` (`md.lapsed`); `member` when the member routes would open for them (./member-access.ts, the route's own
+ * rule: `md.entitled`, an admin, or anyone signed in while this build's paywall is off; fix-r23 A).
  *
  * Shared with P11 (interface-check §6: "first to merge creates"). P11 calls its module `lib/auth/auth-hint.ts`; it can
  * re-export this one or extend it. Keep it dependency-free: it is in every public island's chunk.
  */
 import type { RcPublicMetadata } from "./claims";
+import { BUILD_PAYWALL_ON, hasMemberAccess } from "./member-access";
 
 export type VisitorKind = "out" | "none" | "lapsed" | "member";
 
@@ -121,10 +123,13 @@ function mdOf(payload: Record<string, unknown>): Partial<RcPublicMetadata> | nul
   return out;
 }
 
-/** Kind from the claim: entitled wins, then lapsed; a signed-in visitor without a readable claim is `none`. */
-export function kindOf(signedIn: boolean, md: Partial<RcPublicMetadata> | null): VisitorKind {
+/**
+ * Kind from the claim: member access wins (entitled, admin, or the paywall off), then lapsed; a signed-in visitor
+ * without a readable claim is `none` (or `member` while the paywall is off: the route opens for anyone signed in).
+ */
+export function kindOf(signedIn: boolean, md: Partial<RcPublicMetadata> | null, paywall: boolean = BUILD_PAYWALL_ON): VisitorKind {
   if (!signedIn) return "out";
-  if (md?.entitled === true) return "member";
+  if (hasMemberAccess({ entitled: md?.entitled === true, admin: md?.role === "ADMIN", paywall })) return "member";
   if (md?.lapsed === true) return "lapsed";
   return "none";
 }
@@ -133,7 +138,7 @@ export function kindOf(signedIn: boolean, md: Partial<RcPublicMetadata> | null):
  * Reads the hint from a cookie string at `nowSec` (Unix seconds). Signed in iff some `__client_uat*` is a positive
  * integer. Of several `__session*` tokens the newest (`iat`) wins. Never throws.
  */
-export function readClientHint(cookie: string, nowSec: number): ClientHint {
+export function readClientHint(cookie: string, nowSec: number, paywall: boolean = BUILD_PAYWALL_ON): ClientHint {
   const cookies = parseCookies(cookie);
   const signedIn = cookieFamily(cookies, "__client_uat").some((v) => /^\d+$/.test(v) && Number(v) > 0);
   if (!signedIn) return SIGNED_OUT_HINT;
@@ -146,7 +151,7 @@ export function readClientHint(cookie: string, nowSec: number): ClientHint {
   const md = best ? mdOf(best) : null;
   const exp = best ? num(best.exp) : null;
   return {
-    kind: kindOf(true, md),
+    kind: kindOf(true, md, paywall),
     signedIn: true,
     md,
     initials: best ? shortString(best.ini, 3) : null,

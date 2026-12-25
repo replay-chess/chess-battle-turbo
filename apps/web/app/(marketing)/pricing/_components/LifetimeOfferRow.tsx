@@ -25,6 +25,7 @@ function LifetimeCta({ model }: { model: LifetimeModel }) {
   const { offer } = model;
   switch (offer.kind) {
     case "owned":
+    case "none":
       return null;
     case "skeleton":
       return (
@@ -50,6 +51,8 @@ function LifetimeCta({ model }: { model: LifetimeModel }) {
 
 export function LifetimeOfferRow({ model, className }: { model: LifetimeModel; className?: string }) {
   const { offer } = model;
+  // Paywall off and no plan (fix-r23 B): membership is free for now, nothing is on sale.
+  if (offer.kind === "none") return null;
   const owned = offer.kind === "owned";
   return (
     <section

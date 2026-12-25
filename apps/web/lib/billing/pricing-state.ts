@@ -18,8 +18,12 @@ import type { Entitlement, MeUser } from "@repo/contracts/http/me";
 import { BILLING_BY_SUPPORT, LIFETIME_COPY, renewalPhrase } from "./copy";
 import { BILLING_PLANS, DEFAULT_PLAN, LIFETIME_PRODUCT, formatPrice, isPlanKey, type PlanKey } from "./plans";
 
-/** `lifetime`: the member holds the one-time lifetime purchase (DESIGN "Lifetime"). */
-export type PricingBase = "logged_out" | "logged_in" | "trial_used" | "member" | "lifetime";
+/**
+ * `lifetime`: the member holds the one-time lifetime purchase (DESIGN "Lifetime"). `free`: the paywall is off and the
+ * viewer holds no plan (fix-r23 B): membership is free for now, so the page shows no plan price as theirs, no Manage
+ * Billing and nothing to buy.
+ */
+export type PricingBase = "logged_out" | "logged_in" | "trial_used" | "member" | "lifetime" | "free";
 export type PricingBanner = null | "required" | "checkout_failed" | "payment_issue" | "ended" | "already_member" | "portal_unavailable";
 export type MeStatus = "idle" | "loading" | "error" | "success";
 
@@ -129,6 +133,11 @@ function deriveBaseState(input: PricingStateInput): PricingState {
   const e = me.entitlement;
   const stale402 = query.reason === "required" || query.reason === "ended";
 
+  // BILLING_PAYWALL=off and no plan held (fix-r23 B): everything is open and free; no plan of theirs to show.
+  if (e.paywall === false && !holdsPlan(e)) {
+    return { base: "free", banner: stale402 ? "already_member" : null, plan, resolving: false, devTag: null };
+  }
+
   // Admin and BILLING_PAYWALL=off: route() lets them through, so the page shows the member view with a dev tag.
   if (me.user.role === "admin" || e.paywall === false) {
     return {
@@ -170,6 +179,11 @@ export function isMemberBase(base: PricingBase): base is "member" | "lifetime" {
   return base === "member" || base === "lifetime";
 }
 
+/** The bases whose plan column is a summary (the plan held, or free for now) instead of the plan price and its CTA. */
+export function showsSummary(base: PricingBase): base is "member" | "lifetime" | "free" {
+  return isMemberBase(base) || base === "free";
+}
+
 export type PricingCta =
   /** Signed out: the sign-up page (the trial starts after the account exists). */
   | { kind: "sign_up"; href: string; label: string; trial: true }
@@ -181,6 +195,8 @@ export type PricingCta =
   | { kind: "manage"; href: string; label: string; external: boolean }
   /** Member without a billing portal (no provider customer; tester F1): who handles billing, instead of a dead link. */
   | { kind: "billing_support"; line: string }
+  /** Paywall off, no plan (fix-r23 B): nothing to buy or manage; on to the page they came for, or home. */
+  | { kind: "open"; href: string; label: string }
   /** Viewer still resolving. */
   | { kind: "skeleton" };
 
@@ -193,6 +209,7 @@ export const PAID_CTA_LABEL = "Start Coaching";
  */
 export function pricingCta(state: PricingState, me: PricingViewer | null, redirectUrl: string | null, opts: { accountV3?: boolean } = {}): PricingCta {
   if (state.resolving) return { kind: "skeleton" };
+  if (state.base === "free") return redirectUrl ? { kind: "open", href: redirectUrl, label: "Continue" } : { kind: "open", href: "/home", label: "Go to Home" };
   if (isMemberBase(state.base)) {
     const manage = memberManageBilling(opts.accountV3 === true, me?.entitlement.hasBillingPortal !== false);
     return manage ? { kind: "manage", href: manage.href, label: "Manage Billing", external: manage.external } : { kind: "billing_support", line: BILLING_BY_SUPPORT };
@@ -216,6 +233,8 @@ export function pricingCta(state: PricingState, me: PricingViewer | null, redire
  */
 export type LifetimeOffer =
   | { kind: "skeleton" }
+  /** Paywall off, no plan (fix-r23 B): membership is free for now, so nothing is on sale. */
+  | { kind: "none" }
   | { kind: "owned"; label: string }
   | { kind: "sign_up"; href: string; label: string; note: string }
   | { kind: "onboarding"; href: string; label: string; note: string }
@@ -224,6 +243,7 @@ export type LifetimeOffer =
 export function lifetimeOffer(state: PricingState, me: PricingViewer | null, redirectUrl: string | null): LifetimeOffer {
   if (state.resolving) return { kind: "skeleton" };
   if (state.base === "lifetime") return { kind: "owned", label: LIFETIME_COPY.owned };
+  if (state.base === "free") return { kind: "none" };
   const label = LIFETIME_COPY.cta;
   if (state.base === "logged_out") {
     const params = new URLSearchParams({ plan: "lifetime", source: "pricing" });
@@ -248,6 +268,7 @@ export type PricingHeadline = { h1: string; sub: string };
 
 /** h1 and sub-line (V3Pricing `{{sub}}`): the trial copy until the trial is used, the member heading for members. */
 export function pricingHeadline(base: PricingBase): PricingHeadline {
+  if (base === "free") return { h1: "Free for now", sub: FREE_FOR_NOW.sub };
   if (base === "lifetime") return { h1: "Your membership", sub: "Lifetime access, everything included. Nothing renews." };
   if (isMemberBase(base)) return { h1: "Your membership", sub: "One membership, everything included. Cancel any time." };
   if (base === "trial_used") return { h1: "Coaching built from your own games.", sub: "One membership, everything included. Cancel any time." };
@@ -312,6 +333,18 @@ export function goBackHref(redirectUrl: string | null, opts: { accountV3?: boole
   return "/";
 }
 
+/** The paywall-off copy (fix-r23 B): plain, no price, no promise about when or what billing will be. */
+export const FREE_FOR_NOW = {
+  tag: "Free for now",
+  line: "Everything is included. There is nothing to pay.",
+  sub: "Membership is free for now. Everything is included and there is nothing to pay.",
+} as const;
+
+/** The plan column of the `free` base: no price of theirs, the tag says why. */
+export function freeForNowSummary(): MembershipSummary {
+  return { price: "Free", per: "for now", line: FREE_FOR_NOW.line, note: null, tag: FREE_FOR_NOW.tag };
+}
+
 export type MembershipSummary = {
   /** "$5" / "$50" / "$200" (the price the member pays, from the entitlement when known). */
   price: string;
@@ -321,6 +354,8 @@ export type MembershipSummary = {
   line: string;
   /** Trials only: "First charge $5 on 6 Nov". */
   note: string | null;
+  /** The column's tag; default "Your plan" (the `free` base: "Free for now"). */
+  tag?: string;
 };
 
 /**

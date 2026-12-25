@@ -3,8 +3,11 @@
 // (consistency R-18). Closed property sets; the destination is described by its kind only, never its path or slug.
 import { z } from "zod";
 
-/** `derivePricingState()` base (plan §8.1; `lifetime`: the member holds the one-time lifetime purchase). */
-export const PRICING_STATES = ["logged_out", "logged_in", "trial_used", "member", "lifetime"] as const;
+/**
+ * `derivePricingState()` base (plan §8.1; `lifetime`: the member holds the one-time lifetime purchase; `free`: the
+ * paywall is off and no plan is held, fix-r23).
+ */
+export const PRICING_STATES = ["logged_out", "logged_in", "trial_used", "member", "lifetime", "free"] as const;
 /** `derivePricingState()` banner (plan §8.1); `none` for null. */
 export const PRICING_BANNERS = ["none", "required", "checkout_failed", "payment_issue", "ended", "already_member", "portal_unavailable"] as const;
 /** The plan a pricing event is about: the toggle's two subscriptions, or the lifetime offer (pricing_cta_clicked). */

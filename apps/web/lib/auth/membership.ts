@@ -19,6 +19,7 @@ import {
 } from "../billing/entitlement-rules";
 import type { ProductCatalog } from "../billing/plans";
 import { formatShellDate, paymentIssueStateOf } from "../shell/shell-user";
+import { hasMemberAccess, paywallOnFrom } from "./member-access";
 
 const DAY_MS = 86_400_000;
 
@@ -27,7 +28,7 @@ const DAY_MS = 86_400_000;
  * provider's products are being configured). Re-exported by lib/auth/require-subscription.ts, its historical home.
  */
 export function isPaywallEnabled(env: Readonly<Record<string, string | undefined>> = process.env): boolean {
-  return env.BILLING_PAYWALL?.toLowerCase() !== "off";
+  return paywallOnFrom(env.BILLING_PAYWALL);
 }
 
 /** Every status the contract accepts; anything else stored in the column reads as null. */
@@ -120,7 +121,7 @@ export function entitlementOf(
   const status = summary.status && CONTRACT_STATUSES.has(summary.status) ? (summary.status as SubscriptionStatus) : null;
   return {
     state: membershipStateOf(summary),
-    member: !facts.paywallEnabled || isAdmin || summary.entitled,
+    member: hasMemberAccess({ entitled: summary.entitled, admin: isAdmin, paywall: facts.paywallEnabled }),
     entitled: summary.entitled,
     paywall: facts.paywallEnabled,
     planKey: summary.planKey,
