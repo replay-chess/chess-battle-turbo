@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -293,12 +294,14 @@ private fun Player(state: LessonState, lesson: Lesson, run: LessonRun, view: Les
 @Composable
 private fun Meta(lesson: Lesson, view: LessonView, margin: Dp) {
     val soft = RcTheme.colors.textSoft
-    Row(
+    // The stars go below the game when both do not fit on one line.
+    FlowRow(
         Modifier.fillMaxWidth().heightIn(min = 36.dp).padding(horizontal = margin, vertical = RcSpacing.s4),
-        Arrangement.spacedBy(RcSpacing.s8),
-        Alignment.CenterVertically,
+        Arrangement.SpaceBetween,
+        Arrangement.Center,
+        itemVerticalAlignment = Alignment.CenterVertically,
     ) {
-        RcText(LessonWords.game(lesson), RcTextRole.Ui, Modifier.weight(1f), color = soft)
+        RcText(LessonWords.game(lesson), RcTextRole.Ui, Modifier.padding(end = RcSpacing.s8), color = soft)
         RcText(view.starsLine, RcTextRole.Axis, Modifier.testTag("lesson-stars"), color = soft)
     }
 }

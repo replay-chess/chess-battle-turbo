@@ -45,10 +45,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImagePainter
@@ -214,33 +216,60 @@ internal fun Centred(max: Dp, modifier: Modifier = Modifier, content: @Composabl
 }
 
 /**
- * One or two buttons: side by side, and below each other in a narrow column (the words beside a board on a tablet) or
- * when the text is very large, so that no label is cut.
+ * One or two buttons: side by side when both labels fit on one line, else below each other (a narrow phone, the words
+ * beside a board on a tablet, very large text), so that no label is cut or broken.
  *
- * @param equal both share the width; else [first] takes what [second] leaves
+ * @param equal both share the width when their labels allow it; else [first] takes what [second] leaves
+ * @param isElastic [first] has no width of its own (a field to type in): it stays beside [second] whatever it holds
  */
 @Composable
 internal fun LearnButtons(
     modifier: Modifier = Modifier,
     equal: Boolean = false,
+    isElastic: Boolean = false,
     second: (@Composable (Modifier) -> Unit)? = null,
     first: @Composable (Modifier) -> Unit,
-) = BoxWithConstraints(modifier.fillMaxWidth()) {
-    if (hasLargeText() || maxWidth < TWO_BUTTONS) {
-        Column(verticalArrangement = Arrangement.spacedBy(RcSpacing.s8)) {
-            first(Modifier.fillMaxWidth())
-            second?.invoke(Modifier.fillMaxWidth())
+) {
+    val hasLargeText = hasLargeText()
+    Layout(
+        content = {
+            first(Modifier)
+            second?.invoke(Modifier)
+        },
+        modifier.fillMaxWidth(),
+    ) { buttons, constraints ->
+        val width = constraints.maxWidth
+        val gap = RcSpacing.targetGap.roundToPx()
+        val other = buttons.getOrNull(1)?.maxIntrinsicWidth(Constraints.Infinity) ?: 0
+        val own = if (isElastic) 0 else buttons.first().maxIntrinsicWidth(Constraints.Infinity)
+        val isRow = buttons.size == 2 && !hasLargeText && own + gap + other <= width
+        val widths = when {
+            !isRow -> buttons.map { width }
+            equal && maxOf(own, other) * 2 + gap <= width -> ((width - gap) / 2).let { listOf(it, width - gap - it) }
+            else -> listOf(width - gap - other, other)
         }
-    } else {
-        Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(RcSpacing.targetGap), Alignment.CenterVertically) {
-            first(Modifier.weight(1f))
-            second?.invoke(if (equal) Modifier.weight(1f) else Modifier)
+        val placed = buttons.mapIndexed { at, button -> button.measure(Constraints(widths[at], widths[at])) }
+        if (isRow) {
+            val height = placed.maxOf { it.height }
+            layout(width, height) {
+                var x = 0
+                placed.forEach {
+                    it.placeRelative(x, (height - it.height) / 2)
+                    x += it.width + gap
+                }
+            }
+        } else {
+            val between = RcSpacing.s8.roundToPx()
+            layout(width, placed.sumOf { it.height } + between * (placed.size - 1)) {
+                var y = 0
+                placed.forEach {
+                    it.placeRelative(0, y)
+                    y += it.height + between
+                }
+            }
         }
     }
 }
-
-/** The room between the margins of a 360 dp phone: "Play This Opening" and "Drill the Line" just fit. */
-private val TWO_BUTTONS = 326.dp
 
 /**
  * The main action of a page, always in reach.

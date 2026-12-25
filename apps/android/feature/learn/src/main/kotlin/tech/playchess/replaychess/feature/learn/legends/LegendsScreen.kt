@@ -154,6 +154,7 @@ private fun Tools(state: LegendsState, query: TextFieldState, onSearch: () -> Un
     val era = LearnText.era(state.era)
     Column(verticalArrangement = Arrangement.spacedBy(RcSpacing.s12)) {
         LearnButtons(
+            isElastic = true,
             second = {
                 RcButton(
                     era ?: "Filter",
