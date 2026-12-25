@@ -1,0 +1,137 @@
+package tech.playchess.replaychess
+
+import android.app.UiModeManager
+import android.content.Intent
+import android.os.Build
+import android.os.Bundle
+import android.view.View
+import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.viewModels
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dagger.hilt.EntryPoint
+import dagger.hilt.InstallIn
+import dagger.hilt.android.AndroidEntryPoint
+import dagger.hilt.android.EntryPointAccessors
+import dagger.hilt.components.SingletonComponent
+import tech.playchess.replaychess.core.data.model.ThemeChoice
+import tech.playchess.replaychess.core.data.service.LichessReturns
+import tech.playchess.replaychess.core.data.service.PushClickReporter
+import tech.playchess.replaychess.core.designsystem.generated.RcMotionSetting
+import tech.playchess.replaychess.core.designsystem.theme.RcTheme
+import tech.playchess.replaychess.feedback.AppHaptics
+import tech.playchess.replaychess.launch.LaunchHook
+import tech.playchess.replaychess.push.PushTap
+import tech.playchess.replaychess.push.PushTokens
+import tech.playchess.replaychess.shell.AppShell
+import tech.playchess.replaychess.shell.ShellViewModel
+import java.util.Optional
+import javax.inject.Inject
+
+/** The one activity of the app: the window, the theme, and everything that comes in through an intent. */
+@AndroidEntryPoint
+class MainActivity : ComponentActivity() {
+    @Inject lateinit var haptics: AppHaptics
+
+    @Inject lateinit var pushClicks: Optional<PushClickReporter>
+
+    @Inject lateinit var lichess: LichessReturns
+
+    @Inject lateinit var pushTokens: PushTokens
+
+    private val shell: ShellViewModel by viewModels()
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        val splash = installSplashScreen()
+        // Before super.onCreate: that call makes the first services, and the hook decides which ones.
+        val debugRoute = launchHook()?.read(intent)
+        super.onCreate(savedInstanceState)
+        splash.setKeepOnScreenCondition { shell.state.value.loading }
+        enableEdgeToEdge()
+        haptics.attach(findViewById<View>(android.R.id.content))
+        // After a rotation or the end of the process the stacks are back already, and the intent is an old one.
+        if (savedInstanceState == null) {
+            debugRoute?.let(shell.navigator::openFromOutside) ?: handle(intent)
+            launchHook()?.screen(intent)?.let(shell.navigator::present)
+        }
+        setContent {
+            val state by shell.state.collectAsStateWithLifecycle()
+            val dark = when (state.appearance.theme) {
+                ThemeChoice.Light -> false
+                ThemeChoice.Dark -> true
+                ThemeChoice.System -> isSystemInDarkTheme()
+            }
+            DisposableEffect(dark) {
+                val bars = SystemBarStyle.auto(Color.Transparent.toArgb(), Color.Transparent.toArgb()) { dark }
+                enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
+                onDispose {}
+            }
+            DisposableEffect(state.appearance.theme) {
+                tellSystem(state.appearance.theme)
+                onDispose {}
+            }
+            RcTheme(dark = dark, motion = RcMotionSetting.entries.first { it.key == state.appearance.motion.key }) {
+                AppShell(shell, state, haptics)
+            }
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        shell.onVisible(true)
+        pushTokens.ask()
+    }
+
+    override fun onPause() {
+        super.onPause()
+        shell.onVisible(false)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        val debugRoute = launchHook()?.read(intent)
+        if (debugRoute != null) shell.navigator.openFromOutside(debugRoute) else handle(intent)
+    }
+
+    private fun handle(intent: Intent) {
+        val tap = PushTap.read(intent)
+        when {
+            tap != null -> {
+                pushClicks.ifPresent { it.onClicked(tap.id, tap.signature) }
+                shell.navigator.openFromOutside(tap.url)
+            }
+            intent.action == Intent.ACTION_VIEW ->
+                intent.dataString?.let { link -> if (!lichess.offer(link)) shell.navigator.openFromOutside(link) }
+        }
+    }
+
+    /** The next splash screen gets the colours of the app, not of the phone. */
+    private fun tellSystem(theme: ThemeChoice) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
+        getSystemService(UiModeManager::class.java)?.setApplicationNightMode(
+            when (theme) {
+                ThemeChoice.Light -> UiModeManager.MODE_NIGHT_NO
+                ThemeChoice.Dark -> UiModeManager.MODE_NIGHT_YES
+                ThemeChoice.System -> UiModeManager.MODE_NIGHT_AUTO
+            },
+        )
+    }
+
+    private fun launchHook(): LaunchHook? =
+        EntryPointAccessors.fromApplication(this, LaunchEntryPoint::class.java).launchHook().orElse(null)
+
+    @EntryPoint
+    @InstallIn(SingletonComponent::class)
+    interface LaunchEntryPoint {
+        fun launchHook(): Optional<LaunchHook>
+    }
+}

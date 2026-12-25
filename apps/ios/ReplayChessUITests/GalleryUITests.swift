@@ -76,12 +76,28 @@ final class GalleryUITests: XCTestCase {
         assertEvent("move b7b8n")
     }
 
-    /// The first arrow shows the focus on the king, then the arrows walk; Return picks up and puts down.
+    /// The first arrow shows the focus on the king, then the arrows walk; Space picks up and puts down.
+    /// Return does the same, but XCTest does not send a Return key that the app receives as one.
+    ///
+    /// iOS now and then shows "Keyboard Detected" for a moment when a test types, and that notice takes a key (seen in the
+    /// log of the system). So the keys get three fresh starts; the log says how many were needed.
     func testKeyboardPlaysAMove() {
-        open("board")
-        XCTAssertTrue(element("board").waitForExistence(timeout: 15))
-        for key in [XCUIKeyboardKey.upArrow, .upArrow, .return, .upArrow, .upArrow, .return] { app.typeKey(key, modifierFlags: []) }
+        for start in 1...3 {
+            open("board")
+            XCTAssertTrue(element("board").waitForExistence(timeout: 15))
+            for key in [XCUIKeyboardKey.upArrow, .upArrow, .space, .upArrow, .upArrow, .space] { app.typeKey(key, modifierFlags: []) }
+            let played = expectation(for: NSPredicate(format: "label == %@", "move e2e4"), evaluatedWith: element("event"))
+            let isPlayed = XCTWaiter().wait(for: [played], timeout: 5) == .completed
+            print("KEYBOARD: start \(start), \(element("event").label)")
+            if isPlayed { break }
+        }
         assertEvent("move e2e4")
+        app.buttons["Promotion"].tap()
+        square("b7").tap()
+        square("b8").tap()
+        XCTAssertTrue(app.buttons["promote-queen"].waitForExistence(timeout: 5))
+        app.typeKey("r", modifierFlags: [])
+        assertEvent("move b7b8r")
     }
 
     func testVoiceOverHasEverySquare() {
@@ -160,10 +176,12 @@ final class GalleryUITests: XCTestCase {
 
     /// Things that take a drag along the line must let a page scroll under them.
     func testGraphsAndSlidersLetThePageScroll() {
+        // These two sections are shorter than an iPad, so there is nothing to scroll there.
+        let scrolls = UIDevice.current.userInterfaceIdiom != .pad
         open("data/evaluation")
         let graph = labelled("Evaluation graph")
         XCTAssertTrue(graph.waitForExistence(timeout: 15))
-        assertScrolls(from: graph, by: 200)
+        if scrolls { assertScrolls(from: graph, by: 200) }
         let ply = graph.value as? String
         middle(of: graph).press(forDuration: 0.05, thenDragTo: middle(of: graph).withOffset(CGVector(dx: 90, dy: 0)))
         XCTAssertNotEqual(graph.value as? String, ply)
@@ -172,9 +190,10 @@ final class GalleryUITests: XCTestCase {
         let slider = labelled("Strength")
         XCTAssertTrue(slider.waitForExistence(timeout: 15))
         let value = slider.value as? String
-        middle(of: slider).press(forDuration: 0.05, thenDragTo: middle(of: slider).withOffset(CGVector(dx: 90, dy: 0)))
+        // More than one of its four steps, however wide the slider is.
+        middle(of: slider).press(forDuration: 0.05, thenDragTo: slider.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.5)))
         XCTAssertNotEqual(slider.value as? String, value)
-        assertScrolls(from: slider, by: 200)
+        if scrolls { assertScrolls(from: slider, by: 200) }
     }
 
     private func labelled(_ start: String) -> XCUIElement {

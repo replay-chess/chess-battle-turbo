@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Only the window. Everything inside it is Compose with RcTheme. -->
+    <style name="Theme.ReplayChess" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/rc_bg</item>
+        <item name="android:colorAccent">@color/rc_accent</item>
+    </style>
+
+    <!-- The logo on the ground of the first screen, light or dark (brand_splash and rc_bg both have a night version). -->
+    <style name="Theme.ReplayChess.Starting" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/rc_bg</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/brand_splash</item>
+        <item name="postSplashScreenTheme">@style/Theme.ReplayChess</item>
+    </style>
+</resources>

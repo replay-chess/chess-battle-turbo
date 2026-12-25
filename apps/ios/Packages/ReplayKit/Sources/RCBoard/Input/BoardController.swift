@@ -327,6 +327,9 @@ final class BoardController {
 
     enum Key { case step(BoardDirection), activate, cancel, promote(PieceKind) }
 
+    /// Escape has something to take back; otherwise the key belongs to the screen.
+    var canCancel: Bool { promotion != nil || selection != nil || !model.premoves.isEmpty || !drawing.isEmpty }
+
     /// False when the board has no use for the key.
     func key(_ key: Key) -> Bool {
         switch key {
