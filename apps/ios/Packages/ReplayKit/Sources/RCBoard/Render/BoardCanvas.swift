@@ -90,7 +90,12 @@ final class BoardUIView: UIView, UIGestureRecognizerDelegate {
     /// beside the board keeps them while the game goes on.
     func takeKeys() {
         guard isWaitingForKeys, canBecomeFirstResponder else { return }
-        isWaitingForKeys = !becomeFirstResponder()
+        isWaitingForKeys = false
+        // Not while SwiftUI updates its views: taking the keys makes it update again from inside, and the app hung there.
+        DispatchQueue.main.async { [weak self] in
+            guard let self, window != nil, canBecomeFirstResponder, !isFirstResponder else { return }
+            isWaitingForKeys = !becomeFirstResponder()
+        }
     }
 
     override func resignFirstResponder() -> Bool {
