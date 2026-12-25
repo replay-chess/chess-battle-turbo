@@ -29,7 +29,7 @@ final class GameLiveUITests: XCTestCase {
     /// sign-out in the same moment is refused at times.
     private func signIn() {
         let account = robot.element("topbar-account")
-        func isMe() -> Bool { (account.value as? String)?.contains("TestPlayer\(environment["RC_USER"] ?? "E")") == true }
+        func isMe() -> Bool { account.exists && (account.value as? String)?.contains("TestPlayer\(environment["RC_USER"] ?? "E")") == true }
         robot.app.launchArguments = ["-RCServer", "local"]
         robot.app.launchEnvironment = [:]
         robot.app.launch()
