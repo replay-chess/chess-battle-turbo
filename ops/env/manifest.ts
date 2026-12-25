@@ -596,6 +596,7 @@ export const IGNORED: Readonly<Record<string, string>> = {
   NEXT_PHASE: "set by Next.js during the build",
   NEXT_RUNTIME: "set by Next.js (nodejs | edge)",
   P11_KNOWN_PAGES: "computed by next.config (config/build/known-pages.mjs) and inlined; never set by hand",
+  RC_BUILD_BILLING_PAYWALL: "BILLING_PAYWALL as the build saw it, inlined by next.config for client code (lib/auth/member-access.ts); never set by hand",
 };
 
 /** The manifest entry for a name (exact name first, then families), or undefined. */

@@ -3,6 +3,7 @@
 // (`requestNow()`, which honours `x-rc-now` only with test hooks), so the 30-minute abandoned-checkout rule is
 // testable without waiting.
 import { CHESSCOM_USERNAME_RE } from "@repo/contracts/http/p04-plain";
+import { hasMemberAccess } from "@/lib/auth/member-access";
 import { isProductKey } from "@/lib/billing/plans";
 import {
   DEFAULT_DESTINATION,
@@ -43,7 +44,7 @@ export type OnbViewer = {
 
 /** Members, admins and everyone while the paywall is off skip the plan (§8.1). */
 export function entitledLike(v: Pick<OnbViewer, "entitled" | "isAdmin" | "paywallOn">): boolean {
-  return v.entitled || v.isAdmin || !v.paywallOn;
+  return hasMemberAccess({ entitled: v.entitled, admin: v.isAdmin, paywall: v.paywallOn });
 }
 
 /** Activating is the honest screen: a fresh checkout the provider has reported a subscription for (D4). */

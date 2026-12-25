@@ -12,6 +12,7 @@
 import type { ClerkMiddlewareAuth } from "@clerk/nextjs/server";
 import { NextResponse, type NextRequest } from "next/server";
 import type { RcPublicMetadata } from "@/lib/auth/claims";
+import { hasMemberAccess, paywallOnFrom } from "@/lib/auth/member-access";
 import { returnPathFromParam } from "@/lib/navigation/return-to";
 import { PUBLIC_V3 } from "@/lib/p11/switches";
 
@@ -38,8 +39,8 @@ export function isAuthPagePath(pathname: string): boolean {
 export function signedInHome(md: unknown, env: Readonly<Record<string, string | undefined>> = {}): string {
   const c = md && typeof md === "object" && !Array.isArray(md) ? (md as Partial<RcPublicMetadata>) : {};
   if (c.onboarded !== true) return "/onboarding";
-  const paywallOff = env.BILLING_PAYWALL?.trim().toLowerCase() === "off";
-  return c.entitled === true || c.role === "ADMIN" || paywallOff ? "/home" : "/pricing";
+  const member = hasMemberAccess({ entitled: c.entitled === true, admin: c.role === "ADMIN", paywall: paywallOnFrom(env.BILLING_PAYWALL) });
+  return member ? "/home" : "/pricing";
 }
 
 /** The pure rule: the redirect target for this request, or null. */

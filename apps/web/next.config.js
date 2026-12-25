@@ -114,7 +114,12 @@ const nextConfig = {
   skipTrailingSlashRedirect: true,
   // P13: the launch variant of this build (launch/variant.json, or RC_LAUNCH_VARIANT), inlined for the production
   // rollout and the variant's legacy tombstones (config/build/launch-variant.mjs).
-  env: { RC_LAUNCH_VARIANT: launchVariantOfBuild(process.env) },
+  // fix-r23: the paywall switch for client code (lib/auth/member-access.ts BUILD_PAYWALL_ON), under its own name so
+  // server reads of BILLING_PAYWALL stay runtime reads.
+  env: {
+    RC_LAUNCH_VARIANT: launchVariantOfBuild(process.env),
+    RC_BUILD_BILLING_PAYWALL: process.env.BILLING_PAYWALL?.trim().toLowerCase() === "off" ? "off" : "on",
+  },
   // One file per phase in config/rewrites/ (the PostHog proxy, unchanged, and P8's LEARN_PUBLIC_V3 switch).
   async rewrites() {
     return allRewrites(process.env);

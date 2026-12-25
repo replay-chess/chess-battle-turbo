@@ -6,6 +6,7 @@
  * only shapes the UX around it: deciding when to send someone to /pricing and
  * recognising the 402 the API returns when they try to play without a plan.
  */
+import { hasMemberAccess } from "@/lib/auth/member-access";
 import type { StoreSubscription } from "@/lib/stores/useUserStore";
 
 /** Machine-readable code carried by the 402 JSON body. */
@@ -162,8 +163,7 @@ export function isEntitledClient(
 ): boolean {
   if (role === "ADMIN") return true;
   if (!subscription) return false;
-  if (subscription.paywall === false) return true;
-  return subscription.entitled === true;
+  return hasMemberAccess({ entitled: subscription.entitled === true, admin: false, paywall: subscription.paywall !== false });
 }
 
 /**
