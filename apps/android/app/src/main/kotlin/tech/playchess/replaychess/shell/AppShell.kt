@@ -21,6 +21,7 @@ import tech.playchess.replaychess.core.data.nav.LocalNavigator
 import tech.playchess.replaychess.core.data.route.RouteChrome
 import tech.playchess.replaychess.core.data.route.chrome
 import tech.playchess.replaychess.core.data.service.LocalAppServices
+import tech.playchess.replaychess.core.data.service.LocalStepUp
 import tech.playchess.replaychess.core.designsystem.component.RcBanner
 import tech.playchess.replaychess.core.designsystem.haptic.LocalRcHaptics
 import tech.playchess.replaychess.core.designsystem.haptic.RcHaptics
@@ -43,6 +44,7 @@ internal fun AppShell(model: ShellViewModel, state: ShellState, haptics: RcHapti
     CompositionLocalProvider(
         LocalAppServices provides model.services,
         LocalNavigator provides navigator,
+        LocalStepUp provides model.services.stepUp,
         LocalRcOverlays provides overlays,
         LocalBoardStyle provides state.board,
         LocalRcHaptics provides haptics,
@@ -72,6 +74,7 @@ internal fun AppShell(model: ShellViewModel, state: ShellState, haptics: RcHapti
             OverlayHost(overlays, aboveTabs = tabsVisible)
         }
         navigator.sheet?.let { route -> RouteSheet(route, model, state) }
+        model.screens.layers.forEach { it() }
     }
 
     LaunchedEffect(model) {
@@ -102,6 +105,7 @@ internal fun AppShell(model: ShellViewModel, state: ShellState, haptics: RcHapti
 /** Under the top bar: a notice of the server, or a newer version of the app. Never over a game, which has no top bar. */
 @Composable
 private fun ShellBanners(model: ShellViewModel, state: ShellState) {
+    model.screens.notices.forEach { it() }
     val notice = remember(state.notice) {
         state.notice?.banner(Instant.ofEpochMilli(model.services.clock.nowMillis()), ZoneId.systemDefault())
     }

@@ -42,6 +42,9 @@ interface Navigator {
 
     /** Leaves the app: the browser, the mail app, a store page. */
     fun openSystemURL(url: String)
+
+    /** Where the person wanted to go when the app asked them to sign in. The app opens it after the sign-in. */
+    val routeAfterSignIn: AppRoute? get() = null
 }
 
 val LocalNavigator: ProvidableCompositionLocal<Navigator> =
@@ -68,3 +71,6 @@ fun OnTabReselected(action: suspend () -> Unit) {
         latest()
     }
 }
+
+/** True inside the first screen of a stack: there is nothing to go back to, so it draws no X and no arrow. */
+val LocalIsFirstScreen: ProvidableCompositionLocal<Boolean> = staticCompositionLocalOf { false }

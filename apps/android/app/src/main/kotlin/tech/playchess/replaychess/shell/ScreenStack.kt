@@ -37,6 +37,7 @@ import androidx.navigation3.scene.Scene
 import androidx.navigation3.ui.NavDisplay
 import androidx.navigationevent.NavigationEvent
 import tech.playchess.replaychess.core.data.model.MeUser
+import tech.playchess.replaychess.core.data.nav.LocalIsFirstScreen
 import tech.playchess.replaychess.core.data.nav.ScreenRegistry
 import tech.playchess.replaychess.core.data.route.AppRoute
 import tech.playchess.replaychess.core.data.route.RouteChrome
@@ -98,7 +99,7 @@ private fun ScreenFrame(
     }
     val background = Modifier.fillMaxSize().background(RcTheme.colors.bg)
     if (route.chrome == RouteChrome.Immersive) {
-        Box(background) { body() }
+        CompositionLocalProvider(LocalIsFirstScreen provides (navigator.below(entry) == null)) { Box(background) { body() } }
         return
     }
     val bar = remember { RcTopBarState() }

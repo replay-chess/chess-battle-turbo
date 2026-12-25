@@ -75,7 +75,10 @@ class AppNavigator(private val links: RouteParser, saved: String? = null) : Navi
     private var decided = state.decided
 
     /** Where to go when the gate opens. */
-    private var waiting: AppRoute? = state.waiting
+    private var waiting: AppRoute? by mutableStateOf(state.waiting)
+
+    override val routeAfterSignIn: AppRoute?
+        get() = if (gate == Gate.SignedOut) wanted() else null
 
     private val outside = Channel<LinkTarget>(Channel.BUFFERED)
 
@@ -181,7 +184,7 @@ class AppNavigator(private val links: RouteParser, saved: String? = null) : Navi
         val asked = if (decided) null else current.route.takeIf { it != AppRoute.Home }
         decided = true
         if (gate == this.gate && (gate == Gate.Open || gateStack.isNotEmpty())) return
-        val wanted = waiting ?: asked ?: gateStack.asReversed().firstNotNullOfOrNull { it.route.returnTo }?.let(links::route)
+        val wanted = asked?.takeIf { waiting == null } ?: wanted()
         val wasOpen = this.gate == Gate.Open
         this.gate = gate
         sheet = null
@@ -239,6 +242,9 @@ class AppNavigator(private val links: RouteParser, saved: String? = null) : Navi
         Gate.Onboarding -> route is AppRoute.Onboarding || route is AppRoute.Help || route is AppRoute.Contact ||
             route is AppRoute.Legal || route is AppRoute.SettingsDetail && route.section in OPEN_SETTINGS
     }
+
+    private fun wanted(): AppRoute? =
+        waiting ?: gateStack.asReversed().firstNotNullOfOrNull { it.route.returnTo }?.let(links::route)
 
     private fun currentStack(): SnapshotStateList<StackEntry> = if (gate == Gate.Open) stacks.getValue(tab) else gateStack
 
