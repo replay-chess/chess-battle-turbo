@@ -88,7 +88,14 @@ export const LEGACY_ROUTES: readonly LegacyRoute[] = [
   // P10-WP3A test hooks (dev-push-sink, dev-notifications): 404 without testHooksEnabled() and x-e2e-token (the sink's
   // push POST needs only testHooksEnabled(): the worker is the caller).
   { file: "app/api/dev/push-sink/[token]/route.ts", method: "GET", anonymous: 404, signedInNonAdmin: 404, owner: "P10 WP3A (test hook)" },
-  { file: "app/api/dev/push-sink/[token]/route.ts", method: "POST", anonymous: 404, signedInNonAdmin: 404, owner: "P10 WP3A (test hook)" },
+  {
+    file: "app/api/dev/push-sink/[token]/route.ts",
+    method: "POST",
+    anonymous: 404,
+    signedInNonAdmin: 404,
+    owner: "P10 WP3A (test hook)",
+    alsoAccept: [{ status: 410, when: "test hooks on (the e2e build): an unknown sink token is gone" }],
+  },
   { file: "app/api/dev/notifications/route.ts", method: "GET", anonymous: 404, signedInNonAdmin: 404, owner: "P10 WP3A (test hook)" },
   // P12 test hooks TH-1, TH-2 (phase-12 plan §7.12): 404 without testHooksEnabled() and x-e2e-token, always in production.
   { file: "app/api/test/tournaments/[slug]/time/route.ts", method: "POST", anonymous: 404, signedInNonAdmin: 404, owner: "P12-C2 (test hook)" },
