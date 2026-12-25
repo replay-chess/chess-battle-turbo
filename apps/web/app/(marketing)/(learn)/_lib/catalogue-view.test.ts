@@ -84,7 +84,7 @@ describe("JSON-LD", () => {
   it("S6 Person with a Wikipedia sameAs, S2 CreativeWork about both players", () => {
     const p = v.legendJsonLd({ slug: "paul-morphy", name: "Paul Morphy", description: "American prodigy.", birthYear: 1837, deathYear: 1884, nationality: "American", image: null });
     assert.equal(p["@type"], "Person");
-    assert.equal(p.url, "https://www.playchess.tech/legends/paul-morphy");
+    assert.equal(p.url, "https://shatranj.tech/legends/paul-morphy");
     assert.deepEqual(p.sameAs, ["https://en.wikipedia.org/wiki/Paul_Morphy"]);
     assert.equal(p.birthDate, "1837");
     const c = v.positionJsonLd({ slug: "kasparov-topalov-1999", white: "Garry Kasparov", black: "Veselin Topalov", event: "Wijk aan Zee", year: 1999, blurb: null, label: "Kasparov vs Topalov, Wijk aan Zee 1999. White to move." });
@@ -94,9 +94,9 @@ describe("JSON-LD", () => {
   });
   it("breadcrumbs and collections carry absolute URLs", () => {
     const b = v.breadcrumbJsonLd([{ name: "Home", path: "/" }, { name: "Legends", path: "/legends" }]);
-    assert.equal(b.itemListElement[1]!.item, "https://www.playchess.tech/legends");
+    assert.equal(b.itemListElement[1]!.item, "https://shatranj.tech/legends");
     const col = v.collectionJsonLd({ name: "Legends", description: "d", path: "/legends", items: [{ name: "Paul Morphy", path: "/legends/paul-morphy" }] });
     assert.equal(col.mainEntity.numberOfItems, 1);
-    assert.equal(col.mainEntity.itemListElement[0]!.url, "https://www.playchess.tech/legends/paul-morphy");
+    assert.equal(col.mainEntity.itemListElement[0]!.url, "https://shatranj.tech/legends/paul-morphy");
   });
 });

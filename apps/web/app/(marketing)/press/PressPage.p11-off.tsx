@@ -6,6 +6,8 @@ import { Footer } from "@/app/components/Footer";
 import { CopyButton } from "./CopyButton";
 import { LegacyPublicPage } from "@/components/marketing/LegacyPublicPage";
 import { BILLING_PLANS, formatPrice } from "@/lib/billing/plans";
+import { publicHost } from "@/lib/public-origin";
+import { SUPPORT_INBOX } from "@/lib/support-inbox";
 
 // The catalogue prices (never hard-coded: they change with the catalogue).
 const MONTHLY = formatPrice(BILLING_PLANS.monthly.priceCents);
@@ -23,7 +25,7 @@ const FACTS = [
   { label: "Source", value: "Open source, MIT — github.com/replay-chess/chess-battle-turbo" },
   { label: "Catalogue", value: "50+ chess legends · 3,600+ ECO-coded openings" },
   { label: "Pricing", value: `Free · Player plan ${MONTHLY}/month or ${YEARLY}/year` },
-  { label: "Press contact", value: "hello@playchess.tech" },
+  { label: "Press contact", value: SUPPORT_INBOX },
 ];
 
 const BOILERPLATE = {
@@ -109,7 +111,7 @@ function LegacyPressPage() {
           >
             Everything you need to write about or list ReplayChess: facts, boilerplate you can
             paste, logos, and the trailer. Nothing here needs permission — use it as is, and
-            link to <span className="text-cb-text-secondary">www.playchess.tech</span>.
+            link to <span className="text-cb-text-secondary">{publicHost()}</span>.
           </p>
         </div>
 
@@ -246,8 +248,8 @@ function LegacyPressPage() {
                 <a href="https://x.com/anaestheticdev" target="_blank" rel="noopener noreferrer" className="hover:text-cb-text">
                   x.com/anaestheticdev
                 </a>
-                <a href="mailto:hello@playchess.tech" className="hover:text-cb-text">
-                  hello@playchess.tech
+                <a href={`mailto:${SUPPORT_INBOX}`} className="hover:text-cb-text">
+                  {SUPPORT_INBOX}
                 </a>
                 <Link href="/blog/author/rohit-pandit" className="hover:text-cb-text">
                   Articles

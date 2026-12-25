@@ -28,6 +28,7 @@ import {
   Info,
   Plus,
 } from "lucide-react";
+import { publicOrigin } from "@/lib/public-origin";
 
 interface BreadcrumbItem {
   label: string;
@@ -339,7 +340,7 @@ export const Breadcrumbs = ({ currentLabel }: { currentLabel?: string }) => {
       "@type": "ListItem",
       position: index + 1,
       name: crumb.label,
-      item: `https://www.playchess.tech${crumb.href}`,
+      item: `${publicOrigin()}${crumb.href}`,
     })),
   };
 

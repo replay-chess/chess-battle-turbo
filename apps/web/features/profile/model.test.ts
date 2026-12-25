@@ -79,7 +79,7 @@ describe("profile labels and links", () => {
     assert.equal(gameHref({ ref: "cabc" }, "other"), "/game/cabc");
     assert.equal(gameHref({ ref: "cabc" }, "guest"), "/sign-in?redirect_url=%2Fgame%2Fcabc");
     assert.equal(challengeHref("martin_k"), "/play?tab=friend&opponent=martin_k");
-    assert.equal(profileLink("martin_k"), "https://playchess.tech/@martin_k");
+    assert.equal(profileLink("martin_k"), "https://shatranj.tech/@martin_k");
     assert.equal(h2hLine({ w: 3, d: 1, l: 2, recent: [], last: null }), "3 Wins 1 Draw 2 Losses");
     assert.equal(h2hLine({ w: 1, d: 0, l: 1, recent: [], last: null }), "1 Win 0 Draws 1 Loss");
     assert.equal(signed(38), "+38");

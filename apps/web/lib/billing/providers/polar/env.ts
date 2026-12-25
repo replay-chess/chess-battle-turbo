@@ -13,7 +13,7 @@
 // returning buyers to the production site, APP_ENV disagreeing with the Vercel deployment (polarServerProblems), or an
 // override outside a test build throws BillingConfigError at first use: the routes answer 503, the webhook refuses
 // deliveries.
-import { BASE_URL } from "../../../seo";
+import { PRODUCTION_ORIGIN } from "../../../public-origin";
 import { BillingConfigError } from "../types";
 
 type Env = Readonly<Record<string, string | undefined>>;
@@ -64,8 +64,12 @@ export function polarBaseOverride(env: Env): string | null {
   return `${url.origin}${url.pathname}`.replace(/\/+$/, "");
 }
 
-/** The production site's hosts (lib/seo BASE_URL and its apex): a sandbox server must never take payments there. */
-export const PRODUCTION_HOSTS: ReadonlySet<string> = new Set([new URL(BASE_URL).hostname, new URL(BASE_URL).hostname.replace(/^www\./, "")]);
+/**
+ * The production site's hosts (lib/public-origin PRODUCTION_ORIGIN, apex and www): a sandbox server must never take
+ * payments there. A constant, not the deployment's own URL (fix-r22 B: on dev that URL is the dev site).
+ */
+const PRODUCTION_HOST = new URL(PRODUCTION_ORIGIN).hostname;
+export const PRODUCTION_HOSTS: ReadonlySet<string> = new Set([PRODUCTION_HOST, `www.${PRODUCTION_HOST}`]);
 
 function hostOf(raw: string | undefined): string | null {
   const v = raw?.trim();

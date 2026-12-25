@@ -41,12 +41,13 @@ export type LaunchEdgeRow = {
 /** A readable name per host key (test titles). */
 export const LAUNCH_EDGE_HOSTS: Readonly<Record<LaunchEdgeHost, string>> = {
   next: "next.playchess.tech",
-  www: "www.playchess.tech",
-  apex: "playchess.tech",
+  // fix-r22: production moved to shatranj.tech (the apex is the canonical host; Vercel redirects www to it).
+  www: "www.shatranj.tech",
+  apex: "shatranj.tech",
   vercel: "replay-chess-git-launch-replaychess007.vercel.app",
   nextFqdn: "next.playchess.tech.",
   nextForged: "next.playchess.tech (x-forwarded-host www)",
-  wwwThenNext: "www.playchess.tech, next.playchess.tech",
+  wwwThenNext: "www.shatranj.tech, next.playchess.tech",
 };
 
 /**
@@ -56,25 +57,25 @@ export const LAUNCH_EDGE_HOSTS: Readonly<Record<LaunchEdgeHost, string>> = {
  */
 export const LAUNCH_EDGE_REQUEST_HEADERS: Readonly<Record<LaunchEdgeHost, Readonly<Record<string, string>>>> = {
   next: { "x-forwarded-host": "next.playchess.tech" },
-  www: { "x-forwarded-host": "www.playchess.tech" },
-  apex: { "x-forwarded-host": "playchess.tech" },
+  www: { "x-forwarded-host": "www.shatranj.tech" },
+  apex: { "x-forwarded-host": "shatranj.tech" },
   vercel: { "x-forwarded-host": "replay-chess-git-launch-replaychess007.vercel.app" },
   nextFqdn: { host: "next.playchess.tech." },
-  nextForged: { host: "next.playchess.tech", "x-forwarded-host": "www.playchess.tech" },
-  wwwThenNext: { "x-forwarded-host": "www.playchess.tech, next.playchess.tech" },
+  nextForged: { host: "next.playchess.tech", "x-forwarded-host": "www.shatranj.tech" },
+  wwwThenNext: { "x-forwarded-host": "www.shatranj.tech, next.playchess.tech" },
 };
 
 /** Hosts that must carry `X-Robots-Tag: noindex` on a production build (plan §7.1 R5). */
 export const NOINDEX_IN_PRODUCTION: Readonly<Record<LaunchEdgeHost, boolean>> = {
   next: true,
   vercel: true,
-  www: false,
+  // fix-r22: only the public host (NEXT_PUBLIC_SITE_URL's, shatranj.tech) is canonical; www is not (Vercel redirects it
+  // to the apex before the app), so a request that names www first carries noindex too.
+  www: true,
   apex: false,
   nextFqdn: true,
-  // noindex follows the forwarded host (lib/launch/canonical-host.ts requestHostOf): a forged forwarded www on the lane
-  // does not add it here, and needs not: the gate answers that request with its own noindex 404.
-  nextForged: false,
-  wwwThenNext: false,
+  nextForged: true,
+  wwwThenNext: true,
 };
 
 export const LAUNCH_EDGE_ROWS: readonly LaunchEdgeRow[] = [

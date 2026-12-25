@@ -21,13 +21,13 @@ const NOW = new Date("2026-11-18T10:00:00Z");
 describe("catalogueSitemaps (robots.txt)", () => {
   it("off: today's two sitemaps; on: plus the positions sitemap", () => {
     assert.deepEqual(catalogueSitemaps(false), [
-      "https://www.playchess.tech/sitemap-legends.xml",
-      "https://www.playchess.tech/sitemap-openings.xml",
+      "https://shatranj.tech/sitemap-legends.xml",
+      "https://shatranj.tech/sitemap-openings.xml",
     ]);
     assert.deepEqual(catalogueSitemaps(true), [
-      "https://www.playchess.tech/sitemap-legends.xml",
-      "https://www.playchess.tech/sitemap-openings.xml",
-      "https://www.playchess.tech/sitemap-positions.xml",
+      "https://shatranj.tech/sitemap-legends.xml",
+      "https://shatranj.tech/sitemap-openings.xml",
+      "https://shatranj.tech/sitemap-positions.xml",
     ]);
   });
 });
@@ -35,8 +35,8 @@ describe("catalogueSitemaps (robots.txt)", () => {
 describe("slug-mode entries", () => {
   it("legends: one /legends/<slug> per visible card", () => {
     assert.deepEqual(legendSitemapEntries([{ slug: "paul-morphy" }, { slug: "garry-kasparov" }]), [
-      { loc: "https://www.playchess.tech/legends/paul-morphy", changefreq: "monthly", priority: 0.7 },
-      { loc: "https://www.playchess.tech/legends/garry-kasparov", changefreq: "monthly", priority: 0.7 },
+      { loc: "https://shatranj.tech/legends/paul-morphy", changefreq: "monthly", priority: 0.7 },
+      { loc: "https://shatranj.tech/legends/garry-kasparov", changefreq: "monthly", priority: 0.7 },
     ]);
   });
 
@@ -48,7 +48,7 @@ describe("slug-mode entries", () => {
       { slug: "amar-opening", eco: "A00", name: "Amar Opening", isMainline: true, hasExplanation: false },
     ];
     assert.deepEqual(
-      openingSitemapEntries(rows).map((e) => [e.loc.replace("https://www.playchess.tech", ""), e.priority]),
+      openingSitemapEntries(rows).map((e) => [e.loc.replace("https://shatranj.tech", ""), e.priority]),
       [
         ["/openings/amar-opening", 0.6],
         ["/openings/sicilian-defense", 0.6],
@@ -68,7 +68,7 @@ describe("slug-mode entries", () => {
       { slug: "featured-position", verified: true, availableFrom: null, practiceOrder: null },
     ];
     assert.deepEqual(
-      positionSitemapEntries(rows, NOW).map((e) => [e.loc.replace("https://www.playchess.tech", ""), e.priority]),
+      positionSitemapEntries(rows, NOW).map((e) => [e.loc.replace("https://shatranj.tech", ""), e.priority]),
       [
         ["/legends/positions/kasparov-topalov-1999", 0.8],
         ["/legends/positions/opera-game", 0.8],
@@ -81,24 +81,24 @@ describe("slug-mode entries", () => {
 describe("renderSitemap + parseSitemapXml", () => {
   it("is well-formed sitemap XML and escapes", () => {
     const entries: SitemapEntry[] = [
-      { loc: "https://www.playchess.tech/legends/paul-morphy", changefreq: "monthly", priority: 0.7 },
-      { loc: "https://www.playchess.tech/openings/x?a=1&b=<2>", lastmod: new Date("2026-01-02T03:04:05Z"), priority: 0.5 },
+      { loc: "https://shatranj.tech/legends/paul-morphy", changefreq: "monthly", priority: 0.7 },
+      { loc: "https://shatranj.tech/openings/x?a=1&b=<2>", lastmod: new Date("2026-01-02T03:04:05Z"), priority: 0.5 },
     ];
     assert.deepEqual(parseSitemapXml(renderSitemap(entries)), [
-      { loc: "https://www.playchess.tech/legends/paul-morphy", priority: 0.7, lastmod: undefined },
-      { loc: "https://www.playchess.tech/openings/x?a=1&b=<2>", priority: 0.5, lastmod: "2026-01-02T03:04:05.000Z" },
+      { loc: "https://shatranj.tech/legends/paul-morphy", priority: 0.7, lastmod: undefined },
+      { loc: "https://shatranj.tech/openings/x?a=1&b=<2>", priority: 0.5, lastmod: "2026-01-02T03:04:05.000Z" },
     ]);
     assert.deepEqual(parseSitemapXml(renderSitemap([])), []);
   });
 
   it("rejects anything that is not the protocol's structure", () => {
-    const ok = renderSitemap([{ loc: "https://www.playchess.tech/legends/paul-morphy", priority: 0.7 }]);
+    const ok = renderSitemap([{ loc: "https://shatranj.tech/legends/paul-morphy", priority: 0.7 }]);
     for (const bad of [
       ok.replace('<?xml version="1.0" encoding="UTF-8"?>', ""),
       ok.replace("</urlset>", ""),
       ok.replace("<url>", "<url><foo/>"),
       ok.replace("<priority>0.7</priority>", "<priority>1.5</priority>"),
-      ok.replace("<loc>https://www.playchess.tech/legends/paul-morphy</loc>", "<loc>https://x/a&b</loc>"),
+      ok.replace("<loc>https://shatranj.tech/legends/paul-morphy</loc>", "<loc>https://x/a&b</loc>"),
       ok.replace("</url>", "</url><url><loc>x</loc><priority>0.5</priority><changefreq>monthly</changefreq></url>"),
       ok.replace("sitemaps.org/schemas/sitemap/0.9", "example.com/other"),
     ]) {
@@ -124,8 +124,8 @@ describe("drillSitemapEntries (seo-r1)", () => {
     assert.deepEqual(
       drillSitemapEntries(rows).map((e) => [e.loc, e.priority, e.lastmod]),
       [
-        ["https://www.playchess.tech/learn/openings/drill/italian-game", 0.6, undefined],
-        ["https://www.playchess.tech/learn/openings/drill/ruy-lopez", 0.6, undefined],
+        ["https://shatranj.tech/learn/openings/drill/italian-game", 0.6, undefined],
+        ["https://shatranj.tech/learn/openings/drill/ruy-lopez", 0.6, undefined],
       ],
     );
     assert.deepEqual(parseSitemapXml(renderSitemap(drillSitemapEntries(rows))).length, 2);

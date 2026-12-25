@@ -21,6 +21,7 @@ import { usePrefs, useSetPref } from "@/lib/prefs/store";
 import { trackSettings } from "@/features/settings/telemetry";
 import { readPushEnv } from "./push-state";
 import { requestPermission, subscribeDevice, type DeviceSubscription } from "./subscribe";
+import { publicHost } from "@/lib/public-origin";
 
 export type PromptState = "ask" | "waiting" | "denied" | "ios_install_first";
 export const PROMPT_STATES = ["ask", "waiting", "granted", "denied", "ios_install_first"] as const;
@@ -187,7 +188,7 @@ export function NotifPromptDialog({ entry, vapidPublicKey, tournaments, onClose,
           </>
         ) : state === "denied" ? (
           <>
-            <p className="m-0 text-sm text-cb-text-soft">Your browser is blocking notifications from playchess.tech. To turn them back on:</p>
+            <p className="m-0 text-sm text-cb-text-soft">Your browser is blocking notifications from {publicHost()}. To turn them back on:</p>
             <ol className="m-0 list-decimal space-y-1.5 pl-5 text-body">
               <li>Click the lock or settings icon left of the address.</li>
               <li>Find Notifications and choose Allow.</li>

@@ -192,7 +192,7 @@ describe("copy", () => {
     // Short enough for the delete dialog at 1280 × 800 @125 % (verify-2 M7: the longer note overflowed by 1 px).
     assert.ok(DELETE_REFUND_NOTE.length <= 100, `${DELETE_REFUND_NOTE.length} characters`);
     assert.doesNotMatch(DELETE_REFUND_NOTE, /no refund/i);
-    assert.equal(C.usernameRow("knightowl_88"), "playchess.tech/@knightowl_88 · you can change it once every 30 days");
+    assert.equal(C.usernameRow("knightowl_88"), "shatranj.tech/@knightowl_88 · you can change it once every 30 days");
     assert.equal(C.resendIn(45), "Resend in 0:45");
     assert.equal(shortDate("2026-11-09T10:00:00.000Z", FMT), "9 Nov");
     assert.equal(shortDate("not a date", FMT), "");

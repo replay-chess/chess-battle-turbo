@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { prisma } from "@/lib/prisma";
 import { PositionPageClient } from "./PositionPageClient";
+import { BASE_URL } from "@/lib/seo";
 
 interface Props {
   params: Promise<{ referenceId: string }>;
@@ -28,11 +29,11 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
     return {
       title,
       description,
-      alternates: { canonical: `https://www.playchess.tech/position/${referenceId}?type=opening` },
+      alternates: { canonical: `${BASE_URL}/position/${referenceId}?type=opening` },
       openGraph: {
         title,
         description,
-        url: `https://www.playchess.tech/position/${referenceId}?type=opening`,
+        url: `${BASE_URL}/position/${referenceId}?type=opening`,
         siteName: "ReplayChess",
         images: [{ url: ogImageUrl, width: 1200, height: 630, alt: opening.name }],
         type: "website",
@@ -69,11 +70,11 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
   return {
     title,
     description,
-    alternates: { canonical: `https://www.playchess.tech/position/${referenceId}` },
+    alternates: { canonical: `${BASE_URL}/position/${referenceId}` },
     openGraph: {
       title,
       description,
-      url: `https://www.playchess.tech/position/${referenceId}`,
+      url: `${BASE_URL}/position/${referenceId}`,
       siteName: "ReplayChess",
       images: [{ url: ogImageUrl, width: 1200, height: 630, alt: title }],
       type: "website",

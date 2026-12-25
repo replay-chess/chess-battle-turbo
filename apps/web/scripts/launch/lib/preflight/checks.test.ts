@@ -324,11 +324,11 @@ describe("local file rules", () => {
   });
 
   it("P6 provider: the production deployment's own env (read from the hosting project) passes the app's guard (security review L2)", () => {
-    const good = { APP_ENV: "production", POLAR_SERVER: "production", BILLING_RETURN_ORIGIN: "https://www.playchess.tech" };
+    const good = { APP_ENV: "production", POLAR_SERVER: "production", BILLING_RETURN_ORIGIN: "https://shatranj.tech" };
     assert.equal(judgeDeploymentEnv(good, []).status, "pass", judgeDeploymentEnv(good, []).detail);
     assert.equal(judgeDeploymentEnv({ NEXT_PUBLIC_APP_ENV: "production", POLAR_SERVER: "production" }, []).status, "pass", "no return origin: the canonical site");
     // The scenario of the review: APP_ENV missing on the production project, "fixed" with the sandbox.
-    const missing = judgeDeploymentEnv({ POLAR_SERVER: "sandbox", BILLING_RETURN_ORIGIN: "https://www.playchess.tech" }, []);
+    const missing = judgeDeploymentEnv({ POLAR_SERVER: "sandbox", BILLING_RETURN_ORIGIN: "https://shatranj.tech" }, []);
     assert.equal(missing.status, "fail");
     assert.match(missing.detail, /APP_ENV=production/);
     assert.match(missing.detail, /sandbox/);

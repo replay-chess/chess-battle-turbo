@@ -26,6 +26,7 @@ import { rawDb } from "@/lib/games/snapshot.server";
 import { prisma } from "@/lib/prisma";
 import { dehydrateFor, getServerQueryClient } from "@/lib/query/server";
 import { presenceTicketFor } from "@/lib/services/players-route";
+import { BASE_URL } from "@/lib/seo";
 
 type Params = Promise<{ username: string }>;
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
@@ -47,7 +48,7 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
   return {
     title: u ? `@${u}` : "Player",
     robots: { index: false, follow: false },
-    ...(u ? { alternates: { canonical: `https://playchess.tech/@${u}` } } : {}),
+    ...(u ? { alternates: { canonical: `${BASE_URL}/@${u}` } } : {}),
   };
 }
 
