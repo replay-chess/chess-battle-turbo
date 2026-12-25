@@ -2,7 +2,7 @@
 // review's `?m=2` reload). A failed chunk load is retried at 0.5 / 1.5 / 3 s before it is reported; other errors are not.
 import assert from "node:assert/strict";
 import { describe, it, test } from "node:test";
-import { CHUNK_RETRY_DELAYS_MS, CHUNK_SCRIPT_GUARD, installChunkRetry, isChunkLoadError, retryingChunkLoader } from "./chunk-retry";
+import { CHUNK_RETRY_DELAYS_MS, CHUNK_SCRIPT_GUARD, installChunkRetry, isChunkLoadError, retryingChunkLoader, retryUrl } from "./chunk-retry";
 
 const chunkError = (id: number) => Object.assign(new Error(`Loading chunk ${id} failed.\n(error: http://x/_next/static/chunks/${id}.js)`), { name: "ChunkLoadError" });
 
@@ -101,4 +101,31 @@ test("a chunk that fails while offline is asked for again when the browser is ba
   wake();
   assert.equal(await p, "chunk");
   assert.deepEqual(waits, [], "the offline wait used no retry");
+});
+
+// fix-r21 B (webkit-iphone): WebKit never asks the network again for a script URL that failed in the document, so each
+// retry loads the chunk under a fresh URL.
+test("each retry is told its try number; the retry URL carries ?rc-retry=<n>", async () => {
+  const attempts: [string | number, number][] = [];
+  let calls = 0;
+  const load = retryingChunkLoader(
+    async () => {
+      calls += 1;
+      if (calls < 3) throw Object.assign(new Error("Loading chunk 27335 failed."), { name: "ChunkLoadError" });
+      return "ok";
+    },
+    [1, 1, 1],
+    async () => {},
+    undefined,
+    (id, n) => attempts.push([id, n]),
+  );
+  assert.equal(await load(27335), "ok");
+  assert.deepEqual(attempts, [
+    [27335, 0],
+    [27335, 1],
+    [27335, 2],
+  ]);
+  assert.equal(retryUrl("static/chunks/27335.9cc4.js", 0), "static/chunks/27335.9cc4.js", "the first load is untouched");
+  assert.equal(retryUrl("static/chunks/27335.9cc4.js", 2), "static/chunks/27335.9cc4.js?rc-retry=2");
+  assert.equal(retryUrl("static/chunks/a.js?dpl=x", 1), "static/chunks/a.js?dpl=x&rc-retry=1");
 });

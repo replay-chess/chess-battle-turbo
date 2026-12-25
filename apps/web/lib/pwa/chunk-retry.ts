@@ -44,6 +44,14 @@ export const CHUNK_SCRIPT_GUARD =
 
 type EnsureChunk = ((chunkId: string | number) => Promise<unknown>) & { rcRetry?: true };
 
+/**
+ * fix-r21 B (webkit-iphone chunk-retry.spec): WebKit answers a second `<script>` for a URL whose load failed earlier in
+ * the document with an immediate error and no request (route abort, a network error or a 503 alike), so a retry with
+ * the same URL could never recover there; Chromium asks the network again. Each retry therefore loads the chunk under
+ * a new URL, `?rc-retry=<n>` (the server ignores the query; the worker's cache key differs, so it goes to the network).
+ */
+export const retryUrl = (file: string, attempt: number): string => (attempt > 0 ? `${file}${file.includes("?") ? "&" : "?"}rc-retry=${attempt}` : file);
+
 /** webpack's chunk-load rejection (JS or CSS), by name or message. */
 export function isChunkLoadError(err: unknown): boolean {
   if (!err || typeof err !== "object") return false;
@@ -57,10 +65,14 @@ export function retryingChunkLoader(
   delays: readonly number[] = CHUNK_RETRY_DELAYS_MS,
   wait: (ms: number) => Promise<unknown> = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
   gate?: OnlineGate,
+  /** fix-r21 B: told before every load which try it is (0 first), so the next load can use a fresh URL. */
+  onAttempt?: (chunkId: string | number, attempt: number) => void,
 ): EnsureChunk {
   const wrapped: EnsureChunk = async (chunkId) => {
+    let tries = 0;
     for (let attempt = 0; ; attempt++) {
       try {
+        onAttempt?.(chunkId, tries++);
         return await load(chunkId);
       } catch (err) {
         if (gate && isChunkLoadError(err) && !gate.online()) {
@@ -79,7 +91,8 @@ export function retryingChunkLoader(
 }
 
 // webpack's runtime require in the browser bundle (a free variable webpack provides; undefined under tsx/node).
-declare const __webpack_require__: { e?: EnsureChunk } | undefined;
+type LoadScript = (url: string, done: (event: unknown) => void, key?: string, chunkId?: string | number) => void;
+declare const __webpack_require__: { e?: EnsureChunk; l?: LoadScript } | undefined;
 
 /** Wraps the browser bundle's chunk loader once. Returns whether the retries are in place. */
 export function installChunkRetry(): boolean {
@@ -88,12 +101,17 @@ export function installChunkRetry(): boolean {
   const ensure = runtime?.e;
   if (typeof ensure !== "function") return false;
   if (ensure.rcRetry) return true;
+  // fix-r21 B: webpack's script loader (`.l(url, done, key, chunkId)`); a retry's script gets `?rc-retry=<n>` (retryUrl).
+  // (Not `.u`: Next escapes the file name it returns, so a query there became part of the path.)
+  const tryOf: Record<string, number> = {};
+  const loadScript = runtime.l;
+  if (loadScript) runtime.l = (url, done, key, chunkId) => loadScript(retryUrl(url, tryOf[chunkId ?? ""] ?? 0), done, key, chunkId);
   runtime.e = retryingChunkLoader(ensure, CHUNK_RETRY_DELAYS_MS, undefined, {
     online: () => navigator.onLine !== false,
     whenOnline: () =>
       navigator.onLine !== false
         ? Promise.resolve()
         : new Promise<void>((resolve) => window.addEventListener("online", () => resolve(), { once: true })),
-  });
+  }, (chunkId, attempt) => (tryOf[chunkId] = attempt));
   return true;
 }

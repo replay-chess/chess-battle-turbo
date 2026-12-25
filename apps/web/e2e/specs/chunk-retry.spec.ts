@@ -13,9 +13,12 @@ import { expect, test } from "../fixtures/console-guard";
  * legacy page is still served at its rewrite target /legacy/openings until its parity gate (phase-08 plan §13.4).
  */
 const LARGE_APP_PAGE = "/legacy/openings";
-const LAZY_CHUNK = /\/_next\/static\/chunks\/\d+\.[0-9a-f]+\.js$/;
+// fix-r21 B: a retry loads the chunk as `…js?rc-retry=<n>` (lib/pwa/chunk-retry.ts retryUrl: WebKit never asks the network
+// again for a script URL that failed in the document), so the patterns allow that query and compare files by path.
+const LAZY_CHUNK = /\/_next\/static\/chunks\/\d+\.[0-9a-f]+\.js(?:\?rc-retry=\d+)?$/;
+const fileOf = (url: string) => url.split("?")[0]!;
 /** The `(app)` route group's layout chunk: one the first paint's RSC payload makes the App Router load at hydration. */
-const ROUTE_CHUNK = /\/_next\/static\/chunks\/app\/\(app\)\/layout-[0-9a-f]+\.js$/;
+const ROUTE_CHUNK = /\/_next\/static\/chunks\/app\/\(app\)\/layout-[0-9a-f]+\.js(?:\?rc-retry=\d+)?$/;
 
 test.describe("lazy chunk retry", { tag: ["@p1", "@smoke", "@local-only"] }, () => {
   test("the first load of a lazy chunk fails; it is fetched again and nothing is reported", async ({ page }) => {
@@ -31,11 +34,11 @@ test.describe("lazy chunk retry", { tag: ["@p1", "@smoke", "@local-only"] }, () 
       await route.continue();
     });
     page.on("requestfinished", (r) => {
-      if (LAZY_CHUNK.test(r.url())) loaded.push(r.url());
+      if (LAZY_CHUNK.test(r.url())) loaded.push(fileOf(r.url()));
     });
     await page.goto("/legends", { waitUntil: "load" });
     await expect.poll(() => aborted, { timeout: 30_000, message: "a lazy chunk was requested" }).not.toBeNull();
-    await expect.poll(() => loaded.includes(aborted!), { timeout: 30_000, message: "the aborted chunk loads on retry" }).toBe(true);
+    await expect.poll(() => loaded.includes(fileOf(aborted!)), { timeout: 30_000, message: "the aborted chunk loads on retry" }).toBe(true);
   });
 
   // regression: webkit-route-chunk-abort (CI 43637337703, webkit-iphone review-walkthrough ?m=2 reload: "ChunkLoadError:

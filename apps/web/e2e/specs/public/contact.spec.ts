@@ -38,7 +38,8 @@ async function withDb<T>(fn: (db: import("@repo/db").PrismaClient) => Promise<T>
  * gate applied the chunk is never requested and this does nothing.
  */
 async function noBotIdClient(page: Page): Promise<void> {
-  await page.route("**/_next/static/chunks/**/*.js", async (route) => {
+  // `*.js*`: a chunk retry asks for `…js?rc-retry=<n>` (lib/pwa/chunk-retry.ts, fix-r21 B), which must be cut too.
+  await page.route("**/_next/static/chunks/**/*.js*", async (route) => {
     const res = await route.fetch();
     const body = await res.text();
     if (body.includes("x-is-human") && body.includes("a-4-a")) await route.abort();
