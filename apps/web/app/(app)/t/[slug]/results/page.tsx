@@ -14,6 +14,7 @@ import { arenaAccessFor, getMyResults, getResults, getTournamentSnapshot } from 
 import { RealtimeBoot } from "@/lib/realtime/RealtimeBoot";
 import { createMetadata } from "@/lib/seo";
 import { resultsRedirect, tournamentSocketToken, tournamentsV3For, tournamentViewerOf } from "@/features/tournaments/pages.server";
+import { resultsIndexable } from "@/features/tournaments/routing";
 import { ResultsScreen } from "@/features/tournaments/screens/ResultsScreen";
 
 export const dynamic = "force-dynamic";
@@ -27,7 +28,8 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
   // Only a public arena's results are indexable (§11.2, O12-6): an invite-only arena is unlisted (D12-8), so its
   // results page (and the winner's name in its description) stays out of search engines. fix-r17 F3: its name is never
   // in the metadata either (the metadata does not know the viewer's access).
-  const listed = snapshot?.tournament.visibility === "public";
+  const finished = !!results && results !== "not_finished";
+  const listed = resultsIndexable(snapshot?.tournament.visibility, finished);
   const done = listed && results && results !== "not_finished" ? results : null;
   return createMetadata({
     title: done ? `${done.tournament.name} Results` : "Tournament Results",
@@ -35,7 +37,7 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
       ? `Final standings of ${done.tournament.name}: ${done.tournament.players} players, won by ${done.podium[0]?.player.displayName ?? "the top scorer"}.`
       : "Final standings of an arena tournament on ReplayChess.",
     path: tournamentResultsPath(slug),
-    noIndex: !done || !listed,
+    noIndex: !listed,
   });
 }
 

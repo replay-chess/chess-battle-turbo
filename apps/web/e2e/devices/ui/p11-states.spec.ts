@@ -80,7 +80,13 @@ export const P11_BOARDS: Board[] = [
   {
     board: "V3Pricing",
     device: "desktop",
-    states: pricing(["logged_out", "logged_in", "required", "member", "checkout_failed", "legacy", "trial_used"]),
+    // fix-r20 item 12: the board's `legacy` (a member on a plan the catalogue no longer sells, "Your plan" with its own
+    // price) is the owned Lifetime plan since 8e10a7de replaced the $8 legacy plan with the $5/$50/$200 catalogue; the demo
+    // has no `legacy` state any more, so `?state=legacy` fell back to logged_out and the twin check caught it.
+    states: [
+      ...pricing(["logged_out", "logged_in", "required", "member", "checkout_failed", "trial_used"]),
+      { tag: "legacy", url: "/dev/ui/p11/pricing?state=lifetime&plan=monthly" },
+    ],
     sameAs: { "plan=monthly": "logged_out (the signed-out view starts monthly)" },
   },
   { board: "V3iPhonePricing", device: "iphone", states: pricing(PRICING_DEVICE), sameAs: { "plan=monthly": "logged_out" } },

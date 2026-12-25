@@ -21,7 +21,7 @@
  * and the aside (title + Filter, the selected card, the list in a `ScrollRegion`). In stack mode (phones, iPad
  * portrait) the aside scrolls as one region and the CTA bar is pinned at the bottom.
  */
-import { useEffect, useRef, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import "./positions-browser.css";
 import dynamic from "next/dynamic";
 import Link from "next/link";
@@ -53,8 +53,14 @@ import {
 // page's first-load JS (§9.5 public-page budget, ≤ 40 kB page-specific).
 // Off the default path (offline or a failed load; no position matches the filter): loaded when shown, server-rendered
 // when the page opens in that state (ci-resume, the §9.5 page-specific budget).
-const Banner = dynamic(() => import("@/components/ui/banner").then((m) => m.Banner));
-const EmptyState = dynamic(() => import("@/components/ui/empty-state").then((m) => m.EmptyState));
+// fix-r20 item 2: these two are what the page shows when the network or a filter leaves it with nothing to load, so they
+// must never wait on the network themselves. Offline, the Banner's chunk could not load: it suspended the route, whose
+// loading.tsx then replaced the whole catalogue with the skeleton (no banner, no list). Their chunks are fetched once
+// the page is up (idle), and each renders inside its own Suspense, so a chunk that cannot load hides only itself.
+const loadBanner = () => import("@/components/ui/banner");
+const loadEmptyState = () => import("@/components/ui/empty-state");
+const Banner = dynamic(() => loadBanner().then((m) => m.Banner));
+const EmptyState = dynamic(() => loadEmptyState().then((m) => m.EmptyState));
 const FilterPopover = dynamic(() => import("@/components/ui/filter-popover").then((m) => m.FilterPopover));
 const Chip = dynamic(() => import("@/components/ui/chip").then((m) => m.Chip));
 
@@ -87,6 +93,13 @@ export function PositionsBrowser({ items, titles, renderedAt }: PositionsBrowser
   const [themes, setThemes] = useState<string[]>([]);
   const [flipped, setFlipped] = useState(false);
   const [probedOnline, setProbedOnline] = useState(false);
+  // fix-r20 item 2: the off-path chunks are in the browser before the connection can go (idle, after the first paint).
+  useEffect(() => {
+    const run = () => void Promise.all([loadBanner(), loadEmptyState()]).catch(() => {});
+    const idle = (window as { requestIdleCallback?: (cb: () => void) => number }).requestIdleCallback;
+    if (idle) idle(run);
+    else window.setTimeout(run, 1_000);
+  }, []);
   const navigatorOnline = useOnline();
   const online = navigatorOnline || probedOnline;
   const [ready, setReady] = useState(false);
@@ -272,7 +285,8 @@ export function PositionsBrowser({ items, titles, renderedAt }: PositionsBrowser
     <div className="rc-learn-s1 grid h-full min-h-0 grid-rows-[auto_minmax(0,1fr)]" data-testid="positions-browser" data-selected={selectedSlug ?? ""} data-ready={ready || undefined}>
       <div>
         {!online ? (
-          <Banner
+          <Suspense fallback={null}>
+            <Banner
             tone="warn"
             icon={<WifiOff />}
             className="mx-8 mt-3 narrow:mx-5 tabbar:mx-4"
@@ -284,7 +298,8 @@ export function PositionsBrowser({ items, titles, renderedAt }: PositionsBrowser
             data-testid="positions-offline"
           >
             You&apos;re offline. This page still works; playing and opening new pages need a connection.
-          </Banner>
+            </Banner>
+          </Suspense>
         ) : null}
       </div>
       <BoardStage
@@ -340,6 +355,7 @@ export function PositionsBrowser({ items, titles, renderedAt }: PositionsBrowser
                 </span>
               </div>
               {visible.length === 0 ? (
+                <Suspense fallback={null}>
                 <EmptyState
                   size="card"
                   title="No positions match these themes"
@@ -351,6 +367,7 @@ export function PositionsBrowser({ items, titles, renderedAt }: PositionsBrowser
                   }
                   data-testid="positions-filter-empty"
                 />
+                </Suspense>
               ) : null}
               <ScrollRegion label="Featured positions list" className="flex-1 tabbar:overflow-visible">
                 <div

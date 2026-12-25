@@ -59,6 +59,10 @@ const OWN_PROFILE: State[] = [
 const OWN_PROFILE_SAME = { overview: "default (the profile opens on its Overview tab)" };
 /** The membership page's 12 board states (§4.15; `paused` is P10's own 13th state, not on the boards). */
 const MEMBERSHIP = ["active", "active_yearly", "trial", "cancelling", "switching", "past_due", "legacy", "expired", "free", "loading", "error", "trial_cancelled"] as const;
+// fix-r20 item 13: the board's `legacy` (a member keeping an older plan) is the owned Lifetime plan since 8e10a7de
+// replaced the $8 legacy plan; the demo has no `legacy` state (it drew the screen index, without `account-demo`).
+const MEMBERSHIP_DEMO_STATE: Record<string, string> = { legacy: "lifetime" };
+const membershipStates = (): State[] => MEMBERSHIP.map((tag) => ({ tag, url: demo("membership", `state=${MEMBERSHIP_DEMO_STATE[tag] ?? tag}`) }));
 
 const DEVICES = [
   ["iPhone", "iphone"],
@@ -117,7 +121,7 @@ export const P10_BOARDS: Board[] = [
   // ── Notifications (§4.10-§4.11; WP3B) ─────────────────────────────────────────────────────────────────────────────
   { board: "V3NotifPrompt", device: "desktop", states: each("notif-prompt", ["ask", "waiting", "granted", "denied", "ios_install_first"]) },
   // ── Membership (§4.15-§4.17; WP4) ─────────────────────────────────────────────────────────────────────────────────
-  { board: "V4Membership", device: "desktop", states: each("membership", MEMBERSHIP) },
+  { board: "V4Membership", device: "desktop", states: membershipStates() },
   { board: "V4MembershipCancelling", device: "desktop", states: each("membership", ["cancelling"]) },
   { board: "V4MembershipFree", device: "desktop", states: each("membership", ["free"]) },
   { board: "V4MembershipPastDue", device: "desktop", states: each("membership", ["past_due"]) },
@@ -130,7 +134,7 @@ export const P10_BOARDS: Board[] = [
   { board: "V4CancelSub", device: "desktop", states: each("cancel", ["offer", "reason", "submitting", "error", "done", "paused", "trial_offer", "trial_done"]) },
   // ── Device frames: the membership page, the own profile, the Settings list and Settings › Board ─────────────────
   ...DEVICES.flatMap(([prefix, device]): Board[] => [
-    { board: `V4${prefix}Membership`, device, states: each("membership", MEMBERSHIP) },
+    { board: `V4${prefix}Membership`, device, states: membershipStates() },
     { board: `V4${prefix}Profile`, device, states: OWN_PROFILE, sameAs: OWN_PROFILE_SAME },
     { board: `V4${prefix}Settings`, device, states: each("settings", ["default"]) },
     { board: `V4${prefix}SettingsBoard`, device, states: [{ tag: "default", url: demo("settings", "state=board") }] },

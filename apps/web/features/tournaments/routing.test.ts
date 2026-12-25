@@ -1,7 +1,7 @@
 import { strict as assert } from "node:assert";
-import { describe, it } from "node:test";
+import { describe, it, test } from "node:test";
 import { TOURNAMENT_PHASES } from "@repo/contracts/http/tournaments.plain";
-import { resultsRedirect, roomRedirect, viewerKindOf } from "./routing";
+import { resultsIndexable, resultsRedirect, roomRedirect, viewerKindOf } from "./routing";
 
 const ent = (member: boolean, eligible: boolean) => ({ entitlement: { member, trial: { eligible } } });
 
@@ -40,4 +40,12 @@ describe("the /t/[slug] status router (§4.0)", () => {
       assert.ok(!(room === `/t/${slug}/results` && results === `/t/${slug}`), p);
     }
   });
+});
+
+// fix-r20 item 5: the SEO rule of the results page, as a production build applies it.
+test("resultsIndexable: a finished public arena only", () => {
+  assert.equal(resultsIndexable("public", true), true);
+  assert.equal(resultsIndexable("public", false), false, "not finished yet");
+  assert.equal(resultsIndexable("invite", true), false, "invite-only arenas are unlisted");
+  assert.equal(resultsIndexable(null, true), false, "unknown");
 });
