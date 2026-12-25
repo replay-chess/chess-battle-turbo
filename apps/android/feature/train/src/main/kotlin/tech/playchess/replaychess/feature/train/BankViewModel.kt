@@ -59,7 +59,12 @@ internal data class BankChoice(
 
 /** The pages after the first one. */
 @Immutable
-internal data class BankTail(val rows: List<BankRow> = emptyList(), val cursor: String? = null, val isLoading: Boolean = false)
+internal data class BankTail(
+    val rows: List<BankRow> = emptyList(),
+    val cursor: String? = null,
+    val isLoading: Boolean = false,
+    val hasFailed: Boolean = false,
+)
 
 /** The bank as it is on the screen. */
 @Immutable
@@ -217,7 +222,7 @@ internal class BankViewModel @AssistedInject constructor(
         val cursor = tail.value.cursor ?: return
         if (tail.value.isLoading) return
         val asked = choice.value
-        tail.update { it.copy(isLoading = true) }
+        tail.update { it.copy(isLoading = true, hasFailed = false) }
         viewModelScope.launch {
             try {
                 val answer = api.send(TrainApi.bankNext(cursor, asked.tab, asked.filter))
@@ -226,7 +231,8 @@ internal class BankViewModel @AssistedInject constructor(
                 val known = (first + tail.value.rows).mapTo(HashSet()) { it.cardRef }
                 tail.update { it.copy(rows = it.rows + answer.data.rows.filter { row -> known.add(row.cardRef) }, cursor = answer.nextCursor) }
             } catch (_: ApiException) {
-                // The next time the end of the list comes into view it is asked again.
+                // The next time the end of the list comes into view it is asked again; until then there is a button.
+                if (tail.value.cursor == cursor) tail.update { it.copy(hasFailed = true) }
             } finally {
                 if (tail.value.cursor == cursor || choice.value == asked) tail.update { it.copy(isLoading = false) }
             }
@@ -277,12 +283,22 @@ internal class BankViewModel @AssistedInject constructor(
             try {
                 api.send(TrainApi.removeCard(ref))
                 analytics.track("bank_card_removed", mapOf("undo" to false))
+                // Else the copy on the phone shows the row again the next time the bank is opened.
+                refreshCopy()
             } catch (e: ApiException) {
                 // Gone already is as good as removed.
                 if (e.error.code == ApiErrorCode.NOT_FOUND) return@launch
                 removed.update { it - ref }
                 untold.trySend(BankNews.NotRemoved)
             }
+        }
+    }
+
+    private suspend fun refreshCopy() {
+        try {
+            api.send(TrainApi.bank())
+        } catch (_: ApiException) {
+            // The next visit asks anyway.
         }
     }
 

@@ -43,11 +43,15 @@ import tech.playchess.replaychess.core.data.api.ApiRequest
 import tech.playchess.replaychess.core.data.api.TrainApi
 import tech.playchess.replaychess.core.data.model.EndReason
 import tech.playchess.replaychess.core.data.model.Grade
+import tech.playchess.replaychess.core.data.model.GradeCount
 import tech.playchess.replaychess.core.data.model.ItemKind
+import tech.playchess.replaychess.core.data.model.NewSession
 import tech.playchess.replaychess.core.data.model.OpeningDrill
 import tech.playchess.replaychess.core.data.model.OpeningPlies
 import tech.playchess.replaychess.core.data.model.RcJson
 import tech.playchess.replaychess.core.data.model.SessionKind
+import tech.playchess.replaychess.core.data.model.SessionMilestone
+import tech.playchess.replaychess.core.data.model.SessionStats
 import tech.playchess.replaychess.core.data.model.TrainSession
 import tech.playchess.replaychess.core.data.model.Weakness
 import tech.playchess.replaychess.core.data.model.WeaknessProgress
@@ -71,11 +75,12 @@ import tech.playchess.replaychess.core.designsystem.shell.LocalRcTopBar
 import tech.playchess.replaychess.core.designsystem.shell.RcOverlays
 import tech.playchess.replaychess.core.designsystem.shell.RcTopBarState
 import tech.playchess.replaychess.core.designsystem.theme.RcTheme
+import tech.playchess.replaychess.core.realtime.user.UserEvent
 import java.util.concurrent.TimeUnit
 import kotlin.test.assertIs
 
 /**
- * Every screen of this module with the recorded answers, in five looks. The pictures are only written by
+ * Every screen of this module with the recorded answers, in every look. The pictures are only written by
  * `recordRoborazziDebug`, to `build/pictures`; a plain test run still shows that nothing breaks at any size.
  */
 @OptIn(ExperimentalRoborazziApi::class)
@@ -88,6 +93,8 @@ class PictureTest(private val look: Look) {
         Small("w360dp-h640dp"),
         Huge("w360dp-h740dp", text = 2f),
         Tablet("w840dp-h1180dp"),
+        Sideways("w860dp-h411dp-land"),
+        SmallSideways("w640dp-h360dp-land"),
     }
 
     companion object {
@@ -279,6 +286,21 @@ class PictureTest(private val look: Look) {
         shoot("bank-filter")
     }
 
+    /** Too many starts: the time left stands beside the button. */
+    @Test
+    fun pause() = bench { scope ->
+        api.answer = { if (it.path == "/api/train/sessions") throw failure(ApiErrorCode.RATE_LIMITED, retryAfter = 90, status = 429) else null }
+        runBlocking { starter.start(NewSession.Daily()) {} }
+        val route = AppRoute.MistakeBank()
+        val model = BankViewModel(route, api, session, analytics, clock, starter, events, scope)
+        val hub = HubViewModel(api, session, analytics, clock, starter, events)
+        val showsHub = mutableStateOf(false)
+        show(this) { if (showsHub.value) HubScreen(hub) else BankScreen(route, model) }
+        shoot("bank-pause")
+        showsHub.value = true
+        shoot("hub-pause")
+    }
+
     @Test
     fun emptyBank() = bench("empty") { scope ->
         val route = AppRoute.MistakeBank()
@@ -325,6 +347,18 @@ class PictureTest(private val look: Look) {
         captureScreenRoboImage("build/pictures/weakness-building-${look.name.lowercase()}.png")
     }
 
+    /** The profile was made while the person looked. */
+    @Test
+    fun weaknessReady() = bench {
+        val done = runBlocking { weakness() }.copy(version = 5, seenVersion = 4)
+        var answer = done.copy(status = WeaknessStatus.Computing, progress = WeaknessProgress(pct = 96, target = 20))
+        api.answer = { if (it.path == "/api/train/weakness") RcJson.encodeToJsonElement(Weakness.serializer(), answer) else null }
+        show(this) { WeaknessScreen(AppRoute.WeaknessProfile(), weaknessModel()) }
+        answer = done
+        sentEvents.tryEmit(UserEvent.WeaknessReady("key"))
+        shoot("weakness-ready")
+    }
+
     @Test
     fun earlyWeakness() = bench("empty") {
         session.state.value = SessionState.SignedOut
@@ -344,5 +378,30 @@ class PictureTest(private val look: Look) {
         shoot("summary")
         swipe("summary")
         shoot("summary-2")
+    }
+
+    /** The words and numbers of `sessionSummaryFixture("perfect")` in packages/contracts. */
+    @Test
+    fun perfectSummary() = bench {
+        val recorded = runBlocking { api.send(TrainApi.end(DAILY, EndReason.Done)).data }
+        val perfect = recorded.copy(
+            variant = "perfect",
+            title = "A perfect session.",
+            subtitle = "5 of 5 on the first try. Forks just passed 70% mastery.",
+            stats = SessionStats(solved = 5, total = 5, firstTry = 5),
+            grades = listOf(
+                GradeCount(Grade.Again, 0, "—"),
+                GradeCount(Grade.Hard, 0, "—"),
+                GradeCount(Grade.Good, 4, "4 days"),
+                GradeCount(Grade.Easy, 1, "9 days"),
+            ),
+            milestone = SessionMilestone(kind = "theme", label = "Milestone · forks 70%"),
+            graded = 5,
+        )
+        runBlocking { api.keep(TrainApi.summary(DAILY), perfect) }
+        val route = AppRoute.SessionSummary(DAILY)
+        val model = SummaryViewModel(route, api, outbox, analytics, haptics)
+        show(this) { SummaryScreen(route, model) }
+        shoot("summary-perfect")
     }
 }

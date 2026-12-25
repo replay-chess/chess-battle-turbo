@@ -28,7 +28,12 @@ import tech.playchess.replaychess.core.data.api.ApiErrorCode
 import tech.playchess.replaychess.core.data.api.ApiException
 import tech.playchess.replaychess.core.data.api.ApiRequest
 import tech.playchess.replaychess.core.data.api.ApiResponse
+import tech.playchess.replaychess.core.data.model.AccountProvider
+import tech.playchess.replaychess.core.data.model.AnalysisProgress
+import tech.playchess.replaychess.core.data.model.AnalysisStatus
+import tech.playchess.replaychess.core.data.model.ContinueKind
 import tech.playchess.replaychess.core.data.model.HomeData
+import tech.playchess.replaychess.core.data.model.HomeImport
 import tech.playchess.replaychess.core.data.nav.LocalNavigator
 import tech.playchess.replaychess.core.data.nav.Navigator
 import tech.playchess.replaychess.core.data.service.AppServices
@@ -111,6 +116,17 @@ class PictureTest(private val look: Look) {
 
     @Test
     fun member() = shoot("home", recordedHome())
+
+    /** The first review waits for the server's engine while the games of an account come in. */
+    @Test
+    fun working() {
+        val home = recordedHome()
+        val next = checkNotNull(home.`continue`).copy(
+            kind = ContinueKind.Analysing,
+            analysis = AnalysisProgress(AnalysisStatus.Running, done = 13, total = 54),
+        )
+        shoot("home-working", home.copy(`continue` = next, import = HomeImport(AccountProvider.ChessCom, imported = 212, total = 480, etaSec = 130)))
+    }
 
     @Test
     fun new() = shoot("home-new", recordedHome("empty"))

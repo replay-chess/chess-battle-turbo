@@ -370,6 +370,7 @@ private fun DrillSheet(row: WeaknessRow, rating: Int?, model: WeaknessViewModel,
     var size by rememberSaveable { mutableStateOf(DrillPreview.Sizes.first()) }
     var mix by rememberSaveable { mutableStateOf(true) }
     val preview = DrillPreview.of(row, size, mix, rating)
+    val pause = secondsLeft(starter.pause)
     val colors = RcTheme.colors
     RcSheet(
         onDismiss,
@@ -381,7 +382,7 @@ private fun DrillSheet(row: WeaknessRow, rating: Int?, model: WeaknessViewModel,
                 Modifier.fillMaxWidth().testTag("drill-start"),
                 size = RcButtonSize.Large,
                 icon = if (online) null else RcIcon.Offline,
-                enabled = online && preview.total > 0 && !starter.isBusy,
+                enabled = online && preview.total > 0 && !starter.isBusy && pause == 0,
                 loading = starter.isBusy,
             )
         },
@@ -409,7 +410,7 @@ private fun DrillSheet(row: WeaknessRow, rating: Int?, model: WeaknessViewModel,
                 enabled = preview.lock == null,
             )
             RcText(preview.line, RcTextRole.Ui, Modifier.testTag("drill-line"), color = colors.textSoft)
-            PauseLine(starter.pause)
+            PauseLine(starter.pause, pause)
         }
     }
 }

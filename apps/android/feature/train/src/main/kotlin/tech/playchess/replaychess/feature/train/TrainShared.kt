@@ -210,8 +210,9 @@ internal data class Pause(val text: String, val until: Long) {
     fun secondsLeft(now: Long): Int = ((until - now + 999) / 1000).coerceAtLeast(0).toInt()
 }
 
+/** Seconds until the next start is allowed; 0 without a pause. It counts down on the screen. */
 @Composable
-internal fun PauseLine(pause: Pause?) {
+internal fun secondsLeft(pause: Pause?): Int {
     val clock = LocalAppServices.current.clock
     var now by remember(pause) { mutableLongStateOf(clock.nowMillis()) }
     LaunchedEffect(pause) {
@@ -220,7 +221,11 @@ internal fun PauseLine(pause: Pause?) {
             now = clock.nowMillis()
         }
     }
-    val left = pause?.secondsLeft(now) ?: 0
+    return pause?.secondsLeft(now) ?: 0
+}
+
+@Composable
+internal fun PauseLine(pause: Pause?, left: Int = secondsLeft(pause)) {
     if (left > 0) RcBanner("${pause?.text} Try again in ${rcCountdown(left)}.", tone = RcBannerTone.Warn)
 }
 

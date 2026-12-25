@@ -15,6 +15,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -85,6 +86,8 @@ internal fun StreakSheet(streak: Streak, onSeeAll: () -> Unit) {
             if (value.next.isNotEmpty()) MilestoneGroup("Next", value.next.take(3), areReached = false)
         } else if (state.error == null) {
             RcSkeletonRegion { Column { repeat(2) { RcSkeletonRow() } } }
+        } else {
+            RcText("Your milestones didn’t load.", RcTextRole.Ui, color = colors.textSoft)
         }
         RcButton("See All Milestones", onSeeAll, Modifier.fillMaxWidth(), RcButtonVariant.Secondary)
     }
@@ -119,11 +122,10 @@ private fun MilestoneRow(item: Milestone, isReached: Boolean, last: Boolean) {
                 item.detail?.let { RcText(it, RcTextRole.Caption, color = colors.textSoft) }
             } else {
                 Row(horizontalArrangement = Arrangement.spacedBy(RcSpacing.s8), verticalAlignment = Alignment.CenterVertically) {
-                    RcProgressBar(
-                        if (item.target > 0) item.progress.toFloat() / item.target else 0f,
-                        item.title,
-                        Modifier.weight(1f),
-                    )
+                    // The numbers beside it say the same.
+                    Box(Modifier.weight(1f).clearAndSetSemantics {}) {
+                        RcProgressBar(if (item.target > 0) item.progress.toFloat() / item.target else 0f, item.title)
+                    }
                     RcText("${item.progress} / ${item.target}", RcTextRole.Rating, color = colors.textSoft)
                 }
             }

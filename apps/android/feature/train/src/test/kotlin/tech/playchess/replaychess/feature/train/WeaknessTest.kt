@@ -202,4 +202,14 @@ class WeaknessTest {
         assertTrue("\"pattern\":\"${row.pattern}\"" in body && "\"size\":10" in body && "\"mix\":true" in body, body)
         assertNull(starter.state.value.pause)
     }
+
+    @Test
+    fun `a drill without a membership loads the page again, which shows the card`() = bench {
+        val model = model()
+        val row = weakness().top.first()
+        api.answer = { throw failure(ApiErrorCode.SUBSCRIPTION_REQUIRED, reason("expired"), status = 402) }
+        assertNull(model.start(row, 10, DrillPreview.of(row, 10, mix = true, rating = null)))
+        scope.runCurrent()
+        assertEquals(402, model.profile.state.value.error?.status)
+    }
 }

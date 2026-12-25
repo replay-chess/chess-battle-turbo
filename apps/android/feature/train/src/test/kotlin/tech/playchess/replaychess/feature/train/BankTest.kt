@@ -119,6 +119,33 @@ class BankTest {
     }
 
     @Test
+    fun `the next page that does not come can be asked for again`() = bench("heavy-user") { scope ->
+        val model = model(scope)
+        val first = model.ui.value.pool.size
+        api.answer = { throw noNetwork }
+        model.loadMore()
+        this.scope.runCurrent()
+        assertTrue(model.ui.value.tail.hasFailed)
+        assertFalse(model.ui.value.tail.isLoading)
+        api.answer = { null }
+        model.loadMore()
+        this.scope.runCurrent()
+        assertFalse(model.ui.value.tail.hasFailed)
+        assertTrue(model.ui.value.pool.size > first)
+    }
+
+    @Test
+    fun `after a removal the copy on the phone is made new`() = bench { scope ->
+        val model = model(scope)
+        val asked = api.sentTo("/api/train/bank").size
+        model.remove(model.ui.value.pool.first())
+        assertTrue(model.confirmAll())
+        this.scope.runCurrent()
+        assertEquals(HttpMethod.DELETE, api.sent[api.sent.size - 2].method)
+        assertEquals(asked + 1, api.sentTo("/api/train/bank").size)
+    }
+
+    @Test
     fun `Undo brings a row back, without it the server is told after six seconds`() = bench { scope ->
         val model = model(scope)
         val news = mutableListOf<BankNews>()

@@ -49,6 +49,7 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
@@ -206,21 +207,24 @@ internal fun BankScreen(
             page != null -> {
                 if (ui.isLoadingPart) RcRouteProgress()
                 val button: @Composable () -> Unit = {
-                    ui.button?.let { button ->
-                        BottomBar {
+                    val button = ui.button
+                    val pause = secondsLeft(starter.pause)
+                    if (button != null || pause > 0) BottomBar {
+                        PauseLine(starter.pause, pause)
+                        if (button != null) {
                             RcButton(
                                 if (isOffline) "Needs a Connection" else button.title,
                                 { scope.launch { model.start(button)?.let(open) } },
                                 Modifier.fillMaxWidth().testTag("bank-start"),
                                 size = RcButtonSize.Large,
                                 icon = if (isOffline) RcIcon.Offline else null,
-                                enabled = !isOffline && !starter.isBusy,
+                                enabled = !isOffline && !starter.isBusy && pause == 0,
                                 loading = starter.isBusy && solving == null,
                             )
                         }
                     }
                 }
-                BankContent(ui, page, isOffline, starter.pause, model, actions, { showsFilter = true }, button)
+                BankContent(ui, page, isOffline, model, actions, { showsFilter = true }, button)
             }
             failure != null -> TrainPage {
                 RcLoadFailure(
@@ -269,7 +273,6 @@ private fun BankContent(
     ui: BankUi,
     page: BankPage,
     isOffline: Boolean,
-    pause: Pause?,
     model: BankViewModel,
     actions: BankActions,
     onFilter: () -> Unit,
@@ -282,7 +285,7 @@ private fun BankContent(
     val list: @Composable (Modifier) -> Unit = { modifier ->
         Column(modifier) {
             RcPullToRefresh(model::refresh, Modifier.weight(1f)) {
-                BankList(ui, page, isOffline, pause, model, actions, detail?.cardRef, onSelect, onFilter)
+                BankList(ui, page, isOffline, model, actions, detail?.cardRef, onSelect, onFilter)
             }
             button()
         }
@@ -302,7 +305,6 @@ private fun BankList(
     ui: BankUi,
     page: BankPage,
     isOffline: Boolean,
-    pause: Pause?,
     model: BankViewModel,
     actions: BankActions,
     selected: String?,
@@ -323,7 +325,6 @@ private fun BankList(
             ) {
                 BankTags(page, isOffline)
                 BankHead(ui, model::choose, onFilter)
-                PauseLine(pause)
             }
         }
         ui.sections.forEach { section ->
@@ -365,6 +366,13 @@ private fun BankList(
         if (ui.tail.cursor != null) {
             item(key = "more") {
                 LaunchedEffect(ui.pool.size) { model.loadMore() }
+                if (ui.tail.hasFailed) {
+                    Column(Modifier.fillMaxWidth().padding(RcSpacing.s16), horizontalAlignment = Alignment.CenterHorizontally) {
+                        RcText("Couldn’t load more positions.", RcTextRole.Caption, color = RcTheme.colors.textSoft)
+                        RcButton("Try Again", model::loadMore, variant = RcButtonVariant.Text, size = RcButtonSize.Small)
+                    }
+                    return@item
+                }
                 Row(
                     Modifier.fillMaxWidth().padding(RcSpacing.s16),
                     Arrangement.spacedBy(RcSpacing.s8, Alignment.CenterHorizontally),
@@ -384,6 +392,7 @@ private const val LATER_ROWS = 5
 private fun BankTags(page: BankPage, isOffline: Boolean) = FlowRow(
     horizontalArrangement = Arrangement.spacedBy(RcSpacing.s6),
     verticalArrangement = Arrangement.spacedBy(RcSpacing.s6),
+    itemVerticalAlignment = Alignment.CenterVertically,
 ) {
     BankText.tags(page).forEach { (text, isInk) -> RcTag(text, tone = if (isInk) RcTone.Ink else RcTone.Neutral, style = RcTagStyle.Medium) }
     RcOfflineChip(!isOffline)
@@ -537,8 +546,20 @@ private fun MasteryDots(mastery: Int) = Row(horizontalArrangement = Arrangement.
 
 private const val MASTERY = 5
 
+/** The words and the two buttons under the board. */
+private val DetailWords = 180.dp
+private val LeastDetailBoard = 280.dp
+
 @Composable
-private fun BankDetail(row: BankRow, actions: BankActions) = Column(
+private fun BankDetail(row: BankRow, actions: BankActions) = BoxWithConstraints(Modifier.fillMaxSize()) {
+    val room = maxHeight - RcSpacing.s20 * 2
+    // With its words in view where they fit; on a phone on its side at least the whole board.
+    val board = (if (room - DetailWords >= LeastDetailBoard) room - DetailWords else room).coerceIn(160.dp, 560.dp)
+    BankDetail(row, board, actions)
+}
+
+@Composable
+private fun BankDetail(row: BankRow, board: Dp, actions: BankActions) = Column(
     Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(RcSpacing.s20),
     verticalArrangement = Arrangement.spacedBy(RcSpacing.s16),
 ) {
@@ -546,7 +567,7 @@ private fun BankDetail(row: BankRow, actions: BankActions) = Column(
     RcBoardPicture(
         BoardModel(row.fen, row.orient, row.lastMove.move),
         BankText.board(row),
-        Modifier.widthIn(max = 560.dp).fillMaxWidth(),
+        Modifier.widthIn(max = board).fillMaxWidth(),
         BoardLook.Live,
     )
     RcOverline(row.theme.label)

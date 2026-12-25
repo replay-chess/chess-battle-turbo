@@ -217,6 +217,8 @@ internal class WeaknessViewModel @Inject constructor(
         return starter.start(
             NewSession.Weakness(pattern = row.pattern, size = size, mix = preview.mixes),
             words = "Couldn’t start the drill",
+            // The membership ended: the page answers 402 too, and shows the card.
+            onPaywall = { viewModelScope.launch { profile.load(fresh = true) } },
             say = { untold.trySend(WeaknessNews(it, isError = true)) },
         )?.ref
     }

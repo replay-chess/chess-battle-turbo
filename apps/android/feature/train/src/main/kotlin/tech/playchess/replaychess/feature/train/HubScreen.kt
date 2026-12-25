@@ -30,7 +30,6 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
@@ -55,6 +54,7 @@ import tech.playchess.replaychess.core.data.route.SessionStart
 import tech.playchess.replaychess.core.data.service.FollowLoad
 import tech.playchess.replaychess.core.data.service.LoadFailure
 import tech.playchess.replaychess.core.data.service.LocalAppServices
+import tech.playchess.replaychess.core.data.service.me
 import tech.playchess.replaychess.core.data.service.paywallReason
 import tech.playchess.replaychess.core.designsystem.component.RcArtImage
 import tech.playchess.replaychess.core.designsystem.component.RcButton
@@ -138,7 +138,7 @@ internal fun HubScreen(model: HubViewModel = hiltViewModel()) {
                         reason != null -> GateContent(TrainPlace.Hub, reason)
                         today != null && wide -> Row(horizontalArrangement = Arrangement.spacedBy(RcSpacing.s24)) {
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(RcSpacing.s16)) {
-                                Plan(today, starter.pause, actions)
+                                Plan(today, actions)
                                 val rows = today.mastery.filter { it.pct != null }
                                 if (rows.isNotEmpty()) MasteryCard(rows)
                             }
@@ -150,7 +150,7 @@ internal fun HubScreen(model: HubViewModel = hiltViewModel()) {
                         }
                         today != null -> {
                             StreakRow(today, isOffline, actions)
-                            Plan(today, starter.pause, actions)
+                            Plan(today, actions)
                             AllTraining(today, starter.running == HubViewModel.OpeningsFromHub, actions)
                         }
                         failure != null -> RcLoadFailure(
@@ -210,7 +210,7 @@ private fun StreakRow(today: TrainToday, isOffline: Boolean, actions: HubActions
 }
 
 @Composable
-private fun Plan(today: TrainToday, pause: Pause?, actions: HubActions) {
+private fun Plan(today: TrainToday, actions: HubActions) {
     val colors = RcTheme.colors
     val plan = today.plan
     Column(verticalArrangement = Arrangement.spacedBy(RcSpacing.s12)) {
@@ -238,7 +238,6 @@ private fun Plan(today: TrainToday, pause: Pause?, actions: HubActions) {
             }
         }
         HubText.waiting(today)?.let { RcText(it, RcTextRole.Body, color = colors.textSoft) }
-        PauseLine(pause)
     }
 }
 
@@ -280,6 +279,8 @@ private fun AllTraining(today: TrainToday, startsOpenings: Boolean, actions: Hub
     val all = today.allTraining
     val lessons = today.lessons
     val lines = today.openingLines?.takeIf { it.total > 0 }
+    // Switched off on the server its page answers 404.
+    val hasWeakness = LocalAppServices.current.session.state.collectAsStateWithLifecycle().value.me?.flags?.get("weakness") != false
     RcHubRow(
         "Mistake Bank",
         { actions.push(AppRoute.MistakeBank(), "bank") },
@@ -293,15 +294,18 @@ private fun AllTraining(today: TrainToday, startsOpenings: Boolean, actions: Hub
         Modifier.testTag("hub-puzzles"),
         subtitle = HubText.puzzles(all.puzzles),
         leading = { RcArtImage(RcArt.EntryPuzzles, size = RowArt) },
+        last = !hasWeakness && lessons.isEmpty() && lines == null,
     )
-    RcHubRow(
-        "Weakness Profile",
-        { actions.push(AppRoute.WeaknessProfile(), "weakness") },
-        Modifier.testTag("hub-weakness"),
-        subtitle = HubText.weakness(all.weakness),
-        leading = { RcArtImage(RcArt.EntryWeakness, size = RowArt) },
-        last = lessons.isEmpty() && lines == null,
-    )
+    if (hasWeakness) {
+        RcHubRow(
+            "Weakness Profile",
+            { actions.push(AppRoute.WeaknessProfile(), "weakness") },
+            Modifier.testTag("hub-weakness"),
+            subtitle = HubText.weakness(all.weakness),
+            leading = { RcArtImage(RcArt.EntryWeakness, size = RowArt) },
+            last = lessons.isEmpty() && lines == null,
+        )
+    }
     if (lessons.isNotEmpty()) {
         val next = lessons.firstNotNullOfOrNull { it.nextSlug }
         RcHubRow(
@@ -333,21 +337,26 @@ private fun BigButton(today: TrainToday, isOffline: Boolean, starter: StarterSta
     val cta = today.plan.cta
     val modifier = Modifier.fillMaxWidth().testTag("hub-start")
     val href = cta.href ?: today.keepGoing?.href
+    // Here and not in the list: a row far down the page can start a session too.
+    val pause = secondsLeft(starter.pause)
     when {
-        cta.kind == PlanCtaKind.KeepGoing -> if (href != null) {
-            BottomBar { RcButton(cta.label, { actions.open(href, "keep_going") }, modifier, RcButtonVariant.Secondary, RcButtonSize.Large) }
+        cta.kind == PlanCtaKind.KeepGoing && href != null -> BottomBar {
+            PauseLine(starter.pause, pause)
+            RcButton(cta.label, { actions.open(href, "keep_going") }, modifier, RcButtonVariant.Secondary, RcButtonSize.Large)
         }
-        today.plan.steps.isNotEmpty() -> BottomBar {
+        cta.kind != PlanCtaKind.KeepGoing && today.plan.steps.isNotEmpty() -> BottomBar {
+            PauseLine(starter.pause, pause)
             RcButton(
                 if (isOffline) "Needs a Connection" else cta.label,
                 onStart,
                 modifier,
                 size = RcButtonSize.Large,
                 icon = if (isOffline) RcIcon.Offline else null,
-                enabled = !isOffline && !starter.isBusy,
+                enabled = !isOffline && !starter.isBusy && pause == 0,
                 loading = starter.running is NewSession.Daily,
             )
         }
+        pause > 0 -> BottomBar { PauseLine(starter.pause, pause) }
     }
 }
 
