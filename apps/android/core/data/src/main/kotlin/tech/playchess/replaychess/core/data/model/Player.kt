@@ -190,8 +190,12 @@ data class Milestone(
     val href: String? = null,
     val progress: Int = 0,
     val target: Int = 0,
+    /** Null: not reached yet. */
     val achievedAt: String? = null,
-)
+) {
+    /** For the keys of a list: most kinds have an empty [key]. */
+    val id: String get() = "$kind:$key"
+}
 
 @Serializable(with = PlayerRelation.Codec::class)
 enum class PlayerRelation(override val key: String) : WireKey {

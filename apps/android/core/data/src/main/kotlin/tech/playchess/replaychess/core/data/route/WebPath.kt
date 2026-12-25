@@ -112,7 +112,7 @@ val AppRoute.webPath: String?
         AppRoute.ProfileEdit -> "/profile/edit"
         AppRoute.Settings -> "/settings"
         is AppRoute.SettingsDetail -> WebAddress.of("settings", section.key)
-        AppRoute.AccountMenu -> null
+        AppRoute.AccountMenu, AppRoute.BlockedPlayers, AppRoute.PrivacyChoices, is AppRoute.Report -> null
         is AppRoute.Paywall -> WebAddress.of(
             "pricing",
             query = listOf("reason" to reason.key.takeIf { reason != PaywallReason.Required }, "returnTo" to returnTo),
@@ -128,6 +128,7 @@ val AppRoute.webPath: String?
 
         is AppRoute.Help -> WebAddress.of("help", fragment = anchor)
         is AppRoute.Contact -> WebAddress.of("contact", query = listOf("topic" to topic?.key, "ref" to reference))
+        AppRoute.HowWeGrade -> "/how-we-grade"
         is AppRoute.Legal -> "/${document.key}"
     }
 
