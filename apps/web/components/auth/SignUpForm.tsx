@@ -3,12 +3,12 @@
 // Sign up (phase-11 plan S12, §8.4; DR/V3SignUp, V3iPhoneSignUp, V3iPadSignUp). States: default, loading,
 // email_taken, weak_password, empty_fields (+ oauth_loading). Validation on blur and on submit, never per keystroke.
 // Submit → `signUp.create({ emailAddress, password, unsafeMetadata: { signupSource, planIntent, v: 1 } })` →
-// `prepareEmailAddressVerification({ strategy: "email_code" })` → /sign-up/verify. Google skips verification and goes
+// `signUp.verifications.sendEmailCode()` → /sign-up/verify. Google skips verification and goes
 // to onboarding. `?change=1` (from "Use a different email") updates the sign-up in progress instead of starting over.
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { useSignUp } from "@clerk/nextjs";
+import { useAuth, useClerk, useSignUp } from "@clerk/nextjs";
 import { Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
@@ -68,7 +68,10 @@ export function SignUpForm({
   verifyPath = "/sign-up/verify",
 }: SignUpFormProps) {
   const router = useRouter();
-  const { isLoaded, signUp } = useSignUp();
+  // Clerk Core 3: the sign-up resource has no `isLoaded`; useAuth() re-renders once clerk-js has loaded.
+  const { signUp } = useSignUp();
+  const { isLoaded } = useAuth();
+  const clerk = useClerk();
   const stalled = useClerkStalled(isLoaded || !!demo);
   const [email, setEmail] = useState(initialEmail || (demo && demo.state !== "empty_fields" ? "knightowl88@gmail.com" : ""));
   const [password, setPassword] = useState(demo?.state === "weak_password" ? "password" : demo && demo.state !== "empty_fields" ? "correct-horse" : "");
@@ -123,7 +126,7 @@ export function SignUpForm({
       if (!v.email && v.password === AUTH_COPY.weakPassword) trackAuth("auth_signup_failed", { code: "form_password_length_too_short" });
       return;
     }
-    if (!isLoaded || !signUp) return fail(clerkUnavailable("sign-up").error);
+    if (!isLoaded) return fail(clerkUnavailable("sign-up").error);
     setPhase("loading");
     trackAuth("auth_signup_started", { method: "password" });
     const out =
@@ -140,12 +143,12 @@ export function SignUpForm({
 
   const onOAuth = async (strategy: OAuthStrategy) => {
     if (demo || busy) return;
-    if (!isLoaded || !signUp) return fail(clerkUnavailable("sign-up").error);
+    if (!isLoaded) return fail(clerkUnavailable("sign-up").error);
     setError(null);
     setOauthStrategy(strategy);
     setPhase("oauth");
     trackAuth("auth_signup_started", { method: strategy === "oauth_apple" ? "apple" : "google" });
-    const err = await signUpWithOAuth(signUp, {
+    const err = await signUpWithOAuth(clerk, {
       strategy,
       returnPath,
       complete: authHref("/onboarding", { redirect_url: returnPath }),

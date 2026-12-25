@@ -27,7 +27,7 @@ async function firstLoadScripts(page: Page, html: string) {
   const bodies = await Promise.all(urls.map(async (u) => ({ url: u, body: await (await page.request.get(u)).text() })));
   return {
     count: bodies.length,
-    clerk: bodies.filter((s) => /@clerk\/(?:clerk-react|nextjs|shared)/.test(s.body)).map((s) => s.url),
+    clerk: bodies.filter((s) => /@clerk\/(?:clerk-react|react|nextjs|shared)/.test(s.body)).map((s) => s.url),
     tanstack: bodies.filter((s) => s.body.includes("Missing queryFn")).map((s) => s.url),
   };
 }

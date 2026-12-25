@@ -8,10 +8,13 @@
  * 3. a Clerk instance is already running on the page (`window.Clerk`, e.g. the root ClerkProvider) → its
  *    `session.getToken()` refreshes the cookie → `"refreshed"`;
  * 4. otherwise, after the browser is idle, the **headless** clerk-js is imported dynamically
- *    (`import("@clerk/clerk-js/headless")`, never in a public chunk's static graph: the bundle gate checks), loaded with
- *    the publishable key, and asked for a token, which rewrites the cookie → `"refreshed"`;
+ *    (`import("@clerk/clerk-js")`, never in a public chunk's static graph: the bundle gate checks), loaded with the
+ *    publishable key, and asked for a token, which rewrites the cookie → `"refreshed"`. Since Clerk Core 3 (clerk-js 6)
+ *    the package's main entry is headless (the prebuilt UI is @clerk/ui, loaded only when passed as `ui`); Core 2's
+ *    `@clerk/clerk-js/headless` entry is gone;
  * 5. anything failing → `"unavailable"`: the island hides its member detail and shows no toast (plan S6
- *    "island unavailable").
+ *    "island unavailable"). Offline, Core 3's `getToken()` throws `ClerkOfflineError` (Core 2 returned null and the
+ *    headless import then failed offline): the same `"unavailable"`, one step sooner.
  *
  * Concurrent callers share one attempt. Listeners of `CLIENT_HINT_EVENT` re-read the hint after a refresh.
  */
@@ -95,7 +98,7 @@ function browserDeps(): FreshTokenDeps {
     loadHeadless: async () => {
       const key = process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY;
       if (!key) return null;
-      const { Clerk } = await import("@clerk/clerk-js/headless");
+      const { Clerk } = await import("@clerk/clerk-js");
       const clerk = new Clerk(key) as unknown as ClerkLike;
       await clerk.load?.();
       return clerk;

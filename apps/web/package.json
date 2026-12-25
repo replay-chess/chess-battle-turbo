@@ -47,8 +47,8 @@
     "test:prod-smoke": "playwright test -c playwright.prod.config.ts --grep @prod-smoke"
   },
   "dependencies": {
-    "@clerk/clerk-js": "5.102.0",
-    "@clerk/nextjs": "^6.33.7",
+    "@clerk/clerk-js": "6.50.6",
+    "@clerk/nextjs": "^7.15.3",
     "@ducanh2912/next-pwa": "^10.2.9",
     "@mdx-js/loader": "^3.1.1",
     "@mdx-js/react": "^3.1.1",
@@ -109,7 +109,7 @@
   "devDependencies": {
     "@aws-sdk/client-s3": "^3.1159.0",
     "@axe-core/playwright": "4.14.0",
-    "@clerk/testing": "^1.13.37",
+    "@clerk/testing": "^2.3.22",
     "@playwright/test": "^1.58.2",
     "@prisma/nextjs-monorepo-workaround-plugin": "6.17.1",
     "@repo/chess-fixtures": "workspace:*",

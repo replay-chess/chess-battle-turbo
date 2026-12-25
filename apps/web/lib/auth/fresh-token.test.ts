@@ -88,4 +88,19 @@ describe("ensureFreshSessionWith", () => {
       "unavailable",
     );
   });
+
+  it("is unavailable when the running Clerk's getToken throws offline (Clerk Core 3's ClerkOfflineError)", async () => {
+    const offline = Object.assign(new Error("Network request failed while offline"), { code: "clerk_offline" });
+    const d = deps({
+      runningClerk: () => ({
+        session: {
+          getToken: async () => {
+            throw offline;
+          },
+        },
+      }),
+    });
+    assert.equal(await ensureFreshSessionWith(d), "unavailable");
+    assert.deepEqual(d.log, [], "no idle wait, no import, no notify");
+  });
 });

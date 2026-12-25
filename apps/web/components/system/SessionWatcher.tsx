@@ -14,7 +14,7 @@
 //
 // Two more duties (FIX-B):
 //   (e) When the session ends on its own on a non-public route (revoked, expired), Clerk's Next provider calls
-//       router.refresh() from `window.__unstable__onAfterSetActive`. That RSC request hits the middleware, which
+//       router.refresh() from `window.__internal_onAfterSetActive`. That RSC request hits the middleware, which
 //       answers a member page with no session by redirecting to sign-in before (b)'s 1.5 s debounce, so the dialog
 //       never showed (sign-off D8, T15). The watcher wraps that hook and skips the refresh in exactly that case: the
 //       page stays, and (b) opens the dialog over it (plan §4.9: overlay, URL unchanged). Any other set-active
@@ -141,8 +141,8 @@ export function SessionWatcher() {
   // (e) No route refresh when the session ends on its own on a non-public route (see the header).
   useEffect(() => {
     type Hook = (...args: unknown[]) => unknown;
-    const w = window as unknown as { __unstable__onAfterSetActive?: Hook };
-    const original = w.__unstable__onAfterSetActive;
+    const w = window as unknown as { __internal_onAfterSetActive?: Hook };
+    const original = w.__internal_onAfterSetActive;
     if (typeof original !== "function") return;
     const wrapped: Hook = (...args) => {
       const skip = skipRefreshAfterSetActive({
@@ -154,9 +154,9 @@ export function SessionWatcher() {
       if (skip) return undefined;
       return original(...args);
     };
-    w.__unstable__onAfterSetActive = wrapped;
+    w.__internal_onAfterSetActive = wrapped;
     return () => {
-      if (w.__unstable__onAfterSetActive === wrapped) w.__unstable__onAfterSetActive = original;
+      if (w.__internal_onAfterSetActive === wrapped) w.__internal_onAfterSetActive = original;
     };
   }, []);
 

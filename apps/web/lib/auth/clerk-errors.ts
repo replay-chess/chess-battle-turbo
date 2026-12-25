@@ -193,7 +193,9 @@ export function mapClerkError(err: unknown, screen: AuthScreen, options: MapOpti
             code: c,
           };
     }
-    if (c === "strategy_for_user_invalid") {
+    // Core 2 refused the reset sign-in itself (`strategy_for_user_invalid`); Core 3 creates the sign-in and its
+    // `resetPasswordEmailCode.sendCode()` finds no reset factor (`factor_not_found`): the account has no password.
+    if (c === "strategy_for_user_invalid" || c === "factor_not_found") {
       return { state: "default", field: "email", message: AUTH_COPY.oauthOnlyReset, oauthOnly: true, code: c };
     }
   }

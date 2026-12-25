@@ -206,9 +206,9 @@ describe("check-bundle-budgets", () => {
     assert.ok(missing.stdout.includes("route /settings/membership (/(app)/settings/membership/page) is not in app-build-manifest.json"), missing.stdout);
   });
 
-  it("fails the build for a P12 route over its budget (§9.5: shared ≤ 200 kB + /tournaments ≤ 25, /t/[slug] ≤ 45, join and results ≤ 20)", () => {
+  it("fails the build for a P12 route over its budget (§9.5: shared ≤ 200 kB + /tournaments ≤ 26 since Clerk Core 3, /t/[slug] ≤ 45, join and results ≤ 20)", () => {
     const P12 = [
-      ["/(app)/tournaments/(list)/page", "/tournaments", 25],
+      ["/(app)/tournaments/(list)/page", "/tournaments", 26],
       ["/(app)/t/[slug]/(room)/page", "/t/[slug]", 45],
       ["/(app)/t/[slug]/join/page", "/t/[slug]/join", 20],
       ["/(app)/t/[slug]/results/page", "/t/[slug]/results", 20],
@@ -284,6 +284,7 @@ describe("check-bundle-budgets", () => {
     for (const [lib, text] of [
       ["socket.io-client", 'this.onError("xhr poll error",e)'],
       ["clerk", 'const p="@clerk/clerk-react";'],
+      ["clerk", 'const p="@clerk/react";'],
       ["chess.js", 'throw new Error("Invalid FEN: piece data is invalid; \'/\'-delimited rows")'],
       ["posthog-js", 'console.log("[PostHog.js]",e)'],
     ] as const) {
@@ -379,17 +380,18 @@ describe("check-bundle-budgets", () => {
       writeFileSync(path.join(dir, "server", "middleware-manifest.json"), JSON.stringify({ version: 3, middleware: { "/": { files } } }));
       return dir;
     };
-    const ok = run(withMiddleware(117));
+    // Baseline 129.7 kB since the Clerk Core 3 SDK (116.5 kB before P13 + 13.2 kB of SDK growth).
+    const ok = run(withMiddleware(130));
     assert.equal(ok.status, 0, ok.stdout);
-    assert.match(ok.stdout, /\| Middleware \(server\/middleware\.js\) \| 11\d\.\d kB \(budget 150 kB; \+\d\.\d kB over .*budget \+2 kB; whole edge bundle/);
-    const grown = run(withMiddleware(120));
+    assert.match(ok.stdout, /\| Middleware \(server\/middleware\.js\) \| 13\d\.\d kB \(budget 150 kB; \+\d\.\d kB over .*budget \+2 kB; whole edge bundle/);
+    const grown = run(withMiddleware(133));
     assert.equal(grown.status, 1, grown.stdout);
     // The baseline is the base before P13 (115.8 kB, verify-1 re-run N11), not a tree with P13 in it.
-    assert.match(grown.stdout, /- middleware grew \d\.\d kB over its baseline 116\.5 kB @ 0492a43f \(dev before the P13 merge\)/);
+    assert.match(grown.stdout, /- middleware grew \d\.\d kB over its baseline 129\.7 kB @ 0492a43f \(dev before the P13 merge\) \+ the Clerk Core 3 SDK/);
     const huge = run(withMiddleware(151));
     assert.equal(huge.status, 1, huge.stdout);
     assert.match(huge.stdout, /- middleware 15\d\.\d kB is over its budget 150 kB/);
-    const unlisted = run(withMiddleware(117, ["server/edge-runtime-webpack.js"]));
+    const unlisted = run(withMiddleware(130, ["server/edge-runtime-webpack.js"]));
     assert.equal(unlisted.status, 1, unlisted.stdout);
     assert.match(unlisted.stdout, /the middleware manifest does not list server\/middleware\.js/);
     // Unit fixtures without the manifest (every other case here) skip the row.
@@ -509,6 +511,7 @@ describe("check-bundle-budgets", () => {
       ["socket.io", 'this.onError("xhr poll error",e)'],
       ["motion", 'const n="framerAppearId";'],
       ["clerk-js", '"ClerkJS was loaded without a publishable key"'],
+      ["clerk-js", 'throw Error("Clerk was not loaded with Ui components")'],
     ] as const) {
       const out = withChunk(S1, "lib.js", text);
       assert.equal(out.status, 1, `${lib}: ${out.stdout}`);

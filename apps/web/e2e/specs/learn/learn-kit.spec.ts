@@ -15,7 +15,7 @@ import { SIGN_UP_PATH_RE } from "../../fixtures/p11-build";
 const ROUTE = "/dev/ui/sections/learn";
 const REVIEW_DIR = process.env.LEARN_REVIEW_DIR ?? "";
 /** A string only the clerk-js bundle contains (not @clerk/clerk-react, @clerk/shared or @clerk/nextjs). */
-const CLERK_JS_MARKER = "ClerkJS was loaded without";
+const CLERK_JS_MARKERS = ["Clerk was not loaded with Ui components", "ClerkJS was loaded without"]; // clerk-js 6, 5
 
 const SPECIMENS = [
   "learn-ui-topnav-out",
@@ -200,6 +200,6 @@ test.describe("Learn kit @p8 @public", () => {
     await expect(page.getByTestId("learn-ui-topnav-live").getByTestId("mkt-auth")).toHaveAttribute("data-state", "signed-out");
     expect(requests, "the hint makes no request").toEqual([]);
     expect(scripts.length).toBeGreaterThan(0);
-    expect(scripts.filter((s) => s.includes(CLERK_JS_MARKER)), "no clerk-js in the page's own scripts").toEqual([]);
+    expect(scripts.filter((s) => CLERK_JS_MARKERS.some((m) => s.includes(m))), "no clerk-js in the page's own scripts").toEqual([]);
   });
 });

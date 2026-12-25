@@ -1,14 +1,14 @@
 "use client";
 
 // Reset password (phase-11 plan S14, §8.4, §11 "Session after reset"; DR/V3ResetPassword). States: default, sending,
-// unknown_email (step 1); sent, saving (step 2: focus moves to its h1); done. Step 1 → `signIn.create({ strategy:
-// "reset_password_email_code", identifier })`; step 2 → the code, then `resetPassword({ password,
-// signOutOfOtherSessions: true })`; done → "Continue" activates the new session → redirect_url ?? /home. A Google-only
+// unknown_email (step 1); sent, saving (step 2: focus moves to its h1); done. Step 1 → `signIn.create({ identifier })`
+// + `resetPasswordEmailCode.sendCode()`; step 2 → the code, then `resetPasswordEmailCode.submitPassword({ password,
+// signOutOfOtherSessions: true })`; done → "Continue" finalizes the new session → redirect_url ?? /home. A Google-only
 // account gets "This account signs in with Google. No password to reset." and the Google button.
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { useSignIn } from "@clerk/nextjs";
+import { useAuth, useClerk, useSignIn } from "@clerk/nextjs";
 import { Check, ChevronLeft } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
@@ -17,8 +17,8 @@ import { AUTH_COPY, formatCountdown, mapClerkError, type MappedClerkError } from
 import {
   PASSWORD_MIN,
   RESEND_COOLDOWN_SEC,
-  activateSession,
   clerkUnavailable,
+  finalizeSignIn,
   resetWithCode,
   sendResetCode,
   signInWithOAuth,
@@ -46,7 +46,10 @@ const stepOf = (state: ResetState | undefined): Step =>
 
 export function ResetForm({ returnPath, initialEmail, demo }: ResetFormProps) {
   const router = useRouter();
-  const { isLoaded, signIn, setActive } = useSignIn();
+  // Clerk Core 3: the sign-in resource has no `isLoaded`; useAuth() re-renders once clerk-js has loaded.
+  const { signIn } = useSignIn();
+  const { isLoaded } = useAuth();
+  const clerk = useClerk();
   const stalled = useClerkStalled(isLoaded || !!demo);
   const [step, setStep] = useState<Step>(stepOf(demo?.state));
   const [email, setEmail] = useState(initialEmail || (demo ? "knightowl88@gmail.com" : ""));
@@ -88,7 +91,7 @@ export function ResetForm({ returnPath, initialEmail, demo }: ResetFormProps) {
       emailRef.current?.focus();
       return;
     }
-    if (!isLoaded || !signIn) return fail(clerkUnavailable("reset").error);
+    if (!isLoaded) return fail(clerkUnavailable("reset").error);
     setLocal({});
     setError(null);
     setPhase("sending");
@@ -112,7 +115,7 @@ export function ResetForm({ returnPath, initialEmail, demo }: ResetFormProps) {
       (next.code ? codeRef : passwordRef).current?.focus();
       return;
     }
-    if (!isLoaded || !signIn) return fail(clerkUnavailable("reset").error);
+    if (!isLoaded) return fail(clerkUnavailable("reset").error);
     setError(null);
     setPhase("saving");
     const out = await resetWithCode(signIn, { code: code.trim(), password });
@@ -126,9 +129,9 @@ export function ResetForm({ returnPath, initialEmail, demo }: ResetFormProps) {
   const onContinue = async () => {
     if (demo) return;
     setPhase("continuing");
-    if (sessionId && setActive) {
+    if (sessionId) {
       try {
-        await activateSession(setActive, sessionId);
+        await finalizeSignIn(signIn);
       } catch {
         router.replace(authHref("/sign-in", { redirect_url: returnPath }));
         return;
@@ -138,9 +141,9 @@ export function ResetForm({ returnPath, initialEmail, demo }: ResetFormProps) {
   };
 
   const onOAuth = async (strategy: OAuthStrategy) => {
-    if (demo || !isLoaded || !signIn) return;
+    if (demo || !isLoaded) return;
     setPhase("oauth");
-    const err = await signInWithOAuth(signIn, { strategy, returnPath, complete: destination });
+    const err = await signInWithOAuth(clerk, { strategy, returnPath, complete: destination });
     if (err) {
       setPhase("idle");
       fail(err.error);
