@@ -78,7 +78,8 @@ class GameTest {
     @Test
     fun aGameAgainstAPersonToMate() = play("/game/cmbqbm4fgt127rw3kg0p28ov1") {
         see("Opponent disconnected")
-        see("martin_k reconnected.")
+        // The script brings him back after nine seconds; a busy emulator needs longer to show it.
+        see("martin_k reconnected.", 60_000)
         for (uci in "f6f3 b3a1 a1c2 c8h3 c2d4 d4e2".split(" ")) {
             compose.waitUntil(uci, 20_000) {
                 compose.onAllNodes(hasContentDescription("Your move", substring = true)).fetchSemanticsNodes().isNotEmpty()
