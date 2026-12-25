@@ -59,7 +59,11 @@ class FixtureStore(
     override suspend fun buy(activity: Activity, plan: StorePlan, account: String, withTrial: Boolean): StoreOutcome {
         delay(pauseMillis)
         return when (behaviour) {
-            Behaviour.Pending -> StoreOutcome.Pending
+            Behaviour.Pending -> {
+                // Google Play lists it from now on.
+                mine.update { it + purchase(plan, account).copy(isPending = true) }
+                StoreOutcome.Pending
+            }
             Behaviour.Cancels -> StoreOutcome.Cancelled
             Behaviour.Fails -> throw StoreException(StoreProblem.Failed)
             Behaviour.Offline -> throw StoreException(StoreProblem.Offline)
@@ -79,8 +83,13 @@ class FixtureStore(
 
     /** A purchase arrives from outside: a payment that was approved later. */
     suspend fun arrive(purchase: StorePurchase) {
-        mine.update { it + purchase }
+        mine.update { list -> list.filter { it.token != purchase.token } + purchase }
         updates.emit(purchase)
+    }
+
+    /** The payment was declined, or given back. */
+    fun takeBack() {
+        mine.value = emptyList()
     }
 
     companion object {

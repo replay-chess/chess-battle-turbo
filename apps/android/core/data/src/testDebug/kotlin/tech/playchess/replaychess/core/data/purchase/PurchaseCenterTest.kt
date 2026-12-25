@@ -3,6 +3,7 @@ package tech.playchess.replaychess.core.data.purchase
 import android.app.Activity
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -208,6 +209,64 @@ class PurchaseCenterTest {
         // Not a member although Google Play says it is paid: the server has to look at it.
         center(Session(person()), FixtureStore(owned = owned))
         assertEquals(1, api.sent.map { it.body }.distinct().size)
+    }
+
+    @Test
+    fun `the answer about a purchase never reaches the next person`() = runTest {
+        val session = Session(person())
+        val center = center(session, FixtureStore())
+        center.load()
+        val ben = MeData(MeUser("ben", storeToken = "token-ben"), Entitlement())
+        answer = {
+            session.state.value = SessionState.SignedIn(ben)
+            applied("applied")
+        }
+        assertEquals(PurchaseAnswer.Cancelled, center.buy(activity, StorePlan.Monthly, PurchaseSource.Paywall))
+        assertEquals(ben, (session.state.value as SessionState.SignedIn).me)
+        session.state.value = SessionState.SignedIn(person())
+        answer = {
+            session.state.value = SessionState.SignedIn(ben)
+            throw failure(503, "not_configured")
+        }
+        center.buy(activity, StorePlan.Monthly, PurchaseSource.Paywall)
+        assertFalse(center.state.value.hasUnsentPurchase)
+    }
+
+    @Test
+    fun `the server hears of a payment also when the screen is closed`() = runTest {
+        val session = Session(person())
+        val center = center(session, FixtureStore())
+        center.load()
+        val screen = launch { center.buy(activity, StorePlan.Monthly, PurchaseSource.Paywall) }
+        answer = {
+            screen.cancel()
+            applied("applied")
+        }
+        screen.join()
+        runCurrent()
+        assertTrue(session.state.value.entitlement!!.entitled)
+        assertEquals(StoreActivity.None, center.state.value.activity)
+    }
+
+    @Test
+    fun `a payment that was declined or given back is not waited for`() = runTest {
+        val store = FixtureStore(FixtureStore.Behaviour.Pending)
+        val center = center(Session(person()), store)
+        center.buy(activity, StorePlan.Monthly, PurchaseSource.Paywall)
+        center.recheck()
+        assertTrue(center.state.value.isWaitingForApproval)
+        store.takeBack()
+        center.recheck()
+        assertFalse(center.state.value.isWaitingForApproval)
+
+        answer = { throw noNetwork() }
+        val paid = FixtureStore()
+        val other = center(Session(person()), paid)
+        other.buy(activity, StorePlan.Monthly, PurchaseSource.Paywall)
+        assertTrue(other.state.value.hasUnsentPurchase)
+        paid.takeBack()
+        assertEquals(PurchaseAnswer.NothingToRestore, other.checkAgain())
+        assertFalse(other.state.value.hasUnsentPurchase)
     }
 
     @Test

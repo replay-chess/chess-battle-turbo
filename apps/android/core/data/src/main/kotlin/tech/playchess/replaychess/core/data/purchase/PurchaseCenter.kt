@@ -2,6 +2,7 @@ package tech.playchess.replaychess.core.data.purchase
 
 import android.app.Activity
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -118,6 +119,8 @@ class PurchaseCenter(
     /** The server's switch: it gives no account token while it takes no purchases. */
     private val account: String? get() = session.state.value.me?.user?.storeToken?.takeIf { isEnabled }
 
+    private val person: String? get() = session.state.value.me?.user?.ref
+
     /** One free trial per person: the server remembers the ones of our site and of other stores. */
     private val mayTry: Boolean get() = session.state.value.entitlement?.trial?.eligible == true
 
@@ -201,17 +204,17 @@ class PurchaseCenter(
         val answer = if (account == null) PurchaseAnswer.NothingToRestore else sendOwned()
         if (answer != PurchaseAnswer.NothingToRestore) return@busy answer
         session.refresh()
-        if (session.state.value.entitlement?.entitled == true) PurchaseAnswer.Active else PurchaseAnswer.NotActivated
+        if (session.state.value.entitlement?.entitled == true) PurchaseAnswer.Active else answer
     }
 
     /** Shows the server every purchase of this Google account. */
     private suspend fun sendOwned(): PurchaseAnswer {
         val owned = store.owned()
-        if (owned.isEmpty()) return PurchaseAnswer.NothingToRestore
         val mine = owned.filter(::isMine)
+        saw(mine)
+        if (owned.isEmpty()) return PurchaseAnswer.NothingToRestore
         if (mine.isEmpty()) return PurchaseAnswer.OtherAccount
-        val (pending, paid) = mine.partition { it.isPending }
-        if (pending.isNotEmpty()) mutable.update { it.copy(isWaitingForApproval = true) }
+        val paid = mine.filterNot { it.isPending }
         var last = if (paid.isEmpty()) PurchaseAnswer.WaitingForApproval else PurchaseAnswer.NothingToRestore
         for (purchase in paid) {
             last = send(purchase)
@@ -231,9 +234,16 @@ class PurchaseCenter(
         } catch (_: StoreException) {
             return
         }
-        mutable.update { it.copy(isWaitingForApproval = owned.any(StorePurchase::isPending)) }
+        saw(owned)
         val isMember = session.state.value.entitlement?.entitled == true
         for (purchase in owned) if (!purchase.isAcknowledged || !isMember) take(purchase)
+    }
+
+    /** What Google Play has for this person. A payment that was declined or given back is not waited for any longer. */
+    private fun saw(mine: List<StorePurchase>) {
+        val isMember = session.state.value.entitlement?.entitled == true
+        val isUnsent = mine.any { !it.isPending && !(it.isAcknowledged && isMember) }
+        mutable.update { it.copy(isWaitingForApproval = mine.any(StorePurchase::isPending), hasUnsentPurchase = it.hasUnsentPurchase && isUnsent) }
     }
 
     /** Google Play's own message about a payment that failed. */
@@ -250,9 +260,10 @@ class PurchaseCenter(
     }
 
     private suspend fun busy(activity: StoreActivity, work: suspend () -> PurchaseAnswer): PurchaseAnswer {
-        val before = mutable.value
-        if (before.activity != StoreActivity.None || !mutable.compareAndSet(before, before.copy(activity = activity))) {
-            return PurchaseAnswer.Cancelled
+        while (true) {
+            val before = mutable.value
+            if (before.activity != StoreActivity.None) return PurchaseAnswer.Cancelled
+            if (mutable.compareAndSet(before, before.copy(activity = activity))) break
         }
         return try {
             work()
@@ -270,15 +281,27 @@ class PurchaseCenter(
 
     // The server
 
-    private suspend fun send(purchase: StorePurchase): PurchaseAnswer = sending.withLock {
+    /** In the scope of the app: the server hears of a payment also when the person closes the screen meanwhile. */
+    private suspend fun send(purchase: StorePurchase): PurchaseAnswer {
+        val buyer = person
+        return scope.async { sending.withLock { tell(purchase, buyer) } }.await()
+    }
+
+    private suspend fun tell(purchase: StorePurchase, buyer: String?): PurchaseAnswer {
+        // Somebody else has signed in: nothing of this is about them.
+        if (person != buyer) return PurchaseAnswer.Cancelled
         val answer = try {
             api.send(BillingApi.applyGooglePurchase(GooglePurchase(purchase.productId, purchase.token))).data
         } catch (e: ApiException) {
-            return refused(e.error)
+            return if (person == buyer) refused(e.error) else PurchaseAnswer.Cancelled
         }
+        if (person != buyer) return PurchaseAnswer.Cancelled
+        unlock(answer.entitlement, buyer)
         mutable.update { it.copy(hasUnsentPurchase = false, isWaitingForApproval = answer.purchase.result == PurchaseResult.Pending) }
-        unlock(answer.entitlement)
-        when (answer.purchase.result) {
+        session.refresh()
+        // A copy of the server that is a moment behind must not take the membership away again.
+        if (answer.entitlement.entitled && session.state.value.entitlement?.entitled == false) unlock(answer.entitlement, buyer)
+        return when (answer.purchase.result) {
             PurchaseResult.Applied, PurchaseResult.Unknown ->
                 if (answer.entitlement.entitled) PurchaseAnswer.Active else PurchaseAnswer.NothingToRestore
             PurchaseResult.BesideWeb -> PurchaseAnswer.BesideWeb
@@ -295,12 +318,6 @@ class PurchaseCenter(
         return if (isOther) PurchaseAnswer.OtherAccount else PurchaseAnswer.NotActivated
     }
 
-    private suspend fun unlock(entitlement: Entitlement) {
-        session.update { it.copy(entitlement = entitlement) }
-        session.refresh()
-        // A copy of the server that is a moment behind must not take the membership away again.
-        if (entitlement.entitled && session.state.value.entitlement?.entitled == false) {
-            session.update { it.copy(entitlement = entitlement) }
-        }
-    }
+    private fun unlock(entitlement: Entitlement, buyer: String?) =
+        session.update { if (it.user.ref == buyer) it.copy(entitlement = entitlement) else it }
 }
