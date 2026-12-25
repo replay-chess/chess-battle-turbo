@@ -146,7 +146,7 @@ describe("launch-edge authorisation rows (unit)", () => {
     assert.ok(prod.every((r) => !matches(r, "replay-chess-abc.vercel.app")), "the production deployment URL is not a lane");
   });
 
-  it("noindex: a production build adds it on next. and *.vercel.app, never on www or the apex", () => {
+  it("noindex: a production build adds it on every host but the public apex (shatranj.tech)", () => {
     const production = { NEXT_PUBLIC_APP_ENV: "production" };
     for (const [key, host] of Object.entries(LAUNCH_EDGE_HOSTS)) {
       // The production hosts as Vercel sends them: the forwarded host and the same `Host`.

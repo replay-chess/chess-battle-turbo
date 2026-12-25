@@ -5,7 +5,7 @@ import { describe, it } from "node:test";
 import { BillingConfigError } from "../types";
 import { polarServer, polarServerProblems } from "./env";
 
-const PROD_ORIGIN = "https://www.playchess.tech";
+const PROD_ORIGIN = "https://shatranj.tech";
 
 describe("polar env guard (L2)", () => {
   it("a production app on a Vercel preview deployment is refused (APP_ENV and VERCEL_ENV disagree)", () => {
@@ -18,10 +18,10 @@ describe("polar env guard (L2)", () => {
   it("the Vercel production deployment of the production site must be APP_ENV production", () => {
     // The scenario: APP_ENV missing on the prod project, the owner "fixes" the 503 with POLAR_SERVER=sandbox.
     assert.throws(
-      () => polarServer({ POLAR_SERVER: "sandbox", VERCEL_ENV: "production", VERCEL_PROJECT_PRODUCTION_URL: "www.playchess.tech" }),
+      () => polarServer({ POLAR_SERVER: "sandbox", VERCEL_ENV: "production", VERCEL_PROJECT_PRODUCTION_URL: "shatranj.tech" }),
       BillingConfigError,
     );
-    assert.throws(() => polarServer({ POLAR_SERVER: "sandbox", APP_ENV: "dev", VERCEL_ENV: "production", VERCEL_PROJECT_PRODUCTION_URL: "playchess.tech" }), BillingConfigError);
+    assert.throws(() => polarServer({ POLAR_SERVER: "sandbox", APP_ENV: "dev", VERCEL_ENV: "production", VERCEL_PROJECT_PRODUCTION_URL: "www.shatranj.tech" }), BillingConfigError);
     // The dev project's production branch is `dev`: a Vercel production deployment on its own .vercel.app host is fine.
     assert.equal(
       polarServer({
@@ -36,7 +36,7 @@ describe("polar env guard (L2)", () => {
   });
 
   it("POLAR_SERVER=sandbox is refused when BILLING_RETURN_ORIGIN is the production site (apex or www), whatever APP_ENV says", () => {
-    for (const origin of [PROD_ORIGIN, "https://playchess.tech", "https://PlayChess.tech/pricing"]) {
+    for (const origin of [PROD_ORIGIN, "https://www.shatranj.tech", "https://Shatranj.tech/pricing"]) {
       assert.throws(() => polarServer({ POLAR_SERVER: "sandbox", APP_ENV: "dev", BILLING_RETURN_ORIGIN: origin }), BillingConfigError, origin);
       assert.throws(() => polarServer({ POLAR_SERVER: "sandbox", APP_ENV: "test", BILLING_RETURN_ORIGIN: origin }), BillingConfigError, origin);
     }

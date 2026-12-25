@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { prisma } from "@/lib/prisma";
+import { BASE_URL } from "@/lib/seo";
 
 interface Props {
   params: Promise<{ referenceId: string }>;
@@ -23,11 +24,11 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return {
     title,
     description,
-    alternates: { canonical: `https://www.playchess.tech/legends/${referenceId}` },
+    alternates: { canonical: `${BASE_URL}/legends/${referenceId}` },
     openGraph: {
       title,
       description,
-      url: `https://www.playchess.tech/legends/${referenceId}`,
+      url: `${BASE_URL}/legends/${referenceId}`,
       siteName: "ReplayChess",
       images: [{ url: ogImageUrl, width: 1200, height: 630, alt: legend.name }],
       type: "profile",

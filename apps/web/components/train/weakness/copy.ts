@@ -4,6 +4,7 @@
 // empty, top changed) are the plan's *new* copy. Data strings (labels, the headline, the where line, the trend, the
 // breakdown sentences, the scope labels) are formatted on the server and never rebuilt here.
 
+import { SUPPORT_INBOX } from "@/lib/support-inbox";
 export const WEAKNESS_REQUIRED = 20;
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
@@ -110,7 +111,7 @@ export const copy = {
   // S5 failed (§4.8)
   failedTitle: "We couldn’t build your profile",
   failedBody: "Something went wrong while comparing your games. Your games and Mistake Bank are fine.",
-  failedAgain: "If this keeps happening, contact hello@playchess.tech",
+  failedAgain: `If this keeps happening, contact ${SUPPORT_INBOX}`,
   // FIX-1: the worker's kill switch skipped the build (failure.retryable false).
   pausedTitle: "Profile updates are paused",
   pausedBody: "We’re not building new profiles for a short while. Your games and Mistake Bank are fine. Check back later today.",

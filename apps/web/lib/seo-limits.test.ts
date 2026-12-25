@@ -58,7 +58,7 @@ describe("the landing page's head (root metadata)", () => {
     assert.deepEqual(robotsMetadata({ NEXT_PUBLIC_APP_ENV: "dev", VERCEL_ENV: "production" }), { index: false, follow: false });
   });
 
-  it("the canonical origin is the production www host, never a dev or preview URL", () => {
-    assert.equal(BASE_URL, "https://www.playchess.tech");
+  it("the canonical origin is the production apex (shatranj.tech) without NEXT_PUBLIC_SITE_URL, never a dev or preview URL", () => {
+    assert.equal(BASE_URL, "https://shatranj.tech");
   });
 });

@@ -57,25 +57,25 @@ function route(req: IncomingMessage, res: ServerResponse): void {
   const p = u.pathname;
   switch (p) {
     case "/":
-      return html(200, page("Replay Chess", "https://www.playchess.tech/"));
+      return html(200, page("Replay Chess", "https://shatranj.tech/"));
     case "/pricing":
-      return html(200, page("Pricing | ReplayChess", "https://www.playchess.tech/pricing"));
+      return html(200, page("Pricing | ReplayChess", "https://shatranj.tech/pricing"));
     case "/openings/cold":
       return redirect(308, "/openings/sicilian-defence");
     case "/openings/sicilian-defence":
-      return html(200, page("Sicilian Defence", "https://www.playchess.tech/openings/sicilian-defence"));
+      return html(200, page("Sicilian Defence", "https://shatranj.tech/openings/sicilian-defence"));
     case "/openings/temp":
       return redirect(307, `${origin.replace("127.0.0.1", "localhost")}/openings/sicilian-defence`);
     case "/openings/bad-canonical":
       return redirect(308, "/openings/french-defence");
     case "/openings/french-defence":
-      return html(200, page("French Defence", "https://www.playchess.tech/openings/caro-kann"));
+      return html(200, page("French Defence", "https://shatranj.tech/openings/caro-kann"));
     case "/legends/a":
       return redirect(308, "/legends/b");
     case "/legends/b":
       return redirect(308, "/legends/c");
     case "/legends/c":
-      return html(200, page("Legend", "https://www.playchess.tech/legends/c"));
+      return html(200, page("Legend", "https://shatranj.tech/legends/c"));
     case "/profile/nobody":
       return html(200, page("Player Not Found | ReplayChess"));
     case "/position/soft":
@@ -101,11 +101,11 @@ function route(req: IncomingMessage, res: ServerResponse): void {
     case "/clerk-dev-page":
       // A Clerk development instance: a cookieless document request goes to the dev-browser handshake.
       if ((req.headers.accept ?? "").startsWith("text/html")) return redirect(307, "https://example-slug.clerk.accounts.dev/v1/client/handshake?redirect_url=x");
-      return html(200, page("Home", "https://www.playchess.tech/"));
+      return html(200, page("Home", "https://shatranj.tech/"));
     case "/sitemap.xml":
       res.writeHead(200, { "content-type": "application/xml" });
       res.end(
-        `<?xml version="1.0"?><urlset><url><loc>https://www.playchess.tech/</loc></url><url><loc>https://www.playchess.tech/pricing</loc></url><url><loc>https://www.playchess.tech/blog?a=1&amp;b=2</loc></url></urlset>`,
+        `<?xml version="1.0"?><urlset><url><loc>https://shatranj.tech/</loc></url><url><loc>https://shatranj.tech/pricing</loc></url><url><loc>https://shatranj.tech/blog?a=1&amp;b=2</loc></url></urlset>`,
       );
       return;
     default:
@@ -131,7 +131,7 @@ const loopbackFetch: typeof fetch = async (input, init) => {
   return fetch(input, init);
 };
 
-const OPTS: CheckOptions = { temporaryOk: false, canonicalHosts: ["www.playchess.tech"] };
+const OPTS: CheckOptions = { temporaryOk: false, canonicalHosts: ["shatranj.tech"] };
 const EARLY = readVariantFile("early").urlClasses;
 const LAUNCH_A = readVariantFile("launch-a").urlClasses;
 const FULL = readVariantFile("full").urlClasses;
@@ -475,7 +475,7 @@ describe("inventory and guards", () => {
 
   it("inventory --local refuses a non-loopback --base", async () => {
     const { io, err } = ioSink();
-    const code = await main(["inventory", "--local", "--base", "https://www.playchess.tech"], { env: {}, io, fetchImpl: loopbackFetch });
+    const code = await main(["inventory", "--local", "--base", "https://shatranj.tech"], { env: {}, io, fetchImpl: loopbackFetch });
     assert.equal(code, 2);
     assert.match(err.join(), /loopback/);
   });
@@ -486,7 +486,7 @@ describe("inventory and guards", () => {
       fetched++;
       return loopbackFetch(...a);
     };
-    for (const env of [{}, { LAUNCH_LIVE_READS: "1" }, { LAUNCH_ALLOWED_HOSTS: "www.playchess.tech" }, { LAUNCH_LIVE_READS: "1", LAUNCH_ALLOWED_HOSTS: "next.playchess.tech" }]) {
+    for (const env of [{}, { LAUNCH_LIVE_READS: "1" }, { LAUNCH_ALLOWED_HOSTS: "shatranj.tech" }, { LAUNCH_LIVE_READS: "1", LAUNCH_ALLOWED_HOSTS: "next.playchess.tech" }]) {
       const { io, err } = ioSink();
       const code = await main(["inventory", "--live", "--samples", "/nonexistent.json"], { env, io, fetchImpl: counting });
       assert.equal(code, 2, JSON.stringify(env));

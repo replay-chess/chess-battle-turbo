@@ -6,6 +6,7 @@ import { Navbar } from "@/app/components/Navbar";
 import { Footer } from "@/app/components/Footer";
 import { ChromeBox, MarketingOnly } from "@/components/shell/chrome-context";
 import { ChallengeLegendButton } from "./ChallengeLegendButton";
+import { BASE_URL } from "@/lib/seo";
 
 
 interface Props {
@@ -59,9 +60,9 @@ export default async function LegendDetailPage({ params }: Props) {
     "@context": "https://schema.org",
     "@type": "BreadcrumbList",
     itemListElement: [
-      { "@type": "ListItem", position: 1, name: "Home", item: "https://www.playchess.tech" },
-      { "@type": "ListItem", position: 2, name: "Chess Legends", item: "https://www.playchess.tech/legends" },
-      { "@type": "ListItem", position: 3, name: legend.name, item: `https://www.playchess.tech/legends/${referenceId}` },
+      { "@type": "ListItem", position: 1, name: "Home", item: `${BASE_URL}` },
+      { "@type": "ListItem", position: 2, name: "Chess Legends", item: `${BASE_URL}/legends` },
+      { "@type": "ListItem", position: 3, name: legend.name, item: `${BASE_URL}/legends/${referenceId}` },
     ],
   };
 
@@ -69,7 +70,7 @@ export default async function LegendDetailPage({ params }: Props) {
     "@context": "https://schema.org",
     "@type": "Person",
     name: legend.name,
-    url: `https://www.playchess.tech/legends/${referenceId}`,
+    url: `${BASE_URL}/legends/${referenceId}`,
     ...(legend.profilePhotoUrl && { image: legend.profilePhotoUrl }),
     ...(legend.nationality && { nationality: legend.nationality }),
     ...(legend.birthYear && { birthDate: `${legend.birthYear}` }),

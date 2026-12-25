@@ -30,6 +30,7 @@ import { useProfileEvents } from "@/lib/realtime/handlers/profile";
 import { trackProfile } from "@/features/profile/telemetry";
 import { AvatarError, checkPicked, resizeAvatar, uploadAvatar } from "./avatar";
 import { changedFieldNames, countryOptions, draftOf, errorsOf, FOOTER, patchOf, stateOf, type EditDraft } from "./form";
+import { publicHost } from "@/lib/public-origin";
 
 export type ProfileEditScreenProps = {
   initial: MyProfile;
@@ -239,7 +240,7 @@ export function ProfileEditScreen({ initial, claim, demoState, countries }: Prof
           <div className="flex flex-col gap-1">
             <p className="text-ui font-medium text-cb-text">Username</p>
             <p className="text-body [overflow-wrap:anywhere] text-cb-text-soft" data-testid="profile-edit-username">
-              {base.username ? `Your profile link: playchess.tech/@${base.username}` : "No profile link yet."} ·{" "}
+              {base.username ? `Your profile link: ${publicHost()}/@${base.username}` : "No profile link yet."} ·{" "}
               <Link href="/settings/account" className="inline-flex min-h-11 items-center underline">
                 Change in Account settings
               </Link>

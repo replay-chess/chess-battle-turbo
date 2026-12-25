@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
+import { publicOrigin } from "@/lib/public-origin";
 
-export const BASE_URL = "https://www.playchess.tech";
+/** The public origin of this deployment (fix-r22 B: NEXT_PUBLIC_SITE_URL, lib/public-origin.ts; was www.playchess.tech). */
+export const BASE_URL = publicOrigin();
 
 /**
  * Every page title ends "| ReplayChess" (the root layout's template). A layout that sets a plain string title resets

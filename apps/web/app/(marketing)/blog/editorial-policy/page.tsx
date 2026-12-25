@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { createMetadata } from "@/lib/seo";
 import { CHROME_HEADER_TOP, PublicPageChrome } from "@/components/marketing/PublicPageChrome.p11-off";
+import { SUPPORT_INBOX } from "@/lib/support-inbox";
 
 export const metadata: Metadata = createMetadata({
   title: "ReplayChess Editorial and Corrections Policy",
@@ -77,10 +78,10 @@ function EditorialPolicyPage() {
               Material corrections are made in the article and reflected in its
               updated date. To report an error, email{" "}
               <a
-                href="mailto:hello@playchess.tech?subject=ReplayChess%20content%20correction"
+                href={`mailto:${SUPPORT_INBOX}?subject=ReplayChess%20content%20correction`}
                 className="text-cb-text-secondary underline decoration-cb-border-strong underline-offset-4"
               >
-                hello@playchess.tech
+                {SUPPORT_INBOX}
               </a>{" "}
               with the page URL, the disputed detail, and a reliable source when
               possible.

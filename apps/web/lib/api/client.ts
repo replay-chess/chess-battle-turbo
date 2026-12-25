@@ -54,7 +54,9 @@ export type ApiInit<S extends z.ZodType = z.ZodType<unknown>> = {
 export type ApiResult<T> = { data: T; meta?: OkMeta & Record<string, unknown> };
 
 /** The build id the server's `upgrade_required` gate (P2) reads from x-rc-build. */
-export const BUILD_ID: string = process.env.NEXT_PUBLIC_VERCEL_GIT_COMMIT_SHA || "dev";
+// fix-r22 D: NEXT_PUBLIC_BUILD_ID first, for deploys without git (a CLI `vercel deploy --prod` has no commit SHA); set it as
+// a build env (inlined here) and a runtime env (the server's serverBuildId) to the same value.
+export const BUILD_ID: string = process.env.NEXT_PUBLIC_BUILD_ID || process.env.NEXT_PUBLIC_VERCEL_GIT_COMMIT_SHA || "dev";
 
 function randomToken(): string {
   return globalThis.crypto?.randomUUID?.().slice(0, 8) ?? Math.random().toString(36).slice(2, 10);

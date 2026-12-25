@@ -3,6 +3,7 @@ import { ArrowRight, Code2, Mail } from "lucide-react";
 import { Navbar } from "@/app/components/Navbar";
 import { Footer } from "@/app/components/Footer";
 import { LegacyPublicPage } from "@/components/marketing/LegacyPublicPage";
+import { SUPPORT_INBOX } from "@/lib/support-inbox";
 
 function ApiDocsPage() {
   return (
@@ -32,7 +33,7 @@ function ApiDocsPage() {
                 more useful than an inactive mailing-list form.
               </p>
               <a
-                href="mailto:hello@playchess.tech?subject=ReplayChess%20API%20interest"
+                href={`mailto:${SUPPORT_INBOX}?subject=ReplayChess%20API%20interest`}
                 className="mt-7 inline-flex items-center gap-2 font-sans text-xs uppercase tracking-[0.12em] text-cb-text-secondary"
               >
                 <Mail className="h-4 w-4" /> Contact the team

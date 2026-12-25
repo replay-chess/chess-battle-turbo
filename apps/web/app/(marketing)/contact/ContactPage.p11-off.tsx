@@ -3,6 +3,7 @@ import { ArrowRight, Mail, MessageCircle } from "lucide-react";
 import { Navbar } from "@/app/components/Navbar";
 import { Footer } from "@/app/components/Footer";
 import { LegacyPublicPage } from "@/components/marketing/LegacyPublicPage";
+import { SUPPORT_INBOX } from "@/lib/support-inbox";
 
 const contactReasons = [
   {
@@ -40,10 +41,10 @@ function LegacyContactPage() {
             feedback.
           </p>
           <a
-            href="mailto:hello@playchess.tech"
+            href={`mailto:${SUPPORT_INBOX}`}
             className="mt-8 inline-flex items-center gap-2 bg-cb-accent px-7 py-3 font-sans text-xs uppercase tracking-[0.12em] text-cb-accent-fg"
           >
-            <Mail className="h-4 w-4" /> hello@playchess.tech
+            <Mail className="h-4 w-4" /> {SUPPORT_INBOX}
           </a>
         </header>
 
@@ -69,7 +70,7 @@ function LegacyContactPage() {
                     {reason.text}
                   </p>
                   <a
-                    href={`mailto:hello@playchess.tech?subject=${encodeURIComponent(reason.subject)}`}
+                    href={`mailto:${SUPPORT_INBOX}?subject=${encodeURIComponent(reason.subject)}`}
                     className="mt-7 inline-flex items-center gap-2 font-sans text-xs uppercase tracking-[0.12em] text-cb-text-secondary"
                   >
                     Compose email <ArrowRight className="h-3.5 w-3.5" />

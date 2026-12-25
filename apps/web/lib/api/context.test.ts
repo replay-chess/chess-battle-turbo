@@ -38,4 +38,8 @@ describe("build info", () => {
     assert.equal(serverBuildId({ VERCEL_GIT_COMMIT_SHA: "abc", NEXT_PUBLIC_VERCEL_GIT_COMMIT_SHA: "def" }), "abc");
     assert.equal(serverBuildId({}), "dev");
   });
+  it("fix-r22 D: an explicit NEXT_PUBLIC_BUILD_ID wins (CLI deploys have no git sha)", () => {
+    assert.equal(serverBuildId({ NEXT_PUBLIC_BUILD_ID: "rel-2026-12-25", VERCEL_GIT_COMMIT_SHA: "abc" }), "rel-2026-12-25");
+    assert.equal(serverBuildId({ NEXT_PUBLIC_BUILD_ID: "rel-2026-12-25" }), "rel-2026-12-25");
+  });
 });

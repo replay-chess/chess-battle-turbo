@@ -61,7 +61,7 @@ describe("ProviderLookup", () => {
     assert.equal(w.gates.chesscom.stats.calls, 2, "both calls held the process's Chess.com gate");
     assert.equal(w.gates.chesscom.stats.maxInFlight, 1);
     assert.equal(w.upstream.maxActive.chesscom, 1);
-    assert.match(w.upstream.requests[0]!.headers["user-agent"]!, /^ReplayChess\/1\.0 \(\+https:\/\/playchess\.tech; hello@playchess\.tech\)$/);
+    assert.match(w.upstream.requests[0]!.headers["user-agent"]!, /^ReplayChess\/1\.0 \(\+https:\/\/shatranj\.tech; hello@playchess\.tech\)$/);
     assert.equal(w.upstream.requests[0]!.headers.authorization, undefined, "anonymous");
 
     const b = await w.lookup.lookup({ v: 1, username: "knightowl_88", what: "profile+stats" });

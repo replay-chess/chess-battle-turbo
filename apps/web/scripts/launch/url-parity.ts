@@ -104,7 +104,7 @@ export const USER_AGENT = "ReplayChess-launch-url-parity/1";
 export const LOCAL_INVENTORY = "launch/url-inventory.local.json";
 export const LIVE_INVENTORY = "launch/url-inventory.json";
 /** The canonical host the pages name (plan §7.8; CANONICAL_HOST, interface check §7). */
-export const DEFAULT_CANONICAL_HOST = "www.playchess.tech";
+export const DEFAULT_CANONICAL_HOST = "shatranj.tech"; // fix-r22: production moved to the shatranj.tech apex
 /**
  * Other hosts a canonical may name: the apex. Phase 10's profile pages (`/@u`, `/u/*`, `/p/*`) name
  * `https://playchess.tech/@u` (copy notes §4.0: the link people share; the pages are noindex), and the apex answers one

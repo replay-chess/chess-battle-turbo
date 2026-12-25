@@ -11,6 +11,7 @@ import { getPublicPlayer } from "@/lib/data/players";
 import { getFlags } from "@/lib/flags";
 import { rawDb } from "@/lib/games/snapshot.server";
 import { prisma } from "@/lib/prisma";
+import { publicOrigin } from "@/lib/public-origin";
 
 export const revalidate = 60;
 export const dynamicParams = true;
@@ -50,8 +51,8 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
     title,
     description: description || "A ReplayChess player",
     robots: { index: false, follow: false },
-    alternates: { canonical: `https://playchess.tech/@${p.username}` },
-    openGraph: { title, description: description || "A ReplayChess player", url: `https://playchess.tech/@${p.username}`, siteName: "ReplayChess" },
+    alternates: { canonical: `${publicOrigin()}/@${p.username}` },
+    openGraph: { title, description: description || "A ReplayChess player", url: `${publicOrigin()}/@${p.username}`, siteName: "ReplayChess" },
   };
 }
 

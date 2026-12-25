@@ -7,9 +7,10 @@
 // `DELETE_REFUND_NOTE`.
 import { USERNAME_COOLDOWN_DAYS } from "@repo/contracts/http/profile.rules";
 import { MONEY_BACK_DAYS, SUPPORT_EMAIL } from "@/lib/billing/copy";
+import { publicHost } from "@/lib/public-origin";
 
 /** The public profile host the Username row shows. */
-export const PROFILE_HOST = "playchess.tech";
+export const PROFILE_HOST = publicHost();
 
 /**
  * The deletion banner's refund wording for a paid member: the published Terms' MONEY_BACK_DAYS-day guarantee (P11 Q6;

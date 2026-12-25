@@ -6,6 +6,7 @@ import { safeJsonLd } from "@/lib/seo";
 import { fairUseHelp } from "@/lib/coach/copy";
 import { effectiveLimits } from "@/lib/coach/limits.server";
 import { LegacyPublicPage } from "@/components/marketing/LegacyPublicPage";
+import { SUPPORT_INBOX } from "@/lib/support-inbox";
 
 type HelpItem = { id?: string; question: string; answer: string; href: string; linkLabel: string };
 
@@ -36,14 +37,14 @@ const helpItems: HelpItem[] = [
     question: "How do I report an incorrect chess position or article detail?",
     answer:
       "Email the ReplayChess team with the page URL, the detail that appears incorrect, and a reliable source when possible. Corrections are reviewed before publication.",
-    href: "mailto:hello@playchess.tech?subject=ReplayChess%20content%20correction",
+    href: `mailto:${SUPPORT_INBOX}?subject=ReplayChess%20content%20correction`,
     linkLabel: "Email a correction",
   },
   {
     question: "What should I include when reporting a technical issue?",
     answer:
       "Include the page URL, device and browser, what you expected to happen, what happened instead, and a screenshot if it does not contain private information.",
-    href: "mailto:hello@playchess.tech?subject=ReplayChess%20technical%20issue",
+    href: `mailto:${SUPPORT_INBOX}?subject=ReplayChess%20technical%20issue`,
     linkLabel: "Email technical support",
   },
 ];
@@ -149,10 +150,10 @@ function LegacyHelpPage() {
             support form that pretends a message was sent.
           </p>
           <a
-            href="mailto:hello@playchess.tech"
+            href={`mailto:${SUPPORT_INBOX}`}
             className="mt-6 inline-flex border border-cb-border-strong bg-cb-accent px-6 py-3 font-sans text-xs uppercase tracking-[0.12em] text-cb-accent-fg"
           >
-            hello@playchess.tech
+            {SUPPORT_INBOX}
           </a>
         </section>
       </main>

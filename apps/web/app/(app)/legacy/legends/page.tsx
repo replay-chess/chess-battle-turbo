@@ -4,6 +4,7 @@ import { safeJsonLd } from "@/lib/seo";
 import { Navbar } from "@/app/components/Navbar";
 import { Footer } from "@/app/components/Footer";
 import { ChromeBox, MarketingOnly } from "@/components/shell/chrome-context";
+import { BASE_URL } from "@/lib/seo";
 
 export const dynamic = "force-dynamic";
 
@@ -59,7 +60,7 @@ export default async function LegendsPage() {
       "@type": "ListItem",
       position: i + 1,
       name: legend.name,
-      url: `https://www.playchess.tech/legends/${legend.referenceId}`,
+      url: `${BASE_URL}/legends/${legend.referenceId}`,
     })),
   };
 
@@ -71,13 +72,13 @@ export default async function LegendsPage() {
         "@type": "ListItem",
         position: 1,
         name: "Home",
-        item: "https://www.playchess.tech",
+        item: `${BASE_URL}`,
       },
       {
         "@type": "ListItem",
         position: 2,
         name: "Chess Legends",
-        item: "https://www.playchess.tech/legends",
+        item: `${BASE_URL}/legends`,
       },
     ],
   };

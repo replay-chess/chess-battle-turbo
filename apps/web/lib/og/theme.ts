@@ -1,3 +1,4 @@
+import { publicHost } from "@/lib/public-origin";
 // Social-card theme (phase-03 plan §3.2 `app/og/route.tsx` row, §5.5): the colours, sizes and pure helpers the
 // generic card (`/og`) and the share image (`/r/<code>/og`) both use. `next/og` (satori) renders inline styles only,
 // so every value here is a literal, mirrored from the design system tokens (DS tokens.json; app/globals.css :root):
@@ -35,7 +36,7 @@ export const PAPER = {
 } as const;
 
 /** The domain printed on every card. */
-export const OG_DOMAIN = "playchess.tech";
+export const OG_DOMAIN = publicHost();
 export const OG_WORDMARK = "ReplayChess";
 
 /** The generic card's labels by `?type=` (the P0 `/og` route). */

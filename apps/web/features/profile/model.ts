@@ -3,6 +3,7 @@
 import type { GameRowDTO } from "@repo/contracts/http/games";
 import type { PlayerPublic, PlayerViewer, Pool } from "@repo/contracts/http/players";
 import type { PlayerGamesFilter } from "@/lib/api/keys/account";
+import { publicOrigin } from "@/lib/public-origin";
 
 export const PROFILE_TABS = ["overview", "games", "stats", "milestones"] as const;
 export type ProfileTab = (typeof PROFILE_TABS)[number];
@@ -147,8 +148,8 @@ export function h2hLine(h: NonNullable<PlayerViewer["h2h"]>): string {
   return `${w} ${d} ${l}`;
 }
 
-/** The public profile link (`https://playchess.tech/@u`, copy notes §4.0). */
-export function profileLink(username: string, origin = "https://playchess.tech"): string {
+/** The public profile link (`<public origin>/@u`, copy notes §4.0; fix-r22: lib/public-origin). */
+export function profileLink(username: string, origin = publicOrigin()): string {
   return `${origin}/@${username}`;
 }
 

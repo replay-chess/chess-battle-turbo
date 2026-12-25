@@ -10,12 +10,13 @@
 //
 // The billing provider's base URL override (test builds only) lives with its adapter (lib/billing/providers/<name>/env.ts).
 
+import { SUPPORT_INBOX } from "@/lib/support-inbox";
 type Env = Readonly<Record<string, string | undefined>>;
 
 export const CHESSCOM_API_BASE_DEFAULT = "https://api.chess.com";
 export const LICHESS_BASE_URL_DEFAULT = "https://lichess.org";
 export const LICHESS_CLIENT_ID_DEFAULT = "replay-chess-dev";
-export const UPSTREAM_CONTACT_DEFAULT = "hello@playchess.tech";
+export const UPSTREAM_CONTACT_DEFAULT = SUPPORT_INBOX; // fix-r22 C
 
 export type ProviderBaseUrls = { chesscom: string; lichess: string };
 

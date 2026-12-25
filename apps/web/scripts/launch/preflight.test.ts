@@ -267,7 +267,7 @@ function installVendors(fake: FakeApi, state: { plan: string; branches: string[]
 describe("a live run against the loopback fake API", () => {
   let fake: FakeApi;
   let guard: FetchGuard;
-  const state = { plan: "hobby", branches: ["production", "dev"], deployment: { APP_ENV: "production", POLAR_SERVER: "production", BILLING_RETURN_ORIGIN: "https://www.playchess.tech" } as Record<string, string> };
+  const state = { plan: "hobby", branches: ["production", "dev"], deployment: { APP_ENV: "production", POLAR_SERVER: "production", BILLING_RETURN_ORIGIN: "https://shatranj.tech" } as Record<string, string> };
   let env: Record<string, string>;
   const ctxFor = (e: Record<string, string>): PreflightContext => createContext({ env: e, argv: [], now: NOW, exec, ticksFile: allTicksFile, fakeBase: fake.url, inputs: { launchDate: new Date("2027-01-10T00:00:00Z") } });
 
@@ -370,7 +370,7 @@ describe("a live run against the loopback fake API", () => {
     try {
       // The review's scenario: APP_ENV missing on the production project and POLAR_SERVER "fixed" to sandbox. The launch
       // shell's env is fine; the deployment's is not.
-      state.deployment = { POLAR_SERVER: "sandbox", BILLING_RETURN_ORIGIN: "https://www.playchess.tech" };
+      state.deployment = { POLAR_SERVER: "sandbox", BILLING_RETURN_ORIGIN: "https://shatranj.tech" };
       const r = await runPreflight(ctxFor({ ...env, ...BILLING_ENV }), ["P6"]);
       assert.equal(part(r, "P6", "server")?.status, "pass", "the shell");
       const dep = part(r, "P6", "deployment env")!;
