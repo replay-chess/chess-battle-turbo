@@ -145,7 +145,7 @@ struct SummaryScreen: View {
         layout {
             ForEach(tiles, id: \.label) { tile in
                 VStack(alignment: .leading, spacing: RCSpacing.s2) {
-                    Text(verbatim: tile.value).rcTextStyle(RCType.statNumber).foregroundStyle(RCColor.text).lineLimit(1).minimumScaleFactor(0.6)
+                    Text(verbatim: tile.value).rcTextStyle(RCType.statNumber).foregroundStyle(RCColor.text).lineLimit(1).fixedSize()
                     Text(verbatim: tile.label).rcTextStyle(RCType.caption).foregroundStyle(RCColor.textSoft)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)

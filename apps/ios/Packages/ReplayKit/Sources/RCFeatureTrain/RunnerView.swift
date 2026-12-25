@@ -26,7 +26,7 @@ struct RunnerView: View {
                     RCIconButton(.themes, label: "Choose a theme", kind: .ghost, isLoading: session.isSwitching) { chooseTheme() }
                 }
             }
-            TrainerLayout(status: status, stage: stage, line: gameLine, sheet: sheet, bar: bar)
+            TrainerLayout(status: status, stage: stage, line: gameLine, sheet: sheet, bar: bar, showsGrades: model.isGraded)
         }
         .background { RCColor.bg.ignoresSafeArea() }
         .task {
@@ -47,28 +47,35 @@ struct RunnerView: View {
 
     // MARK: Status
 
+    /// Its text grows only a little: at the largest sizes the board would leave the screen. The card under the board says the
+    /// same in full size.
     private func status(_ room: TrainerRoom) -> some View {
-        VStack(alignment: .leading, spacing: RCSpacing.s2) {
-            Text(verbatim: model.status).rcTextStyle(RCType.uiStrong.withSize(20)).foregroundStyle(statusColor)
-                .lineLimit(textSize.isAccessibilitySize ? nil : 1).minimumScaleFactor(0.8)
+        let isLarge = textSize.isAccessibilitySize
+        let layout = isLarge ? AnyLayout(VStackLayout(alignment: .leading, spacing: RCSpacing.s2)) : AnyLayout(HStackLayout(alignment: .top, spacing: RCSpacing.s12))
+        return VStack(alignment: .leading, spacing: RCSpacing.s2) {
+            Text(verbatim: model.status).rcTextStyle(RCType.uiStrong.withSize(20), capped: true).foregroundStyle(statusColor)
+                .lineLimit(isLarge ? nil : 1)
                 .contentTransition(.opacity)
                 .accessibilityFocused($statusFocus)
                 .accessibilityAddTraits(.updatesFrequently)
                 .accessibilityIdentifier("trainer-status")
             if !model.isDone {
-                HStack(alignment: .top, spacing: RCSpacing.s12) {
+                layout {
                     if let item = model.item {
-                        Text(verbatim: "\(item.theme.label) · \(item.sourceLabel)").rcTextStyle(RCType.axis).textCase(.uppercase)
-                            .foregroundStyle(RCColor.textSoft).lineLimit(textSize.isAccessibilitySize ? nil : 2)
+                        Text(verbatim: "\(item.theme.label) · \(item.sourceLabel)").textCase(.uppercase).rcTextStyle(RCType.axis, capped: true)
+                            .foregroundStyle(RCColor.textSoft).lineLimit(isLarge ? nil : room.isShort ? 1 : 2)
+                            .fixedSize(horizontal: false, vertical: true)
                             .frame(maxWidth: .infinity, alignment: .leading)
                     }
                     let line = model.streakLine
-                    Text(verbatim: line.text).rcTextStyle(RCType.rating.withSize(11)).foregroundStyle(line.isReset ? RCColor.bad : RCColor.textSoft)
-                        .fixedSize(horizontal: !textSize.isAccessibilitySize, vertical: false)
+                    Text(verbatim: line.text).rcTextStyle(RCType.rating.withSize(11), capped: true)
+                        .foregroundStyle(line.isReset ? RCColor.bad : RCColor.textSoft)
+                        .fixedSize(horizontal: !isLarge, vertical: false)
                         .accessibilityIdentifier("trainer-streak")
                 }
             }
         }
+        .padding(.bottom, RCSpacing.s4)
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
@@ -133,7 +140,8 @@ struct RunnerView: View {
                     coach(run)
                 } else {
                     coach(run)
-                    if let note = run.hintNote {
+                    // After a miss or the solution, Again is suggested, not Hard.
+                    if let note = run.hintNote, !run.record.failed {
                         Text(verbatim: note).rcTextStyle(RCType.tag).foregroundStyle(RCColor.warn)
                     }
                     if model.isGraded { grades(run, item, room) } else if !model.isPuzzles { fromYourGame(run, item, room) }
@@ -153,8 +161,9 @@ struct RunnerView: View {
     private func grades(_ run: PuzzleRun, _ item: TrainItem, _ room: TrainerRoom) -> some View {
         GradeBar(
             previews: item.preview, suggested: TrainGrade(rawValue: run.record.suggested.rawValue) ?? .good, note: run.gradeNote,
-            columns: room.isWide ? 4 : 2, isBusy: model.isGrading
+            isBusy: model.isGrading
         ) { grade in Task { await model.grade(grade) } }
+        .id(TrainerLayoutMark.grades)
     }
 
     @ViewBuilder private func fromYourGame(_ run: PuzzleRun, _ item: TrainItem, _ room: TrainerRoom) -> some View {

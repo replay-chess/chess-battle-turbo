@@ -175,7 +175,7 @@ struct OpeningsView: View {
     var body: some View {
         VStack(spacing: 0) {
             RCTopBar(.back(label: "Train") { navigator.pop() }, title: model.title) { EmptyView() }
-            TrainerLayout(status: status, stage: stage, line: progress, sheet: sheet, bar: bar)
+            TrainerLayout(status: status, stage: stage, line: progress, sheet: sheet, bar: bar, showsGrades: model.run?.isComplete == true)
         }
         .background { RCColor.bg.ignoresSafeArea() }
         .task { services.sounds.prepare() }
@@ -186,14 +186,16 @@ struct OpeningsView: View {
 
     private func status(_ room: TrainerRoom) -> some View {
         VStack(alignment: .leading, spacing: RCSpacing.s2) {
-            Text(verbatim: model.status).rcTextStyle(RCType.uiStrong.withSize(20))
+            Text(verbatim: model.status).rcTextStyle(RCType.uiStrong.withSize(20), capped: true)
                 .foregroundStyle(model.run?.isComplete == true ? RCColor.good : model.run?.wrong != nil ? RCColor.bad : RCColor.text)
                 .accessibilityFocused($statusFocus)
                 .accessibilityIdentifier("trainer-status")
             if let item = model.item, !model.isDone {
-                Text(verbatim: item.sourceLabel).rcTextStyle(RCType.axis).textCase(.uppercase).foregroundStyle(RCColor.textSoft)
+                Text(verbatim: item.sourceLabel).textCase(.uppercase).rcTextStyle(RCType.axis, capped: true).foregroundStyle(RCColor.textSoft)
+                    .lineLimit(room.isShort ? 1 : 2)
             }
         }
+        .padding(.bottom, RCSpacing.s4)
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
@@ -232,8 +234,9 @@ struct OpeningsView: View {
                 if run.isComplete {
                     let suggestion = model.suggestion
                     GradeBar(
-                        previews: model.item?.preview, suggested: suggestion.grade, note: suggestion.note, columns: room.isWide ? 4 : 2, isBusy: model.isGrading
+                        previews: model.item?.preview, suggested: suggestion.grade, note: suggestion.note, isBusy: model.isGrading
                     ) { grade in Task { await model.grade(grade) } }
+                    .id(TrainerLayoutMark.grades)
                 } else if !run.idea.isEmpty {
                     Text(verbatim: run.idea).rcTextStyle(RCType.body).foregroundStyle(RCColor.textSoft)
                 }

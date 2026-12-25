@@ -121,12 +121,16 @@ struct BankScreen: View {
             RCSegmented(
                 [BankLink.View.all, .due], selection: Binding { model.tab } set: { model.choose(tab: $0) }, hugs: true, detail: { model.count($0) }
             ) { $0 == .due ? "Due" : "All" }
-            Text(verbatim: model.total).rcTextStyle(RCType.rating).foregroundStyle(RCColor.textSoft)
+            // The tabs count too, so on a narrow screen this goes first.
+            ViewThatFits(in: .horizontal) {
+                Text(verbatim: model.total).rcTextStyle(RCType.rating).foregroundStyle(RCColor.textSoft).fixedSize()
+                Color.clear.frame(width: 0, height: 0)
+            }
             if !textSize.isAccessibilitySize { Spacer(minLength: 0) }
             Button { showsFilter = true } label: {
                 HStack(spacing: RCSpacing.s6) {
                     RCIcon.filter.scaled(size: RCSize.iconControl)
-                    if width >= 380 { Text("Filter").rcTextStyle(RCType.buttonSecondary) }
+                    if width >= 380 { Text("Filter").rcTextStyle(RCType.buttonSecondary).fixedSize() }
                     RCCountBadge(model.filter.count)
                 }
                 .foregroundStyle(RCColor.text)
@@ -141,7 +145,8 @@ struct BankScreen: View {
     }
 
     private func band(_ title: String) -> some View {
-        Text(verbatim: title).rcTextStyle(RCType.overline).foregroundStyle(RCColor.textSoft)
+        // It stays on top while its rows scroll by, so very large text must not fill the page with it.
+        Text(verbatim: title).rcTextStyle(RCType.overline, capped: true).foregroundStyle(RCColor.textSoft)
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, RCSpacing.screenMargin)
             .padding(.vertical, RCSpacing.s8)
@@ -314,14 +319,17 @@ struct BankRowView: View {
     }
 
     private var content: some View {
-        HStack(alignment: .center, spacing: RCSpacing.s12) {
+        let layout =
+            textSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: RCSpacing.s8)) : AnyLayout(HStackLayout(alignment: .center, spacing: RCSpacing.s12))
+        return layout {
             RCMiniBoard(fen: row.fen, orientation: row.orient, lastMove: row.lastMove.flatMap { BoardMove(uci: $0.from + $0.to) }, label: "")
                 .overlay { if isBusy { RCColor.bg.opacity(0.6).overlay { RCSpinner(size: 20) } } }
             VStack(alignment: .leading, spacing: RCSpacing.s4) {
                 RCFlow(spacing: RCSpacing.s8, rowSpacing: RCSpacing.s4) {
-                    Text(verbatim: row.theme.label).rcTextStyle(RCType.overline).foregroundStyle(RCColor.textSoft)
+                    Text(verbatim: row.theme.label).rcTextStyle(RCType.overline, capped: true).foregroundStyle(RCColor.textSoft)
                     if row.isDue { RCTag("Due", tone: .warn) } else if let next = row.nextLabel {
-                        Text(verbatim: next).rcTextStyle(RCType.overline).foregroundStyle(RCColor.textMuted)
+                        Text(verbatim: next).rcTextStyle(RCType.overline, capped: true).foregroundStyle(RCColor.textMuted)
                     }
                 }
                 HStack(spacing: RCSpacing.s6) {
@@ -467,7 +475,7 @@ private struct BankEmpty: View {
     }
 }
 
-private struct BankCaughtUp: View {
+struct BankCaughtUp: View {
     let page: BankPage
     let browse: @MainActor () -> Void
     @Environment(\.navigator) private var navigator

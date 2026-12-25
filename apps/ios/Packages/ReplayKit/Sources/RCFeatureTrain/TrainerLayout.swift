@@ -20,6 +20,9 @@ struct TrainerRoom: Equatable {
     }
 }
 
+/// What the sheet scrolls to by itself.
+enum TrainerLayoutMark { case grades }
+
 /// Status, board, a line, a sheet that scrolls, a bar. Both trainers have it.
 struct TrainerLayout<Status: View, Stage: View, Line: View, Sheet: View, Bar: View>: View {
     @ViewBuilder let status: (TrainerRoom) -> Status
@@ -27,9 +30,21 @@ struct TrainerLayout<Status: View, Stage: View, Line: View, Sheet: View, Bar: Vi
     @ViewBuilder let line: () -> Line
     @ViewBuilder let sheet: (TrainerRoom) -> Sheet
     @ViewBuilder let bar: () -> Bar
+    /// The grades are there: under a long note they come into view by themselves.
+    var showsGrades = false
     @Environment(\.dynamicTypeSize) private var textSize
+    @Environment(\.rcReduceMotion) private var reduceMotion
 
     var body: some View {
+        ScrollViewReader { scroll in
+            layout.task(id: showsGrades) {
+                guard showsGrades, (try? await Task.sleep(for: .milliseconds(250))) != nil else { return }
+                withAnimation(RCMotion.fade.animation(reduceMotion: reduceMotion)) { scroll.scrollTo(TrainerLayoutMark.grades, anchor: .bottom) }
+            }
+        }
+    }
+
+    private var layout: some View {
         GeometryReader { proxy in
             let room = TrainerRoom(size: proxy.size)
             if room.isWide {
@@ -65,7 +80,7 @@ struct TrainerLayout<Status: View, Stage: View, Line: View, Sheet: View, Bar: Vi
                 }
             } else {
                 VStack(spacing: 0) {
-                    status(room).padding(.horizontal, RCSpacing.screenMargin).frame(height: room.isShort ? 44 : 56)
+                    status(room).padding(.horizontal, RCSpacing.screenMargin).frame(minHeight: room.isShort ? 44 : 56)
                     stage(room).frame(width: room.board, height: room.board).frame(maxWidth: .infinity)
                     if room.isShort { Color.clear.frame(height: RCSpacing.s8) } else {
                         line().padding(.horizontal, RCSpacing.screenMargin).frame(height: 36)
@@ -153,7 +168,6 @@ struct GradeBar: View {
     let previews: GradePreviews?
     let suggested: TrainGrade
     let note: String
-    let columns: Int
     let isBusy: Bool
     let grade: @MainActor (TrainGrade) -> Void
     @Environment(\.dynamicTypeSize) private var textSize
@@ -161,7 +175,8 @@ struct GradeBar: View {
     var body: some View {
         VStack(alignment: .leading, spacing: RCSpacing.s8) {
             SectionLabel("How well did you know it?")
-            let count = textSize.isAccessibilitySize ? 1 : columns
+            // Four in a row: all of them are in reach of a thumb without scrolling.
+            let count = textSize.isAccessibilitySize ? 1 : textSize > .xxLarge ? 2 : 4
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: RCSpacing.s6), count: count), spacing: RCSpacing.s6) {
                 ForEach(TrainGrade.allCases, id: \.self) { button($0) }
             }

@@ -108,7 +108,7 @@ struct WeaknessScreen: View {
 
 // MARK: - Not enough games
 
-private struct InsufficientView: View {
+struct InsufficientView: View {
     let profile: WeaknessProfile
     let model: WeaknessModel
     @Environment(\.services) private var services
@@ -118,7 +118,13 @@ private struct InsufficientView: View {
         let analysed = min(profile.games.analysed, WeaknessText.shown)
         VStack(alignment: .leading, spacing: RCSpacing.s16) {
             if let offer = WeaknessText.bulletOffer(profile) {
-                RCBanner(offer, action: ("Include Bullet Games", { Task { await model.includeBullet() } }))
+                RCCard(padding: .compact) {
+                    VStack(alignment: .leading, spacing: RCSpacing.s12) {
+                        Text(verbatim: offer).rcTextStyle(RCType.ui).foregroundStyle(RCColor.text)
+                        RCButton("Include Bullet Games", kind: .secondary) { Task { await model.includeBullet() } }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
             }
             if RCArt.emptyWeakness.isAvailable {
                 RCArt.emptyWeakness.image.resizable().scaledToFit().frame(width: RCArt.emptyWeakness.size, height: RCArt.emptyWeakness.size)
@@ -134,7 +140,7 @@ private struct InsufficientView: View {
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("\(analysed) of \(WeaknessText.shown) games analysed")
             let isLinked = services.session.me?.accounts?.isEmpty == false
-            RCButton(isLinked ? "Check for New Games" : "Import Games", icon: .download, size: .large, fills: true) { navigator.push(.settings(.connected)) }
+            RCButton(isLinked ? "Check for New Games" : "Import From Chess.com or Lichess", icon: .download, size: .large, fills: true) { navigator.push(.settings(.connected)) }
             if profile.games.inScope < WeaknessText.shown {
                 let left = WeaknessText.shown - profile.games.inScope
                 RCButton("Or Play \(left) More \(TrainText.plural(left, "Game")) Here", kind: .secondary, size: .large, fills: true) { navigator.push(.play()) }
@@ -151,14 +157,17 @@ private struct InsufficientView: View {
                     }
                 }
             }
-            Text("Under 20 games a pattern can be chance.").rcTextStyle(RCType.caption).foregroundStyle(RCColor.textSoft)
+            VStack(alignment: .leading, spacing: 0) {
+                Text("Under 20 games a pattern can be chance.").rcTextStyle(RCType.caption).foregroundStyle(RCColor.textSoft)
+                RCButton("How This Is Calculated", kind: .text) { navigator.push(.howWeGrade) }.padding(.leading, -RCSpacing.s4)
+            }
         }
     }
 }
 
 // MARK: - Building
 
-private struct ComputingView: View {
+struct ComputingView: View {
     let profile: WeaknessProfile
 
     var body: some View {
@@ -202,7 +211,7 @@ private struct ComputingView: View {
     }
 }
 
-private struct JustReadyView: View {
+struct JustReadyView: View {
     let profile: WeaknessProfile
     let show: @MainActor () -> Void
 
@@ -216,7 +225,7 @@ private struct JustReadyView: View {
     }
 }
 
-private struct FailedView: View {
+struct FailedView: View {
     let profile: WeaknessProfile
     let model: WeaknessModel
 
@@ -356,21 +365,28 @@ private struct PatternRow: View {
         }
     }
 
+    /// Name and trend, how often against players of the same rating, the arrow. Very large text puts them in a column.
     private var closed: some View {
-        VStack(alignment: .leading, spacing: RCSpacing.s8) {
-            HStack(alignment: .firstTextBaseline, spacing: RCSpacing.s8) {
+        let layout =
+            textSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: RCSpacing.s8)) : AnyLayout(HStackLayout(alignment: .center, spacing: RCSpacing.s12))
+        return layout {
+            HStack(alignment: .firstTextBaseline, spacing: RCSpacing.s12) {
                 Text(verbatim: "\(row.rank)").rcTextStyle(RCType.rating).foregroundStyle(RCColor.textMuted)
-                Text(verbatim: row.label).rcTextStyle(RCType.uiStrong).foregroundStyle(RCColor.text)
-                if row.unit == .per100UnderOneMinute { RCTag("Under 1 min") }
-                Spacer(minLength: 0)
-                if !textSize.isAccessibilitySize {
+                VStack(alignment: .leading, spacing: RCSpacing.s2) {
+                    Text(verbatim: row.label).rcTextStyle(RCType.uiStrong).foregroundStyle(RCColor.text)
                     Text(verbatim: row.trendLabel).rcTextStyle(RCType.caption)
                         .foregroundStyle(row.trend == .worse ? RCColor.bad : row.trend == .better ? RCColor.good : RCColor.textSoft)
                 }
-                RCIcon.disclosure.scaled(size: RCSize.iconControl).foregroundStyle(RCColor.textMuted).rotationEffect(.degrees(isOpen ? 180 : 0))
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
-            bar(row.you, RCColor.accent)
-            if hasBand, let band = row.band { bar(band, RCColor.textMuted) }
+            VStack(alignment: .trailing, spacing: RCSpacing.s4) {
+                bar(row.you, RCColor.accent)
+                if hasBand, let band = row.band { bar(band, RCColor.textMuted) }
+                if row.unit == .per100UnderOneMinute { Text("under 1 min").rcTextStyle(RCType.rating).foregroundStyle(RCColor.textSoft) }
+            }
+            RCIcon.disclosure.scaled(size: RCSize.iconControl).foregroundStyle(RCColor.textMuted).rotationEffect(.degrees(isOpen ? 180 : 0))
         }
         .multilineTextAlignment(.leading)
         .padding(RCSpacing.cardPaddingCompact)
@@ -378,7 +394,7 @@ private struct PatternRow: View {
 
     private func bar(_ value: Double, _ color: Color) -> some View {
         HStack(spacing: RCSpacing.s8) {
-            GeometryReader { proxy in Rectangle().fill(color).frame(width: max(2, proxy.size.width * min(1, value / scale))) }.frame(height: 5)
+            Rectangle().fill(color).frame(width: max(2, 64 * min(1, value / scale)), height: 5).frame(width: 64, alignment: .leading)
             Text(verbatim: WeaknessText.number(value)).rcTextStyle(RCType.rating).foregroundStyle(RCColor.textSoft).frame(minWidth: 32, alignment: .trailing)
         }
     }

@@ -107,6 +107,7 @@ struct ButtonRow<Content: View>: View {
 /// The one big button at the bottom of a screen, above the tab bar.
 struct BottomBar<Content: View>: View {
     @ViewBuilder let content: () -> Content
+    @State private var height = RCSize.reviewBar
 
     var body: some View {
         VStack(spacing: RCSpacing.s8) { content() }
@@ -116,7 +117,9 @@ struct BottomBar<Content: View>: View {
             .padding(.vertical, RCSpacing.s8)
             .background(RCColor.bg, ignoresSafeAreaEdges: [])
             .overlay(alignment: .top) { RCRule() }
-            .rcToastInset(RCSize.reviewBar)
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
+            // The higher of two bars wins, and this one stands on the tab bar.
+            .rcToastInset(RCSize.tabBar + height)
     }
 }
 

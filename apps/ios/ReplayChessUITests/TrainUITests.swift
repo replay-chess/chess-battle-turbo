@@ -116,6 +116,10 @@ final class TrainUITests: XCTestCase {
         app.swipeUp()
         app.swipeUp()
         shoot("weakness-breakdown")
+        for tab in ["Clock", "Openings", "Strengths"] {
+            app.buttons[tab].firstMatch.tap()
+            shoot("weakness-\(tab.lowercased())")
+        }
     }
 
     func testStreakSheet() {
