@@ -148,7 +148,10 @@ struct MembershipCopy: Hashable {
             hasEnded = true
             tone = .neutral
             line = view.periodEnd.map { "Ended on \(long($0))" } ?? "Your membership has ended"
-            note = "\(offers && view.trial.used ? "Your free trial has been used. " : "")Your games, reviews and Mistake Bank are all still here."
+            // The App Store decides whether there is another free trial (ARCHITECTURE R29): the page must not deny what its own
+            // button leads to.
+            let isTrialGone = offers && view.trial.used && !products.isEmpty && products.allSatisfy { $0.trialDays == nil }
+            note = "\(isTrialGone ? "Your free trial has been used. " : "")Your games, reviews and Mistake Bank are all still here."
             isMember = false
             biller = nil
             main = offers ? .renew : nil

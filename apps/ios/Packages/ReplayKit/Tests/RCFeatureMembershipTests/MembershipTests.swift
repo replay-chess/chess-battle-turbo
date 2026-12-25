@@ -17,8 +17,10 @@ private func app(_ scenario: String, store: FixtureStore = FixtureStore(pause: .
 @MainActor
 @Suite("Plan card")
 struct MembershipCopyTests {
-    private func copy(_ scenario: String, sells: Bool = true, change: (inout MembershipView) -> Void = { _ in }) async throws -> MembershipCopy {
-        let app = try await app(scenario, sells: sells)
+    private func copy(
+        _ scenario: String, sells: Bool = true, store: FixtureStore.Behaviour = .buys, change: (inout MembershipView) -> Void = { _ in }
+    ) async throws -> MembershipCopy {
+        let app = try await app(scenario, store: FixtureStore(store, pause: .zero), sells: sells)
         await app.purchases.load()
         var view = try await app.api.value(.membership())
         change(&view)
@@ -104,6 +106,11 @@ struct MembershipCopyTests {
         #expect(ended.line == "Ended on 19 Dec 2026")
         #expect(ended.main == .renew)
         #expect(!ended.isMember)
+        // The App Store has the last word on the trial (R29), and "Renew" leads to its offer.
+        #expect(ended.note == "Your games, reviews and Mistake Bank are all still here.")
+        #expect(
+            try await copy("lapsed", store: .noTrial).note
+                == "Your free trial has been used. Your games, reviews and Mistake Bank are all still here.")
         let none = try await copy("non-member")
         #expect(none.title == "No Membership")
         #expect(none.main == .seePlans)
