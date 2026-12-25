@@ -64,6 +64,7 @@ import tech.playchess.replaychess.feature.learn.support.LearnText
 import tech.playchess.replaychess.feature.learn.support.Page
 import tech.playchess.replaychess.feature.learn.support.PageLoader
 import tech.playchess.replaychess.feature.learn.support.Viewer
+import tech.playchess.replaychess.feature.learn.support.curly
 import tech.playchess.replaychess.feature.learn.support.learnRow
 import tech.playchess.replaychess.feature.learn.support.readAsOne
 import tech.playchess.replaychess.feature.learn.support.viewer
@@ -262,7 +263,7 @@ private fun FirstLessons(path: List<LessonBrief>, onOpen: (LessonBrief) -> Unit)
                     RcAvatarView(lesson.legendName, size = 40.dp, style = RcAvatarStyle.Ink)
                     Column(Modifier.weight(1f), Arrangement.spacedBy(RcSpacing.s2)) {
                         RcText(LegendsGuideState.row(lesson), RcTextRole.Button)
-                        RcText(lesson.idea, RcTextRole.Ui, color = soft)
+                        RcText(lesson.idea.curly(), RcTextRole.Ui, color = soft)
                     }
                     RcIconImage(RcIcon.Forward, tint = soft)
                 }

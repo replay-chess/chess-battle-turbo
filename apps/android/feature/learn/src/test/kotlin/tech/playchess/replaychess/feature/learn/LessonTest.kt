@@ -33,6 +33,7 @@ import tech.playchess.replaychess.feature.learn.lesson.LessonViewModel
 import tech.playchess.replaychess.feature.learn.lesson.LessonWords
 import tech.playchess.replaychess.feature.learn.lesson.resumeOf
 import tech.playchess.replaychess.feature.learn.lesson.script
+import tech.playchess.replaychess.feature.learn.support.curly
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
@@ -288,7 +289,7 @@ class LessonTest {
         assertEquals("Morphy · Paris 1858", LessonWords.game(opera))
         assertEquals("17.Rd8# · 1–0", LessonWords.ending(opera))
         assertEquals("Final position: Rd8 is checkmate.", LessonWords.finalBoard(opera))
-        assertEquals("That’s it", LessonWords.curly("That's it"))
+        assertEquals("That’s it", "That's it".curly())
     }
 
     @Test

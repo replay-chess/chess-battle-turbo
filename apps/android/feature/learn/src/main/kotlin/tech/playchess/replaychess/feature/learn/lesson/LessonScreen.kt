@@ -38,8 +38,13 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.ParagraphStyle
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
@@ -84,6 +89,7 @@ import tech.playchess.replaychess.core.designsystem.component.rcEdges
 import tech.playchess.replaychess.core.designsystem.generated.RcArt
 import tech.playchess.replaychess.core.designsystem.generated.RcIcon
 import tech.playchess.replaychess.core.designsystem.generated.RcMotion
+import tech.playchess.replaychess.core.designsystem.generated.RcSerif
 import tech.playchess.replaychess.core.designsystem.generated.RcSize
 import tech.playchess.replaychess.core.designsystem.generated.RcSpacing
 import tech.playchess.replaychess.core.designsystem.generated.RcTextRole
@@ -98,6 +104,7 @@ import tech.playchess.replaychess.feature.learn.support.LearnWindow
 import tech.playchess.replaychess.feature.learn.support.LoadFailure
 import tech.playchess.replaychess.feature.learn.support.StageSkeleton
 import tech.playchess.replaychess.feature.learn.support.checkedKing
+import tech.playchess.replaychess.feature.learn.support.curly
 import tech.playchess.replaychess.feature.learn.support.hasLargeText
 import tech.playchess.replaychess.feature.learn.support.openForMember
 
@@ -209,7 +216,7 @@ internal fun LessonPage(state: LessonState, actions: LessonActions) {
     if (showsStory && lesson != null) {
         RcSheet({ showsStory = false }, title = "${lesson.title}: the story") {
             RcOverline("${lesson.whiteName} vs ${lesson.blackName}", heading = false)
-            RcText(lesson.story, RcTextRole.BodyLarge, Modifier.testTag("lesson-story").padding(bottom = RcSpacing.s16))
+            RcText(AnnotatedString(lesson.story.curly(), STORY, STORY_LINES), RcTextRole.BodyLarge, Modifier.testTag("lesson-story").padding(bottom = RcSpacing.s16))
         }
     }
 }
@@ -324,7 +331,7 @@ private fun Coach(lesson: Lesson, run: LessonRun, view: LessonView, actions: Les
         if (view.challenge.total > 0) Challenge(view.challenge)
         Row(horizontalArrangement = Arrangement.spacedBy(RcSpacing.s12)) {
             RcAvatarView(lesson.legend.name, size = RcSize.avatarS, style = RcAvatarStyle.Ink)
-            val words = LessonWords.curly(view.text) to (run.phase == LessonPhase.WRONG)
+            val words = view.text.curly() to (run.phase == LessonPhase.WRONG)
             Crossfade(
                 words,
                 Modifier
@@ -340,7 +347,7 @@ private fun Coach(lesson: Lesson, run: LessonRun, view: LessonView, actions: Les
             LearnButtons(
                 second = {
                     RcButton(
-                        LessonWords.curly(view.showMoveLabel),
+                        view.showMoveLabel.curly(),
                         actions.showMove,
                         it.heightIn(min = RcSize.touchTarget).testTag("lesson-show"),
                         RcButtonVariant.Secondary,
@@ -451,4 +458,7 @@ private fun LearnWindow.board(): Dp = when {
     else -> minOf(width, height - 270.dp)
 }.coerceAtLeast(RcSize.minBoard)
 
+/** The story is told in the serif's italic. */
+private val STORY = SpanStyle(fontFamily = RcSerif, fontStyle = FontStyle.Italic, fontSize = 20.sp)
+private val STORY_LINES = ParagraphStyle(lineHeight = 27.sp)
 private val WIDE = 700.dp

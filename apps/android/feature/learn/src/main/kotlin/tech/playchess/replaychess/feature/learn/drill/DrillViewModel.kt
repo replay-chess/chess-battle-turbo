@@ -44,6 +44,7 @@ import tech.playchess.replaychess.feature.learn.support.Page
 import tech.playchess.replaychess.feature.learn.support.PageLoader
 import tech.playchess.replaychess.feature.learn.support.Viewer
 import tech.playchess.replaychess.feature.learn.support.Visitor
+import tech.playchess.replaychess.feature.learn.support.curly
 import tech.playchess.replaychess.feature.learn.support.viewer
 import java.util.UUID
 
@@ -83,7 +84,7 @@ internal data class DrillState(
         }.orEmpty()
 
     /** Why a move was wrong, else what the last move is for. */
-    val words: String get() = run?.let { it.notice ?: it.idea }.orEmpty().replace('\'', '’')
+    val words: String get() = run?.let { it.notice ?: it.idea }.orEmpty().curly()
 
     val isStarted: Boolean get() = run != null && (run.ply > 0 || run.mistakes > 0 || run.isShown)
 

@@ -33,6 +33,7 @@ import tech.playchess.replaychess.feature.learn.support.EcoFamily
 import tech.playchess.replaychess.feature.learn.support.MoveCues
 import tech.playchess.replaychess.feature.learn.support.Page
 import tech.playchess.replaychess.feature.learn.support.PageLoader
+import tech.playchess.replaychess.feature.learn.support.curly
 import tech.playchess.replaychess.feature.learn.support.viewer
 
 /** Where a person is in an opening line (docs/native/analysis/09 section 5.10). */
@@ -63,7 +64,7 @@ internal data class OpeningState(
     val idea: String
         get() {
             val opening = page.value ?: return ""
-            return if (ply == 0) intro(opening) else opening.ideas.getOrNull(ply - 1)?.trim().orEmpty()
+            return if (ply == 0) intro(opening) else opening.ideas.getOrNull(ply - 1)?.trim().orEmpty().curly()
         }
 
     val boardLabel: String

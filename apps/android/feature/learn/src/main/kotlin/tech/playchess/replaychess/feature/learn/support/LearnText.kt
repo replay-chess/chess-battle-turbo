@@ -179,3 +179,6 @@ internal enum class EcoFamily(val title: String, val about: String, chip: String
 
 /** `availableFrom` of a position: true when there is no such day, or it has come. */
 internal fun String?.isReached(now: Long): Boolean = this == null || (isoMillis() ?: 0) <= now
+
+/** The prose of the server and of the lesson engine has straight apostrophes. */
+internal fun String.curly(): String = replace('\'', '’')

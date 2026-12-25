@@ -24,6 +24,7 @@ import tech.playchess.replaychess.feature.learn.support.LearnText
 import tech.playchess.replaychess.feature.learn.support.Page
 import tech.playchess.replaychess.feature.learn.support.PageLoader
 import tech.playchess.replaychess.feature.learn.support.Viewer
+import tech.playchess.replaychess.feature.learn.support.curly
 import tech.playchess.replaychess.feature.learn.support.isReached
 import tech.playchess.replaychess.feature.learn.support.viewer
 
@@ -58,7 +59,7 @@ internal data class PositionState(val page: Page<PositionDetail> = Page(), val v
 
         /** The story, then what the member does. */
         fun blurb(position: PositionDetail): String =
-            listOfNotNull(position.blurb?.trim(), "You play ${position.heroSide.label} from here.").filter(String::isNotEmpty).joinToString(" ")
+            listOfNotNull(position.blurb?.trim(), "You play ${position.heroSide.label} from here.").filter(String::isNotEmpty).joinToString(" ").curly()
     }
 }
 

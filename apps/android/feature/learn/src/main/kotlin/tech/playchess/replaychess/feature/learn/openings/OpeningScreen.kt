@@ -31,7 +31,6 @@ import tech.playchess.replaychess.core.board.RcBoard
 import tech.playchess.replaychess.core.board.game.RcMoveItem
 import tech.playchess.replaychess.core.board.game.RcMoveStrip
 import tech.playchess.replaychess.core.board.game.RcMoveStripStyle
-import tech.playchess.replaychess.core.board.model.BoardLook
 import tech.playchess.replaychess.core.data.model.OpeningDetail
 import tech.playchess.replaychess.core.data.model.OpeningLegend
 import tech.playchess.replaychess.core.data.nav.LocalNavigator
@@ -70,6 +69,7 @@ import tech.playchess.replaychess.feature.learn.support.LearnWindow
 import tech.playchess.replaychess.feature.learn.support.LoadFailure
 import tech.playchess.replaychess.feature.learn.support.OfflineNote
 import tech.playchess.replaychess.feature.learn.support.StageSkeleton
+import tech.playchess.replaychess.feature.learn.support.curly
 import tech.playchess.replaychess.feature.learn.support.learnRow
 import tech.playchess.replaychess.feature.learn.support.outlined
 import tech.playchess.replaychess.feature.learn.support.rememberStudyBoard
@@ -169,7 +169,6 @@ private fun Stage(state: OpeningState, margin: Dp) = Column {
     RcBoard(
         rememberStudyBoard(state.fen, state.orientation, state.lastMove),
         Modifier.fillMaxWidth(),
-        BoardLook.Lesson,
         label = state.boardLabel,
     )
 }
@@ -199,7 +198,7 @@ private fun Words(state: OpeningState, opening: OpeningDetail, actions: OpeningA
         if (opening.prose.isNotEmpty()) {
             Column(inset.widthIn(max = 640.dp).padding(top = RcSpacing.s8), Arrangement.spacedBy(RcSpacing.s12)) {
                 RcText("About the ${opening.name}", RcTextRole.CardSerif, Modifier.semantics { heading() })
-                opening.prose.forEach { RcText(it, RcTextRole.Body) }
+                opening.prose.forEach { RcText(it.curly(), RcTextRole.Body) }
             }
         }
     }

@@ -67,6 +67,7 @@ import tech.playchess.replaychess.feature.learn.support.LearnWindow
 import tech.playchess.replaychess.feature.learn.support.LoadFailure
 import tech.playchess.replaychess.feature.learn.support.OfflineNote
 import tech.playchess.replaychess.feature.learn.support.StageSkeleton
+import tech.playchess.replaychess.feature.learn.support.curly
 import tech.playchess.replaychess.feature.learn.support.hasLargeText
 import tech.playchess.replaychess.feature.learn.support.learnRow
 import tech.playchess.replaychess.feature.learn.support.openForMember
@@ -169,7 +170,7 @@ private fun Preview(position: PositionCard, isWide: Boolean, modifier: Modifier 
                 RcText(LearnText.toMove(position.sideToMove), RcTextRole.Rating, color = soft)
             }
             RcText(position.title, RcTextRole.CardSerif, Modifier.semantics { heading() })
-            position.blurb?.trim()?.takeIf(String::isNotEmpty)?.let { RcText(it, RcTextRole.Ui, color = soft) }
+            position.blurb?.trim()?.takeIf(String::isNotEmpty)?.let { RcText(it.curly(), RcTextRole.Ui, color = soft) }
         }
     }
 }
@@ -243,7 +244,7 @@ private fun PositionList(
                 }
             }
         }
-        state.hint?.let { RcText(it, RcTextRole.Ui, color = soft) }
+        state.hint?.let { RcText(it.curly(), RcTextRole.Ui, color = soft) }
     }
 }
 

@@ -62,6 +62,7 @@ import tech.playchess.replaychess.feature.learn.support.LegendPortrait
 import tech.playchess.replaychess.feature.learn.support.LoadFailure
 import tech.playchess.replaychess.feature.learn.support.OfflineNote
 import tech.playchess.replaychess.feature.learn.support.SearchButton
+import tech.playchess.replaychess.feature.learn.support.curly
 import tech.playchess.replaychess.feature.learn.support.hasLargeText
 import tech.playchess.replaychess.feature.learn.support.learnRow
 import tech.playchess.replaychess.feature.learn.support.openForMember
@@ -146,7 +147,7 @@ private fun Hero(state: LegendState, legend: LegendDetail, actions: LegendAction
     val card = legend.card
     Column(modifier, verticalArrangement = Arrangement.spacedBy(RcSpacing.s16)) {
         LegendHead(legend)
-        legend.bio?.trim()?.takeIf(String::isNotEmpty)?.let { RcText(it, RcTextRole.Body, Modifier.widthIn(max = 640.dp)) }
+        legend.bio?.trim()?.takeIf(String::isNotEmpty)?.let { RcText(it.curly(), RcTextRole.Body, Modifier.widthIn(max = 640.dp)) }
         Column(Modifier.widthIn(max = RcSize.readableMaxWidth), Arrangement.spacedBy(RcSpacing.s8)) {
             state.playSlug?.let { position ->
                 RcButton(

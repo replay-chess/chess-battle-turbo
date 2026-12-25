@@ -17,6 +17,7 @@ import tech.playchess.replaychess.core.data.model.LessonSaved
 import tech.playchess.replaychess.core.data.model.LessonStatus
 import tech.playchess.replaychess.core.designsystem.generated.RcMoveGrade
 import tech.playchess.replaychess.feature.learn.support.LearnText
+import tech.playchess.replaychess.feature.learn.support.curly
 
 /** Between the server's lesson and the player. */
 internal fun Lesson.script(): LessonScript = LessonScript(
@@ -122,9 +123,6 @@ internal object LessonWords {
         val last = lesson.steps.lastOrNull() ?: return "Final position"
         return if (last.san.endsWith('#')) "Final position: ${last.san.dropLast(1)} is checkmate." else "Final position, after ${last.san}."
     }
-
-    /** The texts of the lesson engine have straight apostrophes. */
-    fun curly(text: String): String = text.replace('\'', '’')
 }
 
 /** A finished run: what the last page of the lesson says. */
@@ -141,7 +139,7 @@ internal data class LessonFinish(
     /** Every star is there; nothing to win with a replay. */
     val isPerfect: Boolean get() = stars >= LessonCounts.MAX_STARS
 
-    val sentence: String get() = LessonWords.curly(LessonText.summary(results, lesson.script()))
+    val sentence: String get() = LessonText.summary(results, lesson.script()).curly()
 
     /** "Best: 3 stars", only when this run was not the best one. */
     val bestLine: String?
