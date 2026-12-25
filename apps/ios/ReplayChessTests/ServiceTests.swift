@@ -66,7 +66,8 @@ struct ServiceTests {
         let options = LaunchOptions(fixtures: "member-default")
         let app = AppModel(config: config, options: options, parts: Composition.parts(config: config, options: options, push: PushCenter()), push: PushCenter())
         let services = app.services
-        for _ in 0..<2000 where services.realtime.status != .live { try await Task.sleep(for: .milliseconds(5)) }
+        // The socket is a part of the session: it can be live a moment before the person is known to everybody.
+        for _ in 0..<2000 where services.realtime.status != .live || services.session.me == nil { try await Task.sleep(for: .milliseconds(5)) }
         #expect(services.realtime.status == .live)
         #expect(services.session.isMember)
 
