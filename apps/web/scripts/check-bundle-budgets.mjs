@@ -98,7 +98,9 @@ const P4_STEP_KB = 140;
  * became `next/dynamic` (which took /play from 279 to 183 kB). Measured 140.3 kB. No splitChunks change was made in a
  * review step; the owner may restore 140 with one (see build/phase9 owner-actions). Every other step keeps 140.
  */
-const P4_CONFIRM_KB = 141;
+// 2026-12-25: 142. Fix round 23 (member-access rule in the client hint) put confirm at 141.0 kB in CI (run on 3f2f35bc);
+// owner: no strict gates on a rounding margin. Next whole kB above the measurement.
+const P4_CONFIRM_KB = 142;
 const P4_ACTIVATION_KB = 165;
 /**
  * /onboarding/activating only (ci-resume 2026-12-24): 168 kB. The step grew with shipped billing work on 2026-12-24:
