@@ -13,6 +13,7 @@ import tech.playchess.replaychess.core.chess.engine.EngineException
 import tech.playchess.replaychess.core.chess.engine.EngineHost
 import tech.playchess.replaychess.core.chess.engine.EngineRequest
 import tech.playchess.replaychess.core.data.di.AppScope
+import tech.playchess.replaychess.core.data.route.AppRoute
 import javax.inject.Inject
 
 /**
@@ -27,6 +28,8 @@ internal class EngineProbe @Inject constructor(
         if (intent.getBooleanExtra("rc_engine", false)) scope.launch { play() }
         return null
     }
+
+    override fun screen(intent: Intent): AppRoute? = null
 
     private suspend fun play() {
         val start = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
