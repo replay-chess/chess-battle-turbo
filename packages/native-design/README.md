@@ -248,11 +248,12 @@ Android. The app icons are made by hand and belong to the app projects.
 - **Flat** for anything a thumb uses, and for 32 or smaller. **3D** only for a moment: one picture per screen, 48 or larger, never
   in a button, never during a live game, never beside another 3D picture except in the milestone grid.
 - Subject: carved chess objects on a small square plinth. No faces, no text, no money.
-- Materials: satin graphite, warm ivory, walnut, brushed silver; brass only for achievements and stars.
-- One camera (85 mm, yaw 35°, pitch 25° down) and one light rig (soft key from the top left, like the bevel of the board).
-- Two variants of each: light theme with a soft shadow, dark theme with a rim light and no shadow.
+- Materials: near-black and ivory, with brass for the one part that matters. Locked goals and an ended membership are plain grey.
+- One camera (135 mm, 17° down, objects turned 14 to 30°) and one light rig (soft key from the top left, like the bevel of the board).
+- Two variants of each: in the dark theme near-black and ivory change places, so the object always stands out from the page.
+- A milestone shows `ms-<kind>` when reached and `ms-<kind>-locked` before; `milestone-locked` is for places that do not know the kind.
 - It is decoration: hidden from the screen reader. The title beside it carries the meaning.
-- Ask `isAvailable` first (`RCArt`, `RcArt`) and show the screen without a picture when it is false: the art arrives over time.
+- All ids are in the apps since 25 December 2026. Keep the `isAvailable` check (`RCArt`, `RcArt`): a new id has no picture at first.
 
 Ids, sizes and uses are in `art/art.json`; file names in `art/README.md`. App icons and store graphics belong to the app projects.
 
