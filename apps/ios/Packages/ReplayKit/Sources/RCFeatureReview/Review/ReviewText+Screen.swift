@@ -6,6 +6,7 @@ import RCData
 enum ReviewCopy {
     static let analysingNote =
         "You can step through the moves already. Badges and the coach appear as each move is graded, usually within half a minute."
+    static let queuedNote = "You can step through the moves already. Badges and the coach appear as each move is graded."
     static let tooShort = "This game is too short to review."
     static let failedForGood = "We couldn’t analyse this game. Your moves are still here."
     static let noMoments = "No turning points to review in this game."
@@ -71,8 +72,7 @@ enum ReviewCopy {
         switch stage {
         case .queued, .running, .writing: ("Not graded yet.", "Still analysing this move.")
         case .failed: ("Not graded.", "The engine did not reach this move.")
-        case .skipped: ("Not graded.", tooShort)
-        case .notReviewed, .done, nil: ("Not graded.", nil)
+        case .skipped, .notReviewed, .done, nil: ("Not graded.", nil)
         }
     }
 

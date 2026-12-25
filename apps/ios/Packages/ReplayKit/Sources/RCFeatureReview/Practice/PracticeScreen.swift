@@ -189,9 +189,13 @@ struct PracticeScreen: View {
 
     private func playerBar(_ session: PracticeSession, _ side: Side, _ edge: VerticalEdge, _ isCompact: Bool) -> some View {
         let isMine = side == session.game.human
-        let name = isMine ? services.session.me?.user.name ?? "You" : "Engine \(session.elo)"
+        let me = services.session.me?.user
+        let player =
+            isMine
+            ? RCPlayer(me?.name ?? "You", avatar: me?.avatarUrl.flatMap(URL.init(string:)), seed: me?.ref)
+            : RCPlayer("Engine", rating: String(session.elo), look: .ink)
         return RCPlayerBar(
-            RCPlayer(name, look: isMine ? .ink : .neutral), isToMove: session.viewed == nil && session.game.end == nil && session.position.turn == side,
+            player, isToMove: session.viewed == nil && session.game.end == nil && session.position.turn == side,
             boardEdge: edge, isCompact: isCompact
         ) {
             Text(verbatim: isMine ? session.memberStatus : session.engineStatus).rcTextStyle(RCType.ui).foregroundStyle(RCColor.textSoft).lineLimit(1)
@@ -230,13 +234,21 @@ struct PracticeScreen: View {
             }
         } else if let status = session.status {
             HStack(spacing: RCSpacing.s8) {
-                if session.isThinking || !session.isEngineReady && !session.engineFailed { RCSpinner() }
+                if session.isThinking || !session.isEngineReady && !session.engineFailed {
+                    RCSpinner()
+                } else if !session.engineFailed {
+                    Circle().fill(RCColor.good).frame(width: 6, height: 6).accessibilityHidden(true)
+                }
                 Text(verbatim: status).rcTextStyle(RCType.uiStrong).foregroundStyle(session.engineFailed ? RCColor.bad : RCColor.text)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 if session.engineFailed { RCButton("Retry", kind: .secondary, size: .small) { session.retry() } }
                 if session.viewed != nil { RCButton("Back to the Game", kind: .secondary, size: .small) { session.view(after: session.game.moves.count) } }
             }
-            .frame(minHeight: RCSize.avatarXS)
+            .padding(.horizontal, RCSpacing.s12)
+            .padding(.vertical, RCSpacing.s4)
+            .frame(minHeight: RCSize.touchTarget)
+            .background(RCColor.bg, ignoresSafeAreaEdges: [])
+            .overlay { Rectangle().strokeBorder(RCColor.border, lineWidth: RCStroke.hairline).allowsHitTesting(false) }
             .accessibilityElement(children: .contain)
             .onChange(of: status) { AccessibilityNotification.Announcement(status).post() }
         }

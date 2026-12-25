@@ -54,7 +54,18 @@ struct ArchiveRow: View {
             let note = ArchiveText.note(row)
             HStack(spacing: RCSpacing.s6) {
                 if note.isBusy { RCSpinner(size: RCSize.iconTag) }
-                Text(verbatim: note.text).rcTextStyle(RCType.ui).lineLimit(typeSize.isAccessibilitySize ? nil : 1)
+                if typeSize.isAccessibilitySize {
+                    Text(verbatim: note.text).rcTextStyle(RCType.ui)
+                } else {
+                    // Without room for all of it the move number goes, not the end of a word.
+                    ViewThatFits(in: .horizontal) {
+                        Text(verbatim: note.text)
+                        Text(verbatim: note.text.components(separatedBy: " · ").dropLast().joined(separator: " · "))
+                        Text(verbatim: note.text)
+                    }
+                    .rcTextStyle(RCType.ui)
+                    .lineLimit(1)
+                }
             }
             .foregroundStyle(RCColor.textSoft)
         }

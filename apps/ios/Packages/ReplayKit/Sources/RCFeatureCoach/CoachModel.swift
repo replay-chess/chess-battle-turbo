@@ -96,6 +96,8 @@ final class CoachModel {
     // MARK: Loading
 
     func load() async {
+        // Who cannot ask is not asked for a permission either.
+        if let me = services.session.me, !me.entitlement.member { return phase = .locked(me.entitlement.paywallReason) }
         guard await isAllowed() else { return phase = .needsPermission }
         if phase == .needsPermission { phase = .loading }
         do {
@@ -177,6 +179,11 @@ final class CoachModel {
         phase = .loading
     }
 
+    /// Waits while "Allow" is on its way to the server.
+    private func permissionSaved() async {
+        for _ in 0..<80 where services.prefs.sync == .saving && !Task.isCancelled { try? await clock.sleep(for: .milliseconds(250)) }
+    }
+
     func decline() { services.prefs.update { $0.ai.permission = .declined } }
 
     // MARK: Asking
@@ -242,6 +249,7 @@ final class CoachModel {
     private func answer(_ id: String) async {
         let waitsUntil = services.clock.now.addingTimeInterval(100)
         var refusals = 0
+        await permissionSaved()
         while active == id, let turn = turns.first(where: { $0.id == id }) {
             let stream: AsyncThrowingStream<CoachStreamEvent, any Error>
             if let ref = turn.answer?.ref { stream = client.retry(ref) } else if let ask = turn.ask { stream = client.ask(ask) } else { break }
@@ -255,10 +263,13 @@ final class CoachModel {
             } catch {
                 guard active == id, !Task.isCancelled else { return }
                 let error = error as? APIError ?? APIError(code: .internal)
-                if error.reason == Self.permissionReason, services.prefs.value.ai.isAllowed, refusals < 5 {
-                    // "Allow" was pressed a moment ago and is not saved yet.
+                if error.reason == Self.permissionReason, services.prefs.value.ai.isAllowed, refusals < 2 {
+                    // "Allow" was pressed a moment ago and the server does not know it yet. A refused question counts for the
+                    // limit of questions in a minute, so there are not many tries.
                     refusals += 1
+                    services.prefs.retrySync()
                     try? await clock.sleep(for: .seconds(1))
+                    await permissionSaved()
                     continue
                 }
                 if error.code == .inFlight, services.clock.now < waitsUntil {

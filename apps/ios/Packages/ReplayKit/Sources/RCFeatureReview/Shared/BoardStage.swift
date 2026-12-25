@@ -11,7 +11,7 @@ struct StageMetrics: Equatable {
     /// The person pulled the panel up: the board gives way.
     var isExpanded = false
 
-    static let panelMin: CGFloat = 148
+    static let panelMin: CGFloat = 140
     static let panelMaxWidth: CGFloat = 420
 
     var isWide: Bool { size.width >= 700 && size.width > size.height }

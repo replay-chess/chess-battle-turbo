@@ -60,7 +60,7 @@ struct CompareScreen: View {
         GeometryReader { proxy in
             let isWide = StageMetrics(size: proxy.size, bars: 0).isWide
             let metrics = StageMetrics(
-                size: proxy.size, bars: isWide ? RCSize.playerBar + RCSpacing.s24 : RCSize.playerBar + RCSize.buttonLarge * 2 + RCSize.reviewBar,
+                size: proxy.size, bars: isWide ? RCSize.playerBar + RCSpacing.s24 : RCSize.playerBar + RCSize.touchTarget * 2 + RCSize.reviewBar,
                 isExpanded: isExpanded)
             let column = VStack(spacing: 0) {
                 opponent(compare)
@@ -128,7 +128,7 @@ struct CompareScreen: View {
         }
         .padding(.leading, RCSpacing.screenMargin)
         .padding(.trailing, RCSpacing.s8)
-        .frame(minHeight: RCSize.buttonLarge)
+        .frame(minHeight: RCSize.touchTarget)
         .background { RCColor.surface }
         .overlay(alignment: .bottom) { RCRule(RCColor.borderSubtle) }
     }
@@ -239,14 +239,14 @@ struct CompareScreen: View {
             trailing.append(RCControl("Share Analysis", icon: .shareReview) { navigator.push(.reviewShare(ref: model.ref)) })
         }
         if services.session.flag("learn-v3") {
-            trailing.append(RCControl("Another Legend Position", icon: .newAnswer) { navigator.push(.legendPositions) })
+            trailing.append(RCControl("Another Legend Position", icon: .tabLearn) { navigator.push(.legendPositions) })
         }
         return RCReviewBar(leading: [], primary: .init("Practice from Here") { navigator.push(.practice(model.practice)) }, trailing: trailing)
     }
 
     private var skeleton: some View {
         GeometryReader { proxy in
-            let metrics = StageMetrics(size: proxy.size, bars: RCSize.playerBar + RCSize.buttonLarge * 2 + RCSize.reviewBar)
+            let metrics = StageMetrics(size: proxy.size, bars: RCSize.playerBar + RCSize.touchTarget * 2 + RCSize.reviewBar)
             RCSkeletonGroup {
                 VStack(alignment: .leading, spacing: 0) {
                     RCPlayerBarSkeleton()

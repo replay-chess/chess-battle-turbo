@@ -206,7 +206,7 @@ struct SharePreviewCard: View {
                 }
             } else {
                 HStack(alignment: .top, spacing: RCSpacing.s12) {
-                    picture.frame(maxWidth: 200)
+                    picture.frame(width: 136)
                     words.frame(maxWidth: .infinity, alignment: .leading)
                 }
             }

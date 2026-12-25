@@ -166,7 +166,7 @@ struct AnalysisCard: View {
             .foregroundStyle(RCColor.text)
             if let percent { RCProgressBar(Double(percent) / 100, label: "Analysis") }
             Text(verbatim: ReviewCopy.engine(model.review?.analysis)).rcTextStyle(RCType.tag).foregroundStyle(RCColor.textSoft)
-            if showsNote { Text(ReviewCopy.analysingNote).rcTextStyle(RCType.ui).foregroundStyle(RCColor.textSoft) }
+            if showsNote { Text(percent == nil ? ReviewCopy.queuedNote : ReviewCopy.analysingNote).rcTextStyle(RCType.ui).foregroundStyle(RCColor.textSoft) }
         }
         .accessibilityElement(children: .combine)
     }
