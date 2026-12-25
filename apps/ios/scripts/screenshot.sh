@@ -2,16 +2,17 @@
 # Takes a screenshot of one screen of the last build, to compare it with a reference picture.
 #   scripts/screenshot.sh --route /train/bank --out /path/bank.png [--fixtures member-default | --live | --local] [--dark] [--landscape]
 #                         [--text accessibility-extra-extra-extra-large] [--contrast] [--wait 2] [--zoom x,y,w,h]
-#                         [--size phone|small|large|ipad]
+#                         [--size phone|small|large|ipad] [--socket draw-offer]
 #   --route  a web path, or a screen that has none: app:account, app:paywall/trial_used, app:signIn … (AppRoute+Debug.swift)
 #   --wait   seconds after the first screen is there
 #   --landscape  for the ipad and unfolded sizes; phones stay upright
 #   --live   no fixtures: the dev site and whoever is signed in (scripts/run-sim.sh --as D)
 #   --local  the same with the server on this Mac
+#   --socket the story of the fixture socket (packages/native-fixtures), with --fixtures
 #   --zoom   also writes <out>-zoom.png: that part of the screen (in points) at 4x with hard pixels, to judge edges
 source "$(dirname "${BASH_SOURCE[0]}")/_lib.sh"
 need_xcode
-route=/home out="" fixtures=member-default server="" appearance=light text=large contrast=disabled wait=2 zoom="" landscape=no
+route=/home out="" fixtures=member-default server="" appearance=light text=large contrast=disabled wait=2 zoom="" landscape=no socket=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --route) route="$2" && shift ;;
@@ -24,6 +25,7 @@ while [ $# -gt 0 ]; do
     --contrast) contrast=enabled ;;
     --landscape) landscape=yes ;;
     --size) export RC_SIZE="$2" && shift ;;
+    --socket) socket="$2" && shift ;;
     --wait) wait="$2" && shift ;;
     --zoom) zoom="$2" && shift ;;
     *) die "unknown option $1" ;;
@@ -44,6 +46,7 @@ xcrun simctl status_bar "$device" override --time 9:41 --batteryState dischargin
 xcrun simctl install "$device" "$(app_path)"
 arguments=(-RCRoute "$route")
 [ -z "$fixtures" ] || arguments+=(-RCFixtures "$fixtures")
+[ -z "$socket" ] || arguments+=(-RCSocket "$socket")
 [ -z "$server" ] || arguments+=(-RCServer "$server")
 # A debug build says when its first screen is there (ReplayChess/App/Debug.swift); the first start after an install is slow.
 /usr/bin/timeout 60 xcrun simctl spawn "$device" notifyutil -1 "$(bundle_id).ready" >/dev/null &
