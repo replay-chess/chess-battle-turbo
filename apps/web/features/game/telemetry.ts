@@ -122,6 +122,14 @@ export function observeTransition(
   }
 }
 
+/**
+ * A local (bot) game's commit (fix-r24 B): the bot controller replaces the store's state itself instead of dispatching,
+ * so its transitions reach the observer here, as a `replace` (the end → `game_over_viewed`, toasts, premoves).
+ */
+export function observeLocal(prev: ClientGame, next: ClientGame, now: number = Date.now()): void {
+  observeTransition(prev, next, { type: "replace", state: next.state, reason: "local", now }, [], now);
+}
+
 // ── lifecycle ──
 
 /** Board-ready marks of the game on screen (module state survives client navigations, so it is keyed by ref). */
