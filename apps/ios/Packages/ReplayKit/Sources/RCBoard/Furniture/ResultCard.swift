@@ -17,6 +17,16 @@ public enum RCResultOutcome: Sendable {
         }
     }
 
+    /// Beside the words, for a game that ended for this person.
+    var art: RCArt? {
+        switch self {
+        case .victory: .resultWin
+        case .defeat: .resultLoss
+        case .draw: .resultDraw
+        case .cancelled, .watched, .neutral: nil
+        }
+    }
+
     var color: Color {
         switch self {
         case .victory: RCColor.good
@@ -98,6 +108,18 @@ public struct RCResultCard<Slots: View>: View {
     private static var headLimit: CGFloat { 160 }
 
     private var head: some View {
+        HStack(alignment: .top, spacing: RCSpacing.s12) {
+            words.frame(maxWidth: .infinity, alignment: .leading)
+            // Large words need the whole line.
+            if let art = outcome.art, art.isAvailable, !textSize.isAccessibilitySize {
+                art.image.resizable().scaledToFit().frame(width: Self.artSize, height: Self.artSize).accessibilityHidden(true)
+            }
+        }
+    }
+
+    private static var artSize: CGFloat { 72 }
+
+    private var words: some View {
         VStack(alignment: .leading, spacing: RCSpacing.s6) {
             Text(verbatim: outcome.title).rcTextStyle(RCType.overline).foregroundStyle(outcome.color)
             Text(verbatim: title).rcTextStyle(RCType.result).foregroundStyle(RCColor.text).accessibilityAddTraits(.isHeader)

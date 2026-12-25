@@ -20,19 +20,19 @@ struct GameScreen: View {
             case .missing:
                 GameProblem(back: { navigator.pop() }) {
                     RCEmptyState(
-                        "Game not found", message: "This game doesn’t exist or is no longer available.", icon: .info,
+                        "Game not found", message: "This game doesn’t exist or is no longer available.", icon: .info, art: .error404,
                         primary: .init("Back to Play") { leave() })
                 }
             case .gone:
                 GameProblem(back: { navigator.pop() }) {
                     RCEmptyState(
-                        "This game is over", message: "It was only on this phone, and finished games are not kept there.", icon: .info,
+                        "This game is over", message: "It was only on this phone, and finished games are not kept there.", icon: .info, art: .emptyGames,
                         primary: .init("New Game") { navigator.replace(.play(PlayHubLink(tab: .bot))) })
                 }
             case .needsMembership(let reason):
                 GameProblem(back: { navigator.pop() }) {
                     RCEmptyState(
-                        "Members can open this game", message: "Online games, watching and saved games are part of the membership.", icon: .info,
+                        "Members can open this game", message: "Online games, watching and saved games are part of the membership.", icon: .info, art: .membership,
                         primary: .init("See Membership") { navigator.showPaywall(reason) }, link: .init("Back to Play") { leave() })
                 }
             case .failed(let error):

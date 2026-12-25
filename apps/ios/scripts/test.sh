@@ -5,11 +5,13 @@
 #   scripts/test.sh --package [target…]    package tests in the simulator (snapshots, UIKit): `… --package RCBoardTests`
 #   scripts/test.sh --ui [test…]           UI tests: `… --ui ShellUITests/testTabsKeepTheirState`
 #   scripts/test.sh [test…]                the app's unit tests
-#   RC_BUILT=yes scripts/test.sh […]       the app's tests as `scripts/build.sh --tests` left them: the simulator is taken for
-#                                          the tests alone, and nobody waits for a build slot
+#   RC_BUILT=yes scripts/test.sh […]       tests as `scripts/build.sh --tests` (or --package) left them: the simulator is taken
+#                                          for the tests alone, and nobody waits for a build slot
 source "$(dirname "${BASH_SOURCE[0]}")/_lib.sh"
 need_xcode
 mode="${1:-}"
+run=(in_farm ios-build xcodebuild test)
+[ "${RC_BUILT:-}" != yes ] || run=(xcodebuild test-without-building)
 only() { # <target prefix> <names…>
   local prefix="$1" n
   shift
@@ -31,7 +33,7 @@ case "$mode" in
     use_packages kit
     device="$(simulator)"
     IFS=$'\n' read -r -d '' -a chosen < <(only "" "$@" && printf '\0') || true
-    logged "$RC_AGENT-package-test" in_farm ios-build xcodebuild test -scheme ReplayKit -destination "id=$device" "${xcode_flags[@]}" "${arch[@]}" ${chosen[@]+"${chosen[@]}"}
+    logged "$RC_AGENT-package-test" "${run[@]}" -scheme ReplayKit -destination "id=$device" "${xcode_flags[@]}" "${arch[@]}" ${chosen[@]+"${chosen[@]}"}
     ;;
   *)
     target=ReplayChessTests
@@ -42,8 +44,6 @@ case "$mode" in
     if [ $# -eq 0 ]; then chosen=("-only-testing:$target"); else
       IFS=$'\n' read -r -d '' -a chosen < <(only "$target/" "$@" && printf '\0') || true
     fi
-    run=(in_farm ios-build xcodebuild test)
-    [ "${RC_BUILT:-}" != yes ] || run=(xcodebuild test-without-building)
     logged "$RC_AGENT-test" "${run[@]}" -project "$IOS_DIR/ReplayChess.xcodeproj" -scheme "$APP_SCHEME" \
       -destination "id=$device" "${xcode_flags[@]}" "${arch[@]}" "${chosen[@]}"
     ;;
