@@ -89,7 +89,9 @@ public struct RCSegmented<Option: Hashable>: View {
     private let detail: (Option) -> String?
     @Environment(\.rcReduceMotion) private var reduceMotion
     @Environment(\.rcHaptic) private var haptic
+    @Environment(\.dynamicTypeSize) private var textSize
 
+    /// At the accessibility text sizes the segments stand below each other when their words do not fit in one line.
     /// `hugs`: each segment is as wide as its word (at least 76), else all share the width. `isCompact`: 34 high in a card,
     /// with a 44 target. `detail`: mono 11 after the word, "−17%".
     public init(
@@ -105,6 +107,30 @@ public struct RCSegmented<Option: Hashable>: View {
     }
 
     public var body: some View {
+        Group {
+            if textSize.isAccessibilitySize {
+                ViewThatFits(in: .horizontal) {
+                    // As wide as its words: only for the question whether they fit.
+                    row.fixedSize(horizontal: true, vertical: false)
+                    VStack(spacing: 0) {
+                        ForEach(options, id: \.self) { option in
+                            if option != options.first { RCRule(RCColor.borderStrong) }
+                            segment(option, isRow: true)
+                        }
+                    }
+                }
+            } else {
+                row
+            }
+        }
+        .fixedSize(horizontal: hugs && !textSize.isAccessibilitySize, vertical: true)
+        .background(RCColor.surface, ignoresSafeAreaEdges: [])
+        .overlay { Rectangle().strokeBorder(RCColor.borderStrong, lineWidth: RCStroke.hairline) }
+        .padding(.vertical, (RCSize.touchTarget - height) / 2)
+        .accessibilityElement(children: .contain)
+    }
+
+    private var row: some View {
         HStack(spacing: 0) {
             ForEach(options, id: \.self) { option in
                 if option != options.first { RCRule(RCColor.borderStrong, axis: .vertical) }
@@ -112,18 +138,13 @@ public struct RCSegmented<Option: Hashable>: View {
             }
         }
         .frame(minHeight: height)
-        .fixedSize(horizontal: hugs, vertical: true)
-        .background(RCColor.surface, ignoresSafeAreaEdges: [])
-        .overlay { Rectangle().strokeBorder(RCColor.borderStrong, lineWidth: RCStroke.hairline) }
-        .padding(.vertical, (RCSize.touchTarget - height) / 2)
-        .accessibilityElement(children: .contain)
     }
 
     private var height: CGFloat { isCompact ? Self.compactHeight : RCSize.touchTarget }
     private static var compactHeight: CGFloat { 34 }
     private static var minWidth: CGFloat { 76 }
 
-    private func segment(_ option: Option) -> some View {
+    private func segment(_ option: Option, isRow: Bool = false) -> some View {
         let isOn = option == selection
         return Button {
             guard !isOn else { return }
@@ -137,10 +158,13 @@ public struct RCSegmented<Option: Hashable>: View {
                         .foregroundStyle(isOn ? RCColor.onAccent : RCColor.textSoft)
                 }
             }
-            .lineLimit(1)
+            .lineLimit(isRow ? nil : 1)
             .minimumScaleFactor(0.8)
             .padding(.horizontal, RCSpacing.s12)
-            .frame(minWidth: hugs ? Self.minWidth : nil, maxWidth: hugs ? nil : .infinity, minHeight: height, maxHeight: .infinity)
+            .padding(.vertical, isRow ? RCSpacing.s6 : 0)
+            .frame(
+                minWidth: hugs ? Self.minWidth : nil, maxWidth: hugs && !isRow ? nil : .infinity, minHeight: isRow ? RCSize.touchTarget : height,
+                maxHeight: isRow ? nil : .infinity, alignment: isRow ? .leading : .center)
             .foregroundStyle(isOn ? RCColor.onAccent : RCColor.text)
             .contentShape(Rectangle().inset(by: -(RCSize.touchTarget - height) / 2))
         }
