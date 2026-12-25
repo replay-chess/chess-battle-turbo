@@ -14,6 +14,7 @@
 //     join page is back (autojoin=1) and J is a participant.
 // Data: rc-p12 `replay`, the leased p12-admin, members E-J, the read-only Q and R. TH-2 removes the arenas.
 import { mergeTests } from "@playwright/test";
+import { noindexFor } from "../../../lib/auth/route-classes/rules";
 import { signIn } from "../../fixtures/auth";
 import { expect, test as gameTest } from "../../fixtures/games";
 import { test as leaseTest } from "../../fixtures/lease";
@@ -181,8 +182,18 @@ test.describe("join from invite", { tag: ["@p12", "@smoke"] }, () => {
       expect(res.status(), url).toBe(200);
       return /<meta name="robots" content="([^"]*)"/.exec(await res.text())?.[1] ?? "";
     };
-    expect(await robotsOf(`/t/${closed.slug}/results`), "invite-only results").toMatch(/noindex/);
-    expect(await robotsOf("/t/october-kasparov-open-6tt/results"), "a public arena's results (P12 dev seed)").not.toMatch(/noindex/);
+    // fix-r20 item 5: a non-production build writes the site default "noindex, nofollow" on every page (fix-r14b item 6,
+    // lib/seo/site-metadata.ts, by noindexFor), so the arena's own rule (FIX-2 S4: invite-only results never indexed,
+    // public ones indexable) is only observable on a production build; on any other build both carry the default.
+    const siteIndexable = !noindexFor(process.env);
+    const invite = await robotsOf(`/t/${closed.slug}/results`);
+    const pub = await robotsOf("/t/october-kasparov-open-6tt/results");
+    if (siteIndexable) {
+      expect(invite, "invite-only results").toMatch(/noindex/);
+      expect(pub, "a public arena's results (P12 dev seed)").not.toMatch(/noindex/);
+    } else {
+      expect([invite, pub], "a non-production build: the site default on both").toEqual(["noindex, nofollow", "noindex, nofollow"]);
+    }
   });
 
   test(

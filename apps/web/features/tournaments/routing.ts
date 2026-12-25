@@ -28,3 +28,11 @@ export function resultsRedirect(slug: string, phase: TournamentPhaseName): strin
   if (phase === "cancelled") return cancelledList(slug);
   return phase === "finished" ? null : tournamentPath(slug);
 }
+
+/**
+ * fix-r20 item 5: whether a results page may be indexed (§11.2, O12-6; FIX-2 S4): only a finished public arena. An
+ * invite-only arena is unlisted (D12-8), so its results never are. (Non-production builds add noindex everywhere on top.)
+ */
+export function resultsIndexable(visibility: "public" | "invite" | null | undefined, finished: boolean): boolean {
+  return visibility === "public" && finished;
+}
