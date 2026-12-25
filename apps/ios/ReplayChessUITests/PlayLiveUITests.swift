@@ -104,18 +104,18 @@ final class PlayLiveUITests: XCTestCase {
 
     func testTheArenaStarts() {
         launch("/t/\(given)")
-        assertShows("lobby", timeout: 60)
+        assertShows("lobby-seed", timeout: 60)
         leaveAndReturn()
-        assertShows("lobby")
+        assertShows("lobby-seed")
         // The start is up to three minutes away; the server says when.
-        assertShows("arena-live", timeout: 240)
+        assertShows("find-match", timeout: 240)
     }
 
     func testTheArenaFindsTheOpponent() {
         launch("/t/\(given)")
-        assertShows("lobby", timeout: 60)
+        assertShows("lobby-seed", timeout: 60)
         leaveAndReturn()
-        assertShows("lobby")
+        assertShows("lobby-seed")
         // The start is up to three minutes away.
         assertShows("find-match", timeout: 240)
         element("find-match").tap()
