@@ -84,6 +84,7 @@ enum class RcSheetHeight(internal val share: Float?) {
  *
  * @param footer stays at the bottom while the content scrolls
  * @param scrolls false when [content] scrolls itself, as a lazy list does
+ * @param padded false: [content] gets the whole width and keeps clear of the edges and the navigation bar itself
  * @param dismissible false: only the buttons in it close it
  * @param open false: it slides away, and [onGone] is called when it is gone. Take it out of the composition then
  */
@@ -94,6 +95,7 @@ fun RcSheet(
     title: String? = null,
     height: RcSheetHeight = RcSheetHeight.Auto,
     scrolls: Boolean = true,
+    padded: Boolean = true,
     dismissible: Boolean = true,
     open: Boolean = true,
     onGone: () -> Unit = {},
@@ -134,6 +136,7 @@ fun RcSheet(
                 onClose = if (dismissible) ({ scope.launch { state.hide() }.invokeOnCompletion { onDismiss() } }) else null,
                 height = height,
                 scrolls = scrolls,
+                padded = padded,
                 footer = footer,
                 content = content,
             )
@@ -153,6 +156,7 @@ fun RcSheetFrame(
     modifier: Modifier = Modifier,
     height: RcSheetHeight = RcSheetHeight.Auto,
     scrolls: Boolean = true,
+    padded: Boolean = true,
     footer: (@Composable ColumnScope.() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
@@ -195,12 +199,19 @@ fun RcSheetFrame(
             Modifier
                 .weight(1f, fill = height != RcSheetHeight.Auto)
                 .then(if (scrolls) Modifier.verticalScroll(rememberScrollState()) else Modifier)
-                .then(if (footer == null && scrolls) Modifier.navigationBarsPadding().imePadding() else Modifier)
-                .padding(
-                    start = RcSpacing.sheetPadding,
-                    end = RcSpacing.sheetPadding,
-                    top = if (title == null) RcSpacing.s16 else RcSpacing.s4,
-                    bottom = RcSpacing.sheetPadding,
+                .then(if (footer == null && scrolls && padded) Modifier.navigationBarsPadding().imePadding() else Modifier)
+                .then(
+                    if (padded) {
+                        Modifier.padding(
+                            start = RcSpacing.sheetPadding,
+                            end = RcSpacing.sheetPadding,
+                            // The close button stands above.
+                            top = if (title == null && onClose == null) RcSpacing.s16 else RcSpacing.s4,
+                            bottom = RcSpacing.sheetPadding,
+                        )
+                    } else {
+                        Modifier
+                    },
                 ),
             verticalArrangement = Arrangement.spacedBy(RcSpacing.sheetGap),
             content = content,
