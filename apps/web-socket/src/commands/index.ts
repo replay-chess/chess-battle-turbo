@@ -67,28 +67,49 @@ export function registerCommands(socket: Socket, ctx: CommandContext, table: Com
         return;
       }
       ctx.metrics.count("ws.socket_event", { proto: 2, event: name });
+      // fix-r27 (audit item 12): `ws.command_ms{cmd}`: receipt to ack, for every command that reached its handler
+      // (pushed every 60 s as .p50/.p99/.max and .n). `cmd` is one of the contract's command names.
+      const started = performance.now();
+      const timed = () => {
+        try {
+          ctx.metrics.sample("ws.command_ms", Math.round((performance.now() - started) * 10) / 10, { cmd: name });
+        } catch {
+          // A metric never fails a command.
+        }
+      };
+      const userRef = (socket.data as { userRef?: string } | undefined)?.userRef;
       let result: CommandAck<CommandName> | Promise<CommandAck<CommandName>>;
       try {
         result = handler(ctx, socket, parsed.data);
       } catch (error) {
-        onError(ctx, name, parsed.data, error);
+        timed();
+        onError(ctx, name, parsed.data, error, userRef);
         reply(fail("internal"));
         return;
       }
       if (result instanceof Promise) {
-        result.then(reply, (error: unknown) => {
-          onError(ctx, name, parsed.data, error);
-          reply(fail("internal"));
-        });
+        result.then(
+          (ackValue) => {
+            timed();
+            reply(ackValue);
+          },
+          (error: unknown) => {
+            timed();
+            onError(ctx, name, parsed.data, error, userRef);
+            reply(fail("internal"));
+          },
+        );
       } else {
+        timed();
         reply(result);
       }
     });
   }
 }
 
-function onError(ctx: CommandContext, name: CommandName, payload: unknown, error: unknown): void {
+function onError(ctx: CommandContext, name: CommandName, payload: unknown, error: unknown, userRef?: string): void {
   const ref = payload && typeof payload === "object" ? (payload as { ref?: unknown }).ref : undefined;
   ctx.metrics.count("ws.command_error", { cmd: name });
-  ctx.log.error("command failed", { cmd: name, game: typeof ref === "string" ? ref : undefined }, error);
+  // `user` is the opaque user reference of the connection: the Sentry issue's user id (obs/sentry.ts), never a name.
+  ctx.log.error("command failed", { cmd: name, game: typeof ref === "string" ? ref : undefined, user: userRef }, error);
 }

@@ -2,7 +2,7 @@
 // on a Neon suspend), never of a real error; round trips counted (the timer audit); bigint parameters sent as text.
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { CountingDb, idStr, isRetryableDbError, num, wasRetried, type Driver, type Row, type Statement } from "./client";
+import { CountingDb, dbErrorCode, idStr, isRetryableDbError, num, wasRetried, type Driver, type Row, type Statement } from "./client";
 
 function driver(script: (Error | Row[][])[]): Driver & { calls: { ss: readonly Statement[]; tx: boolean }[] } {
   const calls: { ss: readonly Statement[]; tx: boolean }[] = [];
@@ -107,5 +107,25 @@ describe("db client", () => {
     assert.throws(() => idStr("1e3"));
     assert.equal(num("12"), 12);
     assert.throws(() => num("x"));
+  });
+
+  it("fix-r27: one db.error code per failure the caller sees; a recovered retry and the guards send none", async () => {
+    const seen: string[] = [];
+    const make = (script: (Error | Row[][])[]) => new CountingDb(driver(script), undefined, undefined, (code) => void seen.push(code));
+    const q: Statement = { text: "SELECT 1", values: [] };
+    await make([err({ code: "57P01" }), [[{ ok: 1 }]]]).query(q);
+    assert.deepEqual(seen, [], "the retry recovered");
+    await assert.rejects(make([err({ code: "57P01" }), err({ code: "57P01" })]).query(q));
+    await assert.rejects(make([err({ code: "23505" })]).query(q));
+    await assert.rejects(make([err({ sourceError: err({ code: "42501" }) })]).query(q));
+    await assert.rejects(make([new Error("user text must never be the code")]).query(q));
+    await assert.rejects(make([err({ code: "22012" })]).query(q));
+    await assert.rejects(make([err({ code: "2201E" })]).query(q));
+    assert.deepEqual(seen, ["57P01", "23505", "42501", "unknown"]);
+    assert.equal(dbErrorCode(err({ code: "not a code!" })), "unknown");
+    const throwing = new CountingDb(driver([err({ code: "23505" })]), undefined, undefined, () => {
+      throw new Error("sentry down");
+    });
+    await assert.rejects(throwing.query(q), (e: unknown) => (e as { code?: string }).code === "23505");
   });
 });

@@ -78,7 +78,7 @@ export function notificationEmail(
   if (!rendered) return { ok: false, skip: "no_template" };
   return {
     ok: true,
-    message: { to: input.to, from, subject: rendered.subject, html: rendered.html, text: rendered.text, headers, idempotencyKey: `email:${input.ref}` },
+    message: { to: input.to, from, subject: rendered.subject, html: rendered.html, text: rendered.text, headers, idempotencyKey: `email:${input.ref}`, template: input.kind.toLowerCase() },
   };
 }
 
@@ -111,6 +111,7 @@ export function accountDeletedEmail(
       text: rendered.text,
       headers: {},
       idempotencyKey: `deleted:${input.deletionId}`,
+      template: "account_deleted",
     },
   };
 }

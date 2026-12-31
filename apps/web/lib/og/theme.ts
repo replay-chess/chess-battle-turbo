@@ -39,6 +39,30 @@ export const PAPER = {
 export const OG_DOMAIN = publicHost();
 export const OG_WORDMARK = "ReplayChess";
 
+/**
+ * fix-r27 (audit item 3): the cards' four symbols as drawn shapes (24×24 view box, one filled path each). As text
+ * (♚ ♞ ✦ ♟) they are not in the font `next/og` bundles (Noto Sans, Latin), so every render asked Google Fonts for a
+ * fallback at run time: `fonts.googleapis.com` named two families, the `fonts.gstatic.com` file of the first (Noto
+ * Sans Symbols, which has no chess pieces) answered 400 (540 failed calls in 30 days, some hanging for minutes), the
+ * whole fallback was dropped and the symbol was drawn as an empty box. A card whose text is Latin now makes no
+ * network call for fonts. Keyed by the symbol, so `GENERIC_LABELS` and the `/og` contract are unchanged.
+ */
+export const OG_GLYPH_PATHS: Readonly<Record<string, string>> = {
+  // Pawn: head, collar, body, base.
+  "♟": "M12 2.5a3.6 3.6 0 0 1 2.3 6.4h1.2v2h-1.6c.4 3 1.6 5 3.6 6.6h1v3H5.5v-3h1c2-1.6 3.2-3.6 3.6-6.6H8.5v-2h1.2A3.6 3.6 0 0 1 12 2.5z",
+  // King: cross, body, base.
+  "♚": "M11 1.5h2v2h2v2h-2v2.2c3.6.5 6 2.6 6 5.3 0 1.6-.9 3-2.2 4.5H18v3H6v-3h1.2C5.9 16 5 14.6 5 13c0-2.7 2.4-4.8 6-5.3V5.5H9v-2h2z",
+  // Knight: head facing left, base.
+  "♞": "M8 17.5c.2-3.2 1.4-5 3.4-6.6l-2.9 1.1-1.8-.5L5.5 9.6l4.3-4.4.7-2.7 2 2c4 .9 6.5 4.2 6.5 9v4h.5v3h-14v-3z",
+  // Four-pointed star.
+  "✦": "M12 1.5l2.7 7.8 7.8 2.7-7.8 2.7-2.7 7.8-2.7-7.8L1.5 12l7.8-2.7z",
+};
+
+/** The drawn path of a card symbol, or null (then the card prints nothing rather than ask for a font). */
+export function ogGlyphPath(symbol: string): string | null {
+  return OG_GLYPH_PATHS[symbol] ?? null;
+}
+
 /** The generic card's labels by `?type=` (the P0 `/og` route). */
 export const GENERIC_LABELS: Record<string, { label: string; icon: string }> = {
   legend: { label: "Chess Legend", icon: "♚" },

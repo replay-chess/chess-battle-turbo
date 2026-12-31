@@ -61,6 +61,7 @@ import {
   PICK_POSITION_NOTE,
   OFFLINE_NOTE,
   onlineNote,
+  summaryLine,
   opponentBar,
 } from "./hub-copy";
 import type { HubInitial } from "./hub-data";
@@ -497,7 +498,7 @@ export function PlayHub({ initial, demo, notice }: { initial: HubInitial; demo?:
                   orientation={orientation}
                   name={preview.name}
                   sub={preview.sub}
-                  line={`${group} ${shownTc} · ${colourLabel(sel.color)}`}
+                  line={summaryLine({ tab: sel.tab, group, tc: shownTc, color: sel.color })}
                 />
               </HubTabs>
             </div>

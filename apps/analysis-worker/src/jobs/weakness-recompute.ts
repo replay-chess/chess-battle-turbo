@@ -94,6 +94,8 @@ export function weaknessRecomputeHandler(deps: WeaknessJobDeps): JobHandler<"REC
   const lastCodes = new Map<string, string>();
   return {
     kind: "RECOMPUTE_WEAKNESS",
+    // fix-r27: its own transaction, already named `job.RECOMPUTE_WEAKNESS` (runner.ts opens no second one).
+    selfReports: ["span"],
     run: (ctx) =>
       ctx.telemetry.span(
         // §10.2: the transaction `job.RECOMPUTE_WEAKNESS` with {trigger, games, analysed, healed, status, list_mode}.

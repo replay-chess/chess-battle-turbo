@@ -84,6 +84,31 @@ function failureMessage(error: unknown): string {
   return typeof code === "string" ? `unexpected error (${code})` : "unexpected error";
 }
 
+/**
+ * fix-r27 (audit item 6): the same three signals for every job kind, so a kind without its own telemetry (imports,
+ * purges, housekeeping, backups, notifications, review text) is visible too:
+ *
+ *   transaction `job.<KIND>`                     around the handler (not when the handler opens its own)
+ *   worker.job.duration_ms{kind,outcome}         outcome done | failed | released | lost
+ *   worker.job.fail{kind,code}                   code = the contract failure code; `handler` when the handler wrote
+ *                                                its own failure (imports) and returned "failed"
+ *
+ * A handler that already sends one of them says so (`selfReports`, jobs/types.ts) and keeps its own. Telemetry never
+ * fails a job.
+ */
+function sendMetric(deps: RunnerDeps, kind: "count" | "distribution", name: string, value: number, attributes: Record<string, string>): void {
+  try {
+    deps.telemetry.metric(kind, name, value, attributes);
+  } catch {
+    // Telemetry never fails a job.
+  }
+}
+
+function sampleDuration(deps: RunnerDeps, job: ClaimedJob, started: number, outcome: RunResult): void {
+  const ms = Math.max(0, Math.min(86_400_000, Math.round(deps.clock.now() - started)));
+  sendMetric(deps, "distribution", "worker.job.duration_ms", ms, { kind: job.kind, outcome });
+}
+
 export async function runJob(job: ClaimedJob, deps: RunnerDeps): Promise<RunResult> {
   const log = deps.log.child({ jobId: job.id, kind: job.kind, attempt: job.attempts });
   const started = deps.clock.now();
@@ -100,8 +125,11 @@ export async function runJob(job: ClaimedJob, deps: RunnerDeps): Promise<RunResu
     const why = !read.ok ? "invalid payload" : "no handler for this kind";
     log.error(`job failed: ${why}`);
     await fail(job, deps, log, new JobError("internal", why, { terminal: true }));
+    sendMetric(deps, "count", "worker.job.fail", 1, { kind: job.kind, code: "internal" });
+    sampleDuration(deps, job, started, "failed");
     return "failed";
   }
+  const own = new Set(handler.selfReports ?? []);
 
   const controller = new AbortController();
   const onStop = () => controller.abort("stop");
@@ -145,14 +173,19 @@ export async function runJob(job: ClaimedJob, deps: RunnerDeps): Promise<RunResu
 
   heartbeat.start();
   try {
-    const outcome = await handler.run(ctx);
+    const outcome = own.has("span")
+      ? await handler.run(ctx)
+      : await deps.telemetry.span(`job.${job.kind}`, { kind: job.kind }, () => handler.run(ctx), { transaction: true });
     if (outcome === "done") deps.metrics.jobDone(job.kind, deps.clock.now() - started);
     // `failed`: the handler wrote the failure itself (P4 imports, jobs/import-sync.ts) and counted it.
     log.info(`job ${outcome}`, { ms: deps.clock.now() - started });
+    if (outcome === "failed") sendMetric(deps, "count", "worker.job.fail", 1, { kind: job.kind, code: "handler" });
+    if (!(outcome === "done" && own.has("duration"))) sampleDuration(deps, job, started, outcome);
     return outcome;
   } catch (error) {
     if (controller.signal.reason === "lost" || isLockLost(error)) {
       log.warn("job lost to the reaper: nothing written");
+      sampleDuration(deps, job, started, "lost");
       return "lost";
     }
     if (deps.stopSignal.aborted || error instanceof JobAborted) {
@@ -161,9 +194,12 @@ export async function runJob(job: ClaimedJob, deps: RunnerDeps): Promise<RunResu
         return [];
       });
       log.info("job released on stop", { released: rows.length > 0 });
+      sampleDuration(deps, job, started, "released");
       return "released";
     }
     const failed = await fail(job, deps, log, error);
+    if (!own.has("fail")) sendMetric(deps, "count", "worker.job.fail", 1, { kind: job.kind, code: failed.code });
+    sampleDuration(deps, job, started, "failed");
     if (handler.onFailed) {
       try {
         await handler.onFailed({ ctx, failed: failed.job, code: failed.code });

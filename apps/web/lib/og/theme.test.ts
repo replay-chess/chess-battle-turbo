@@ -3,11 +3,13 @@ import { describe, it } from "node:test";
 import {
   ALL_SQUARES,
   arrowPolygon,
+  GENERIC_LABELS,
   genericCardInput,
   genericTitleSize,
   isDarkSquare,
   OG_HEIGHT,
   OG_WIDTH,
+  ogGlyphPath,
   placementPieces,
   publicAsset,
   SHARE_FALLBACK_CARD,
@@ -75,5 +77,14 @@ describe("og theme", () => {
   it("makes absolute asset URLs", () => {
     assert.equal(publicAsset("https://x.test/", "/chess-icons/wk.png"), "https://x.test/chess-icons/wk.png");
     assert.equal(publicAsset("http://localhost:3000", "board_icons/svg/best.svg"), "http://localhost:3000/board_icons/svg/best.svg");
+  });
+
+  it("fix-r27: every card symbol is a drawn path, so a card never downloads a fallback font for it", () => {
+    const symbols = [...Object.values(GENERIC_LABELS).map((l) => l.icon), SHARE_FALLBACK_CARD.icon, genericCardInput({}).icon];
+    for (const symbol of symbols) {
+      const d = ogGlyphPath(symbol);
+      assert.ok(d && /^M[\d\s.,a-zA-Z-]+z$/.test(d), symbol);
+    }
+    assert.equal(ogGlyphPath("☃"), null);
   });
 });

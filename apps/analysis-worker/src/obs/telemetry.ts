@@ -28,6 +28,8 @@ export interface Telemetry {
   /** Runs `fn` inside a span; the outermost span of a job is a transaction. `fn` may add attributes as it learns them. */
   span<T>(name: string, attributes: Attributes, fn: (span: SpanHandle) => Promise<T>, options?: { transaction?: boolean }): Promise<T>;
   metric(kind: MetricKind, name: string, value: number, attributes?: Attributes): void;
+  /** fix-r27: one log entry → Sentry Logs (the worker logger's forwarder, obs/log.ts). Absent = not forwarded. */
+  log?(level: "info" | "warn" | "error", message: string, attributes: Attributes): void;
   flush(timeoutMs: number): Promise<void>;
   /**
    * Runs `fn` with tracing suppressed, for the worker's own telemetry delivery (PostHog's `/batch` requests). Without
@@ -104,6 +106,8 @@ export const workerSentryRedaction = {
   beforeSend: <E>(event: E): E => redactDeep(event),
   beforeSendTransaction: <E>(event: E): E => redactDeep(event),
   beforeBreadcrumb: <B>(breadcrumb: B): B => redactDeep(breadcrumb),
+  // fix-r27: forwarded log entries (obs/log.ts) pass the same redaction.
+  beforeSendLog: <L>(log: L): L => redactDeep(log),
 };
 
 export async function sentryTelemetry(opts: { dsn: string; environment: string; release: string }): Promise<Telemetry> {
@@ -115,6 +119,8 @@ export async function sentryTelemetry(opts: { dsn: string; environment: string; 
     tracesSampleRate: 1.0,
     sendDefaultPii: false,
     enableMetrics: true,
+    // fix-r27 (audit item 5): warn and error log entries, and the job lifecycle summaries, also go to Sentry Logs.
+    enableLogs: true,
     ...workerSentryRedaction,
   });
   return {
@@ -139,6 +145,9 @@ export async function sentryTelemetry(opts: { dsn: string; environment: string; 
       if (kind === "count") Sentry.metrics.count(name, value, o);
       else if (kind === "gauge") Sentry.metrics.gauge(name, value, o);
       else Sentry.metrics.distribution(name, value, o);
+    },
+    log(level, message, attributes) {
+      Sentry.logger[level](message, attributes);
     },
     async flush(timeoutMs) {
       await Sentry.flush(timeoutMs);

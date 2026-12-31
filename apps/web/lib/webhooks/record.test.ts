@@ -12,6 +12,8 @@ import {
   processWebhook,
   recordWebhook,
   safeErrorMessage,
+  webhookMetricAttributes,
+  webhookMetricOutcome,
   webhookProcessedProps,
   type WebhookOutcome,
   type WebhookSql,
@@ -271,6 +273,58 @@ describe("processWebhook", () => {
     const h = harness(table);
     await h.run("msg_7", async () => ({ status: "ignored" as const, changed: false }));
     assert.deepEqual(table.statements, ["claim", "finish"]);
+  });
+});
+
+describe("webhook.event counter (fix-r27)", () => {
+  const run = (table: FakeTable, counted: string[], eventId: string, handle: () => Promise<WebhookOutcome>) =>
+    processWebhook({
+      provider: "polar",
+      eventId,
+      type: "subscription.active",
+      eventTime: EVENT_TIME,
+      payload: null,
+      receivedAt: NOW,
+      handle,
+      after: () => undefined,
+      leaseSec: 30,
+      sql: table,
+      capture: async () => undefined,
+      count: (provider, type, outcome) => void counted.push(`${provider}|${type}|${outcome}`),
+    });
+
+  it("counts each delivery once: ok, duplicate, ignored, unmatched, error, in_flight", async () => {
+    const table = new FakeTable();
+    const counted: string[] = [];
+    await run(table, counted, "m1", async () => ({ status: "applied", changed: true }));
+    await run(table, counted, "m1", async () => ({ status: "applied", changed: true }));
+    await run(table, counted, "m2", async () => ({ status: "ignored" }));
+    await run(table, counted, "m3", async () => ({ status: "stale" }));
+    await run(table, counted, "m4", async () => ({ status: "unmatched" }));
+    await assert.rejects(run(table, counted, "m5", async () => Promise.reject(new Error("x"))));
+    await assert.rejects(run(table, counted, "m6", async () => ({ status: "error", error: "cas" })));
+    // m7: a first attempt that never finishes holds the claim; the second delivery is in flight.
+    let release: (o: WebhookOutcome) => void = () => undefined;
+    const first = run(table, counted, "m7", () => new Promise<WebhookOutcome>((resolve) => (release = resolve)));
+    await new Promise((resolve) => setImmediate(resolve));
+    await assert.rejects(run(table, counted, "m7", async () => ({ status: "applied" })), WebhookInFlightError);
+    release({ status: "applied" });
+    await first;
+    assert.deepEqual(
+      counted.map((c) => c.split("|")[2]),
+      ["ok", "duplicate", "ignored", "ignored", "unmatched", "error", "error", "in_flight", "ok"],
+    );
+    assert.ok(counted.every((c) => c.startsWith("polar|subscription.active|")));
+  });
+
+  it("attributes: provider clerk or billing, a well-formed type or unknown", () => {
+    assert.deepEqual(webhookMetricAttributes("clerk", "user.created", "ok"), { provider: "clerk", type: "user.created", outcome: "ok" });
+    assert.deepEqual(webhookMetricAttributes("polar", "order.paid", "duplicate"), { provider: "billing", type: "order.paid", outcome: "duplicate" });
+    assert.equal(webhookMetricAttributes("polar", null, "refused").type, "unknown");
+    assert.equal(webhookMetricAttributes("polar", "Not A Type <script>", "error").type, "unknown");
+    assert.equal(webhookMetricOutcome("applied"), "ok");
+    assert.equal(webhookMetricOutcome("stale"), "ignored");
+    assert.equal(webhookMetricOutcome("unmatched"), "unmatched");
   });
 });
 

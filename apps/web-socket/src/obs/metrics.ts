@@ -133,6 +133,10 @@ export class AggregatingMetrics implements Metrics {
   }
 }
 
+/** The `phase` values of `ws.games` (the contract's phases and `frozen`, src/http/metrics.ts gamesByPhase). */
+export const GAME_PHASES = ["waiting", "study", "first_move", "playing", "ended", "frozen"] as const;
+const ZERO_GAMES: Record<string, number> = Object.fromEntries(GAME_PHASES.map((phase) => [phase, 0]));
+
 export interface ProcessGauges {
   sockets: number;
   gamesByPhase: Record<string, number>;
@@ -170,7 +174,10 @@ export function startMetricsPush(options: MetricsPushOptions): { stop(): void; p
     sink.gauge("ws.loop_lag_ms.p99", loopLag.p99(), base, "millisecond");
     loopLag.reset();
     sink.gauge("ws.sockets", g.sockets, base);
-    for (const [phase, n] of Object.entries(g.gamesByPhase)) sink.gauge("ws.games", n, { ...base, phase });
+    // fix-r27 (audit item 12): every known phase is sent, as 0 when it has no game, so an idle server draws a flat
+    // zero line instead of no series (an alert on "no data" cannot tell idle from down).
+    const games: Record<string, number> = { ...ZERO_GAMES, ...g.gamesByPhase };
+    for (const [phase, n] of Object.entries(games)) sink.gauge("ws.games", n, { ...base, phase });
     sink.gauge("ws.outbox.depth", g.outboxDepth, base);
     sink.gauge("ws.outbox.oldest_ms", g.outboxOldestMs, base, "millisecond");
     if (g.presenceWatchers !== undefined) sink.gauge("presence.watchers", g.presenceWatchers, base);

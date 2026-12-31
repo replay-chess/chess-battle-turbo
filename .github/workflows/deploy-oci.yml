@@ -223,6 +223,10 @@ jobs:
           file: apps/analysis-worker/Dockerfile
           push: true
           tags: ${{ needs.plan.outputs.worker_image }}
+          # fix-r27: the commit, baked into the image as the file BUILD_GIT_SHA (the Sentry release worker@<sha> when
+          # the container runs without RELEASE_TAG).
+          build-args: |
+            GIT_SHA=${{ github.sha }}
 
       - name: The worker image stays private (Stockfish GPL position, plan §11.4 / P3-Q9)
         # Running the image as a service is not distribution only while nobody else can pull it. The repository is

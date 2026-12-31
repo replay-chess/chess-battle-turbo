@@ -273,7 +273,7 @@ export function accountPurgeHandler(deps: AccountDeps, opts: AccountPurgeOptions
           } else if (step === "posthog_delete") {
             result = await posthogDelete(deps, posthogHost, row.posthogDistinctId, ctx.signal);
           } else {
-            transport ??= emailTransportFor(deps.settings, deps.fetchImpl ? { fetchImpl: deps.fetchImpl } : {});
+            transport ??= emailTransportFor(deps.settings, { ...(deps.fetchImpl ? { fetchImpl: deps.fetchImpl } : {}), ...(deps.metric ? { metric: deps.metric } : {}) });
             result = await confirmationEmail(deps, transport, deletionId, row.emailEnc);
           }
         } catch (error) {

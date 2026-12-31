@@ -29,6 +29,39 @@ import { JobAborted, type JobContext, type JobHandler } from "./types";
 /** The Sentry cron monitor of the nightly backup (plan §10.2, D11). */
 export const BACKUP_MONITOR = "worker-backup";
 
+/**
+ * fix-r27 (audit item 9): two Sentry gauges next to the cron monitor.
+ *
+ *   worker.backup.bytes                the dump's size (plainBytes) of the copy that just finished
+ *   worker.backup.last_success_age_s   seconds since the last finished copy: 0 when one finishes, the growing age at
+ *                                      the start of every BACKUP run and after every failed attempt
+ *
+ * The time of the last copy is kept in memory; after a restart it is read once from audit_logs (`backup.completed`),
+ * in a BACKUP run, when the database is awake anyway. No timer and no idle query (the worker keeps neither). A night
+ * with no BACKUP row at all sends nothing: the cron monitor's missed check-in covers that.
+ */
+export const LAST_BACKUP_STATEMENT: Statement = {
+  // The (category, at DESC) index answers it: the newest SYSTEM rows first, one row read.
+  text: `SELECT (extract(epoch FROM at) * 1000)::float8 AS "ms" FROM audit_logs WHERE category = 'SYSTEM' AND action = 'backup.completed' ORDER BY at DESC LIMIT 1`,
+  values: [],
+};
+
+/** Sends `worker.backup.last_success_age_s` when the last copy's time is known. Never throws. */
+export async function gaugeBackupAge(ctx: Pick<Ctx, "metrics" | "telemetry" | "clock" | "db" | "log">): Promise<void> {
+  try {
+    if (ctx.metrics.lastBackupOkAtMs === null) {
+      const rows = await ctx.db.query<{ ms: number | string | null }>(LAST_BACKUP_STATEMENT);
+      const ms = rows[0]?.ms === null || rows[0]?.ms === undefined ? NaN : Number(rows[0].ms);
+      if (Number.isFinite(ms)) ctx.metrics.lastBackupOkAtMs = ms;
+    }
+    const at = ctx.metrics.lastBackupOkAtMs;
+    if (at === null) return;
+    ctx.telemetry.metric("gauge", "worker.backup.last_success_age_s", Math.max(0, Math.round((ctx.clock.now() - at) / 1000)));
+  } catch (error) {
+    ctx.log.warn("backup age gauge failed", { error });
+  }
+}
+
 export interface BackupDeps {
   settings: BackupSettings;
   /** Test seams for the pipeline (the int tests: a 5 MB part size, no nice/ionice). */
@@ -79,6 +112,7 @@ export function backupHandler(deps: BackupDeps): JobHandler<"BACKUP"> {
         await guardedBatch(ctx, [doneStatement(ctx.job.id, ctx.me, { skipped: "not_configured", day })]);
         return "done";
       }
+      if (!manual) await gaugeBackupAge(ctx);
       const next = s.enabled && !manual ? [followingRowStatement(day, new Date(ctx.clock.now()))] : [];
       const checkIn = manual ? undefined : ctx.telemetry.cronCheckIn(BACKUP_MONITOR, "in_progress");
       let result: BackupRunResult;
@@ -98,6 +132,7 @@ export function backupHandler(deps: BackupDeps): JobHandler<"BACKUP"> {
         if (!manual) ctx.telemetry.cronCheckIn(BACKUP_MONITOR, "error", checkIn);
         if (ctx.signal.aborted) throw new JobAborted(String(ctx.signal.reason ?? "stopping"));
         await failAttempt(ctx, error, next, manual);
+        if (!manual) await gaugeBackupAge(ctx);
         return "failed";
       }
 
@@ -145,6 +180,16 @@ export function backupHandler(deps: BackupDeps): JobHandler<"BACKUP"> {
         });
       }
       if (!manual) ctx.telemetry.cronCheckIn(BACKUP_MONITOR, "ok", checkIn);
+      if (!manual) {
+        // The scheduled copy only: a manual one goes to another prefix and says nothing about the nightly schedule.
+        ctx.metrics.lastBackupOkAtMs = ctx.clock.now();
+        try {
+          ctx.telemetry.metric("gauge", "worker.backup.bytes", result.plainBytes);
+          ctx.telemetry.metric("gauge", "worker.backup.last_success_age_s", 0);
+        } catch {
+          // Telemetry never fails a backup.
+        }
+      }
       ctx.log.info("backup done", { key: result.key, plainBytes: result.plainBytes, ms: result.durationMs, deleted: result.deleted, manual });
       return "done";
     },

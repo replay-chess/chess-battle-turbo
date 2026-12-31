@@ -6,6 +6,7 @@ import { getViewer } from "@/lib/auth/viewer";
 import { getFlags } from "@/lib/flags";
 import { LEGACY_NOT_FOUND_BODY, legacyChessComDecision, limitLegacyLookup } from "@/lib/onboarding/legacy-chesscom";
 import { clientIpFrom } from "@/lib/rate-limit-db";
+import { logger } from "@/lib/logger";
 
 const previewSchema = z.object({
   chessComHandle: z.string().min(1, "Chess.com username is required").max(50),
@@ -61,10 +62,14 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    // fix-r27: both branches were silent. A lookup failure (unknown handle, Chess.com down) is an expected 400: a warn
+    // line with the error's name only (its message can carry the handle). Anything else is reported with its stack.
     if (error instanceof Error) {
+      logger.warn("legacy.chesscom_preview_failed", { route: "legacy.chesscom.preview", errorName: error.name });
       return NextResponse.json({ error: error.message }, { status: 400 });
     }
 
+    logger.error("legacy.chesscom_preview_failed", error, { route: "legacy.chesscom.preview" });
     return NextResponse.json(
       { error: "Internal server error" },
       { status: 500 }

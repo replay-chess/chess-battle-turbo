@@ -30,6 +30,7 @@ import type { EntitlementSummary } from "../billing/entitlement-rules";
 import { ApiError } from "../api/api-error";
 import { requestNow } from "../api/now";
 import { exemptWrites } from "../api/timing";
+import { withSentry } from "../sentry/lazy";
 import type { ShellUserRecord } from "../shell/shell-user";
 import { badgeFactsSql, badgesFrom } from "../train/badges.server";
 import { isPaywallEnabled, membershipOf, type BillingFacts, type MembershipOptions } from "./membership";
@@ -658,6 +659,10 @@ export const lookupViewer = cache(async (): Promise<ViewerLookup> => {
     await healClaims(record, (sessionClaims as { md?: unknown } | null)?.md);
   }
   if (!record.isActive) return { status: "inactive" };
+  // fix-r27 (audit item 13): Sentry's user for this request is the opaque reference id (never the Clerk id, the email
+  // or the name), so a server issue shows how many people it affected. Every page and route() resolves its viewer here.
+  const ref = record.referenceId;
+  withSentry((sentry) => sentry.setUser({ id: ref }));
   return { status: "ok", record };
 });
 

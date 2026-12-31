@@ -43,6 +43,8 @@ export class Metrics {
   private readonly emits = new Map<string, number>();
   private queue: QueueGauges | null = null;
   lastHousekeepingAtMs: number | null = null;
+  /** fix-r27: when the last BACKUP finished (this boot, or read once from audit_logs); null = not known yet. */
+  lastBackupOkAtMs: number | null = null;
   engineNps: number | null = null;
   engineRestarts = 0;
   cacheHitsMemory = 0;

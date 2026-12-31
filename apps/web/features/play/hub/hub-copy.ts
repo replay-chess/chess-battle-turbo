@@ -137,6 +137,9 @@ export function themeLabel(themes: readonly string[]): string | null {
 
 export type BarCopy = { initials: string; name: string; sub: string };
 
+/** The Online opponent hint (fix-r27). */
+export const ONLINE_OPPONENT_SUB = "closest rating first · widens while you wait";
+
 /** The preview's opponent bar per tab (board V3PlayHub `oppInit` / `oppName` / `oppSub`). */
 export function opponentBar(input: {
   tab: HubTab;
@@ -157,10 +160,10 @@ export function opponentBar(input: {
       return input.opponent
         ? { initials: "?", name: `@${input.opponent}`, sub: "joins from your link" }
         : { initials: "?", name: "Your friend", sub: "joins from your link" };
-    case "online": {
-      const r = input.rating ?? 1500;
-      return { initials: "?", name: "Opponent", sub: `closest rating first · ${Math.round(r - 100)}–${Math.round(r + 100)}` };
-    }
+    case "online":
+      // fix-r27: no fixed ±100 window is shown. The queue starts at the closest rating and its range keeps widening
+      // to any rating while the member waits (fix-r25), so a number here was wrong after the first seconds.
+      return { initials: "?", name: "Opponent", sub: ONLINE_OPPONENT_SUB };
   }
 }
 
@@ -172,6 +175,15 @@ export function opponentHintText(opponent: string): string {
 /** The phone summary card's last line: "Blitz 5+3 · You play White" / "Random colour". */
 export function colourLabel(color: HubColor): string {
   return color === "random" ? "Random colour" : `You play ${color === "white" ? "White" : "Black"}`;
+}
+
+/**
+ * The phone summary card's last line. Online says "Rated" here too (fix-r27): at phone width the note under the
+ * button ("Rated · Blitz pool · you play a random colour") is hidden, and this card is the only place left to say it.
+ */
+export function summaryLine(input: { tab: HubTab; group: string; tc: string; color: HubColor }): string {
+  const line = `${input.group} ${input.tc} · ${colourLabel(input.color)}`;
+  return input.tab === "online" ? `Rated · ${line}` : line;
 }
 
 /** The Online tab's position words for the preview cards. */

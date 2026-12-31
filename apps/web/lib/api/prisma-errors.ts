@@ -33,6 +33,26 @@ export function isRetryableConnectionError(err: unknown): boolean {
   return code !== null && CONNECTION_CODES.has(code);
 }
 
+/** Codes that are an answer about the data (unique conflict, row not found), not a database fault. */
+const DATA_CODES: ReadonlySet<string> = new Set(["P2002", "P2025"]);
+
+/**
+ * fix-r27 (audit item 10): the `code` of the `db.error{code,where}` counter for a thrown value, or null when it is not
+ * a database fault. A Prisma code (P1001, P2024, …) other than the data answers above; `init` when the client could
+ * not start (the 2026-12-31 "could not locate the Query Engine" incident), `panic` for an engine crash, `unknown` and
+ * `validation` for Prisma's uncoded request errors. A fixed small set: never the message.
+ */
+export function dbErrorCodeOf(err: unknown): string | null {
+  const code = prismaCodeOf(err);
+  if (code) return DATA_CODES.has(code) ? null : code;
+  const name = err && typeof err === "object" ? (err as { name?: unknown }).name : null;
+  if (name === "PrismaClientInitializationError") return "init";
+  if (name === "PrismaClientRustPanicError") return "panic";
+  if (name === "PrismaClientUnknownRequestError") return "unknown";
+  if (name === "PrismaClientValidationError") return "validation";
+  return null;
+}
+
 function targetOf(err: unknown): string[] | undefined {
   const meta = (err as { meta?: { target?: unknown } }).meta;
   const target = meta?.target;

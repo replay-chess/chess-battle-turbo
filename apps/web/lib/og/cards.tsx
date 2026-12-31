@@ -13,11 +13,23 @@ import {
   arrowPolygon,
   genericTitleSize,
   isDarkSquare,
+  ogGlyphPath,
   placementPieces,
   publicAsset,
   squareOrigin,
   type GenericCardInput,
 } from "./theme";
+
+/** A card symbol (♟ ♚ ♞ ✦) as a drawn shape: no glyph, so no run-time font download (lib/og/theme.ts OG_GLYPH_PATHS). */
+function Glyph({ symbol, size, color }: { symbol: string; size: number; color: string }): ReactElement | null {
+  const d = ogGlyphPath(symbol);
+  if (!d) return null;
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+      <path d={d} fill={color} />
+    </svg>
+  );
+}
 
 /** The generic card (black, white serif-less title, label chip, wordmark and domain). */
 export function genericCard(input: GenericCardInput): ReactElement {
@@ -50,7 +62,7 @@ export function genericCard(input: GenericCardInput): ReactElement {
               textTransform: "uppercase",
             }}
           >
-            <span style={{ fontSize: "20px" }}>{input.icon}</span>
+            <Glyph symbol={input.icon} size={20} color={GENERIC.label} />
             {input.label}
           </div>
         ) : null}
@@ -73,10 +85,9 @@ export function genericCard(input: GenericCardInput): ReactElement {
               display: "flex",
               alignItems: "center",
               justifyContent: "center",
-              fontSize: "24px",
             }}
           >
-            ♟
+            <Glyph symbol="♟" size={28} color={GENERIC.bg} />
           </div>
           <span style={{ fontSize: "24px", color: GENERIC.text, fontWeight: 400 }}>{OG_WORDMARK}</span>
         </div>

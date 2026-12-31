@@ -151,6 +151,8 @@ export function readLoaded(row: Record<string, unknown> | undefined): Loaded | {
 export function extractMistakesHandler(deps: ExtractJobDeps): JobHandler<"EXTRACT_MISTAKES"> {
   return {
     kind: "EXTRACT_MISTAKES",
+    // fix-r27: its own transaction (runner.ts opens no second one).
+    selfReports: ["span"],
     run: (ctx) => ctx.telemetry.span("job.extract_mistakes", { kind: "EXTRACT_MISTAKES" }, () => run(ctx, deps), { transaction: true }),
   };
 }

@@ -29,7 +29,7 @@ export interface NotifyRuntime {
 
 /** One transport per handler (a worker boot). */
 export function notifyRuntime(deps: AccountDeps, opts: NotifyOptions = {}): NotifyRuntime {
-  const transport = opts.transport ?? emailTransportFor(deps.settings);
+  const transport = opts.transport ?? emailTransportFor(deps.settings, deps.metric ? { metric: deps.metric } : {});
   return {
     transport,
     scopeUserIds: opts.scopeUserIds ?? deps.scopeUserIds ?? null,

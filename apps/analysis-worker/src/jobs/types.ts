@@ -72,8 +72,18 @@ export interface FailureHookInput<K extends RunJobKind = RunJobKind> {
   code: AnalysisFailureCode;
 }
 
+/**
+ * fix-r27: a signal the handler already sends itself, with its own name or attributes, so the runner's generic one
+ * (runner.ts: the `job.<KIND>` transaction, `worker.job.duration_ms{kind,outcome}`, `worker.job.fail{kind,code}`) is
+ * not sent a second time: `span` = it opens its own job transaction; `fail` = its onFailed counts `worker.job.fail`;
+ * `duration` = it samples `worker.job.duration_ms{outcome:"done"}` when it finishes.
+ */
+export type SelfReportedSignal = "span" | "fail" | "duration";
+
 export interface JobHandler<K extends RunJobKind = RunJobKind> {
   kind: K;
+  /** Signals this handler sends itself (see SelfReportedSignal). */
+  selfReports?: readonly SelfReportedSignal[];
   run(ctx: JobContext<K>): Promise<JobOutcome>;
   /** Called after the runner wrote a failure (back-off or terminal). Errors are logged, never rethrown. */
   onFailed?(input: FailureHookInput<K>): Promise<void> | void;

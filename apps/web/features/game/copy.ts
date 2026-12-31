@@ -123,7 +123,15 @@ export function headerRight(state: GameState, spectator: boolean): string {
     const cls = state.timeClass === "untimed" ? "" : `${state.timeClass[0]!.toUpperCase()}${state.timeClass.slice(1)} `;
     return `Watching · ${cls}${tc}`.trim();
   }
+  // fix-r27: a game aborted before its first move changed no rating, and its result line says "· not rated". The
+  // header agreed with the pairing ("· rated") and contradicted it. Display only: the stored game is untouched.
+  if (abortedUnplayed(state)) return state.header.right.replace(/ · rated$/, " · not rated");
   return state.header.right;
+}
+
+/** An ended game that was aborted with no move played. */
+export function abortedUnplayed(state: Pick<GameState, "phase" | "result" | "startPly">): boolean {
+  return state.phase === "ended" && state.result?.method === "aborted" && state.result.ply <= state.startPly;
 }
 
 // ── player bars ──

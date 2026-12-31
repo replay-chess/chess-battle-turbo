@@ -4,6 +4,7 @@
 // emails all send through `emailTransportFor(settings)`. APP_ENV=test refuses `resend` at boot (config/env.ts), so no
 // test can reach Resend.
 import type { AccountSettings } from "../config/env";
+import type { Attributes, MetricKind } from "../obs/telemetry";
 
 export const RESEND_URL = "https://api.resend.com/emails";
 export const RESEND_TIMEOUT_MS = 8_000;
@@ -20,6 +21,8 @@ export interface EmailMessage {
   headers: Record<string, string>;
   /** Makes a retried send one delivery (Resend `Idempotency-Key`): the notification's ref and medium. */
   idempotencyKey: string;
+  /** The template's name (a notification kind, `account_deleted`): the `template` of `email.send`. Never sent out. */
+  template?: string;
 }
 
 /** What the dry-run transport keeps of a message: no address in clear, no HTML. */
@@ -121,12 +124,59 @@ export class ResendTransport implements EmailTransport {
   }
 }
 
-/** The transport the settings name (`EMAIL_TRANSPORT`); one per worker. */
-export function emailTransportFor(settings: AccountSettings, opts: { fetchImpl?: typeof fetch } = {}): EmailTransport {
-  if (settings.email.transport === "resend" && settings.email.resendApiKey) {
-    return new ResendTransport({ apiKey: settings.email.resendApiKey, ...(opts.fetchImpl ? { fetchImpl: opts.fetchImpl } : {}) });
-  }
-  return new DryRunTransport();
+// ── fix-r27 (audit item 7): `email.send{template,outcome,code}` and `email.send_ms{outcome}` ─────────────────────
+
+/** What sends the two series: the worker's `telemetry.metric` (obs/telemetry.ts). */
+export type EmailMetricSink = (kind: MetricKind, name: string, value: number, attributes?: Attributes) => void;
+
+export type EmailSendOutcome = "ok" | "error" | "skipped";
+
+/** `template` as an attribute: a short lower-case name, else `other` (never free text). */
+export function emailTemplateAttr(template: string | undefined): string {
+  const t = (template ?? "").toLowerCase();
+  return /^[a-z][a-z0-9_]{0,39}$/.test(t) ? t : "other";
+}
+
+/**
+ * The outcome of a send and, for an error, a coarse code: `timeout`, `network`, `rate_limited` (429), `http_4xx`,
+ * `http_5xx`. `skipped` = the dry-run transport recorded the message and nothing left the worker.
+ */
+export function emailSendOutcome(result: SendResult): { outcome: EmailSendOutcome; code: string | null } {
+  if (result.ok) return { outcome: result.record ? "skipped" : "ok", code: null };
+  if (result.status === null) return { outcome: "error", code: /timeout|abort/i.test(result.error) ? "timeout" : "network" };
+  if (result.status === 429) return { outcome: "error", code: "rate_limited" };
+  return { outcome: "error", code: result.status >= 500 ? "http_5xx" : "http_4xx" };
+}
+
+/**
+ * Counts every send of `inner` and times the ones that called out. The result is `inner`'s, untouched; a failing sink
+ * never fails a send.
+ */
+export function instrumentEmailTransport(inner: EmailTransport, metric: EmailMetricSink, now: () => number = () => performance.now()): EmailTransport {
+  return {
+    name: inner.name,
+    async send(message) {
+      const started = now();
+      const result = await inner.send(message);
+      try {
+        const { outcome, code } = emailSendOutcome(result);
+        metric("count", "email.send", 1, { template: emailTemplateAttr(message.template), outcome, ...(code ? { code } : {}) });
+        if (outcome !== "skipped") metric("distribution", "email.send_ms", Math.max(0, Math.round(now() - started)), { outcome });
+      } catch {
+        // Telemetry never fails a send.
+      }
+      return result;
+    },
+  };
+}
+
+/** The transport the settings name (`EMAIL_TRANSPORT`); one per worker. With `metric`, its sends are counted and timed. */
+export function emailTransportFor(settings: AccountSettings, opts: { fetchImpl?: typeof fetch; metric?: EmailMetricSink } = {}): EmailTransport {
+  const transport: EmailTransport =
+    settings.email.transport === "resend" && settings.email.resendApiKey
+      ? new ResendTransport({ apiKey: settings.email.resendApiKey, ...(opts.fetchImpl ? { fetchImpl: opts.fetchImpl } : {}) })
+      : new DryRunTransport();
+  return opts.metric ? instrumentEmailTransport(transport, opts.metric) : transport;
 }
 
 /** The From header (EMAIL_FROM, or the documented default for dry-run). */

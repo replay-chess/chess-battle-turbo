@@ -12,6 +12,7 @@ import {
   liveEngineNote,
   liveGameText,
   onlineNote,
+  summaryLine,
   opponentBar,
   opponentHintText,
   positionName,
@@ -50,7 +51,9 @@ describe("hub-copy", () => {
     assert.deepEqual(opponentBar({ tab: "bot", strength: 1200, legendOpponent: null, opponent: null, rating: 1184 }), { initials: "B", name: "Club bot", sub: "“I know my tactics. I get nervous when you attack.”" });
     assert.deepEqual(opponentBar({ tab: "friend", strength: 1200, legendOpponent: null, opponent: null, rating: 1184 }), { initials: "?", name: "Your friend", sub: "joins from your link" });
     assert.deepEqual(opponentBar({ tab: "friend", strength: 1200, legendOpponent: null, opponent: "martin_k", rating: 1184 }), { initials: "?", name: "@martin_k", sub: "joins from your link" });
-    assert.deepEqual(opponentBar({ tab: "online", strength: 1200, legendOpponent: null, opponent: null, rating: 1184 }), { initials: "?", name: "Opponent", sub: "closest rating first · 1084–1284" });
+    assert.deepEqual(opponentBar({ tab: "online", strength: 1200, legendOpponent: null, opponent: null, rating: 1184 }), { initials: "?", name: "Opponent", sub: "closest rating first · widens while you wait" });
+    // fix-r27: no rating window in the hint, whatever the member's rating is.
+    assert.equal(/\d/.test(opponentBar({ tab: "online", strength: 1200, legendOpponent: null, opponent: null, rating: null }).sub), false);
   });
 
   it("notes, banners and hints", () => {
@@ -63,6 +66,9 @@ describe("hub-copy", () => {
     assert.equal(opponentHintText("martin_k"), "Send this link to @martin_k. Anyone with the link can accept.");
     assert.equal(colourLabel("random"), "Random colour");
     assert.equal(colourLabel("black"), "You play Black");
+    // fix-r27: the phone card says "Rated" for Online (the note under the button is hidden at phone width).
+    assert.equal(summaryLine({ tab: "online", group: "Blitz", tc: "5+3", color: "random" }), "Rated · Blitz 5+3 · Random colour");
+    assert.equal(summaryLine({ tab: "bot", group: "Blitz", tc: "5+3", color: "white" }), "Blitz 5+3 · You play White");
     assert.equal(initialsOf("knightowl_88"), "KN");
     assert.equal(initialsOf("Knight Owl"), "KO");
     assert.equal(initialsOf("___"), "?");
