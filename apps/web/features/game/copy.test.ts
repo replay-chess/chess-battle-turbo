@@ -158,6 +158,24 @@ test("helpers: premove label, draw cooldown in own moves, spectator header", () 
   assert.match(headerRight(state, true), /^Watching · /);
 });
 
+// fix-r27: a game aborted before its first move reads "· not rated" in the header too (it said "· RATED" next to the
+// result line's "not rated"). Display only.
+test("the header of a game aborted with no moves says not rated", () => {
+  const rated: GameState = { ...state, header: { ...state.header, right: "Blitz 5+3 · rated" } };
+  assert.equal(headerRight(rated, false), "Blitz 5+3 · rated", "a live game keeps its stakes");
+  const aborted: GameState = {
+    ...rated,
+    phase: "ended",
+    result: { ...(rated.result ?? {}), method: "aborted", winner: null, ply: rated.startPly } as NonNullable<GameState["result"]>,
+  };
+  assert.equal(headerRight(aborted, false), "Blitz 5+3 · not rated");
+  assert.equal(headerRight({ ...aborted, header: { ...aborted.header, right: "Rematch · Blitz 5+3 · rated" } }, false), "Rematch · Blitz 5+3 · not rated");
+  // Casual and unrated headers, and a finished game with moves, are unchanged.
+  assert.equal(headerRight({ ...aborted, header: { ...aborted.header, right: "Blitz 5+3 · casual" } }, false), "Blitz 5+3 · casual");
+  const played: GameState = { ...aborted, result: { ...aborted.result!, method: "resignation", winner: "w", ply: rated.startPly + 12 } as NonNullable<GameState["result"]> };
+  assert.equal(headerRight(played, false), "Blitz 5+3 · rated");
+});
+
 test("all 50 lit states are covered by the copy tables (no state renders without text)", () => {
   assert.equal(LIT_STATES.length, 50);
 });
