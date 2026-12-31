@@ -7,6 +7,7 @@
 // proration preview, which answers `preview: null`, and the fallback on a 4 s timeout / 5xx) | downgrade (yearly → monthly at renewal, no preview call) | trial (nothing today, no preview call) |
 // same_plan (disabled) | confirming | error (402 payment_update_required, 409 payment_declined with the provider's
 // message) | done. The amount region is `aria-live=polite`. Loaded with next/dynamic when opened (§9.4).
+import { markLeaving } from "@/lib/analytics/posthog-client";
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CircleCheck } from "lucide-react";
@@ -106,6 +107,7 @@ export function PlanSwitchDialog({ open, onOpenChange, view, to, ctx, card, retu
     onSuccess: (data) => {
       adoptMembership(qc, data.membership);
       if (data.paymentLink) {
+        markLeaving(); // fix-r29: this dialog's events leave before the page does
         window.location.assign(data.paymentLink);
         return;
       }

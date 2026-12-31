@@ -1,6 +1,7 @@
 // "Manage billing" (phase-10 plan §5.2): open a blank tab synchronously inside the click (popup blockers allow only
 // that), then ask `POST /api/billing/portal` for the session URL and point the tab at it; on failure the tab is
 // closed and the caller shows a toast. The opener is cut (`opener = null`) before the provider page loads.
+import { markLeaving } from "@/lib/analytics/posthog-client";
 import { portalLink } from "./data";
 
 export type PortalWindow = Pick<Window, "close"> & { location: { href: string }; opener: unknown };
@@ -20,6 +21,7 @@ export async function openPortal(
   try {
     const { url } = await fetchLink();
     if (!w) {
+      markLeaving(); // fix-r29: billing_portal_opened leaves before the page does
       window.location.assign(url);
       return "blocked";
     }

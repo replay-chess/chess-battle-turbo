@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { afterEach, describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
-import { capturePosthog, loadPosthog, POSTHOG_QUEUE_MAX, resetPosthogClientForTests, withPosthog } from "./posthog-client";
+import { capturePosthog, LEAVE_EVENTS, LEAVING_WINDOW_MS, leaveOptionsFor, loadPosthog, markLeaving, POSTHOG_QUEUE_MAX, resetPosthogClientForTests, withPosthog } from "./posthog-client";
 
 const g = globalThis as { window?: unknown };
 
@@ -83,5 +83,48 @@ describe("lazy PostHog client", () => {
       const src = readFileSync(fileURLToPath(new URL(f, import.meta.url)), "utf8");
       assert.doesNotMatch(src, /^import posthog from "posthog-js";$/m, f);
     }
+  });
+
+  it("regression: events-lost-on-hard-navigation (fix-r29): an event before a full-page navigation goes by beacon, at once", async () => {
+    process.env.NEXT_PUBLIC_POSTHOG_KEY = "phc_test";
+    g.window = {};
+    const captures: unknown[][] = [];
+    let unloaded = 0;
+    const fake = {
+      capture: (...a: unknown[]) => void captures.push(a),
+      _requestQueue: { unload: () => void unloaded++ },
+    } as unknown as import("posthog-js").PostHog;
+    loadPosthog(() => undefined, async () => ({ default: fake }));
+    await new Promise((r) => setTimeout(r, 10));
+    const beacon = { transport: "sendBeacon", send_instantly: true };
+
+    capturePosthog("pricing_cta_clicked", { plan: "lifetime" });
+    capturePosthog("checkout_started", { plan: "lifetime" });
+    capturePosthog("pricing_viewed", {});
+    assert.deepEqual(captures, [
+      ["pricing_cta_clicked", { plan: "lifetime" }, beacon],
+      ["checkout_started", { plan: "lifetime" }, beacon],
+      ["pricing_viewed", {}],
+    ]);
+    for (const name of ["billing_portal_opened", "payment_update_clicked", "auth_signup_started", "auth_signin_submitted", "account_link_started", "onb_signed_out"]) {
+      assert.ok(LEAVE_EVENTS.has(name), name);
+    }
+
+    // markLeaving(): what posthog-js still holds is flushed by its unload step, and the next events go by beacon.
+    captures.length = 0;
+    markLeaving();
+    assert.equal(unloaded, 1);
+    capturePosthog("pricing_viewed", {});
+    assert.deepEqual(captures, [["pricing_viewed", {}, beacon]]);
+    assert.equal(leaveOptionsFor("pricing_viewed", Date.now() + LEAVING_WINDOW_MS + 1), null, "the window ends");
+    // A held event keeps its timestamp with the beacon options.
+    captures.length = 0;
+    const at = new Date(1_700_000_000_000);
+    capturePosthog("checkout_started", {}, at);
+    assert.deepEqual(captures, [["checkout_started", {}, { timestamp: at, ...beacon }]]);
+  });
+
+  it("markLeaving never throws without a client", () => {
+    assert.doesNotThrow(() => markLeaving());
   });
 });

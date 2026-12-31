@@ -130,16 +130,71 @@ export function dropPendingEvents(): void {
   pending.length = 0;
 }
 
+// ── Events tracked just before the page is left (fix-r29) ───────────────────────────────────────────────────────────
+// posthog-js batches events and posts the batch a few seconds later. An event tracked right before a full-page
+// navigation (the redirect to the payment provider, the billing portal, an OAuth start, a sign-out) sat in that batch
+// when the document went away: `pricing_cta_clicked{plan:lifetime}` and the client `checkout_started` never arrived.
+// These events are sent at once with `navigator.sendBeacon`, which the browser completes after the page is gone.
+// The list is here, not at the call sites, so every per-area helper (trackBilling, trackSettings, trackAuth, …) gets
+// it. `markLeaving()` does the same for whatever else is tracked in the next few seconds (a call site that is about
+// to assign `location`).
+
+/** Events that are followed by a full-page navigation away. */
+export const LEAVE_EVENTS: ReadonlySet<string> = new Set([
+  // → the payment provider's checkout, the billing portal
+  "pricing_cta_clicked",
+  "checkout_started",
+  "checkout_start_failed",
+  "billing_portal_opened",
+  "payment_update_clicked",
+  "plan_switch_confirmed",
+  // → an OAuth provider (Google / Apple through Clerk, Lichess account link)
+  "auth_signup_started",
+  "auth_signin_submitted",
+  "account_link_started",
+  "onb_link_lichess_clicked",
+  // → sign-out (a full load of the landing)
+  "onb_signed_out",
+]);
+
+/** How long after `markLeaving()` captures still go by beacon. */
+export const LEAVING_WINDOW_MS = 5_000;
+let leavingUntil = 0;
+
+/**
+ * Call right before `location.assign(…)` to another document. What posthog-js still holds in its batch is handed to
+ * `sendBeacon` now (its own unload step, run early: the queue is emptied, so nothing is sent twice if the page stays),
+ * and events tracked in the next few seconds go by beacon too. Never throws.
+ */
+export function markLeaving(now: number = Date.now()): void {
+  leavingUntil = now + LEAVING_WINDOW_MS;
+  try {
+    (client as unknown as { _requestQueue?: { unload?: () => void } } | null)?._requestQueue?.unload?.();
+  } catch {
+    // Telemetry never breaks a navigation.
+  }
+}
+
+/** `capture` options of an event that must outlive the page, or null for the normal batch. */
+export function leaveOptionsFor(event: string, now: number = Date.now()): { transport: "sendBeacon"; send_instantly: true } | null {
+  return LEAVE_EVENTS.has(event) || now < leavingUntil ? { transport: "sendBeacon", send_instantly: true } : null;
+}
+
 /**
  * `posthog.capture` through the lazy client; `timestamp`: when the event happened, if not now (fix-r28).
- * Before the consent bar is answered the event is held (above) instead of dropped.
+ * Before the consent bar is answered the event is held (above) instead of dropped. fix-r29: an event that precedes a
+ * full-page navigation is sent at once by beacon (above).
  */
 export function capturePosthog(event: string, props: Record<string, unknown>, timestamp?: Date): void {
   if (!timestamp && !analyticsAllowed() && Boolean(process.env.NEXT_PUBLIC_POSTHOG_KEY)) {
     holdPendingEvent(event, props);
     return;
   }
-  withPosthog((ph) => (timestamp ? ph.capture(event, props, { timestamp }) : ph.capture(event, props)));
+  const leave = leaveOptionsFor(event);
+  withPosthog((ph) => {
+    if (timestamp || leave) ph.capture(event, props, { ...(timestamp ? { timestamp } : {}), ...(leave ?? {}) });
+    else ph.capture(event, props);
+  });
 }
 
 /** The initialised client, or null (not loaded, loading, or no key). For consent changes (lib/consent/apply.ts). */
@@ -158,4 +213,5 @@ export function resetPosthogClientForTests(): void {
   loading = false;
   queue.length = 0;
   pending.length = 0;
+  leavingUntil = 0;
 }

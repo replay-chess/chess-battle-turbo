@@ -12,6 +12,7 @@
 // - `?lichess=linked|denied|error[&reason=]` from the OAuth callback is consumed once and removed with replaceState.
 // - Toasts: "Sync finished · N new games" (socket `import:finished`, or a polled run that turned done), "Lichess
 //   linked · importing N games", "<Provider> disconnected. …"; "SAVED · SYNCED" for 2.6 s after a settings write.
+import { markLeaving } from "@/lib/analytics/posthog-client";
 import { useEffect, useRef, useState } from "react";
 import type { AccountsData, LinkedAccountView, LookupData } from "@repo/contracts/http/accounts";
 import { CHESSCOM_USERNAME_RE, type ProviderSlug } from "@repo/contracts/http/p04-plain";
@@ -96,6 +97,7 @@ export function ConnectedScreen({ serverNowMs, lichessParam }: { serverNowMs: nu
     trackAccounts("account_link_started", { provider: "lichess", context: "settings" });
     setLiReturned(null);
     setLiConnecting(true);
+    markLeaving(); // fix-r29: account_link_started leaves before the page does
     window.location.assign(lichessStartHref());
   };
 
