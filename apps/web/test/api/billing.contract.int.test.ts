@@ -175,7 +175,14 @@ describe("P4 billing routes: contract (Postgres)", { skip: TEST_URL ? false : "T
       assert.equal(session(0).trial, false);
       assert.equal((await userRow(u.id)).trialOfferedAt, null);
       await w.runAfter(recorded);
-      assert.deepEqual(fakes.events.map((e) => [e.event, e.props.kind, e.who]), [["trial_ledger_hit", "email", u.ref]]);
+      // fix-r28: every answered checkout also sends `checkout_started_server`; here it says the trial was refused.
+      assert.deepEqual(
+        fakes.events.map((e) => [e.event, Object.fromEntries(Object.entries(e.props).filter(([k]) => k !== "app_env")), e.who]),
+        [
+          ["trial_ledger_hit", { kind: "email" }, u.ref],
+          ["checkout_started_server", { source: "pricing", plan: "monthly", plan_interval: "month", is_trial: false }, u.ref],
+        ],
+      );
     });
 
     it("a verified handle in the ledger denies the trial; an unverified one does not (D4-10)", async () => {
