@@ -1,8 +1,10 @@
 generator client {
   provider      = "prisma-client-js"
   output        = "../generated/prisma"
-  // x64 Vercel/CI + arm64 OCI alpine (the socket server image, phase-02 plan 6.2)
-  binaryTargets = ["native", "linux-musl-openssl-3.0.x", "linux-musl-arm64-openssl-3.0.x"]
+  // x64 Vercel/CI + arm64 OCI alpine (the socket server image, phase-02 plan 6.2). rhel-openssl-3.0.x is Vercel's
+  // function runtime: "native" covers it when Vercel builds, and it is named here so a build made on another machine
+  // (a local `vercel build` deployed with --prebuilt) carries the engine too.
+  binaryTargets = ["native", "linux-musl-openssl-3.0.x", "linux-musl-arm64-openssl-3.0.x", "rhel-openssl-3.0.x"]
 }
 
 datasource db {
