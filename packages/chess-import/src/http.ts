@@ -6,9 +6,9 @@ import { ProviderError, type Provider } from "./errors";
 
 /** The contact in the User-Agent when `UPSTREAM_CONTACT` is unset (§7.9). */
 export const DEFAULT_CONTACT = "hello@playchess.tech";
-export const PRODUCT_URL = "https://shatranj.tech"; // fix-r22: the live product (the contact stays hello@playchess.tech)
+export const PRODUCT_URL = "https://www.playchess.tech"; // fix-r32: the production site
 
-/** `ReplayChess/1.0 (+https://shatranj.tech; hello@playchess.tech)` (§7.8). */
+/** `ReplayChess/1.0 (+https://www.playchess.tech; hello@playchess.tech)` (§7.8). */
 export function userAgent(contact: string = DEFAULT_CONTACT): string {
   const c = contact.trim() || DEFAULT_CONTACT;
   if (/[\r\n()]/.test(c)) throw new RangeError("UPSTREAM_CONTACT must be a plain address");

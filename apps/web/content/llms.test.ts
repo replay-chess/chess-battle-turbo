@@ -27,9 +27,9 @@ describe("/llms.txt text", () => {
     assert.ok(!/replay iconic positions/i.test(LLMS_V3));
     assert.ok(!LLMS_V3.includes(BILLING_PROVIDER_INFO.displayName));
     assert.ok(!/\b(OpenRouter|Anthropic|Claude|OpenAI|GPT)\b/.test(LLMS_V3));
-    // fix-r22 B: the links use the public origin (NEXT_PUBLIC_SITE_URL; shatranj.tech without it), never the old site.
-    for (const line of LLMS_V3.split("\n").filter((l) => l.startsWith("- ["))) assert.match(line, /\]\(https:\/\/shatranj\.tech\/[a-z-]*\)/, line);
-    assert.ok(!LLMS_V3.includes("playchess"));
+    // fix-r22 B: the links use the public origin (NEXT_PUBLIC_SITE_URL; www.playchess.tech without it).
+    for (const line of LLMS_V3.split("\n").filter((l) => l.startsWith("- ["))) assert.match(line, /\]\(https:\/\/www\.playchess\.tech\/[a-z-]*\)/, line);
+    assert.ok(!LLMS_V3.includes("shatranj"), "never the redirecting domain");
   });
 
   it("the route file replaced the public file (a public file and a route cannot share a path)", () => {
