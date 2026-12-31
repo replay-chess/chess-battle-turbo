@@ -171,7 +171,7 @@ const defaultDeps: ApplyDeps = {
  */
 export function initPosthogWithConsent(key: string, signedIn: boolean, memberState?: MemberState) {
   return (posthog: PostHog) => {
-    const propsFor = (ph: PostHog) => {
+    const propsFor = (ph: Pick<PostHog, "get_property">) => {
       const persisted = typeof ph.get_property === "function" ? ph.get_property("member_state") : undefined;
       return currentSuperProps(signedIn, memberState ?? initialMemberState(signedIn, persisted));
     };

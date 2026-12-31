@@ -18,7 +18,7 @@
 // analyses; an empty slot wrapper collapses (lazy.css).
 
 import Link from "next/link";
-import { useEffect, useRef } from "react";
+import { useRef } from "react";
 import type { LegendSummaryDTO, ReviewStatusDTO } from "@repo/contracts/http/review";
 import { useReviewTextViewed } from "../useReviewTextViewed";
 import { useFlag } from "@/lib/flags/client";
