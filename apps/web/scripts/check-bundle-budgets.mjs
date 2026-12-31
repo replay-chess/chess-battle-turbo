@@ -115,8 +115,10 @@ const P4_ACTIVATION_KB = 165;
  * Product analytics (fix-r28, 2026-12-31): 170 → 171 kB. The consent buffer, the first-touch reader and the person
  * properties in the shared analytics client put the step at 170.1 kB (local verify build on 39604489); same rule as
  * above, the next whole kB above the measurement.
+ * Telemetry URL scrubbing and beacon sends (fix-r29, 2027-01-01): every step +0.3 kB from the shared analytics client;
+ * /onboarding/link 141.0 → 141.3 kB, so 142 as confirm has (same rule).
  */
-const P4_LINK_KB = 141;
+const P4_LINK_KB = 142;
 const P4_ONB_ACTIVATING_KB = 171;
 const P4_CONNECTED_KB = 230;
 const P4_ONBOARDING_STEPS = ["welcome", "link", "confirm", "level", "goals", "plan"];
