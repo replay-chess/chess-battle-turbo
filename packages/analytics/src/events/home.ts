@@ -17,4 +17,10 @@ export const homeClientEvents = {
   home_import_clicked: z.object({ surface: z.enum(["start_here", "recent_empty", "bank_empty"]) }).strict(),
 } as const;
 
-export const homeEvents = { ...homeClientEvents } as const;
+/** Server events (posthog-node in `after()`, `distinct_id` = the member's ref). */
+export const homeServerEvents = {
+  /** fix-r28: the server rendered Home (a visitor who declined analytics still counts in feature usage). */
+  home_rendered: z.object({}).strict(),
+} as const;
+
+export const homeEvents = { ...homeClientEvents, ...homeServerEvents } as const;

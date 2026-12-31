@@ -44,4 +44,10 @@ export const marketingClientEvents = {
   contact_failed: z.object({ code: errorCode }).strict(),
 } as const;
 
-export const marketingEvents = { ...marketingClientEvents } as const;
+/** Server events (posthog-node in `after()`). */
+export const marketingServerEvents = {
+  /** fix-r28: POST /api/contact stored a message (not a replay, not spam). The topic only; never the text. */
+  contact_received: z.object({ topic: z.enum(CONTACT_EVENT_TOPICS), signed_in: z.boolean() }).strict(),
+} as const;
+
+export const marketingEvents = { ...marketingClientEvents, ...marketingServerEvents } as const;

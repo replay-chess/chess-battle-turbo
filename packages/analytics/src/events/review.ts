@@ -78,6 +78,8 @@ export const reviewClientEvents = {
   review_completed: z
     .object({ moments, found: moments, found_retry: moments, revealed: moments, duration_ms: ms })
     .strict(),
+  /** fix-r28: /review/[ref]/complete shown (once per mount): the key moments and how many the member found. */
+  review_complete_viewed: z.object({ moments, found: moments }).strict(),
   // P5 (phase-05 plan §10.1 day-one funnel: Review complete → Drill → train_session_started{source:review_complete}):
   // the Drill These {n} Mistakes primary of review complete, with how many mistakes the drill holds.
   drill_from_review_clicked: z.object({ mistakes: z.number().int().min(1).max(10) }).strict(),
@@ -183,6 +185,10 @@ export const reviewServerEvents = {
   analysis_retry_succeeded: z
     .object({ code: z.enum(ANALYSIS_FAILURE_CODES), attempt: z.number().int().min(1).max(10) })
     .strict(),
+  /** fix-r28: the server rendered /review/[ref] (never a router prefetch). */
+  review_rendered: z.object({ analysis_state: z.enum(ANALYSIS_STATUSES) }).strict(),
+  /** fix-r28: A7 marked the review complete (the first time only). */
+  review_completed_server: z.object({}).strict(),
   /** A10, once per Idempotency-Key (not on a reuse or replay). */
   share_link_created: z.object({ from: z.enum(SHARE_FROM), show_username: z.boolean() }).strict(),
   /** `/r` page `after()` on ISR renders, and the client island beacon. `referrer_domain` is a host only (no path). */

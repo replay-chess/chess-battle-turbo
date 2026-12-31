@@ -60,6 +60,7 @@ const client: { [K in keyof typeof reviewClientEvents]: Record<string, unknown> 
   compare_narration_played: { pct_listened: 40, speed: 0.75, audio_failed: false },
   practice_started: { from: "compare", ply_bucket: 20 },
   practice_action: { action: "hint2" },
+  review_complete_viewed: { moments: 3, found: 1 },
 };
 
 const server: { [K in keyof typeof reviewServerEvents]: Record<string, unknown> } = {
@@ -82,6 +83,8 @@ const server: { [K in keyof typeof reviewServerEvents]: Record<string, unknown> 
   analysis_retry_succeeded: { code: "engine_failed", attempt: 3 },
   share_link_created: shareProps,
   share_page_viewed: { referrer_domain: "t.co", signed_in: false },
+  review_rendered: { analysis_state: "running" },
+  review_completed_server: {},
 };
 
 describe("review events", () => {
@@ -110,6 +113,8 @@ describe("review events", () => {
       "share_pgn_copied", "share_username_toggled", "share_revoked", "share_page_viewed", "share_signup_clicked",
       "games_archive_viewed", "games_archive_filtered", "games_archive_game_opened",
       "legend_compare_opened", "compare_tab_viewed", "compare_narration_played", "practice_started", "practice_action",
+      // fix-r28
+      "review_complete_viewed", "review_rendered", "review_completed_server",
     ];
     assert.deepEqual(Object.keys(reviewEvents).sort(), [...expected].sort());
     const earlier = new Set([...Object.keys(shellEvents), ...Object.keys(systemEvents), ...Object.keys(gameEvents)]);

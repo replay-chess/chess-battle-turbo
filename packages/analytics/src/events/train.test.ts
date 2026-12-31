@@ -37,9 +37,10 @@ describe("train events", () => {
       "streak_reset", "train_offline_flush", "game_over_bank_line_shown",
     ];
     assert.deepEqual(Object.keys(trainClientEvents).sort(), expected.sort());
-    assert.deepEqual(Object.keys(trainServerEvents).sort(), ["mistakes_extracted", "train_attempts_applied"]);
-    assert.deepEqual(Object.keys(trainEvents).sort(), [...expected, "mistakes_extracted", "train_attempts_applied"].sort());
-    assert.deepEqual(Object.keys(homeEvents).sort(), ["home_bank_cta_clicked", "home_continue_clicked", "home_import_clicked", "home_viewed"]);
+    const server = ["mistakes_extracted", "train_attempts_applied", "train_session_created", "train_session_ended"]; // the last two: fix-r28
+    assert.deepEqual(Object.keys(trainServerEvents).sort(), server);
+    assert.deepEqual(Object.keys(trainEvents).sort(), [...expected, ...server].sort());
+    assert.deepEqual(Object.keys(homeEvents).sort(), ["home_bank_cta_clicked", "home_continue_clicked", "home_import_clicked", "home_rendered", "home_viewed"]);
   });
 
   it("accepts the documented shapes and refuses extra keys", () => {

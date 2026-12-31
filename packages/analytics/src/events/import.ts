@@ -42,6 +42,13 @@ export const importServerEvents = {
   import_rate_limited: z.object({ provider, trigger, pause_sec: z.number().int().min(1).max(3_600) }).strict(),
   /** A paying member's import released backlog analyses (worker side of plan 8.9). */
   import_backlog_released: z.object({ games, slices: z.number().int().min(0).max(60), trigger: z.enum(["first_charge", "paid_initial"]) }).strict(),
+  /**
+   * fix-r28: analyses queued for imported games, one event per batch (never one per game): `import` = a run's own
+   * games, `backlog_release` = a paying member's waiting games.
+   */
+  analysis_batch_queued: z
+    .object({ source: provider.or(z.literal("mixed")), count: z.number().int().min(1).max(10_000), reason: z.enum(["import", "backlog_release"]) })
+    .strict(),
   /** The first review of an INITIAL run is ready. */
   review_ready_after_import: z.object({ provider, ms_since_entitled: z.number().int().min(0).max(30 * 86_400_000) }).strict(),
   /** IMPORT_PURGE removed a member's imported games of one provider (plan 8.12). */

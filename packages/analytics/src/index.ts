@@ -14,7 +14,7 @@ import { accountsClientEvents, accountsEvents, accountsServerEvents } from "./ev
 import { billingClientEvents, billingEvents, billingServerEvents } from "./events/billing";
 import { coachClientEvents, coachEvents, coachServerEvents } from "./events/coach";
 import { gameClientEvents, gameEvents, gameServerEvents, gameSocketEvents } from "./events/game";
-import { homeClientEvents, homeEvents } from "./events/home";
+import { homeClientEvents, homeEvents, homeServerEvents } from "./events/home";
 import { importEvents, importServerEvents } from "./events/import";
 import { learnClientEvents, learnEvents, learnServerEvents } from "./events/learn";
 import { onboardingClientEvents, onboardingEvents, onboardingServerEvents } from "./events/onboarding";
@@ -30,7 +30,7 @@ import { consentClientEvents, consentEvents } from "./events/consent";
 import { errorsClientEvents, errorsEvents } from "./events/errors";
 import { landingClientEvents, landingEvents } from "./events/landing";
 import { maintenanceClientEvents, maintenanceEvents } from "./events/maintenance";
-import { marketingClientEvents, marketingEvents } from "./events/marketing";
+import { marketingClientEvents, marketingEvents, marketingServerEvents } from "./events/marketing";
 import { offlineClientEvents, offlineEvents } from "./events/offline";
 import { pricingClientEvents, pricingEvents } from "./events/pricing";
 import { pwaClientEvents, pwaEvents } from "./events/pwa";
@@ -46,7 +46,16 @@ export { shellEvents, DESTINATION_KEYS, NAV_SURFACES, ACCOUNT_ACTIONS } from "./
 export { systemEvents, systemClientEvents, systemServerEvents } from "./events/system";
 export { gameEvents, gameClientEvents, gameServerEvents, gameSocketEvents, GAME_OVER_CTAS, END_METHODS, GAME_PHASES } from "./events/game";
 export { reviewEvents, reviewClientEvents, reviewServerEvents, bucket10, countBucketOf, COUNT_BUCKETS } from "./events/review";
-export { billingEvents, billingClientEvents, billingServerEvents, CHECKOUT_EVENT_SOURCES, checkoutStatusParam } from "./events/billing";
+export {
+  billingEvents,
+  billingClientEvents,
+  billingServerEvents,
+  CHECKOUT_EVENT_SOURCES,
+  checkoutStatusParam,
+  PERSON_MEMBER_STATES,
+  PERSON_PLANS,
+  PERSON_PLAN_INTERVALS,
+} from "./events/billing";
 export { onboardingEvents, onboardingClientEvents, onboardingServerEvents } from "./events/onboarding";
 export { accountsEvents, accountsClientEvents, accountsServerEvents, CONNECTED_BOARD_STATES } from "./events/accounts";
 export { importEvents, importServerEvents, IMPORT_EVENT_CODES, IMPORT_EVENT_PROVIDERS, IMPORT_EVENT_TRIGGERS } from "./events/import";
@@ -62,7 +71,7 @@ export {
   GAME_OVER_MODES,
   EXTRACT_SOURCES,
 } from "./events/train";
-export { homeEvents, homeClientEvents, HOME_VIEW_STATES } from "./events/home";
+export { homeEvents, homeClientEvents, homeServerEvents, HOME_VIEW_STATES } from "./events/home";
 export {
   weaknessEvents,
   weaknessClientEvents,
@@ -90,6 +99,7 @@ export {
   COACH_TOOLS,
   COACH_TOOL_SOURCES,
   COACH_VERIFY_RULES,
+  COACH_MEMBER_STATES,
 } from "./events/coach";
 export {
   learnEvents,
@@ -102,7 +112,7 @@ export {
   OPENING_SEARCH_KINDS,
   ECO_FAMILIES,
 } from "./events/learn";
-export { playEvents, playClientEvents, playServerEvents, ratingBucket, CODE_HASH } from "./events/play";
+export { playEvents, playClientEvents, playServerEvents, ratingBucket, ratingBand, CODE_HASH, QUEUE_LEFT_OUTCOMES } from "./events/play";
 export { landingEvents, landingClientEvents, LANDING_CTAS, LANDING_SECTIONS } from "./events/landing";
 export {
   pricingEvents,
@@ -115,12 +125,15 @@ export {
   RENEW_OPTIONS,
   RENEW_DISMISS_METHODS,
 } from "./events/pricing";
-export { marketingEvents, marketingClientEvents, BLOG_READ_DEPTHS, HELP_CONTACT_FROM, CONTACT_TOPIC_PARAMS, CONTACT_EVENT_TOPICS } from "./events/marketing";
+export { marketingEvents, marketingClientEvents, marketingServerEvents, BLOG_READ_DEPTHS, HELP_CONTACT_FROM, CONTACT_TOPIC_PARAMS, CONTACT_EVENT_TOPICS } from "./events/marketing";
 export {
   authEvents,
   authClientEvents,
   authServerEvents,
   AUTH_METHODS,
+  AUTH_FORMS,
+  UTM_VALUE,
+  REFERRER_DOMAIN,
   OAUTH_PROVIDERS,
   SIGNUP_SOURCE_KINDS,
   SIGNUP_PLANS,
@@ -235,6 +248,8 @@ export type AccountsServerEventName = keyof typeof accountsServerEvents;
 export type ImportServerEventName = keyof typeof importServerEvents;
 export type TrainClientEventName = keyof typeof trainClientEvents | keyof typeof homeClientEvents;
 export type TrainServerEventName = keyof typeof trainServerEvents;
+export type HomeServerEventName = keyof typeof homeServerEvents;
+export type MarketingServerEventName = keyof typeof marketingServerEvents;
 export type WeaknessClientEventName = keyof typeof weaknessClientEvents;
 export type WeaknessServerEventName = keyof typeof weaknessServerEvents;
 export type CoachClientEventName = keyof typeof coachClientEvents;

@@ -86,6 +86,8 @@ const SAMPLES: Record<keyof typeof P11_CLIENT | keyof typeof authServerEvents, R
   auth_reset_completed: {},
   auth_oauth_returned: { provider: "google", outcome: "cancelled" },
   account_created: { method: "google", signup_source: "position" },
+  account_relinked: { method: "google", signup_source: "none" },
+  auth_session_started: {},
   error_404_viewed: { path_template: "/game/[gameId]", variant: "missing_game", referrer_host: "www.google.com" },
   error_404_search: { q_len: 8, results: 4 },
   error_404_result_clicked: { type: "legend", rank: 1 },
@@ -115,7 +117,7 @@ const PLAN_EVENTS = Object.keys(SAMPLES).sort();
 describe("P11 events (§10.1)", () => {
   it("registers exactly the plan's events, each once, in the global registry", () => {
     assert.deepEqual(Object.keys({ ...P11_CLIENT, ...authServerEvents }).sort(), PLAN_EVENTS);
-    assert.equal(PLAN_EVENTS.length, 71);
+    assert.equal(PLAN_EVENTS.length, 73); // 71 of the plan + fix-r28's account_relinked and auth_session_started
     for (const name of PLAN_EVENTS) assert.ok(name in EVENTS, name);
   });
 
