@@ -1,5 +1,5 @@
 // Quick match, end to end (phase-09 plan §1.3 step 2, §4.2, §4.3, §12.4 `queue-match.spec.ts`): B and C both open
-// `/play/online?tc=5+3&pos=legend&color=random`; both see Searching, then match found with each other's names and the
+// `/play/online?tc=5+3&pos=legend`; both see Searching, then match found with each other's names and the
 // countdown from the server's `startsAt`, then land on the same `/game/<ref>` with opposite colours, in the study phase
 // (or the first move when the legend pool is too small and the matchmaker uses the standard start). No request ever
 // goes to `/api/matchmaking`: matchmaking is in the socket server's memory. Data: the run's database (users B and C,
@@ -35,7 +35,7 @@ test.describe("queue match @smoke @p9", () => {
       await recordQueue(b.context);
       await recordQueue(c.context);
 
-      const url = queueUrl("5+3", "legend", "random");
+      const url = queueUrl("5+3", "legend");
       await b.page.goto(url, { timeout: 180_000 });
       const bScreen = b.page.getByTestId("queue-screen");
       await expect(bScreen).toHaveAttribute("data-state", /^(searching|widened)$/, { timeout: 90_000 });

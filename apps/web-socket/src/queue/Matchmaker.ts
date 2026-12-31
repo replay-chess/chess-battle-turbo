@@ -10,6 +10,10 @@
 //
 // The tick (game-core `pairing.tick`, pure) runs every TICK_MS only while a bucket is non-empty, plus once for the
 // bucket on every join. Timeouts, widening and merging are computed in the tick: no timer per entry (plan 9.6).
+//
+// fix-r25 (owner 2026-12-31): the range widens step by step to any rating (game-core config), a pair needs the gap
+// within EITHER member's range, and every entry is a random colour whatever the client sent. One `info` line per
+// accepted join, pair and timed-out search (never per tick); their fields are refs, enums and numbers only.
 import type { QueueJoinCommand, QueueJoinOk, QueueMatchedEvent, QueueOpponent } from "@repo/contracts/socket/queue";
 import type { AckError } from "@repo/contracts/socket/commands";
 import { newGameRef } from "@repo/db/games";
@@ -25,7 +29,7 @@ import { resolveBucket } from "@repo/game-core/matchmaking/bucket-key";
 import { assignColors } from "@repo/game-core/matchmaking/colors";
 import type { QueueConfig } from "@repo/game-core/matchmaking/config";
 import { LEGEND_POOL } from "@repo/game-core/matchmaking/legend-pool";
-import { queueTimes, rangeFor, tick } from "@repo/game-core/matchmaking/pairing";
+import { plusMinusFor, queueTimes, rangeFor, tick } from "@repo/game-core/matchmaking/pairing";
 import type { LegendPoolEntry, TickEffect } from "@repo/game-core/matchmaking/types";
 import { isProvisional, ratedEligible } from "@repo/game-core/rating";
 import { presetPool, presetSeconds, type TcPreset } from "@repo/game-core/rules/timeClass";
@@ -190,9 +194,11 @@ export class Matchmaker {
     const previous = this.entryOf(userRef);
     let joinedAt = now;
     let widenedSent = false;
+    let widenStep: number | undefined;
     if (previous && previous.bucketKey === bucket.key) {
       joinedAt = previous.joinedAt;
       widenedSent = previous.widenedSent;
+      widenStep = previous.widenStep;
     } else if (cmd.since !== undefined && cmd.since <= now && now - cmd.since <= deps.cfg.SINCE_MAX_AGE_MS) {
       joinedAt = cmd.since;
     }
@@ -223,9 +229,11 @@ export class Matchmaker {
       provisional: isProvisional(rating.games),
       preset,
       group: bucket.group,
-      color: cmd.color,
+      // fix-r25: Online is always a random colour; a colour from an older client is accepted and ignored.
+      color: "random",
       joinedAt,
       widenedSent,
+      ...(widenStep !== undefined ? { widenStep } : {}),
       connected: true,
       disconnectedAt: null,
       pairing: false,
@@ -247,6 +255,19 @@ export class Matchmaker {
     const key = bucket.key;
     setImmediate(() => this.tickBucket(key));
     deps.metrics.sample(QUEUE_METRICS.joinMs, deps.now() - started);
+    deps.log.info("queue: join accepted", {
+      op: "queue_join",
+      user: userRef,
+      pool: bucket.group,
+      preset,
+      start: bucket.start,
+      rating: Math.round(entry.rating),
+      provisional: entry.provisional,
+      // A search carried over (a reconnect, another tab, `since`): how long it has already run.
+      resumed: joinedAt !== now,
+      waited_ms: Math.max(0, now - joinedAt),
+      waiting: b.size,
+    });
     return this.ack(entry, bucket.key);
   }
 
@@ -597,10 +618,22 @@ export class Matchmaker {
         this.removeEntry(effect.e.userRef);
         this.emitTo(effect.e, "queue:timeout", { searchedMs: effect.searchedMs, poolKey: effect.e.bucketKey });
         sampleWait(this.deps.metrics, effect.searchedMs, effect.e.group, "timeout");
+        this.deps.log.info("queue: search timed out", {
+          op: "queue_timeout",
+          user: effect.e.userRef,
+          pool: effect.e.group,
+          preset: effect.e.preset,
+          rating: Math.round(effect.e.rating),
+          waited_ms: effect.searchedMs,
+          connected: effect.e.connected,
+          // Who else was still waiting in the bucket (0: nobody to pair with at any rating).
+          waiting: this.buckets.get(effect.e.bucketKey)?.size ?? 0,
+        });
         return;
       }
       case "widened": {
         effect.e.widenedSent = true;
+        effect.e.widenStep = effect.step;
         this.emitTo(effect.e, "queue:status", {
           widened: true,
           range: rangeFor(effect.e.rating, now - effect.e.joinedAt, cfg),
@@ -771,6 +804,27 @@ export class Matchmaker {
       };
       deps.userRooms.emitToUser(me.userRef, "queue:matched", event as unknown as Record<string, unknown>);
     }
+    const gap = Math.round(Math.abs(a.rating - b.rating));
+    const waitA = Math.max(0, now - a.joinedAt);
+    const waitB = Math.max(0, now - b.joinedAt);
+    // The range that allowed the pair (the wider of the two at pairing time); -1 = any rating.
+    const pairRange = Math.max(plusMinusFor(waitA, deps.cfg), plusMinusFor(waitB, deps.cfg));
+    deps.log.info("queue: pair made", {
+      op: "queue_pair",
+      game: created.ref,
+      pool: a.group,
+      preset,
+      merged,
+      rated: created.rated,
+      gap,
+      beyond_tight: gap > deps.cfg.RANGE_TIGHT,
+      range: Number.isFinite(pairRange) ? pairRange : -1,
+      rating_white: Math.round(white.rating),
+      rating_black: Math.round(black.rating),
+      waited_ms_a: waitA,
+      waited_ms_b: waitB,
+      create_ms: createdAt - t0,
+    });
     captureQueueEvent(deps.telemetry, deps.appEnv, "queue_matched", a.userRef, {
       pool: a.group,
       tc: preset,

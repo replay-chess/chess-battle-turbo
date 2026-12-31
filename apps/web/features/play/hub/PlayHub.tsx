@@ -10,7 +10,8 @@
 //            the position, then /game/<ref>
 //   Bot    → POST /api/games {mode: "BOT", start: initial, botElo, color, tc} → /game/<ref>
 //   Friend → POST /api/challenges → /play/friend/<code> (+ ?to=<opponent>)
-//   Online → /play/online?tc=&pos=&color= (prefetched on intent; no request here)
+//   Online → /play/online?tc=&pos= (prefetched on intent; no request here). Always a random colour (fix-r25): the
+//            Online tab shows no colour picker.
 // Every option change is remembered through WP-H's store (`useSetPlayPref`: debounced PATCH, sibling tabs) and written
 // to the URL with `history.replaceState`.
 import { replaceUrlAfterRouter } from "@/lib/navigation/replace-url";
@@ -389,7 +390,7 @@ export function PlayHub({ initial, demo, notice }: { initial: HubInitial; demo?:
   // P8's practice route plays the position at its own clock: the Legend tab shows that clock, locked.
   const practiceTc = sel.tab === "legend" && initial.legendPractice ? (legendCard?.tc ?? null) : null;
   const shownTc = practiceTc ?? sel.tc;
-  const note = sel.tab === "online" ? onlineNote(sel.pool, sel.color) : sel.tab === "legend" && initial.legendPractice ? LEGEND_PRACTICE_NOTE : NOTES[sel.tab];
+  const note = sel.tab === "online" ? onlineNote(sel.pool) : sel.tab === "legend" && initial.legendPractice ? LEGEND_PRACTICE_NOTE : NOTES[sel.tab];
   const group = poolWord(practiceTc ? presetPool(practiceTc) : sel.pool);
 
   const banners = (
@@ -488,7 +489,7 @@ export function PlayHub({ initial, demo, notice }: { initial: HubInitial; demo?:
                 ) : null}
                 {sel.tab === "online" ? <OnlineOptions pos={sel.onlinePos} onPos={(p) => change({ key: "pos", value: p })} legendAvailable={initial.pod !== null} disabled={busy} /> : null}
                 <TimeControlPicker value={shownTc} onChange={(tc) => change({ key: "tc", value: tc })} disabled={busy || practiceTc !== null} />
-                <ColourPicker value={sel.color} onChange={(c) => change({ key: "color", value: c })} disabled={busy} />
+                {sel.tab === "online" ? null : <ColourPicker value={sel.color} onChange={(c) => change({ key: "color", value: c })} disabled={busy} />}
                 {sel.tab === "friend" && sel.opponent ? <OpponentHint opponent={sel.opponent} /> : null}
                 <HubSummaryCard
                   fen={preview.fen}

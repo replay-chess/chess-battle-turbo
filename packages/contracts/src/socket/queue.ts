@@ -26,15 +26,23 @@ export type PoolKey = z.infer<typeof PoolKey>;
 export const QueuePosition = z.enum(["legend", "start"]);
 export type QueuePosition = z.infer<typeof QueuePosition>;
 
-/** Colour wish as the socket protocol spells colours. */
+/**
+ * Colour wish as the socket protocol spells colours. fix-r25 (owner 2026-12-31): Online games are always a random
+ * colour; the server accepts any of these from an older client and treats it as "random".
+ */
 export const QueueColor = z.enum(["w", "b", "random"]);
 export type QueueColor = z.infer<typeof QueueColor>;
 
-/** The rating window the matchmaker pairs inside (±100 at join, ±200 once widened). */
+/**
+ * The rating window the matchmaker pairs inside: ±100 at join, then wider step by step (fix-r25: ±200 at 20 s, +100
+ * every 10 s to ±500, any rating from 60 s). Once unlimited the server adds `any: true` and keeps the last limited
+ * window in `min` / `max` / `plusMinus`, so a client that does not know `any` still shows a valid range.
+ */
 export const QueueRange = z.object({
   min: Rating,
   max: Rating,
   plusMinus: z.number().int().min(0).max(1_000),
+  any: z.literal(true).optional(),
 });
 export type QueueRange = z.infer<typeof QueueRange>;
 
@@ -46,7 +54,8 @@ export type QueueRange = z.infer<typeof QueueRange>;
 export const QueueJoinCommand = z.object({
   tc: TcPreset,
   position: QueuePosition,
-  color: QueueColor,
+  /** fix-r25: ignored (every entry is "random"); optional so a client may stop sending it once every server takes that. */
+  color: QueueColor.optional(),
   since: EpochMs.optional(),
 });
 export type QueueJoinCommand = z.infer<typeof QueueJoinCommand>;
@@ -64,7 +73,7 @@ export const QueueJoinOk = z.object({
   serverNow: EpochMs,
   rating: z.object({ value: Rating, provisional: z.boolean() }),
   range: QueueRange,
-  /** When the window widens to ±200 (`queue:status`). */
+  /** When the window first widens (`queue:status`; one more `queue:status` follows for every later step). */
   widenAt: EpochMs,
   /** When neighbouring presets of the same group merge; null while merging is switched off (owner decision D20). */
   mergeAt: EpochMs.nullable(),
@@ -80,7 +89,10 @@ export const QueueLeaveOk = z.object({ ok: z.literal(true) });
 export type QueueLeaveOk = z.infer<typeof QueueLeaveOk>;
 
 // ── Events (server → client) ────────────────────────────────────────────────────────────────────────────────────────
-/** Once, at the widen time: the window doubles; `merged` is false while preset merging is off (D20). */
+/**
+ * At every widening step (fix-r25; before it: once, at the widen time): `range` is the window from now on (`any` once
+ * unlimited); `merged` is false while preset merging is off (D20).
+ */
 export const QueueStatusEvent = z.object({
   widened: z.literal(true),
   range: QueueRange,
@@ -156,7 +168,7 @@ export type QueueEventPayload<N extends QueueEventName> = z.output<(typeof QUEUE
 
 // ── Timing the client needs (the matchmaker's constants live in game-core's matchmaking config) ────────────────────
 /** `since` older than this starts a new search (the server ignores it). */
-export const QUEUE_SINCE_MAX_MS = 70_000;
+export const QUEUE_SINCE_MAX_MS = 130_000;
 /** `queue:join` per user (the command's own window in COMMANDS). */
 export const QUEUE_JOIN_MIN_INTERVAL_MS = 2_000;
 

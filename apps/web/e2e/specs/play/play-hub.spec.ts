@@ -97,11 +97,13 @@ test.describe("play hub @smoke @p9", () => {
         await telemetry.expect("play_tab_changed", { from: "friend", to: "online", input: "key" }, { source: "client" });
       }
 
-      // The URL carries the chosen tab, clock and colour.
+      // The URL carries the chosen tab and clock. fix-r25: Online is always a random colour, so the tab shows no
+      // colour picker (Legend, Bot and Friend keep theirs) and the URL carries no colour.
       await page.getByTestId("hub-tc-3+2").click();
-      await page.getByTestId("hub-colour-group").getByRole("radio", { name: "Black" }).click();
-      await expect(page).toHaveURL(/tab=online.*tc=3%2B2.*color=black/);
-      await expect(page.getByTestId("hub-cta-note")).toHaveText("Rated · Blitz pool · you play black");
+      await expect(page).toHaveURL(/tab=online.*tc=3%2B2/);
+      await expect(page.getByTestId("hub-colour")).toHaveCount(0);
+      expect(new URL(page.url()).searchParams.has("color")).toBe(false);
+      await expect(page.getByTestId("hub-cta-note")).toHaveText("Rated · Blitz pool · you play a random colour");
 
       // Legend: "/" focuses the search; "Kasparov" filters; "zzz" is search_empty; Clear Search.
       if (hasTouch) await page.getByTestId("hub-tab-legend").click();

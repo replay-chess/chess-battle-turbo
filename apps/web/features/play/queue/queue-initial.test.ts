@@ -55,7 +55,7 @@ const viewer = (ratings?: EffectiveRating[]) => ({
 
 describe("queueInitialOf", () => {
   it("previews the matchmaker's position of the day for pos=legend", () => {
-    const init = mod.queueInitialOf(viewer(), { tc: "5+3", pos: "legend", color: "random" }, NOW, POOL);
+    const init = mod.queueInitialOf(viewer(), { tc: "5+3", pos: "legend" }, NOW, POOL);
     const pod = positionOfTheDay(NOW, POOL);
     assert.equal(init.preview?.slug, pod.slug);
     assert.equal(init.preview?.fen, pod.fen);
@@ -63,17 +63,17 @@ describe("queueInitialOf", () => {
   });
 
   it("uses the standard start for pos=start and without a usable pool (as the matchmaker does)", () => {
-    assert.equal(mod.queueInitialOf(viewer(), { tc: "5+3", pos: "start", color: "white" }, NOW, POOL).preview, null);
-    assert.equal(mod.queueInitialOf(viewer(), { tc: "5+3", pos: "legend", color: "white" }, NOW, POOL.slice(0, 2)).preview, null);
+    assert.equal(mod.queueInitialOf(viewer(), { tc: "5+3", pos: "start" }, NOW, POOL).preview, null);
+    assert.equal(mod.queueInitialOf(viewer(), { tc: "5+3", pos: "legend" }, NOW, POOL.slice(0, 2)).preview, null);
   });
 
   it("takes the preset's pool rating, provisional under five games, 1500 without one", () => {
     const v = viewer([rating("BULLET", 1_402.4, 30), rating("BLITZ", 1_184.2, 2)]);
-    const blitz = mod.queueInitialOf(v, { tc: "3+2", pos: "start", color: "random" }, NOW, POOL);
+    const blitz = mod.queueInitialOf(v, { tc: "3+2", pos: "start" }, NOW, POOL);
     assert.equal(blitz.me.rating, "1184?");
     assert.equal(blitz.me.ratingValue, 1_184);
-    assert.equal(mod.queueInitialOf(v, { tc: "1+0", pos: "start", color: "random" }, NOW, POOL).me.rating, "1402");
-    const rapid = mod.queueInitialOf(v, { tc: "15+10", pos: "start", color: "random" }, NOW, POOL);
+    assert.equal(mod.queueInitialOf(v, { tc: "1+0", pos: "start" }, NOW, POOL).me.rating, "1402");
+    const rapid = mod.queueInitialOf(v, { tc: "15+10", pos: "start" }, NOW, POOL);
     assert.equal(rapid.me.ratingValue, 1_500);
     assert.equal(rapid.me.rating, "1500?");
     assert.equal(blitz.me.name, "knightowl_88");

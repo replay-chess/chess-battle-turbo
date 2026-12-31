@@ -17,19 +17,21 @@ import { isTcPreset, presetPool, presetSeconds, type TcPreset } from "@repo/game
 import { PAIR_RATED_CAP } from "@repo/game-core/rating/rules";
 import { legendPlayTarget } from "@/lib/play/legend-play";
 
-// ── URL params (`/play/online?tc=5%2B3&pos=legend&color=random`) ────────────────────────────────────────────────────
+// ── URL params (`/play/online?tc=5%2B3&pos=legend`) ─────────────────────────────────────────────────────────────────
+// fix-r25 (owner 2026-12-31): Online games are always a random colour. The page takes no colour; a `color=` left in an
+// old link or bookmark is ignored, whatever it says.
 export type QueuePos = "legend" | "start";
-/** The colour wish as the hub's URLs and the analytics events spell it. */
-export type QueueUrlColor = "white" | "random" | "black";
-export type QueueParams = { tc: TcPreset; pos: QueuePos; color: QueueUrlColor };
+export type QueueParams = { tc: TcPreset; pos: QueuePos };
 
-const URL_COLORS: readonly QueueUrlColor[] = ["white", "random", "black"];
+/** What `queue:join` sends as the colour: older socket servers require the field; newer ones ignore it. */
+export const QUEUE_WIRE_COLOR = "random" as const;
+
 const one = (v: string | string[] | null | undefined): string | undefined => (Array.isArray(v) ? v[0] : (v ?? undefined));
 
 /**
  * The page's params, or null (→ `/play?tab=online`). `tc` is required ("5+3"; a `+` that arrived unescaped reads as a
  * space and is accepted); `pos` defaults to legend (the matchmaker falls back to the standard start without a usable
- * legend pool), `color` to random.
+ * legend pool). `color` is not read.
  */
 export function parseQueueParams(sp: Readonly<Record<string, string | string[] | undefined>> | URLSearchParams): QueueParams | null {
   const get = (k: string) => (sp instanceof URLSearchParams ? (sp.get(k) ?? undefined) : one(sp[k]));
@@ -37,26 +39,18 @@ export function parseQueueParams(sp: Readonly<Record<string, string | string[] |
   if (!isTcPreset(tc)) return null;
   const posRaw = get("pos");
   const pos: QueuePos | null = posRaw === undefined || posRaw === "" ? "legend" : posRaw === "legend" || posRaw === "start" ? posRaw : null;
-  const colorRaw = get("color");
-  const color: QueueUrlColor | null =
-    colorRaw === undefined || colorRaw === "" ? "random" : (URL_COLORS as readonly string[]).includes(colorRaw) ? (colorRaw as QueueUrlColor) : null;
-  if (!pos || !color) return null;
-  return { tc, pos, color };
+  if (!pos) return null;
+  return { tc, pos };
 }
 
 /** The queue page for these params (the hub's Online CTA, P2's "Find Another Opponent", Try Again). */
 export function queueHref(p: QueueParams): string {
-  return `/play/online?${new URLSearchParams({ tc: p.tc, pos: p.pos, color: p.color }).toString()}`;
+  return `/play/online?${new URLSearchParams({ tc: p.tc, pos: p.pos }).toString()}`;
 }
 
 /** Back to the hub's Online tab with the same selections. */
 export function hubHref(p: Pick<QueueParams, "tc" | "pos">): string {
   return `/play?${new URLSearchParams({ tab: "online", tc: p.tc, pos: p.pos }).toString()}`;
-}
-
-/** The socket's spelling of the colour wish. */
-export function wireColor(c: QueueUrlColor): "w" | "b" | "random" {
-  return c === "white" ? "w" : c === "black" ? "b" : "random";
 }
 
 // ── Labels ───────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -87,10 +81,13 @@ export function presetClock(tc: TcPreset): string {
   return clockText(presetSeconds(tc).initialSeconds * 1000);
 }
 
-/** "1084–1284 · ±100" (en dash). */
+/** "1084–1284 · ±100" (en dash); "Any rating" once the server says the range is unlimited (fix-r25). */
 export function rangeText(range: QueueRange): string {
+  if (range.any === true) return ANY_RATING;
   return `${range.min}–${range.max} · ±${range.plusMinus}`;
 }
+
+export const ANY_RATING = "Any rating";
 
 /** The Position row: "Paris Opera, 1858" (event and year), else the game's name; "Standard start" without a preview. */
 export function positionShort(preview: PositionPreview | null): string {
@@ -115,10 +112,8 @@ export function boardLabel(preview: PositionPreview | null, waiting: boolean): s
   return waiting ? `${base} Waiting for an opponent.` : base;
 }
 
-/** The own bar's colour line before a match. */
-export function colorWish(c: QueueUrlColor): string {
-  return c === "white" ? "You play White" : c === "black" ? "You play Black" : "Colour picked at the match";
-}
+/** The own bar's colour line before a match (Online is always a random colour). */
+export const COLOUR_AT_MATCH = "Colour picked at the match";
 
 export const SIDE_WORD = { w: "White", b: "Black" } as const;
 
@@ -263,14 +258,17 @@ export function queueReducer(m: QueueModel, e: QueueEvent): QueueModel {
         offsetMs: serverNow - e.clientNow,
         ackMs: Math.max(0, e.clientNow - e.sentAt),
       };
-      // A resumed search (since honoured) may already be past the widen time: the ack's times say so.
+      // A resumed search (since honoured) may already be past the widen time: the ack's times say so. The ack's range
+      // is the server's range of now (fix-r25: it keeps widening), so it replaces an older step shown before the rejoin
+      // unless that one was already wider (an older server's ack never is).
       const wide = m.state === "widened" || serverNow >= e.ack.widenAt;
+      const shown = m.widened && widerThan(m.widened.range, e.ack.range) ? m.widened.range : e.ack.range;
       return {
         ...m,
         state: wide ? "widened" : "searching",
         join,
         since: e.ack.joinedAt,
-        widened: wide ? (m.widened ?? { range: e.ack.range, merged: e.ack.mergeAt !== null && serverNow >= e.ack.mergeAt }) : null,
+        widened: wide ? { range: shown, merged: m.widened?.merged ?? (e.ack.mergeAt !== null && serverNow >= e.ack.mergeAt) } : null,
         restarting: false,
         error: null,
       };
@@ -358,6 +356,12 @@ export function queueReducer(m: QueueModel, e: QueueEvent): QueueModel {
   }
 }
 
+/** True when `a` is a wider window than `b` (unlimited is the widest). */
+function widerThan(a: QueueRange, b: QueueRange): boolean {
+  if ((a.any === true) !== (b.any === true)) return a.any === true;
+  return a.plusMinus > b.plusMinus;
+}
+
 // ── Derived values ──────────────────────────────────────────────────────────────────────────────────────────────────
 /** Elapsed search time on the server's clock (the eyebrow's "Searching · 0:07"). */
 export function elapsedMs(join: Pick<JoinInfo, "joinedAt" | "offsetMs">, clientNow: number): number {
@@ -423,8 +427,16 @@ export const QUEUE_COPY = {
       : seconds > 0
         ? `The only player waiting is the one you just played. You can be paired with them again in about ${seconds} s, or with anyone new who joins.`
         : "The only player waiting is the one you just played. You can be paired with them again now.",
-  widenedBanner: (plusMinus: number, merged: boolean, pool: TcGroup) =>
-    `Still looking. We widened the range to ±${plusMinus} so you get a game sooner.${merged ? ` Other ${poolLabel(pool)} time controls can match you now.` : ""}`,
+  /**
+   * fix-r25: the range widens step by step (±200, ±300, ±400, ±500), then to any rating; the banner names the range of
+   * now, as the last `queue:status` (or a rejoin's ack) gave it.
+   */
+  widenedBanner: (range: Pick<QueueRange, "plusMinus" | "any">, merged: boolean, pool: TcGroup) =>
+    `${
+      range.any === true
+        ? "Still looking. You can now be matched with a player of any rating."
+        : `Still looking. We widened the range to ±${range.plusMinus} so you get a game sooner.`
+    }${merged ? ` Other ${poolLabel(pool)} time controls can match you now.` : ""}`,
   cancellingEyebrow: "Cancelling…",
   cancellingTitle: "Leaving the Queue",
   errorEyebrow: "Error",
@@ -442,8 +454,9 @@ export const QUEUE_COPY = {
   offlineBody: "Matchmaking needs a connection. We’ll rejoin the queue when you’re back.",
   timeoutEyebrow: (searched: string) => `Searched for ${searched}`,
   timeoutTitle: "No Opponent Found",
+  /** fix-r25: by the timeout the search accepted any rating, so the copy no longer says "near your rating". */
   timeoutBody: (pool: TcGroup, tc: TcPreset, merged: boolean) =>
-    `Nobody near your rating is queuing for ${poolLabel(pool)}${merged ? "" : ` ${tc}`} right now. Play the same position against the engine, or try again.`,
+    `Nobody else is queuing for ${poolLabel(pool)}${merged ? "" : ` ${tc}`} right now. Play the same position against the engine, or try again.`,
   creatingEyebrow: "Creating game…",
   creatingTitle: "Setting Up the Engine",
   opponent: "Opponent",
@@ -480,7 +493,7 @@ export function announcement(m: QueueModel, tc: TcPreset): string {
       return m.held ? QUEUE_COPY.heldAnnouncement(m.held.seconds) : QUEUE_COPY.finding;
     case "widened":
       if (m.held) return QUEUE_COPY.heldAnnouncement(m.held.seconds);
-      return QUEUE_COPY.widenedBanner(m.widened?.range.plusMinus ?? 200, m.widened?.merged ?? false, pool);
+      return QUEUE_COPY.widenedBanner(m.widened?.range ?? { plusMinus: 200 }, m.widened?.merged ?? false, pool);
     case "cancelling":
       return QUEUE_COPY.cancellingTitle;
     case "error":
@@ -514,11 +527,11 @@ export type FallbackTarget = { bot: FallbackBot } & ({ kind: "create"; body: Gam
 
 /**
  * Play Against Bot after a timeout: the same position (the legend position of the day through the P8 seam, else the
- * standard start), the same clock, the colour wish, and the hub ladder step nearest the member's rating.
+ * standard start), the same clock, a random colour (as Online), and the hub ladder step nearest the member's rating.
  */
 export function fallbackTarget(input: { params: QueueParams; rating: number; legendSlug: string | null; random?: () => number }): FallbackTarget {
   const random = input.random ?? Math.random;
-  const bot = fallbackBot({ rating: input.rating, color: wireColor(input.params.color), preset: input.params.tc, legendSlug: input.legendSlug, random });
+  const bot = fallbackBot({ rating: input.rating, color: "random", preset: input.params.tc, legendSlug: input.legendSlug, random });
   const tc = presetSeconds(input.params.tc);
   if (bot.start.kind === "legend") {
     const target = legendPlayTarget(bot.start.slug, { color: bot.color, tc, from: "queue", botElo: bot.botElo }, random);
@@ -557,7 +570,7 @@ export function demoModel(input: DemoInput): QueueModel {
   if (input.state === "widened" || input.state === "timeout" || input.state === "creating") {
     m = queueReducer(m, { type: "status", range: input.status?.range ?? { min: ack.range.min - 100, max: ack.range.max + 100, plusMinus: 200 }, merged: input.status?.merged ?? false });
     if (input.state === "widened") return m;
-    m = queueReducer(m, { type: "timeout", searchedMs: input.searchedMs ?? 60_000 });
+    m = queueReducer(m, { type: "timeout", searchedMs: input.searchedMs ?? 120_000 });
     if (input.state === "timeout") return m;
     return queueReducer(m, { type: "bot_start" });
   }

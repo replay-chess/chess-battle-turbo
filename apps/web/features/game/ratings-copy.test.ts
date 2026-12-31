@@ -59,8 +59,8 @@ test("New Game target: today's link with the flag off; the v3 hub's tab or the q
   for (const mode of ["ONLINE", "FRIEND", "BOT", "TOURNAMENT"] as const) {
     assert.equal(newGameHref({ ...base, mode }, false), "/play?again=cabc123");
   }
-  assert.equal(newGameHref({ ...base, mode: "ONLINE" }, true), "/play/online?tc=5%2B3&pos=start&color=random");
-  assert.equal(newGameHref({ ...base, mode: "ONLINE", position: legend }, true), "/play/online?tc=5%2B3&pos=legend&color=random");
+  assert.equal(newGameHref({ ...base, mode: "ONLINE" }, true), "/play/online?tc=5%2B3&pos=start");
+  assert.equal(newGameHref({ ...base, mode: "ONLINE", position: legend }, true), "/play/online?tc=5%2B3&pos=legend");
   assert.equal(newGameHref({ ...base, mode: "ONLINE", tc: null }, true), "/play?tab=online&pos=start&src=game_over");
   assert.equal(newGameHref({ ...base, mode: "FRIEND" }, true), "/play?tab=friend&src=game_over");
   assert.equal(newGameHref({ ...base, mode: "BOT" }, true), "/play?tab=bot&src=game_over");

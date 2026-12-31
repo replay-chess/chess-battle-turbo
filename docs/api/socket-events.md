@@ -26,7 +26,7 @@ Every command is acked (`{ ok: true, … }` or `AckError`); every command may al
 | `clock:ping` | `c` | — | 1 / 1 s |
 | `live:list` | `timeClass?` | `not_member` | 1 / 2 s |
 | `session:refresh_token` | `token` | `unauthorized` | 1 / 10 s |
-| `queue:join` | `tc`, `position`, `color`, `since?` | `not_member`, `already_in_game`, `draining`, `invalid`, `not_allowed` | 1 / 2 s |
+| `queue:join` | `tc`, `position`, `color?`, `since?` | `not_member`, `already_in_game`, `draining`, `invalid`, `not_allowed` | 1 / 2 s |
 | `queue:leave` | `{}` | — | shared bucket only |
 | `presence:watch` | `targets` | `not_member`, `watch_limit` | 5 / 10 s |
 | `presence:unwatch` | `userRefs` | — | shared bucket only |

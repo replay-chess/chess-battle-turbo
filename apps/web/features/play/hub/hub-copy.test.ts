@@ -50,12 +50,13 @@ describe("hub-copy", () => {
     assert.deepEqual(opponentBar({ tab: "bot", strength: 1200, legendOpponent: null, opponent: null, rating: 1184 }), { initials: "B", name: "Club bot", sub: "“I know my tactics. I get nervous when you attack.”" });
     assert.deepEqual(opponentBar({ tab: "friend", strength: 1200, legendOpponent: null, opponent: null, rating: 1184 }), { initials: "?", name: "Your friend", sub: "joins from your link" });
     assert.deepEqual(opponentBar({ tab: "friend", strength: 1200, legendOpponent: null, opponent: "martin_k", rating: 1184 }), { initials: "?", name: "@martin_k", sub: "joins from your link" });
-    assert.deepEqual(opponentBar({ tab: "online", strength: 1200, legendOpponent: null, opponent: null, rating: 1184 }), { initials: "?", name: "Opponent", sub: "about your rating · 1084–1284" });
+    assert.deepEqual(opponentBar({ tab: "online", strength: 1200, legendOpponent: null, opponent: null, rating: 1184 }), { initials: "?", name: "Opponent", sub: "closest rating first · 1084–1284" });
   });
 
   it("notes, banners and hints", () => {
-    assert.equal(onlineNote("BLITZ", "random"), "Rated · Blitz pool · you play a random colour");
-    assert.equal(onlineNote("RAPID", "black"), "Rated · Rapid pool · you play black");
+    // fix-r25: Online is always a random colour (no picker), so the note takes no colour.
+    assert.equal(onlineNote("BLITZ"), "Rated · Blitz pool · you play a random colour");
+    assert.equal(onlineNote("RAPID"), "Rated · Rapid pool · you play a random colour");
     assert.equal(liveGameText("martin_k"), "You have a game in progress vs martin_k.");
     assert.equal(liveGameText(null), "You have a game in progress.");
     assert.equal(searchEmptyTitle(" zzz "), "No legends match “zzz”");

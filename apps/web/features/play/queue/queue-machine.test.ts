@@ -13,7 +13,7 @@ import {
   announcement,
   boardLabel,
   clockText,
-  colorWish,
+  COLOUR_AT_MATCH,
   countdownTotalMs,
   demoModel,
   elapsedMs,
@@ -39,7 +39,7 @@ import {
   RING_CIRCUMFERENCE,
   tcLine,
   timeRow,
-  wireColor,
+  QUEUE_WIRE_COLOR,
   type QueueEvent,
   type QueueModel,
 } from "./queue-machine";
@@ -54,29 +54,30 @@ const ok = (a = ack, clientNow = T): QueueEvent => ({ type: "ack_ok", ack: a, cl
 const searching = () => run([ok()]);
 
 describe("parseQueueParams", () => {
-  it("reads tc, pos and color", () => {
-    assert.deepEqual(parseQueueParams({ tc: "5+3", pos: "legend", color: "white" }), { tc: "5+3", pos: "legend", color: "white" });
-    assert.deepEqual(parseQueueParams(new URLSearchParams("tc=15%2B10&pos=start&color=black")), { tc: "15+10", pos: "start", color: "black" });
+  it("reads tc and pos; fix-r25: a colour in the URL no longer matters (Online is always random)", () => {
+    assert.deepEqual(parseQueueParams({ tc: "5+3", pos: "legend", color: "white" }), { tc: "5+3", pos: "legend" });
+    assert.deepEqual(parseQueueParams(new URLSearchParams("tc=15%2B10&pos=start&color=black")), { tc: "15+10", pos: "start" });
+    // Old links and bookmarks: any colour value, even one that was never valid, is ignored and not refused.
+    assert.deepEqual(parseQueueParams({ tc: "5+3", color: "w" }), { tc: "5+3", pos: "legend" });
+    assert.deepEqual(parseQueueParams(new URLSearchParams("tc=5%2B3&pos=start&color=random")), { tc: "5+3", pos: "start" });
   });
-  it("accepts an unescaped + (it arrives as a space) and defaults pos and color", () => {
-    assert.deepEqual(parseQueueParams(new URLSearchParams("tc=3+2")), { tc: "3+2", pos: "legend", color: "random" });
-    assert.deepEqual(parseQueueParams({ tc: ["1+0", "5+3"] }), { tc: "1+0", pos: "legend", color: "random" });
+  it("accepts an unescaped + (it arrives as a space) and defaults pos", () => {
+    assert.deepEqual(parseQueueParams(new URLSearchParams("tc=3+2")), { tc: "3+2", pos: "legend" });
+    assert.deepEqual(parseQueueParams({ tc: ["1+0", "5+3"] }), { tc: "1+0", pos: "legend" });
   });
-  it("refuses a missing or unknown preset and unknown pos or color", () => {
+  it("refuses a missing or unknown preset and an unknown pos", () => {
     assert.equal(parseQueueParams({}), null);
     assert.equal(parseQueueParams({ tc: "4+2" }), null);
     assert.equal(parseQueueParams({ tc: "5+3", pos: "shared" }), null);
-    assert.equal(parseQueueParams({ tc: "5+3", color: "w" }), null);
     assert.equal(parseQueueParams({ tc: "<script>" }), null);
   });
   it("builds the queue and hub URLs (the + escaped)", () => {
-    const p = { tc: "5+3", pos: "legend", color: "random" } as const;
-    assert.equal(queueHref(p), "/play/online?tc=5%2B3&pos=legend&color=random");
+    const p = { tc: "5+3", pos: "legend" } as const;
+    assert.equal(queueHref(p), "/play/online?tc=5%2B3&pos=legend");
     assert.equal(hubHref(p), "/play?tab=online&tc=5%2B3&pos=legend");
     assert.deepEqual(parseQueueParams(new URL(`https://x${queueHref(p)}`).searchParams), p);
-    assert.equal(wireColor("white"), "w");
-    assert.equal(wireColor("black"), "b");
-    assert.equal(wireColor("random"), "random");
+    // The join still carries a colour, always "random": a socket server from before fix-r25 requires the field.
+    assert.equal(QUEUE_WIRE_COLOR, "random");
   });
 });
 
@@ -102,8 +103,7 @@ describe("labels", () => {
     assert.equal(positionDetail(ack.preview!), "Paris Opera, 1858 · White to move after 9…b5");
     assert.equal(boardLabel(null, true), "Standard start position. Waiting for an opponent.");
     assert.match(boardLabel(ack.preview, false), /^Morphy vs .*, 1858, after 9…b5\. White to move\.$/);
-    assert.equal(colorWish("white"), "You play White");
-    assert.equal(colorWish("random"), "Colour picked at the match");
+    assert.equal(COLOUR_AT_MATCH, "Colour picked at the match");
   });
 });
 
@@ -130,6 +130,54 @@ describe("queueReducer", () => {
     const unmerged = run([ok(), { type: "status", range: ev["queue:status"].range, merged: false }]);
     assert.equal(timeRow(unmerged, "5+3"), "Blitz 5+3 · rated");
     assert.equal(announcement(unmerged, "5+3"), "Still looking. We widened the range to ±200 so you get a game sooner.");
+  });
+
+  it("fix-r25: every later queue:status shows the range of now; `any` reads \"Any rating\"", () => {
+    const step = (plusMinus: number) => ({ type: "status" as const, range: { min: 1_184 - plusMinus, max: 1_184 + plusMinus, plusMinus }, merged: false });
+    let m = run([ok(), step(200)]);
+    for (const [plusMinus, text] of [
+      [300, "884–1484 · ±300"],
+      [400, "784–1584 · ±400"],
+      [500, "684–1684 · ±500"],
+    ] as const) {
+      m = queueReducer(m, step(plusMinus));
+      assert.equal(m.state, "widened");
+      assert.equal(rangeText(m.widened!.range), text);
+      assert.equal(announcement(m, "5+3"), `Still looking. We widened the range to ±${plusMinus} so you get a game sooner.`);
+    }
+    // Unlimited: the server keeps the last limited window and adds `any`.
+    const any = { min: 684, max: 1_684, plusMinus: 500, any: true as const };
+    m = queueReducer(m, { type: "status", range: any, merged: false });
+    assert.equal(rangeText(m.widened!.range), "Any rating");
+    assert.equal(announcement(m, "5+3"), "Still looking. You can now be matched with a player of any rating.");
+    assert.equal(
+      QUEUE_COPY.widenedBanner(any, true, "blitz"),
+      "Still looking. You can now be matched with a player of any rating. Other Blitz time controls can match you now.",
+    );
+    // An older server (one status, no `any`) and a server that sends a field this client does not know both still render.
+    assert.equal(rangeText({ min: 984, max: 1_384, plusMinus: 200 }), "984–1384 · ±200");
+    const ahead = queueReducer(searching(), { type: "status", range: { ...any, future: 1 } as typeof any, merged: false });
+    assert.equal(rangeText(ahead.widened!.range), "Any rating");
+  });
+
+  it("fix-r25: a rejoin ack shows the server's range of now, never a narrower one than already shown", () => {
+    const wide200 = { min: 984, max: 1_384, plusMinus: 200 };
+    const wide400 = { min: 784, max: 1_584, plusMinus: 400 };
+    const any = { min: 684, max: 1_684, plusMinus: 500, any: true as const };
+    const shown = run([ok(), { type: "status", range: wide200, merged: true }]);
+    // Steps missed while the socket was down: the rejoin's ack carries the range of now.
+    const later = queueReducer(shown, ok({ ...ack, serverNow: ack.joinedAt + 45_000, range: wide400 }, T + 45_000));
+    assert.equal(rangeText(later.widened!.range), "784–1584 · ±400");
+    assert.equal(later.widened!.merged, true, "what the last status said about merging is kept");
+    const unlimited = queueReducer(later, ok({ ...ack, serverNow: ack.joinedAt + 70_000, range: any }, T + 70_000));
+    assert.equal(rangeText(unlimited.widened!.range), "Any rating");
+    // An ack that is behind what is shown (an older server's, or one that raced a status) does not narrow the display.
+    const behind = queueReducer(unlimited, ok({ ...ack, serverNow: ack.joinedAt + 71_000, range: wide200 }, T + 71_000));
+    assert.equal(rangeText(behind.widened!.range), "Any rating");
+    // A search resumed in a fresh tab past 60 s starts at "Any rating".
+    const fresh = run([ok({ ...ack, serverNow: ack.joinedAt + 65_000, range: any })]);
+    assert.equal(fresh.state, "widened");
+    assert.equal(rangeText(fresh.widened!.range), "Any rating");
   });
 
   it("fix-r5 F14: queue:held says the wait is the opponent just played (not the range), with when it ends", () => {
@@ -240,11 +288,11 @@ describe("queueReducer", () => {
   it("timeout copy drops the preset after a merged search", () => {
     assert.equal(
       QUEUE_COPY.timeoutBody("blitz", "5+3", false),
-      "Nobody near your rating is queuing for Blitz 5+3 right now. Play the same position against the engine, or try again.",
+      "Nobody else is queuing for Blitz 5+3 right now. Play the same position against the engine, or try again.",
     );
     assert.equal(
       QUEUE_COPY.timeoutBody("blitz", "5+3", true),
-      "Nobody near your rating is queuing for Blitz right now. Play the same position against the engine, or try again.",
+      "Nobody else is queuing for Blitz right now. Play the same position against the engine, or try again.",
     );
   });
 
@@ -320,18 +368,19 @@ describe("demoModel", () => {
 describe("fallbackTarget (Play Against Bot)", () => {
   it("builds a POST /api/games body the route accepts, from the standard start and from a legend position", () => {
     for (const rating of [300, 1_184, 1_500, 2_600]) {
-      for (const color of ["white", "random", "black"] as const) {
-        const start = fallbackTarget({ params: { tc: "3+2", pos: "start", color }, rating, legendSlug: null, random: () => 0.7 });
+      // fix-r25: the fallback bot game is a random colour too (the source decides: 0.7 → Black, 0.2 → White).
+      for (const [roll, side] of [[0.7, "b"], [0.2, "w"]] as const) {
+        const start = fallbackTarget({ params: { tc: "3+2", pos: "start" }, rating, legendSlug: null, random: () => roll });
         assert.equal(start.kind, "create");
         if (start.kind !== "create") continue;
         const parsed = GameCreateBody.safeParse(start.body);
-        assert.ok(parsed.success, `${rating} ${color}: ${JSON.stringify(start.body)} ${JSON.stringify(parsed.error?.issues)}`);
+        assert.ok(parsed.success, `${rating} ${roll}: ${JSON.stringify(start.body)} ${JSON.stringify(parsed.error?.issues)}`);
         assert.deepEqual(start.body.start, { kind: "initial" });
         assert.deepEqual(start.body.tc, { initialSeconds: 180, incrementSeconds: 2 });
-        assert.equal(start.body.color, color === "white" ? "w" : color === "black" ? "b" : "b");
+        assert.equal(start.body.color, side);
       }
     }
-    const legend = fallbackTarget({ params: { tc: "5+3", pos: "legend", color: "white" }, rating: 1_184, legendSlug: "cm1a7rt0q0002ls8d9x0k4vze" });
+    const legend = fallbackTarget({ params: { tc: "5+3", pos: "legend" }, rating: 1_184, legendSlug: "cm1a7rt0q0002ls8d9x0k4vze" });
     assert.equal(legend.kind, "create");
     if (legend.kind === "create") {
       assert.ok(GameCreateBody.safeParse(legend.body).success, JSON.stringify(legend.body));

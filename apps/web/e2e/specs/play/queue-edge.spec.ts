@@ -25,7 +25,7 @@ test.describe("queue edges @p9", () => {
       testInfo.setTimeout(testInfo.timeout + 120_000);
       const g = await seat("G");
       await recordQueue(g.context);
-      const url = queueUrl("10+0", "start", "random");
+      const url = queueUrl("10+0", "start");
       const tab1 = g.page;
       await tab1.goto(url, { timeout: 180_000 });
       const s1 = tab1.getByTestId("queue-screen");

@@ -42,7 +42,7 @@ export function queueJoinOkFixture(options: { position?: "legend" | "start"; e2e
     range: { min: 1_084, max: 1_284, plusMinus: 100 },
     widenAt: joinedAt + 20_000,
     mergeAt: joinedAt + 40_000,
-    timeoutAt: joinedAt + 60_000,
+    timeoutAt: joinedAt + 120_000,
     studySeconds: legend ? 30 : 0,
     preview: legend
       ? {

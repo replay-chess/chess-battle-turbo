@@ -21,6 +21,8 @@ export interface PairingEntry {
   /** Epoch ms. */
   joinedAt: number;
   widenedSent: boolean;
+  /** fix-r25: the widening step last notified (`widenStepFor`); absent counts as 1 when `widenedSent`, else 0. */
+  widenStep?: number;
   /** fix-r5 F14: `held` was sent for this search (optional: entries built before it count as not sent). */
   heldSent?: boolean;
   connected: boolean;
@@ -46,12 +48,18 @@ export interface RatingRange {
   min: number;
   max: number;
   plusMinus: number;
+  /**
+   * fix-r25: set (only) once the range is unlimited. `min`, `max` and `plusMinus` then keep the last limited step, so
+   * a reader that does not know the key still shows a valid window.
+   */
+  any?: true;
 }
 
 /** What one tick asks the socket to do. Pure: the tick never mutates the entries. */
 export type TickEffect<E extends PairingEntry = PairingEntry> =
   | { kind: "timeout"; e: E; searchedMs: number }
-  | { kind: "widened"; e: E; range: number; merged: boolean }
+  /** Once per widening step (fix-r25). `range` is the ± value (the last limited one when `any`). */
+  | { kind: "widened"; e: E; range: number; step: number; any: boolean; merged: boolean }
   /** fix-r5 F14: `e`'s only compatible opponent is held back as a recent opponent until `until` (once per search). */
   | { kind: "held"; e: E; until: number }
   | { kind: "pair"; a: E; b: E; preset: TcPreset; merged: boolean };

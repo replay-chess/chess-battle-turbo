@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- acks, events and rows are checked by assertions */
 // Matchmaking and rated live games against Postgres (phase-09 plan 12.3, the 15 cases): the production composition
 // (src/boot.ts: outbox, journal, queue store, rating cache) in-process on a random port with TIMING_PROFILE=fast
-// (widen and merge at 2 s, timeout 6 s, countdown 1 s, join window 3 s), socket.io clients with real v2 tokens (minted
+// (widen and merge at 2 s, a wider step every second, any rating at 6 s, timeout 12 s, countdown 1 s, join window 3 s), socket.io clients with real v2 tokens (minted
 // with the test key ring, optional `r` and `e2eRun` claims), the server's own client as replay_realtime
 // (TEST_REALTIME_DATABASE_URL), and pg_stat_statements for the statement counts. Every test runs in its own e2eRun
 // namespace, so no two tests' members can pair. Skipped unless TEST_DATABASE_URL is set; refuses any non-local host.
@@ -310,8 +310,8 @@ describe("queue (Postgres, fast timings)", { skip: DB_SKIP }, () => {
     const ta = await join(A, "5+3");
     await delay(150);
     await join(B, "3+2");
-    const tc = waitFor<any>(C, "queue:timeout", 9_000);
-    const td = waitFor<any>(D, "queue:timeout", 9_000);
+    const tc = waitFor<any>(C, "queue:timeout", 15_000);
+    const td = waitFor<any>(D, "queue:timeout", 15_000);
     const jc = await join(C, "5+3");
     const jd = await join(D, "10+0");
     assert.notEqual(jc.poolKey, jd.poolKey, "blitz and rapid buckets");
@@ -428,25 +428,26 @@ describe("queue (Postgres, fast timings)", { skip: DB_SKIP }, () => {
     const j3 = await join(S3, "5+3", { since: j1.joinedAt });
     assert.equal(j3.joinedAt, j1.joinedAt, "a reconnect with `since` keeps the elapsed time");
     const stale = await open(server.url, await makeUser("st"), { e2eRun: run });
-    const old = await join(stale, "3+0", { since: Date.now() - 80_000 });
-    assert.ok(old.joinedAt > Date.now() - 5_000, "a `since` older than 70 s starts a new search");
+    const old = await join(stale, "3+0", { since: Date.now() - 140_000 });
+    assert.ok(old.joinedAt > Date.now() - 5_000, "a `since` older than 130 s starts a new search");
   });
 
-  test("7. widen at 2 s (one queue:status, merged: true) and timeout at 6 s (fast profile)", async () => {
+  test("7. fix-r25: one queue:status per step from 2 s (±200 … ±500, then any rating at 6 s) and timeout at 12 s (fast profile)", async () => {
     const u = await makeUser("alone");
     const S = await open(server.url, u, { e2eRun: newRun() });
     const statuses: any[] = [];
     S.on("queue:status", (p) => statuses.push(p));
-    const timeout = waitFor<any>(S, "queue:timeout", 9_000);
+    const timeout = waitFor<any>(S, "queue:timeout", 15_000);
     const ack = await join(S, "3+2");
     const t = await timeout;
-    assert.equal(statuses.length, 1, "one queue:status");
-    assert.ok(QueueStatusEvent.safeParse(statuses[0]).success);
+    assert.deepEqual(statuses.map((x) => [x.range.plusMinus, x.range.any === true]), [[200, false], [300, false], [400, false], [500, false], [500, true]], "one queue:status per step");
+    for (const x of statuses) assert.ok(QueueStatusEvent.safeParse(x).success);
     assert.deepEqual(
       { widened: statuses[0].widened, merged: statuses[0].merged, plusMinus: statuses[0].range.plusMinus, group: statuses[0].group },
       { widened: true, merged: true, plusMinus: 200, group: "blitz" },
     );
-    assert.ok(t.searchedMs >= 6_000 && t.searchedMs < 7_500, `searchedMs ${t.searchedMs}`);
+    assert.ok(t.searchedMs >= 12_000 && t.searchedMs < 13_500, `searchedMs ${t.searchedMs}`);
+    assert.equal(ack.timeoutAt - ack.joinedAt, QUEUE_CONFIG_FAST.TIMEOUT_MS);
     assert.equal(t.poolKey, ack.poolKey);
     assert.equal(server.booted.handle.queue.entryOf(u.ref), null);
   });
@@ -1023,8 +1024,8 @@ describe("queue (Postgres, fast timings)", { skip: DB_SKIP }, () => {
 
 /**
  * regression: orphan-matched-game (verify-1 correctness #1). A creation statement that outlives CREATE_BUDGET_MS cannot
- * be cancelled and may still commit. Here the budget is 2.5 s (below the fast profile's 6 s search timeout, so the pair is
- * still searching when the budget fires; in production the budget is 8 s and the timeout 60 s).
+ * be cancelled and may still commit. Here the budget is 2.5 s (below the fast profile's 12 s search timeout, so the pair is
+ * still searching when the budget fires; in production the budget is 8 s and the timeout 120 s).
  */
 describe("queue: creation outcome unknown (Postgres)", { skip: DB_SKIP }, () => {
   const BUDGET_MS = 2_500;

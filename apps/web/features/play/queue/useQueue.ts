@@ -42,7 +42,7 @@ import {
   queueReducer,
   ratingBucket,
   READY_NAVIGATE_MS,
-  wireColor,
+  QUEUE_WIRE_COLOR,
   type QueueModel,
   type QueueParams,
 } from "./queue-machine";
@@ -133,7 +133,8 @@ export function useQueue({ params, enabled, rating, preview }: UseQueueOptions):
         const ack = await rt.command("queue:join", {
           tc: params.tc,
           position: params.pos,
-          color: wireColor(params.color),
+          // fix-r25: always random. Still sent: a socket server from before the change requires the field.
+          color: QUEUE_WIRE_COLOR,
           ...(m.since !== null ? { since: m.since } : {}),
         });
         if (gen !== joinGen.current) return; // a newer join (a reconnect) answers instead
@@ -147,7 +148,7 @@ export function useQueue({ params, enabled, rating, preview }: UseQueueOptions):
               pool: ack.pool,
               tc: ack.preset,
               position_mode: ack.preview ? "legend" : "start",
-              color: params.color,
+              color: "random",
               rating_bucket: ratingBucket(ack.rating.value),
               provisional: ack.rating.provisional,
               ack_ms: Math.min(86_400_000, Math.max(0, clientNow - sentAt)),
@@ -230,7 +231,7 @@ export function useQueue({ params, enabled, rating, preview }: UseQueueOptions):
         }
       }),
     ];
-    const leaveRoom = rt.room(`queue:${params.tc}:${params.pos}:${params.color}`, () => joinRef.current(), () => undefined);
+    const leaveRoom = rt.room(`queue:${params.tc}:${params.pos}`, () => joinRef.current(), () => undefined);
     return () => {
       for (const off of offs) off();
       leaveRoom();
@@ -241,7 +242,7 @@ export function useQueue({ params, enabled, rating, preview }: UseQueueOptions):
       if (m.state === "matched") setTimeout(releaseHold, MATCH_HOLD_MS);
       else releaseHold();
     };
-  }, [enabled, params.tc, params.pos, params.color]);
+  }, [enabled, params.tc, params.pos]);
 
   // This tab handles `queue:matched` itself while it owns the search; once the search moved to another tab, the
   // shell's other-tab toast takes over here (useQueueElsewhere).
