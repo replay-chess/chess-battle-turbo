@@ -8,13 +8,9 @@
       "type": "http",
       "url": "https://mcp.posthog.com/mcp"
     },
-    "cloudflare-bindings": {
+    "cloudflare": {
       "type": "http",
-      "url": "https://bindings.mcp.cloudflare.com/mcp"
-    },
-    "cloudflare-observability": {
-      "type": "http",
-      "url": "https://observability.mcp.cloudflare.com/mcp"
+      "url": "https://mcp.cloudflare.com/mcp"
     },
     "polar": {
       "type": "http",

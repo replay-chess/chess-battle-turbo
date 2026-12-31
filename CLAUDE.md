@@ -56,7 +56,7 @@ On 2026-03-08 we ran `prisma migrate dev --name add-tournament-description` on a
 ## MCP servers
 - User scope (already connected): `neon` (old main account, live prod project `shy-morning-50748774`), `vercel` (replaychess007).
 - Local scope: `neon-replaychess` (new account, project `withered-cake-82837167`).
-- Project scope (`.mcp.json`): `sentry`, `posthog`, `cloudflare-bindings` (R2), `cloudflare-observability`. They authenticate with OAuth on first use via `/mcp`; sign in as replaychess007@gmail.com.
+- Project scope (`.mcp.json`): `sentry`, `posthog`, `cloudflare` (the full Cloudflare API: DNS for playchess.tech and shatranj.tech, Email Routing, R2; replaced the two deprecated `cloudflare-bindings` / `cloudflare-observability` servers on 2026-12-31), `polar`, `polar-sandbox`, `clerk`, `resend`, `blacksmith`. They authenticate with OAuth on first use via `/mcp`; sign in as replaychess007@gmail.com.
 
 ## Environments
 Work happens on the `dev` branch; `main` is production. Test on dev, then merge to main.
@@ -76,4 +76,5 @@ Work happens on the `dev` branch; `main` is production. Test on dev, then merge 
 - CI runners: every workflow runs on **Blacksmith** (GitHub App `blacksmith-sh` on the `replay-chess` org; 3,000 free minutes a month, then paid). Use `blacksmith-2vcpu-ubuntu-2404` for light jobs, `blacksmith-4vcpu-ubuntu-2404` for build and Playwright jobs, `blacksmith-2vcpu-ubuntu-2404-arm` for the arm64 socket image; Docker builds use `useblacksmith/setup-docker-builder` and `useblacksmith/build-push-action`. Never `ubuntu-latest`.
 - WebSocket deploys: `.github/workflows/deploy-oci.yml` — push to `dev` deploys the dev server (secrets `OCI_DEV_HOST`, `WS_DEV_ENV_FILE`), push to `main` deploys prod (`OCI_HOST`, `WS_ENV_FILE`). SSH: `ssh -i ~/.ssh/oci_deploy deploy@<ip>`.
 - Domain playchess.tech: registered at Hostinger (account anestheticcoder007@gmail.com, auto-renew OFF, expires 2027-02-02). Nameservers moved on 2026-11-01 to the replaychess007 Cloudflare account (jacqueline/jimmy.ns.cloudflare.com); the zone mirrors the old one exactly (22 records, all DNS only — never proxy the Vercel/Clerk records). The domain is reserved for production; dev uses the .vercel.app and sslip.io addresses.
-- Email: hello@ and careers@playchess.tech are forwarded to replaychess007@gmail.com with Cloudflare Email Routing (replaychess007 account). Catch-all is off.
+- Domain shatranj.tech (production site): registered at GoDaddy; nameservers moved on 2026-12-31 to the same replaychess007 Cloudflare account (jacqueline/jimmy.ns.cloudflare.com). All records DNS only — never proxy the Vercel/Clerk/ws records.
+- Email: both playchess.tech and shatranj.tech use Cloudflare Email Routing (replaychess007 account) and forward to replaychess007@gmail.com. Named rules: hello@, help@, careers@playchess.tech and hello@, help@shatranj.tech. Catch-all is ON for both domains since 2026-12-31 (owner: any email to either domain must be received). The app's public support address is help@shatranj.tech (`NEXT_PUBLIC_SUPPORT_INBOX`).
