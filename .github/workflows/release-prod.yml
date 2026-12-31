@@ -37,9 +37,10 @@ name: Release (production)
 # Nothing secret or personal lands in a log or an artifact (the repository is public): URLs with credentials are
 # never echoed, host names are masked, the smoke uploads its JSON results only (no traces, screenshots or videos).
 
+# Started by hand only (2027-01-01): a push to `main` no longer releases. The owner tests on dev, merges the pull
+# request, and production is deployed deliberately (this workflow by workflow_dispatch, or the local prebuilt web
+# deploy and the image copy described in CLAUDE.md). A merge must never run a production migration by itself.
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
     inputs:
       mode:
