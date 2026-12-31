@@ -112,9 +112,12 @@ const P4_ACTIVATION_KB = 165;
  * Clerk Core 3 (clerk-core3, 2026-12-25): 168 → 170 kB. The same verify build measured 167.5 kB on d1837f2e and
  * 169.5 kB with @clerk/nextjs 7.15.3 / @clerk/clerk-js 6.50.6 (no other change); /onboarding/link likewise 139.8 →
  * 140.4 kB, so the link step gets 141 kB (P4_LINK_KB) as confirm has. Next whole kB above the measurement.
+ * Product analytics (fix-r28, 2026-12-31): 170 → 171 kB. The consent buffer, the first-touch reader and the person
+ * properties in the shared analytics client put the step at 170.1 kB (local verify build on 39604489); same rule as
+ * above, the next whole kB above the measurement.
  */
 const P4_LINK_KB = 141;
-const P4_ONB_ACTIVATING_KB = 170;
+const P4_ONB_ACTIVATING_KB = 171;
 const P4_CONNECTED_KB = 230;
 const P4_ONBOARDING_STEPS = ["welcome", "link", "confirm", "level", "goals", "plan"];
 const P4_ROUTE_BUDGETS = [
