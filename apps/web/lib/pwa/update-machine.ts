@@ -145,3 +145,16 @@ export function waitedBucket(ms: number | null): "lt_10s" | "lt_1m" | "lt_10m" |
   if (ms < 3_600_000) return "lt_1h";
   return "gte_1h";
 }
+
+// fix-r29: `pwa_update_shown` once per tab session per waiting update (useUpdate.ts).
+/** sessionStorage: the build on which this tab last reported `pwa_update_shown`. */
+export const SHOWN_KEY = "rc.pwa.update-shown";
+
+export function shownMarker(buildId: string | undefined): string {
+  return buildId || "unknown";
+}
+
+/** False when this tab session already reported the update that waits on `buildId`. */
+export function updateShownAllowed(stored: string | null, buildId: string | undefined): boolean {
+  return stored !== shownMarker(buildId);
+}

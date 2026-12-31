@@ -82,13 +82,16 @@ export const POST = behindSwitch(
     const fresh = created as CreateOutcome | null;
     if (fresh && !fresh.spam) {
       const id = fresh.id;
-      ctx.after(() => deps.deliver(id));
       // fix-r28: `contact_received`: a stored message (never a replay or a honeypot row). The topic and whether the
       // sender was signed in; never the text, the email or the name. A signed-out sender has no person behind it.
+      // fix-r29: the event waits for the delivery and carries its outcome. The form answers 202 once the message is
+      // stored (a failed send is retried by the support cron, so the sender is right to see "sent"); the event said
+      // nothing about the send, so a failed delivery counted like a delivered one.
       const topic = ctx.body.topic;
       ctx.after(async () => {
+        const delivery = await deps.deliver(id).catch(() => "failed" as const);
         const { ANONYMOUS_DISTINCT_ID, captureServerEvent } = await import("@/lib/analytics/server-capture");
-        await captureServerEvent("contact_received", { topic, signed_in: viewer !== null }, viewer ? viewer.ref : ANONYMOUS_DISTINCT_ID, { anonymous: viewer === null });
+        await captureServerEvent("contact_received", { topic, signed_in: viewer !== null, delivery }, viewer ? viewer.ref : ANONYMOUS_DISTINCT_ID, { anonymous: viewer === null });
       });
     }
     return respondWith(out.body, {

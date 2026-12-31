@@ -119,7 +119,7 @@ test.describe("contact @p11 @public", () => {
     telemetry.forbid(email);
     await telemetry.expect("contact_submitted", { topic: "coach", signed_in: false }, { source: "client" });
     // fix-r28: the server's own count of the stored message (no consent needed; the topic only, never the text).
-    await telemetry.expect("contact_received", { topic: "coach", signed_in: false }, { source: "server", timeout: 15_000 });
+    await telemetry.expect("contact_received", { topic: "coach", signed_in: false, delivery: "sent" }, { source: "server", timeout: 15_000 });
     expect(await page.evaluate(() => sessionStorage.getItem("rc.draft.contact"))).toBeNull();
   });
 

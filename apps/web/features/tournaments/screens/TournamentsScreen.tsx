@@ -125,7 +125,10 @@ export function TournamentsScreen({ tab: initialTab, selected: initialSelected, 
     return () => clearTimeout(t);
   }, [boundary, tab, qc, demo]);
 
-  useTournamentView(demo || loading || failed ? null : tab, "tournaments_viewed", { tab, count: Math.min(1_000, rows.length), signed_in: viewer.kind !== "signed_out" });
+  // fix-r29: while a tab's page loads, the previous tab's rows stay on screen as placeholder data (`dimmed`), and none
+  // of them belongs to the new tab: the view was sent at once with `count: 0` (Finished listed 11). Wait for the tab's
+  // own data.
+  useTournamentView(demo || loading || failed || dimmed ? null : tab, "tournaments_viewed", { tab, count: Math.min(1_000, rows.length), signed_in: viewer.kind !== "signed_out" });
   const select = (slug: string) => {
     if (slug === sel?.card.slug) return;
     setSelectedSlug(slug);

@@ -2,7 +2,7 @@
 // "You're Offline · Retrying" for 20 s. Any HTTP answer means the connection is back; only a failed fetch does not.
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { probeReachability, reachabilityOf } from "./reachability";
+import { probeReachability, reachabilityOf, wasOfflineAtOpen } from "./reachability";
 
 const answer = (status: number, body: unknown) => (async () => new Response(JSON.stringify(body), { status })) as unknown as typeof fetch;
 
@@ -16,5 +16,14 @@ describe("the /offline page's probe", () => {
 
   it("a fetch that fails is unreachable", async () => {
     assert.equal(await probeReachability((async () => Promise.reject(new TypeError("Failed to fetch"))) as unknown as typeof fetch), "unreachable");
+  });
+});
+
+describe("offline_back_online needs an offline period (fix-r29)", () => {
+  it("regression: back-online-without-offline: /offline opened while online has not been offline", () => {
+    assert.equal(wasOfflineAtOpen(true, "/offline"), false);
+    assert.equal(wasOfflineAtOpen(false, "/offline"), true);
+    // The worker served the offline document for a page it could not fetch: that is a failure.
+    assert.equal(wasOfflineAtOpen(true, "/home"), true);
   });
 });

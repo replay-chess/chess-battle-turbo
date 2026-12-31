@@ -8,6 +8,7 @@
 // `POST /api/billing/refresh`, then `entitlement:changed` or the 2/4/8 s fallback poll (30 s cap) until the state is
 // no longer past_due; `?modal=switch-plan&step=done` → the done step with the same poll. Realtime:
 // `entitlement:changed` invalidates the view (BIL-3 answers 304 when unchanged) and, for `payment_*`, the details.
+import { markLeaving } from "@/lib/analytics/posthog-client";
 import "./membership.css";
 import dynamic from "next/dynamic";
 import { useEffect, useRef, useState } from "react";
@@ -256,7 +257,10 @@ export function MembershipScreen({
         setBusy("update_payment");
         void payment
           .mutateAsync()
-          .then((r) => window.location.assign(r.paymentLink))
+          .then((r) => {
+            markLeaving(); // fix-r29: payment_update_clicked leaves before the page does
+            window.location.assign(r.paymentLink);
+          })
           .catch((err: unknown) => {
             setBusy(null);
             fail(err);

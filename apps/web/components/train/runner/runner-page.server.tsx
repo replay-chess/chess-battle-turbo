@@ -8,6 +8,7 @@ import "server-only";
 import { cache } from "react";
 import { headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
+import { after } from "next/server";
 import { SessionCreate, type SessionPayload } from "@repo/contracts/http/train";
 import { ApiError } from "@/lib/api/api-error";
 import { requestNow } from "@/lib/api/now";
@@ -81,6 +82,18 @@ export async function RunnerPage({ route, searchParams }: { route: RunnerRoute; 
     const e = errorKind(err);
     if (e) return <SessionError kind={e.kind} retryAfterSec={e.retryAfterSec} />;
     throw err;
+  }
+  // fix-r29: `train_session_created` for a session THIS page created. The runner routes (/train/puzzles,
+  // /train/bank/session without a resume ref) open the session during the server render, never through POST
+  // /api/train/sessions, whose route was the event's only call site: sessions started from a link were not counted.
+  // Never for a resumed or reused ACTIVE session (`created` false), as in the route.
+  if (created) {
+    const kind = payload.kind;
+    const userRef = viewer.ref;
+    after(async () => {
+      const { captureServerEvent } = await import("@/lib/analytics/server-capture");
+      await captureServerEvent("train_session_created", { kind }, userRef);
+    });
   }
   // A finished session's resume URL shows its summary (§4.7: /train/session/[ref] does the same).
   if (ref && payload.status !== "active") redirect(`/train/session/${encodeURIComponent(payload.ref)}/summary`);

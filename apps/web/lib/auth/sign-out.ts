@@ -19,6 +19,7 @@
 //
 // Every step is guarded: a failure in one never stops the next, and Clerk's sign-out always runs.
 // Dependencies are injectable (sign-out.test.ts); the defaults load PostHog, Sentry and the store lazily.
+import { markLeaving } from "@/lib/analytics/posthog-client";
 import type { QueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api/client";
 import { endpoints } from "@/lib/api/endpoints";
@@ -113,7 +114,10 @@ const defaultDeps: SignOutDeps = {
     await clearSessionSnapshots(userRef);
   },
   currentUserRef: outboxUser,
-  navigate: (url) => window.location.assign(url),
+  navigate: (url) => {
+    markLeaving(); // fix-r29: what was tracked before the sign-out leaves before the page does
+    window.location.assign(url);
+  },
 };
 
 async function attempt(step: () => Promise<unknown> | unknown): Promise<void> {

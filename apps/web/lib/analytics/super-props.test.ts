@@ -4,11 +4,15 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
   DEVICE_CLASSES,
+  MEMBER_STATES,
   VIEWPORT_W_BUCKETS,
   ZOOM_BUCKETS,
   appBuildOf,
   currentSuperProps,
   deviceClassOf,
+  initialMemberState,
+  noteMemberState,
+  notedMemberState,
   viewportWBucketOf,
   zoomBucketOf,
 } from "./super-props";
@@ -67,5 +71,22 @@ describe("super properties", () => {
       "viewport_w_bucket",
       "zoom_bucket",
     ]);
+  });
+
+  it("regression: member-state-unknown-at-first-capture (fix-r29): init knows the state from the page or from the last load", () => {
+    // The page's own knowledge (the identify island's seeded viewer) wins.
+    assert.equal(initialMemberState(true, "free", "member"), "member");
+    // No viewer on this page: what PostHog persisted for this signed-in browser (the old word `none` reads as `free`).
+    assert.equal(initialMemberState(true, "trial", "unknown"), "trial");
+    assert.equal(initialMemberState(true, "none", "unknown"), "free");
+    // Signed out, or nothing usable persisted: unknown.
+    assert.equal(initialMemberState(false, "member", "unknown"), "unknown");
+    assert.equal(initialMemberState(true, undefined, "unknown"), "unknown");
+    assert.equal(initialMemberState(true, "paid", "unknown"), "unknown");
+    noteMemberState("trial");
+    assert.equal(notedMemberState(), "trial");
+    assert.equal(initialMemberState(false, undefined), "trial");
+    noteMemberState("unknown");
+    assert.deepEqual([...MEMBER_STATES], ["unknown", "member", "trial", "free"]);
   });
 });

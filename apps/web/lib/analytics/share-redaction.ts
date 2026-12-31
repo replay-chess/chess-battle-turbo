@@ -94,11 +94,27 @@ export function redactTournamentInvite(value: string): string {
 }
 
 /**
- * Share codes, the coach's question, unsubscribe tokens, tournament invite codes, then provider usernames and personal
- * query values (`?u=`, `email=`, `customer_email=`).
+ * fix-r29: the value of a query (or fragment) parameter that is a credential, wherever the URL is: a payment return's
+ * `customer_session_token` and `checkout_id`, an OAuth `code` / `state`, Clerk's `__clerk_ticket` / `__clerk_status`,
+ * `session_id`, `key`, `sig`, and any name containing token, secret, ticket, signature or password. Plain,
+ * percent-encoded inside another parameter (`redirect_url=%2Fa%3Ftoken%3D…`) or encoded again. Group 1 is everything up
+ * to the `=`. The deny-list half of the URL scrub: Sentry (browser, server, edge, Replay) relies on it; PostHog also
+ * applies the allow-list of ./url-scrub.ts.
+ */
+const SECRET_PARAM =
+  /((?:[?&#]|%(?:25)*(?:3f|26|23))(?:[\w.-]*(?:token|secret|ticket|signature|password|passwd)[\w.-]*|checkout_id|code|state|session_id|key|sig|otp|__clerk_status)(?:=|%(?:25)*3d))(?:[^&#\s"'<>%]|%(?!(?:25)*(?:26|23))[0-9a-f]{2})*/gi;
+
+/** `/a?checkout=success&customer_session_token=polar_cst_x` → `/a?checkout=success&customer_session_token=[redacted]`. */
+export function redactSecretParams(value: string): string {
+  return value.includes("=") || /%3d/i.test(value) ? value.replace(SECRET_PARAM, `$1${COACH_QUESTION_PLACEHOLDER}`) : value;
+}
+
+/**
+ * Share codes, the coach's question, unsubscribe tokens, tournament invite codes, credential-like query values, then
+ * provider usernames and personal query values (`?u=`, `email=`, `customer_email=`).
  */
 export function redactTelemetryString(value: string): string {
-  return redactUsernames(redactTournamentInvite(redactUnsubscribeToken(redactCoachQuestion(redactSharePath(value)))));
+  return redactUsernames(redactSecretParams(redactTournamentInvite(redactUnsubscribeToken(redactCoachQuestion(redactSharePath(value))))));
 }
 
 /**

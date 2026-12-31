@@ -3,6 +3,7 @@
 // The onboarding frame's headers (phase-04 plan §4.0): the desktop bar (logo, stepper, Sign out; V3Onb*) and the
 // compact bar (back arrow, "Step N of 4 · Name", Sign out, four segments; V3iPhoneOnb*, V3iPadOnb*). Both are in the
 // DOM; CSS shows one (onboarding.css). "Sign out" is P1's signOutEverywhere() with redirectUrl "/".
+import { markLeaving } from "@/lib/analytics/posthog-client";
 import Image from "next/image";
 import Link from "next/link";
 import { useState } from "react";
@@ -28,6 +29,7 @@ function SignOutButton({ page, demo, testId }: { page: OnbPage | null; demo: boo
     if (busy || demo) return;
     setBusy(true);
     if (page) trackOnboarding("onb_signed_out", { step: page });
+    markLeaving(); // fix-r29: sign-out ends in a full page load
     // No `@clerk/nextjs` import in the onboarding frame (plan §9.6 budgets, FIX-1): the loaded Clerk instance. Without
     // one (clerk-js not loaded yet, or failed) the sign-out page does it (fix-r16 item 3: /sign-in only bounced a
     // signed-in visitor back here through the auth-page rule).

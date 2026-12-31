@@ -27,8 +27,9 @@
 import type { PostHog } from "posthog-js";
 import { rememberedLanding } from "@/lib/analytics/first-touch";
 import { clearPosthogQueue, dropPendingEvents, flushPendingEvents, loadPosthog, loadedPosthog } from "@/lib/analytics/posthog-client";
-import { posthogRedactShareCodes, redactSharePath, replayShareRedaction } from "@/lib/analytics/share-redaction";
-import { currentSuperProps, type MemberState } from "@/lib/analytics/super-props";
+import { redactSharePath, replayShareRedaction } from "@/lib/analytics/share-redaction";
+import { posthogScrubEvent } from "@/lib/analytics/url-scrub";
+import { currentSuperProps, initialMemberState, type MemberState } from "@/lib/analytics/super-props";
 import { authHintFromCookies } from "@/lib/auth/auth-hint";
 import { withSentry } from "@/lib/sentry/lazy";
 import type { ConsentChoice, ConsentCookie } from "./cookie";
@@ -54,8 +55,9 @@ export function posthogInitOptions() {
     autocapture: false,
     // Flags come from qk.me().flags (P1-12), never from PostHog's /decide.
     advanced_disable_feature_flags: true,
-    // /r/<code> → /r/:code in every property (FIX-2).
-    before_send: posthogRedactShareCodes,
+    // /r/<code> → /r/:code in every property (FIX-2); fix-r29: only allow-listed query parameters leave the browser
+    // (lib/analytics/url-scrub.ts: a payment return's customer_session_token was in $current_url).
+    before_send: posthogScrubEvent,
   };
 }
 
@@ -163,19 +165,25 @@ const defaultDeps: ApplyDeps = {
  * first `$pageview` and `$web_vitals` are captured, so those carry `app_env` and the rest too. (Registering after
  * `init()` returned left the events captured during the init without them.) A client that never calls `loaded` (an
  * old build, a test double) still gets them right after `init()`.
+ * fix-r29: `member_state` is no longer reset to `unknown` on every load: it is what the page knows (the identify
+ * island's seeded viewer) or, for a signed-in browser, what PostHog persisted on the last load (read inside `loaded`,
+ * before it is overwritten).
  */
-export function initPosthogWithConsent(key: string, signedIn: boolean, memberState: MemberState = "unknown") {
+export function initPosthogWithConsent(key: string, signedIn: boolean, memberState?: MemberState) {
   return (posthog: PostHog) => {
-    const superProps = currentSuperProps(signedIn, memberState);
+    const propsFor = (ph: Pick<PostHog, "get_property">) => {
+      const persisted = typeof ph.get_property === "function" ? ph.get_property("member_state") : undefined;
+      return currentSuperProps(signedIn, memberState ?? initialMemberState(signedIn, persisted));
+    };
     let registered = false;
     posthog.init(key, {
       ...posthogInitOptions(),
       loaded: (ph) => {
         registered = true;
-        ph.register(superProps);
+        ph.register(propsFor(ph));
       },
     });
-    if (!registered) posthog.register(superProps);
+    if (!registered) posthog.register(propsFor(posthog));
   };
 }
 

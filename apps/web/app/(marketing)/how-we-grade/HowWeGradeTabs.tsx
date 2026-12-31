@@ -7,8 +7,10 @@
 // once after hydration.
 import { useEffect, useState } from "react";
 import { Tabs as TabsPrimitive } from "radix-ui";
+import { useOncePerGesture } from "@/components/ui/tabs";
 import { useMediaQuery } from "@/components/ui/use-media-query";
 import { TABBAR_MQ } from "@/lib/layout/media-queries";
+import { previousInAppPath } from "@/lib/shell/nav-history";
 import { trackArchive } from "@/features/games/model/telemetry";
 import { cn } from "@/lib/utils";
 import { HWG_TABS, TAB_LABEL, tabOfAnchor, type HwgTab } from "./content";
@@ -16,10 +18,22 @@ import { HWG_TABS, TAB_LABEL, tabOfAnchor, type HwgTab } from "./content";
 type From = "review" | "game_over" | "nav" | "deeplink" | "pricing";
 const FROM: readonly From[] = ["review", "game_over", "nav", "deeplink", "pricing"];
 
-/** Where the visitor came from: `?from=`, else the same-site referrer's path, else a deep link. */
-export function viewSource(search: URLSearchParams, referrer: string, origin: string): From {
+function sourceOfPath(p: string): From {
+  if (p === "/review" || p.startsWith("/review/")) return "review";
+  if (p.startsWith("/game/")) return "game_over";
+  if (p === "/pricing" || p.startsWith("/pricing/")) return "pricing";
+  return "nav";
+}
+
+/**
+ * Where the visitor came from: `?from=`, else the in-app page a client-side navigation left (fix-r29: the landing's
+ * CTA is a soft navigation, the document's referrer says nothing about it and the event said "deeplink"), else the
+ * same-site referrer's path, else a deep link.
+ */
+export function viewSource(search: URLSearchParams, referrer: string, origin: string, previousPath: string | null = null): From {
   const explicit = search.get("from");
   if (explicit && (FROM as readonly string[]).includes(explicit)) return explicit as From;
+  if (previousPath) return sourceOfPath(previousPath);
   if (!referrer) return "deeplink";
   let ref: URL;
   try {
@@ -28,11 +42,7 @@ export function viewSource(search: URLSearchParams, referrer: string, origin: st
     return "deeplink";
   }
   if (ref.origin !== origin) return "deeplink";
-  const p = ref.pathname;
-  if (p === "/review" || p.startsWith("/review/")) return "review";
-  if (p.startsWith("/game/")) return "game_over";
-  if (p === "/pricing" || p.startsWith("/pricing/")) return "pricing";
-  return "nav";
+  return sourceOfPath(ref.pathname);
 }
 
 /** Scrolls to an anchor once the panel that holds it has rendered. */
@@ -68,7 +78,7 @@ export function HowWeGradeTabs({
     setTab(initial);
     trackArchive("how_we_grade_viewed", {
       tab: initial,
-      from: viewSource(url.searchParams, document.referrer, window.location.origin),
+      from: viewSource(url.searchParams, document.referrer, window.location.origin, previousInAppPath()),
     });
     if (anchor && fromHash) scrollToAnchor(anchor);
     // In-page links to an anchor (`#failures` from a review, `#blunder` from a badge) switch the tab too.
@@ -83,7 +93,7 @@ export function HowWeGradeTabs({
     return () => window.removeEventListener("hashchange", onHash);
   }, []);
 
-  const change = (value: string) => {
+  const select = (value: string) => {
     if (!isTab(value)) return;
     setTab(value);
     const url = new URL(window.location.href);
@@ -92,6 +102,8 @@ export function HowWeGradeTabs({
     window.history.replaceState(null, "", `${url.pathname}${url.search}`);
     trackArchive("how_we_grade_viewed", { tab: value, from: "nav" });
   };
+  // fix-r29: Radix calls onValueChange on the mouse-down and again on the focus it causes; once per click.
+  const change = useOncePerGesture(select);
 
   return (
     <TabsPrimitive.Root

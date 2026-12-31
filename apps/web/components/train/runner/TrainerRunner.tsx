@@ -32,7 +32,7 @@ import { useGrade } from "@/features/train/useGrade";
 import { useSessionExtend, type Extender } from "@/features/train/useSessionExtend";
 import { createdSessionSource, noteCreatedSession } from "@/features/train/created-sessions";
 import { useTrainerKeys } from "@/features/train/useTrainerKeys";
-import { trackTrain } from "@/lib/analytics/train-events";
+import { sessionEndEvent, sessionEndStats, trackTrain } from "@/lib/analytics/train-events";
 import { api } from "@/lib/api/client";
 import { endpoints } from "@/lib/api/endpoints";
 import { isApiError } from "@/lib/api/errors";
@@ -372,6 +372,13 @@ export function TrainerRunner({ payload, userRef, source, created = false, initi
     },
     endSession: () => {
       setUi((u) => ({ ...u, menuOpen: null }));
+      // fix-r29: End Session before the last item is an abandoned session. `end()` sets the store's `done`, and the
+      // effect above then reported `train_session_completed`; the abandon is reported here, first.
+      const s = store.getState();
+      if (!s.done && !doneSent.current && !isDemo) {
+        doneSent.current = true;
+        trackTrain(sessionEndEvent(false), { kind: s.kind, ...sessionEndStats(s.items, s.graded), perfect: false, duration_s: Math.min(86_400, Math.round((Date.now() - startedAt.current) / 1000)) });
+      }
       store.getState().end();
       void leave("user");
     },

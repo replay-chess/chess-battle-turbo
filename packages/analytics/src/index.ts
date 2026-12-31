@@ -125,7 +125,7 @@ export {
   RENEW_OPTIONS,
   RENEW_DISMISS_METHODS,
 } from "./events/pricing";
-export { marketingEvents, marketingClientEvents, marketingServerEvents, BLOG_READ_DEPTHS, HELP_CONTACT_FROM, CONTACT_TOPIC_PARAMS, CONTACT_EVENT_TOPICS } from "./events/marketing";
+export { marketingEvents, marketingClientEvents, marketingServerEvents, BLOG_READ_DEPTHS, HELP_CONTACT_FROM, CONTACT_TOPIC_PARAMS, CONTACT_EVENT_TOPICS, CONTACT_DELIVERIES } from "./events/marketing";
 export {
   authEvents,
   authClientEvents,

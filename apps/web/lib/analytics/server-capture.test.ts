@@ -33,7 +33,7 @@ describe("captureServerEvent (fix-r28)", () => {
   it("drops a wrong property set, an unregistered event and a client event", async () => {
     record();
     assert.equal(await captureServerEvent("review_rendered", { analysis_state: "done", ref: "abc" }, "u_ref"), false);
-    assert.equal(await captureServerEvent("contact_received", { topic: "billing", signed_in: true, message: "hello" }, "u_ref"), false);
+    assert.equal(await captureServerEvent("contact_received", { topic: "billing", signed_in: true, delivery: "sent", message: "hello" }, "u_ref"), false);
     assert.equal(await captureServerEvent("made_up", {}, "u_ref"), false);
     assert.equal(await captureServerEvent("home_viewed", { state: "populated", due: 0, has_continue: false }, "u_ref"), false, "client events wait for consent");
     assert.deepEqual(sent, []);
@@ -53,7 +53,7 @@ describe("captureServerEvent (fix-r28)", () => {
 
   it("an anonymous event creates no person profile and carries no person properties", async () => {
     record();
-    await captureServerEvent("contact_received", { topic: "bug", signed_in: false }, "anonymous", { anonymous: true, set: { plan: "monthly" } });
+    await captureServerEvent("contact_received", { topic: "bug", signed_in: false, delivery: "failed" }, "anonymous", { anonymous: true, set: { plan: "monthly" } });
     assert.equal(sent[0]!.properties.$process_person_profile, false);
     assert.equal("$set" in sent[0]!.properties, false);
   });

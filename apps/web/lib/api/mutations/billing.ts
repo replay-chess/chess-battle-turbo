@@ -10,6 +10,7 @@ import { CheckoutData, type CheckoutBody } from "@repo/contracts/http/billing";
 import type { EndpointById } from "@repo/contracts/http/registry";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
+import { markLeaving } from "@/lib/analytics/posthog-client";
 import { trackBilling } from "@/lib/billing/telemetry";
 import { api } from "../client";
 import { ApiError } from "../errors";
@@ -53,13 +54,18 @@ export function useStartCheckout(options: StartCheckoutOptions = {}) {
     },
     onSuccess: (data, body) => {
       trackBilling("checkout_started", { source: body.source, plan: body.plan, is_trial: data.trial });
-      if (navigate && typeof window !== "undefined") window.location.assign(data.checkoutUrl);
+      if (navigate && typeof window !== "undefined") {
+        // fix-r29: the events of this page (pricing_cta_clicked, checkout_started) leave before the document does.
+        markLeaving();
+        window.location.assign(data.checkoutUrl);
+      }
     },
     onError: (err) => {
       const code = err instanceof ApiError ? err.code : "network";
       trackBilling("checkout_start_failed", { code });
       if (err instanceof ApiError && err.code === "already_subscribed") void qc.invalidateQueries({ queryKey: qk.me() });
       if (err instanceof ApiError && err.code === "payment_update_required" && typeof window !== "undefined") {
+        markLeaving();
         window.location.assign("/api/customer-portal");
       }
     },

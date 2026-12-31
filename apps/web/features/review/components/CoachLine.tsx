@@ -7,13 +7,14 @@
 // and passed the verifier (`v`), with textStatus "ready", or "fallback" for a block that passed while another field
 // fell back to its template. While REVIEW_TEXT is queued (`writing`), the template shows with the mono line "THE COACH
 // IS WRITING…" (aria-live polite); when `review:text_ready` swaps the text in, it fades in (150 ms, `rv-fadein`).
-// With `review-llm-text` on, the summary reports `review_text_viewed` once per text source it showed.
+// With `review-llm-text` on, the summary reports `review_text_viewed` once per page view, with the final source
+// (fix-r29, ../useReviewTextViewed.ts).
 
-import { useEffect, useRef } from "react";
+import { useRef } from "react";
 import type { Sentence, TextStatus } from "@repo/contracts/http/review";
-import { trackCoach } from "@/lib/analytics/coach-events";
 import { useFlag } from "@/lib/flags/client";
 import { useReview } from "../context";
+import { useReviewTextViewed } from "../useReviewTextViewed";
 import { COACH_COPY } from "./ReviewCoach";
 
 function CheckIcon() {
@@ -47,14 +48,14 @@ export function CoachLine({
   // The text fades in only when it changes source after the first paint (the swap), never on load.
   const firstVerified = useRef(verified);
   const swapped = verified !== firstVerified.current;
-  const reported = useRef<string | null>(null);
-  useEffect(() => {
-    if (!llmText || demo || context !== "summary" || sentences.length === 0) return;
-    const source = sentences.every((s) => s.v) ? "llm" : "template";
-    if (reported.current === source) return;
-    reported.current = source;
-    trackCoach("review_text_viewed", { source, verified, surface: "review" });
-  }, [llmText, demo, context, sentences, verified]);
+  // fix-r29: once per page view, with the final source (was: once per source shown, so template then llm).
+  useReviewTextViewed({
+    enabled: llmText && !demo && context === "summary" && sentences.length > 0,
+    surface: "review",
+    source: sentences.length > 0 && sentences.every((s) => s.v) ? "llm" : "template",
+    verified,
+    pending: Boolean(writing),
+  });
   return (
     <div className="rv-coach" data-testid="coach-line" data-verified={verified ? "" : undefined}>
       <span className="rv-av" data-ink="" data-size="28" aria-hidden="true">

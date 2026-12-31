@@ -24,8 +24,12 @@ function ConsentAwareIdentify() {
   const { isLoaded, isSignedIn } = useAuth();
   // The cached viewer, never a request of its own (lib/api/queries/cached-me.ts, FIX-1 / verify-1 plan M1).
   const me = useCachedMe();
-  const ref = isSignedIn ? (me?.user.ref ?? null) : null;
-  const ready = Boolean(isLoaded) && (!isSignedIn || Boolean(me));
+  // fix-r29: a seeded viewer (the (app), onboarding and checkout layouts put qk.me() in the server-rendered cache only
+  // for a signed-in request) is known at hydration; waiting for clerk-js to load left every event before that with
+  // `member_state: "unknown"`. Once Clerk has loaded, its answer decides (a sign-out on this page).
+  const signedIn = isLoaded ? Boolean(isSignedIn) : Boolean(me);
+  const ref = signedIn ? (me?.user.ref ?? null) : null;
+  const ready = me ? true : Boolean(isLoaded) && !isSignedIn;
   usePosthogIdentity(ref, memberStateOf(me?.entitlement), ready);
   return null;
 }

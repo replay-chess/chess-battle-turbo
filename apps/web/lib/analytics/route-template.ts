@@ -8,7 +8,8 @@
 //   ref-looking words (a digit and 6+ characters, or 20+ characters) become `[id]` too. The unit test checks it never
 //   keeps a segment P1's rule hides.
 // - `notFoundTemplateOf` (the 404's `path_template`): a missing page's path is whatever someone typed or linked, so only
-//   its first segment (the site section) is kept, and only when it is such a word; everything after it is `[id]`.
+//   its first segment (the site section) is kept, and only when it is a section of the site (fix-r29: `/[unknown]`
+//   otherwise); everything after it is `[id]`.
 
 /** Families whose second segment is an id, a ref or a slug (P1's list). */
 const DYNAMIC_FAMILIES: ReadonlySet<string> = new Set([
@@ -47,9 +48,29 @@ export function routeTemplateOf(pathname: string): string {
   return `/${parts.map((seg, i) => (hidden(seg, i) ? "[id]" : seg)).join("/")}`;
 }
 
-/** A missing page: the section only, `/u/jane-doe` → `/u/[id]`, `/blog/a/b` → `/blog/[id]/[id]`. */
+/**
+ * The site's own first path segments (the app/ directory's top-level routes). A 404's first segment is kept only when
+ * it is one of these; anything else is something a visitor typed or an old link, never a route of ours.
+ */
+export const KNOWN_SECTIONS: ReadonlySet<string> = new Set([
+  "about", "admin", "analysis", "api", "blog", "careers", "challenge", "checkout", "coach", "community", "contact",
+  "cookies", "dev", "docs", "email", "game", "games", "help", "home", "how-we-grade", "join", "join-tournament", "learn",
+  "legends", "licenses", "maintenance", "membership", "offline", "og", "onboarding", "openings", "p", "play", "position",
+  "practice", "press", "pricing", "privacy", "profile", "queue", "r", "reset-password", "review", "s", "settings",
+  "sign-in", "sign-out", "sign-up", "t", "terms", "tournament", "tournaments", "train", "u",
+]); // prettier-ignore
+
+/** The fixed template of a 404 outside every section of the site. */
+export const UNKNOWN_PATH_TEMPLATE = "/[unknown]";
+
+/**
+ * A missing page: the section only, `/u/jane-doe` → `/u/[id]`, `/blog/a/b` → `/blog/[id]/[id]`. fix-r29: a path whose
+ * first segment is not a section of the site is `/[unknown]`, whatever it is (`/nope` used to leave the browser as
+ * typed: any short lower-case word was kept, and a typed word can be a name).
+ */
 export function notFoundTemplateOf(pathname: string): string {
   const parts = segmentsOf(pathname);
   if (parts.length === 0) return "/";
-  return `/${parts.map((seg, i) => (i === 0 && STATIC_SEGMENT.test(seg) ? seg : "[id]")).join("/")}`;
+  if (!KNOWN_SECTIONS.has(parts[0]!)) return UNKNOWN_PATH_TEMPLATE;
+  return `/${parts.map((seg, i) => (i === 0 ? seg : "[id]")).join("/")}`;
 }

@@ -27,3 +27,12 @@ export async function probeReachability(fetchImpl: typeof fetch = fetch): Promis
   const body: unknown = await res.json().catch(() => null);
   return reachabilityOf(res.status, body);
 }
+
+/**
+ * fix-r29: whether the offline view opened after a real failure. The service worker serves this document in place of
+ * a page it could not fetch (the address stays that page's), and the browser may say it is offline. Opened at
+ * `/offline` itself while the browser is online, nothing has failed yet: only a failed check makes it an offline period.
+ */
+export function wasOfflineAtOpen(navigatorOnline: boolean, pathname: string): boolean {
+  return !navigatorOnline || pathname !== "/offline";
+}
