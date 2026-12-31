@@ -44,7 +44,7 @@ import type { UserRooms } from "../server/rooms";
 import { AbortLimiter } from "./abortLimiter";
 import { Bucket, initialsOf, type Entry } from "./bucket";
 import { ColorHistory } from "./colorHistory";
-import { QUEUE_METRICS, QUEUE_SIZE_EVERY_MS, captureQueueEvent, sampleWait, type WaitOutcome } from "./metrics";
+import { QUEUE_METRICS, QUEUE_SIZE_EVERY_MS, captureQueueEvent, captureQueueLeft, sampleWait, type LeftOutcome, type WaitOutcome } from "./metrics";
 import { prewarmDue } from "./prewarm";
 import { isBudgetExceeded, type QueueStore } from "./store";
 
@@ -215,6 +215,8 @@ export class Matchmaker {
         return this.ack(previous, bucket.key);
       }
       this.removeEntry(userRef);
+      // fix-r28: a search replaced by one in ANOTHER bucket ended (the same bucket is the same search, carried over).
+      if (previous.bucketKey !== bucket.key) this.left(previous, "cancelled", now - previous.joinedAt);
     }
 
     const entry: Entry = {
@@ -268,6 +270,16 @@ export class Matchmaker {
       waited_ms: Math.max(0, now - joinedAt),
       waiting: b.size,
     });
+    // fix-r28: one `queue_joined_server` per search, never for one carried over (a reconnect, another tab, `since`).
+    if (joinedAt === now && !(previous && previous.bucketKey === bucket.key)) {
+      captureQueueEvent(deps.telemetry, deps.appEnv, "queue_joined_server", userRef, {
+        pool: bucket.group,
+        tc: preset,
+        position_mode: bucket.start === "legend" ? "legend" : "start",
+        rating_bucket: Math.min(4_000, Math.max(0, Math.floor(entry.rating / 100) * 100)),
+        provisional: entry.provisional,
+      });
+    }
     return this.ack(entry, bucket.key);
   }
 
@@ -276,7 +288,9 @@ export class Matchmaker {
     const entry = this.entryOf(userRef);
     if (entry && entry.socketId === socket.id && !entry.pairing) {
       this.removeEntry(userRef);
-      sampleWait(this.deps.metrics, this.deps.now() - entry.joinedAt, entry.group, "cancelled");
+      const waited = this.deps.now() - entry.joinedAt;
+      sampleWait(this.deps.metrics, waited, entry.group, "cancelled");
+      this.left(entry, "cancelled", waited);
     }
     return { ok: true };
   }
@@ -393,7 +407,9 @@ export class Matchmaker {
     if (!e || e.pairing) return false;
     this.removeEntry(userRef);
     this.emitTo(e, "queue:moved", {});
-    sampleWait(this.deps.metrics, this.deps.now() - e.joinedAt, e.group, "cancelled");
+    const waited = this.deps.now() - e.joinedAt;
+    sampleWait(this.deps.metrics, waited, e.group, "cancelled");
+    this.left(e, "cancelled", waited);
     return true;
   }
 
@@ -527,7 +543,14 @@ export class Matchmaker {
   private dropForLiveGame(e: Entry, liveRef: string): void {
     if (this.entryOf(e.userRef) === e) this.removeEntry(e.userRef);
     this.emitTo(e, "game:error", { ref: liveRef, code: "already_in_game", message: IN_GAME_MESSAGE });
-    sampleWait(this.deps.metrics, this.deps.now() - e.joinedAt, e.group, "cancelled");
+    const waited = this.deps.now() - e.joinedAt;
+    sampleWait(this.deps.metrics, waited, e.group, "cancelled");
+    this.left(e, "cancelled", waited);
+  }
+
+  /** fix-r28: `queue_left_server` for a member whose search ended (every exit goes through here, once per entry). */
+  private left(e: Entry, outcome: LeftOutcome, waitMs: number): void {
+    captureQueueLeft(this.deps.telemetry, this.deps.appEnv, e, outcome, waitMs);
   }
 
   private removeEntry(userRef: string): Entry | null {
@@ -585,6 +608,7 @@ export class Matchmaker {
       if (!e.connected && !e.pairing && e.disconnectedAt !== null && now - e.disconnectedAt >= cfg.DISCONNECT_GRACE_MS) {
         this.removeEntry(e.userRef);
         sampleWait(this.deps.metrics, now - e.joinedAt, e.group, "disconnected");
+        this.left(e, "disconnected", now - e.joinedAt);
       }
     }
     const live = this.buckets.get(key);
@@ -618,6 +642,7 @@ export class Matchmaker {
         this.removeEntry(effect.e.userRef);
         this.emitTo(effect.e, "queue:timeout", { searchedMs: effect.searchedMs, poolKey: effect.e.bucketKey });
         sampleWait(this.deps.metrics, effect.searchedMs, effect.e.group, "timeout");
+        this.left(effect.e, "timeout", effect.searchedMs);
         this.deps.log.info("queue: search timed out", {
           op: "queue_timeout",
           user: effect.e.userRef,
@@ -768,6 +793,8 @@ export class Matchmaker {
     for (const e of [a, b]) {
       if (this.entryOf(e.userRef) === e) this.removeEntry(e.userRef);
       sampleWait(deps.metrics, createdAt - e.joinedAt, e.group, "matched", merged);
+      // fix-r28: one `matched` per member (`queue_matched` and `game_created` below stay one per pair / per game).
+      this.left(e, "matched", createdAt - e.joinedAt);
     }
     if (created.rated) {
       this.colors.record(white.userRef, "w");
@@ -851,6 +878,7 @@ export class Matchmaker {
       if (this.entryOf(e.userRef) === e) this.removeEntry(e.userRef);
       this.emitTo(e, "game:error", { ref, code: "internal", message: CREATE_FAILED_MESSAGE });
       sampleWait(this.deps.metrics, now - e.joinedAt, e.group, "error" satisfies WaitOutcome);
+      this.left(e, "error", now - e.joinedAt);
     }
     this.deps.log.error("queue: gave up on a pair", { reason });
   }

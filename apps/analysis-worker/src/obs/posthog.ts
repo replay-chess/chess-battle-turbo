@@ -94,6 +94,8 @@ export function createProductEvents(
     host: config.host,
     flushAt: options.flushAt ?? 20,
     flushInterval: options.flushIntervalMs ?? POSTHOG_FLUSH_INTERVAL_MS,
+    // fix-r28: server events carry the worker's address, never a person's: no GeoIP lookup (the web sets the same).
+    disableGeoip: true,
     ...(untracedFetch ? { fetch: untracedFetch } : {}),
   });
   client.on("error", (error: unknown) => log.warn("posthog delivery failed", { error }));

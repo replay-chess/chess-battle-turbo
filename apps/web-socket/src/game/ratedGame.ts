@@ -155,6 +155,11 @@ export function cachedAfter(side: RatedSide, u: RatingUpdate, endedAt: number): 
   };
 }
 
+/** The person property `rating_band_<pool>` (fix-r28): the 200-wide band of a rating (1184 → 1000), clamped to 0…4000. */
+export function ratingBandOf(rating: number): number {
+  return Math.min(4_000, Math.max(0, Math.floor(rating / 200) * 200));
+}
+
 /** `rating_changed.before_bucket`: the 100-wide bucket of a rating (1184 → 1100), clamped to 0…4000. */
 export function ratingBucketOf(rating: number): number {
   return Math.min(4_000, Math.max(0, Math.floor(rating / 100) * 100));

@@ -31,9 +31,42 @@ export function sampleWait(metrics: Metrics, ms: number, group: QueueGroup, outc
 export function captureQueueEvent(
   telemetry: Telemetry,
   appEnv: string,
-  event: "queue_matched" | "queue_no_show" | "game_created" | "rating_changed" | "ratings_repaired",
+  event:
+    | "queue_matched"
+    | "queue_no_show"
+    | "game_created"
+    | "rating_changed"
+    | "ratings_repaired"
+    | "queue_joined_server"
+    | "queue_left_server",
   distinctId: string,
   props: Record<string, string | number | boolean | null>,
+  /** PostHog person properties (`$set`): enums and bands only. */
+  person?: Record<string, string | number | boolean>,
 ): void {
-  telemetry.capture(event, distinctId, { app_env: appEnv, ...props });
+  telemetry.capture(event, distinctId, { app_env: appEnv, ...props, ...(person ? { $set: person } : {}) });
+}
+
+/** How a search ended, as `queue_left_server.outcome` (fix-r28): a search that moved to another tab or bucket was cancelled. */
+export type LeftOutcome = "matched" | "cancelled" | "timeout" | "disconnected" | "error";
+
+/**
+ * `queue_left_server` (fix-r28): one per member whose search ended, whatever ended it. `wait_ms` is capped at the
+ * registry's day; `widen_step` 0 = the range never widened.
+ */
+export function captureQueueLeft(
+  telemetry: Telemetry,
+  appEnv: string,
+  entry: { userRef: string; group: QueueGroup; preset: string; widenedSent?: boolean; widenStep?: number },
+  outcome: LeftOutcome,
+  waitMs: number,
+): void {
+  captureQueueEvent(telemetry, appEnv, "queue_left_server", entry.userRef, {
+    pool: entry.group,
+    tc: entry.preset,
+    outcome,
+    wait_ms: Math.min(86_400_000, Math.max(0, Math.round(waitMs))),
+    // game-core: an absent step counts as 1 once the range has widened.
+    widen_step: Math.min(100, Math.max(0, entry.widenStep ?? (entry.widenedSent ? 1 : 0))),
+  });
 }

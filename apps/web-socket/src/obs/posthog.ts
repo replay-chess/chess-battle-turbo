@@ -25,6 +25,8 @@ export function createPostHogTelemetry(
     host: config.host,
     flushAt: options.flushAt ?? 20,
     flushInterval: options.flushIntervalMs ?? 10_000,
+    // fix-r28: server events carry the server's address, never a person's: no GeoIP lookup (the web sets the same).
+    disableGeoip: true,
   });
   client.on("error", (error: unknown) => log.warn("posthog delivery failed", { err: String(error) }));
   return {

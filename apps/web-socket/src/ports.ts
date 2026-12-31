@@ -85,7 +85,8 @@ export function createMemoryMetrics(): Metrics & { counts: Map<string, number>; 
 }
 
 // ── Product telemetry (PostHog server events, plan 10.1) ─────────────────────────────────────────────────────
-export type TelemetryProps = Record<string, string | number | boolean | null>;
+/** Flat values, plus PostHog's person properties under `$set` (fix-r28: enums and bands only). */
+export type TelemetryProps = Record<string, string | number | boolean | null | Record<string, string | number | boolean>>;
 
 export interface Telemetry {
   /** `distinctId` = the user's ref. Properties never carry FEN, PGN or move text. */
