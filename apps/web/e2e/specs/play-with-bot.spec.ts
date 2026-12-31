@@ -1,13 +1,13 @@
 import { test, expect, ChessBoardHelper } from "../fixtures";
+import { clickBotStart } from "../fixtures/play-start";
 
 test.describe("Play with Bot", () => {
   test("should start an AI game, play moves, and resign", async ({ playerE }) => {
     const page = playerE.page;
     const board = new ChessBoardHelper(page);
 
-    // Navigate to /play — AI mode is selected by default
-    await page.goto("/play");
-    await page.locator('[data-testid="start-game-button"]').click();
+    // /play: the legacy page (AI mode by default) or the hub's Bot tab (play-hub-v3 on)
+    await clickBotStart(page);
 
     // Wait for redirect to game page
     await page.waitForURL(/\/game\//, { timeout: 60_000, waitUntil: "commit" });

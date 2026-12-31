@@ -1,0 +1,302 @@
+{
+ "note": "The answer is cut by max_tokens: finish_reason length.",
+ "status": 200,
+ "headers": {
+  "x-generation-id": "{{id}}"
+ },
+ "stream": [
+  {
+   "data": {
+    "id": "{{id}}",
+    "object": "chat.completion.chunk",
+    "created": "{{created}}",
+    "model": "{{model}}",
+    "provider": "{{provider}}",
+    "choices": [
+     {
+      "index": 0,
+      "delta": {
+       "role": "assistant",
+       "content": "The f-file "
+      },
+      "finish_reason": null,
+      "native_finish_reason": null,
+      "logprobs": null
+     }
+    ]
+   }
+  },
+  {
+   "data": {
+    "id": "{{id}}",
+    "object": "chat.completion.chunk",
+    "created": "{{created}}",
+    "model": "{{model}}",
+    "provider": "{{provider}}",
+    "choices": [
+     {
+      "index": 0,
+      "delta": {
+       "role": "assistant",
+       "content": "is open "
+      },
+      "finish_reason": null,
+      "native_finish_reason": null,
+      "logprobs": null
+     }
+    ]
+   }
+  },
+  {
+   "data": {
+    "id": "{{id}}",
+    "object": "chat.completion.chunk",
+    "created": "{{created}}",
+    "model": "{{model}}",
+    "provider": "{{provider}}",
+    "choices": [
+     {
+      "index": 0,
+      "delta": {
+       "role": "assistant",
+       "content": "and Black’s "
+      },
+      "finish_reason": null,
+      "native_finish_reason": null,
+      "logprobs": null
+     }
+    ]
+   }
+  },
+  {
+   "data": {
+    "id": "{{id}}",
+    "object": "chat.completion.chunk",
+    "created": "{{created}}",
+    "model": "{{model}}",
+    "provider": "{{provider}}",
+    "choices": [
+     {
+      "index": 0,
+      "delta": {
+       "role": "assistant",
+       "content": "bishop on "
+      },
+      "finish_reason": null,
+      "native_finish_reason": null,
+      "logprobs": null
+     }
+    ]
+   }
+  },
+  {
+   "data": {
+    "id": "{{id}}",
+    "object": "chat.completion.chunk",
+    "created": "{{created}}",
+    "model": "{{model}}",
+    "provider": "{{provider}}",
+    "choices": [
+     {
+      "index": 0,
+      "delta": {
+       "role": "assistant",
+       "content": "f5 is "
+      },
+      "finish_reason": null,
+      "native_finish_reason": null,
+      "logprobs": null
+     }
+    ]
+   }
+  },
+  {
+   "data": {
+    "id": "{{id}}",
+    "object": "chat.completion.chunk",
+    "created": "{{created}}",
+    "model": "{{model}}",
+    "provider": "{{provider}}",
+    "choices": [
+     {
+      "index": 0,
+      "delta": {
+       "role": "assistant",
+       "content": "loose. Take "
+      },
+      "finish_reason": null,
+      "native_finish_reason": null,
+      "logprobs": null
+     }
+    ]
+   }
+  },
+  {
+   "data": {
+    "id": "{{id}}",
+    "object": "chat.completion.chunk",
+    "created": "{{created}}",
+    "model": "{{model}}",
+    "provider": "{{provider}}",
+    "choices": [
+     {
+      "index": 0,
+      "delta": {
+       "role": "assistant",
+       "content": "it first "
+      },
+      "finish_reason": null,
+      "native_finish_reason": null,
+      "logprobs": null
+     }
+    ]
+   }
+  },
+  {
+   "data": {
+    "id": "{{id}}",
+    "object": "chat.completion.chunk",
+    "created": "{{created}}",
+    "model": "{{model}}",
+    "provider": "{{provider}}",
+    "choices": [
+     {
+      "index": 0,
+      "delta": {
+       "role": "assistant",
+       "content": "with Rxf5, "
+      },
+      "finish_reason": null,
+      "native_finish_reason": null,
+      "logprobs": null
+     }
+    ]
+   }
+  },
+  {
+   "data": {
+    "id": "{{id}}",
+    "object": "chat.completion.chunk",
+    "created": "{{created}}",
+    "model": "{{model}}",
+    "provider": "{{provider}}",
+    "choices": [
+     {
+      "index": 0,
+      "delta": {
+       "role": "assistant",
+       "content": "then bring "
+      },
+      "finish_reason": null,
+      "native_finish_reason": null,
+      "logprobs": null
+     }
+    ]
+   }
+  },
+  {
+   "data": {
+    "id": "{{id}}",
+    "object": "chat.completion.chunk",
+    "created": "{{created}}",
+    "model": "{{model}}",
+    "provider": "{{provider}}",
+    "choices": [
+     {
+      "index": 0,
+      "delta": {
+       "role": "assistant",
+       "content": "the queen"
+      },
+      "finish_reason": null,
+      "native_finish_reason": null,
+      "logprobs": null
+     }
+    ]
+   }
+  },
+  {
+   "data": {
+    "id": "{{id}}",
+    "object": "chat.completion.chunk",
+    "created": "{{created}}",
+    "model": "{{model}}",
+    "provider": "{{provider}}",
+    "choices": [
+     {
+      "index": 0,
+      "delta": {
+       "role": "assistant",
+       "content": ""
+      },
+      "finish_reason": "length",
+      "native_finish_reason": "max_tokens",
+      "logprobs": null
+     }
+    ],
+    "usage": {
+     "prompt_tokens": 2001,
+     "completion_tokens": 24,
+     "total_tokens": 2025,
+     "cost": "{{cost}}",
+     "is_byok": false,
+     "prompt_tokens_details": {
+      "cached_tokens": 0,
+      "cache_write_tokens": 0,
+      "audio_tokens": 0
+     },
+     "cost_details": {
+      "upstream_inference_cost": null
+     },
+     "completion_tokens_details": {
+      "reasoning_tokens": 0,
+      "image_tokens": 0
+     }
+    }
+   }
+  },
+  {
+   "done": true
+  }
+ ],
+ "json": {
+  "id": "{{id}}",
+  "provider": "{{provider}}",
+  "model": "{{model}}",
+  "object": "chat.completion",
+  "created": "{{created}}",
+  "choices": [
+   {
+    "logprobs": null,
+    "finish_reason": "length",
+    "native_finish_reason": "max_tokens",
+    "index": 0,
+    "message": {
+     "role": "assistant",
+     "content": "The f-file is open and Black’s bishop on f5 is loose. Take it first with Rxf5, then bring the queen",
+     "refusal": null,
+     "reasoning": null
+    }
+   }
+  ],
+  "usage": {
+   "prompt_tokens": 2001,
+   "completion_tokens": 24,
+   "total_tokens": 2025,
+   "cost": "{{cost}}",
+   "is_byok": false,
+   "prompt_tokens_details": {
+    "cached_tokens": 0,
+    "cache_write_tokens": 0,
+    "audio_tokens": 0
+   },
+   "cost_details": {
+    "upstream_inference_cost": null
+   },
+   "completion_tokens_details": {
+    "reasoning_tokens": 0,
+    "image_tokens": 0
+   }
+  }
+ }
+}

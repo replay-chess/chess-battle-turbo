@@ -3,6 +3,7 @@ export {
   getMatchStatus,
   cancelMatchRequest,
   cleanupExpiredEntries,
+  AlreadyInGameError,
 } from "./matchmaking.service";
 
 export {

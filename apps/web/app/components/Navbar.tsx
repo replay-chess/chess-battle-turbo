@@ -4,7 +4,7 @@ import React from "react";
 import { cn } from "@/lib/utils";
 import Image from "next/image";
 import Link from "next/link";
-import { SignedIn, SignedOut, SignInButton, UserButton } from "@clerk/nextjs";
+import { Show, SignInButton, UserButton } from "@clerk/nextjs";
 import { useRouter } from "next/navigation";
 import { CreditCard, Receipt, Shield, Swords, User } from "lucide-react";
 import { usePWAInstall } from "@/lib/hooks";
@@ -12,17 +12,28 @@ import { InstallAppPopover } from "./InstallAppPopover";
 import { NavbarTournaments } from "./NavbarTournaments";
 import { Breadcrumbs } from "./Breadcrumbs";
 import { useUserStore } from "@/lib/stores";
+import { useHydrated } from "@/lib/hooks/useHydrated";
+import { billingPortalAvailable } from "@/lib/stores/user-store-rules";
 
 export const Navbar = ({ breadcrumbLabel }: { breadcrumbLabel?: string }) => {
   const router = useRouter();
-  const { canInstall, isInstalled, isIOS, install } = usePWAInstall();
 
-  const user = useUserStore((s) => s.user);
-  const subscription = useUserStore((s) => s.subscription);
+  // fix-r19 (React #418 on /settings/connected for non-members, whose page uses this Navbar): the store rehydrates from
+  // localStorage synchronously on the client, so the hydration render had the persisted user (Profile, Admin, billing
+  // links) while the server HTML had none. Its values are used only after hydration, so both first renders agree.
+  const hydrated = useHydrated();
+  // (The install prompt can arrive before hydration, which made `canInstall` differ the same way.)
+  const { canInstall, isInstalled, isIOS, install } = usePWAInstall();
+  const storedUser = useUserStore((s) => s.user);
+  const storedSubscription = useUserStore((s) => s.subscription);
+  const user = hydrated ? storedUser : null;
+  const subscription = hydrated ? storedSubscription : null;
 
   const userReferenceId = user?.referenceId ?? null;
   const isAdmin = user?.role === "ADMIN";
   const hasMembership = Boolean(subscription?.subscriptionId || subscription?.entitled);
+  // Manage Billing only when the portal route has a provider customer to open (tester F1; the shell menu's rule).
+  const hasBillingPortal = billingPortalAvailable(subscription);
 
   const handlePlayClick = () => {
     if (useUserStore.getState().user !== null) {
@@ -36,6 +47,7 @@ export const Navbar = ({ breadcrumbLabel }: { breadcrumbLabel?: string }) => {
     <>
       <nav
         aria-label="Main navigation"
+        data-testid="marketing-navbar"
         className={cn(
           "fixed top-0 left-0 right-0 w-full z-50",
           "flex justify-between items-center",
@@ -72,7 +84,6 @@ export const Navbar = ({ breadcrumbLabel }: { breadcrumbLabel?: string }) => {
 
         <div className="hidden items-center gap-5 md:flex">
           {[
-            { label: "Try", href: "/try" },
             { label: "Learn", href: "/learn/openings" },
             { label: "Blog", href: "/blog" },
             { label: "Pricing", href: "/pricing" },
@@ -90,7 +101,7 @@ export const Navbar = ({ breadcrumbLabel }: { breadcrumbLabel?: string }) => {
         {/* Right Side Actions */}
         <div className="flex items-center gap-3">
           {/* Install App Popover - only show if can install and not already installed */}
-          {canInstall && !isInstalled && (
+          {hydrated && canInstall && !isInstalled && (
             <InstallAppPopover isIOS={isIOS} onInstall={install} />
           )}
 
@@ -114,7 +125,8 @@ export const Navbar = ({ breadcrumbLabel }: { breadcrumbLabel?: string }) => {
             </span>
           </button>
 
-          <SignedOut>
+          {/* Clerk Core 3: <Show when="signed-out"> / <Show when="signed-in"> replace <SignedOut> / <SignedIn>. */}
+          <Show when="signed-out">
             <SignInButton>
               <button
                 className={cn(
@@ -134,9 +146,9 @@ export const Navbar = ({ breadcrumbLabel }: { breadcrumbLabel?: string }) => {
                 </span>
               </button>
             </SignInButton>
-          </SignedOut>
+          </Show>
 
-          <SignedIn>
+          <Show when="signed-in">
             <NavbarTournaments />
             {isAdmin && (
               <Link
@@ -183,8 +195,8 @@ export const Navbar = ({ breadcrumbLabel }: { breadcrumbLabel?: string }) => {
                 appearance={{
                   variables: {
                     colorBackground: "var(--cb-bg)",
-                    colorText: "var(--cb-text)",
-                    colorTextSecondary: "var(--cb-text-secondary)",
+                    colorForeground: "var(--cb-text)",
+                    colorMutedForeground: "var(--cb-text-secondary)",
                     colorPrimary: "var(--cb-text)",
                     colorNeutral: "var(--cb-text-muted)",
                     colorDanger: "#ef4444",
@@ -260,7 +272,7 @@ export const Navbar = ({ breadcrumbLabel }: { breadcrumbLabel?: string }) => {
                         : "/pricing"
                     }
                   />
-                  {hasMembership && (
+                  {hasMembership && hasBillingPortal && (
                     <UserButton.Action
                       label="Manage Billing"
                       labelIcon={<Receipt className="w-4 h-4" />}
@@ -270,7 +282,7 @@ export const Navbar = ({ breadcrumbLabel }: { breadcrumbLabel?: string }) => {
                 </UserButton.MenuItems>
               </UserButton>
             </div>
-          </SignedIn>
+          </Show>
         </div>
       </nav>
       <Breadcrumbs currentLabel={breadcrumbLabel} />

@@ -1,0 +1,388 @@
+/*
+ * The v3 game screen (P2 plan 4.2–4.4; boards V3Game*, V3iPhoneGame*, V3iPadPGame*). Sizes come from BoardStage
+ * (components/layout/board-stage.css); this file styles the bars, panel, zones, move list, offer bars, toasts and
+ * the phone control bar with the DS tokens. Mode switches use the same container queries as BoardStage, so the
+ * side panel (desktop, iPad landscape) and the stack layout (phones, iPad portrait) never need JS to pick.
+ * No transition-all; only opacity/transform animate; everything respects prefers-reduced-motion (plan 4.6.4).
+ */
+@layer components {
+  /* ── a game hides the phone tab bar (the control bar replaces it; plan 4.2). Fallback for (app)/layout passing
+        hideTabBar; selectors are 0,3,0+ so they beat viewport.css's slot rules. ── */
+  .rc-vs.rc-vs:has([data-rc-game]) { --tabbar: 0px; }
+  .rc-vs:has([data-rc-game]) > .rc-vs__tab { display: none !important; }
+
+  .g-lbl { font: 500 0.6875rem/1.3 var(--font-geist-mono, ui-monospace), ui-monospace, monospace; letter-spacing: 0.12em; text-transform: uppercase; color: var(--cb-text-soft); }
+  .g-mono { font-family: var(--font-geist-mono, ui-monospace), ui-monospace, monospace; font-variant-numeric: tabular-nums; }
+  .g-serif { font-family: var(--font-instrument-serif, "Instrument Serif"), Georgia, serif; font-weight: 400; letter-spacing: -0.01em; }
+  .g-soft { color: var(--cb-text-soft); }
+  .g-body { margin: 0; font-size: 0.8125rem; color: var(--cb-text-soft); }
+
+  .g-root { display: contents; }
+
+  /* ── player bar ── */
+  .g-pchip { display: flex; align-items: center; gap: 10px; min-width: 0; width: 100%; height: 100%; box-sizing: border-box; border-color: transparent; border-style: solid; border-width: 0; container: g-pchip / inline-size; }
+  .g-pchip[data-pos="top"] { border-bottom-width: 2px; }
+  .g-pchip[data-pos="bottom"] { border-top-width: 2px; }
+  .g-pchip[data-active] { border-color: var(--cb-accent); }
+  .g-pchip[data-dim] { opacity: 0.55; }
+  .g-nm { display: flex; flex-direction: column; flex: 1 1 auto; min-width: 0; line-height: 1.25; }
+  .g-nm > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  /* fix-r5 F12: the name line is a row: the name never under ~8 characters, the "as …" part shrinks first. */
+  .g-nm > .g-nm__line { display: flex; align-items: baseline; min-width: 0; overflow: hidden; }
+  .g-nm__name { flex: 0 1 auto; min-width: min(8ch, 100%); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .g-nm__rating { flex: none; white-space: nowrap; }
+  .g-nm__as { flex: 0 100 auto; min-width: 0; overflow: hidden; white-space: nowrap; display: flex; flex-wrap: wrap; align-items: baseline; height: 1.25em; }
+  .g-nm__as-gap { flex: 0 0 0; width: 0; }
+  .g-nm__as-gap::before { content: "\200b"; }
+  .g-nm__as-t { flex: none; white-space: nowrap; }
+  /* fix-r6 (staging 6065f6db m2: at 700 × 440, Result sheet closed, a 209 px bar showed the rating as "27" behind the
+     LOST tag): on a bar too narrow for avatar, name, rating, tag and clock, the decorative avatar goes, the clock
+     narrows and the name gives way before the rating, which is never cut. */
+  @container g-pchip (width < 300px) {
+    /* !important: the avatar's own display is a Tailwind utility (`inline-flex`), whose layer wins over this one, so
+       the avatar never went and the name kept only ~89 px of a 248 px bar (fix-r8 A9, staging 59201199 at 600 × 440:
+       "TestPool24 …"). */
+    .g-pchip > [data-variant]:first-child { display: none !important; }
+    /* fix-r7 (staging run 9, 700 × 440: "TestPool2…"): the WON / LOST tag gives way before the name; the result card
+       beside the board says the same, so on a bar this narrow the name stays whole. */
+    .g-pchip > .g-tag { display: none; }
+    .g-pchip .g-nm__name { min-width: 0; }
+    .g-pchip .g-clk { min-width: 64px; padding-inline: 6px; }
+  }
+  .g-sub { font-size: 0.75rem; color: var(--cb-text-soft); }
+  .g-sub[data-tone="warn"] { color: var(--cb-warn); }
+  .g-tag { display: inline-flex; align-items: center; padding: 2px 6px; border: 1px solid currentColor; font: 500 0.625rem/1.4 var(--font-geist-mono, ui-monospace), ui-monospace, monospace; letter-spacing: 0.12em; text-transform: uppercase; white-space: nowrap; }
+  .g-tag[data-tone="win"] { color: var(--cb-good); }
+  .g-tag[data-tone="loss"] { color: var(--cb-bad); }
+  .g-tag[data-tone="draw"] { color: var(--cb-text-soft); }
+
+  .g-clk { flex: none; font: 500 1.25rem/1.3 var(--font-geist-mono, ui-monospace), ui-monospace, monospace; font-variant-numeric: tabular-nums; text-align: center; box-sizing: border-box; min-width: 84px; padding: 4px 10px; border: 1px solid var(--cb-border-strong); background: var(--cb-surface); color: var(--cb-text); transition: background-color 200ms, color 200ms; }
+  .g-clk[data-idle] { color: var(--cb-text-soft); }
+  /* fix-r6 (staging m3): a bot clock before the device's journal resumed: its value is not known yet, so no digits. */
+  .g-clk[data-pending] { color: transparent !important; }
+  .g-clk[data-tone="zero"] { color: var(--cb-bad); border-color: color-mix(in srgb, var(--cb-bad) 50%, transparent); }
+  .g-clk[data-running] { background: var(--cb-accent); border-color: var(--cb-accent); color: var(--cb-accent-fg, #fff); }
+  .g-clk[data-running][data-tone="amber"] { background: var(--cb-warn); border-color: var(--cb-warn); color: #fff; }
+  .g-clk[data-running][data-tone="red"] { background: var(--cb-bad); border-color: var(--cb-bad); color: #fff; }
+
+  .g-ringchip { flex: none; display: inline-flex; align-items: center; gap: 6px; padding: 2px 8px 2px 2px; border: 1px solid color-mix(in srgb, var(--cb-warn) 45%, transparent); background: var(--cb-surface); color: var(--cb-warn); font: 500 0.75rem var(--font-geist-mono, ui-monospace), ui-monospace, monospace; }
+
+  .g-dotp { display: inline-block; width: 7px; height: 7px; border-radius: 9999px; background: currentColor; margin-right: 6px; vertical-align: 1px; animation: g-pulse 1.2s ease-in-out infinite; }
+  @keyframes g-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.25; } }
+  .g-sk { background: var(--cb-fill); position: relative; overflow: hidden; display: block; }
+  .g-sk::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, var(--cb-skeleton-shine, rgba(255,255,255,0.7)), transparent); transform: translateX(-100%); animation: g-shine 1.6s ease-in-out infinite; }
+  @keyframes g-shine { to { transform: translateX(100%); } }
+
+  /* ── ring countdowns ── */
+  .g-ring { transform: rotate(-90deg); transform-origin: 18px 18px; }
+  .g-ring circle { fill: none; stroke-width: 3; }
+  .g-ring .g-ring__track { stroke: var(--cb-border); }
+  .g-ring .g-ring__bar { stroke: var(--cb-accent); transition: stroke-dashoffset 200ms linear; }
+  .g-ring[data-tone="warn"] .g-ring__bar { stroke: var(--cb-warn); }
+  .g-big5 { display: inline-block; transform-origin: left center; animation: g-big 1s ease-in-out infinite; color: var(--cb-bad); }
+  @keyframes g-big { 0% { transform: scale(1); } 20% { transform: scale(1.08); } 100% { transform: scale(1); } }
+
+  /* ── board area ── */
+  .g-boardarea { position: relative; width: 100%; height: 100%; }
+  /* The typed move input (plan 4.5.1): visually hidden until focused (board.css), then a strip over the board's
+     bottom edge, so focusing it never changes the board's size (one viewport, plan 4.2). */
+  .g-boardarea .rc-bd-moveinput:focus-within {
+    position: absolute; left: 0; right: 0; bottom: 0; z-index: 3;
+    padding: 8px; background: var(--cb-surface); border-top: 1px solid var(--cb-border-strong);
+  }
+  /* In-game chips (InGameChips): the top of the panel, where V3Maintenance `in_game` puts the restart notice (page
+     top right, over the panel); in flow, so they never cover the board, the clocks or the zone under them (they
+     used to sit over the board's top-right squares: dev recheck 2026-11-12). Stack mode: the top of the strip. */
+  .g-chips { flex: none; display: flex; flex-direction: column; gap: 6px; padding: 8px 8px 0; }
+  .g-chip { display: flex; align-items: center; gap: 8px; padding: 6px 10px; max-width: 100%; background: var(--cb-surface); border: 1px solid var(--cb-border-strong); box-shadow: var(--cb-shadow-pop, 0 6px 20px rgba(0,0,0,0.10)); font-size: 0.8125rem; line-height: 1.35; }
+  .g-chip[data-tone="warn"] { border-color: color-mix(in srgb, var(--cb-warn) 45%, transparent); }
+  .g-chip[data-tone="good"] { border-color: color-mix(in srgb, var(--cb-good) 45%, transparent); }
+  .g-spin { display: inline-block; width: 14px; height: 14px; flex: none; box-sizing: border-box; border: 2px solid currentColor; border-right-color: transparent; border-radius: 9999px; animation: g-spin 0.8s linear infinite; }
+  @keyframes g-spin { to { transform: rotate(360deg); } }
+
+  /* ── panel ── */
+  .g-side { position: relative; display: flex; flex-direction: column; min-height: 0; height: 100%; width: 100%; box-sizing: border-box; background: var(--cb-surface); border: 1px solid var(--cb-border); }
+  .g-head { flex: none; padding: 8px 14px; display: flex; justify-content: space-between; align-items: center; gap: 8px; min-height: 36px; box-sizing: border-box; border-bottom: 1px solid var(--cb-border); }
+  .g-head > :first-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  .g-head > :last-child { white-space: nowrap; }
+  .g-zone { flex: none; padding: 12px 14px; border-bottom: 1px solid var(--cb-border); display: flex; flex-direction: column; gap: 10px; }
+  .g-zone[data-variant="soft"] { background: var(--cb-bg); }
+  .g-zone[data-variant="row"] { flex-direction: row; align-items: center; justify-content: space-between; gap: 12px; }
+  .g-zone[data-variant="dark"] { flex-direction: row; align-items: center; justify-content: space-between; background: var(--cb-accent); color: var(--cb-accent-fg, #fff); border-bottom-color: var(--cb-accent); }
+  .g-zone__row { display: flex; align-items: center; gap: 12px; min-width: 0; }
+  .g-zone__col { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .g-status { flex: none; padding: 8px 14px; border-bottom: 1px solid var(--cb-border); font-size: 0.9375rem; color: var(--cb-text-soft); }
+  .g-status[data-tone="bad"] { color: var(--cb-bad); }
+  .g-viewbtn { min-height: 36px; padding: 0 10px; border: 1px solid rgba(255,255,255,0.5); background: transparent; color: inherit; font: 500 0.6875rem var(--font-geist-mono, ui-monospace), ui-monospace, monospace; letter-spacing: 0.1em; text-transform: uppercase; cursor: pointer; white-space: nowrap; }
+  .g-viewbtn[data-flash] { animation: g-flash 1s ease-in-out 2; }
+  @keyframes g-flash { 50% { background: rgba(255,255,255,0.25); } }
+
+  /* ── buttons ── */
+  .g-act { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 0 10px; border: 1px solid var(--cb-border-strong); background: var(--cb-surface); color: var(--cb-text); font: 0.8125rem var(--font-geist-sans, system-ui), system-ui, sans-serif; cursor: pointer; min-width: 0; white-space: nowrap; text-decoration: none; box-sizing: border-box; }
+  .g-act:hover { background: var(--cb-fill); }
+  .g-act:disabled, .g-act[aria-disabled="true"] { color: var(--cb-text-muted); cursor: not-allowed; background: var(--cb-surface); }
+  .g-act[aria-expanded="true"] { background: var(--cb-accent); color: var(--cb-accent-fg, #fff); border-color: var(--cb-accent); }
+  .g-act[data-tone="danger"] { background: var(--cb-danger); border-color: var(--cb-danger); color: #fff; }
+  .g-act[data-tone="danger"]:hover { background: var(--cb-danger-hover); }
+  .g-sq44 { width: 44px; padding: 0; flex: none; }
+  .g-btn-p { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 18px; border: 0; background: var(--cb-accent); color: var(--cb-accent-fg, #fff); font: 500 0.875rem var(--font-geist-sans, system-ui), system-ui, sans-serif; cursor: pointer; text-decoration: none; white-space: nowrap; box-sizing: border-box; }
+  .g-btn-p:hover { background: var(--cb-accent-hover, var(--cb-text)); }
+  .g-btn-p:disabled { opacity: 0.45; cursor: not-allowed; }
+  .g-btn-t { align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 4px; border: 0; background: transparent; color: var(--cb-text); font: 0.875rem var(--font-geist-sans, system-ui), system-ui, sans-serif; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--cb-border-strong); }
+  .g-btn-t:disabled { color: var(--cb-text-muted); cursor: default; text-decoration: none; }
+  /* Touch: 44 px like every other control ("I'm Ready" was 36 px tall on phones, staging 2026-12-04). */
+  @media (pointer: coarse) { .g-btn-t { min-height: 44px; } }
+  .g-inp { flex: 1 1 auto; min-width: 0; height: 40px; box-sizing: border-box; padding: 0 12px; border: 1px solid var(--cb-border-strong); background: var(--cb-surface); color: var(--cb-text); font: 0.8125rem var(--font-geist-mono, ui-monospace), ui-monospace, monospace; }
+
+  /* ── move list ── */
+  .g-moves { flex: 1 1 auto; min-height: 0; padding: 4px 6px; display: flex; flex-direction: column-reverse; }
+  .g-moves__grid { margin-bottom: auto; display: grid; grid-template-columns: 34px minmax(0, 1fr) minmax(0, 1fr); align-items: center; }
+  .g-moves__no { font: 0.75rem var(--font-geist-mono, ui-monospace), ui-monospace, monospace; color: var(--cb-text-secondary); padding-left: 8px; }
+  .g-mv { border: 0; background: transparent; font: 0.875rem var(--font-geist-mono, ui-monospace), ui-monospace, monospace; text-align: left; padding: 0 8px; min-height: 32px; cursor: pointer; color: var(--cb-text); }
+  .g-mv:hover { background: var(--cb-hover); }
+  .g-mv[data-prefix] { color: var(--cb-sky-500); cursor: default; }
+  [data-rc-legend] .g-mv[data-prefix] { color: var(--cb-text-soft); }   /* P8 plan S3: a legend's prefix moves are greyed */
+  .g-mv[aria-current="true"] { background: var(--cb-accent); color: var(--cb-accent-fg, #fff); }
+  .g-mv:disabled { cursor: default; }
+  .g-divider { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; margin: 4px 0; font: 500 0.625rem var(--font-geist-mono, ui-monospace), ui-monospace, monospace; letter-spacing: 0.14em; text-transform: uppercase; color: var(--cb-warn); }
+  .g-divider::before, .g-divider::after { content: ""; flex: 1; border-top: 1px dashed color-mix(in srgb, var(--cb-warn) 50%, transparent); }
+  .g-empty { padding: 8px; font-size: 0.8125rem; color: var(--cb-text-soft); }
+
+  /* ── move strip (stack mode) ── */
+  .g-strip { flex: none; display: flex; align-items: center; gap: 2px; padding: 4px 10px; min-height: 40px; overflow: hidden; border-bottom: 1px solid var(--cb-border); }
+  .g-strip__cells { display: flex; gap: 2px; min-width: 0; flex: 1 1 auto; overflow: hidden; justify-content: flex-end; }
+  .g-strip .g-mv { flex: none; min-height: 36px; padding: 0 6px; }
+  /* Touch layouts: every move is a 44 × 44 px target (fix-r4, staging 2026-12-15 m6: strip chips 29 × 36, the side
+     list's rows 32 px on iPad landscape); the strip trades its padding for the taller chips, so its height holds. */
+  @media (pointer: coarse) {
+    .g-mv, .g-strip .g-mv { min-height: 44px; min-width: 44px; }
+    .g-strip { padding-block: 0; }
+  }
+
+  /* ── offer bars and toasts ── */
+  .g-ibar { flex: none; display: flex; align-items: center; gap: 8px; padding: 8px 10px 8px 12px; background: var(--cb-fill); border-top: 1px solid var(--cb-border); animation: g-in 200ms cubic-bezier(0.2, 0.8, 0.2, 1); }
+  .g-ibar > span:first-of-type { flex: 1 1 auto; font-size: 0.8125rem; min-width: 0; }
+  .g-ibar .g-act, .g-ibar .g-btn-p { min-height: 40px; }
+  /* fix-r5 F12 (staging 2026-12-16 m10: a draw offer's Accept / Decline were 40 px tall at 390): 44 px on a touch screen
+     and wherever the stage stacks (phones, iPad portrait). */
+  @media (pointer: coarse) { .g-ibar .g-act, .g-ibar .g-btn-p { min-height: 44px; } }
+  @container rc-stage (orientation: portrait) or (width < 590px) { .g-ibar .g-act, .g-ibar .g-btn-p { min-height: 44px; } }
+  .g-toastwrap { flex: none; padding: 0 8px 8px; }
+  .g-toast { display: flex; align-items: flex-start; gap: 8px; padding: 8px 12px; background: var(--cb-surface); border: 1px solid var(--cb-border-strong); font-size: 0.875rem; line-height: 1.4; animation: g-in 200ms cubic-bezier(0.2, 0.8, 0.2, 1); }
+  .g-tdot { width: 8px; height: 8px; border-radius: 9999px; flex: none; margin-top: 6px; background: var(--cb-accent); }
+  .g-tdot[data-kind="good"] { background: var(--cb-good); }
+  .g-tdot[data-kind="warn"] { background: var(--cb-warn); }
+  .g-tdot[data-kind="bad"] { background: var(--cb-bad); }
+  @keyframes g-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+  /* ── action row (side mode) and control bar (stack mode) ── */
+  .g-actions { flex: none; position: relative; border-top: 1px solid var(--cb-border); padding: 8px; display: flex; gap: 6px; }
+  .g-actions > .g-grow { flex: 1 1 auto; }
+  .g-actions > .g-grow2 { flex: 1 1 0; }
+  .g-foot { display: flex; width: 100%; height: 100%; border-top: 1px solid var(--cb-border); background: var(--cb-bg); }
+  .g-foot__btn { flex: 1 1 0; border: 0; background: transparent; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font: 12px var(--font-geist-sans, system-ui), system-ui, sans-serif; color: var(--cb-text); cursor: pointer; min-height: 44px; min-width: 0; }
+  .g-foot__btn:disabled { color: var(--cb-text-muted); cursor: not-allowed; }
+  .g-foot__btn[aria-expanded="true"] { color: var(--cb-accent); font-weight: 600; }
+
+  /* ── popovers inside the panel (resign confirm on phones renders in a Sheet) ── */
+  .g-pop { display: flex; flex-direction: column; gap: 10px; }
+  .g-pop__title { font-weight: 600; }
+
+  /* ── result card ── */
+  .g-result { display: flex; flex-direction: column; gap: 10px; }
+  .g-result h2 { margin: 0; font-size: 2.25rem; line-height: 1.08; }
+  .g-result[data-kind="win"] .g-lbl { color: var(--cb-good); }
+  .g-result[data-kind="loss"] .g-lbl { color: var(--cb-bad); }
+  .g-cta { display: flex; flex-direction: column; gap: 6px; }
+  /* Equal widths while the labels fit; a label never gets cut ("Rematch · as Bla" at 1200 px, dev pass D8): a button is
+     at least its content wide and the row wraps instead. */
+  .g-cta__row { display: flex; flex-wrap: wrap; gap: 6px; }
+  .g-cta__row > :not(.g-sq44) { flex: 1 1 0; min-width: max-content; }
+  .g-share { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; animation: g-in 160ms; }
+  /* The card's CTA block stays on screen (staging 2026-12-04, F4 / m6: a legend card's Rematch … Share and a bot card's
+     Share sat below a 252–266 px scroller on real phones, with nothing saying so). It is pinned to the bottom of the
+     card's scroller, the stage aside on phones and the zone itself on desktop (below), and the slots above it scroll
+     under it; GameOverCard's "More below" cue (.g-morecue) shows while part of the card is out of sight. */
+  .g-cta { position: sticky; bottom: 0; z-index: 2; background: var(--cb-surface); }
+  /* fix-r5 F2 (staging 2026-12-16: at 768 × 723 the cue, an overlay 40 px above the CTA block, covered "You resigned"):
+     the cue is the first row of the pinned CTA block, in the flow, so it never covers the card's own text. */
+  .g-morecue { display: flex; justify-content: center; }
+  .g-morecue > button { pointer-events: auto; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; min-height: 28px; padding: 2px 10px; background: var(--cb-surface); border: 1px solid var(--cb-border-strong); font: 500 0.625rem var(--font-geist-mono, ui-monospace), ui-monospace, monospace; letter-spacing: 0.12em; text-transform: uppercase; color: var(--cb-text-soft); }
+  .g-morecue svg { transform: rotate(90deg); }
+  /* Side mode: the result zone shrinks and scrolls before the move list under it goes below five rows (1440×683: the
+     list was a 12 px strip under a tall card, staging 2026-12-04). Stack mode undoes this (the aside scrolls there). */
+  [data-g-result-zone] { flex: 0 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+  /* The list takes what the card leaves (basis 0): with `auto` a long list shrank with the card in proportion and the
+     card's title scrolled out of its own zone at 1440×683 (round 2). fix-r5 F2 (staging 2026-12-16: at 768 × 723 the
+     card sat in a 172 px scroller over a 136 px list, its text running onto the list): the card comes first, the list
+     yields (down to nothing) before the card scrolls. */
+  .g-side:has([data-g-result-zone]) .g-moves { flex: 1 1 0; min-height: 0; }
+  /* fix-r5 F2: in side mode a finished game's panel takes the stage's whole height, not the board column's (at
+     768 × 723 the width set a 400 px board and left 80 px empty above and below the panel while the card scrolled). */
+  @container rc-stage (orientation: landscape) and (width >= 590px) {
+    .rc-stage__in:has(> .rc-stage__aside .g-result) > .rc-stage__aside { height: calc(100cqh - 2 * var(--rc-py)); }
+  }
+  /* fix-r5 F2: a short side-mode stage (600 × 440: only "DEFEAT" showed) opens the Result sheet by itself, as the folded
+     stack layout does; this probe tells GameActionBar so (it reads its computed display). */
+  .g-sheetprobe { display: none; }
+  /* fix-r7 (staging run 9: at 700 × 440 the card showed twice, in the panel and in the sheet over the board, reload
+     included): while the Result sheet the panel's card opened is up, the panel's copy is hidden (its room is kept, so
+     nothing moves under the sheet); closed, the panel's card is the one. The sheet itself is portalled out of the zone. */
+  [data-g-result-zone][data-sheet-shown] { visibility: hidden; }
+  @container rc-stage (orientation: landscape) and (width >= 590px) and (height <= 460px) {
+    .g-sheetprobe { display: block; }
+  }
+
+  /* the offer-bar / toast dock (GamePanel): no box of its own in side mode; stack mode pins it (below) */
+  .g-dock { display: contents; }
+  /* ── layout switches: side vs stack follow BoardStage's container queries ── */
+  [data-g-stack] { display: none !important; }
+  /* fix-r9 item 1: the device's journal is newer than the server render; hidden until the controller resumed from it. */
+  html[data-rc-bot-resuming] [data-rc-game] { visibility: hidden; }
+  /* fix-r8 (A9, staging 59201199: "VS ENGINE 800 · UNRATED" twice at 600 px): where the shell's top bar carries the
+     game's line (its tab-bar widths, components/shell TopBar) while the stage is still in side mode (landscape, 590-600
+     px), the side panel's copy of that line goes; the panel keeps its left label. */
+  @media (max-width: 600px), (max-width: 900px) and (orientation: portrait) {
+    .g-head > [data-testid="game-header-right"] { display: none; }
+  }
+  @container rc-stage (orientation: portrait) or (width < 590px) {
+    [data-g-stack] { display: revert !important; }
+    [data-g-side] { display: none !important; }
+    .g-side { border: 0; background: transparent; }
+    .g-zone { padding: 10px 16px; gap: 8px; }
+    .g-tall, .g-short-hide { display: none !important; }
+    .g-result h2 { font-size: 1.75rem; }
+    .g-pchip { padding-inline: 0; }
+    /* The result card (title, CTAs: Analyse, Rematch, New game, Share) is taller than the strip BoardStage leaves
+       under the board on short phones; BoardStage clips its aside, so the CTAs were unreachable. The aside scrolls
+       inside itself here (the page still never scrolls). regression: REGRESSION-2 (webkit-iphone friend-full/
+       spectate could not reach share-button / watch-another; e2e/devices/game/one-viewport.spec.ts "over CTAs"). */
+    /* Every zone, not only the result card: on short phones and tablets at 125–150 % (393×659, 556×796) the waiting,
+       reconnecting, server-error and already-ended zones, the offer bars and the in-panel toast also outgrow the
+       strip. The panel takes its content height and the aside scrolls (plan 4.2: the zone is a ScrollRegion).
+       regression: FIX-A (REVIEW-UI reach: Reload Game, Cancel Challenge, Analyse Game were under the action bar). */
+    .rc-stage__aside { overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+    .g-side { height: auto; min-height: 100%; }
+    /* The offer bars and toasts stay on screen at the bottom of that scroller, above the control bar (GamePanel's
+       dock). Unpinned, a draw offer's Accept / Decline and "… declined the draw" sat under the control bar on a
+       531×682 phone, where the strip is 64 px (staging 2026-12-03, the unconfirmed phone draw-offer feedback). */
+    .g-dock { display: flex; flex-direction: column; position: sticky; bottom: 0; z-index: 2; margin-top: auto; background: var(--cb-bg); }
+    .g-dock:empty { display: none; }
+    /* Not over a result card: there the dock (a rematch offer, "… declined the rematch") follows the card in the
+       scroller, as before, because a pinned dock covered the card's own CTAs (New Game, Rematch) when they were
+       scrolled to the bottom edge (one-viewport over_rematch_* on iphone@100 / ipad-portrait@100). The card has its
+       own room in that state (the board gives way, above). */
+    .g-side:has(.g-result) > .g-dock { position: static; margin-top: 0; }
+    /* The aside is the card's scroller here: the zone takes its content height; the pinned CTA block spans the zone's
+       padding and sits on the page background (the panel has none in stack mode). */
+    [data-g-result-zone] { flex: none; overflow: visible; }
+    .rc-stage__aside .g-cta { --g-cue-bg: var(--cb-bg); background: var(--cb-bg); margin: 0 -16px -10px; padding: 6px 16px 10px; }
+  }
+  [data-g-stack].g-strip, [data-g-stack].g-foot { display: none !important; }
+  @container rc-stage (orientation: portrait) or (width < 590px) {
+    [data-g-stack].g-strip, [data-g-stack].g-foot { display: flex !important; }
+  }
+  /* The game is over: the result card (title, slots, Rematch / Restart / the review primary / a legend's Next
+     Position) is what the member needs now, so on phones the board gives way until the card's region under it has
+     at least 40 % of the height the bars and the control bar leave, and never takes the board under its 220 px floor
+     (+ the 2 px frame). Real phones at 100 % (393×852, 390×844, 360×800, 412×915) already leave the card ≥ 40 %, so
+     their layout is unchanged; a phone that is wide for its height (531×682, 545×667, Safari's 393×659 with its
+     toolbar) gave the board everything and left the card a 0–64 px strip it could only be scrolled through.
+     Stages ≤ 460 px tall keep the folded layout and the Result sheet (below). iPad portrait keeps the V3iPadPGame
+     760 px board. regression: staging M1 (2026-12-03, "result card squeezed into a 64 px strip"). */
+  /* Round 2 (staging 2026-12-04, F4): 40 % was not enough on real phones for the taller cards (a legend practice
+     card with its comparison, a bot card with the review and bank slots: 590–610 px of content in a 252–266 px
+     region), and iPad portrait gave its card the 64 px strip. The card now gets at least 320 px (title, a slot line and
+     the pinned CTA block) wherever the board can keep its floor, and iPad portrait follows the same rule. */
+  @container rc-stage ((orientation: portrait) or (width < 590px)) and (height > 460px) {
+    .rc-stage__in:has(> .rc-stage__aside .g-result) {
+      --g-over-free: calc(100cqh - var(--rc-bars) - var(--rc-foot));
+      --rc-strip-min: max(0px, min(max(320px, 0.4 * var(--g-over-free)), var(--g-over-free) - 222px));
+    }
+  }
+  /* ResultSheet trigger: only on stages so short that the board takes all the height and the result card under it
+     gets no room (a phone at 150 % zoom: iphone-safari@150 is a ~400 px tall stage). Taller phones scroll the card
+     inside the aside (above). regression: REGRESSION-2. */
+  .g-foot__result { display: none; }
+  @container rc-stage ((orientation: portrait) or (width < 590px)) and (height <= 460px) {
+    .g-foot__result { display: flex; }
+    /* fix-r4 (staging 2026-12-15, 500 × 463): the folded layout gives the card no room, so its copy in the aside is
+       out of reach and its "More below" cue floated over the player chip (elementFromPoint hit .g-pchip). The card
+       lives in the Result sheet here (GameActionBar opens it when the game ends); the aside keeps the strip. */
+    .rc-stage__aside .g-result { display: none; }
+  }
+  /* fix-r6 (staging 6065f6db m1: at 768 × 723 the stacked layout gave the card 320 px and the board fell from 497 to
+     241 px, the names to "TestPo…"): a stacked stage as wide as a tablet (≥ 600 px) but under 860 px tall cannot hold a
+     ≥ 400 px board and the card's 320 px, so it keeps the board (its 64 px strip) and the card lives in the Result
+     sheet, as on folded stages (below): the sheet opens by itself at the end (GameActionBar) and from the Result button.
+     iPad portrait (≈ 976 px tall stages) keeps the card under the board. */
+  @container rc-stage (orientation: portrait) and (width >= 600px) and (height > 460px) and (height < 860px) {
+    .rc-stage__in:has(> .rc-stage__aside .g-result) {
+      --rc-strip-min: max(0px, min(64px, 100cqh - var(--rc-bars) - var(--rc-foot) - 222px));
+    }
+    .g-foot__result { display: flex; }
+    .rc-stage__aside .g-result { display: none; }
+  }
+  /* Panels that ask for an answer keep their row under the board in stack mode (fix-r4, staging 2026-12-15: at
+     500 × 723 the legend study card sat in the 64 px strip with "I'm Ready" 117 px down a 217 px scroller, so members
+     waited out the 30 s; on stages ≤ 620 px tall the strip folds to 0 and the card was not on screen at all).
+     - study: one row (ring, countdown, I'm Ready) of ≤ 64 px; the position line and the hint scroll under it
+     - the dock (a draw / rematch offer's Accept and Decline, a toast): pinned to the aside's bottom (above), and the
+       aside keeps the bar's height even where the strip folds
+     Stages over 620 px tall leave the 64 px strip anyway, so the board keeps its size there; on shorter stages (where
+     the strip folds to 0) the panel takes those 64 px from the board, never under its 220 px floor (+ the frame), as
+     the result card does; a result card keeps its own room (above). */
+  @container rc-stage ((orientation: portrait) or (width < 590px)) and (height <= 620px) {
+    .rc-stage__in:has(> .rc-stage__aside .g-study),
+    .rc-stage__in:not(:has(> .rc-stage__aside .g-result)):has(> .rc-stage__aside .g-dock:not(:empty)) {
+      --rc-strip-min: max(0px, min(64px, 100cqh - var(--rc-bars) - var(--rc-foot) - 222px));
+    }
+  }
+  @container rc-stage (orientation: portrait) or (width < 590px) {
+    .g-zone.g-study { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 6px 12px; padding-block: 6px; }
+    .g-study > .g-zone__row { grid-area: 1 / 1; }
+    .g-study > .g-zone__row > svg { width: 40px; height: 40px; }
+    .g-study > button { grid-area: 1 / 2; align-self: center; min-height: 44px; padding-inline: 12px; border: 1px solid var(--cb-border-strong); text-decoration: none; }
+    .g-study > :not(.g-zone__row, button) { grid-column: 1 / -1; }
+  }
+  @container rc-stage (height <= 620px) {
+    .g-clk { font-size: 1.0625rem; padding: 2px 8px; }
+    .g-zone { padding: 8px 12px; gap: 6px; }
+    .g-short-hide { display: none !important; }
+  }
+  @media (max-height: 760px) { .g-tall { display: none !important; } }
+  /* P12 (§4.6): the arena strip's line collapses on phones only (stack mode under 600 px), not on iPad portrait. */
+  .g-tstrip__phone { display: none; }
+  @container rc-stage ((orientation: portrait) or (width < 590px)) and (width < 600px) {
+    .g-tstrip__full { display: none; }
+    .g-tstrip__phone { display: revert; }
+  }
+  /* P12 (phase-12 plan §4.4 "Find Match is always reachable", §4.7; verify-1-cycle-2 UI 1): a finished arena game on a
+     stacked stage keeps the points line and Find Match / Back to Arena in view. BoardStage leaves the result card the
+     strip under the board (86 px on iPhone Safari 393×659, the card's CTAs 640 px down a scrolled aside): the strip
+     grows to 176 px while the card shows (the board gives up what it needs; a taller phone's board is unchanged), and
+     the card puts the tournament line and its CTAs right under the title, before the analysis slots. A stage so short
+     that it folds (≤ 460 px) keeps its Result sheet. */
+  @container rc-stage ((orientation: portrait) or (width < 590px)) and (height > 460px) {
+    .rc-stage__in[data-aside]:has(.g-result[data-arena]) { --rc-strip-min: 176px; }
+    .g-result[data-arena] > [data-slot="tournament"] { order: 1; }
+    /* p12-merge: dev's pinned CTA block (sticky bottom, F4) with its "More below" row is taller than what is left of
+       the 176 px strip under the title, so it slid up over the points line (iPad portrait 820 × 1180). Here the CTAs sit
+       right under the line in the flow instead, which keeps both in view; the "More below" row goes under the buttons
+       (iPhone Safari 393 × 659: above them it pushed Find Match under the control bar). */
+    .g-result[data-arena] > .g-cta { order: 2; position: static; }
+    .g-result[data-arena] .g-morecue { order: 1; }
+    .g-result[data-arena] > [data-slot]:not([data-slot="tournament"]) { order: 3; }
+  }
+  @container rc-stage ((orientation: portrait) or (width < 590px)) and (height > 460px) and (height <= 700px) {
+    .g-result[data-arena] { gap: 6px; }
+    .g-result[data-arena] h2 { font-size: 1.375rem; }
+    .g-result[data-arena] [data-testid="game-result-method"] { font-size: 0.8125rem !important; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .g-morecue > button { transition: none; }
+    .g-dotp, .g-big5, .g-toast, .g-ibar, .g-sk::after, .g-spin, .g-share, .g-viewbtn[data-flash] { animation: none; }
+    .g-ring .g-ring__bar, .g-clk { transition: none; }
+  }
+}

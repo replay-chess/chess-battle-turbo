@@ -1,15 +1,18 @@
-import { NextRequest, NextResponse } from "next/server";
+import { after, NextRequest, NextResponse } from "next/server";
 import {
   getTournamentByRef,
   autoCompleteTournamentIfExpired,
   serializeTournament,
   getCurrentUserParticipant,
   searchTournamentParticipants,
+  userOrDeleted,
 } from "@/lib/services/tournament/tournament.service";
 import { notifyTournamentEvent } from "@/lib/services/tournament/notify-websocket";
 import { prisma } from "@/lib/prisma";
+import { legacyAccessOf, legacyRefusal } from "@/lib/services/tournament/legacy-guard";
 import { logger } from "@/lib/logger";
 import { auth } from "@clerk/nextjs/server";
+import { bearerMatchesSecret } from "@/lib/auth/secrets";
 
 export async function GET(
   request: NextRequest,
@@ -26,6 +29,10 @@ export async function GET(
         { status: 404 }
       );
     }
+    // P12 (verify-1 S1, lib/services/tournament/legacy-guard.ts): an invite-only row is not found here (its players and
+    // standings included); a v3 arena (slug set) is readable, and the auto-complete below never writes it.
+    const refused = legacyRefusal(legacyAccessOf(tournament), false);
+    if (refused) return NextResponse.json(refused.body, { status: refused.status });
 
     // Search mode — early return with just search results
     const searchQuery = request.nextUrl.searchParams.get("search");
@@ -40,10 +47,12 @@ export async function GET(
     // Auto-complete if expired
     const wasAutoCompleted = await autoCompleteTournamentIfExpired(tournament);
     if (wasAutoCompleted) {
-      notifyTournamentEvent({
-        event: "tournament_ended",
-        tournamentReferenceId,
-      });
+      after(() =>
+        notifyTournamentEvent({
+          event: "tournament_ended",
+          tournamentReferenceId,
+        })
+      );
     }
 
     // Re-fetch if status changed
@@ -84,10 +93,10 @@ export async function GET(
       },
       include: {
         creator: {
-          select: { referenceId: true, name: true, profilePictureUrl: true },
+          select: { referenceId: true, name: true, displayName: true, profilePictureUrl: true },
         },
         opponent: {
-          select: { referenceId: true, name: true, profilePictureUrl: true },
+          select: { referenceId: true, name: true, displayName: true, profilePictureUrl: true },
         },
       },
     });
@@ -100,8 +109,8 @@ export async function GET(
         currentUserParticipant,
         activeGames: activeGames.map((g) => ({
           referenceId: g.referenceId,
-          creator: g.creator,
-          opponent: g.opponent,
+          creator: userOrDeleted(g.creator),
+          opponent: g.opponent ? userOrDeleted(g.opponent) : null,
           startedAt: g.startedAt?.toISOString() ?? null,
         })),
       },
@@ -126,8 +135,7 @@ export async function DELETE(
       return NextResponse.json({ error: "Not configured" }, { status: 404 });
     }
 
-    const authHeader = request.headers.get("authorization");
-    if (authHeader !== `Bearer ${secret}`) {
+    if (!bearerMatchesSecret(request.headers.get("authorization"), secret)) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
 

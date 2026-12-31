@@ -1,0 +1,149 @@
+{
+  "$comment": "Phase-13 plan §10.1 'Launch hypercare' dashboard (build plan P13-I). Created by the owner in PostHog (UI or the PostHog MCP) from this file at T-3 d; docs/runbooks/monitoring.md has the steps. Every insight filters app_env = production and excludes is_internal and is_synthetic persons, plus the project's internal-users filter (filterTestAccounts). Event and property names are the registry's (packages/analytics/src/events), checked by scripts/ops/launch-hypercare.test.ts. The SLO numbers come from Sentry server-side metrics (plan §9.6); PostHog client events count consenting users only.",
+  "version": 1,
+  "dashboard": {
+    "name": "Launch hypercare",
+    "description": "Production, T to T+14 d. Funnels and counts for consenting users only (PostHog loads after consent); SLOs live in Sentry (api.duration_ms, worker.review_ready_ms, ws.*). Internal and synthetic users excluded.",
+    "tags": ["launch", "hypercare", "production"],
+    "pinned": true,
+    "dateRange": { "date_from": "-14d" }
+  },
+  "commonFilters": {
+    "filterTestAccounts": true,
+    "properties": [
+      { "key": "app_env", "type": "event", "operator": "exact", "value": ["production"] },
+      { "key": "is_internal", "type": "person", "operator": "is_not", "value": ["true"] },
+      { "key": "is_synthetic", "type": "person", "operator": "is_not", "value": ["true"] }
+    ]
+  },
+  "insights": [
+    {
+      "id": "signins-by-legacy",
+      "name": "Sign-ins, legacy vs new users",
+      "description": "auth_signin_completed per day split by the person property legacy_user (set by posthog-alias for accounts carried over from the old site).",
+      "kind": "trends",
+      "interval": "day",
+      "series": [{ "event": "auth_signin_completed", "math": "total" }],
+      "breakdown": { "property": "legacy_user", "type": "person" }
+    },
+    {
+      "id": "onboarding-completion",
+      "name": "Onboarding completion",
+      "description": "Sign-up to finished onboarding within 1 day.",
+      "kind": "funnel",
+      "conversionWindow": { "value": 1, "unit": "day" },
+      "steps": [{ "event": "auth_signup_completed" }, { "event": "onb_completed" }]
+    },
+    {
+      "id": "onboarding-checkout",
+      "name": "Onboarding plan checkout to trial",
+      "description": "The plan's onb_plan_checkout_started is checkout_started with source = onboarding.",
+      "kind": "funnel",
+      "conversionWindow": { "value": 1, "unit": "day" },
+      "steps": [
+        { "event": "checkout_started", "properties": [{ "key": "source", "type": "event", "operator": "exact", "value": ["onboarding"] }] },
+        { "event": "trial_started" }
+      ]
+    },
+    {
+      "id": "trials-and-subscriptions",
+      "name": "Trials started and subscriptions activated",
+      "description": "Server-side billing truths per day.",
+      "kind": "trends",
+      "interval": "day",
+      "series": [
+        { "event": "trial_started", "math": "total" },
+        { "event": "subscription_activated", "math": "total" }
+      ]
+    },
+    {
+      "id": "paywall-402-by-reason",
+      "name": "402 answers by reason",
+      "description": "Every 402 the client turns into a paywall: the pricing paywall and the coach paywall, split by reason.",
+      "kind": "trends",
+      "interval": "day",
+      "series": [
+        { "event": "paywall_shown", "math": "total" },
+        { "event": "coach_paywall_shown", "math": "total" }
+      ],
+      "breakdown": { "property": "reason", "type": "event" }
+    },
+    {
+      "id": "review-ready-p95",
+      "name": "Review ready after the game, p95 (consenting users only)",
+      "description": "Secondary view of the plan's perf_review_ready: analysis_ready.ms_from_game_end p95. The SLO source is Sentry worker.review_ready_ms{band:GAME_ENDED}.",
+      "kind": "trends",
+      "interval": "day",
+      "series": [{ "event": "analysis_ready", "math": "p95", "mathProperty": "ms_from_game_end" }]
+    },
+    {
+      "id": "coach-cost",
+      "name": "Coach cost (OpenRouter) and coach members",
+      "description": "The plan's coach_message_completed cost: coach_answer_completed.costMicroUsd summed per day (micro-USD), next to the members who got an answer.",
+      "kind": "trends",
+      "interval": "day",
+      "series": [
+        { "event": "coach_answer_completed", "math": "sum", "mathProperty": "costMicroUsd" },
+        { "event": "coach_answer_completed", "math": "dau" }
+      ]
+    },
+    {
+      "id": "socket-reconnects",
+      "name": "Socket reconnects",
+      "description": "The plan's perf_socket_connect.reconnect: the game's reconnect event, split by success.",
+      "kind": "trends",
+      "interval": "hour",
+      "series": [{ "event": "reconnect", "math": "total" }],
+      "breakdown": { "property": "success", "type": "event" }
+    },
+    {
+      "id": "legacy-migrated",
+      "name": "Legacy browsers migrated",
+      "description": "Browsers that still carried the old app (service worker, caches, storage keys) and were cleaned on first visit.",
+      "kind": "trends",
+      "interval": "day",
+      "series": [{ "event": "system_legacy_migrated", "math": "total" }],
+      "breakdown": { "property": "had_legacy_sw", "type": "event" }
+    },
+    {
+      "id": "funnel-acquisition",
+      "name": "Acquisition funnel",
+      "description": "ARCH §3.4.3: landing to the first review summary, 7 days.",
+      "kind": "funnel",
+      "conversionWindow": { "value": 7, "unit": "day" },
+      "steps": [
+        { "event": "landing_viewed" },
+        { "event": "auth_signup_completed" },
+        { "event": "checkout_started", "properties": [{ "key": "source", "type": "event", "operator": "exact", "value": ["onboarding"] }] },
+        { "event": "trial_started" },
+        { "event": "onb_completed" },
+        { "event": "review_summary_viewed" }
+      ]
+    },
+    {
+      "id": "funnel-trial-conversion",
+      "name": "Trial conversion",
+      "description": "ARCH §3.4.3: trial to paid subscription within 14 days.",
+      "kind": "funnel",
+      "conversionWindow": { "value": 14, "unit": "day" },
+      "steps": [{ "event": "trial_started" }, { "event": "subscription_activated" }]
+    },
+    {
+      "id": "funnel-activation-review",
+      "name": "Activation: first review within 24 h",
+      "description": "ARCH §3.4.3 activation, part 1.",
+      "kind": "funnel",
+      "conversionWindow": { "value": 24, "unit": "hour" },
+      "steps": [{ "event": "onb_completed" }, { "event": "review_summary_viewed" }]
+    },
+    {
+      "id": "funnel-activation-training",
+      "name": "Activation: first training session within 72 h",
+      "description": "ARCH §3.4.3 activation, part 2 (the bank session is train_session_completed).",
+      "kind": "funnel",
+      "conversionWindow": { "value": 72, "unit": "hour" },
+      "steps": [{ "event": "onb_completed" }, { "event": "train_session_completed" }]
+    }
+  ],
+  "annotations": ["Launch freeze", "Launch opened", "Rollback R1", "Release <sha>"]
+}

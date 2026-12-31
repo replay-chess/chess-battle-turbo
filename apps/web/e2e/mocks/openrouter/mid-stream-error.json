@@ -1,0 +1,118 @@
+{
+ "note": "The provider fails after 200 was committed: a chunk with a top-level error and finish_reason error; the stream ends with no [DONE].",
+ "status": 200,
+ "headers": {
+  "x-generation-id": "{{id}}"
+ },
+ "stream": [
+  {
+   "data": {
+    "id": "{{id}}",
+    "object": "chat.completion.chunk",
+    "created": "{{created}}",
+    "model": "{{model}}",
+    "provider": "{{provider}}",
+    "choices": [
+     {
+      "index": 0,
+      "delta": {
+       "role": "assistant",
+       "content": "Qd2 doesn’t "
+      },
+      "finish_reason": null,
+      "native_finish_reason": null,
+      "logprobs": null
+     }
+    ]
+   }
+  },
+  {
+   "data": {
+    "id": "{{id}}",
+    "object": "chat.completion.chunk",
+    "created": "{{created}}",
+    "model": "{{model}}",
+    "provider": "{{provider}}",
+    "choices": [
+     {
+      "index": 0,
+      "delta": {
+       "role": "assistant",
+       "content": "lose anything "
+      },
+      "finish_reason": null,
+      "native_finish_reason": null,
+      "logprobs": null
+     }
+    ]
+   }
+  },
+  {
+   "data": {
+    "id": "{{id}}",
+    "object": "chat.completion.chunk",
+    "created": "{{created}}",
+    "model": "{{model}}",
+    "provider": "{{provider}}",
+    "choices": [
+     {
+      "index": 0,
+      "delta": {
+       "role": "assistant",
+       "content": "by itself, "
+      },
+      "finish_reason": null,
+      "native_finish_reason": null,
+      "logprobs": null
+     }
+    ]
+   }
+  },
+  {
+   "data": {
+    "id": "{{id}}",
+    "object": "chat.completion.chunk",
+    "created": "{{created}}",
+    "model": "{{model}}",
+    "provider": "{{provider}}",
+    "choices": [
+     {
+      "index": 0,
+      "delta": {
+       "role": "assistant",
+       "content": "but"
+      },
+      "finish_reason": null,
+      "native_finish_reason": null,
+      "logprobs": null
+     }
+    ]
+   }
+  },
+  {
+   "data": {
+    "id": "{{id}}",
+    "object": "chat.completion.chunk",
+    "created": "{{created}}",
+    "model": "{{model}}",
+    "provider": "{{provider}}",
+    "error": {
+     "code": 502,
+     "message": "Provider disconnected unexpectedly",
+     "metadata": {
+      "error_type": "provider_error"
+     }
+    },
+    "choices": [
+     {
+      "index": 0,
+      "delta": {
+       "content": ""
+      },
+      "finish_reason": "error"
+     }
+    ]
+   }
+  }
+ ]
+}

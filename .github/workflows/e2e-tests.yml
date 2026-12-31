@@ -1,5 +1,10 @@
 name: E2E Tests
 
+# Push/PR to main. Since Phase 2 the run is self-contained like ci.yml's e2e job (FIX-A): a Docker Postgres with
+# the socket role (packages/db/sql/roles.sql), random per-run socket keys, and Playwright's own :3000/:3002/:3102
+# servers plus the game-serial project. It never touches a hosted database: the e2e socket fixture refuses every host
+# but a local Postgres and the Neon dev endpoint (e2e/fixtures/socket-server.ts).
+
 on:
   push:
     branches: [main]
@@ -7,121 +12,142 @@ on:
     branches: [main]
   workflow_dispatch:
 
+env:
+  # No persistent webpack cache: never restored on the runners, and writing it ran `next build` out of heap on Node 22.
+  NEXT_WEBPACK_CACHE: "off"
+  # `next build` type-checks every route's generated types (.next/types, listed in tsconfig): ~6.9 GB peak, over Node
+  # 22's ~4.3 GB default heap (ci-resume 2026-12-24, reproduced in the CI layout). The building jobs run on 4 vCPU /
+  # 16 GB runners; a heap limit is a ceiling, so the small jobs that never approach it are unaffected.
+  NODE_OPTIONS: --max-old-space-size=8192
+
 jobs:
   e2e:
-    runs-on: ubuntu-latest
-    timeout-minutes: 25
-
+    runs-on: blacksmith-4vcpu-ubuntu-2404
+    timeout-minutes: 45
+    services:
+      db:
+        image: postgres:17-alpine
+        env: { POSTGRES_PASSWORD: postgres, POSTGRES_DB: replay }
+        ports: ["5432:5432"]
+        options: --health-cmd pg_isready --health-interval 5s --health-retries 10
+    env:
+      CI: "1"
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/replay
+      DIRECT_URL: postgresql://postgres:postgres@localhost:5432/replay
+      BILLING_PAYWALL: "on"
+      NEXT_PUBLIC_APP_ENV: test
+      ALLOW_TEST_HOOKS: "1"
+      NEXT_PUBLIC_TELEMETRY_SINK: "1"
+      POSTHOG_HOST: http://127.0.0.1:4011
+      NEXT_PUBLIC_POSTHOG_KEY: ""
+      NEXT_PUBLIC_SENTRY_DSN: ""
+      SENTRY_DSN: ""
+      NEXT_PUBLIC_GA_MEASUREMENT_ID: ""
+      NEXT_PUBLIC_WEBSOCKET_URL: ws://localhost:3002
+      FLAGS_OVERRIDE: shell-v3:on,live-protocol-v2:on,game-v3:on
+      E2E_TEST_TOKEN: ${{ secrets.E2E_TEST_TOKEN }}
+      E2E_CLEANUP_SECRET: ${{ secrets.E2E_CLEANUP_SECRET }}
+      NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: ${{ secrets.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY }}
+      CLERK_PUBLISHABLE_KEY: ${{ secrets.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY }}
+      CLERK_SECRET_KEY: ${{ secrets.CLERK_SECRET_KEY }}
+      NEXT_PUBLIC_CLERK_SIGN_IN_URL: /sign-in
+      # No real payment traffic: the billing fake (playwright.config.ts points the web at it), a dummy token.
+      POLAR_SERVER: sandbox
+      POLAR_ACCESS_TOKEN: ci-dummy-token
+      POLAR_API_BASE_URL: http://127.0.0.1:4010/polar
+      POLAR_PRODUCT_ID_MONTHLY: 0b5e1a7c-6f3d-4c11-9a01-00000000e2e1
+      POLAR_PRODUCT_ID_YEARLY: 0b5e1a7c-6f3d-4c11-9a01-00000000e2e2
+      POLAR_PRODUCT_ID_LIFETIME: 0b5e1a7c-6f3d-4c11-9a01-00000000e2e3
+      BILLING_RETURN_ORIGIN: http://localhost:3000
+      E2E_USER_A_EMAIL: ${{ secrets.E2E_USER_A_EMAIL }}
+      E2E_USER_A_PASSWORD: ${{ secrets.E2E_USER_A_PASSWORD }}
+      E2E_USER_B_EMAIL: ${{ secrets.E2E_USER_B_EMAIL }}
+      E2E_USER_B_PASSWORD: ${{ secrets.E2E_USER_B_PASSWORD }}
+      E2E_USER_C_EMAIL: ${{ secrets.E2E_USER_C_EMAIL }}
+      E2E_USER_C_PASSWORD: ${{ secrets.E2E_USER_C_PASSWORD }}
+      E2E_USER_D_EMAIL: ${{ secrets.E2E_USER_D_EMAIL }}
+      E2E_USER_D_PASSWORD: ${{ secrets.E2E_USER_D_PASSWORD }}
+      E2E_USER_E_EMAIL: ${{ secrets.E2E_USER_E_EMAIL }}
+      E2E_USER_E_PASSWORD: ${{ secrets.E2E_USER_E_PASSWORD }}
+      E2E_USER_F_EMAIL: ${{ secrets.E2E_USER_F_EMAIL }}
+      E2E_USER_F_PASSWORD: ${{ secrets.E2E_USER_F_PASSWORD }}
+      E2E_USER_G_EMAIL: ${{ secrets.E2E_USER_G_EMAIL }}
+      E2E_USER_G_PASSWORD: ${{ secrets.E2E_USER_G_PASSWORD }}
+      E2E_USER_H_EMAIL: ${{ secrets.E2E_USER_H_EMAIL }}
+      E2E_USER_H_PASSWORD: ${{ secrets.E2E_USER_H_PASSWORD }}
+      E2E_USER_I_EMAIL: ${{ secrets.E2E_USER_I_EMAIL }}
+      E2E_USER_I_PASSWORD: ${{ secrets.E2E_USER_I_PASSWORD }}
+      E2E_USER_J_EMAIL: ${{ secrets.E2E_USER_J_EMAIL }}
+      E2E_USER_J_PASSWORD: ${{ secrets.E2E_USER_J_PASSWORD }}
+      E2E_USER_K_EMAIL: ${{ secrets.E2E_USER_K_EMAIL }}
+      E2E_USER_K_PASSWORD: ${{ secrets.E2E_USER_K_PASSWORD }}
+      E2E_USER_L_EMAIL: ${{ secrets.E2E_USER_L_EMAIL }}
+      E2E_USER_L_PASSWORD: ${{ secrets.E2E_USER_L_PASSWORD }}
+      E2E_USER_M_EMAIL: ${{ secrets.E2E_USER_M_EMAIL }}
+      E2E_USER_M_PASSWORD: ${{ secrets.E2E_USER_M_PASSWORD }}
+      E2E_USER_N_EMAIL: ${{ secrets.E2E_USER_N_EMAIL }}
+      E2E_USER_N_PASSWORD: ${{ secrets.E2E_USER_N_PASSWORD }}
+      E2E_USER_O_EMAIL: ${{ secrets.E2E_USER_O_EMAIL }}
+      E2E_USER_O_PASSWORD: ${{ secrets.E2E_USER_O_PASSWORD }}
+      E2E_USER_P_EMAIL: ${{ secrets.E2E_USER_P_EMAIL }}
+      E2E_USER_P_PASSWORD: ${{ secrets.E2E_USER_P_PASSWORD }}
+      E2E_USER_R_EMAIL: ${{ secrets.E2E_USER_R_EMAIL }}
+      E2E_USER_R_PASSWORD: ${{ secrets.E2E_USER_R_PASSWORD }}
     steps:
-      - uses: actions/checkout@v4
-
-      - uses: pnpm/action-setup@v4
-
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v5
+      - uses: actions/setup-node@v5
         with:
-          node-version: 22
+          node-version: 24
           cache: pnpm
-
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
-
       - name: Install Chromium
         run: pnpm --filter web exec playwright install --with-deps chromium
-
-      - name: Apply pending migrations
+      - name: Random webhook signing keys for this run
         run: |
-          export DIRECT_URL="${DATABASE_URL/-pooler/}"
-          pnpm --filter web exec prisma migrate deploy
-        env:
-          DATABASE_URL: ${{ secrets.PERF_DATABASE_URL }}
-
-      - name: Build production app
+          billing="whsec_$(openssl rand -base64 32)"
+          clerk="whsec_$(openssl rand -base64 32)"
+          echo "::add-mask::$billing"
+          echo "::add-mask::$clerk"
+          echo "POLAR_WEBHOOK_SECRET=$billing" >> "$GITHUB_ENV"
+          echo "CLERK_WEBHOOK_SIGNING_SECRET=$clerk" >> "$GITHUB_ENV"
+      - name: Random socket keys for this run (web ↔ socket token and HMAC rings)
+        run: |
+          tok="d1:$(openssl rand -base64 32)"
+          int="web:$(openssl rand -base64 32)"
+          echo "::add-mask::$tok"
+          echo "::add-mask::$int"
+          echo "SOCKET_TOKEN_SECRET=$tok" >> "$GITHUB_ENV"
+          echo "INTERNAL_API_SECRET=$int" >> "$GITHUB_ENV"
+      - name: Migrate and seed the Docker database
+        run: |
+          pnpm --filter @repo/db generate
+          pnpm --filter @repo/db migrate:deploy
+          pnpm --filter @repo/db seed
+          pnpm --filter @repo/db seed:openings
+      - name: Socket role (packages/db/sql/roles.sql), as on OCI
+        run: |
+          command -v psql >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client)
+          RT_PW=$(openssl rand -hex 16)
+          echo "::add-mask::$RT_PW"
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -v rt_password="$RT_PW" -f packages/db/sql/roles.sql
+          echo "E2E_SOCKET_DATABASE_URL=postgresql://replay_realtime:$RT_PW@localhost:5432/replay" >> "$GITHUB_ENV"
+      - name: Build production app (test app env, hooks on, sinks on)
         run: pnpm --filter web build
-        env:
-          NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: ${{ secrets.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY }}
-          NEXT_PUBLIC_WEBSOCKET_URL: "ws://localhost:3002"
-          NEXT_PUBLIC_CLERK_SIGN_IN_URL: "/sign-in"
-          DODO_LEGACY_PLAYER_PRODUCT_ID: "pdt_0NYhwCW2cH6Rs73vtYwmW"
-          DODO_PRODUCT_ID_MONTHLY: ${{ secrets.DODO_PRODUCT_ID_MONTHLY }}
-          DODO_PRODUCT_ID_YEARLY: ${{ secrets.DODO_PRODUCT_ID_YEARLY }}
-          DATABASE_URL: ${{ secrets.PERF_DATABASE_URL }}
-          CLERK_SECRET_KEY: ${{ secrets.CLERK_SECRET_KEY }}
-          DODO_PAYMENTS_API_KEY: ${{ secrets.DODO_PAYMENTS_API_KEY }}
-          DODO_PAYMENTS_WEBHOOK_KEY: ${{ secrets.DODO_PAYMENTS_WEBHOOK_KEY }}
-          DODO_PAYMENTS_RETURN_URL: "http://localhost:3000/pricing?checkout=success"
-          DODO_PAYMENTS_ENVIRONMENT: "test_mode"
-          # The gameplay suites sign in with test accounts that have no
-          # subscription. Keep the paywall off so they can still create and
-          # play games; pricing.spec.ts covers the paywall UI and the 402 gate
-          # itself is unit-tested (lib/billing/*.test.ts).
-          BILLING_PAYWALL: "off"
-          E2E_CLEANUP_SECRET: ${{ secrets.E2E_CLEANUP_SECRET }}
-
       - name: Run E2E tests
-        run: pnpm --filter web exec playwright test
-        env:
-          NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: ${{ secrets.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY }}
-          CLERK_PUBLISHABLE_KEY: ${{ secrets.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY }}
-          CLERK_SECRET_KEY: ${{ secrets.CLERK_SECRET_KEY }}
-          DATABASE_URL: ${{ secrets.PERF_DATABASE_URL }}
-          NEXT_PUBLIC_WEBSOCKET_URL: "ws://localhost:3002"
-          NEXT_PUBLIC_CLERK_SIGN_IN_URL: "/sign-in"
-          DODO_PAYMENTS_API_KEY: ${{ secrets.DODO_PAYMENTS_API_KEY }}
-          DODO_PAYMENTS_WEBHOOK_KEY: ${{ secrets.DODO_PAYMENTS_WEBHOOK_KEY }}
-          DODO_LEGACY_PLAYER_PRODUCT_ID: "pdt_0NYhwCW2cH6Rs73vtYwmW"
-          DODO_PRODUCT_ID_MONTHLY: ${{ secrets.DODO_PRODUCT_ID_MONTHLY }}
-          DODO_PRODUCT_ID_YEARLY: ${{ secrets.DODO_PRODUCT_ID_YEARLY }}
-          DODO_PAYMENTS_RETURN_URL: "http://localhost:3000/pricing?checkout=success"
-          DODO_PAYMENTS_ENVIRONMENT: "test_mode"
-          # Same as the build step: gameplay suites use unsubscribed test
-          # accounts, so the paywall stays off. pricing.spec.ts covers the
-          # paywall UI; the gate itself is unit-tested.
-          BILLING_PAYWALL: "off"
-          INTERNAL_API_SECRET: ${{ secrets.INTERNAL_API_SECRET }}
-          E2E_USER_A_EMAIL: ${{ secrets.E2E_USER_A_EMAIL }}
-          E2E_USER_A_PASSWORD: ${{ secrets.E2E_USER_A_PASSWORD }}
-          E2E_USER_B_EMAIL: ${{ secrets.E2E_USER_B_EMAIL }}
-          E2E_USER_B_PASSWORD: ${{ secrets.E2E_USER_B_PASSWORD }}
-          E2E_USER_C_EMAIL: ${{ secrets.E2E_USER_C_EMAIL }}
-          E2E_USER_C_PASSWORD: ${{ secrets.E2E_USER_C_PASSWORD }}
-          E2E_USER_D_EMAIL: ${{ secrets.E2E_USER_D_EMAIL }}
-          E2E_USER_D_PASSWORD: ${{ secrets.E2E_USER_D_PASSWORD }}
-          E2E_USER_E_EMAIL: ${{ secrets.E2E_USER_E_EMAIL }}
-          E2E_USER_E_PASSWORD: ${{ secrets.E2E_USER_E_PASSWORD }}
-          E2E_USER_F_EMAIL: ${{ secrets.E2E_USER_F_EMAIL }}
-          E2E_USER_F_PASSWORD: ${{ secrets.E2E_USER_F_PASSWORD }}
-          E2E_USER_G_EMAIL: ${{ secrets.E2E_USER_G_EMAIL }}
-          E2E_USER_G_PASSWORD: ${{ secrets.E2E_USER_G_PASSWORD }}
-          E2E_USER_H_EMAIL: ${{ secrets.E2E_USER_H_EMAIL }}
-          E2E_USER_H_PASSWORD: ${{ secrets.E2E_USER_H_PASSWORD }}
-          E2E_USER_I_EMAIL: ${{ secrets.E2E_USER_I_EMAIL }}
-          E2E_USER_I_PASSWORD: ${{ secrets.E2E_USER_I_PASSWORD }}
-          E2E_USER_J_EMAIL: ${{ secrets.E2E_USER_J_EMAIL }}
-          E2E_USER_J_PASSWORD: ${{ secrets.E2E_USER_J_PASSWORD }}
-          E2E_USER_K_EMAIL: ${{ secrets.E2E_USER_K_EMAIL }}
-          E2E_USER_K_PASSWORD: ${{ secrets.E2E_USER_K_PASSWORD }}
-          E2E_USER_L_EMAIL: ${{ secrets.E2E_USER_L_EMAIL }}
-          E2E_USER_L_PASSWORD: ${{ secrets.E2E_USER_L_PASSWORD }}
-          E2E_USER_M_EMAIL: ${{ secrets.E2E_USER_M_EMAIL }}
-          E2E_USER_M_PASSWORD: ${{ secrets.E2E_USER_M_PASSWORD }}
-          E2E_USER_N_EMAIL: ${{ secrets.E2E_USER_N_EMAIL }}
-          E2E_USER_N_PASSWORD: ${{ secrets.E2E_USER_N_PASSWORD }}
-          E2E_USER_O_EMAIL: ${{ secrets.E2E_USER_O_EMAIL }}
-          E2E_USER_O_PASSWORD: ${{ secrets.E2E_USER_O_PASSWORD }}
-          E2E_USER_P_EMAIL: ${{ secrets.E2E_USER_P_EMAIL }}
-          E2E_USER_P_PASSWORD: ${{ secrets.E2E_USER_P_PASSWORD }}
-          E2E_CLEANUP_SECRET: ${{ secrets.E2E_CLEANUP_SECRET }}
-
+        # chromium + play-queue (queue specs one at a time) + game-serial (restart-resume, its own :3103); the
+        # webkit-iphone smoke project belongs to ci.yml's e2e-smoke job on dev.
+        run: pnpm --filter web exec playwright test --project=chromium --project=play-queue --project=game-serial
       - name: Upload test report
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         if: always()
         with:
           name: playwright-report
           path: apps/web/playwright-report/
           retention-days: 7
-
       - name: Upload traces
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         if: failure()
         with:
           name: playwright-traces

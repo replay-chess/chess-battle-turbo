@@ -37,18 +37,6 @@
       "skillPath": "skills/aso/SKILL.md",
       "computedHash": "f84a1fb5cb1a8a7f7171bd60ae6850f24a82fa6af94bd5f12e5b3e9227480a34"
     },
-    "billing-sdk": {
-      "source": "dodopayments/skills",
-      "sourceType": "github",
-      "skillPath": "dodo-payments/billing-sdk/SKILL.md",
-      "computedHash": "61fe578610668ddcadd161b7acb1a064ceefa37a032cf7b0b823d874b5ffa6a9"
-    },
-    "checkout-integration": {
-      "source": "dodopayments/skills",
-      "sourceType": "github",
-      "skillPath": "dodo-payments/checkout-integration/SKILL.md",
-      "computedHash": "211107cb6e3e7c2ac3ac0af9723373d4ad7924997add13d86b3583ba0fd4d392"
-    },
     "churn-prevention": {
       "source": "coreyhaines31/marketingskills",
       "sourceType": "github",
@@ -126,23 +114,11 @@
       "skillPath": "skills/directory-submissions/SKILL.md",
       "computedHash": "b737c3b9b9387bbeefd4fb5a003c1debaf273563f170665f6b9341c6818d121b"
     },
-    "dodo-best-practices": {
-      "source": "dodopayments/skills",
-      "sourceType": "github",
-      "skillPath": "dodo-payments/dodo-best-practices/SKILL.md",
-      "computedHash": "44794838939ca57b1f930dd3a1094bee20330bd34cfcfe7efa8651f39f9e1757"
-    },
     "emails": {
       "source": "coreyhaines31/marketingskills",
       "sourceType": "github",
       "skillPath": "skills/emails/SKILL.md",
       "computedHash": "261d986c2a1f1f5f823f8c889e16db723edb8a9d0fa5ede8412f981594715c49"
-    },
-    "framework-adapters": {
-      "source": "dodopayments/skills",
-      "sourceType": "github",
-      "skillPath": "dodo-payments/framework-adapters/SKILL.md",
-      "computedHash": "b7e8ff71ec4b0f7c628ede3f1ad54cbfb4f81ac581561a53a3eaa168b1be4dd6"
     },
     "free-tools": {
       "source": "coreyhaines31/marketingskills",
@@ -172,12 +148,6 @@
       "sourceType": "github",
       "skillPath": "skills/lead-magnets/SKILL.md",
       "computedHash": "268c83c38cc49d3e437042f5d4e3c31b822deb6012b9d5d7a1370ae500058018"
-    },
-    "license-keys": {
-      "source": "dodopayments/skills",
-      "sourceType": "github",
-      "skillPath": "dodo-payments/license-keys/SKILL.md",
-      "computedHash": "0713a835f0b4c52c47f77b951408f90580db12e8a991b5e8e747e7a4f8d15c69"
     },
     "marketing-council": {
       "source": "coreyhaines31/marketingskills",
@@ -332,35 +302,11 @@
       "sourceType": "github",
       "computedHash": "85ffbc05cf88939ba3ff643a315928185af16181470349dfbaad2880047c9900"
     },
-    "subscription-integration": {
-      "source": "dodopayments/skills",
-      "sourceType": "github",
-      "skillPath": "dodo-payments/subscription-integration/SKILL.md",
-      "computedHash": "c3660d27392a22f97cd260af17a0702d21b0ff1c147c8a698fe8ba5b7646e67b"
-    },
-    "testing-and-go-live": {
-      "source": "dodopayments/skills",
-      "sourceType": "github",
-      "skillPath": "dodo-payments/testing-and-go-live/SKILL.md",
-      "computedHash": "e65eb7e4d7bce47e484d5012c5f6a7f0fa3c18ea184e4a3810b2af0cb09c4acf"
-    },
-    "usage-based-billing": {
-      "source": "dodopayments/skills",
-      "sourceType": "github",
-      "skillPath": "dodo-payments/usage-based-billing/SKILL.md",
-      "computedHash": "2a00891a2081c5800b34a2c12c030d8b08229d1f8bcd72d81d608c3bb32cebfe"
-    },
     "video": {
       "source": "coreyhaines31/marketingskills",
       "sourceType": "github",
       "skillPath": "skills/video/SKILL.md",
       "computedHash": "8286d39be8d86f9fc1c39b3c340cdebcf9a490f7606ffde566572baa163b1fe7"
-    },
-    "webhook-integration": {
-      "source": "dodopayments/skills",
-      "sourceType": "github",
-      "skillPath": "dodo-payments/webhook-integration/SKILL.md",
-      "computedHash": "0b8d8d62969fd4f395dd5ddf758423f950b93bfa943f3a8b8d463a787ff44589"
     }
   }
 }

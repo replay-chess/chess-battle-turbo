@@ -1,6 +1,7 @@
-import { NextRequest, NextResponse } from "next/server";
+import { after, NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
+import { legacyAccessOf, legacyRefusal } from "@/lib/services/tournament/legacy-guard";
 import { logger } from "@/lib/logger";
 import { resolveUser } from "@/lib/auth/resolve-user";
 import { notifyTournamentEvent } from "@/lib/services/tournament/notify-websocket";
@@ -26,6 +27,11 @@ export async function POST(request: NextRequest) {
     if (!tournament) {
       return NextResponse.json({ error: "Tournament not found" }, { status: 404 });
     }
+
+    // P12 (verify-1 S1, lib/services/tournament/legacy-guard.ts): an invite-only row is not found here, and a v3 arena
+    // (slug set) is read-only to the legacy routes: its engine owns joins, pairing, counters and the finalize.
+    const refused = legacyRefusal(legacyAccessOf(tournament), true);
+    if (refused) return NextResponse.json(refused.body, { status: refused.status });
 
     if (tournament.createdByUserId !== dbUser.id) {
       return NextResponse.json(
@@ -55,11 +61,13 @@ export async function POST(request: NextRequest) {
 
     logger.info(`Tournament ${tournament.referenceId} started, ends at ${endsAt.toISOString()}`);
 
-    notifyTournamentEvent({
-      event: "tournament_started",
-      tournamentReferenceId: tournament.referenceId,
-      data: { startedAt: now.toISOString(), endsAt: endsAt.toISOString() },
-    });
+    after(() =>
+      notifyTournamentEvent({
+        event: "tournament_started",
+        tournamentReferenceId: tournament.referenceId,
+        data: { startedAt: now.toISOString(), endsAt: endsAt.toISOString() },
+      })
+    );
 
     return NextResponse.json({
       success: true,

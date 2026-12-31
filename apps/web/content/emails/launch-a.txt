@@ -1,0 +1,19 @@
+Subject: ReplayChess moves to its new app on {{launchDate}}
+
+Hi {{name}},
+
+On {{launchDate}} playchess.tech switches over to the new ReplayChess app. You don't need to do anything.
+
+What carries over:
+- Your sign-in. Use the same account you use today.
+- Your games and your game history.
+- Your membership, if you have one: the same plan and the same renewal date.
+
+During the switch the site shows a maintenance page for about an hour. Nothing is lost while it does.
+
+The new app comes with an updated privacy policy. You can read it here:
+{{privacyUrl}}
+
+Questions? Reply to this email and we'll get back to you.
+
+ReplayChess

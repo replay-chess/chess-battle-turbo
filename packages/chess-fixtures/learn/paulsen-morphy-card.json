@@ -1,0 +1,8 @@
+{
+  "about": "The V3LegendDetail card position of Paulsen-Morphy, New York 1857 (phase-08 plan 12.4): the board after 6...Re8, Morphy (Black) has just moved. The FEN is the plan's; the line is the Four Knights order that replays to it exactly (checked by test/learn-fixtures.test.ts).",
+  "slug": "paulsen-morphy-1857",
+  "line": ["e4", "e5", "Nf3", "Nc6", "Nc3", "Nf6", "Bb5", "Bc5", "O-O", "O-O", "Nxe5", "Re8"],
+  "cardFen": "r1bqr1k1/pppp1ppp/2n2n2/1Bb1N3/4P3/2N5/PPPP1PPP/R1BQ1RK1 w - - 1 7",
+  "legendSide": "b",
+  "source": "phase-08 plan 12.4 (the card FEN, replayed with chess.js 1.4.0 while the plan was written)"
+}

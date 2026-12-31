@@ -1,6 +1,7 @@
 import { test, expect, ChessBoardHelper } from "../fixtures";
 
-test.describe("Play with Friend", () => {
+// `@legacy-play`: the legacy /play friend game; with play-hub-v3 on a challenge link replaces it (play/challenge.spec.ts).
+test.describe("Play with Friend @legacy-play", () => {
   test("should create, join, play moves, and resign", async ({ playerF, playerG }) => {
     const boardA = new ChessBoardHelper(playerF.page);
     const boardB = new ChessBoardHelper(playerG.page);

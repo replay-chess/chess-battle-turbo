@@ -939,10 +939,10 @@ A 200 route check is not a visual test. Always open the draft in a real browser 
 | apps/web/public/images/blog/\*.webp                         | article hero and body images                                   |
 | apps/web/mdx-components.tsx                                 | MDX typography and registered components                       |
 | apps/web/lib/blog.ts                                        | metadata validation, draft filtering, read time, related posts |
-| apps/web/app/blog/[slug]/page.tsx                           | article page, metadata, JSON-LD, Stockfish provider            |
-| apps/web/app/blog/\_components/MoveSequencePreview.tsx      | hover/focus/touch preview board                                |
-| apps/web/app/blog/\_components/InteractiveAnalysisBoard.tsx | large board, move rows, controls, Stockfish UI                 |
-| apps/web/app/blog/\_components/ArticleStockfishProvider.tsx | shared per-article engine ownership                            |
+| apps/web/app/(marketing)/blog/[slug]/page.tsx               | article page, metadata, JSON-LD, Stockfish provider            |
+| apps/web/app/(marketing)/blog/\_components/MoveSequencePreview.tsx      | hover/focus/touch preview board                                |
+| apps/web/app/(marketing)/blog/\_components/InteractiveAnalysisBoard.tsx | large board, move rows, controls, Stockfish UI                 |
+| apps/web/app/(marketing)/blog/\_components/ArticleStockfishProvider.tsx | shared per-article engine ownership                            |
 | apps/web/lib/hooks/useStockfish.ts                          | browser Stockfish worker protocol                              |
 | apps/web/scripts/seo-check.ts                               | published-route, metadata, schema, RSS, sitemap smoke tests    |
 

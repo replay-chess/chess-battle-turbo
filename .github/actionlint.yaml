@@ -1,0 +1,6 @@
+# actionlint (https://github.com/rhysd/actionlint): every workflow runs on Blacksmith runners (CLAUDE.md "CI runners").
+self-hosted-runner:
+  labels:
+    - blacksmith-2vcpu-ubuntu-2404
+    - blacksmith-4vcpu-ubuntu-2404
+    - blacksmith-2vcpu-ubuntu-2404-arm

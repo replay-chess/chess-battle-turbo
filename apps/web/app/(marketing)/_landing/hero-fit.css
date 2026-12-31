@@ -1,0 +1,79 @@
+/*
+ * The landing hero while the first-visit cookie card is up (./hero-fit.ts; review round 3, brief b). Only under
+ * html[data-rc-consent="bar"] (the card or bar is shown, or about to be: lib/consent/hint.ts); the
+ * decision itself (html[data-rc-hero-fit]) comes from the measuring script. Without the card nothing here applies and
+ * the hero is V3iPhoneLanding's (the CTA block pinned at the bottom).
+ */
+/* Until the measuring script decided (it always does, right after the hero): invisible, so nothing can shift. */
+html[data-rc-consent="bar"]:not([data-rc-hero-fit]) [data-rc-hero] {
+  visibility: hidden;
+}
+
+@media (max-width: 639.98px) {
+  /* The actions come before the board, in flow (not pinned: the card floats where they were pinned). */
+  html[data-rc-consent="bar"] [data-rc-hero] {
+    min-height: 0;
+  }
+  html[data-rc-consent="bar"] [data-rc-hero-cta] {
+    position: static;
+    order: 1;
+    margin: 0;
+    padding: 0;
+    border-top: 0;
+  }
+  html[data-rc-consent="bar"] [data-rc-hero-figure] {
+    order: 2;
+  }
+  /* fit: the board takes the room left above the card (≥ 200 px, measured). */
+  html[data-rc-consent="bar"][data-rc-hero-fit="fit"] [data-rc-hero-board] {
+    width: min(
+      100%,
+      max(
+        200px,
+        calc(
+          100dvh - var(--rc-hero-top, 0px) - var(--consent-h, 0px) - var(--rc-hero-above, 0px) - var(--rc-hero-gap, 0px) -
+            var(--rc-hero-caption, 0px)
+        )
+      )
+    );
+  }
+  /* below / tight: a readable board, starting at the bottom of the first screen (never behind the card at rest). */
+  /* (≤ the room above the card, so it can be scrolled fully clear of it.) */
+  html[data-rc-consent="bar"][data-rc-hero-fit="below"] [data-rc-hero-board],
+  html[data-rc-consent="bar"][data-rc-hero-fit="tight"] [data-rc-hero-board] {
+    width: min(100%, 360px, max(200px, calc(100dvh - var(--consent-h, 0px) - 16px)));
+  }
+  html[data-rc-consent="bar"][data-rc-hero-fit="below"] [data-rc-hero-figure],
+  html[data-rc-consent="bar"][data-rc-hero-fit="tight"] [data-rc-hero-figure] {
+    /* The figure's own top measured by the script, + 8 px: it starts just below the first screen. */
+    margin-top: var(--rc-hero-push, 100dvh);
+  }
+  /* tight: the actions first, right under the navigation. */
+  html[data-rc-consent="bar"][data-rc-hero-fit="tight"] [data-rc-hero-cta] {
+    order: -1;
+  }
+}
+
+@media (min-width: 640px) and (max-width: 899.98px) {
+  /* The iPad board column never taller than the room above the card (iPad landscape at 150 %: 460 px under a 127 px bar). */
+  html[data-rc-consent="bar"] [data-rc-hero-figure] {
+    grid-template-columns: minmax(0, min(460px, calc(100dvh - var(--consent-h, 0px) - 16px))) minmax(0, 1fr);
+  }
+  html[data-rc-consent="bar"][data-rc-hero-fit="below"] [data-rc-hero-figure],
+  html[data-rc-consent="bar"][data-rc-hero-fit="tight"] [data-rc-hero-figure] {
+    /* The figure's own top measured by the script, + 8 px: it starts just below the first screen. */
+    margin-top: var(--rc-hero-push, 100dvh);
+  }
+}
+
+/* tight from 640 px: the actions first in the text column (iPad, desktop at 125–150 % zoom on a short screen). */
+@media (min-width: 640px) {
+  html[data-rc-consent="bar"][data-rc-hero-fit="tight"] [data-rc-hero-actions] {
+    order: -1;
+  }
+}
+@media (min-width: 900px) {
+  html[data-rc-consent="bar"][data-rc-hero-fit="tight"] [data-rc-hero-text] {
+    align-self: start;
+  }
+}

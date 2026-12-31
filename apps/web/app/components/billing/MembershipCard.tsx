@@ -1,16 +1,17 @@
 "use client";
 
 import { ArrowRight, CreditCard, LifeBuoy } from "lucide-react";
-import { PLAN_NAME, describePlanPrice } from "@/lib/billing/plans";
-import { SUPPORT_EMAIL, formatBillingDate } from "@/lib/billing/copy";
+import { LIFETIME_PRODUCT, PLAN_NAME, describePlanPrice } from "@/lib/billing/plans";
+import { BILLING_BY_SUPPORT_LEAD, SUPPORT_EMAIL, formatBillingDate, periodEndPassed, renewalLabel, RENEWAL_BEING_CONFIRMED, trialMembershipCopy } from "@/lib/billing/copy";
 import type { StoreSubscription } from "@/lib/stores/useUserStore";
+import { billingPortalAvailable } from "@/lib/stores/user-store-rules";
 
 type Badge = { label: string; tone: "active" | "warning" };
 
 function badgeFor(subscription: StoreSubscription | null): Badge {
   const status = subscription?.subscription?.status ?? subscription?.status ?? null;
-  // Dodo keeps a period-end cancellation `active`; a subscription that is
-  // already `cancelled` without a scheduled cancel was ended immediately.
+  // The billing provider keeps a period-end cancellation `active`; a subscription
+  // that is already `cancelled` without a scheduled cancel was ended immediately.
   if (status === "cancelled" && !subscription?.cancelAtPeriodEnd) {
     return { label: "Ended", tone: "warning" };
   }
@@ -44,19 +45,53 @@ export function MembershipCard({
   compact?: boolean;
 }) {
   const details = subscription?.subscription;
-  const badge = badgeFor(subscription);
-  const priceLabel =
-    details?.priceCents && details.interval
+  const trialCopy = trialMembershipCopy({
+    trial: subscription?.trial,
+    cancelAtPeriodEnd: subscription?.cancelAtPeriodEnd,
+    interval: details?.interval,
+    priceCents: details?.priceCents,
+  });
+  const baseBadge = badgeFor(subscription);
+  const badge: Badge = trialCopy ? { label: trialCopy.badge, tone: "active" } : baseBadge;
+  // The lifetime purchase (DESIGN "Lifetime"): paid once, no interval, nothing renews.
+  const lifetime = details?.planKey === "lifetime" && baseBadge.label !== "Ended";
+  const priceLabel = lifetime
+    ? describePlanPrice({ interval: null, priceCents: details?.priceCents ?? LIFETIME_PRODUCT.priceCents })
+    : details?.priceCents && details.interval
       ? describePlanPrice({ interval: details.interval, priceCents: details.priceCents })
       : null;
   const periodEnd = details?.nextBillingDate ?? subscription?.currentPeriodEnd ?? null;
-  const ended = badge.label === "Ended";
+  const ended = baseBadge.label === "Ended";
   // An immediate cancel still carries a future next_billing_date, so never
   // present that date as an access date once the plan has ended.
-  const dateLabel = ended ? "Access" : badge.label === "Cancelling" ? "Access until" : "Renews on";
-  const dateValue = ended ? "Ended" : periodEnd ? formatBillingDate(periodEnd) : "—";
-  // The portal route resolves the customer from the signed-in user itself.
+  const dateLabel = lifetime
+    ? "Access"
+    : trialCopy
+    ? trialCopy.dateLabel
+    : ended
+      ? "Access"
+      : baseBadge.label === "Cancelling"
+        ? periodEndPassed(periodEnd)
+          ? "Access"
+          : "Access until"
+        : renewalLabel(periodEnd);
+  const dateValue = lifetime
+    ? "For life"
+    : trialCopy
+    ? trialCopy.dateValue
+    : ended
+      ? "Ended"
+      : periodEnd
+        ? periodEndPassed(periodEnd)
+          ? baseBadge.label === "Cancelling"
+            ? "Ending now"
+            : RENEWAL_BEING_CONFIRMED
+          : formatBillingDate(periodEnd)
+        : "—";
+  // The portal route resolves the customer from the signed-in user itself. Without a provider customer it can only
+  // bounce (tester F1): the tile then says who handles billing instead of linking there.
   const portalHref = "/api/customer-portal";
+  const portal = billingPortalAvailable(subscription);
 
   return (
     <div data-testid="membership-card">
@@ -98,14 +133,14 @@ export function MembershipCard({
               {priceLabel}
             </p>
           )}
-          {details?.interval && (
+          {lifetime || details?.interval ? (
             <p
               style={{ fontFamily: "'Geist', sans-serif" }}
               className="text-xs text-cb-text-muted mt-2"
             >
-              {details.interval === "year" ? "Billed yearly" : "Billed monthly"}
+              {lifetime ? "Paid once · yours for life" : details?.interval === "year" ? "Billed yearly" : "Billed monthly"}
             </p>
-          )}
+          ) : null}
         </div>
 
         {/* Status strip */}
@@ -137,7 +172,7 @@ export function MembershipCard({
               className={`text-sm ${badge.tone === "active" ? "text-amber-400" : "text-cb-text-secondary"}`}
               data-testid="membership-status"
             >
-              {humanizeStatus(details?.status ?? subscription?.status)}
+              {trialCopy ? "Free trial" : humanizeStatus(details?.status ?? subscription?.status)}
             </p>
           </div>
         </div>
@@ -145,6 +180,7 @@ export function MembershipCard({
 
       {/* Quick actions */}
       <div className={`grid grid-cols-1 sm:grid-cols-2 gap-4 ${compact ? "mt-4" : "mt-8"}`}>
+        {portal ? (
         <a
           href={portalHref}
           data-testid="manage-billing"
@@ -164,9 +200,20 @@ export function MembershipCard({
             style={{ fontFamily: "'Geist', sans-serif" }}
             className="text-xs text-cb-text-muted"
           >
-            Update payment, view invoices, cancel
+            {lifetime ? "View your receipt and billing details" : "Update payment, view invoices, cancel"}
           </p>
         </a>
+        ) : (
+          <div data-testid="billing-by-support" className="border border-cb-border bg-cb-hover p-6 flex flex-col">
+            <CreditCard className="w-5 h-5 text-cb-text-muted mb-3" />
+            <p style={{ fontFamily: "'Geist', sans-serif" }} className="text-sm font-medium text-cb-text mb-1">
+              Billing
+            </p>
+            <p style={{ fontFamily: "'Geist', sans-serif" }} className="text-xs text-cb-text-muted">
+              {BILLING_BY_SUPPORT_LEAD} {SUPPORT_EMAIL}
+            </p>
+          </div>
+        )}
         <a
           href={`mailto:${SUPPORT_EMAIL}`}
           className="group border border-cb-border bg-cb-hover hover:bg-cb-hover transition-colors p-6 flex flex-col"

@@ -1,0 +1,532 @@
+{
+  "about": "Glicko-2 test vectors for packages/game-core (phase-09 plan 12.7). Generated once, offline, by a clean-room Python 3 implementation (standard library only) written from Glickman's paper by WP-A3; no third-party package (deviation from plan 12.7, which asked for an independent permissively licensed package: nothing may be downloaded in this build). No clamps, floors or caps are applied: compare with clamps disabled.",
+  "source": "Mark E. Glickman, 'Example of the Glicko-2 system', Boston University, 2012",
+  "generator": {
+    "kind": "clean-room reference implementation",
+    "script": "glicko2_ref.py (kept outside the repository, build/phase9/wp-a3/)",
+    "sha256": "c285198277e35c678eea4e4c32cd89604bc416a017e5da227b02f8ebd2ad3b79",
+    "python": "3.15.2",
+    "seed": 20261118
+  },
+  "constants": {
+    "scale": 173.7178,
+    "epsilon": 1e-06,
+    "volatilityStep5": "Illinois, f(C)f(B) <= 0"
+  },
+  "vectors": [
+    {
+      "name": "glickman-2012-example",
+      "tau": 0.5,
+      "player": {
+        "r": 1500.0,
+        "rd": 200.0,
+        "vol": 0.06
+      },
+      "games": [
+        {
+          "r": 1400.0,
+          "rd": 30.0,
+          "s": 1.0
+        },
+        {
+          "r": 1550.0,
+          "rd": 100.0,
+          "s": 0.0
+        },
+        {
+          "r": 1700.0,
+          "rd": 300.0,
+          "s": 0.0
+        }
+      ],
+      "expected": {
+        "r": 1464.0506705393013,
+        "rd": 151.51652412385727,
+        "vol": 0.059995984286488495,
+        "v": 1.7789770897239976,
+        "delta": -0.4839332609836549
+      },
+      "volatilityBranch": "bracket_k"
+    },
+    {
+      "name": "equal-new-players-win",
+      "tau": 0.75,
+      "player": {
+        "r": 1500.0,
+        "rd": 350.0,
+        "vol": 0.06
+      },
+      "games": [
+        {
+          "r": 1500.0,
+          "rd": 350.0,
+          "s": 1.0
+        }
+      ],
+      "expected": {
+        "r": 1662.3108925690603,
+        "rd": 290.31896252204893,
+        "vol": 0.05999926959652241,
+        "v": 8.935474903646744,
+        "delta": 2.989226472458509
+      },
+      "volatilityBranch": "bracket_k"
+    },
+    {
+      "name": "equal-new-players-loss",
+      "tau": 0.75,
+      "player": {
+        "r": 1500.0,
+        "rd": 350.0,
+        "vol": 0.06
+      },
+      "games": [
+        {
+          "r": 1500.0,
+          "rd": 350.0,
+          "s": 0.0
+        }
+      ],
+      "expected": {
+        "r": 1337.6891074309397,
+        "rd": 290.31896252204893,
+        "vol": 0.05999926959652241,
+        "v": 8.935474903646744,
+        "delta": -2.989226472458509
+      },
+      "volatilityBranch": "bracket_k"
+    },
+    {
+      "name": "equal-new-players-draw",
+      "tau": 0.75,
+      "player": {
+        "r": 1500.0,
+        "rd": 350.0,
+        "vol": 0.06
+      },
+      "games": [
+        {
+          "r": 1500.0,
+          "rd": 350.0,
+          "s": 0.5
+        }
+      ],
+      "expected": {
+        "r": 1500.0,
+        "rd": 290.3189577880445,
+        "vol": 0.05999766333673274,
+        "v": 8.935474903646744,
+        "delta": 0.0
+      },
+      "volatilityBranch": "bracket_k"
+    },
+    {
+      "name": "settled-upset-win-800-up",
+      "tau": 0.75,
+      "player": {
+        "r": 1200.0,
+        "rd": 45.0,
+        "vol": 0.06
+      },
+      "games": [
+        {
+          "r": 2000.0,
+          "rd": 45.0,
+          "s": 1.0
+        }
+      ],
+      "expected": {
+        "r": 1212.0248641070527,
+        "rd": 46.17606856993274,
+        "vol": 0.06002884203119448,
+        "v": 99.4784338639549,
+        "delta": 97.45845640568757
+      },
+      "volatilityBranch": "delta2_gt"
+    },
+    {
+      "name": "settled-upset-loss-800-down",
+      "tau": 0.75,
+      "player": {
+        "r": 2000.0,
+        "rd": 45.0,
+        "vol": 0.06
+      },
+      "games": [
+        {
+          "r": 1200.0,
+          "rd": 45.0,
+          "s": 0.0
+        }
+      ],
+      "expected": {
+        "r": 1987.9751358929473,
+        "rd": 46.17606856993274,
+        "vol": 0.06002884203119448,
+        "v": 99.47843386395427,
+        "delta": -97.45845640568693
+      },
+      "volatilityBranch": "delta2_gt"
+    },
+    {
+      "name": "high-volatility-draw",
+      "tau": 0.75,
+      "player": {
+        "r": 1650.0,
+        "rd": 90.0,
+        "vol": 0.1
+      },
+      "games": [
+        {
+          "r": 1580.0,
+          "rd": 60.0,
+          "s": 0.5
+        }
+      ],
+      "expected": {
+        "r": 1645.640507715465,
+        "rd": 88.83569419950688,
+        "vol": 0.09997050826884721,
+        "v": 4.309544388789668,
+        "delta": -0.41355815728984635
+      },
+      "volatilityBranch": "bracket_k"
+    },
+    {
+      "name": "seeded-01",
+      "tau": 0.75,
+      "player": {
+        "r": 2403.0,
+        "rd": 350.0,
+        "vol": 0.05
+      },
+      "games": [
+        {
+          "r": 2262.0,
+          "rd": 45.0,
+          "s": 0.0
+        }
+      ],
+      "expected": {
+        "r": 2142.248848054167,
+        "rd": 257.38019628188846,
+        "vol": 0.05000041169182906,
+        "v": 4.77659650253115,
+        "delta": -3.26617054007917
+      },
+      "volatilityBranch": "delta2_gt"
+    },
+    {
+      "name": "seeded-02",
+      "tau": 0.75,
+      "player": {
+        "r": 1050.0,
+        "rd": 80.0,
+        "vol": 0.08
+      },
+      "games": [
+        {
+          "r": 1233.0,
+          "rd": 300.0,
+          "s": 0.0
+        }
+      ],
+      "expected": {
+        "r": 1041.4708625759145,
+        "rd": 80.2074291457327,
+        "vol": 0.07999564478655263,
+        "v": 8.790666466447385,
+        "delta": -2.024613099778328
+      },
+      "volatilityBranch": "bracket_k"
+    },
+    {
+      "name": "seeded-03",
+      "tau": 0.75,
+      "player": {
+        "r": 1035.0,
+        "rd": 350.0,
+        "vol": 0.04
+      },
+      "games": [
+        {
+          "r": 791.0,
+          "rd": 200.0,
+          "s": 0.0
+        }
+      ],
+      "expected": {
+        "r": 734.6241881820531,
+        "rd": 284.05128540079653,
+        "vol": 0.04000087467943529,
+        "v": 7.826726813207159,
+        "delta": -5.0616945717513895
+      },
+      "volatilityBranch": "delta2_gt"
+    },
+    {
+      "name": "seeded-04",
+      "tau": 0.75,
+      "player": {
+        "r": 1340.0,
+        "rd": 60.0,
+        "vol": 0.06
+      },
+      "games": [
+        {
+          "r": 1210.0,
+          "rd": 45.0,
+          "s": 1.0
+        }
+      ],
+      "expected": {
+        "r": 1346.647589517109,
+        "rd": 60.11231913215649,
+        "vol": 0.059996604939554644,
+        "v": 4.667684671197951,
+        "delta": 1.4917053852104538
+      },
+      "volatilityBranch": "bracket_k"
+    },
+    {
+      "name": "seeded-05",
+      "tau": 0.75,
+      "player": {
+        "r": 2490.0,
+        "rd": 200.0,
+        "vol": 0.05
+      },
+      "games": [
+        {
+          "r": 2391.0,
+          "rd": 60.0,
+          "s": 1.0
+        }
+      ],
+      "expected": {
+        "r": 2553.5513967261495,
+        "rd": 175.81176982990533,
+        "vol": 0.04999830671602302,
+        "v": 4.478388301615858,
+        "delta": 1.599540628211353
+      },
+      "volatilityBranch": "bracket_k"
+    },
+    {
+      "name": "seeded-06",
+      "tau": 0.75,
+      "player": {
+        "r": 1064.0,
+        "rd": 120.0,
+        "vol": 0.08
+      },
+      "games": [
+        {
+          "r": 809.0,
+          "rd": 350.0,
+          "s": 0.5
+        }
+      ],
+      "expected": {
+        "r": 1051.7378739915168,
+        "rd": 118.29062766777666,
+        "vol": 0.0799954083267206,
+        "v": 11.269063619512645,
+        "delta": -1.7155257994019053
+      },
+      "volatilityBranch": "bracket_k"
+    },
+    {
+      "name": "seeded-07",
+      "tau": 0.75,
+      "player": {
+        "r": 961.0,
+        "rd": 350.0,
+        "vol": 0.1
+      },
+      "games": [
+        {
+          "r": 741.0,
+          "rd": 200.0,
+          "s": 0.0
+        }
+      ],
+      "expected": {
+        "r": 674.6888552117201,
+        "rd": 281.3069751251472,
+        "vol": 0.10001078259898057,
+        "v": 7.374144830298307,
+        "delta": -4.63482387638257
+      },
+      "volatilityBranch": "delta2_gt"
+    },
+    {
+      "name": "seeded-08",
+      "tau": 0.75,
+      "player": {
+        "r": 2277.0,
+        "rd": 350.0,
+        "vol": 0.08
+      },
+      "games": [
+        {
+          "r": 2524.0,
+          "rd": 80.0,
+          "s": 0.0
+        }
+      ],
+      "expected": {
+        "r": 2191.6222109198866,
+        "rd": 275.7043104435985,
+        "vol": 0.0799943151690162,
+        "v": 6.620419819664092,
+        "delta": -1.2917772835811017
+      },
+      "volatilityBranch": "bracket_k"
+    },
+    {
+      "name": "seeded-09",
+      "tau": 0.75,
+      "player": {
+        "r": 726.0,
+        "rd": 80.0,
+        "vol": 0.06
+      },
+      "games": [
+        {
+          "r": 813.0,
+          "rd": 300.0,
+          "s": 1.0
+        }
+      ],
+      "expected": {
+        "r": 741.5749389834322,
+        "rd": 79.59423243935197,
+        "vol": 0.060001496920100324,
+        "v": 7.879637831377007,
+        "delta": 3.365222107303444
+      },
+      "volatilityBranch": "delta2_gt"
+    },
+    {
+      "name": "seeded-10",
+      "tau": 0.75,
+      "player": {
+        "r": 1354.0,
+        "rd": 300.0,
+        "vol": 0.05
+      },
+      "games": [
+        {
+          "r": 1263.0,
+          "rd": 80.0,
+          "s": 1.0
+        }
+      ],
+      "expected": {
+        "r": 1467.9094845727861,
+        "rd": 233.10365703159871,
+        "vol": 0.0499985118436337,
+        "v": 4.538205510802767,
+        "delta": 1.6526854070239254
+      },
+      "volatilityBranch": "bracket_k"
+    },
+    {
+      "name": "seeded-11",
+      "tau": 0.75,
+      "player": {
+        "r": 2002.0,
+        "rd": 350.0,
+        "vol": 0.04
+      },
+      "games": [
+        {
+          "r": 2214.0,
+          "rd": 350.0,
+          "s": 1.0
+        }
+      ],
+      "expected": {
+        "r": 2238.0956453782774,
+        "rd": 297.30946811843074,
+        "vol": 0.040000390386846225,
+        "v": 10.50938103861566,
+        "delta": 4.87631728856973
+      },
+      "volatilityBranch": "delta2_gt"
+    },
+    {
+      "name": "seeded-12",
+      "tau": 0.75,
+      "player": {
+        "r": 1152.0,
+        "rd": 120.0,
+        "vol": 0.08
+      },
+      "games": [
+        {
+          "r": 1493.0,
+          "rd": 300.0,
+          "s": 0.0
+        }
+      ],
+      "expected": {
+        "r": 1140.6244554050054,
+        "rd": 118.47185944781667,
+        "vol": 0.07999563224499674,
+        "v": 12.173544960788611,
+        "delta": -1.713969827399273
+      },
+      "volatilityBranch": "bracket_k"
+    },
+    {
+      "name": "seeded-13",
+      "tau": 0.75,
+      "player": {
+        "r": 1721.0,
+        "rd": 45.0,
+        "vol": 0.1
+      },
+      "games": [
+        {
+          "r": 1489.0,
+          "rd": 120.0,
+          "s": 0.5
+        }
+      ],
+      "expected": {
+        "r": 1717.573351706844,
+        "rd": 47.95697701182026,
+        "vol": 0.09998817046224669,
+        "v": 6.607600099391956,
+        "delta": -1.7102279679900982
+      },
+      "volatilityBranch": "bracket_k"
+    },
+    {
+      "name": "seeded-14",
+      "tau": 0.75,
+      "player": {
+        "r": 1670.0,
+        "rd": 80.0,
+        "vol": 0.08
+      },
+      "games": [
+        {
+          "r": 1304.0,
+          "rd": 60.0,
+          "s": 0.0
+        }
+      ],
+      "expected": {
+        "r": 1637.5747002484666,
+        "rd": 80.36081372392141,
+        "vol": 0.0800458434454846,
+        "v": 10.412843093713539,
+        "delta": -9.082575007272345
+      },
+      "volatilityBranch": "delta2_gt"
+    }
+  ]
+}

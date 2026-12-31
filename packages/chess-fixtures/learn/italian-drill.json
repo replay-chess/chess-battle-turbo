@@ -1,0 +1,10 @@
+{
+  "about": "The Italian Game drill line of plan 6.6 (Giuoco Piano to 5...exd4).",
+  "slug": "italian-game",
+  "pgn": "1. e4 e5 2. Nf3 Nc6 3. Bc4",
+  "drillLine": "e2e4 e7e5 g1f3 b8c6 f1c4 f8c5 c2c3 g8f6 d2d4 e5d4",
+  "plies": 10,
+  "finalFen": "r1bqk2r/pppp1ppp/2n2n2/2b5/2BpP3/2P2N2/PP3PPP/RNBQK2R w KQkq - 0 6",
+  "userColor": "w",
+  "userMoves": 5
+}

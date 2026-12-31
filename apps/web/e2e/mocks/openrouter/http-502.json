@@ -1,0 +1,15 @@
+{
+ "note": "The model is down or answered invalidly (retried).",
+ "status": 502,
+ "headers": {},
+ "body": {
+  "error": {
+   "code": 502,
+   "message": "Provider returned error",
+   "metadata": {
+    "provider_name": "{{provider}}",
+    "error_type": "provider_error"
+   }
+  }
+ }
+}

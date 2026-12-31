@@ -1,0 +1,12 @@
+{"t":"open","v":1,"at":1797374780229,"ref":"cmxpajcc9r5s3quklnw12sbw3","startFen":"rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1","tc":{"i":300000,"inc":0},"colors":{"w":"cq9z5fik11xu7t6eu2fm7vw3o","b":"cg67gbd4jeok3ya3tdrqo3zi0"},"studyS":0}
+{"t":"phase","at":1797374780229,"phase":"first_move","endsAt":1797374785229,"side":"w"}
+{"t":"pres","at":1797374780229,"side":"b","online":true}
+{"t":"phase","at":1797374780229,"phase":"first_move","endsAt":1797374785229,"side":"w"}
+{"t":"ply","n":1,"uci":"f2f3","san":"f3","clk":300000,"spent":0,"at":1797374780229}
+{"t":"phase","at":1797374780229,"phase":"first_move","endsAt":1797374785229,"side":"b"}
+{"t":"ply","n":2,"uci":"e7e5","san":"e5","clk":300000,"spent":0,"at":1797374780287}
+{"t":"phase","at":1797374780287,"phase":"playing"}
+{"t":"ply","n":3,"uci":"g2g4","san":"g4","clk":300000,"spent":0,"at":1797374780345}
+{"t":"ply","n":4,"uci":"d8h4","san":"Qh4#","clk":300000,"spent":0,"at":1797374780401}
+{"t":"end","at":1797374780401,"method":"checkmate","winner":"b","ply":4}
+{"t":"flushed","n":4}

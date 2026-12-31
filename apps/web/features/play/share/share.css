@@ -1,0 +1,96 @@
+/*
+ * Shared position `/s/<code>` (phase-09 plan §4.0, §4.7; DR/V3PositionShare.dc.html). BoardStage
+ * (components/layout/board-stage.css) sizes the board; this file sets the share values on top of it, scoped to
+ * [data-rc-pshare]:
+ *   side mode   desktop > 1100: aside 400 px, gap 20, pad 16/24; ≤ 1100 (rail, iPad L, zoom): aside 320 px;
+ *               player chips 48 px (40 at ≤ 620 tall, where the secondary lines hide).
+ *   stack mode  phones and iPad portrait: bars 44, a full-width board min(100% − 32 px, 52 % of the height), the card
+ *               (title, tags, note) as the only scroller, and the actions pinned in the bottom bar. No tab bar.
+ * Square shapes, DS tokens.
+ */
+@layer components {
+  .rc-vs.rc-vs:has([data-rc-pshare]) { --tabbar: 0px; }
+  .rc-vs:has([data-rc-pshare]) > .rc-vs__tab { display: none !important; }
+
+  [data-rc-pshare] .rc-stage__in {
+    --rc-bar-h: 48px; --rc-bar-gap: 6px;
+    --rc-aside-min: 400px; --rc-aside-max: 400px;
+  }
+  @media (max-width: 1100px), (hover: none) and (pointer: coarse) {
+    [data-rc-pshare] .rc-stage__in { --rc-aside-min: 320px; --rc-aside-max: 320px; }
+  }
+  @container rc-stage (height <= 620px) {
+    [data-rc-pshare] .rc-stage__in { --rc-bar-h: 40px; --rc-bar-gap: 4px; }
+    [data-rc-pshare] .sp-short-hide { display: none !important; }
+  }
+  @container rc-stage (orientation: portrait) or (width < 590px) {
+    [data-rc-pshare] .rc-stage__in {
+      --rc-bar-h: 44px;
+      --rc-strip-min: 120px;
+      --rc-board: min(100cqw - 32px, 52vh, 100cqh - var(--rc-bars) - var(--rc-strip-min) - var(--rc-foot));
+    }
+    [data-rc-pshare] .rc-stage__in[data-footer] { --rc-foot: calc(72px + var(--safe-bottom)); }
+    [data-rc-pshare] .sp-side { border-left: 0; border-right: 0; border-bottom: 0; }
+    [data-rc-pshare] .sp-scroll { padding: 12px 16px; gap: 10px; }
+    [data-rc-pshare] .sp-scroll > :first-child { margin-top: 0; }
+    [data-rc-pshare] .sp-h1 { font-size: 1.75rem; }
+    [data-rc-pshare] .sp-foot[data-rc-side-only] { display: none !important; }
+    [data-rc-pshare] .sp-stack-only { display: flex !important; }
+  }
+
+  /* ── the bars ── */
+  .sp-chip { display: flex; align-items: center; gap: 10px; width: 100%; height: 100%; min-width: 0; font-size: 0.875rem; }
+  .sp-chip__av { width: 32px; height: 32px; flex: none; border-radius: 9999px; display: inline-flex; align-items: center; justify-content: center; background: var(--cb-fill); border: 1px solid var(--cb-border-strong); color: var(--cb-text-soft); font: 500 0.6875rem var(--font-geist-mono, ui-monospace), ui-monospace, monospace; }
+  .sp-chip__nm { display: flex; flex-direction: column; flex: 1 1 auto; min-width: 0; line-height: 1.25; }
+  .sp-chip__nm > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .sp-mono { font-family: var(--font-geist-mono, ui-monospace), ui-monospace, monospace; font-size: 0.75rem; color: var(--cb-text-soft); }
+  .sp-chip__clk { flex: none; min-width: 84px; padding: 4px 10px; box-sizing: border-box; border: 1px solid var(--cb-border-strong); text-align: center; color: var(--cb-text-soft); font: 500 1.25rem var(--font-geist-mono, ui-monospace), ui-monospace, monospace; font-variant-numeric: tabular-nums; }
+  @container rc-stage (height <= 620px) { .sp-chip__av { width: 28px; height: 28px; } .sp-chip__clk { font-size: 1.0625rem; padding: 2px 8px; min-width: 72px; } }
+  @container rc-stage (orientation: portrait) or (width < 590px) { .sp-chip__clk { font-size: 1rem; min-width: 64px; padding: 2px 8px; } }
+
+  /* ── the board ── */
+  .sp-board { position: relative; width: 100%; height: 100%; }
+  .sp-board[data-dimmed] svg { opacity: 0.45; filter: grayscale(0.4); }
+
+  /* ── the aside ── */
+  .sp-side { position: relative; display: flex; flex-direction: column; min-height: 0; height: 100%; width: 100%; box-sizing: border-box; background: var(--cb-surface); border: 1px solid var(--cb-border); }
+  /* Beside the board (desktop, iPad L) the card hugs its content up to the stage height, centred, as the board's `.side`
+     and the hub (verify-2 UI #2: a full-height panel left 200–340 px of blank surface above the content at 1440 × 900).
+     Stack mode (phones, iPad portrait) keeps its own rules below. */
+  @container rc-stage (orientation: landscape) and (width >= 590px) {
+    [data-rc-pshare] .rc-stage__aside { display: flex; flex-direction: column; justify-content: center; min-height: 0; }
+    .sp-side { height: auto; max-height: 100%; }
+  }
+  .sp-scroll { flex: 1 1 auto; min-height: 0; padding: 20px; display: flex; flex-direction: column; gap: 16px; font-size: 0.9375rem; }
+  .sp-scroll > :first-child { margin-top: auto; }
+  .sp-scroll > :last-child { margin-bottom: auto; }
+  @container rc-stage (height <= 620px) { .sp-scroll { padding: 12px; gap: 10px; } }
+  .sp-lbl { font: 500 0.6875rem/1.3 var(--font-geist-mono, ui-monospace), ui-monospace, monospace; letter-spacing: 0.12em; text-transform: uppercase; color: var(--cb-text-soft); overflow-wrap: anywhere; }
+  .sp-lbl[data-tone="bad"] { color: var(--cb-bad); }
+  .sp-h1 { margin: 0; font-family: var(--font-instrument-serif, "Instrument Serif"), Georgia, serif; font-weight: 400; letter-spacing: -0.01em; font-size: 2.75rem; line-height: 1.02; overflow-wrap: anywhere; }
+  @media (max-height: 700px) { .sp-h1 { font-size: 2rem; } }
+  .sp-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+  .sp-p { margin: 0; color: var(--cb-text-soft); }
+  .sp-quote { margin: 0; color: var(--cb-text); font-size: 0.9375rem; overflow-wrap: anywhere; }
+  .sp-pay { display: flex; flex-direction: column; gap: 6px; padding: 12px; background: var(--cb-bg); border: 1px solid var(--cb-border); font-size: 0.875rem; }
+  .sp-foot { flex: none; padding: 12px 16px; border-top: 1px solid var(--cb-border); display: flex; flex-direction: column; gap: 6px; }
+  .sp-foot .sp-primary { min-height: 52px; }
+  .sp-owner { display: flex; align-items: center; gap: 8px; }
+  .sp-owner > :first-child { flex: 1 1 auto; }
+  .sp-stack-only { display: none !important; }
+  .sp-bar { display: flex; width: 100%; align-items: center; gap: 8px; padding: 8px 16px; box-sizing: border-box; border-top: 1px solid var(--cb-border); background: var(--cb-surface); }
+  .sp-bar > * { flex: 1 1 0; min-width: 0; }
+  .sp-bar > [data-narrow] { flex: none; }
+
+  /* ── the marketing header (signed out and non-members) ── */
+  /* Fills ViewportStage's top slot, whose height the stage sets (64 px; 48 px when short or in tab-bar mode). */
+  .sp-tn { height: 100%; display: flex; align-items: center; gap: 28px; padding: 0 32px; box-sizing: border-box; border-bottom: 1px solid var(--cb-border); background: color-mix(in srgb, var(--cb-bg) 85%, transparent); }
+  .sp-tn__logo { display: flex; align-items: center; gap: 10px; min-height: 44px; color: var(--cb-text); text-decoration: none; }
+  .sp-tn__word { font-family: var(--font-instrument-serif, "Instrument Serif"), Georgia, serif; font-size: 1.375rem; line-height: 1; }
+  .sp-tn__links { display: flex; gap: 22px; }
+  .sp-tn__links a { display: inline-flex; align-items: center; min-height: 44px; color: var(--cb-text-soft); text-decoration: none; font-size: 0.875rem; }
+  .sp-tn__links a:hover { color: var(--cb-text); }
+  .sp-tn__r { margin-left: auto; display: flex; align-items: center; gap: 10px; }
+  @media (max-width: 1100px) { .sp-tn { padding: 0 20px; gap: 18px; } .sp-tn__links { gap: 14px; } }
+  @media (max-width: 760px), (max-width: 900px) and (orientation: portrait) { .sp-tn__links, .sp-tn__r { display: none; } .sp-tn { padding: 0 16px; } } /* phones: the bottom bar carries Sign In and the trial */
+}

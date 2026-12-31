@@ -1,0 +1,172 @@
+/*
+ * The Membership page and its dialogs (phase-10 plan §4.15-4.17; boards DR/V4Membership*.dc.html, V4PlanSwitch,
+ * V4CancelSub, the phone and iPad membership boards). Inside the Settings detail panel (its ScrollRegion scrolls; the
+ * page never does). Wide panels (≥ 640 px of panel: the desktop and iPad landscape detail panes) put the plan card +
+ * included list left and the billing card right (§4.15 "Layout"); narrower panels (iPad portrait, phones) are one
+ * column, plan card first. (900 px was wider than the desktop pane ever gets: verify-1 UI 5.)
+ */
+@layer components {
+  .mb-grid { display: grid; gap: 14px; padding-top: 8px; }
+  .mb-col { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+  @container (min-width: 640px) {
+    .mb-grid { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); align-items: start; }
+  }
+  .mb-card {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 16px;
+    border: 1px solid var(--cb-border);
+    background: var(--cb-surface);
+    min-width: 0;
+  }
+  .mb-head { display: flex; align-items: flex-start; gap: 14px; flex-wrap: wrap; }
+  .mb-head-text { display: flex; flex-direction: column; gap: 4px; flex: 1 1 240px; min-width: 0; }
+  .mb-plan { margin: 0; font-family: var(--font-serif), Georgia, serif; font-weight: 400; font-size: 2rem; line-height: 1.1; letter-spacing: -0.01em; color: var(--cb-text); }
+  .mb-line { font-size: 1rem; color: var(--cb-text); overflow-wrap: anywhere; }
+  .mb-sub { font-size: 0.875rem; color: var(--cb-text-soft); overflow-wrap: anywhere; }
+  .mb-label {
+    margin: 0;
+    font-family: var(--font-mono), ui-monospace, monospace;
+    font-weight: 500;
+    font-size: 0.6875rem;
+    line-height: 1.3;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--cb-text-soft);
+  }
+  .mb-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .mb-actions > * { white-space: normal; text-align: center; }
+  .mb-bar { height: 4px; background: var(--cb-border); position: relative; overflow: hidden; }
+  .mb-bar > span { position: absolute; inset: 0 auto 0 0; background: var(--cb-accent); }
+  .mb-strip { font-family: var(--font-mono), ui-monospace, monospace; font-size: 0.6875rem; letter-spacing: 0.1em; color: var(--cb-text-soft); }
+  .mb-incl { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px 16px; }
+  .mb-incl li { display: flex; gap: 8px; align-items: flex-start; min-height: 28px; color: var(--cb-text); }
+  .mb-incl .mb-mark { flex: none; margin-top: 3px; }
+  .mb-incl .mb-mark[data-mark="check"] { color: var(--cb-good); }
+  .mb-incl .mb-mark[data-mark="plus"] { color: var(--cb-accent); }
+  .mb-billhead { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .mb-cardrow {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 6px 16px;
+    align-items: center;
+    min-height: 48px;
+    padding: 4px 0;
+    border-bottom: 1px solid var(--cb-border-subtle);
+  }
+  .mb-cardrow .mb-cardtext { display: flex; flex-direction: column; min-width: 0; line-height: 1.35; }
+  .mb-cardrow .mb-cardtext > span:first-child { font-weight: 500; }
+  .mb-cardrow .mb-cardtext > span + span { font-size: 0.8125rem; color: var(--cb-text-soft); }
+  .mb-inv {
+    display: grid;
+    grid-template-columns: 110px minmax(0, 1fr) 80px 92px;
+    gap: 12px;
+    align-items: center;
+    min-height: 48px;
+    border-bottom: 1px solid var(--cb-border-subtle);
+    font-size: 0.9375rem;
+    color: var(--cb-text);
+  }
+  .mb-inv:last-child { border-bottom: 0; }
+  .mb-num { font-family: var(--font-mono), ui-monospace, monospace; font-variant-numeric: tabular-nums; }
+  .mb-desc { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  .mb-inv a { color: inherit; text-underline-offset: 3px; text-decoration-color: color-mix(in srgb, currentColor 25%, transparent); }
+  .mb-inv a:hover { text-decoration-color: currentColor; }
+  /* The invoice table is its own container: the Billing card is ~380 px in the desktop pane's right column, so the
+     outer container's width said nothing about the rows (verify-2 UI N3: the description clipped to "Co…", hidden on
+     iPad landscape, the status hidden on phones). A narrow table puts each invoice on two lines and keeps all four
+     fields of §4.15: description and amount, then the date and the status. */
+  .mb-invs { container: mbinv / inline-size; }
+  @container mbinv (max-width: 520px) {
+    .mb-inv {
+      grid-template-columns: minmax(0, 1fr) max-content;
+      grid-template-areas: "desc amt" "date st";
+      row-gap: 2px;
+      padding: 8px 0;
+    }
+    .mb-inv .mb-num { white-space: nowrap; }
+    .mb-inv .mb-c-date { grid-area: date; font-size: 0.8125rem; }
+    .mb-inv .mb-c-desc { grid-area: desc; }
+    .mb-inv .mb-c-amt { grid-area: amt; }
+    .mb-inv .mb-c-st { grid-area: st; }
+  }
+  .mb-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 2px 8px;
+    font-family: var(--font-mono), ui-monospace, monospace;
+    font-weight: 500;
+    font-size: 0.6875rem;
+    line-height: 1.5;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    border: 1px solid var(--cb-border-strong);
+    color: var(--cb-text-soft);
+    white-space: nowrap;
+  }
+  .mb-pill[data-tone="good"] { color: var(--cb-good); border-color: color-mix(in srgb, var(--cb-good) 50%, transparent); }
+  .mb-pill[data-tone="warn"] { color: var(--cb-warn); border-color: color-mix(in srgb, var(--cb-warn) 50%, transparent); }
+  .mb-pill[data-tone="bad"] { color: var(--cb-bad); border-color: color-mix(in srgb, var(--cb-bad) 50%, transparent); }
+  .mb-sk { background: var(--cb-fill); }
+
+  /* Dialogs (switch, cancel): the scrolling content and a footer that stays in view (sheets on phones). */
+  .mb-dlg { display: flex; flex-direction: column; gap: 16px; min-height: 0; }
+  .mb-foot { display: flex; gap: 10px; justify-content: flex-end; align-items: center; flex-wrap: wrap; padding-top: 14px; border-top: 1px solid var(--cb-border); }
+  /*
+   * Centred dialog (desktop, iPad landscape): the whole box stays within 90dvh (§12.6) — the content scrolls inside it
+   * and the footer (the primary action) stays in view at the bottom. Sheets (phones) keep the kit's own sizing.
+   */
+  [data-surface="dialog"] .mb-dlg { max-height: calc(90dvh - 136px); overflow-y: auto; overscroll-behavior: contain; }
+  [data-surface="dialog"] .mb-foot { position: sticky; bottom: 0; z-index: 1; background: var(--cb-surface); }
+  .mb-step:focus { outline: none; }
+  .mb-step:focus-visible { outline: 2px solid var(--cb-accent); outline-offset: 2px; }
+  .mb-radio {
+    display: grid;
+    grid-template-columns: 20px minmax(0, 1fr) auto;
+    gap: 12px;
+    align-items: center;
+    min-height: 56px;
+    padding: 10px 14px;
+    border: 1px solid var(--cb-border-strong);
+    background: var(--cb-surface);
+    cursor: pointer;
+    text-align: left;
+    font: inherit;
+    font-size: 0.9375rem;
+    color: var(--cb-text);
+    width: 100%;
+    box-sizing: border-box;
+  }
+  .mb-radio[aria-checked="true"] { border-color: var(--cb-accent); }
+  .mb-radio .mb-dot { width: 18px; height: 18px; border-radius: 9999px; border: 1.5px solid var(--cb-text-soft); display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; }
+  .mb-radio[aria-checked="true"] .mb-dot { border-color: var(--cb-accent); }
+  .mb-radio[aria-checked="true"] .mb-dot::after { content: ""; width: 8px; height: 8px; border-radius: 9999px; background: var(--cb-accent); }
+  .mb-radio:focus-visible { outline: 2px solid var(--cb-accent); outline-offset: 2px; }
+  .mb-reasons { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+  .mb-reasons .mb-radio { grid-template-columns: 20px minmax(0, 1fr); min-height: 48px; padding: 6px 12px; font-size: 0.875rem; }
+  .mb-offers { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .mb-offers > .mb-card { gap: 8px; }
+  .mb-offers > .mb-card > :last-child { margin-top: auto; white-space: normal; }
+  .mb-amount { background: var(--cb-bg); }
+  .mb-lines { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 16px; font-size: 0.9375rem; }
+  .mb-lines .mb-total { border-top: 1px solid var(--cb-border); padding-top: 6px; font-weight: 500; }
+  .mb-textarea {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 10px 12px;
+    border: 1px solid var(--cb-border-input);
+    background: var(--cb-surface);
+    color: var(--cb-text);
+    font: inherit;
+    font-size: 0.9375rem;
+    resize: vertical;
+    min-height: 64px;
+  }
+  .mb-textarea:focus { outline: 2px solid var(--cb-accent); outline-offset: -1px; }
+  @media (max-width: 620px) {
+    .mb-reasons, .mb-offers { grid-template-columns: minmax(0, 1fr); }
+    .mb-plan { font-size: 1.75rem; }
+  }
+}

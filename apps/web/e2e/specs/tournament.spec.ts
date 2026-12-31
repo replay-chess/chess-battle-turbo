@@ -1,10 +1,9 @@
-import {
-  test,
-  expect,
-  ChessBoardHelper,
-  createTournamentViaApi,
-  deleteTournamentViaApi,
-} from "../fixtures";
+// The legacy tournament lifecycle (create → join → start → find-match → play → end → leaderboard) over the legacy
+// pages and `/api/tournament/*`. Restored by P12 FIX-2 (verify plan-completeness 1): with `tournaments-v3` off these
+// are the dev site, so the flags-off project runs it (playwright.config.ts FLAGS_OFF_SPECS; the main projects skip it).
+// It goes with the legacy code in the deletion PR.
+import { test, expect, ChessBoardHelper } from "../fixtures";
+import { createTournamentViaApi, deleteTournamentViaApi } from "../fixtures/legacy-tournament";
 import type { Page } from "@playwright/test";
 
 const delay = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -293,7 +292,7 @@ test.describe("Tournament", () => {
       // ── PHASE 8: CLEANUP — delete tournament and all associated games ──
       console.log(`\n── Cleaning up tournament ${tournamentRefId} ──`);
       try {
-        await deleteTournamentViaApi(tournamentRefId);
+        await deleteTournamentViaApi(tournamentRefId, test.info().project.use.baseURL);
         console.log(`── Tournament ${tournamentRefId} and games deleted ──`);
       } catch (cleanupError) {
         console.error("Tournament cleanup failed (non-fatal):", cleanupError);

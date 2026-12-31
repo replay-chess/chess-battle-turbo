@@ -1,25 +1,16 @@
-import type { Metadata } from "next";
-import localFont from "next/font/local";
-import { Instrument_Serif } from "next/font/google";
-import { BASE_URL, safeJsonLd } from "@/lib/seo";
+import { Geist, Geist_Mono, Instrument_Serif } from "next/font/google";
 
+// Before the document's components, as before: their own stylesheets (the toaster's) come after the globals.
 import "./globals.css";
-import { UserSync } from "./components/UserSync";
-import { GoogleAnalytics } from "./components/GoogleAnalytics";
-import { Analytics } from "@vercel/analytics/next";
-import { ThemeProvider } from "./components/ThemeProvider";
-import { ThemeAwareClerkProvider } from "./components/ThemeAwareClerkProvider";
-import { ThemeAwareToaster } from "./components/ThemeAwareToaster";
-import { SpeedInsights } from "@vercel/speed-insights/next";
+import { RootDocument, metadata as rootMetadata, viewport as rootViewport } from "./_p11/root.p11-off";
+import { LegacyWelcome } from "@/components/launch/LegacyWelcome";
+import { LAUNCH_EDGE } from "@/lib/launch/switch";
 
-const geistSans = localFont({
-  src: "./fonts/GeistVF.woff",
-  variable: "--font-geist-sans",
-});
-const geistMono = localFont({
-  src: "./fonts/GeistMonoVF.woff",
-  variable: "--font-geist-mono",
-});
+// next/font/google names the families literally 'Geist' and 'Geist Mono', so the
+// existing inline fontFamily: "'Geist'" styles resolve (SPEC D8). app/fonts/*.woff
+// stay for global-error.tsx.
+const geistSans = Geist({ subsets: ["latin"], variable: "--font-geist-sans", display: "swap" });
+const geistMono = Geist_Mono({ subsets: ["latin"], variable: "--font-geist-mono", display: "swap" });
 
 const instrumentSerif = Instrument_Serif({
   subsets: ["latin"],
@@ -29,138 +20,28 @@ const instrumentSerif = Instrument_Serif({
   display: "swap",
 });
 
-export const viewport = {
-  width: "device-width",
-  initialScale: 1,
-  themeColor: "#171717",
-};
-
-export const metadata: Metadata = {
-  metadataBase: new URL(BASE_URL),
-  title: {
-    default: "ReplayChess - Master Chess Through Legendary Games",
-    template: "%s | ReplayChess",
-  },
-  description:
-    "Replay iconic positions from famous chess games, test your calculation against the engine, and learn the strategic ideas behind memorable grandmaster moves.",
-  openGraph: {
-    title: "ReplayChess - Master Chess Through Legendary Games",
-    description:
-      "Replay iconic positions from famous chess games, test your calculation against the engine, and learn the strategic ideas behind memorable grandmaster moves.",
-    url: BASE_URL,
-    siteName: "ReplayChess",
-    images: [
-      {
-        url: "/og-image.jpg",
-        width: 1200,
-        height: 630,
-        alt: "ReplayChess - Master chess through legendary games",
-      },
-    ],
-    type: "website",
-  },
-  twitter: {
-    card: "summary_large_image",
-    title: "ReplayChess - Master Chess Through Legendary Games",
-    description:
-      "Replay iconic positions from famous chess games, test your calculation against the engine, and learn the strategic ideas behind memorable grandmaster moves.",
-    images: ["/og-image.jpg"],
-  },
-  alternates: {
-    canonical: BASE_URL,
-  },
-  robots: {
-    index: true,
-    follow: true,
-  },
-  manifest: "/manifest.json",
-  appleWebApp: {
-    capable: true,
-    statusBarStyle: "black-translucent",
-    title: "ReplayChess",
-  },
-  icons: {
-    icon: [
-      { url: "/favicon.ico", sizes: "48x48" },
-      { url: "/icons/icon-32x32.png", sizes: "32x32", type: "image/png" },
-      { url: "/icons/icon-192x192.png", sizes: "192x192", type: "image/png" },
-    ],
-    shortcut: "/icons/icon-192x192.png",
-    apple: "/icons/icon-384x384.png",
-  },
-  other: {
-    // Directory ownership verification (directree.io claim)
-    "directree-verify": "directree-verify=5514e531baeb842302968314b8bee9cd",
-  },
-};
+// The document itself is a Phase 11 variant point (interface check R0.1, R0.3): ./_p11/root.p11-off.tsx is today's
+// tree, unchanged; a build with NEXT_PUBLIC_PUBLIC_V3=on compiles ./_p11/root.p11-on.tsx in its place (Clerk and
+// TanStack leave the root, plan D2). config/build/p11.mjs swaps the module; lib/p11/variants.check.ts keeps the two
+// files' exports identical.
+export const viewport = rootViewport;
+export const metadata = rootMetadata;
 
 export default function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  return (
-    <html lang="en" className="light" suppressHydrationWarning>
-      <head>
-        {/* Fonts loaded via next/font/google (self-hosted at build time) — no preconnect needed */}
-        <link rel="dns-prefetch" href="https://img.clerk.com" />
-        <link rel="preconnect" href="https://www.googletagmanager.com" />
-        <script
-          type="application/ld+json"
-          dangerouslySetInnerHTML={{
-            __html: safeJsonLd({
-              "@context": "https://schema.org",
-              "@type": "Organization",
-              "@id": `${BASE_URL}/#organization`,
-              name: "ReplayChess",
-              url: BASE_URL,
-              logo: `${BASE_URL}/chess-logo-bnw.png`,
-              founder: {
-                "@type": "Person",
-                name: "Rohit Pandit",
-                url: `${BASE_URL}/blog/author/rohit-pandit`,
-              },
-              sameAs: ["https://x.com/anaestheticdev"],
-            }),
-          }}
-        />
-        {process.env.NODE_ENV === "development" && (
-          <>
-            <script
-              src="https://unpkg.com/react-scan/dist/auto.global.js"
-              crossOrigin="anonymous"
-            />
-            <script
-              src="https://unpkg.com/react-grab/dist/index.global.js"
-              crossOrigin="anonymous"
-            />
-            <script
-              src="/pingchat-widget.js"
-              data-site="chess-battle-turbo"
-              data-owner="@rohit"
-              data-convex-url="https://admired-yak-82.convex.cloud"
-              data-position="bottom-right"
-              data-color="#4ECDC4"
-              data-greeting="Chat with other players!"
-              defer
-            ></script>
-          </>
-        )}
-      </head>
-      <body
-        className={`${geistSans.variable} ${geistMono.variable} ${instrumentSerif.variable} bg-cb-bg`}
-      >
-        <ThemeProvider>
-          <ThemeAwareClerkProvider>
-            <GoogleAnalytics />
-            <Analytics />
-            <SpeedInsights />
-            <UserSync />
-            <ThemeAwareToaster />
-            {children}
-          </ThemeAwareClerkProvider>
-        </ThemeProvider>
-      </body>
-    </html>
+  // P13: only a NEXT_PUBLIC_LAUNCH_EDGE=on build mounts the welcome (the switch is inlined). Off, RootDocument gets
+  // `children` exactly as before P13: a `[children, null]` pair adds bytes to every page's RSC flight (regression
+  // round 1: /train/weakness 12,290 B over P6's 12,288 B budget).
+  const content = LAUNCH_EDGE ? (
+    <>
+      {children}
+      <LegacyWelcome />
+    </>
+  ) : (
+    children
   );
+  return <RootDocument fontClassName={`${geistSans.variable} ${geistMono.variable} ${instrumentSerif.variable}`}>{content}</RootDocument>;
 }

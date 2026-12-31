@@ -1,0 +1,211 @@
+# Post-deploy check of the dev site (phase-01 plan §7.8, §13.4; CT X2.3).
+#
+# Vercel's GitHub integration reports a deployment_status for every deploy. This
+# runs for successful deploys of the `replay-chess-dev` project and checks:
+# 1. GET <deployment>/api/health → buildId equals the deployed SHA;
+# 2. a socket.io handshake from the dev web origin to the dev socket server is
+#    accepted (catches a wrong ALLOWED_ORIGINS on the OCI dev instance);
+# 3. the @smoke subset passes against the dev URL (Vercel bypass header).
+# It shares the `e2e-dev-shared` concurrency group with nightly's dev-url job, so
+# two runs never use the dev database and the Clerk dev users at the same time.
+#
+# P3 (phase-03 plan §12.8 step 3, owner test T22): `worker-smoke-telemetry` runs after a successful "Deploy WebSocket
+# to OCI" run on dev (which ran the worker's real-engine smoke) and waits for the dev PostHog project to show the
+# smoke's `analysis_ready {regrade: false, ms_from_game_end: null}` (secrets POSTHOG_PERSONAL_API_KEY,
+# POSTHOG_DEV_PROJECT_ID; read-only HogQL).
+#
+# [V] The environment name Vercel reports ("Production – replay-chess-dev" or
+# "Preview – replay-chess-dev"): adjust the job's `if:` if it differs.
+#
+# P5 (phase-05 plan §12.4): step "Puzzle shard smoke (R2)" checks the published puzzle shards (repo variable
+# PUZZLE_SHARD_BASE_URL = the public R2 base + "/puzzles").
+name: Post-deploy (dev)
+
+# Dev CI/CD is off (owner, 2026-12-31: "disable dev ci/cd we will just run prod ci"): nothing runs on a push or a
+# pull request to `dev`, and nothing runs on a schedule against `dev`. Start it by hand (workflow_dispatch) when needed.
+on:
+  workflow_dispatch:
+    inputs:
+      url:
+        description: "Deployment URL to check (defaults to the dev URL)"
+        required: false
+      sha:
+        description: "Expected build SHA (defaults to the dev branch head)"
+        required: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: e2e-dev-shared
+  cancel-in-progress: false
+
+env:
+  DEV_URL: https://replay-chess-dev-replaychess007-1069.vercel.app
+  WS_DEV_URL: https://ws-dev.80-225-200-210.sslip.io
+
+jobs:
+  check:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.deployment_status.state == 'success' &&
+       contains(github.event.deployment.environment, 'replay-chess-dev') &&
+       !contains(github.event.deployment.environment, 'Preview'))
+    runs-on: blacksmith-2vcpu-ubuntu-2404
+    timeout-minutes: 30
+    env:
+      DEPLOY_URL: ${{ inputs.url || github.event.deployment_status.environment_url || github.event.deployment_status.target_url }}
+      EXPECTED_SHA: ${{ inputs.sha || github.event.deployment.sha || github.sha }}
+      VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
+    steps:
+      - uses: actions/checkout@v5
+        with: { ref: "${{ github.event.deployment.sha || 'dev' }}" }
+
+      - name: /api/health buildId equals the deployed SHA
+        run: |
+          url="${DEPLOY_URL:-$DEV_URL}"
+          hdr=()
+          if [ -n "$VERCEL_AUTOMATION_BYPASS_SECRET" ]; then hdr=(-H "x-vercel-protection-bypass: $VERCEL_AUTOMATION_BYPASS_SECRET"); fi
+          for i in 1 2 3 4 5; do
+            body=$(curl -fsS "${hdr[@]}" "$url/api/health") && break
+            echo "health not ready ($i), retrying"; sleep 10
+          done
+          echo "$body"
+          build=$(echo "$body" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const j=JSON.parse(s);console.log((j.data??j).buildId??"")})')
+          if [ "$build" != "$EXPECTED_SHA" ] && [ "${EXPECTED_SHA#"$build"}" = "$EXPECTED_SHA" ]; then
+            echo "::error::buildId '$build' does not match the deployed SHA '$EXPECTED_SHA'"; exit 1
+          fi
+
+      - name: socket.io handshake from the dev web origin
+        run: |
+          headers=$(curl -sS -D - -o /tmp/handshake.txt \
+            -H "Origin: $DEV_URL" \
+            "$WS_DEV_URL/socket.io/?EIO=4&transport=polling")
+          echo "$headers" | head -20
+          status=$(echo "$headers" | head -1 | awk '{print $2}')
+          allow=$(echo "$headers" | tr -d '\r' | awk -F': ' 'tolower($1)=="access-control-allow-origin"{print $2}')
+          if [ "$status" != "200" ]; then echo "::error::socket handshake returned $status"; exit 1; fi
+          if [ "$allow" != "$DEV_URL" ] && [ "$allow" != "*" ]; then
+            echo "::error::socket server does not allow origin $DEV_URL (got '$allow'); check ALLOWED_ORIGINS in WS_DEV_ENV_FILE"; exit 1
+          fi
+          grep -q '"sid"' /tmp/handshake.txt || { echo "::error::no Engine.IO open packet"; exit 1; }
+
+      - uses: pnpm/action-setup@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 22, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter web exec playwright install --with-deps chromium
+      - run: pnpm --filter @repo/db generate
+      # P5 (phase-05 plan §12.4, WP-D): the real R2 puzzle shards: manifest = the committed one, `immutable` headers,
+      # 20 random puzzles from 3 shards replay legally and map to the theme registry. The base URL is public (a repo
+      # variable, not a secret); PR CI never runs this step, so no CI job reaches R2.
+      - name: Puzzle shard smoke (R2)
+        env:
+          PUZZLE_SHARD_BASE_URL: ${{ vars.PUZZLE_SHARD_BASE_URL }}
+          PUZZLES_VERSION: v1
+        run: pnpm --filter web exec tsx scripts/qa/smoke-puzzle-shards.ts
+      # P8 (phase-08 plan §12.7 "Post-deploy on dev"): every public Learn page and CAT-* read twice: the second answer is
+      # x-vercel-cache HIT, no Set-Cookie, no Vary: Cookie, a Vercel-Cache-Tag and dbq;desc="0". Then the SEO check
+      # (canonical slugs, the redirect map, sitemaps, JSON-LD) against the same deployment.
+      - name: Learn cache (P8)
+        run: pnpm --filter web exec tsx scripts/qa/learn-cache.ts --base "$DEV_URL"
+      - name: SEO check against the dev URL (P8)
+        run: pnpm --filter web test:seo "$DEV_URL" --learn-public=on
+      - name: "@smoke against the dev URL"
+        env:
+          CI: "1"
+          E2E_BASE_URL: ${{ env.DEV_URL }}
+          # The e2e remote-database guard (apps/web/e2e/fixtures/remote-db-guard.ts): this job tests the deployed dev
+          # site and its Neon dev branch on purpose.
+          E2E_ALLOW_REMOTE_DB: "1"
+          DATABASE_URL: ${{ secrets.DEV_DATABASE_URL }}
+          DIRECT_URL: ${{ secrets.DEV_DATABASE_URL }}
+          E2E_TEST_TOKEN: ${{ secrets.E2E_TEST_TOKEN }}
+          NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: ${{ secrets.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY }}
+          CLERK_PUBLISHABLE_KEY: ${{ secrets.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY }}
+          CLERK_SECRET_KEY: ${{ secrets.CLERK_SECRET_KEY }}
+          E2E_USER_A_EMAIL: ${{ secrets.E2E_USER_A_EMAIL }}
+          E2E_USER_A_PASSWORD: ${{ secrets.E2E_USER_A_PASSWORD }}
+          E2E_USER_B_EMAIL: ${{ secrets.E2E_USER_B_EMAIL }}
+          E2E_USER_B_PASSWORD: ${{ secrets.E2E_USER_B_PASSWORD }}
+          E2E_USER_C_EMAIL: ${{ secrets.E2E_USER_C_EMAIL }}
+          E2E_USER_C_PASSWORD: ${{ secrets.E2E_USER_C_PASSWORD }}
+          E2E_USER_D_EMAIL: ${{ secrets.E2E_USER_D_EMAIL }}
+          E2E_USER_D_PASSWORD: ${{ secrets.E2E_USER_D_PASSWORD }}
+          E2E_USER_E_EMAIL: ${{ secrets.E2E_USER_E_EMAIL }}
+          E2E_USER_E_PASSWORD: ${{ secrets.E2E_USER_E_PASSWORD }}
+          E2E_USER_F_EMAIL: ${{ secrets.E2E_USER_F_EMAIL }}
+          E2E_USER_F_PASSWORD: ${{ secrets.E2E_USER_F_PASSWORD }}
+          E2E_USER_G_EMAIL: ${{ secrets.E2E_USER_G_EMAIL }}
+          E2E_USER_G_PASSWORD: ${{ secrets.E2E_USER_G_PASSWORD }}
+          E2E_USER_H_EMAIL: ${{ secrets.E2E_USER_H_EMAIL }}
+          E2E_USER_H_PASSWORD: ${{ secrets.E2E_USER_H_PASSWORD }}
+          E2E_USER_I_EMAIL: ${{ secrets.E2E_USER_I_EMAIL }}
+          E2E_USER_I_PASSWORD: ${{ secrets.E2E_USER_I_PASSWORD }}
+          E2E_USER_J_EMAIL: ${{ secrets.E2E_USER_J_EMAIL }}
+          E2E_USER_J_PASSWORD: ${{ secrets.E2E_USER_J_PASSWORD }}
+          E2E_USER_K_EMAIL: ${{ secrets.E2E_USER_K_EMAIL }}
+          E2E_USER_K_PASSWORD: ${{ secrets.E2E_USER_K_PASSWORD }}
+          E2E_USER_L_EMAIL: ${{ secrets.E2E_USER_L_EMAIL }}
+          E2E_USER_L_PASSWORD: ${{ secrets.E2E_USER_L_PASSWORD }}
+          E2E_USER_M_EMAIL: ${{ secrets.E2E_USER_M_EMAIL }}
+          E2E_USER_M_PASSWORD: ${{ secrets.E2E_USER_M_PASSWORD }}
+          E2E_USER_N_EMAIL: ${{ secrets.E2E_USER_N_EMAIL }}
+          E2E_USER_N_PASSWORD: ${{ secrets.E2E_USER_N_PASSWORD }}
+          E2E_USER_O_EMAIL: ${{ secrets.E2E_USER_O_EMAIL }}
+          E2E_USER_O_PASSWORD: ${{ secrets.E2E_USER_O_PASSWORD }}
+          E2E_USER_P_EMAIL: ${{ secrets.E2E_USER_P_EMAIL }}
+          E2E_USER_P_PASSWORD: ${{ secrets.E2E_USER_P_PASSWORD }}
+          E2E_USER_R_EMAIL: ${{ secrets.E2E_USER_R_EMAIL }}
+          E2E_USER_R_PASSWORD: ${{ secrets.E2E_USER_R_PASSWORD }}
+        # P7 (phase-07 plan §12.3 "Deployed abort acceptance", §13 H4): @deployed adds coach-abort.deployed.spec.ts (a
+        # coach stream aborted after its first sentence is `aborted` within 2 s and not counted: the proof that Vercel's
+        # supportsCancellation reaches the route); the coach's @smoke specs come with @smoke.
+        run: pnpm --filter web exec playwright test --project=chromium --grep "@smoke|@deployed"
+      - if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: post-deploy-dev-report
+          path: apps/web/playwright-report/
+          retention-days: 14
+          if-no-files-found: ignore
+
+  worker-smoke-telemetry:
+    if: github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success'
+    runs-on: blacksmith-2vcpu-ubuntu-2404
+    timeout-minutes: 10
+    steps:
+      # Without the two secrets (or while the dev worker has no POSTHOG_PROJECT_KEY, so the event can never arrive) the
+      # check cannot pass: skip it with a notice instead of a red run. Names only; the values are never echoed.
+      - name: PostHog read secrets present?
+        id: secrets
+        env:
+          POSTHOG_PERSONAL_API_KEY: ${{ secrets.POSTHOG_PERSONAL_API_KEY }}
+          POSTHOG_PROJECT_ID: ${{ secrets.POSTHOG_DEV_PROJECT_ID }}
+        run: |
+          if [ -n "$POSTHOG_PERSONAL_API_KEY" ] && [ -n "$POSTHOG_PROJECT_ID" ]; then
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+            echo "::notice title=worker-smoke-telemetry skipped::secrets POSTHOG_PERSONAL_API_KEY and POSTHOG_DEV_PROJECT_ID are not both set"
+            echo "worker-smoke-telemetry skipped: POSTHOG_PERSONAL_API_KEY / POSTHOG_DEV_PROJECT_ID not set" >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - uses: actions/checkout@v5
+        if: steps.secrets.outputs.ok == 'true'
+        with: { ref: "${{ github.event.workflow_run.head_sha }}" }
+      - uses: pnpm/action-setup@v5
+        if: steps.secrets.outputs.ok == 'true'
+      - uses: actions/setup-node@v5
+        if: steps.secrets.outputs.ok == 'true'
+        with: { node-version: 22, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+        if: steps.secrets.outputs.ok == 'true'
+      - name: analysis_ready of the worker smoke reached the dev PostHog project (≤ 180 s)
+        if: steps.secrets.outputs.ok == 'true'
+        env:
+          POSTHOG_PERSONAL_API_KEY: ${{ secrets.POSTHOG_PERSONAL_API_KEY }}
+          POSTHOG_PROJECT_ID: ${{ secrets.POSTHOG_DEV_PROJECT_ID }}
+        run: >-
+          pnpm --filter web exec tsx scripts/qa/posthog-event-check.ts --event analysis_ready
+          --where "properties.regrade = false AND properties.ms_from_game_end IS NULL"
+          --since-minutes 30 --timeout-sec 180

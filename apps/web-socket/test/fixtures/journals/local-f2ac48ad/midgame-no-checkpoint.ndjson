@@ -1,0 +1,14 @@
+{"t":"open","v":1,"at":1797374778984,"ref":"cmxpajbcdr5s13jdwlt8haf3p","startFen":"rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1","tc":{"i":300000,"inc":0},"colors":{"w":"cb1xcrw4r0zfqw3gib7ls7x9l","b":"c79yxo6rdzgqp4cpq3u3oadks"},"studyS":0}
+{"t":"phase","at":1797374778984,"phase":"first_move","endsAt":1797374783984,"side":"w"}
+{"t":"pres","at":1797374778984,"side":"b","online":true}
+{"t":"phase","at":1797374778984,"phase":"first_move","endsAt":1797374783984,"side":"w"}
+{"t":"ply","n":1,"uci":"e2e4","san":"e4","clk":300000,"spent":0,"at":1797374778986}
+{"t":"phase","at":1797374778986,"phase":"first_move","endsAt":1797374783986,"side":"b"}
+{"t":"ply","n":2,"uci":"e7e5","san":"e5","clk":300000,"spent":0,"at":1797374779044}
+{"t":"phase","at":1797374779044,"phase":"playing"}
+{"t":"ply","n":3,"uci":"g1f3","san":"Nf3","clk":300000,"spent":0,"at":1797374779107}
+{"t":"ply","n":4,"uci":"b8c6","san":"Nc6","clk":300000,"spent":0,"at":1797374779163}
+{"t":"ply","n":5,"uci":"f1b5","san":"Bb5","clk":300000,"spent":0,"at":1797374779222}
+{"t":"ply","n":6,"uci":"a7a6","san":"a6","clk":300000,"spent":0,"at":1797374779284}
+{"t":"ply","n":7,"uci":"b5a4","san":"Ba4","clk":300000,"spent":0,"at":1797374779342}
+{"t":"ply","n":8,"uci":"g8f6","san":"Nf6","clk":300000,"spent":0,"at":1797374779400}

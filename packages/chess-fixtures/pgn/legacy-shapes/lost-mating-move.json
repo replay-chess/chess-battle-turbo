@@ -1,0 +1,43 @@
+{
+  "synthetic": true,
+  "name": "lost-mating-move",
+  "class": "lost-mate",
+  "ref": "DB-03",
+  "description": "Scholar's mate whose final Qxf7# never reached moveHistory; gameData.fen holds the mated position. B1 restores the move from the stored placement.",
+  "game": {
+    "status": "COMPLETED",
+    "result": "CREATOR_WON",
+    "tournament": false,
+    "opponentIsBot": false,
+    "startingFen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+    "initialTimeSeconds": 300,
+    "incrementSeconds": 3,
+    "gameData": {
+      "gameMode": "quick",
+      "moveHistory": [
+        "e2e4",
+        "e7e5",
+        "d1h5",
+        "b8c6",
+        "f1c4",
+        "g8f6"
+      ],
+      "method": "checkmate",
+      "fen": "r1bqkb1r/pppp1Qpp/2n2n2/4p3/2B1P3/8/PPPP1PPP/RNB1K1NR b KQkq - 0 4"
+    }
+  },
+  "expected": {
+    "mode": "ONLINE",
+    "creatorColor": "w",
+    "moves": "e2e4 e7e5 d1h5 b8c6 f1c4 g8f6 h5f7",
+    "plyCount": 7,
+    "endMethod": "CHECKMATE",
+    "outcome": "WHITE",
+    "gamePlayers": 2,
+    "flags": {
+      "truncated": false,
+      "mateFixed": true,
+      "colorUnknown": false
+    }
+  }
+}

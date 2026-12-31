@@ -1,0 +1,19 @@
+{
+ "note": "A moderation flag on the input (treated as a refusal).",
+ "status": 403,
+ "headers": {},
+ "body": {
+  "error": {
+   "code": 403,
+   "message": "Input was flagged by moderation",
+   "metadata": {
+    "reasons": [
+     "harassment"
+    ],
+    "flagged_input": "…",
+    "provider_name": "moderation",
+    "model_slug": "{{model}}"
+   }
+  }
+ }
+}

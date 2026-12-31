@@ -1,0 +1,2606 @@
+generator client {
+  provider      = "prisma-client-js"
+  output        = "../generated/prisma"
+  // x64 Vercel/CI + arm64 OCI alpine (the socket server image, phase-02 plan 6.2). rhel-openssl-3.0.x is Vercel's
+  // function runtime: "native" covers it when Vercel builds, and it is named here so a build made on another machine
+  // (a local `vercel build` deployed with --prebuilt) carries the engine too. linux-arm64-openssl-3.0.x is the same
+  // runtime on ARM: a build made on an Apple Silicon Mac makes Vercel run the functions on arm64 (found 2026-12-31,
+  // when every database call on such a build failed with "could not locate the Query Engine").
+  binaryTargets = ["native", "linux-musl-openssl-3.0.x", "linux-musl-arm64-openssl-3.0.x", "rhel-openssl-3.0.x", "linux-arm64-openssl-3.0.x"]
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+enum Role {
+  USER
+  ADMIN
+}
+
+model User {
+  id                BigInt           @id @default(autoincrement())
+  referenceId       String           @unique @default(cuid())
+  code              String           @unique
+  googleId          String           @unique
+  email             String           @unique
+  name              String
+  profilePictureUrl String?
+  dateOfBirth       DateTime?
+  isActive          Boolean          @default(true)
+  createdAt         DateTime         @default(now())
+  updatedAt         DateTime         @updatedAt
+  onboarded         Boolean          @default(false)
+  /// Retired: the previous payment provider's customer id (unread and unwritten; dropped by a later contraction migration).
+  retiredCustomerRef String?         @unique @map("dodoCustomerId")
+  role              Role             @default(USER)
+
+  // Billing entitlement, synced from the payment provider by the billing webhook, the activation/refresh reads and
+  // the reconcile task (lib/billing/providers/*). Read through lib/billing/entitlement.ts, never directly.
+  plan                  String?
+  /// "month" | "year" | "lifetime"
+  planInterval          String?
+  /// The provider id of the purchase that grants access: a subscription id, or the order id of a lifetime purchase.
+  subscriptionId        String?   @unique
+  subscriptionStatus    String?
+  subscriptionProductId String?
+  currentPeriodEnd      DateTime?
+  cancelAtPeriodEnd     Boolean   @default(false)
+  subscriptionUpdatedAt DateTime?
+  // Free trial: one per person. Set from the first subscription snapshot that
+  // carries a trial window. A non-null trialStartedAt means the trial
+  // has been used, even if it was cancelled.
+  trialStartedAt        DateTime?
+  trialEndsAt           DateTime?
+  /// M1 (P1). Provider-side time of the snapshot last applied (the provider object's own modification time). The
+  /// billing compare-and-set key. Never set from now().
+  subscriptionSourceAt  DateTime?
+  /// M1 (P1). Bumped by every write that changes the member's game list (P2 finish, P3 analysis and review
+  /// completion, P4 import and purge). P3's archive ETag reads it from the viewer row.
+  gamesVersion          Int       @default(0)
+  chessComProfile     ChessComProfile?
+  gamesAsCreator       Game[]             @relation("CreatorGames")
+  gamesAsOpponent      Game[]             @relation("OpponentGames")
+  gamesWon             Game[]             @relation("WinnerGames")
+  stats                UserStats?
+  matchmakingRequests  MatchmakingQueue[]
+  tournamentsCreated          Tournament[]              @relation("TournamentCreator")
+  tournamentParticipations    TournamentParticipant[]
+  /// M12 (P12): featured host of a tournament (tournaments."hostUserId", SET NULL on delete)
+  hostedTournaments           Tournament[]              @relation("TournamentHost")
+  /// M2 (P2). Games by fixed colour (B2) and the per-user game index (B1).
+  gamesAsWhite         Game[]             @relation("WhiteGames")
+  gamesAsBlack         Game[]             @relation("BlackGames")
+  gamePlayers          GamePlayer[]
+  /// M3 (P3). Legend comparisons and public share links owned by this member.
+  legendComparisons    LegendComparison[]
+  shares               Share[]
+
+  // ── M4 (Phase 4): onboarding v3, the time zone and the billing columns P4 writes (phase-04 plan 6.1, 6.2).
+  /// Monotonic: the onboarding PATCH never moves it backwards (`onboarded` stays and is written with onboardedAt)
+  onboardingStep           OnboardingStep   @default(WELCOME)
+  onboardedAt              DateTime?
+  ratingBand               RatingBand?
+  /// "chesscom:rapid" | "lichess:blitz" | "self"
+  ratingBandSource         String?          @db.VarChar(24)
+  initialRating            Int?             @db.SmallInt
+  goals                    OnboardingGoal[] @default([])
+  /// 5 | 10 | 20
+  dailyMinutes             Int?             @db.SmallInt
+  signupSource             String?          @db.VarChar(200)
+  /// IANA zone (R-03): first reader the trial-end label, first writer the onboarding PATCH; the daily-sync hour
+  timeZone                 String           @default("UTC") @db.VarChar(64)
+  /// The trial was offered in a checkout (claims the one trial before the provider confirms it)
+  trialOfferedAt           DateTime?
+  pendingCheckoutSessionId String?          @db.VarChar(80)
+  /// "monthly" | "yearly"
+  pendingCheckoutPlan      String?          @db.VarChar(16)
+  pendingCheckoutAt        DateTime?
+  /// The open provider checkout page of pendingCheckoutSessionId: a second checkout for the same plan within 30 min reuses it (BIL-1)
+  pendingCheckoutUrl       String?          @db.VarChar(512)
+  /// The provider checkout this user last started; never cleared on success (the activation page: own return vs a foreign id)
+  lastCheckoutSessionId    String?          @db.VarChar(80)
+  /// "pricing" | "onboarding" | "paywall" | "renew"
+  lastCheckoutSource       String?          @db.VarChar(16)
+  /// entitled → not entitled (the provider's event time)
+  membershipEndedAt        DateTime?
+  lastPaymentFailedAt      DateTime?
+  /// provider failure code, never a message with PII
+  lastPaymentFailureReason String?          @db.VarChar(120)
+  /// the provider time of the last payment.succeeded (P10, account-v3): an older payment.failed is not recorded
+  lastPaymentSucceededAt   DateTime?
+  /// the last membership-reconcile read of the subscription (P10): the task's queue order with subscriptionUpdatedAt
+  billingCheckedAt         DateTime?
+  /// Billing provider move (20261223100000_billing_neutral): the adapter id ("polar") of billingCustomerId
+  billingProvider          String?          @db.VarChar(16)
+  /// The payment provider's customer id for this member (set from the first snapshot whose customer carries our
+  /// referenceId as its external id). Unique.
+  billingCustomerId        String?          @unique @db.VarChar(100)
+  /// The provider's raw subscription status (audit and drift checks only; entitlement reads subscriptionStatus)
+  providerSubscriptionStatus String?        @db.VarChar(32)
+  /// When this member's one money-back refund (the 15-day guarantee) was issued
+  moneyBackRefundedAt      DateTime?
+  linkedAccounts           LinkedAccount[]
+  importRuns               ImportRun[]
+  // ── M5 (Phase 5): back-relations only; timeZone already exists (M4). Every P5 private row cascades from User.
+  mistakes                 Mistake[]
+  trainingCards            TrainingCard[]
+  trainingAttempts         TrainingAttempt[]
+  trainingSessions         TrainingSession[]
+  trainingDays             TrainingDay[]
+  themeMastery             ThemeMastery[]
+  trainingProfile          TrainingProfile?
+  reportsMade              Report[]         @relation("ReportsMade")
+  // ── M6 (Phase 6): back-relation only. Every weekly profile snapshot cascades from User.
+  weaknessSnapshots        WeaknessSnapshot[]
+  // ── M7 (Phase 7): back-relations only. Coach threads and the fair-use meter cascade from User.
+  coachThreads             CoachThread[]
+  coachUsageDays           CoachUsageDay[]
+  // ── M7b (Phase 7 review round 3): the background review-text budget, its own meter (not the chat cost cap).
+  coachReviewTextDays      CoachReviewTextDay[]
+  // ── M8 (Phase 8): back-relation only; lesson progress cascades from User.
+  lessonProgress           LessonProgress[]
+  // ── M9 (Phase 9): back-relations only, no new users column (phase-09 plan 6.1). Everything cascades from User.
+  challengesCreated        Challenge[]      @relation("ChallengesCreated")
+  challengesAccepted       Challenge[]      @relation("ChallengesAccepted")
+  ratings                  PlayerRating[]
+  settings                 UserSettings?
+  // ── M11 (Phase 11): back-relation only. Contact messages hold PII and cascade from User; consent_records keep a plain
+  // userId (no FK, anonymised by the account-deletion transaction).
+  supportRequests          SupportRequest[]
+
+  // ── M10 (Phase 10, phase-10 plan 6.2): public identity, billing columns, back-relations. Expand-only.
+  /// Display casing, e.g. "knightowl_88". Uniqueness and lookups use usernameKey.
+  username          String?           @db.VarChar(20)
+  /// lower(username). Required for every user after backfill B8 (application-enforced; NOT NULL in a later contract step).
+  usernameKey       String?           @unique @db.VarChar(20)
+  usernameChangedAt DateTime?
+  /// User-owned; the UI shows displayName ?? name (Clerk).
+  displayName       String?           @db.VarChar(24)
+  bio               String?           @db.VarChar(160)
+  countryCode       String?           @db.Char(2)
+  /// User-owned upload (R2, immutable URL); the UI shows avatarUrl ?? profilePictureUrl (Clerk).
+  avatarUrl         String?           @db.VarChar(300)
+  avatarKey         String?           @db.VarChar(120)
+  visibility        ProfileVisibility @default(PUBLIC)
+  scheduledPlanKey  String?           @db.VarChar(32)
+  scheduledChangeAt DateTime?
+  /// The provider's own paused_at (only if the D6 fallback, a provider-side pause, is used)
+  pausedAt          DateTime?
+  /// Local pause window [pausedFrom, pausedUntil): isEntitled() is false inside it (D6)
+  pausedFrom        DateTime?
+  pausedUntil       DateTime?
+  /// One pause per 12 months
+  lastPausedAt      DateTime?
+  usernameHistory   UsernameHistory[]
+  milestones        UserMilestone[]
+  blocksMade        UserBlock[]        @relation("Blocker")
+  blocksReceived    UserBlock[]        @relation("Blocked")
+  pushSubscriptions PushSubscription[]
+  notifications     Notification[]
+  dataExports       DataExportJob[]
+
+  @@index([googleId])
+  @@index([email])
+  @@index([code])
+  @@index([referenceId])
+  @@index([retiredCustomerRef])
+  @@index([subscriptionStatus])
+  @@map("users")
+}
+
+model Game {
+  id                    BigInt        @id @default(autoincrement())
+  referenceId           String        @unique @default(cuid())
+  /// C3 (P10): nullable; deleting the creator keeps a game another member played (SetNull, NOT VALID then VALIDATE)
+  creatorId             BigInt?
+  opponentId            BigInt?
+  status                GameStatus    @default(WAITING_FOR_OPPONENT)
+  result                GameResult?
+  winnerId              BigInt?
+  chessPositionId       BigInt?
+  openingId             BigInt?
+  startingFen           String
+  initialTimeSeconds    Int
+  incrementSeconds      Int
+  creatorTimeRemaining  Int
+  opponentTimeRemaining Int
+  lastMoveAt            DateTime?
+  gameData              Json?
+  expiresAt             DateTime
+  startedAt             DateTime?
+  completedAt           DateTime?
+  createdAt             DateTime      @default(now())
+  updatedAt             DateTime      @updatedAt
+  tournamentId          BigInt?
+  creator               User?         @relation("CreatorGames", fields: [creatorId], references: [id], onDelete: SetNull)
+  opponent              User?         @relation("OpponentGames", fields: [opponentId], references: [id], onDelete: SetNull)
+  winner                User?         @relation("WinnerGames", fields: [winnerId], references: [id])
+  opening               Opening?      @relation("OpeningGames", fields: [openingId], references: [id], onDelete: SetNull)
+  tournament            Tournament?   @relation("TournamentGames", fields: [tournamentId], references: [id], onDelete: SetNull)
+
+  // ── M2 (Phase 2): typed play columns (phase-02 plan 6.2). Expand-only: every column is nullable or defaulted.
+  /// null only on legacy rows until scripts/backfill-play-columns.ts has run
+  mode          GameMode?
+  /// false until P9 (ratings)
+  rated         Boolean        @default(false)
+  /// from initial + 40 × increment (P2 §8.11); UNTIMED for untimed bot games
+  timeClass     TimeClass?
+  /// fixed at creation (B2); a null side is the bot, or a friend who has not joined yet
+  whitePlayerId BigInt?
+  blackPlayerId BigInt?
+  /// BOT / LEGEND_BOT: 400..2200
+  botElo        Int?           @db.SmallInt
+  /// ply number of startingFen: 2·(fullmove−1) + (side = b ? 1 : 0)
+  startPly      Int            @default(0) @db.SmallInt
+  /// 30 when startingFen ≠ initial (owner Q1), decided at creation
+  studySeconds  Int            @default(0) @db.SmallInt
+  /// Space-separated UCI from startingFen (~5 B/ply). Source of truth for the move list (B3).
+  moves         String         @default("") @db.Text
+  /// Mover's remaining ms after each ply (increment included). Empty for untimed games.
+  moveClocksMs  Int[]          @default([])
+  /// Checkpoint guard: UPDATE … WHERE "plyCount" <= $n (B3)
+  plyCount      Int            @default(0) @db.SmallInt
+  /// position after the last persisted ply (replaces gameData.fen)
+  fen           String?
+  /// remaining ms at the last checkpoint (replaces creator/opponent seconds, play-a B9)
+  whiteTimeMs   Int?
+  blackTimeMs   Int?
+  /// 'w' | 'b' | null; running since lastMoveAt
+  clockRunning  String?        @db.Char(1)
+  /// live rehydration (P2 §7.6)
+  phase         LivePhase?
+  /// study end or first-move deadline
+  phaseEndsAt   DateTime?
+  endMethod     GameEndMethod?
+  /// named outcome because Game.winner is the legacy winner relation
+  outcome       GameWinner?
+  /// Built once at game end with %clk (B3); immutable afterwards. Never written for imports.
+  pgn           String?        @db.Text
+  rematchOfId   BigInt?
+  // Display snapshot read by P3, P4, P10, P12 (consistency R-01). Filled at creation and join; the finish fills
+  // any that are still NULL. Bots get the ladder label "Engine {botElo}" and no title.
+  whiteName     String?        @db.VarChar(40)
+  blackName     String?        @db.VarChar(40)
+  whiteRating   Int?           @db.SmallInt
+  blackRating   Int?           @db.SmallInt
+  whiteTitle    String?        @db.VarChar(4)
+  blackTitle    String?        @db.VarChar(4)
+  /// P4 writes CHESSCOM/LICHESS rows; P2 writes REPLAY only
+  source        GameSource     @default(REPLAY)
+  externalId    String?        @db.VarChar(40)
+  externalUrl   String?        @db.VarChar(120)
+  /// GameMetaV1 (packages/db/src/json/game-meta.ts): header, prefix, position card, assists, rev, drawOffers, client
+  meta          Json?
+  /// M8 (P8a). Rematch/restart series number; 1 for new/next (consistency 8.2)
+  seriesNo      Int            @default(1) @db.SmallInt
+  /// M12 (P12): slot of the tournament position this game was paired on (TournamentPosition.order)
+  tournamentPositionOrder Int? @db.SmallInt
+
+  whitePlayer   User?         @relation("WhiteGames", fields: [whitePlayerId], references: [id], onDelete: SetNull)
+  blackPlayer   User?         @relation("BlackGames", fields: [blackPlayerId], references: [id], onDelete: SetNull)
+  rematchOf     Game?         @relation("Rematches", fields: [rematchOfId], references: [id], onDelete: SetNull)
+  rematches     Game[]        @relation("Rematches")
+  players       GamePlayer[]
+
+  // ── M3 (Phase 3): server analysis (phase-03 plan 6.2). Expand-only.
+  /// NONE until the game is enqueued; SKIPPED for aborted games and games under 6 plies (no job)
+  analysisStatus    AnalysisStatus     @default(NONE)
+  /// opening of the game (deepest EPD match, written by the worker when null; R-01, CON 3.4). Not the same thing as
+  /// the existing openingId, which means "started from this opening line" and is never written by the worker.
+  ecoCode           String?            @db.VarChar(3)
+  openingName       String?            @db.VarChar(80)
+  analysis          GameAnalysis?
+  legendComparisons LegendComparison[]
+  shares            Share[]
+  /// M5 (P5): where the member's bank positions happened ("seen in 3 games"); cascades with the game.
+  mistakeOccurrences MistakeOccurrence[]
+  /// M7 (P7): game coach threads cascade with the game (partial index coach_threads_game_idx, raw SQL).
+  coachThreads       CoachThread[]
+  /// M9 (P9): the friend challenge this game was created from (challenges."gameId", unique).
+  challenge          Challenge?
+
+  // P4 import upsert; REPLAY rows have externalId NULL and never collide
+  @@unique([source, externalId], map: "games_source_externalId_key")
+  // The restore list and the sweeps use the partial games_open_idx (raw SQL in M2, protected-indexes.txt), not an
+  // index on lastMoveAt, so the ≈ 10 checkpoint UPDATEs per game stay HOT. The existing @@index([status]) becomes
+  // redundant and is dropped in contract step C1 (owner confirmation).
+  @@index([creatorId])
+  @@index([opponentId])
+  @@index([winnerId])
+  @@index([status])
+  @@index([expiresAt])
+  @@index([referenceId])
+  @@index([chessPositionId])
+  @@index([openingId])
+  @@index([tournamentId])
+  @@map("games")
+}
+
+model UserStats {
+  id                    BigInt    @id @default(autoincrement())
+  referenceId           String    @unique @default(cuid())
+  userId                BigInt    @unique
+  totalGamesPlayed      Int       @default(0)
+  gamesWon              Int       @default(0)
+  gamesLost             Int       @default(0)
+  gamesDrawn            Int       @default(0)
+  currentWinStreak      Int       @default(0)
+  longestWinStreak      Int       @default(0)
+  averageGameDuration   Int?
+  lastPlayedAt          DateTime?
+  updatedAt             DateTime  @updatedAt
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([referenceId])
+  @@map("user_stats")
+}
+
+model ChessComProfile {
+  id               BigInt   @id @default(autoincrement())
+  referenceId      String   @unique @default(cuid())
+  userId           BigInt   @unique
+  chessComHandle   String   @unique
+  displayName      String?
+  avatar           String?
+  title            String?
+  country          String?
+  status           String?
+  followers        Int?
+  isStreamer       Boolean  @default(false)
+  joined           DateTime?
+  rapidRating      Int?
+  rapidBestRating  Int?
+  rapidWins        Int?
+  rapidLosses      Int?
+  rapidDraws       Int?
+  blitzRating      Int?
+  blitzBestRating  Int?
+  blitzWins        Int?
+  blitzLosses      Int?
+  blitzDraws       Int?
+  bulletRating     Int?
+  bulletBestRating Int?
+  bulletWins       Int?
+  bulletLosses     Int?
+  bulletDraws      Int?
+  dailyRating      Int?
+  dailyBestRating  Int?
+  dailyWins        Int?
+  dailyLosses      Int?
+  dailyDraws       Int?
+  lastSyncedAt     DateTime @default(now())
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+  user             User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([chessComHandle])
+  @@index([referenceId])
+  @@map("chess_com_profiles")
+}
+
+model ChessPosition {
+  id          BigInt @id @default(autoincrement())
+  referenceId String @unique @default(cuid())
+
+  // ===== REQUIRED FIELDS (Minimum data needed) =====
+  fen        String @unique
+  sideToMove String
+
+  // ===== OPTIONAL CORE DATA =====
+  pgn        String?
+  moveNumber Int?
+
+  // ===== PLAYER INFO (All nullable) =====
+  whitePlayerName     String?
+  blackPlayerName     String?
+  whitePlayerMetadata Json?
+  blackPlayerMetadata Json?
+  whitePlayerId       BigInt? // FK to Legend if white player is a legend
+  blackPlayerId       BigInt? // FK to Legend if black player is a legend
+
+  // ===== GAME METADATA (All nullable) =====
+  tournamentName String?
+  eventDate      DateTime?
+  gameMetadata   Json?
+
+  // ===== POSITION INFO (Optional but recommended) =====
+  positionType    String?
+  positionContext Json?
+
+  // ===== EXPLANATION (Grandmaster thought process) =====
+  explanation          Json?     // Segments with visuals + narration
+  explanationAudioUrl  String?   // URL to audio file (e.g., CDN/S3)
+
+  // ===== SOURCE (Track where it came from) =====
+  sourceType     String @default("manual")
+  sourceMetadata Json?
+
+  // ===== ENGAGEMENT & SYSTEM =====
+  timesPlayed     Int      @default(0)
+  popularityScore Float?
+  featured        Boolean  @default(false)
+  isActive        Boolean  @default(true)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  // Relations
+  whiteLegend Legend? @relation("WhiteLegendGames", fields: [whitePlayerId], references: [id], onDelete: SetNull)
+  blackLegend Legend? @relation("BlackLegendGames", fields: [blackPlayerId], references: [id], onDelete: SetNull)
+  tournaments Tournament[]
+  /// M3 (P3). POSITION shares from P9; REVIEW shares of legend games keep it for the card.
+  shares      Share[]
+
+  // ── M8 (P8a) legend practice and catalogue (phase-08 plan 6.1)
+  slug                String?   @unique @db.VarChar(80)
+  title               String?   @db.VarChar(80)
+  blurb               String?   @db.VarChar(280)
+  year                Int?      @db.SmallInt
+  eventRound          String?   @db.VarChar(24)
+  /// 'w' | 'b': the side the member plays (the legend's side)
+  heroSide            String?   @db.Char(1)
+  /// display themes: sacrifice | attack | endgame (+ Lichess keys later)
+  themes              String[]  @default([])
+  ecoCode             String?   @db.VarChar(3)
+  openingName         String?   @db.VarChar(80)
+  defaultInitialSec   Int?      @db.SmallInt
+  defaultIncrementSec Int?      @db.SmallInt
+  /// SPOILER: the move played from this FEN in the real game. Never serialised before the game ends.
+  legendMoveUci       String?   @db.VarChar(5)
+  legendMoveSan       String?   @db.VarChar(10)
+  /// full move number at which the source game ended in mate, else NULL; computed by verifyPosition()
+  legendMateMove      Int?      @db.SmallInt
+  /// LegendNotesV1 (packages/db/src/json/legend-notes.ts)
+  legendNotes         Json?
+  /// Ply number of `fen` = (fullmove − 1) × 2 + (b to move ? 1 : 0)
+  startPly            Int?      @db.SmallInt
+  /// space-separated SAN of plies 1..startPly, computed by verifyPosition() (never authored)
+  prefixSans          String?   @db.VarChar(2400)
+  /// Order inside the one legend-practice set (D8-2); NULL = not in the set
+  practiceOrder       Int?      @db.SmallInt
+  availableFrom       DateTime?
+  /// Set by verifyPosition() when the PGN replays to the FEN and the legend move is the next move
+  verifiedAt          DateTime?
+  /// plain column (admin user id), no FK
+  verifiedById        BigInt?
+  /// D8-7 (ADD COLUMN IF NOT EXISTS in M8)
+  hasExplanation      Boolean   @default(false)
+  explanationUrl      String?   @db.VarChar(300)
+  lessons             Lesson[]
+
+  // ── M12 (P12, plan 6.1): the admin console's position lifecycle. Archive (= "Delete" in the admin UI) also sets
+  // isActive = false; every existing row reads as PUBLISHED.
+  status              PositionStatus       @default(PUBLISHED)
+  tournamentPositions TournamentPosition[]
+
+  @@index([referenceId])
+  @@index([sourceType])
+  @@index([featured])
+  @@index([isActive])
+  @@index([whitePlayerId])
+  @@index([blackPlayerId])
+  @@index([status])
+  @@map("chess_positions")
+}
+
+model Legend {
+  id          BigInt @id @default(autoincrement())
+  referenceId String @unique @default(cuid())
+
+  // ===== BASIC INFORMATION =====
+  name String @unique // Full name (e.g., "Magnus Carlsen")
+  era  String // Chess era (e.g., "Modern Era", "Romantic Era")
+
+  // ===== VISUAL & DISPLAY =====
+  profilePhotoUrl String? // URL to profile image
+
+  // ===== CHESS STATS =====
+  peakRating  Int?    // Peak ELO rating
+  nationality String? // Country code (e.g., "NOR", "USA")
+
+  // ===== DESCRIPTIONS =====
+  shortDescription String  @db.VarChar(500) // 1-2 sentences for cards
+  playingStyle     String? // Description of their style
+
+  // ===== ADDITIONAL INFO =====
+  birthYear Int?
+  deathYear Int? // Null if still alive
+
+  // ===== METADATA AS JSON =====
+  achievements Json? // Array of major titles/achievements
+  famousGames  Json? // Array of notable games with FEN positions
+
+  // ===== ADMIN & ANALYTICS =====
+  isActive  Boolean @default(true) // Record is active in system
+  isVisible Boolean @default(false) // Show/hide on UI
+
+  // ===== TIMESTAMPS =====
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations - Games where this legend played
+  gamesAsWhite ChessPosition[] @relation("WhiteLegendGames")
+  gamesAsBlack ChessPosition[] @relation("BlackLegendGames")
+  tournaments  Tournament[]
+
+  // ── M8 (P8a) (phase-08 plan 6.1)
+  slug            String?  @unique @db.VarChar(80)
+  /// romantic | classical | soviet | modern (B3 maps the free-text eras)
+  eraKey          String?  @db.VarChar(16)
+  /// "Attack" | "Sacrifice" | "Endgames" | "Preparation" | "Precision" | "Dynamic"
+  styleTag        String?  @db.VarChar(16)
+  birthPlace      String?  @db.VarChar(60)
+  bio             String?  @db.VarChar(700)
+  /// Lichess theme keys + "development", "openLines"
+  themes          String[] @default([])
+  /// D8-18 / LIC-6. profilePhotoUrl is rewritten by B12 to the media URL (or NULL)
+  portraitSource  String?  @db.VarChar(300)
+  portraitLicence String?  @db.VarChar(40)
+  portraitCredit  String?  @db.VarChar(160)
+  lessons         Lesson[]
+
+  @@index([name])
+  @@index([isActive])
+  @@map("legends")
+}
+
+model Opening {
+  id          BigInt   @id @default(autoincrement())
+  referenceId String   @unique @default(cuid())
+
+  eco        String   // ECO code e.g. "A00", "C50"
+  name       String   // Full name e.g. "Italian Game: Giuoco Piano"
+  pgn        String   // PGN moves e.g. "1. e4 e5 2. Nf3 Nc6 3. Bc4 Bc5"
+  fen        String   // FEN after PGN moves played out
+  sideToMove String   // "white" or "black" — whose turn after PGN
+  moveCount  Int      // Number of half-moves (plies)
+
+  explanation         Json?
+  explanationAudioUrl String?
+
+  isActive    Boolean      @default(true)
+  /// M3 (P3). The first four FEN fields of `fen` (the position after the line): transposition-safe opening-name
+  /// lookup (deepest EPD match) and the book seed. Filled by DB/scripts/backfill/opening-epd.ts; partial index
+  /// openings_epd_idx (raw SQL in M3).
+  epd         String?      @db.VarChar(90)
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+  games       Game[]       @relation("OpeningGames")
+  tournaments Tournament[]
+
+  // ── M8 (P8a) (phase-08 plan 6.1)
+  /// "italian-game", "italian-game-c53" on collision (D8-5)
+  slug           String?  @unique @db.VarChar(100)
+  /// Rated blitz+rapid games at 1600–2200 reaching this line's final EPD in the CC0 dump sample (J8); 0 until J8 runs
+  popularity     Int      @default(0)
+  /// true when this row owns the bare slug for its name (shortest line); the catalogue grid lists only these
+  isMainline     Boolean  @default(true)
+  /// MoveNotesV1 (packages/db/src/json/move-notes.ts), aligned to the drill line
+  moveNotes      Json?
+  /// space-separated UCI teaching line from the start position, extending `pgn`. NULL = use `pgn`.
+  drillLine      String?  @db.VarChar(240)
+  hasExplanation Boolean  @default(false)
+  explanationUrl String?  @db.VarChar(300)
+
+  @@index([eco])
+  @@index([name])
+  @@unique([eco, name, pgn])
+  @@index([isActive])
+  @@map("openings")
+}
+
+enum GameStatus {
+  WAITING_FOR_OPPONENT
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+  EXPIRED
+  /// M2a (P2). Its own migration, one release before any writer (data-model §11.1.6, feasibility §9).
+  ABORTED
+}
+
+// ── M2 (Phase 2) enums. IMPORTED, OTHER and the non-REPLAY sources exist from M2 but are first written by P4, so
+//    every enum value obeys the two-release rule.
+enum GameMode {
+  LEGEND_BOT
+  BOT
+  FRIEND
+  ONLINE
+  TOURNAMENT
+  IMPORTED
+}
+
+enum GameSource {
+  REPLAY
+  CHESSCOM
+  LICHESS
+}
+
+enum TimeClass {
+  BULLET
+  BLITZ
+  RAPID
+  CLASSICAL
+  DAILY
+  UNTIMED
+}
+
+enum GameEndMethod {
+  CHECKMATE
+  RESIGNATION
+  TIMEOUT
+  TIMEOUT_VS_INSUFFICIENT
+  STALEMATE
+  THREEFOLD
+  FIFTY_MOVE
+  INSUFFICIENT_MATERIAL
+  AGREEMENT
+  ABANDONED
+  ABORTED
+  OTHER
+}
+
+/// NONE = aborted
+enum GameWinner {
+  WHITE
+  BLACK
+  DRAW
+  NONE
+}
+
+enum LivePhase {
+  WAITING
+  STUDY
+  FIRST_MOVE
+  PLAYING
+  ENDED
+}
+
+enum PlayerResult {
+  WIN
+  LOSS
+  DRAW
+  ABORTED
+}
+
+/// M2 (Phase 2, B1). One row per member side of a game; bots have no row. The per-user game index for Home, the
+/// archive, profile and weakness (filled further by P3, P4, P9). Later phases add their own nullable columns.
+model GamePlayer {
+  gameId         BigInt
+  userId         BigInt
+  /// 'w' | 'b'
+  color          String        @db.Char(1)
+  mode           GameMode
+  timeClass      TimeClass?
+  rated          Boolean       @default(false)
+  /// null while the game is live
+  result         PlayerResult?
+  /// null while live → "my live games" = WHERE "endedAt" IS NULL (wire DTOs may call it playedAt)
+  endedAt        DateTime?
+  /// no FK (history column, data-model §2.8)
+  opponentUserId BigInt?
+  /// display snapshot: member name, "Engine 1400", "" until a friend joins
+  opponentName   String        @default("") @db.VarChar(40)
+  opponentRating Int?          @db.SmallInt
+  /// P2: the displayed rating at start (Chess.com-derived); P9 writes Glicko values
+  ratingBefore   Int?          @db.SmallInt
+  ratingAfter    Int?          @db.SmallInt
+  ratingDelta    Int?          @db.SmallInt
+  /// denormalised, no FK
+  tournamentId   BigInt?
+  source         GameSource    @default(REPLAY)
+  // ── M3 (Phase 3): written by the analysis worker's final batch (phase-03 plan 6.2).
+  accuracy       Float?        @db.Real
+  /// archive note, e.g. "Missed Rxf5 · move 19" | "Clean game" (plan 8.7)
+  headline       String?       @db.VarChar(80)
+  momentsCount   Int           @default(0) @db.SmallInt
+  /// 13 counters indexed by JudgementCode (this side only; [0] unused)
+  counts         Int[]         @default([]) @db.SmallInt
+  /// [opening, middlegame, endgame]; -1 = phase not reached
+  phaseAccuracy  Float[]       @default([]) @db.Real
+  /// copy of games.ecoCode for per-user opening stats (P4, P6 read it)
+  ecoCode        String?       @db.VarChar(3)
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+  game           Game          @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  user           User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// M3 (P3). The review of this member side (1:1 through the unique (gameId, color)).
+  review         PlayerReview?
+  // ── M4 (Phase 4, R-01): the account that imported this row. SET NULL on unlink, so the purge works by
+  // (userId, source). The FK is created NOT VALID in M4 and validated in m4v; the partial index
+  // game_players_linked_account_idx (raw SQL, protected) serves the SET NULL action.
+  linkedAccountId BigInt?
+  linkedAccount   LinkedAccount? @relation(fields: [linkedAccountId], references: [id], onDelete: SetNull)
+  // m4s (D2): the id of the removed link whose purge owns this row, set by the unlink with "delete games" before the
+  // link row goes (so the SET NULL above cannot hide which rows were its). No FK. Partial index
+  // game_players_purge_marked_idx (raw SQL, protected). import_purge_marked_batch() deletes only these rows.
+  // @ignore: written and read only by raw SQL, and kept out of the Prisma client so a build that deploys before the
+  // migration never selects a column the database does not have yet.
+  purgeLinkId     BigInt?       @ignore
+  /// M5 (P5): the Mistake Bank extraction version this side was extracted with (0 = never; EXTRACT_VERSION = 1). The
+  /// backfill predicate and a rules re-extraction read it without scanning jobs (phase-05 plan 6.4).
+  bankVersion     Int            @default(0) @db.SmallInt
+  // ── M6 (Phase 6): the per-side weakness inputs (phase-06 plan 6.1, 6.4), written with the analysis by the worker's
+  // final batch, the B-W1 backfill and the weakness heal (@repo/chess-analysis/weakness-inputs computeSideInputs).
+  /// STATS_V1 (@repo/chess-analysis/codec), 30 slots. Empty = not computed
+  stats           Int[]          @default([]) @db.SmallInt
+  /// One entry per (error, theme) over ALL errors of this side, in error order; errorThemeN says how many belong to
+  /// each error. Never rc:timePressure (derived from errorLog's clock bucket)
+  errorThemes     String[]       @default([])
+  /// ERROR_LOG_V1: one smallint per MISTAKE/BLUNDER/MISS ply of this side, in ply order:
+  /// (judgement2 << 12) | (phase2 << 10) | (clockBucket3 << 7) | winLoss7
+  errorLog        Int[]          @default([]) @db.SmallInt
+  /// For error i, how many consecutive entries of errorThemes belong to it (0..8). Σ errorThemeN = cardinality(errorThemes)
+  errorThemeN     Int[]          @default([]) @db.SmallInt
+  /// 0 = the four arrays above are not computed for this row yet; 1 = STATS_V1 + ERROR_LOG_V1 + ordered errorThemes
+  weaknessInputsV Int            @default(0) @db.SmallInt
+  // ── M12 (Phase 12, D12-1): the arena points of this side, written by the scoring clause of the finish statement.
+  /// arena points this side earned in this game; NULL = not scored (aborted, cancelled, after finalize, not a tournament game)
+  tournamentPoints Int?          @db.SmallInt
+  /// this side played the game on fire (its points were doubled)
+  tournamentFire   Boolean       @default(false)
+
+  @@id([gameId, userId])
+  @@unique([gameId, color])
+  @@index([userId, endedAt(sort: Desc), gameId(sort: Desc)])
+  @@map("game_players")
+}
+
+/// M2i (P2; P1 did not ship it). Header-key idempotency for create endpoints (api-design §2.8). Kept 24 h.
+model IdempotencyKey {
+  userId         BigInt
+  key            String   @db.VarChar(36)
+  route          String   @db.VarChar(64)
+  /// sha256 hex of the canonical JSON body
+  requestHash    String   @db.Char(64)
+  /// 0 running, 1 done
+  status         Int      @db.SmallInt
+  responseStatus Int?     @db.SmallInt
+  responseBody   Json?
+  createdAt      DateTime @default(now())
+
+  @@id([userId, key])
+  @@index([createdAt])
+  @@map("idempotency_keys")
+}
+
+// ══ M3 (Phase 3): server analysis and Game Review (phase-03 plan 6.1-6.2). ══════════════════════════════════════
+// Every value of every enum below ships in M3 and is first written in M3's own release (enum rollback rule, plan
+// 6.1). The partial indexes, the lz4 settings and review_progress_merge() are raw SQL in the migration; their index
+// names are in prisma/protected-indexes.txt. Role grants live in packages/db/scripts/roles/*.sql, not here.
+
+/// M3. Job kinds (R-05 ledger). P3 writes ANALYZE_GAME, LEGEND_COMPARE and HOUSEKEEPING; the rest are reserved for
+/// P4/P6/P7/P10 so their phases need no ADD VALUE migration. No HOURLY_TICK (P3-D22).
+enum JobKind {
+  ANALYZE_GAME
+  REVIEW_TEXT
+  LEGEND_COMPARE
+  IMPORT_SYNC
+  IMPORT_PURGE
+  RECOMPUTE_WEAKNESS
+  EXPORT_BUILD
+  ACCOUNT_PURGE
+  /// Retired (the previous provider's email sync); no longer written, still drained by the worker
+  RETIRED_CUSTOMER_SYNC @map("DODO_CUSTOMER_SYNC")
+  HOUSEKEEPING
+  /// M5 (P5, migration m5a, own file): the Mistake Bank backfill. Two releases: N knows it, N+1 writes it.
+  EXTRACT_MISTAKES
+  /// M10a (P10, own file 20261202100000_m10a_job_kinds; phase-10 plan 6.1, 7.8). Written only behind account-v3.
+  MILESTONES_EVALUATE
+  NOTIFY_DISPATCH
+  NOTIFY_REMINDERS
+  NOTIFY_WEEKLY
+  MEMBERSHIP_PAUSE_EDGE
+  R2_SWEEP
+  /// M13a (P13, own file 20261216100000_m13a_jobkind_backup; phase-13 plan 6.1): nightly pg_dump -> age -> R2. Planned only with BACKUP_ENABLED=true.
+  BACKUP
+  /// 20261223100100_billing_job_kind: the member-email sync to the payment provider's customer (provider-neutral)
+  BILLING_CUSTOMER_SYNC
+}
+
+enum JobStatus {
+  QUEUED
+  RUNNING
+  DONE
+  FAILED
+  CANCELLED
+}
+
+/// games."analysisStatus". SKIPPED = aborted or under 6 plies (never enqueued).
+enum AnalysisStatus {
+  NONE
+  QUEUED
+  RUNNING
+  DONE
+  FAILED
+  SKIPPED
+}
+
+enum EvalSource {
+  ENGINE
+  LICHESS
+  MIXED
+}
+
+/// The 12 move labels (B8). Per-ply judgements are stored as smallint codes (CA/src/codec.ts), never as this enum;
+/// it exists for typed JSON validation and for P5's Mistake.judgement.
+enum Judgement {
+  BRILLIANT
+  GREAT
+  BEST
+  EXCELLENT
+  GOOD
+  BOOK
+  FORCED
+  INTERESTING
+  INACCURACY
+  MISTAKE
+  MISS
+  BLUNDER
+}
+
+enum ComparisonStatus {
+  FACTS_READY
+  NARRATING
+  READY
+  FAILED
+}
+
+/// One public-link table (DM D17): REVIEW (/r/<code>) from P3, POSITION (/s/<code>) from P9.
+enum ShareKind {
+  POSITION
+  REVIEW
+}
+
+/// M3. One queue for every background job on the OCI worker (SKIP LOCKED claim, push wake-up). DM §5.4 + heartbeatAt,
+/// fairSeq (R-05.1) and lastKickAt (AP-09). Claim/reaper/prune use the partial indexes jobs_ready_idx,
+/// jobs_running_idx and jobs_finished_idx (raw SQL). Enqueue only through packages/db/src/jobs.ts.
+model Job {
+  id          BigInt    @id @default(autoincrement())
+  kind        JobKind
+  status      JobStatus @default(QUEUED)
+  /// JOB_PRIORITY.* only (P3-D7): 100 user waiting · 80 game just ended · 60/50/20/15 imports, batch, weakness · 10 backlog · 0 housekeeping
+  priority    Int       @default(10) @db.SmallInt
+  /// per-user ordinal inside a batch, so equal-priority jobs interleave users (ARCH §1.10.4); 0 for single enqueues
+  fairSeq     Int       @default(0)
+  /// "analyze:<gameId>", "legend:<gameId>:<userId>", "housekeeping:<yyyy-mm-dd>", "regrade-sweep:<yyyy-mm-dd>"
+  dedupeKey   String?   @unique @db.VarChar(120)
+  /// no FK (DM D5): survives the deletion it may be cleaning up after
+  userId      BigInt?
+  /// no FK
+  gameId      BigInt?
+  /// JobPayloadV1 per kind (CT/internal/jobs.ts); always carries `v`
+  payload     Json      @default("{\"v\":1}")
+  result      Json?
+  runAt       DateTime  @default(now())
+  attempts    Int       @default(0) @db.SmallInt
+  maxAttempts Int       @default(4) @db.SmallInt
+  /// "<env>-worker-<bootId>"
+  lockedBy    String?   @db.VarChar(40)
+  lockedAt    DateTime?
+  /// refreshed by every checkpoint and at least every 30 s while RUNNING (stale detection: plan 8.12)
+  heartbeatAt DateTime?
+  /// last web-side re-kick (CAS, at most one per 30 s per job; AP-09)
+  lastKickAt  DateTime?
+  /// "<code>: <short message>"; never PII
+  lastError   String?   @db.VarChar(1000)
+  createdAt   DateTime  @default(now())
+  startedAt   DateTime?
+  finishedAt  DateTime?
+
+  @@map("jobs")
+}
+
+/// M3. Packed engine facts for BOTH colours, one row per game (DM D3). Array index i = ply offset from Game.startPly.
+/// Checkpointed every 10 plies while RUNNING (P3-D6); completedAt is set once at the end.
+model GameAnalysis {
+  gameId        BigInt     @id
+  /// GRADING_VERSION (classifier); re-grade from stored evals when it changes (engine-free, P3-D28)
+  version       Int        @db.SmallInt
+  /// "sf18-armv8dp-<net8>/sf18-v1" (engine build id + profile)
+  engine        String     @db.VarChar(48)
+  nodesPass1    Int
+  nodesPass2    Int
+  evalSource    EvalSource @default(ENGINE)
+  totalPlies    Int        @db.SmallInt
+  gradedPlies   Int        @db.SmallInt
+  failedAtPly   Int?       @db.SmallInt
+  /// length gradedPlies+1 while running, totalPlies+1 when done. White POV; cp clamped ±9999; mate in n = sign·(30000 − n)
+  evals         Int[]      @db.SmallInt
+  /// MultiPV-2 score per position, same encoding; 32767 = no second legal move (P3-D28)
+  second        Int[]      @db.SmallInt
+  /// MoveCode per ply = from + 64·to + 4096·promo (promo 0 none, 1 n, 2 b, 3 r, 4 q); 0 = unknown/forced
+  best          Int[]      @db.SmallInt
+  /// JudgementCode per ply (0 = ungraded)
+  judgements    Int[]      @db.SmallInt
+  /// LinesV1, flagged plies only: {"<ply>": {"pv": "<uci …>", "alts": ["<uci>", …], "d": <winLoss×10>}} (lz4)
+  lines         Json?
+  middlegamePly Int?       @db.SmallInt
+  endgamePly    Int?       @db.SmallInt
+  accuracyWhite Float?     @db.Real
+  accuracyBlack Float?     @db.Real
+  /// 13 counters each (index = JudgementCode; [0] unused)
+  countsWhite   Int[]      @db.SmallInt
+  countsBlack   Int[]      @db.SmallInt
+  /// median search depth reached in pass 1 (How we grade "about N plies deep")
+  depthP50      Int?       @db.SmallInt
+  /// games.completedAt → analysis:done emit, ms (server-side SLO truth, AP-15); null for regrades and backfills
+  readyMs       Int?
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
+  completedAt   DateTime?
+  game          Game       @relation(fields: [gameId], references: [id], onDelete: Cascade)
+
+  @@map("game_analyses")
+}
+
+/// M3. Text + key moments + walkthrough state for one MEMBER side (DM D4). 1:1 with GamePlayer via its unique
+/// (gameId, color). Key moments live in content.moments (≤ 3, P3-D3): there is no key_moments table.
+model PlayerReview {
+  gameId        BigInt
+  /// 'w' | 'b'
+  color         String     @db.Char(1)
+  /// ReviewContentV1 (packages/db/src/json/review.ts). P3 writes source "template". (lz4)
+  content       Json?
+  /// PENDING | TEMPLATE | READY | FALLBACK (P3-D16)
+  textStatus    String     @default("PENDING") @db.VarChar(10)
+  /// P7
+  model         String?    @db.VarChar(40)
+  /// P7
+  promptVersion Int?       @db.SmallInt
+  /// ReviewProgressV1 (packages/db/src/json/review.ts). Written by A5/A6 only (a different writer than content),
+  /// A5 through the SQL function review_progress_merge() (raw SQL in M3).
+  progress      Json?
+  startedAt     DateTime?
+  completedAt   DateTime?
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
+  gamePlayer    GamePlayer @relation(fields: [gameId, color], references: [gameId, color], onDelete: Cascade)
+
+  @@id([gameId, color])
+  @@map("player_reviews")
+}
+
+/// M3 (pulled forward from DM "M8", P3-D5). Legend comparison per (game, member).
+model LegendComparison {
+  gameId          BigInt
+  userId          BigInt
+  /// no FK: the legend position the game started from (copied from games.chessPositionId)
+  chessPositionId BigInt?
+  status          ComparisonStatus @default(FACTS_READY)
+  /// ComparisonFactsV1 (packages/db/src/json/legend.ts)
+  facts           Json
+  /// NarrationV1, P7/P8 (personalised narration); null in P3
+  narration       Json?
+  model           String?          @db.VarChar(40)
+  costMicroUsd    Int?
+  /// LEGEND_COMPARE runs requested through A9b; capped at 3 (then 410)
+  attempts        Int              @default(0) @db.SmallInt
+  error           String?          @db.VarChar(500)
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+  game            Game             @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  user            User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([gameId, userId])
+  @@index([userId])
+  @@map("legend_comparisons")
+}
+
+/// M3 (P3-D4). One public-link table: REVIEW (/r/<code>) now, POSITION (/s/<code>) from P9. DM D17: no view counters.
+/// Partial indexes shares_owner_idx, shares_expires_idx and shares_game_idx are raw SQL in M3.
+model Share {
+  id              BigInt         @id @default(autoincrement())
+  /// 8 chars of Crockford base32, lowercase (e.g. "8kq2xh4m"); 40 random bits from crypto.randomBytes
+  code            String         @unique @db.VarChar(10)
+  kind            ShareKind
+  /// SetNull for POSITION; REVIEW shares are deleted explicitly by the account-deletion flow (P10)
+  ownerId         BigInt?
+  fen             String?
+  chessPositionId BigInt?
+  gameId          BigInt?
+  ply             Int?           @db.SmallInt
+  /// 'w' | 'b'
+  color           String?        @db.Char(1)
+  title           String?        @db.VarChar(80)
+  subtitle        String?        @db.VarChar(40)
+  note            String?        @db.VarChar(140)
+  themes          String[]       @default([])
+  showUsername    Boolean        @default(true)
+  /// ShareSnapshotV1 (packages/db/src/json/share.ts): the frozen public payload (lz4)
+  snapshot        Json?
+  imageVersion    Int            @default(1) @db.SmallInt
+  expiresAt       DateTime?
+  revokedAt       DateTime?
+  createdAt       DateTime       @default(now())
+  owner           User?          @relation(fields: [ownerId], references: [id], onDelete: SetNull)
+  game            Game?          @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  chessPosition   ChessPosition? @relation(fields: [chessPositionId], references: [id], onDelete: SetNull)
+
+  @@map("shares")
+}
+
+enum GameResult {
+  CREATOR_WON
+  OPPONENT_WON
+  DRAW
+  CREATOR_TIMEOUT
+  OPPONENT_TIMEOUT
+}
+
+enum MatchmakingStatus {
+  SEARCHING
+  MATCHED
+  CANCELLED
+  EXPIRED
+}
+
+model MatchmakingQueue {
+  id          BigInt @id @default(autoincrement())
+  referenceId String @unique @default(cuid())
+
+  // Player info
+  userId          BigInt
+  rating          Int?   // Player's rating for this time control (from ChessComProfile)
+  timeControlType String // "bullet", "blitz", "rapid", "daily"
+
+  // Game preferences
+  legendReferenceId  String? // Legend.referenceId (no FK - just stored for position lookup)
+  openingReferenceId String? // Opening.referenceId (no FK - just stored for position lookup)
+  timeControlSeconds Int     // e.g., 300 for 5 min
+  incrementSeconds   Int     // e.g., 5
+
+  // Queue state
+  status MatchmakingStatus @default(SEARCHING)
+
+  // Timing
+  createdAt DateTime  @default(now())
+  expiresAt DateTime  // createdAt + 60 seconds
+  matchedAt DateTime?
+
+  // If matched, store game reference ID (no FK - just for returning to client)
+  matchedGameRef String? // Game.referenceId when matched
+
+  // Relations
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([status, timeControlSeconds, incrementSeconds, rating])
+  @@index([expiresAt])
+  @@map("matchmaking_queue")
+}
+
+// ===== TOURNAMENT SYSTEM =====
+
+enum TournamentStatus {
+  LOBBY
+  ACTIVE
+  COMPLETED
+  CANCELLED
+}
+
+enum TournamentMode {
+  OPENING
+  LEGEND
+  ENDGAME
+  FREE
+}
+
+model Tournament {
+  id                  BigInt            @id @default(autoincrement())
+  referenceId         String            @unique @default(cuid())
+  name                String
+  description         String            @default("")
+  mode                TournamentMode
+  status              TournamentStatus  @default(LOBBY)
+  maxParticipants     Int?
+  initialTimeSeconds  Int
+  incrementSeconds    Int
+  durationMinutes     Int
+  openingId           BigInt?
+  legendId            BigInt?
+  chessPositionId     BigInt?
+  /// C3 (P10): nullable; a deleted host's tournament stays (SetNull)
+  createdByUserId     BigInt?
+  scheduledStartAt    DateTime @default(now())
+  startedAt           DateTime?
+  endsAt              DateTime?
+  completedAt         DateTime?
+  createdAt           DateTime          @default(now())
+  updatedAt           DateTime          @updatedAt
+
+  // ── M12 (Phase 12, phase-12 plan 6.1) arena engine (DM §5.9, plus joinSeq and startDelays). Every column is nullable
+  // or has a constant default, so legacy readers and writers keep working with the flags off.
+  /// "sunday-fischer-cup-7q2"; immutable; NULL for legacy rows until B7 (NOT NULL in contract C12)
+  slug                String?              @unique @db.VarChar(80)
+  /// 8-char Crockford base32 (D12-2); rotate to revoke every link. Never in a public response
+  inviteCode          String?              @unique @db.VarChar(24)
+  /// D12-8: who can join (INVITE = unlisted, not secret)
+  visibility          TournamentVisibility @default(PUBLIC)
+  /// featured host (O12-1); FK added NOT VALID in M12 and validated in m12v
+  hostUserId          BigInt?
+  /// scheduledStartAt − 60 min (Q29)
+  lobbyOpensAt        DateTime?
+  /// endsAt − 10 min
+  lateJoinUntil       DateTime?
+  /// incremented in the join transaction with the cap in the WHERE
+  participantCount    Int                  @default(0)
+  /// Per-tournament join counter; the join UPDATE returns it as the participant's joinOrder (D12-13)
+  joinSeq             Int                  @default(0)
+  /// +1 per scored game; socket deltas carry it
+  standingsVersion    Int                  @default(0)
+  /// ScoringV1 (packages/db/src/json/tournament.ts) {"v":1,"win":2,"draw":1,"fire":true,"earlyDrawPly":20}
+  scoring             Json                 @default("{\"v\":1,\"win\":2,\"draw\":1,\"fire\":true,\"earlyDrawPly\":20}")
+  /// FinalStandingsV1 (packages/db/src/json/tournament.ts), frozen at finalize (results need no recompute)
+  finalStandings      Json?
+  finalizedAt         DateTime?
+  cancelledReason     String?              @db.VarChar(200)
+  /// Number of automatic 10-minute start delays already used (Q29: at most 1)
+  startDelays         Int                  @default(0) @db.SmallInt
+
+  createdBy       User?                   @relation("TournamentCreator", fields: [createdByUserId], references: [id], onDelete: SetNull)
+  host            User?                   @relation("TournamentHost", fields: [hostUserId], references: [id], onDelete: SetNull)
+  opening         Opening?                @relation(fields: [openingId], references: [id], onDelete: SetNull)
+  legend          Legend?                  @relation(fields: [legendId], references: [id], onDelete: SetNull)
+  chessPosition   ChessPosition?          @relation(fields: [chessPositionId], references: [id], onDelete: SetNull)
+  participants    TournamentParticipant[]
+  positions       TournamentPosition[]
+  games           Game[]                  @relation("TournamentGames")
+
+  @@index([referenceId])
+  @@index([status])
+  @@index([createdByUserId])
+  @@index([visibility, status, scheduledStartAt])
+  @@map("tournaments")
+}
+
+/// M12 (P12). Who can join (D12-8: invite-only tournaments are unlisted, not secret).
+enum TournamentVisibility {
+  PUBLIC
+  INVITE
+}
+
+/// M12 (P12). Position lifecycle for the admin console (CS R-02). Archive = "Delete" in the admin UI.
+enum PositionStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+/// M12 (P12). Position rotation: one position per time slice of the arena (Q26, DM §5.9).
+model TournamentPosition {
+  tournamentId    BigInt
+  /// 0-based
+  order           Int            @db.SmallInt
+  chessPositionId BigInt?
+  /// snapshot: later edits to the position do not change a running arena
+  fen             String
+  /// "Byrne vs Fischer, New York 1956"
+  label           String         @db.VarChar(80)
+  /// lobby blurb ("Black to move after 16.Bc5…")
+  note            String?        @db.VarChar(200)
+  tournament      Tournament     @relation(fields: [tournamentId], references: [id], onDelete: Cascade)
+  chessPosition   ChessPosition? @relation(fields: [chessPositionId], references: [id], onDelete: SetNull)
+
+  @@id([tournamentId, order])
+  @@map("tournament_positions")
+}
+
+model TournamentParticipant {
+  id             BigInt    @id @default(autoincrement())
+  referenceId    String    @unique @default(cuid())
+  tournamentId   BigInt
+  /// C3 (P10): nullable; finished standings survive account deletion (SetNull) with displayName as the name
+  userId         BigInt?
+  points         Decimal   @default(0) @db.Decimal(5, 1)
+  wins           Int       @default(0)
+  losses         Int       @default(0)
+  draws          Int       @default(0)
+  gamesPlayed    Int       @default(0)
+  isSearching    Boolean   @default(false)
+  searchingSince DateTime?
+  joinedAt       DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+  /// M10 (P10 owns it; P12 uses ADD COLUMN IF NOT EXISTS if it merges first): name snapshot so finished standings
+  /// survive account deletion (C3 makes userId nullable)
+  displayName    String?   @db.VarChar(40)
+  // ── M12 (P12, plan 6.1) arena fields (DM §5.9, plus joinOrder). `points`, `isSearching`, `searchingSince` stay
+  // until the contract steps (C7, C12).
+  /// arena points (legacy rows: points × 2, B7)
+  score          Int       @default(0) @db.SmallInt
+  /// consecutive wins
+  streak         Int       @default(0) @db.SmallInt
+  /// streak >= 2: the next result is doubled
+  fire           Boolean   @default(false)
+  /// seed snapshot
+  ratingAtJoin   Int?      @db.SmallInt
+  whiteCount     Int       @default(0) @db.SmallInt
+  blackCount     Int       @default(0) @db.SmallInt
+  /// plain column, no FK (history)
+  lastOpponentId BigInt?
+  withdrawnAt    DateTime?
+  finalRank      Int?      @db.SmallInt
+  /// 1-based, unique per tournament, = commit order of the join (D12-13). NOT NULL in contract C12 after B7
+  joinOrder      Int?
+
+  tournament    Tournament @relation(fields: [tournamentId], references: [id], onDelete: Cascade)
+  user          User?      @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@unique([tournamentId, userId])
+  @@index([tournamentId, points(sort: Desc)])
+  @@index([userId])
+  @@index([tournamentId, score(sort: Desc), gamesPlayed, joinOrder], map: "tournament_participants_rank_idx")
+  @@map("tournament_participants")
+}
+
+/// M1 (P1). Webhook idempotency for the billing provider and Clerk. Clerk rows never store the payload (PII).
+/// Billing payloads are stored trimmed (no names, emails or addresses) and kept 180 days, Clerk rows 30 days, then
+/// deleted by the daily cron (webhook-retention).
+model WebhookEvent {
+  provider    String    @db.VarChar(16) // the billing adapter id | "clerk"
+  eventId     String    @db.VarChar(100) // the Standard Webhooks `webhook-id` (billing), Clerk `svix-id`
+  type        String    @db.VarChar(64) // "subscription.active", "user.created", …
+  eventTime   DateTime? // provider timestamp
+  userId      BigInt? // users.id once resolved; no FK (rows outlive deleted users)
+  status      String?   @db.VarChar(16) // "applied" | "ignored" | "stale" | "unmatched" | "error"
+  error       String?   @db.VarChar(500) // safe message, never a stack
+  payload     Json? // billing only, trimmed
+  receivedAt  DateTime  @default(now())
+  processedAt DateTime?
+
+  @@id([provider, eventId])
+  @@map("webhook_events")
+}
+
+/// M1 (P1). Fixed-window counters for BURST limits only (window ≤ 300 s). Created UNLOGGED by hand in the
+/// migration SQL: no WAL; Neon empties it when the compute restarts or scales to zero. A window ≤ 300 s cannot be
+/// reset early by a suspend, because Neon suspends only after 300 s without queries.
+/// Never store daily or monthly budgets here (use RateLimitWindow or count the source rows).
+/// Never recreate this table with `prisma db push`: it would come back LOGGED.
+model RateLimitBucket {
+  key     String   @id @db.VarChar(120) // "rl:<bucket>:c:<clerkUserId>" | "rl:<bucket>:ip:<sha256(pepper‖ip)[0:16]>"
+  count   Int
+  resetAt DateTime
+
+  @@map("rate_limit_buckets")
+}
+
+/// M1 (P1). The same counters for DURABLE limits (window > 300 s). Logged, so they survive a compute restart.
+/// Same statement as the burst store; swept daily (rate-limit-sweep).
+model RateLimitWindow {
+  key     String   @id @db.VarChar(120)
+  count   Int
+  resetAt DateTime
+
+  @@map("rate_limit_windows")
+}
+
+// ══ M4 (Phase 4): game import, connected accounts, onboarding v3, the trial ledger and the audit log ═══════════════
+// (phase-04 plan 6.1-6.5). Every value of every enum below ships in M4 and is first written by P4's own release.
+// The partial indexes (linked_accounts_verified_key, linked_accounts_autosync_idx, import_runs_one_active,
+// import_runs_waiting_idx, game_players_linked_account_idx), the NOT VALID FK, lz4 and fillfactor are raw SQL in the
+// migration; their index names are in prisma/protected-indexes.txt. Role grants: scripts/roles/*.p4.sql.
+// JobKind: no change (IMPORT_SYNC and IMPORT_PURGE are in M3's CREATE TYPE, R-05).
+
+enum ChessProvider {
+  CHESSCOM
+  LICHESS
+}
+
+/// RELINK_REQUIRED is reserved (not written in P4): created now so Chess.com verification (OD-4) needs no ADD VALUE.
+enum LinkStatus {
+  ACTIVE
+  ERROR
+  RELINK_REQUIRED
+}
+
+/// Summary of the account's import, mirrored from the active ImportRun; drives the connected-accounts pills.
+enum ImportState {
+  IDLE
+  WAITING_FOR_MEMBERSHIP
+  QUEUED
+  RUNNING
+  RATE_LIMITED
+  FAILED
+}
+
+enum ImportRunStatus {
+  WAITING_FOR_MEMBERSHIP
+  QUEUED
+  RUNNING
+  DONE
+  FAILED
+  CANCELLED
+}
+
+enum ImportTrigger {
+  INITIAL
+  MANUAL
+  DAILY
+  RETRY
+}
+
+enum OnboardingStep {
+  WELCOME
+  LINK
+  CONFIRM
+  LEVEL
+  GOALS
+  PLAN
+  ACTIVATING
+  DONE
+}
+
+enum RatingBand {
+  NEW_TO_CHESS
+  UNDER_800
+  R800_1200
+  R1200_1600
+  R1600_2000
+  R2000_PLUS
+}
+
+enum OnboardingGoal {
+  STOP_BLUNDERING
+  LEARN_OPENINGS
+  IMPROVE_ENDGAMES
+  STUDY_LEGENDS
+  PLAY_FRIENDS
+}
+
+/// data-model 5.1 verbatim (consistency R-04: created in M4, first writer P4)
+enum AuditCategory {
+  ACCOUNT
+  BILLING
+  ADMIN
+  CONTENT
+  TOURNAMENT
+  MODERATION
+  SYSTEM
+}
+
+enum AuditActor {
+  USER
+  ADMIN
+  SYSTEM
+  WORKER
+  WEBHOOK
+}
+
+/// M4 (moved from M1/M12 by R-04). Append-only audit trail. No FK: rows outlive deleted users. Never store an email
+/// or a token in meta (WEB/lib/audit.ts and @repo/db/audit reject them).
+model AuditLog {
+  id          BigInt        @id @default(autoincrement())
+  at          DateTime      @default(now())
+  category    AuditCategory
+  /// dotted verb: "account.linked", "account.unlinked", "billing.duplicate_trial_cancelled", "backfill.linked_accounts"
+  action      String        @db.VarChar(64)
+  actorKind   AuditActor
+  actorUserId BigInt?
+  targetType  String?       @db.VarChar(32)
+  /// referenceId / slug / provider id; never a raw email
+  targetId    String?       @db.VarChar(64)
+  requestId   String?       @db.VarChar(40)
+  meta        Json?
+
+  @@index([category, at(sort: Desc)])
+  @@index([targetType, targetId])
+  @@map("audit_logs")
+}
+
+/// M4. Replaces ChessComProfile (dual-written until contract step C4). Unlinking deletes the row. No token columns:
+/// the Lichess token is revoked inside the OAuth callback (D4-21). fillfactor 85 (raw SQL): counters and sync stamps
+/// are updated in place (HOT).
+model LinkedAccount {
+  id                BigInt        @id @default(autoincrement())
+  userId            BigInt
+  provider          ChessProvider
+  /// Chess.com player_id / Lichess id: stable across renames. Backfilled links hold the handle until the first sync.
+  externalId        String        @db.VarChar(64)
+  username          String        @db.VarChar(40)
+  usernameLower     String        @db.VarChar(40)
+  displayName       String?       @db.VarChar(80)
+  /// Stored, never rendered until the Chess.com terms review clears (D4-26)
+  avatarUrl         String?       @db.VarChar(300)
+  countryCode       String?       @db.Char(2)
+  /// GM, IM, BOT …
+  title             String?       @db.VarChar(4)
+  joinedAt          DateTime?
+  /// RatingsV1 (packages/db/src/json/ratings.ts) {v, bullet?, blitz?, rapid?, daily?, classical?}
+  ratings           Json?
+  /// all-time, from Chess.com stats / Lichess count.rated (D4-08)
+  totalRatedGames   Int?
+  /// Ownership proof. Lichess OAuth sets it at link; Chess.com stays null until verification ships (D4-10).
+  verifiedAt        DateTime?
+  verifyCode        String?       @db.VarChar(16)
+  status            LinkStatus    @default(ACTIVE)
+  importState       ImportState   @default(IDLE)
+  /// Lifetime counters (D4-03). Per-run counters live on ImportRun.
+  importedCount     Int           @default(0)
+  skippedCount      Int           @default(0)
+  autoImport        Boolean       @default(true)
+  nextAutoSyncAt    DateTime?
+  nextAllowedSyncAt DateTime?
+  lastSyncAt        DateTime?
+  lastSyncOkAt      DateTime?
+  /// ImportErrorV1 (packages/db/src/json/import-error.ts) {v, code, message, at, retryAt?, httpStatus?}
+  lastError         Json?
+  linkedAt          DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+  user              User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  cursor            ImportCursor?
+  runs              ImportRun[]
+  gamePlayers       GamePlayer[]
+
+  @@unique([userId, provider])
+  @@index([provider, usernameLower])
+  @@map("linked_accounts")
+}
+
+/// M4. Incremental import position, 1:1 with LinkedAccount (kept apart so /api/me stays narrow). `archives` is lz4.
+model ImportCursor {
+  linkedAccountId      BigInt        @id
+  provider             ChessProvider
+  /// Chess.com archives-list validators (R-CC-04)
+  archivesEtag         String?       @db.VarChar(120)
+  archivesLastModified String?       @db.VarChar(40)
+  /// ArchivesV1 (packages/db/src/json/import-cursor.ts) {v, months: {"2026/10": {etag?, lastModified?, done, games, skipped}}}
+  archives             Json?
+  /// Lichess: createdAt (ms) of the newest imported game; the next run uses since = value + 1
+  lichessSinceMs       BigInt?
+  /// Lichess: set while a newest-first run is interrupted; the resume uses until = value − 1 (D4-12)
+  lichessResumeUntilMs BigInt?
+  oldestImportedAt     DateTime?
+  seen                 Int           @default(0)
+  skippedVariants      Int           @default(0)
+  updatedAt            DateTime      @updatedAt
+  linkedAccount        LinkedAccount @relation(fields: [linkedAccountId], references: [id], onDelete: Cascade)
+
+  @@map("import_cursors")
+}
+
+/// M4 (allocation B5). The user-visible progress row; the queue itself is `jobs` (P3). At most one active run per
+/// account (import_runs_one_active, raw SQL); waiting runs are released per user (import_runs_waiting_idx).
+model ImportRun {
+  id              BigInt          @id @default(autoincrement())
+  referenceId     String          @unique @default(cuid())
+  userId          BigInt
+  linkedAccountId BigInt
+  provider        ChessProvider
+  trigger         ImportTrigger
+  status          ImportRunStatus @default(QUEUED)
+  /// "reading" | "saving" (D4-18); null before the run starts
+  phase           String?         @db.VarChar(8)
+  seen            Int             @default(0)
+  /// Games in the window after filters, known at the end of the reading phase
+  total           Int?
+  imported        Int             @default(0)
+  skipped         Int             @default(0)
+  analysisQueued  Int             @default(0) @db.SmallInt
+  /// Games of this run whose analysis finished; bumped by P3's final batch through payload.importRunId (AP-10)
+  analysed        Int             @default(0) @db.SmallInt
+  /// Newest game of this run: the first review on Done / Home (no FK: a purged game leaves a dangling id)
+  firstGameId     BigInt?
+  /// ImportErrorV1
+  error           Json?
+  createdAt       DateTime        @default(now())
+  startedAt       DateTime?
+  finishedAt      DateTime?
+  updatedAt       DateTime        @updatedAt
+  user            User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  linkedAccount   LinkedAccount   @relation(fields: [linkedAccountId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt(sort: Desc)])
+  @@index([linkedAccountId, createdAt(sort: Desc)])
+  @@map("import_runs")
+}
+
+/// M4 (data-model D15, D4-11). One free trial per person, surviving account deletion. No FK, no PII.
+model TrialLedger {
+  /// sha256hex(HASH_PEPPER + "\n" + normalised email); P10's deletion path calls the same trialLedgerEmailHash()
+  emailHash    String   @id @db.Char(64)
+  /// ("v:" verified | "u:" unverified) + sha256hex(HASH_PEPPER + "\n" + provider + ":" + usernameLower)
+  handleHashes String[] @default([])
+  firstTrialAt DateTime @default(now())
+  /// 20261223100000_billing_neutral: this person's one money-back refund (15-day guarantee) was issued at this time
+  moneyBackAt  DateTime?
+
+  @@map("trial_ledger")
+}
+
+// ══ M5 (Phase 5): Mistake Bank, puzzles, Train and Home (phase-05 plan 6.1-6.5) ═════════════════════════════════════
+// Every value of every enum below ships in M5 and is first written by P5's own release (no older client reads these
+// tables, so the two-release rule applies only to JobKind EXTRACT_MISTAKES, which has its own migration m5a).
+// SessionKind WEAKNESS (P6), TrainingDeck OPENING / TrainingItemKind OPENING_LINE (P8) and ReportTarget USER, GAME, …
+// (P10+) are declared now so no later phase needs ADD VALUE. The partial index training_attempts_puzzle_idx, the
+// fillfactor and lz4 settings are raw SQL in the migration (prisma/protected-indexes.txt); role grants live in
+// scripts/roles/*.p5.sql. Business timestamps are written from the request clock `$now` (plan 7 intro); only
+// createdAt / updatedAt keep the database clock. No KeyMoment table: a moment is PlayerReview.content.moments[i],
+// linked to the bank through MistakeOccurrence (gameId, ply).
+
+/// "My blunders" | "Missed punishments" (the bank's Source filter).
+enum MistakeSource {
+  OWN_ERROR
+  MISSED_PUNISH
+}
+
+/// From GameAnalysis phase plies.
+enum GamePhase {
+  OPENING
+  MIDDLEGAME
+  ENDGAME
+}
+
+/// OPENING is written from P8.
+enum TrainingDeck {
+  BANK
+  PUZZLE
+  OPENING
+}
+
+/// OPENING_LINE is written from P8.
+enum TrainingItemKind {
+  MISTAKE
+  REVIEW_POSITION
+  LICHESS_PUZZLE
+  OPENING_LINE
+}
+
+/// ts-fsrs State 0..3.
+enum CardState {
+  NEW
+  LEARNING
+  REVIEW
+  RELEARNING
+}
+
+/// ts-fsrs Rating 1..4.
+enum FsrsGrade {
+  AGAIN
+  HARD
+  GOOD
+  EASY
+}
+
+/// WEAKNESS is written from P6.
+enum SessionKind {
+  DAILY
+  BANK
+  PUZZLES
+  WEAKNESS
+  PRACTICE
+  /// M8b (P8b, D8-10): its own migration; written only behind learn-v3 (two-release rule). Wire "openings".
+  OPENINGS
+}
+
+enum SessionStatus {
+  ACTIVE
+  COMPLETED
+  ABANDONED
+}
+
+/// P5 writes MISTAKE and PUZZLE; P10 USER and GAME through the same POST /api/reports handler.
+enum ReportTarget {
+  USER
+  GAME
+  MISTAKE
+  PUZZLE
+  LESSON
+  POSITION
+  COACH_MESSAGE
+}
+
+enum ReportReason {
+  CHEATING
+  ABUSE
+  INAPPROPRIATE_NAME
+  WRONG_SOLUTION
+  BETTER_MOVE
+  ILLEGAL_MOVE
+  TEXT_WRONG
+  OTHER
+}
+
+enum ReportStatus {
+  OPEN
+  ACTIONED
+  DISMISSED
+}
+
+/// M5. A trainable position from the user's own games, deduped per (user, position). Lichess-CSV shape (res 7.4).
+model Mistake {
+  id               BigInt              @id @default(autoincrement())
+  referenceId      String              @unique @default(cuid())
+  userId           BigInt
+  /// fnv1a-64 of the EPD (placement, side, castling, ep) of the position before the user's move, as signed int64
+  epdHash          BigInt
+  /// the user's colour = board orientation
+  color            String              @db.Char(1)
+  /// position before the opponent's setup move; equals the position before the user's move when setupUci is null
+  fen              String              @db.VarChar(100)
+  /// opponent's previous move (last-move marks in bank mode)
+  setupUci         String?             @db.VarChar(5)
+  /// "best reply best …" after the setup move, odd length, space-separated UCI; REVIEW_POSITION rows hold best only
+  solution         String              @db.VarChar(120)
+  /// other first moves accepted (within 2 Win% of best; other mates)
+  accept           String?             @db.VarChar(60)
+  playedUci        String              @db.VarChar(5)
+  /// P5+ the opponent's best reply to the played move (the "you repeated the game move" coach line)
+  refuteUci        String?             @db.VarChar(5)
+  judgement        Judgement
+  source           MistakeSource
+  isPuzzle         Boolean
+  /// wc(best) − wc(second), so the 0.5 threshold can move without engine work
+  uniquenessGap    Float?              @db.Real
+  themes           String[]            @default([])
+  primaryTheme     String              @db.VarChar(32)
+  phase            GamePhase
+  /// Win% (user POV) before the move = after the best move
+  winBefore        Float               @db.Real
+  winAfterPlayed   Float               @db.Real
+  /// user POV, clamped ±1000 like Win%
+  cpBest           Int?
+  mateBest         Int?                @db.SmallInt
+  timeClass        TimeClass?
+  ecoCode          String?             @db.VarChar(3)
+  moveNumber       Int                 @db.SmallInt
+  occurrences      Int                 @default(1) @db.SmallInt
+  /// most recent occurrence, denormalised so a bank row renders with no join (plain columns, maintained by the worker)
+  lastGameId       BigInt?
+  lastPly          Int?                @db.SmallInt
+  lastPlayedAt     DateTime
+  lastOpponentName String              @db.VarChar(40)
+  /// MistakeTextV1, P7 verified LLM text only
+  texts            Json?
+  textVerifiedAt   DateTime?
+  /// "Remove from bank"
+  hiddenAt         DateTime?
+  createdAt        DateTime            @default(now())
+  /// P5+ (re-analysis updates)
+  updatedAt        DateTime            @updatedAt
+  user             User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  card             TrainingCard?
+  occurrenceRows   MistakeOccurrence[]
+
+  @@unique([userId, epdHash])
+  @@index([userId, createdAt(sort: Desc)])
+  @@map("mistakes")
+}
+
+/// M5. Every (game, ply) where a Mistake happened ("seen in 3 games"). Cascades from both sides.
+model MistakeOccurrence {
+  gameId    BigInt
+  ply       Int     @db.SmallInt
+  mistakeId BigInt
+  game      Game    @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  mistake   Mistake @relation(fields: [mistakeId], references: [id], onDelete: Cascade)
+
+  @@id([gameId, ply])
+  @@index([mistakeId])
+  @@map("mistake_occurrences")
+}
+
+/// M5. FSRS state (ts-fsrs Card), one per (user, item). API ref = itemKey: "m_<sqid(epdHash as uint64)>" (known
+/// before the mistake id exists, so the worker's HTTP batch needs no RETURNING), "p_<lichessId>", "o_<sqid(openingId)>".
+model TrainingCard {
+  id             BigInt           @id @default(autoincrement())
+  userId         BigInt
+  deck           TrainingDeck
+  kind           TrainingItemKind
+  itemKey        String           @db.VarChar(40)
+  mistakeId      BigInt?          @unique
+  puzzleId       String?          @db.VarChar(8)
+  /// plain column (P8)
+  openingId      BigInt?
+  /// snapshot for PUZZLE/OPENING cards so they render without the shards: Lichess FEN + full "setup best reply …" line
+  fen            String?          @db.VarChar(100)
+  /// ≤ 15 UCI tokens (shard filter) = ≤ 89 chars
+  solution       String?          @db.VarChar(120)
+  orient         String?          @db.Char(1)
+  puzzleRating   Int?             @db.SmallInt
+  /// primary theme, denormalised (filters, facets, mastery)
+  theme          String           @db.VarChar(32)
+  phase          GamePhase?
+  due            DateTime
+  stability      Float            @default(0) @db.Real
+  difficulty     Float            @default(0) @db.Real
+  elapsedDays    Int              @default(0) @db.SmallInt
+  scheduledDays  Int              @default(0) @db.SmallInt
+  learningSteps  Int              @default(0) @db.SmallInt
+  reps           Int              @default(0) @db.SmallInt
+  lapses         Int              @default(0) @db.SmallInt
+  state          CardState        @default(NEW)
+  lastReview     DateTime?
+  /// 0..5 dots, derived from stability on every write (plan 8.8)
+  mastery        Int              @default(0) @db.SmallInt
+  /// "Skip for today" → next release
+  suspendedUntil DateTime?
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+  user           User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  mistake        Mistake?         @relation(fields: [mistakeId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, itemKey])
+  @@index([userId, deck, due])
+  @@map("training_cards")
+}
+
+/// M5. One row per graded or practice attempt; the FSRS review log. Append-only. History columns are plain (no FK).
+model TrainingAttempt {
+  id              BigInt           @id @default(autoincrement())
+  /// idempotency + offline outbox replay
+  clientAttemptId String           @unique @db.Uuid
+  userId          BigInt
+  /// plain: history outlives cards
+  cardId          BigInt?
+  /// plain: history outlives sessions (pruned at 90 d)
+  sessionId       BigInt?
+  /// P5+ session-local item id ("i3", "i3b" for pass 2): resume + summary
+  itemId          String?          @db.VarChar(8)
+  deck            TrainingDeck
+  kind            TrainingItemKind
+  puzzleId        String?          @db.VarChar(8)
+  puzzleRating    Int?             @db.SmallInt
+  theme           String           @db.VarChar(32)
+  solved          Boolean
+  firstTry        Boolean
+  hintsUsed       Int              @default(0) @db.SmallInt
+  wrongTries      Int              @default(0) @db.SmallInt
+  /// P5+ up to 10 UCI, space-separated (audits, "repeated the game move")
+  wrongMoves      String?          @db.VarChar(60)
+  solutionShown   Boolean          @default(false)
+  timeMs          Int
+  /// null = practice repeat (no FSRS update)
+  grade           FsrsGrade?
+  suggestedGrade  FsrsGrade?
+  /// FSRS state AFTER this review (optimiser + audits)
+  state           CardState?
+  stability       Float?           @db.Real
+  difficulty      Float?           @db.Real
+  elapsedDays     Int?             @db.SmallInt
+  scheduledDays   Int?             @db.SmallInt
+  ratingBefore    Float?           @db.Real
+  ratingAfter     Float?           @db.Real
+  /// client clock, clamped to [now − 7 d, now + 5 min]
+  reviewedAt      DateTime
+  /// P5+ server receipt (offline lag analytics)
+  createdAt       DateTime         @default(now())
+  user            User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, reviewedAt(sort: Desc)])
+  @@map("training_attempts")
+}
+
+/// M5. A runner session (resume + summary). Pruned after 90 days.
+model TrainingSession {
+  id              BigInt        @id @default(autoincrement())
+  referenceId     String        @unique @default(cuid())
+  userId          BigInt
+  kind            SessionKind
+  status          SessionStatus @default(ACTIVE)
+  source          String        @db.VarChar(24)
+  /// P5+ hash of the normalised SessionCreate (ACTIVE-session reuse)
+  filterKey       String        @db.VarChar(64)
+  theme           String?       @db.VarChar(32)
+  size            Int           @db.SmallInt
+  mix             Boolean       @default(false)
+  countsTowardCap Boolean       @default(true)
+  /// SessionItemsV1 {v:1, items:[{id,key,kind,pass,skipped?,p?:[id,fen,moves,rating,theme]}]} incl. requeued AGAIN items
+  items           Json
+  day             DateTime      @db.Date
+  total           Int           @default(0) @db.SmallInt
+  solved          Int           @default(0) @db.SmallInt
+  firstTry        Int           @default(0) @db.SmallInt
+  withHint        Int           @default(0) @db.SmallInt
+  startedAt       DateTime      @default(now())
+  endedAt         DateTime?
+  user            User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, startedAt(sort: Desc)])
+  @@map("training_sessions")
+}
+
+/// M5. One row per user per LOCAL training day: caps, week strip, frozen daily plan.
+model TrainingDay {
+  userId        BigInt
+  /// local date in User.timeZone; the day starts at TrainingProfile.dayStartHour
+  day           DateTime @db.Date
+  /// cap counter (first FSRS grade of a BANK card today, counting sessions only)
+  bankReviewed  Int      @default(0) @db.SmallInt
+  newIntroduced Int      @default(0) @db.SmallInt
+  puzzlesDone   Int      @default(0) @db.SmallInt
+  /// P8
+  lessonsDone   Int      @default(0) @db.SmallInt
+  activeMs      Int      @default(0)
+  /// DailyPlanV1, frozen on the first hub read of the day; nulled after 7 days
+  plan          Json?
+  /// bitmask of done steps (bit i = step i)
+  planDone      Int      @default(0) @db.SmallInt
+  /// m5b: the zone and day-start hour the day was opened in (the day in progress keeps its key across a change)
+  timeZone      String?  @db.VarChar(64)
+  dayStartHour  Int?     @db.SmallInt
+  updatedAt     DateTime @updatedAt
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, day])
+  @@map("training_days")
+}
+
+/// M5. EWMA of first-try success per theme ("Forks 62%").
+model ThemeMastery {
+  userId        BigInt
+  theme         String    @db.VarChar(32)
+  attempts      Int       @default(0)
+  firstTry      Int       @default(0)
+  ewma          Float     @default(0) @db.Real
+  /// live BANK cards with this primary theme
+  bankCount     Int       @default(0) @db.SmallInt
+  milestonePct  Int       @default(0) @db.SmallInt
+  lastAttemptAt DateTime?
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, theme])
+  @@map("theme_mastery")
+}
+
+/// M5. 1:1 with User, created lazily. Counters (dm) + the training prefs (P5+; the only writer is W8).
+model TrainingProfile {
+  userId                  BigInt    @id
+  puzzleRating            Float     @default(1500) @db.Real
+  puzzleRd                Float     @default(350) @db.Real
+  puzzleVol               Float     @default(0.06) @db.Real
+  /// P5+ "provisional" label below 20
+  puzzleAttempts          Int       @default(0)
+  /// P5+ seed applied once (plan 8.7)
+  ratingSeeded            Boolean   @default(false)
+  solveStreak             Int       @default(0) @db.SmallInt
+  solveStreakBest         Int       @default(0) @db.SmallInt
+  dayStreak               Int       @default(0) @db.SmallInt
+  dayStreakBest           Int       @default(0) @db.SmallInt
+  lastActiveDay           DateTime? @db.Date
+  /// P6
+  lastWeaknessSeenVersion Int       @default(0)
+  /// P5+ prefs (W8 PATCH /api/train/prefs is the only writer)
+  dayStartHour            Int       @default(4) @db.SmallInt
+  releaseHour             Int       @default(8) @db.SmallInt
+  /// 5..30
+  bankDailyCap            Int       @default(10) @db.SmallInt
+  /// ≤ bankDailyCap
+  newPerDay               Int       @default(5) @db.SmallInt
+  autoGrade               Boolean   @default(false)
+  updatedAt               DateTime  @updatedAt
+  user                    User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  // ── M6 (Phase 6, phase-06 plan 6.1)
+  /// Bumped by the worker on a material profile change (plan 8.16); nav dot = weaknessVersion > lastWeaknessSeenVersion
+  weaknessVersion         Int         @default(0)
+  /// Weakness scope. Empty = default (RAPID, BLITZ). UserSettings arrives only in P9, so the scope lives here next to
+  /// P5's other training prefs; P10 may move it with a contract step
+  weaknessTimeClasses     TimeClass[] @default([])
+  /// 0 = default (6). Allowed 3 | 6 | 12
+  weaknessMonths          Int         @default(0) @db.SmallInt
+
+  @@map("training_profiles")
+}
+
+/// M5 (content reports). P5 writes MISTAKE and PUZZLE. P10 writes USER and GAME through the same POST /api/reports
+/// handler (targetRef = userRef / gameRef; the 24-hour duplicate check and the durable 20/day limit are shared).
+model Report {
+  id             BigInt       @id @default(autoincrement())
+  referenceId    String       @unique @default(cuid())
+  reporterId     BigInt?
+  targetType     ReportTarget
+  /// mistake referenceId | Lichess puzzle id
+  targetRef      String       @db.VarChar(64)
+  reportedUserId BigInt?
+  fen            String?      @db.VarChar(100)
+  reason         ReportReason
+  note           String?      @db.VarChar(500)
+  status         ReportStatus @default(OPEN)
+  createdAt      DateTime     @default(now())
+  resolvedAt     DateTime?
+  resolvedById   BigInt?
+  reporter       User?        @relation("ReportsMade", fields: [reporterId], references: [id], onDelete: SetNull)
+
+  @@index([status, createdAt])
+  @@index([targetType, targetRef])
+  /// durable "20 a day" count (api-perf AP-11)
+  @@index([reporterId, createdAt(sort: Desc)])
+  @@map("reports")
+}
+
+// ══ M6 (Phase 6): Weakness Profile (phase-06 plan 6.1-6.5) ═════════════════════════════════════════════════════════════
+// Expand-only: one enum, one table, five defaulted game_players columns and three defaulted training_profiles columns.
+// RECOMPUTE_WEAKNESS was already in M3's JobKind (no m6a). Raw SQL Prisma does not model (the lz4 setting on
+// weakness_snapshots.metrics and the partial index jobs_user_active_idx) lives in the migration and in
+// prisma/protected-indexes.txt; role grants live in scripts/roles/*.p6.sql.
+
+/// READY | INSUFFICIENT | FAILED are written; COMPUTING is derived at read time (plan 8.14) and never stored in v1.
+enum WeaknessStatus {
+  INSUFFICIENT
+  COMPUTING
+  READY
+  FAILED
+}
+
+/// M6 (Phase 6). One weekly snapshot per member; the latest is a backward scan of the primary key. Keep 12 weeks
+/// (data-model 5.7; the daily slice prunes older rows).
+model WeaknessSnapshot {
+  userId        BigInt
+  /// Monday of the ISO week in User.timeZone (local calendar date)
+  weekStart     DateTime       @db.Date
+  algoVersion   Int            @db.SmallInt
+  status        WeaknessStatus
+  timeClasses   TimeClass[]    @default([])
+  since         DateTime?
+  gamesInScope  Int            @db.SmallInt
+  gamesAnalysed Int            @db.SmallInt
+  ratingBandMin Int?           @db.SmallInt
+  ratingBandMax Int?           @db.SmallInt
+  /// WeaknessMetricsV1 (@repo/db/json weakness.ts): rows, preliminary, breakdown, headline claims, topKeys, band,
+  /// inputs watermark. lz4 (raw SQL in the migration)
+  metrics       Json
+  headline      String?        @db.VarChar(200)
+  computedAt    DateTime       @default(now())
+  user          User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, weekStart])
+  @@map("weakness_snapshots")
+}
+
+// ══ M7 (Phase 7): AI coach threads, messages, the fair-use meter and the global breaker (phase-07 plan 6.1-6.5) ═════
+// Expand-only: four new enums (new types, so the two-release rule does not apply), four new tables, FKs from the new
+// tables only. The partial uniques coach_messages_streaming_key (one answer streaming per member) and
+// coach_messages_user_client_key (idempotent ask), the partial coach_threads_game_idx, the BRIN on createdAt, the
+// fillfactor settings and lz4 on coach_messages.sentences are raw SQL in the migration; their index names are in
+// prisma/protected-indexes.txt. Role grants: scripts/roles/*.p7.sql. JSON shapes: packages/db/src/json/coach.ts.
+// JobKind REVIEW_TEXT already ships in M3 (no m7a). Model ids are OpenRouter ids (`provider/model:variant`), so
+// coach_messages.model is VarChar(100); player_reviews.model stays P3's VarChar(40) (written as left(model, 40)).
+
+/// P7 writes GAME and GENERAL only (D13); MISTAKE, POSITION and LESSON are declared for later phases.
+enum CoachContextKind {
+  GAME
+  MISTAKE
+  POSITION
+  LESSON
+  GENERAL
+}
+
+enum CoachRole {
+  USER
+  COACH
+}
+
+enum CoachMessageKind {
+  CHIP
+  TYPED
+  WHATIF
+  EXPLAIN
+}
+
+enum CoachMessageStatus {
+  STREAMING
+  COMPLETE
+  FALLBACK
+  FAILED
+  ABORTED
+}
+
+/// M7. One thread per (user, kind, subject). subjectKey = gameRef | "general" (P7); mistakeRef | lessonSlug |
+/// "fen:<epdHash>" (later phases).
+model CoachThread {
+  id            BigInt           @id @default(autoincrement())
+  referenceId   String           @unique @default(cuid())
+  userId        BigInt
+  kind          CoachContextKind
+  subjectKey    String           @db.VarChar(64)
+  gameId        BigInt?
+  lastMessageAt DateTime         @default(now())
+  createdAt     DateTime         @default(now())
+  user          User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  game          Game?            @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  messages      CoachMessage[]
+
+  @@unique([userId, kind, subjectKey])
+  @@map("coach_threads")
+}
+
+/// M7. User questions and verified coach answers. Tool rounds are not stored. Pruned after 180 days (HOUSEKEEPING,
+/// through the BRIN coach_messages_created_brin).
+model CoachMessage {
+  id              BigInt             @id @default(autoincrement())
+  referenceId     String             @unique @default(cuid())
+  threadId        BigInt
+  /// plain copy of the thread's user, for the partial unique indexes (raw SQL)
+  userId          BigInt
+  role            CoachRole
+  kind            CoachMessageKind
+  chipKey         String?            @db.VarChar(32)
+  ply             Int?               @db.SmallInt
+  fen             String?            @db.VarChar(100)
+  whatIfUci       String?            @db.VarChar(5)
+  /// USER: the question (≤ 500 chars after trim). COACH: null (text = sentences joined)
+  text            String?            @db.VarChar(2000)
+  /// COACH: SentencesV1 {v:1, items:[{t, v}]}. Only verified sentences are written (v:false only for the template
+  /// engine-line sentence). lz4
+  sentences       Json?
+  verified        Boolean            @default(false)
+  status          CoachMessageStatus @default(COMPLETE)
+  /// FallbackV1 {v:1, reason, text, engineLine: EngineLineV1 | null}
+  fallback        Json?
+  /// AnnotationsV1 {v:1, arrows:[{from,to,tone}], squares:[], line:{fen, san[], uci[]} | null}
+  annotations     Json?
+  /// idempotency key from the client (USER rows only; partial unique coach_messages_user_client_key)
+  clientId        String?            @db.Uuid
+  /// COACH rows point at the USER question they answer (retry, chip reuse). No FK: both rows go with the thread.
+  questionId      BigInt?
+  /// provenance and QA (R-QA-02)
+  promptVersion   Int?               @db.SmallInt
+  toolRounds      Int?               @db.SmallInt
+  regenerated     Boolean            @default(false)
+  /// e.g. {"V2","V7"} from the failed attempt(s)
+  failedRules     String[]           @default([])
+  /// "stored" (replay), "template", or the served OpenRouter model id (response.model; may differ after a fallback)
+  model           String?            @db.VarChar(100)
+  inputTokens     Int?
+  outputTokens    Int?
+  cacheRead       Int?
+  cacheWrite      Int?
+  costMicroUsd    Int?
+  latencyMs       Int?
+  /// the SLO source of truth (AP-15)
+  firstSentenceMs Int?
+  /// set by CO-9 (the stop beacon); read by the stream loop (D19)
+  stopRequestedAt DateTime?
+  /// thumbs from CO-7: 1 = up, -1 = down
+  rating          Int?               @db.SmallInt
+  /// wrong_move | wrong_eval | unclear | other
+  ratingReason    String?            @db.VarChar(16)
+  ratingNote      String?            @db.VarChar(300)
+  createdAt       DateTime           @default(now())
+  thread          CoachThread        @relation(fields: [threadId], references: [id], onDelete: Cascade)
+
+  @@index([threadId, createdAt])
+  @@map("coach_messages")
+}
+
+/// M7. Fair-use metering per user per LOCAL day (User.timeZone, midnight rollover). fillfactor 80 (HOT updates).
+model CoachUsageDay {
+  userId           BigInt
+  day              DateTime @db.Date
+  questions        Int      @default(0) @db.SmallInt
+  inputTokens      Int      @default(0)
+  outputTokens     Int      @default(0)
+  cacheReadTokens  Int      @default(0)
+  cacheWriteTokens Int      @default(0)
+  chatCostMicroUsd Int      @default(0)
+  /// LLM spend of the member's own hint wording (CO-6), counted in the chat cost cap. Review text has its own meter
+  /// since M7b (coach_review_text_days); rows written before M7b may hold review-text cost here.
+  bgCostMicroUsd   Int      @default(0)
+  user             User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, day])
+  @@map("coach_usage_days")
+}
+
+/// M7b (Phase 7 review round 3, B1/S3). The background review text's own per-member budget, per UTC day: the
+/// REVIEW_TEXT attempts that may call the model (`texts`, reserved atomically before the call) and their model cost.
+/// Never part of the chat cost cap. fillfactor 80 (HOT updates). Pruned after 400 days by HOUSEKEEPING.
+model CoachReviewTextDay {
+  userId       BigInt
+  day          DateTime @db.Date
+  texts        Int      @default(0) @db.SmallInt
+  costMicroUsd Int      @default(0)
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, day])
+  @@map("coach_review_text_days")
+}
+
+/// M7. Org-wide LLM spend per UTC day: the global circuit breaker (architecture §1.11.7, D6). fillfactor 70.
+model CoachSpendDay {
+  day              DateTime @id @db.Date
+  chatCostMicroUsd BigInt   @default(0)
+  bgCostMicroUsd   BigInt   @default(0)
+  answers          Int      @default(0)
+  /// set the day before by the worker's HOUSEKEEPING: max(floor, perMember × entitledMembers), capped by the
+  /// optional max
+  budgetMicroUsd   BigInt?
+
+  @@map("coach_spend_days")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+// M8 (Phase 8, phase-08 plan 6.1): legend lessons and lesson progress. Expand-only.
+// ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+/// M8 (P8a). Lesson lifecycle per member. Created with its table; first written by P8b.
+enum LessonStatus {
+  NOT_STARTED
+  IN_PROGRESS
+  COMPLETED
+}
+
+/// M8 (P8a). Authored legend lesson. Steps are rows (D8-3).
+model Lesson {
+  id              BigInt           @id @default(autoincrement())
+  referenceId     String           @unique @default(cuid())
+  slug            String           @unique @db.VarChar(80)
+  legendId        BigInt
+  /// The matching "Positions to play" row, for "Play it out from move 10"
+  chessPositionId BigInt?
+  legendOrder     Int              @db.SmallInt
+  pathOrder       Int?             @db.SmallInt
+  title           String           @db.VarChar(80)
+  idea            String           @db.VarChar(120)
+  /// Lichess theme keys: links weakness/bank/summary → lesson
+  themes          String[]         @default([])
+  event           String           @db.VarChar(80)
+  year            Int              @db.SmallInt
+  whiteName       String           @db.VarChar(40)
+  blackName       String           @db.VarChar(40)
+  legendColor     String           @db.Char(1)
+  /// Verified full game score: the source of truth for the steps
+  pgn             String           @db.Text
+  startPly        Int              @db.SmallInt
+  endPly          Int              @db.SmallInt
+  playItOutPly    Int?             @db.SmallInt
+  intro           String           @db.Text
+  story           String           @db.Text
+  outro           String           @db.Text
+  audioUrl        String?          @db.VarChar(300)
+  alignmentUrl    String?          @db.VarChar(300)
+  durationSec     Int              @db.SmallInt
+  isPublished     Boolean          @default(false)
+  contentVersion  Int              @default(1) @db.SmallInt
+  verifiedAt      DateTime?
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+  legend          Legend           @relation(fields: [legendId], references: [id], onDelete: Restrict)
+  chessPosition   ChessPosition?   @relation(fields: [chessPositionId], references: [id], onDelete: SetNull)
+  steps           LessonStep[]
+  progress        LessonProgress[]
+
+  @@unique([legendId, legendOrder])
+  @@index([isPublished, pathOrder])
+  @@map("lessons")
+}
+
+/// M8. One row per ply in (startPly, endPly]: the start position is the lesson's start FEN, not a step.
+model LessonStep {
+  lessonId    BigInt
+  ply         Int     @db.SmallInt
+  san         String  @db.VarChar(10)
+  uci         String  @db.VarChar(5)
+  fenAfter    String  @db.VarChar(100)
+  narration   String? @db.VarChar(600)
+  checkpoint  Boolean @default(false)
+  prompt      String? @db.VarChar(300)
+  hint        String? @db.VarChar(300)
+  correctText String? @db.VarChar(400)
+  /// "best" | "brilliant" | "great_find" (the owner's board_icons)
+  badge       String? @db.VarChar(32)
+  /// Space-separated UCI also accepted at a checkpoint (build-checked within 2 Win% of the legend move)
+  alsoAccept  String? @db.VarChar(60)
+  lesson      Lesson  @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+
+  @@id([lessonId, ply])
+  @@map("lesson_steps")
+}
+
+/// M8. PK (userId, lessonId); contentVersion, runId, lastSeq, runCompletedAt per D8-4.
+model LessonProgress {
+  userId         BigInt
+  lessonId       BigInt
+  status         LessonStatus @default(NOT_STARTED)
+  lastPly        Int?         @db.SmallInt
+  contentVersion Int          @default(1) @db.SmallInt
+  bestStars      Int          @default(0) @db.SmallInt
+  lastStars      Int          @default(0) @db.SmallInt
+  attempts       Int          @default(0) @db.SmallInt
+  /// LessonCheckpointsV1 (packages/db/src/json/lesson-checkpoints.ts) for the current run
+  checkpoints    Json?
+  runId          String?      @db.Uuid
+  lastSeq        Int          @default(0) @db.SmallInt
+  runCompletedAt DateTime?
+  startedAt      DateTime     @default(now())
+  completedAt    DateTime?
+  updatedAt      DateTime     @updatedAt
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  lesson         Lesson       @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+
+  @@id([userId, lessonId])
+  @@map("lesson_progress")
+}
+
+// ══ M9 (Phase 9): Play hub, friend challenges, game ratings, synced preferences (phase-09 plan 6.1-6.4) ══════════════
+// Two new enums (new types only P9 code reads, so the two-release enum rule does not apply) and three new tables. The
+// hand-written partial indexes (challenges_open_idx, user_settings_reminder_idx, game_players_h2h_idx,
+// shares_owner_created_idx) and the fillfactor settings are raw SQL in 20261118090000_m9_play_challenges_ratings; their
+// names are in prisma/protected-indexes.txt. Role grants: scripts/roles/*.p9.sql (never in the migration).
+
+enum ChallengeStatus {
+  OPEN
+  ACCEPTED
+  DECLINED
+  CANCELLED
+  EXPIRED
+}
+
+enum ChallengeStart {
+  START
+  LEGEND
+  SHARED
+}
+
+/// M9 (P9). Friend challenge links: /join/<code> (invitee), /play/friend/<code> (creator).
+model Challenge {
+  id               BigInt          @id @default(autoincrement())
+  /// 8 chars Crockford base32, upper case (packages/game-core/src/codes/challenge.ts)
+  code             String          @unique @db.VarChar(10)
+  creatorId        BigInt
+  startFrom        ChallengeStart
+  /// LEGEND: the practice position (no FK; startFen is the source of truth for the game)
+  chessPositionId  BigInt?
+  /// SHARED: the Share it came from (no FK; a share may be revoked later)
+  shareId          BigInt?
+  startFen         String
+  initialSeconds   Int
+  incrementSeconds Int
+  /// "white" | "black" | "random" (random is resolved at accept)
+  creatorColor     String          @db.VarChar(6)
+  /// requested by the creator AND eligible at creation (plan 8.5); the pair cap is applied at accept
+  rated            Boolean         @default(false)
+  status           ChallengeStatus @default(OPEN)
+  /// createdAt + 24 h
+  expiresAt        DateTime
+  acceptedById     BigInt?
+  acceptedAt       DateTime?
+  /// last decline (the link stays OPEN, owner decision D3)
+  declinedAt       DateTime?
+  gameId           BigInt?         @unique
+  createdAt        DateTime        @default(now())
+  creator          User            @relation("ChallengesCreated", fields: [creatorId], references: [id], onDelete: Cascade)
+  acceptedBy       User?           @relation("ChallengesAccepted", fields: [acceptedById], references: [id], onDelete: SetNull)
+  game             Game?           @relation(fields: [gameId], references: [id], onDelete: SetNull)
+
+  @@index([creatorId, status])
+  @@map("challenges")
+}
+
+/// M9 (P9; owner decision O3/D1). Glicko-2 per pool for REPLAY rated games (BULLET, BLITZ, RAPID), preset GAME (plan
+/// 8.6). Rows with games = 0 are seed rows (plan 8.7). Written by the socket's finish statement (the `pr` fragment,
+/// src/live/finish.fragments.p9.ts) and by seedPlayerRatings (INSERT … ON CONFLICT DO NOTHING). fillfactor 90 (raw SQL):
+/// a rating update changes no indexed column, so it stays HOT.
+model PlayerRating {
+  userId     BigInt
+  pool       TimeClass
+  rating     Float     @default(1500) @db.Real
+  rd         Float     @default(350) @db.Real
+  volatility Float     @default(0.06) @db.Real
+  games      Int       @default(0)
+  peak       Int?      @db.SmallInt
+  peakAt     DateTime?
+  /// "chesscom" | "lichess" | "self" | null
+  seededFrom String?   @db.VarChar(12)
+  /// Recompute anchor (plan 6.10): the rating and RD this pool started from. Written once, with the first row; never updated.
+  seedRating Float?    @db.Real
+  seedRd     Float?    @db.Real
+  /// last rating change or seed; drives the inactivity RD increase (plan 8.6)
+  updatedAt  DateTime  @updatedAt
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, pool])
+  @@map("player_ratings")
+}
+
+/// M9 (P9; data-model §5.2 shape). Synced preferences: zod PreferencesV1 in @repo/contracts/http/preferences.
+/// Created lazily on the first PATCH; reads fall back to the zod defaults. fillfactor 80 (raw SQL).
+model UserSettings {
+  userId              BigInt   @id
+  prefs               Json     @default("{}")
+  prefsVersion        Int      @default(0)
+  reminderUtcMinute   Int?     @db.SmallInt
+  quietStartUtcMinute Int?     @db.SmallInt
+  quietEndUtcMinute   Int?     @db.SmallInt
+  emailOptIns         String[] @default([])
+  /// P11 D7 writes it; P10 keeps it when it adds pushOptIns
+  consent             Json?
+  /// M10 (P10): NotificationKind values with push on (derived from prefs.notifications by lib/prefs/derived.ts)
+  pushOptIns          String[] @default([])
+  updatedAt           DateTime @updatedAt
+  user                User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("user_settings")
+}
+
+// ══ M11 (Phase 11): consent proof and contact messages (phase-11 plan 6.1-6.5) ═════════════════════════════════════════
+// Additive only: two enums, two tables, four indexes. user_settings.consent belongs to P9 (M9) and is not touched here.
+
+/// M11 (P11). Cookie-consent proof. Append-only, 24-month retention (daily cron prune, plan 7.7).
+/// No FK: rows outlive deleted users (data-model 6: consent records are kept, ids only); the P10 deletion transaction
+/// sets "userId" = NULL.
+model ConsentRecord {
+  id        BigInt   @id @default(autoincrement())
+  userId    BigInt?
+  /// Random id stored in the rc_consent cookie for signed-out visitors (16 characters).
+  anonId    String?  @db.VarChar(40)
+  /// Policy version, "v1".
+  version   String   @db.VarChar(8)
+  analytics Boolean
+  replay    Boolean
+  marketing Boolean
+  /// accept_all | reject | save
+  method    String   @db.VarChar(16)
+  /// banner | settings
+  source    String   @default("banner") @db.VarChar(12)
+  /// x-vercel-ip-country, 2 letters, may be null
+  country   String?  @db.Char(2)
+  createdAt DateTime @default(now())
+
+  /// The signed-in user's newest choice (the P9 stored-choice adapter) and the audit lookup (plan 6.3).
+  @@index([userId, id(sort: Desc)])
+  @@map("consent_records")
+}
+
+enum SupportTopic {
+  BILLING
+  IMPORTING
+  COACH
+  BUG
+  OTHER
+}
+
+enum SupportStatus {
+  RECEIVED
+  SENT
+  FAILED
+  SPAM
+}
+
+/// M11 (P11). Contact-form messages (V3Contact). Holds PII: 180-day retention, deleted with the account.
+model SupportRequest {
+  id        BigInt        @id @default(autoincrement())
+  userId    BigInt?
+  name      String        @db.VarChar(120)
+  email     String        @db.VarChar(254)
+  topic     SupportTopic
+  message   String        @db.VarChar(5000)
+  /// ContactContextV1 { v:1, path?, ref?, appEnv, deviceClass? } (@repo/db/json contact-context.ts)
+  context   Json?
+  status    SupportStatus @default(RECEIVED)
+  attempts  Int           @default(0) @db.SmallInt
+  /// Resend message id of the support copy
+  emailId   String?       @db.VarChar(64)
+  lastError String?       @db.VarChar(300)
+  /// hex(sha256(RATE_LIMIT_IP_PEPPER || ip))[0:32]; durable rate limit (plan D20) and abuse review
+  ipHash    String?       @db.Char(32)
+  createdAt DateTime      @default(now())
+  sentAt    DateTime?
+  user      User?         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  /// durable contact limits, cron retry, daily send budget, prune (plan 6.3)
+  @@index([createdAt])
+  @@map("support_requests")
+}
+
+// ══ M10 (Phase 10): profile, settings, membership, notifications (phase-10 plan 6.1-6.5) ═════════════════════════════
+// Expand-only apart from C3 (the four user FKs above become SET NULL, two files of their own, owner-confirmed). The
+// six JobKind values are m10a (own file). Raw SQL Prisma does not model (eight partial indexes, user_settings
+// fillfactor) lives in 20261202100100_m10_account_area and prisma/protected-indexes.txt; role grants live in
+// scripts/roles/*.p10.sql.
+
+enum ProfileVisibility {
+  PUBLIC
+  PRIVATE
+}
+
+/// Every kind P10-P12 need, declared once (data-model 4).
+enum NotificationKind {
+  CHALLENGE
+  TOURNAMENT_STARTING
+  TOURNAMENT_NEW
+  REVIEW_READY
+  MISTAKES_DUE
+  WEEKLY_PROGRESS
+  IMPORT_DONE
+  TRIAL_ENDING
+  PAYMENT_FAILED
+  PRODUCT_NEWS
+  ACCOUNT
+  TEST
+}
+
+enum DeliveryStatus {
+  PENDING
+  SENT
+  SKIPPED
+  FAILED
+}
+
+enum ExportStatus {
+  QUEUED
+  RUNNING
+  READY
+  FAILED
+  EXPIRED
+}
+
+/// M10. Old handles redirect (308) and stay reserved for 90 days.
+model UsernameHistory {
+  /// lower(old username)
+  oldKey    String   @id @db.VarChar(20)
+  /// display casing, for the redirect target lookup log
+  oldName   String   @db.VarChar(20)
+  userId    BigInt
+  changedAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("username_history")
+}
+
+/// M10. Achieved and in-progress milestones. Definitions are code (shared by the web and the worker).
+model UserMilestone {
+  id         BigInt    @id @default(autoincrement())
+  userId     BigInt
+  /// e.g. "REVIEWS_100", "RATING_PEAK"
+  kind       String    @db.VarChar(40)
+  /// e.g. pool "blitz", legend slug
+  key        String    @default("") @db.VarChar(60)
+  title      String    @db.VarChar(80)
+  detail     String?   @db.VarChar(160)
+  /// mini board
+  fen        String?   @db.VarChar(100)
+  href       String?   @db.VarChar(200)
+  progress   Int       @default(0)
+  target     Int       @default(1)
+  achievedAt DateTime?
+  /// toast/notification sent once
+  notifiedAt DateTime?
+  defVersion Int       @default(1) @db.SmallInt
+  updatedAt  DateTime  @updatedAt
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, kind, key])
+  @@index([userId, achievedAt(sort: Desc)])
+  @@map("user_milestones")
+}
+
+/// M10. A block hides each member from the other (search, pairing, challenges).
+model UserBlock {
+  blockerId BigInt
+  blockedId BigInt
+  createdAt DateTime @default(now())
+  blocker   User     @relation("Blocker", fields: [blockerId], references: [id], onDelete: Cascade)
+  blocked   User     @relation("Blocked", fields: [blockedId], references: [id], onDelete: Cascade)
+
+  @@id([blockerId, blockedId])
+  @@index([blockedId])
+  @@map("user_blocks")
+}
+
+/// M10. One row per browser/device push endpoint.
+model PushSubscription {
+  id            BigInt    @id @default(autoincrement())
+  /// API id
+  referenceId   String    @unique @default(cuid())
+  userId        BigInt
+  endpoint      String    @unique @db.VarChar(1024)
+  p256dh        String    @db.VarChar(120)
+  auth          String    @db.VarChar(40)
+  /// "web" | "ios_pwa" | "android" | "desktop"
+  platform      String    @db.VarChar(16)
+  userAgent     String?   @db.VarChar(200)
+  failures      Int       @default(0) @db.SmallInt
+  lastSuccessAt DateTime?
+  disabledAt    DateTime?
+  createdAt     DateTime  @default(now())
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("push_subscriptions")
+}
+
+/// M10. One logical notification = send log + per-channel delivery state (+ inbox fields for a later inbox).
+model Notification {
+  id          BigInt           @id @default(autoincrement())
+  /// used in the signed click URL
+  referenceId String           @unique @default(cuid())
+  userId      BigInt
+  kind        NotificationKind
+  /// e.g. "mistakes_due:<userRef>:2026-11-02": every producer is idempotent
+  dedupeKey   String           @unique @db.VarChar(120)
+  title       String           @db.VarChar(120)
+  body        String           @db.VarChar(300)
+  url         String?          @db.VarChar(300)
+  /// ≤ 1 KB, per kind
+  data        Json?
+  /// deferred past quiet hours
+  runAt       DateTime         @default(now())
+  pushStatus  DeliveryStatus   @default(SKIPPED)
+  emailStatus DeliveryStatus   @default(SKIPPED)
+  attempts    Int              @default(0) @db.SmallInt
+  lastError   String?          @db.VarChar(300)
+  sentAt      DateTime?
+  readAt      DateTime?
+  clickedAt   DateTime?
+  createdAt   DateTime         @default(now())
+  user        User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt(sort: Desc)])
+  @@map("notifications")
+}
+
+/// M10. User-visible export status (B5 pattern; the work is Job kind EXPORT_BUILD).
+model DataExportJob {
+  id          BigInt       @id @default(autoincrement())
+  referenceId String       @unique @default(cuid())
+  userId      BigInt
+  status      ExportStatus @default(QUEUED)
+  requestedAt DateTime     @default(now())
+  startedAt   DateTime?
+  readyAt     DateTime?
+  /// readyAt + 7 days
+  expiresAt   DateTime?
+  /// exports/{userRef}/{referenceId}.zip (private bucket)
+  r2Key       String?      @db.VarChar(200)
+  bytes       Int?
+  /// { games, reviews, mistakes } for the email
+  counts      Json?
+  error       String?      @db.VarChar(300)
+  user        User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, requestedAt(sort: Desc)])
+  @@map("data_export_jobs")
+}
+
+/// M10. Durable daily email budget (D17). Logged on purpose: UNLOGGED tables empty on every Neon suspend.
+model EmailBudgetDay {
+  /// UTC day
+  day   DateTime @id @db.Date
+  total Int      @default(0)
+  bulk  Int      @default(0)
+
+  @@map("email_budget_days")
+}
+
+/// M10. Deletion outbox for external clean-up. No PII; survives the user row (no FK). data-model 5.10.
+model AccountDeletion {
+  id                 String    @id @default(cuid())
+  /// sha256hex(HASH_PEPPER + "\n" + "u:" + referenceId)
+  userRefHash        String    @db.Char(64)
+  /// = trialLedgerEmailHash(email) (P4 lib/billing/trial-ledger.ts, HASH_PEPPER)
+  emailHash          String    @db.Char(64)
+  /// nulled when clerk_delete is done
+  clerkUserId        String?   @db.VarChar(64)
+  /// Retired (the previous provider's ids; unread and unwritten until a later contraction migration)
+  retiredCustomerRef     String? @db.VarChar(64) @map("dodoCustomerId")
+  retiredSubscriptionRef String? @db.VarChar(64) @map("dodoSubscriptionId")
+  /// 20261223100000_billing_neutral: the payment provider's customer
+  billingCustomerId      String? @db.VarChar(100)
+  /// nulled when billing_cancel is done
+  billingSubscriptionId  String? @db.VarChar(100)
+  /// only if P4 stores tokens (it does not: F-API-3); stays null
+  lichessTokenEnc    Bytes?
+  /// Email address kept only until confirmation_email is sent, sealed with ACCOUNT_DATA_KEYS
+  emailEnc           Bytes?
+  /// ["avatars/<ref>/", "exports/<ref>/"]
+  r2Prefixes         String[]  @default([])
+  /// = old referenceId, nulled after posthog_delete
+  posthogDistinctId  String?   @db.VarChar(40)
+  /// "user" | "clerk" | "admin"
+  source             String    @db.VarChar(8)
+  /// { billing_cancel, clerk_delete, lichess_revoke, r2_delete, posthog_delete, confirmation_email }:
+  ///   { status: "pending"|"done"|"skipped"|"failed", attempts, lastError, doneAt }
+  steps              Json      @default("{}")
+  requestedAt        DateTime  @default(now())
+  completedAt        DateTime?
+  lastError          String?   @db.VarChar(500)
+
+  @@map("account_deletions")
+}

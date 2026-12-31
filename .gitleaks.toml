@@ -1,0 +1,168 @@
+# gitleaks configuration (phase-01 plan §11.2 H5, 1B·H).
+#
+# CI (1B·F7, ci.yml) scans the full history against the baseline:
+#   docker run --rm -v "$PWD:/repo" zricethezav/gitleaks:v8.30.1 git /repo \
+#     --log-opts=--all --redact --no-banner \
+#     --config /repo/.gitleaks.toml --baseline-path /repo/.gitleaks-baseline.json
+#
+# `--redact` is required: the committed baseline is redacted (it never holds a secret
+# value), and gitleaks compares a finding's Secret and Match with the baseline only when
+# redaction is off. Any finding that is not in the baseline fails the job.
+#
+# The baseline records the historical leaks in the deleted k8s/secrets.yaml (two Clerk
+# development secret keys and a live database URL). Deleting the file does not remove them
+# from history: the owner rotates those credentials (Q-02); the baseline only keeps the
+# scan green for commits that cannot change.
+
+title = "Replay Chess"
+
+[extend]
+useDefault = true
+
+# The default rules have no PostgreSQL rule, so a connection string with an inline password
+# passed the old scans unnoticed. This one flags any non-local one.
+[[rules]]
+id = "postgres-url-with-password"
+description = "PostgreSQL connection string with an inline password"
+regex = '''postgres(?:ql)?://[^:@\s/'"`]+:([^@\s'"`]+)@([A-Za-z0-9.-]+)'''
+secretGroup = 1
+keywords = ["postgres://", "postgresql://"]
+
+  [[rules.allowlists]]
+  description = "Local, Docker and CI databases"
+  regexTarget = "match"
+  regexes = ['''@(localhost|127\.0\.0\.1|0\.0\.0\.0|db|postgres|shadow|host\.docker\.internal)$''']
+
+  [[rules.allowlists]]
+  description = "Placeholders and variable references"
+  regexTarget = "secret"
+  regexes = [
+    '''^(password|passwd|pass|pw|secret|changeme|PASSWORD|\*+|x+|X+)$''',
+    '''^\$\{?[A-Za-z_][A-Za-z0-9_]*\}?$''',
+    '''^<[^>]*>$''',
+    '''^\[[^\]]*\]$''',
+  ]
+
+[[allowlists]]
+description = "Clerk publishable keys are public by design (they ship in the browser bundle)"
+regexTarget = "secret"
+regexes = ['''^pk_(test|live)_[A-Za-z0-9]+$''']
+
+[[allowlists]]
+description = "IndexNow keys are public by protocol (served at /<key>.txt)"
+paths = ['''^apps/web/scripts/indexnow\.mjs$''', '''^apps/web/lib/indexnow\.ts$''']
+
+[[allowlists]]
+description = "Generated, vendored and lock files"
+paths = [
+  '''(^|/)pnpm-lock\.yaml$''',
+  '''^apps/web/public/workers/''',
+  '''^apps/web/app/generated/''',
+]
+
+[[allowlists]]
+# Added by 1B·F7: the socket test harness (stage A, 9f2e480) holds a fixed, test-only
+# INTERNAL_API_SECRET that the generic-api-key rule flags. Both conditions must hold, so a
+# real secret pasted into the test tree is still reported.
+description = "Fixed test-only secrets in the socket test harness"
+condition = "AND"
+paths = ['''^apps/web-socket/test/''']
+regexTarget = "match"
+regexes = ['''test-internal-secret-[0-9a-f]+''']
+
+[[allowlists]]
+# Phase 2 stage A (de4020c): fixed, made-up test values the generic-api-key rule flags. Path AND exact value
+# must both match, so a real secret pasted into these files is still reported.
+description = "Fixed test-only idempotency key and socket token fixtures"
+condition = "AND"
+paths = [
+  '''^apps/web/lib/api/idempotency\.test\.ts$''',
+  '''^apps/web/test/api/games-routes\.test\.ts$''',
+  '''^packages/contracts/src/socket/test/fixtures\.ts$''',
+]
+regexTarget = "secret"
+regexes = [
+  '''^3f2b8c1e-9d4a-4b6f-8e2d-1a2b3c4d5e6f$''',
+  '''^eyJ2IjoyfQ\.c2lnbmF0dXJlLW9mLXRoZS10b2tlbi1zaXh0eS1mb3VyLWNoYXJz$''',
+]
+
+[[allowlists]]
+# Phase 3 (REGRESSION-3): the worker's env tests build made-up Neon URLs with the literal password `secretpw` to prove
+# the production and endpoint guards refuse them. Path AND exact value must both match, so a real password pasted
+# into the file is still reported.
+description = "Fixed test-only database password in the worker env tests"
+condition = "AND"
+# Phase 6 (REGRESSION-6): the P6 env tests (config/env.test.ts) build the same made-up URLs for the weakness switches.
+paths = ['''^apps/analysis-worker/src/boot\.test\.ts$''', '''^apps/analysis-worker/src/config/env\.test\.ts$''']
+regexTarget = "secret"
+regexes = ['''^secretpw$''']
+
+[[allowlists]]
+# Phase 6 (REGRESSION-6): a deterministic seed-fixture key (the backfill test's unanalysed game) that the generic-api-key
+# rule's entropy check flags. Path AND exact value must both match, so a real secret pasted into the file is still
+# reported.
+description = "Fixed test-only fixture key in the P6 backfill integration test"
+condition = "AND"
+paths = ['''^apps/web/scripts/backfill/p06-backfills\.int\.test\.ts$''']
+regexTarget = "secret"
+regexes = ['''^p6bf-unanalysed$''']
+
+[[allowlists]]
+# Phase 10 (INTEGRATE-1): the made-up HMAC keys of the unsubscribe / push-click token tests, flagged by the
+# generic-api-key rule's entropy check. Path AND exact value must both match, so a real secret pasted into the file is
+# still reported.
+description = "Fixed test-only token keys in the P10 notification token tests"
+condition = "AND"
+paths = ['''^apps/web/lib/notify/tokens\.test\.ts$''']
+regexTarget = "secret"
+regexes = ['''^unsubscribe-test-key-0123456789abcdef$''', '''^another-test-key-fedcba9876543210$''']
+
+[[allowlists]]
+# Phase 13 (INTEGRATE-1): the made-up keys and password of the P13 launch-guard tests (the Clerk provision guard refuses
+# `sk_live_`/`rk_live_` keys; the seed guard's refusal must not echo a credential). Path AND exact value must both
+# match, so a real secret pasted into these files is still reported.
+description = "Fixed test-only keys and password in the P13 launch-guard tests"
+condition = "AND"
+paths = ['''^apps/web/scripts/launch/provision-guard\.test\.ts$''', '''^packages/db/prisma/seed-guards\.p13\.test\.ts$''']
+regexTarget = "secret"
+regexes = ['''^sk_live_0123456789abcdefZQXV9$''', '''^sk_test_0123456789abcdefZQXV9$''', '''^rk_live_ZQXV9$''', '''^Zq9pw$''']
+
+[[allowlists]]
+# Phase 13 (INTEGRATE-2; preflight P20 finding): made-up fixture values already in the history, in the three commits that
+# added them (an idempotency-key UUID that the generic rule reads as a key; fake Postgres URLs of the pool-bounds and
+# remote-DB-guard tests, "no real credentials" per the files). Commit AND path must both match, so a later change to
+# these files is still scanned.
+description = "Historical test-fixture values (P6 client hedge test, P1 db client test, e2e remote-DB guard test)"
+condition = "AND"
+commits = ["b5f9cfc722d122837af1bf44e5150512a49343ed", "c9a5839adf928c64ab9e6415f302a526d54e95b3", "65c448b7354a5f1267a9cbec3a84edf4d497e7fb"]
+paths = ['''^apps/web/lib/api/client\.hedge\.test\.ts$''', '''^packages/db/src/client\.test\.ts$''', '''^apps/web/e2e/fixtures/remote-db-guard\.test\.ts$''']
+
+[[allowlists]]
+# Phase 13 (INTEGRATE-2): wave-2 test fixtures. The legacy bundle's synthetic socket token label, a test title that the
+# generic rule reads as a key, and fake Postgres URLs on the reserved `.test` TLD in the launch-library tests. Path AND
+# match must both hold, so a real credential in these files is still reported.
+description = "P13 wave-2 synthetic fixture values (legacy bundle, preflight and launch-library tests)"
+condition = "AND"
+paths = ['''^apps/web/e2e/fixtures/legacy-bundle/app\.js$''', '''^apps/web/scripts/launch/lib/preflight/checks\.test\.ts$''', '''^apps/web/scripts/launch/lib/launch-libs\.test\.ts$''']
+regexTarget = "match"
+regexes = ['''^token: "legacy\.v1\.synthetic"$''', '''^key_moments, m10_billing_order ''', '''^postgresql://[^:@/]+:[^@/]+@(db|ep)\.example\.test$''']
+
+[[allowlists]]
+# Billing (53b3d2a4, 2026-12-23): the Standard Webhooks verifier's unit test signs the PUBLISHED test vector of the
+# Standard Webhooks reference libraries (a `whsec_` secret anyone can read in github.com/standard-webhooks). The line's
+# inline gitleaks:allow covers the working tree, not the history scan. Path AND secret shape must both hold.
+description = "Public Standard Webhooks test vector in the verifier's unit test"
+condition = "AND"
+paths = ['''^apps/web/lib/billing/providers/standard-webhooks\.test\.ts$''']
+regexTarget = "secret"
+regexes = ['''^whsec_[A-Za-z0-9+/=]{30,}$''']
+
+[[allowlists]]
+# Added with the Langfuse tracing change (905411bc): the masking test feeds a made-up JWT-shaped string to
+# maskText to prove it is removed. Both conditions must hold, so a real token in that file is still reported
+# unless it is JWT-shaped, and a JWT anywhere else is still reported.
+description = "Made-up JWT in the LLM trace masking test"
+condition = "AND"
+paths = ['''^packages/contracts/src/internal/test/llm-trace\.test\.ts$''']
+regexTarget = "match"
+regexes = ['''eyJ[A-Za-z0-9_-]+\.eyJ[A-Za-z0-9_-]+\.''']

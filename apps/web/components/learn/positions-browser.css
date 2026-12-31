@@ -1,0 +1,34 @@
+/*
+ * S1 legend positions catalogue on phones (phase-08 plan S1 "P/A": the board inset by the 16 px
+ * gutters, the selected block and at least three list rows above the pinned CTA bar). BoardStage's stack mode gives the
+ * board the full width and leaves the aside only the 64 px strip minimum, which put the list below the fold (1 row at
+ * 393×852, none at 393×659). Here the board keeps the gutters and leaves the aside room for the compact selected block
+ * (≈ 90 px), the list header with the Filter (≈ 52 px) and three 69 px rows (≈ 372 px in all, measured at 393×852), never shrinking below the 220 px board floor of the DS README (FIX-2: it was 200).
+ * FIX-3: 388 px, not 372: on narrower phones (Android at 110 %, 375 px) a two-line row title makes some rows 74 px, and
+ * the third row ended 10 px under the CTA bar.
+ * Scoped to the catalogue's stage (`.rc-learn-s1`); the selector is one class more specific than board-stage.css's
+ * stack rule, inside the same container condition, so it wins without !important.
+ */
+@layer components {
+  @container rc-stage ((orientation: portrait) or (width < 590px)) and (width < 600px) {
+    .rc-learn-s1 .rc-stage__in {
+      --rc-board: min(
+        100cqw - 32px,
+        var(--rc-board-max),
+        max(220px, 100cqh - var(--rc-bars) - var(--rc-foot) - 388px)
+      );
+    }
+  }
+  /* Plan S1: at 960×600 (150 %) the side-mode aside narrows to 300 px (the stage's density step, height ≤ 620). */
+  @container rc-stage (height <= 620px) {
+    .rc-learn-s1 .rc-stage__in[data-aside-w="hub"] { --rc-aside-max: 300px; }
+  }
+  /*
+   * FIX-2 (round-2 R2-1): in that 300 px aside the row titles wrapped to three lines (95 px rows) and the list region
+   * fell to one row at 960×600 and to less than half a row at 853×533. Short viewports keep each row title on one
+   * line (the full title is the selected block's heading); the selected block compacts itself with `vh620:`.
+   */
+  @media (max-height: 620px) {
+    .rc-learn-s1 [data-rc-row-title] { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  }
+}

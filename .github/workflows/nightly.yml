@@ -1,0 +1,1372 @@
+# Nightly regression (phase-01 plan §12.6, §13.4; CT X2, X8, X11, X14).
+#
+# Scheduled workflows run from the default branch, so this file is committed to
+# `main` (workflow-only commit) and to `dev`; every job checks out `ref: dev`.
+# Later phases append jobs (P3 arm64 goldens, P4 provider canary, P6 weakness recompute: `weakness-recompute-check`).
+# P4 (phase-04 plan §12.4, §12.5b; WP-H): e2e-full runs the P4 specs against the upstream mock (:4010) with the
+# onboarding and import flags on; provider-canary reads one public Chess.com account and one Lichess user through the
+# chess-import clients in strict mode (never a database; two failures in a row open a `provider-drift` issue);
+# provider-hosted runs checkout/provider-hosted.spec.ts (the real payment provider's SANDBOX hosted checkout, card
+# 4242) against the dev site.
+# P3 (phase-03 plan §12, WP-H): e2e-full runs the analysis worker from source (ENGINE=fake) with the review flags and
+# also the `lapsed-read` project (review-lapsed-read on); devices-full gets a Docker database (the review seed for
+# /r/<code> and the real-route layer); p3-goldens, p3-label-stability and p3-eval-provenance run on the Blacksmith
+# arm64 runner with Stockfish 18 built from the worker's Dockerfile stage (`--target stockfish`).
+# P2 (plan 12.6–12.9): e2e-full also runs the @slow real-timing game specs (E2E_SLOW=1) and the game-serial
+# project (restart-resume); devices-full also runs the game one-viewport and visual specs (playwright.devices.config.ts
+# matches e2e/devices/game/** since REGRESSION-2), so the visual job compares the game baselines too; neon-suspend (weekly: Sundays UTC, gated inside the job) plays a game on the dev URL through a compute
+# suspend of the Neon dev branch (needs NEON_API_KEY, NEON_PROJECT_ID, NEON_DEV_ENDPOINT_ID).
+# P11 (phase-11 plan §12.0, §12.3; WP-I): e2e-full builds the v3 site (the three build switches) and runs the sw-on
+# (shard 2) and auth-prebuilt (shard 3) projects; devices-full adds the P11 board states and real routes; state-coverage
+# gates the 41 P11 boards; lighthouse-p11 checks the public pages; sw-kill rehearses the emergency worker.
+#
+# Secrets (owner adds; names only): E2E_TEST_TOKEN, VERCEL_AUTOMATION_BYPASS_SECRET,
+# NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY, CLERK_SECRET_KEY (development instance),
+# E2E_USER_{A..P,R}_{EMAIL,PASSWORD}, DEV_DATABASE_URL (Neon dev branch, used by
+# the dev-url job's global setup only), POLAR_SANDBOX_ACCESS_TOKEN, POLAR_SANDBOX_WEBHOOK_SECRET,
+# POLAR_SANDBOX_PRODUCT_ID_{MONTHLY,YEARLY,LIFETIME} (the provider's sandbox: provider-hosted only).
+name: Nightly
+
+# Dev CI/CD is off (owner, 2026-12-31: "disable dev ci/cd we will just run prod ci"): nothing runs on a push or a
+# pull request to `dev`, and nothing runs on a schedule against `dev`. Start it by hand (workflow_dispatch) when needed.
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: "Branch or SHA to test"
+        default: dev
+
+permissions:
+  contents: read
+  issues: write
+
+env:
+  REF: ${{ inputs.ref || 'dev' }}
+  NODE_VERSION: 22
+  # No persistent webpack cache: never restored on the runners, and writing it ran `next build` out of heap on Node 22.
+  NEXT_WEBPACK_CACHE: "off"
+  # `next build` type-checks every route's generated types (.next/types, listed in tsconfig): ~6.9 GB peak, over Node
+  # 22's ~4.3 GB default heap (ci-resume 2026-12-24, reproduced in the CI layout). The building jobs run on 4 vCPU /
+  # 16 GB runners; a heap limit is a ceiling, so the small jobs that never approach it are unaffected.
+  NODE_OPTIONS: --max-old-space-size=8192
+
+jobs:
+  e2e-full:
+    name: e2e-full (${{ matrix.shard }}/4)
+    runs-on: blacksmith-4vcpu-ubuntu-2404
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    services:
+      db:
+        image: postgres:17-alpine
+        env: { POSTGRES_PASSWORD: postgres, POSTGRES_DB: replay }
+        ports: ["5432:5432"]
+        options: --health-cmd pg_isready --health-interval 5s --health-retries 10
+    env:
+      CI: "1"
+      # checkout/activating.spec.ts creates (and deletes) one Clerk user per family; local runs never do
+      # (e2e/fixtures/clerk-signup.ts).
+      E2E_ALLOW_SIGNUP: "1"
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/replay
+      DIRECT_URL: postgresql://postgres:postgres@localhost:5432/replay
+      BILLING_PAYWALL: "on"
+      NEXT_PUBLIC_APP_ENV: test
+      ALLOW_TEST_HOOKS: "1"
+      NEXT_PUBLIC_TELEMETRY_SINK: "1"
+      POSTHOG_HOST: http://127.0.0.1:4011
+      NEXT_PUBLIC_POSTHOG_KEY: ""
+      NEXT_PUBLIC_SENTRY_DSN: ""
+      SENTRY_DSN: ""
+      NEXT_PUBLIC_GA_MEASUREMENT_ID: ""
+      E2E_INCLUDE_QUARANTINED: "1"
+      E2E_SLOW: "1"
+      FLAGS_OVERRIDE: shell-v3:on,live-protocol-v2:on,game-v3:on,review-v3:on,review-share:on,onboarding-v3:on,import-v3:on
+      # P8 (phase-08 plan §12.5, IC §0.6): the public Learn pages switch at build time, as in ci.yml e2e-smoke.
+      LEARN_PUBLIC_V3: "on"
+      ANALYSIS_WORKER_URL: http://127.0.0.1:3003
+      NEXT_PUBLIC_SITE_URL: http://localhost:3000
+      # P4: the providers and the payment provider's REST API are the upstream mock (:4010, started by
+      # playwright.config.ts; the billing fake's fixed product ids below); the real sandbox checkout runs only in the
+      # provider-hosted job below, against the dev site. The webhook secret is generated per run by
+      # playwright.config.ts (shared by the web, the fake and the specs).
+      POLAR_API_BASE_URL: http://127.0.0.1:4010/polar
+      CHESSCOM_API_BASE: http://127.0.0.1:4010/chesscom
+      LICHESS_BASE_URL: http://localhost:4010/lichess
+      LICHESS_CLIENT_ID: replay-chess-dev
+      E2E_TEST_TOKEN: ${{ secrets.E2E_TEST_TOKEN }}
+      NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: ${{ secrets.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY }}
+      CLERK_PUBLISHABLE_KEY: ${{ secrets.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY }}
+      CLERK_SECRET_KEY: ${{ secrets.CLERK_SECRET_KEY }}
+      NEXT_PUBLIC_CLERK_SIGN_IN_URL: /sign-in
+      NEXT_PUBLIC_WEBSOCKET_URL: ws://localhost:3002
+      POLAR_SERVER: sandbox
+      POLAR_ACCESS_TOKEN: ci-dummy-token
+      POLAR_PRODUCT_ID_MONTHLY: 0b5e1a7c-6f3d-4c11-9a01-00000000e2e1
+      POLAR_PRODUCT_ID_YEARLY: 0b5e1a7c-6f3d-4c11-9a01-00000000e2e2
+      POLAR_PRODUCT_ID_LIFETIME: 0b5e1a7c-6f3d-4c11-9a01-00000000e2e3
+      BILLING_RETURN_ORIGIN: http://localhost:3000
+      # Phase 11: the e2e build is the v3 site (the three build switches), with the contact form's dry run and users Q
+      # and S (read-only), as ci.yml e2e-smoke.
+      NEXT_PUBLIC_PUBLIC_V3: "on"
+      NEXT_PUBLIC_CONSENT_BAR: "on"
+      NEXT_PUBLIC_PWA_V3: "on"
+      CONTACT_EMAIL_DRY_RUN: "1"
+      SUPPORT_INBOX: support@example.test
+      EMAIL_FROM: ReplayChess <onboarding@resend.dev>
+      # Phase 10 (phase-10 plan §7.10-§7.11, §12.11): no real send ever leaves CI. The worker records email in its dry-run
+      # transport and creates notification rows without sending (NOTIFY_SENDING=off; the notification spec's local push
+      # sink is the one exception, test hook dev-push-sink). Exports go to R2_PRIVATE_BUCKET only through the specs' fake.
+      EMAIL_TRANSPORT: dry-run
+      NOTIFY_SENDING: "off"
+      PAUSE_MODE: defer
+      R2_PRIVATE_BUCKET: replay-chess-private-ci
+      VAPID_SUBJECT: mailto:hello@playchess.tech
+      E2E_USER_Q_EMAIL: ${{ secrets.E2E_USER_Q_EMAIL }}
+      E2E_USER_Q_PASSWORD: ${{ secrets.E2E_USER_Q_PASSWORD }}
+      E2E_USER_S_EMAIL: ${{ secrets.E2E_USER_S_EMAIL }}
+      E2E_USER_S_PASSWORD: ${{ secrets.E2E_USER_S_PASSWORD }}
+      E2E_USER_A_EMAIL: ${{ secrets.E2E_USER_A_EMAIL }}
+      E2E_USER_A_PASSWORD: ${{ secrets.E2E_USER_A_PASSWORD }}
+      E2E_USER_B_EMAIL: ${{ secrets.E2E_USER_B_EMAIL }}
+      E2E_USER_B_PASSWORD: ${{ secrets.E2E_USER_B_PASSWORD }}
+      E2E_USER_C_EMAIL: ${{ secrets.E2E_USER_C_EMAIL }}
+      E2E_USER_C_PASSWORD: ${{ secrets.E2E_USER_C_PASSWORD }}
+      E2E_USER_D_EMAIL: ${{ secrets.E2E_USER_D_EMAIL }}
+      E2E_USER_D_PASSWORD: ${{ secrets.E2E_USER_D_PASSWORD }}
+      E2E_USER_E_EMAIL: ${{ secrets.E2E_USER_E_EMAIL }}
+      E2E_USER_E_PASSWORD: ${{ secrets.E2E_USER_E_PASSWORD }}
+      E2E_USER_F_EMAIL: ${{ secrets.E2E_USER_F_EMAIL }}
+      E2E_USER_F_PASSWORD: ${{ secrets.E2E_USER_F_PASSWORD }}
+      E2E_USER_G_EMAIL: ${{ secrets.E2E_USER_G_EMAIL }}
+      E2E_USER_G_PASSWORD: ${{ secrets.E2E_USER_G_PASSWORD }}
+      E2E_USER_H_EMAIL: ${{ secrets.E2E_USER_H_EMAIL }}
+      E2E_USER_H_PASSWORD: ${{ secrets.E2E_USER_H_PASSWORD }}
+      E2E_USER_I_EMAIL: ${{ secrets.E2E_USER_I_EMAIL }}
+      E2E_USER_I_PASSWORD: ${{ secrets.E2E_USER_I_PASSWORD }}
+      E2E_USER_J_EMAIL: ${{ secrets.E2E_USER_J_EMAIL }}
+      E2E_USER_J_PASSWORD: ${{ secrets.E2E_USER_J_PASSWORD }}
+      E2E_USER_K_EMAIL: ${{ secrets.E2E_USER_K_EMAIL }}
+      E2E_USER_K_PASSWORD: ${{ secrets.E2E_USER_K_PASSWORD }}
+      E2E_USER_L_EMAIL: ${{ secrets.E2E_USER_L_EMAIL }}
+      E2E_USER_L_PASSWORD: ${{ secrets.E2E_USER_L_PASSWORD }}
+      E2E_USER_M_EMAIL: ${{ secrets.E2E_USER_M_EMAIL }}
+      E2E_USER_M_PASSWORD: ${{ secrets.E2E_USER_M_PASSWORD }}
+      E2E_USER_N_EMAIL: ${{ secrets.E2E_USER_N_EMAIL }}
+      E2E_USER_N_PASSWORD: ${{ secrets.E2E_USER_N_PASSWORD }}
+      E2E_USER_O_EMAIL: ${{ secrets.E2E_USER_O_EMAIL }}
+      E2E_USER_O_PASSWORD: ${{ secrets.E2E_USER_O_PASSWORD }}
+      E2E_USER_P_EMAIL: ${{ secrets.E2E_USER_P_EMAIL }}
+      E2E_USER_P_PASSWORD: ${{ secrets.E2E_USER_P_PASSWORD }}
+      E2E_USER_R_EMAIL: ${{ secrets.E2E_USER_R_EMAIL }}
+      E2E_USER_R_PASSWORD: ${{ secrets.E2E_USER_R_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v5
+        with: { ref: "${{ env.REF }}" }
+      - uses: pnpm/action-setup@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: "${{ env.NODE_VERSION }}", cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter web exec playwright install --with-deps chromium
+      - name: Random socket keys for this run (web ↔ socket token and HMAC rings)
+        run: |
+          tok="d1:$(openssl rand -base64 32)"
+          int="web:$(openssl rand -base64 32),ws:$(openssl rand -base64 32),wk:$(openssl rand -base64 32),webwk:$(openssl rand -base64 32)"
+          echo "::add-mask::$tok"
+          echo "::add-mask::$int"
+          echo "SOCKET_TOKEN_SECRET=$tok" >> "$GITHUB_ENV"
+          echo "INTERNAL_API_SECRET=$int" >> "$GITHUB_ENV"
+          # P4: the signed onboarding / activation cookies and the trial-ledger pepper, random per run.
+          cookie="$(openssl rand -base64 32)"
+          pepper="$(openssl rand -hex 32)"
+          echo "::add-mask::$cookie"
+          echo "::add-mask::$pepper"
+          echo "SIGNED_COOKIE_SECRET=$cookie" >> "$GITHUB_ENV"
+          echo "HASH_PEPPER=$pepper" >> "$GITHUB_ENV"
+          # P10: the unsubscribe and push-click HMAC keys, the AccountDeletion sealing ring and one VAPID pair, random per
+          # run (web and worker read the same values; nothing secret is committed). The VAPID pair is a P-256 key as
+          # `web-push generate-vapid-keys` prints it (public = 0x04‖x‖y, private = d, both base64url).
+          unsub="$(openssl rand -hex 32)"
+          click="$(openssl rand -hex 32)"
+          ring="ci:$(openssl rand -base64 32)"
+          read -r vapid_pub vapid_priv < <(node -e 'const { generateKeyPairSync } = require("node:crypto"); const j = generateKeyPairSync("ec", { namedCurve: "P-256" }).privateKey.export({ format: "jwk" }); console.log(Buffer.concat([Buffer.from([4]), Buffer.from(j.x, "base64url"), Buffer.from(j.y, "base64url")]).toString("base64url"), j.d)')
+          echo "::add-mask::$unsub"
+          echo "::add-mask::$click"
+          echo "::add-mask::$ring"
+          echo "::add-mask::$vapid_priv"
+          echo "UNSUBSCRIBE_SECRET=$unsub" >> "$GITHUB_ENV"
+          echo "PUSH_CLICK_SECRET=$click" >> "$GITHUB_ENV"
+          echo "ACCOUNT_DATA_KEYS=$ring" >> "$GITHUB_ENV"
+          echo "NEXT_PUBLIC_VAPID_PUBLIC_KEY=$vapid_pub" >> "$GITHUB_ENV"
+          echo "VAPID_PUBLIC_KEY=$vapid_pub" >> "$GITHUB_ENV"
+          echo "VAPID_PRIVATE_KEY=$vapid_priv" >> "$GITHUB_ENV"
+      - name: Migrate and seed the Docker database
+        # seed:content: the design legends for friend-full and the G-STUDY fixture (as in ci.yml e2e-smoke).
+        run: |
+          pnpm --filter @repo/db generate
+          pnpm --filter @repo/db migrate:deploy
+          pnpm --filter @repo/db seed
+          pnpm --filter @repo/db seed:openings
+          pnpm --filter @repo/db seed:content -- --apply
+          # phase-08 plan 6.6: slugs, the practice set, the Italian drill and the Opera lesson (CAT-1 lists legends by slug).
+          pnpm --filter @repo/db exec tsx scripts/backfill/opening-epd.ts --apply
+          pnpm --filter web exec tsx scripts/backfill/legend-practice-seed.ts --apply
+          pnpm --filter web exec tsx scripts/backfill/catalog-keys.ts --apply
+          pnpm --filter web exec tsx scripts/openings/enrich.ts --apply
+          pnpm --filter web exec tsx scripts/openings/popularity.ts --apply
+          pnpm --filter web exec tsx scripts/lessons/build.ts --apply --reviewed-by=ci-fixture --publish
+      - name: Socket and worker roles (roles.sql, socket.p3.sql, replay_worker.sql), as on OCI
+        run: |
+          command -v psql >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client)
+          RT_PW=$(openssl rand -hex 16)
+          WK_PW=$(openssl rand -hex 16)
+          echo "::add-mask::$RT_PW"
+          echo "::add-mask::$WK_PW"
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -v rt_password="$RT_PW" -f packages/db/sql/roles.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f packages/db/scripts/roles/socket.p3.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -v wk_password="$WK_PW" -f packages/db/scripts/roles/replay_worker.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f packages/db/scripts/roles/replay_worker.p4.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f packages/db/scripts/roles/replay_worker.p5.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f packages/db/scripts/roles/replay_worker.p6.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f packages/db/scripts/roles/replay_worker.p7.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f packages/db/scripts/roles/socket.p9.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f packages/db/scripts/roles/replay_worker.p9.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f packages/db/scripts/roles/socket.p10.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f packages/db/scripts/roles/replay_worker.p10.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f packages/db/scripts/roles/socket.p12.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f packages/db/scripts/roles/replay_worker.p12.sql
+          echo "E2E_SOCKET_DATABASE_URL=postgresql://replay_realtime:$RT_PW@localhost:5432/replay" >> "$GITHUB_ENV"
+          echo "E2E_WORKER_DATABASE_URL=postgresql://replay_worker:$WK_PW@localhost:5432/replay" >> "$GITHUB_ENV"
+      - name: Build (test app env, hooks on, sinks on)
+        run: pnpm --filter web build
+      - name: Playwright (main config incl. @slow game timers and game-serial, quarantined tests included)
+        run: pnpm --filter web exec playwright test --project=chromium --project=play-queue --project=game-serial --shard=${{ matrix.shard }}/4
+      - name: "P3 lapsed-read project (review-lapsed-read on: its own `pnpm start` on :3111)"
+        if: matrix.shard == 1
+        run: pnpm --filter web exec playwright test --project=lapsed-read
+      - name: "P7 coach-off project (only the coach flags off: its own `pnpm start` on :3112; plan §12.6)"
+        if: matrix.shard == 2
+        run: pnpm --filter web exec playwright test --project=coach-off
+      - name: Keep the main step's report and results (the P9 step writes the same folders)
+        if: success() || failure()
+        working-directory: apps/web
+        run: |
+          if [ -d playwright-report ]; then mv playwright-report playwright-report-main; fi
+          if [ -d test-results ]; then mv test-results test-results-main; fi
+      - name: P9 specs with play-hub-v3 on (@p9 incl. @slow real-timing queue specs and the challenge sign-up trial)
+        # phase-09 plan §12.4: queue-timeout.real.spec.ts and challenge-signup-trial.spec.ts are @slow (E2E_SLOW=1 above);
+        # the sign-up spec creates one throwaway `+clerk_test` user in the Clerk development instance (NIGHTLY=1 only).
+        # The main step above leaves @p9 out (play-hub-v3 off there, as on the dev site today).
+        if: success() || failure()
+        env:
+          E2E_PHASES: "9"
+          NIGHTLY: "1"
+          FLAGS_OVERRIDE: shell-v3:on,live-protocol-v2:on,game-v3:on,review-v3:on,review-share:on,onboarding-v3:on,import-v3:on,play-hub-v3:on,online-legend-pool:on
+        run: pnpm --filter web exec playwright test --project=chromium --project=play-queue --shard=${{ matrix.shard }}/4
+      - name: "P11 sw-on project: every @smoke spec under the v3 service worker, then the service-worker specs"
+        # phase-11 plan §12.3/§12.4: offline, shared device, kill switch, update prompt, plus every phase's @smoke with
+        # service workers allowed (coach SSE, push and the weakness pages through the worker as they merge).
+        if: matrix.shard == 2 && (success() || failure())
+        run: pnpm --filter web exec playwright test --project=sw-on
+      - name: "P11 auth-prebuilt project (auth-v3 off: Clerk's prebuilt sign-in and sign-up, its own `pnpm start` on :3112)"
+        if: matrix.shard == 3 && (success() || failure())
+        run: pnpm --filter web exec playwright test --project=auth-prebuilt
+      - if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: e2e-full-${{ matrix.shard }}
+          path: |
+            apps/web/playwright-report/
+            apps/web/test-results/results.json
+            apps/web/playwright-report-main/
+            apps/web/test-results-main/results.json
+          retention-days: 14
+
+  devices-full:
+    name: devices-full (${{ matrix.shard }}/4)
+    runs-on: blacksmith-4vcpu-ubuntu-2404
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    # P3: /r/<seeded code> and the real-route layer read member A's review seed (_lib/review.ts prepareReviewData).
+    services:
+      db:
+        image: postgres:17-alpine
+        env: { POSTGRES_PASSWORD: postgres, POSTGRES_DB: replay }
+        ports: ["5432:5432"]
+        options: --health-cmd pg_isready --health-interval 5s --health-retries 10
+    env:
+      CI: "1"
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/replay
+      DIRECT_URL: postgresql://postgres:postgres@localhost:5432/replay
+      E2E_USER_A_EMAIL: ${{ secrets.E2E_USER_A_EMAIL }}
+      E2E_USER_A_PASSWORD: ${{ secrets.E2E_USER_A_PASSWORD }}
+      NEXT_PUBLIC_APP_ENV: test
+      NEXT_PUBLIC_POSTHOG_KEY: ""
+      NEXT_PUBLIC_SENTRY_DSN: ""
+      SENTRY_DSN: ""
+      NEXT_PUBLIC_GA_MEASUREMENT_ID: ""
+      NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: ${{ secrets.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY }}
+      CLERK_SECRET_KEY: ${{ secrets.CLERK_SECRET_KEY }}
+      # P5/P6 real routes (as ci.yml devices-p5): the flags are honoured only with the test hooks on; the P6 real routes
+      # lease `weak-member`, whose real games the e2e analysis worker (DEVICES_WORKER=1, ENGINE=fake) grades.
+      # P8 (phase-08 plan §12.3 device suite): the member screens' real routes need their flags too (as ci.yml
+      # devices-p5/p8); the public Learn pages switch is on at build time. One ALLOW_TEST_HOOKS and one FLAGS_OVERRIDE
+      # with both phases' flags (weakness, learn-v3): the P6 and P8 merges each added the pair, and GitHub refuses a
+      # workflow with a duplicated env key (2026-12-24: every nightly push run failed with 0 jobs).
+      ALLOW_TEST_HOOKS: "1"
+      BILLING_PAYWALL: "on"
+      FLAGS_OVERRIDE: shell-v3:on,live-protocol-v2:on,game-v3:on,review-v3:on,review-share:on,onboarding-v3:on,import-v3:on,train:on,home:on,bank-remove:on,weakness:on,learn-v3:on
+      DEVICES_WORKER: "1"
+      ANALYSIS_WORKER_URL: http://127.0.0.1:3003
+      LEARN_PUBLIC_V3: "on"
+      # Phase 11: the v3 site (ui/p11-states.spec.ts, layout/p11-viewport.spec.ts on all 40 projects) with the custom
+      # auth flows; users A, Q and R sign in for the P11 real routes (read-only).
+      NEXT_PUBLIC_PUBLIC_V3: "on"
+      NEXT_PUBLIC_CONSENT_BAR: "on"
+      NEXT_PUBLIC_PWA_V3: "on"
+      OPS_OVERRIDE: '{"flags":{"auth_custom_flows":true}}'
+      E2E_USER_Q_EMAIL: ${{ secrets.E2E_USER_Q_EMAIL }}
+      E2E_USER_Q_PASSWORD: ${{ secrets.E2E_USER_Q_PASSWORD }}
+      E2E_USER_R_EMAIL: ${{ secrets.E2E_USER_R_EMAIL }}
+      E2E_USER_R_PASSWORD: ${{ secrets.E2E_USER_R_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v5
+        with: { ref: "${{ env.REF }}" }
+      - uses: pnpm/action-setup@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: "${{ env.NODE_VERSION }}", cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter web exec playwright install --with-deps chromium webkit
+      - name: Migrate and seed the Docker database
+        run: |
+          pnpm --filter @repo/db generate
+          pnpm --filter @repo/db migrate:deploy
+          pnpm --filter @repo/db seed
+          pnpm --filter @repo/db seed:openings
+      - name: Random keys for this run (the persona tool's pepper and kick, the worker's ring)
+        run: |
+          pepper="$(openssl rand -hex 32)"
+          cookie="$(openssl rand -base64 32)"
+          int="web:$(openssl rand -base64 32),ws:$(openssl rand -base64 32),wk:$(openssl rand -base64 32),webwk:$(openssl rand -base64 32)"
+          echo "::add-mask::$pepper"
+          echo "::add-mask::$cookie"
+          echo "::add-mask::$int"
+          echo "HASH_PEPPER=$pepper" >> "$GITHUB_ENV"
+          echo "SIGNED_COOKIE_SECRET=$cookie" >> "$GITHUB_ENV"
+          echo "INTERNAL_API_SECRET=$int" >> "$GITHUB_ENV"
+          # phase-08 plan 6.6: the catalogue the Learn device specs read (as in ci.yml devices-p8).
+          pnpm --filter @repo/db seed:content -- --apply
+          pnpm --filter @repo/db exec tsx scripts/backfill/opening-epd.ts --apply
+          pnpm --filter web exec tsx scripts/backfill/legend-practice-seed.ts --apply
+          pnpm --filter web exec tsx scripts/backfill/catalog-keys.ts --apply
+          pnpm --filter web exec tsx scripts/openings/enrich.ts --apply
+          pnpm --filter web exec tsx scripts/openings/popularity.ts --apply
+          pnpm --filter web exec tsx scripts/lessons/build.ts --apply --reviewed-by=ci-fixture --publish
+      - name: All 40 layout projects + UI + motion (builds .next-devices, serves :3100)
+        run: pnpm --filter web test:devices --shard=${{ matrix.shard }}/4
+      - if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: devices-full-${{ matrix.shard }}
+          path: apps/web/playwright-report-devices/
+          retention-days: 14
+          if-no-files-found: ignore
+
+  visual:
+    # Visual baselines (1Q·2) run in the official image so fonts match the baselines.
+    runs-on: blacksmith-4vcpu-ubuntu-2404
+    timeout-minutes: 30
+    container: mcr.microsoft.com/playwright:v1.58.2-noble
+    env:
+      CI: "1"
+      NEXT_PUBLIC_APP_ENV: test
+      NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: ${{ secrets.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY }}
+      CLERK_SECRET_KEY: ${{ secrets.CLERK_SECRET_KEY }}
+    steps:
+      - uses: actions/checkout@v5
+        with: { ref: "${{ env.REF }}" }
+      - uses: pnpm/action-setup@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: "${{ env.NODE_VERSION }}", cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @repo/db generate
+      - name: toHaveScreenshot specs (@visual, incl. the game baselines of e2e/devices/game, the P3 layout/review.visual.spec.ts and the P5 layout/p05.visual.spec.ts)
+        run: pnpm --filter web test:devices --grep @visual --pass-with-no-tests
+
+  neon-suspend:
+    # P2 plan 12.9 (feasibility F-OCI-4): weekly, Sundays. A game on the dev URL and the dev socket survives a compute
+    # suspend of the Neon dev branch (never the production branch: the spec refuses any other endpoint id).
+    runs-on: blacksmith-2vcpu-ubuntu-2404
+    timeout-minutes: 30
+    concurrency: { group: e2e-dev-shared, cancel-in-progress: false }
+    env:
+      CI: "1"
+      E2E_NEON_SUSPEND: "1"
+      E2E_BASE_URL: https://replay-chess-dev-replaychess007-1069.vercel.app
+      VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
+      # The e2e remote-database guard (apps/web/e2e/fixtures/remote-db-guard.ts): this job tests the deployed dev
+      # site and its Neon dev branch on purpose.
+      E2E_ALLOW_REMOTE_DB: "1"
+      DATABASE_URL: ${{ secrets.DEV_DATABASE_URL }}
+      DIRECT_URL: ${{ secrets.DEV_DATABASE_URL }}
+      NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
+      NEON_PROJECT_ID: ${{ secrets.NEON_PROJECT_ID }}
+      NEON_ENDPOINT_ID: ${{ secrets.NEON_DEV_ENDPOINT_ID }}
+      E2E_TEST_TOKEN: ${{ secrets.E2E_TEST_TOKEN }}
+      NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: ${{ secrets.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY }}
+      CLERK_PUBLISHABLE_KEY: ${{ secrets.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY }}
+      CLERK_SECRET_KEY: ${{ secrets.CLERK_SECRET_KEY }}
+      E2E_USER_O_EMAIL: ${{ secrets.E2E_USER_O_EMAIL }}
+      E2E_USER_P_EMAIL: ${{ secrets.E2E_USER_P_EMAIL }}
+    steps:
+      - name: Weekly gate (Sundays UTC, or a manual run)
+        id: gate
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] || [ "$(date -u +%u)" = "7" ]; then echo "run=true" >> "$GITHUB_OUTPUT"; else echo "run=false" >> "$GITHUB_OUTPUT"; fi
+      - if: steps.gate.outputs.run == 'true'
+        uses: actions/checkout@v5
+        with: { ref: "${{ env.REF }}" }
+      - if: steps.gate.outputs.run == 'true'
+        uses: pnpm/action-setup@v5
+      - if: steps.gate.outputs.run == 'true'
+        uses: actions/setup-node@v5
+        with: { node-version: "${{ env.NODE_VERSION }}", cache: pnpm }
+      - if: steps.gate.outputs.run == 'true'
+        run: pnpm install --frozen-lockfile
+      - if: steps.gate.outputs.run == 'true'
+        run: pnpm --filter web exec playwright install --with-deps chromium
+      - if: steps.gate.outputs.run == 'true'
+        run: pnpm --filter @repo/db generate
+      - name: A game through a Neon compute suspend (dev URL, dev socket)
+        if: steps.gate.outputs.run == 'true'
+        run: pnpm --filter web exec playwright test --project=chromium --grep @neon-suspend
+      - if: always() && steps.gate.outputs.run == 'true'
+        uses: actions/upload-artifact@v6
+        with:
+          name: neon-suspend-report
+          path: apps/web/playwright-report/
+          retention-days: 14
+          if-no-files-found: ignore
+
+  state-coverage:
+    runs-on: blacksmith-2vcpu-ubuntu-2404
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+        with: { ref: "${{ env.REF }}" }
+      - uses: pnpm/action-setup@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: "${{ env.NODE_VERSION }}", cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - name: Design-state coverage (missing states fail)
+        run: pnpm exec tsx scripts/qa/state-coverage.ts --markdown "$GITHUB_STEP_SUMMARY"
+      - name: P5 design-state coverage (the 35 Train/Bank/Puzzle/Home boards; missing or unexplained states fail)
+        # docs/qa/phase.txt stays at the last phase whose whole board set is covered (P3/P4's
+        # V3GamesArchive*.import_running is still open); P5's own boards are gated here (phase-05 plan §15).
+        if: success() || failure()
+        run: pnpm exec tsx scripts/qa/state-coverage.ts --only-phase 5 --phase 5 --markdown "$GITHUB_STEP_SUMMARY"
+      - name: P8 design-state coverage (the 47 Learn boards; missing or unexplained states fail)
+        # phase-08 plan §15 "state-coverage shows 0 missing for every P8 board"; phase.txt stays where it is (P6/P7 are
+        # built on other branches), so the P8 boards are gated on their own as P5's are.
+        if: success() || failure()
+        run: pnpm exec tsx scripts/qa/state-coverage.ts --only-phase 8 --phase 8 --markdown "$GITHUB_STEP_SUMMARY"
+      - name: P9 design-state coverage (the 20 play boards; missing or unexplained states fail)
+        if: success() || failure()
+        env:
+          # playwright.config.ts lists the @p9 specs only while play-hub-v3 is on (the listing reads FLAGS_OVERRIDE).
+          E2E_PLAY_HUB_V3: "on"
+        run: pnpm exec tsx scripts/qa/state-coverage.ts --only-phase 9 --phase 9 --markdown "$GITHUB_STEP_SUMMARY"
+      - name: P11 design-state coverage (the 41 public site, auth, system and PWA boards; missing or unexplained states fail)
+        # phase-11 plan §15 "Boards": every state tagged @state (real data) or @demo with a reason in
+        # docs/qa/design-states.overrides.json; the listing includes the sw-on projects (E2E_SW_ON=1).
+        if: success() || failure()
+        run: pnpm exec tsx scripts/qa/state-coverage.ts --only-phase 11 --phase 11 --markdown "$GITHUB_STEP_SUMMARY"
+      - name: P10 design-state coverage (the 39 account boards; missing or unexplained states fail)
+        # phase-10 plan §12.11 / §15: every state tagged @state (real data) or @demo (e2e/devices/account/p10-states.spec.ts)
+        # with a reason in docs/qa/design-states.overrides.json; the @p10 specs are listed only while account-v3 is on,
+        # which playwright.config.ts does unless FLAGS_OVERRIDE says account-v3:off.
+        if: success() || failure()
+        run: pnpm exec tsx scripts/qa/state-coverage.ts --only-phase 10 --phase 10 --markdown "$GITHUB_STEP_SUMMARY"
+      - name: P12 design-state coverage (the tournament and admin boards; missing or unexplained states fail)
+        # phase-12 plan §12.3, §15: every state tagged @state (real rows: e2e/specs/{tournaments,admin}/**, the real routes of
+        # e2e/devices/layout/tournaments.spec.ts) or @demo with a reason in docs/qa/design-states.overrides.json; the @p12
+        # specs are listed only while tournaments-v3 and admin-v3 are on (playwright.config.ts unless FLAGS_OVERRIDE says off).
+        if: success() || failure()
+        run: pnpm exec tsx scripts/qa/state-coverage.ts --only-phase 12 --phase 12 --markdown "$GITHUB_STEP_SUMMARY"
+
+  lighthouse:
+    # Lighthouse CI (mobile) on the demo game (phase-02 plan 12.8): LCP ≤ 2.5 s, CLS ≤ 0.02, TBT ≤ 200 ms.
+    # apps/web/lighthouserc.cjs; a local `next build && next start` with the test app env, never the dev URL.
+    runs-on: blacksmith-4vcpu-ubuntu-2404
+    timeout-minutes: 30
+    env:
+      CI: "1"
+      NEXT_PUBLIC_APP_ENV: test
+      NEXT_PUBLIC_DEV_WIDGETS: "0"
+      NEXT_PUBLIC_POSTHOG_KEY: ""
+      NEXT_PUBLIC_SENTRY_DSN: ""
+      SENTRY_DSN: ""
+      NEXT_PUBLIC_GA_MEASUREMENT_ID: ""
+      NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: ${{ secrets.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY }}
+      CLERK_SECRET_KEY: ${{ secrets.CLERK_SECRET_KEY }}
+    steps:
+      - uses: actions/checkout@v5
+        with: { ref: "${{ env.REF }}" }
+      - uses: pnpm/action-setup@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: "${{ env.NODE_VERSION }}", cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter web build
+      - name: Lighthouse CI
+        working-directory: apps/web
+        run: npx --yes @lhci/cli@0.14.0 autorun --config=lighthouserc.cjs
+      - if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: lighthouse
+          path: apps/web/lhci-report/
+          if-no-files-found: ignore
+          retention-days: 14
+
+  lighthouse-share:
+    # Lighthouse CI (mobile) on the public share page /r/<code> (phase-03 plan G5: performance ≥ 95, FIX-1):
+    # apps/web/lighthouserc.share.cjs; a local `next build && next start` with the test app env and a local Postgres
+    # holding the seeded public share (packages/db/seed/public-share.ts), never the dev URL.
+    runs-on: blacksmith-4vcpu-ubuntu-2404
+    timeout-minutes: 30
+    services:
+      db:
+        image: postgres:17-alpine
+        env: { POSTGRES_PASSWORD: postgres, POSTGRES_DB: replay }
+        ports: ["5432:5432"]
+        options: --health-cmd pg_isready --health-interval 5s --health-retries 10
+    env:
+      CI: "1"
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/replay
+      DIRECT_URL: postgresql://postgres:postgres@localhost:5432/replay
+      NEXT_PUBLIC_APP_ENV: test
+      NEXT_PUBLIC_DEV_WIDGETS: "0"
+      NEXT_PUBLIC_POSTHOG_KEY: ""
+      NEXT_PUBLIC_SENTRY_DSN: ""
+      SENTRY_DSN: ""
+      NEXT_PUBLIC_GA_MEASUREMENT_ID: ""
+      NEXT_PUBLIC_SITE_URL: http://localhost:3000
+      NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: ${{ secrets.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY }}
+      CLERK_SECRET_KEY: ${{ secrets.CLERK_SECRET_KEY }}
+    steps:
+      - uses: actions/checkout@v5
+        with: { ref: "${{ env.REF }}" }
+      - uses: pnpm/action-setup@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: "${{ env.NODE_VERSION }}", cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - name: Migrate and seed the public share
+        run: |
+          pnpm --filter @repo/db generate
+          pnpm --filter @repo/db migrate:deploy
+          pnpm --filter @repo/db seed
+          pnpm --filter @repo/db seed:public-share --apply
+      - run: pnpm --filter web build
+      - name: Lighthouse CI (/r)
+        working-directory: apps/web
+        run: npx --yes @lhci/cli@0.14.0 autorun --config=lighthouserc.share.cjs
+      - if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: lighthouse-share
+          path: apps/web/lhci-report-share/
+          if-no-files-found: ignore
+          retention-days: 14
+
+  lighthouse-join:
+    # phase-09 plan §12.10: Lighthouse (mobile) on the signed-out /join/<code>: Performance ≥ 90, CLS ≤ 0.05. The code
+    # is the §6.8 dev seed's open challenge; the P9 flags on through the test hooks (the page is play-hub-v3's).
+    runs-on: blacksmith-4vcpu-ubuntu-2404
+    timeout-minutes: 30
+    services:
+      db:
+        image: postgres:17-alpine
+        env: { POSTGRES_PASSWORD: postgres, POSTGRES_DB: replay }
+        ports: ["5432:5432"]
+        options: --health-cmd pg_isready --health-interval 5s --health-retries 10
+    env:
+      CI: "1"
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/replay
+      DIRECT_URL: postgresql://postgres:postgres@localhost:5432/replay
+      NEXT_PUBLIC_APP_ENV: test
+      NEXT_PUBLIC_DEV_WIDGETS: "0"
+      NEXT_PUBLIC_POSTHOG_KEY: ""
+      NEXT_PUBLIC_SENTRY_DSN: ""
+      SENTRY_DSN: ""
+      NEXT_PUBLIC_GA_MEASUREMENT_ID: ""
+      NEXT_PUBLIC_SITE_URL: http://localhost:3000
+      NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: ${{ secrets.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY }}
+      CLERK_SECRET_KEY: ${{ secrets.CLERK_SECRET_KEY }}
+      ALLOW_TEST_HOOKS: "1"
+      FLAGS_OVERRIDE: shell-v3:on,live-protocol-v2:on,game-v3:on,review-v3:on,review-share:on,onboarding-v3:on,import-v3:on,play-hub-v3:on,online-legend-pool:on
+    steps:
+      - uses: actions/checkout@v5
+        with: { ref: "${{ env.REF }}" }
+      - uses: pnpm/action-setup@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: "${{ env.NODE_VERSION }}", cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - name: Migrate and seed (the P9 dev seed's challenges)
+        run: |
+          pnpm --filter @repo/db generate
+          pnpm --filter @repo/db migrate:deploy
+          pnpm --filter @repo/db seed
+          pnpm --filter @repo/db seed:content -- --apply
+          pnpm --filter web exec tsx ../../packages/db/seed/p09-dev.ts --apply
+      - run: pnpm --filter web build
+      - name: Lighthouse CI (/join)
+        working-directory: apps/web
+        run: npx --yes @lhci/cli@0.14.0 autorun --config=lighthouserc.join.cjs
+      - if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: lighthouse-join
+          path: apps/web/lhci-report-join/
+          if-no-files-found: ignore
+          retention-days: 14
+
+  lighthouse-tournaments:
+    # phase-12 plan §12.6: Lighthouse (mobile) on /tournaments and the P12 dev seed's live arena: Performance ≥ 85,
+    # CLS ≤ 0.02 (apps/web/lighthouserc.tournaments.cjs); the P12 flags on through the test hooks.
+    runs-on: blacksmith-4vcpu-ubuntu-2404
+    timeout-minutes: 30
+    services:
+      db:
+        image: postgres:17-alpine
+        env: { POSTGRES_PASSWORD: postgres, POSTGRES_DB: replay }
+        ports: ["5432:5432"]
+        options: --health-cmd pg_isready --health-interval 5s --health-retries 10
+    env:
+      CI: "1"
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/replay
+      DIRECT_URL: postgresql://postgres:postgres@localhost:5432/replay
+      NEXT_PUBLIC_APP_ENV: test
+      NEXT_PUBLIC_DEV_WIDGETS: "0"
+      NEXT_PUBLIC_POSTHOG_KEY: ""
+      NEXT_PUBLIC_SENTRY_DSN: ""
+      SENTRY_DSN: ""
+      NEXT_PUBLIC_GA_MEASUREMENT_ID: ""
+      NEXT_PUBLIC_SITE_URL: http://localhost:3000
+      NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: ${{ secrets.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY }}
+      CLERK_SECRET_KEY: ${{ secrets.CLERK_SECRET_KEY }}
+      ALLOW_TEST_HOOKS: "1"
+      FLAGS_OVERRIDE: shell-v3:on,live-protocol-v2:on,game-v3:on,review-v3:on,review-share:on,onboarding-v3:on,import-v3:on,play-hub-v3:on,online-legend-pool:on,account-v3:on,tournaments-v3:on,admin-v3:on
+    steps:
+      - uses: actions/checkout@v5
+        with: { ref: "${{ env.REF }}" }
+      - uses: pnpm/action-setup@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: "${{ env.NODE_VERSION }}", cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - name: Random invite tag key for this run (TOURNAMENT_INVITE_SECRET)
+        run: |
+          invite="$(openssl rand -base64 32)"
+          echo "::add-mask::$invite"
+          echo "TOURNAMENT_INVITE_SECRET=$invite" >> "$GITHUB_ENV"
+      - name: Migrate and seed (the catalogue's positions and the P12 dev seed's arenas)
+        run: |
+          pnpm --filter @repo/db generate
+          pnpm --filter @repo/db migrate:deploy
+          pnpm --filter @repo/db seed
+          pnpm --filter @repo/db seed:content -- --apply
+          pnpm --filter web exec tsx ../../packages/db/seed/p09-dev.ts --apply
+          pnpm --filter @repo/db exec tsx seed/p12-dev.ts --apply
+      - run: pnpm --filter web build
+      - name: Lighthouse CI (/tournaments, /t/<live seed>)
+        working-directory: apps/web
+        run: npx --yes @lhci/cli@0.14.0 autorun --config=lighthouserc.tournaments.cjs
+      - if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: lighthouse-tournaments
+          path: apps/web/lhci-report-tournaments/
+          if-no-files-found: ignore
+          retention-days: 14
+
+  lighthouse-p11:
+    # Lighthouse CI (mobile) on the v3 public site (phase-11 plan §9.1: performance ≥ 90, accessibility ≥ 95, TBT ≤ 200 ms,
+    # LCP ≤ 2.5 s, CLS ≤ 0.05) on /, /pricing, /sign-in, a blog post and /help: apps/web/lighthouserc.p11.json against a
+    # local `next build && next start` with the three build switches on, never the dev URL (D25).
+    runs-on: blacksmith-4vcpu-ubuntu-2404
+    timeout-minutes: 30
+    env:
+      CI: "1"
+      NEXT_PUBLIC_APP_ENV: test
+      NEXT_PUBLIC_DEV_WIDGETS: "0"
+      NEXT_PUBLIC_POSTHOG_KEY: ""
+      NEXT_PUBLIC_SENTRY_DSN: ""
+      SENTRY_DSN: ""
+      NEXT_PUBLIC_GA_MEASUREMENT_ID: ""
+      NEXT_PUBLIC_PUBLIC_V3: "on"
+      NEXT_PUBLIC_CONSENT_BAR: "on"
+      NEXT_PUBLIC_PWA_V3: "on"
+      NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: ${{ secrets.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY }}
+      CLERK_SECRET_KEY: ${{ secrets.CLERK_SECRET_KEY }}
+    steps:
+      - uses: actions/checkout@v5
+        with: { ref: "${{ env.REF }}" }
+      - uses: pnpm/action-setup@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: "${{ env.NODE_VERSION }}", cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter web build
+      - name: Lighthouse CI (P11 public pages)
+        working-directory: apps/web
+        run: pnpm dlx @lhci/cli@0.15.1 autorun --config=lighthouserc.p11.json
+      - if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: lighthouse-p11
+          path: apps/web/lhci-report-p11/
+          if-no-files-found: ignore
+          retention-days: 14
+
+  sw-kill:
+    # The emergency service worker (phase-11 plan §7.6, §14.3; docs/runbooks/rollback.md): one build with
+    # SW_KILL_SWITCH=1 whose sw.js and worker file are kept, then the normal v3 build; sw-kill.spec.ts installs the
+    # normal worker and serves the kill build's files (SW_KILL_ARTIFACTS) on the next navigation.
+    runs-on: blacksmith-4vcpu-ubuntu-2404
+    timeout-minutes: 40
+    services:
+      db:
+        image: postgres:17-alpine
+        env: { POSTGRES_PASSWORD: postgres, POSTGRES_DB: replay }
+        ports: ["5432:5432"]
+        options: --health-cmd pg_isready --health-interval 5s --health-retries 10
+    env:
+      CI: "1"
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/replay
+      DIRECT_URL: postgresql://postgres:postgres@localhost:5432/replay
+      BILLING_PAYWALL: "on"
+      NEXT_PUBLIC_APP_ENV: test
+      ALLOW_TEST_HOOKS: "1"
+      NEXT_PUBLIC_TELEMETRY_SINK: "1"
+      NEXT_PUBLIC_POSTHOG_KEY: ""
+      NEXT_PUBLIC_SENTRY_DSN: ""
+      SENTRY_DSN: ""
+      NEXT_PUBLIC_GA_MEASUREMENT_ID: ""
+      NEXT_PUBLIC_PUBLIC_V3: "on"
+      NEXT_PUBLIC_CONSENT_BAR: "on"
+      NEXT_PUBLIC_PWA_V3: "on"
+      E2E_TEST_TOKEN: ${{ secrets.E2E_TEST_TOKEN }}
+      NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: ${{ secrets.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY }}
+      CLERK_PUBLISHABLE_KEY: ${{ secrets.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY }}
+      CLERK_SECRET_KEY: ${{ secrets.CLERK_SECRET_KEY }}
+      NEXT_PUBLIC_WEBSOCKET_URL: ws://localhost:3002
+      POLAR_SERVER: sandbox
+      POLAR_ACCESS_TOKEN: ci-dummy-token
+      E2E_USER_A_EMAIL: ${{ secrets.E2E_USER_A_EMAIL }}
+      E2E_USER_A_PASSWORD: ${{ secrets.E2E_USER_A_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v5
+        with: { ref: "${{ env.REF }}" }
+      - uses: pnpm/action-setup@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: "${{ env.NODE_VERSION }}", cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter web exec playwright install --with-deps chromium
+      - name: Migrate and seed the Docker database
+        run: |
+          pnpm --filter @repo/db generate
+          pnpm --filter @repo/db migrate:deploy
+          pnpm --filter @repo/db seed
+      - name: Random socket keys and cookie secrets for this run (the config starts the socket servers and the worker)
+        run: |
+          tok="d1:$(openssl rand -base64 32)"
+          int="web:$(openssl rand -base64 32),ws:$(openssl rand -base64 32),wk:$(openssl rand -base64 32),webwk:$(openssl rand -base64 32)"
+          cookie="$(openssl rand -base64 32)"
+          pepper="$(openssl rand -hex 32)"
+          echo "::add-mask::$tok"
+          echo "::add-mask::$int"
+          echo "::add-mask::$cookie"
+          echo "::add-mask::$pepper"
+          echo "SOCKET_TOKEN_SECRET=$tok" >> "$GITHUB_ENV"
+          echo "INTERNAL_API_SECRET=$int" >> "$GITHUB_ENV"
+          echo "SIGNED_COOKIE_SECRET=$cookie" >> "$GITHUB_ENV"
+          echo "HASH_PEPPER=$pepper" >> "$GITHUB_ENV"
+      - name: The kill build (SW_KILL_SWITCH=1); keep its worker files
+        run: |
+          SW_KILL_SWITCH=1 NEXT_DIST_DIR=.next-kill pnpm --filter web build
+          mkdir -p "$RUNNER_TEMP/sw-kill"
+          cp apps/web/public/sw.js "$RUNNER_TEMP/sw-kill/"
+          cp apps/web/public/worker-*.js "$RUNNER_TEMP/sw-kill/" 2>/dev/null || true
+          echo "SW_KILL_ARTIFACTS=$RUNNER_TEMP/sw-kill" >> "$GITHUB_ENV"
+      - name: The normal v3 build
+        run: pnpm --filter web build
+      - name: sw-kill.spec.ts (sw-on project, no dependencies)
+        run: pnpm --filter web exec playwright test --project=sw-on --no-deps e2e/specs/system/sw-kill.spec.ts
+      - if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: sw-kill-report
+          path: |
+            apps/web/playwright-report/
+            apps/web/test-results/results.json
+          retention-days: 14
+          if-no-files-found: ignore
+
+  flags-off:
+    # The flags-off project (1Q·2) runs the earlier phases' @smoke specs with the
+    # open phase's flags off. Skips cleanly until the project exists.
+    runs-on: blacksmith-4vcpu-ubuntu-2404
+    timeout-minutes: 45
+    services:
+      db:
+        image: postgres:17-alpine
+        env: { POSTGRES_PASSWORD: postgres, POSTGRES_DB: replay }
+        ports: ["5432:5432"]
+        options: --health-cmd pg_isready --health-interval 5s --health-retries 10
+    env:
+      CI: "1"
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/replay
+      DIRECT_URL: postgresql://postgres:postgres@localhost:5432/replay
+      BILLING_PAYWALL: "on"
+      NEXT_PUBLIC_APP_ENV: test
+      ALLOW_TEST_HOOKS: "1"
+      NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: ${{ secrets.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY }}
+      CLERK_PUBLISHABLE_KEY: ${{ secrets.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY }}
+      CLERK_SECRET_KEY: ${{ secrets.CLERK_SECRET_KEY }}
+      NEXT_PUBLIC_WEBSOCKET_URL: ws://localhost:3002
+      E2E_TEST_TOKEN: ${{ secrets.E2E_TEST_TOKEN }}
+      E2E_USER_A_EMAIL: ${{ secrets.E2E_USER_A_EMAIL }}
+      E2E_USER_A_PASSWORD: ${{ secrets.E2E_USER_A_PASSWORD }}
+      E2E_USER_B_EMAIL: ${{ secrets.E2E_USER_B_EMAIL }}
+      E2E_USER_B_PASSWORD: ${{ secrets.E2E_USER_B_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v5
+        with: { ref: "${{ env.REF }}" }
+      - uses: pnpm/action-setup@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: "${{ env.NODE_VERSION }}", cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - id: has
+        working-directory: apps/web
+        run: |
+          if pnpm exec playwright test --list --project=flags-off > /dev/null 2>&1; then echo "project=1" >> "$GITHUB_OUTPUT";
+          else echo "project=0" >> "$GITHUB_OUTPUT"; echo "::notice::flags-off project not defined yet (1Q·2)"; fi
+      # The flags-off run plays over protocol v1 (plan 12.10): the :3002 socket needs the token ring and the internal
+      # ring like e2e-full, and the fixture passes the web's INTERNAL_API_SECRET to it as LEGACY_INTERNAL_API_SECRET
+      # (the v1 x-internal-token). Random per run, masked.
+      - if: steps.has.outputs.project == '1'
+        name: Random socket keys for this run (web ↔ socket token and HMAC rings)
+        run: |
+          tok="d1:$(openssl rand -base64 32)"
+          int="web:$(openssl rand -base64 32)"
+          echo "::add-mask::$tok"
+          echo "::add-mask::$int"
+          echo "SOCKET_TOKEN_SECRET=$tok" >> "$GITHUB_ENV"
+          echo "INTERNAL_API_SECRET=$int" >> "$GITHUB_ENV"
+      - if: steps.has.outputs.project == '1'
+        run: |
+          pnpm --filter web exec playwright install --with-deps chromium
+          pnpm --filter @repo/db generate
+          pnpm --filter @repo/db migrate:deploy
+          pnpm --filter @repo/db seed
+          pnpm --filter @repo/db seed:openings
+      - if: steps.has.outputs.project == '1'
+        name: Socket role (packages/db/sql/roles.sql), as on OCI
+        run: |
+          command -v psql >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client)
+          RT_PW=$(openssl rand -hex 16)
+          echo "::add-mask::$RT_PW"
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -v rt_password="$RT_PW" -f packages/db/sql/roles.sql
+          echo "E2E_SOCKET_DATABASE_URL=postgresql://replay_realtime:$RT_PW@localhost:5432/replay" >> "$GITHUB_ENV"
+      - if: steps.has.outputs.project == '1'
+        run: pnpm --filter web exec playwright test --project=flags-off
+
+  quarantine-report:
+    needs: e2e-full
+    if: always()
+    runs-on: blacksmith-2vcpu-ubuntu-2404
+    steps:
+      - uses: actions/checkout@v5
+        with: { ref: "${{ env.REF }}" }
+      - uses: actions/download-artifact@v7
+        with: { pattern: "e2e-full-*", path: results }
+      - name: Restore the flaky history
+        uses: actions/cache/restore@v5
+        with:
+          path: .flaky-history.json
+          key: flaky-history-${{ github.run_id }}
+          restore-keys: flaky-history-
+      - name: Report quarantine and flaky tests
+        uses: actions/github-script@v8
+        with:
+          script: |
+            const fs = require("fs");
+            const path = require("path");
+            const q = JSON.parse(fs.readFileSync("apps/web/e2e/quarantine.json", "utf8")).entries ?? [];
+            const today = new Date().toISOString().slice(0, 10);
+            const expired = q.filter((e) => !(e.expires >= today));
+            // Flaky = passed only on retry (status "flaky" in the JSON reporter).
+            const flaky = new Set();
+            const walk = (suite, titles) => {
+              for (const s of suite.suites ?? []) walk(s, [...titles, s.title]);
+              for (const spec of suite.specs ?? []) {
+                for (const t of spec.tests ?? []) {
+                  if (t.status === "flaky") flaky.add([...titles, spec.title].filter(Boolean).join(" › "));
+                }
+              }
+            };
+            for (const dir of fs.existsSync("results") ? fs.readdirSync("results") : []) {
+              const file = path.join("results", dir, "test-results", "results.json");
+              if (fs.existsSync(file)) for (const s of JSON.parse(fs.readFileSync(file, "utf8")).suites ?? []) walk(s, []);
+            }
+            const history = fs.existsSync(".flaky-history.json") ? JSON.parse(fs.readFileSync(".flaky-history.json", "utf8")) : {};
+            const yesterday = new Set(history.last ?? []);
+            const twice = [...flaky].filter((t) => yesterday.has(t));
+            fs.writeFileSync(".flaky-history.json", JSON.stringify({ date: today, last: [...flaky] }));
+            const lines = [
+              `### Quarantine (${q.length} entr${q.length === 1 ? "y" : "ies"})`,
+              ...q.map((e) => `- ${e.testId} — ${e.reason} (owner ${e.owner}, expires ${e.expires})`),
+              `### Flaky tonight (${flaky.size})`,
+              ...[...flaky].map((t) => `- ${t}`),
+            ];
+            await core.summary.addRaw(lines.join("\n")).write();
+            for (const t of twice) {
+              const title = `quarantine: ${t}`.slice(0, 250);
+              const { data: open } = await github.rest.search.issuesAndPullRequests({
+                q: `repo:${context.repo.owner}/${context.repo.repo} is:issue is:open in:title "${title.replace(/"/g, "")}"`,
+              });
+              if (open.total_count) continue;
+              const expires = new Date(Date.now() + 14 * 86400000).toISOString().slice(0, 10);
+              await github.rest.issues.create({
+                ...context.repo,
+                title,
+                labels: ["quarantine", "flaky"],
+                body: [
+                  "Flaky on two consecutive nightly runs (passed only on retry).",
+                  "Add this entry to `apps/web/e2e/quarantine.json` and fix the test within 14 days:",
+                  "```json",
+                  JSON.stringify({ testId: t, reason: "flaky two nights in a row", owner: "TBD", expires, issue: "#<this issue>" }, null, 2),
+                  "```",
+                ].join("\n"),
+              });
+            }
+            if (expired.length) core.setFailed(`expired quarantine entries: ${expired.map((e) => e.testId).join("; ")}`);
+      - name: Save the flaky history
+        if: always()
+        uses: actions/cache/save@v5
+        with:
+          path: .flaky-history.json
+          key: flaky-history-${{ github.run_id }}
+
+  dev-url:
+    # The @smoke subset against the deployed dev site, with the Vercel bypass header.
+    runs-on: blacksmith-4vcpu-ubuntu-2404
+    timeout-minutes: 30
+    concurrency: { group: e2e-dev-shared, cancel-in-progress: false }
+    env:
+      CI: "1"
+      E2E_BASE_URL: https://replay-chess-dev-replaychess007-1069.vercel.app
+      VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
+      # The e2e remote-database guard (apps/web/e2e/fixtures/remote-db-guard.ts): this job tests the deployed dev
+      # site and its Neon dev branch on purpose.
+      E2E_ALLOW_REMOTE_DB: "1"
+      DATABASE_URL: ${{ secrets.DEV_DATABASE_URL }}
+      DIRECT_URL: ${{ secrets.DEV_DATABASE_URL }}
+      E2E_TEST_TOKEN: ${{ secrets.E2E_TEST_TOKEN }}
+      NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: ${{ secrets.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY }}
+      CLERK_PUBLISHABLE_KEY: ${{ secrets.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY }}
+      CLERK_SECRET_KEY: ${{ secrets.CLERK_SECRET_KEY }}
+      E2E_USER_A_EMAIL: ${{ secrets.E2E_USER_A_EMAIL }}
+      E2E_USER_A_PASSWORD: ${{ secrets.E2E_USER_A_PASSWORD }}
+      E2E_USER_B_EMAIL: ${{ secrets.E2E_USER_B_EMAIL }}
+      E2E_USER_B_PASSWORD: ${{ secrets.E2E_USER_B_PASSWORD }}
+      E2E_USER_C_EMAIL: ${{ secrets.E2E_USER_C_EMAIL }}
+      E2E_USER_C_PASSWORD: ${{ secrets.E2E_USER_C_PASSWORD }}
+      E2E_USER_D_EMAIL: ${{ secrets.E2E_USER_D_EMAIL }}
+      E2E_USER_D_PASSWORD: ${{ secrets.E2E_USER_D_PASSWORD }}
+      E2E_USER_E_EMAIL: ${{ secrets.E2E_USER_E_EMAIL }}
+      E2E_USER_E_PASSWORD: ${{ secrets.E2E_USER_E_PASSWORD }}
+      E2E_USER_F_EMAIL: ${{ secrets.E2E_USER_F_EMAIL }}
+      E2E_USER_F_PASSWORD: ${{ secrets.E2E_USER_F_PASSWORD }}
+      E2E_USER_G_EMAIL: ${{ secrets.E2E_USER_G_EMAIL }}
+      E2E_USER_G_PASSWORD: ${{ secrets.E2E_USER_G_PASSWORD }}
+      E2E_USER_H_EMAIL: ${{ secrets.E2E_USER_H_EMAIL }}
+      E2E_USER_H_PASSWORD: ${{ secrets.E2E_USER_H_PASSWORD }}
+      E2E_USER_I_EMAIL: ${{ secrets.E2E_USER_I_EMAIL }}
+      E2E_USER_I_PASSWORD: ${{ secrets.E2E_USER_I_PASSWORD }}
+      E2E_USER_J_EMAIL: ${{ secrets.E2E_USER_J_EMAIL }}
+      E2E_USER_J_PASSWORD: ${{ secrets.E2E_USER_J_PASSWORD }}
+      E2E_USER_K_EMAIL: ${{ secrets.E2E_USER_K_EMAIL }}
+      E2E_USER_K_PASSWORD: ${{ secrets.E2E_USER_K_PASSWORD }}
+      E2E_USER_L_EMAIL: ${{ secrets.E2E_USER_L_EMAIL }}
+      E2E_USER_L_PASSWORD: ${{ secrets.E2E_USER_L_PASSWORD }}
+      E2E_USER_M_EMAIL: ${{ secrets.E2E_USER_M_EMAIL }}
+      E2E_USER_M_PASSWORD: ${{ secrets.E2E_USER_M_PASSWORD }}
+      E2E_USER_N_EMAIL: ${{ secrets.E2E_USER_N_EMAIL }}
+      E2E_USER_N_PASSWORD: ${{ secrets.E2E_USER_N_PASSWORD }}
+      E2E_USER_O_EMAIL: ${{ secrets.E2E_USER_O_EMAIL }}
+      E2E_USER_O_PASSWORD: ${{ secrets.E2E_USER_O_PASSWORD }}
+      E2E_USER_P_EMAIL: ${{ secrets.E2E_USER_P_EMAIL }}
+      E2E_USER_P_PASSWORD: ${{ secrets.E2E_USER_P_PASSWORD }}
+      E2E_USER_R_EMAIL: ${{ secrets.E2E_USER_R_EMAIL }}
+      E2E_USER_R_PASSWORD: ${{ secrets.E2E_USER_R_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v5
+        with: { ref: "${{ env.REF }}" }
+      - uses: pnpm/action-setup@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: "${{ env.NODE_VERSION }}", cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter web exec playwright install --with-deps chromium
+      - run: pnpm --filter @repo/db generate
+      - name: "@smoke against the dev URL (@local-only skipped by the config)"
+        run: pnpm --filter web exec playwright test --project=chromium --grep @smoke
+      - if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: dev-url-report
+          path: apps/web/playwright-report/
+          retention-days: 14
+
+  # ── P3 chess correctness on arm64 (phase-03 plan §12.4, TST X13) ───────────────────────────────────────────────
+  # Stockfish 18 is built from the worker image's own stage (apps/analysis-worker/Dockerfile `--target stockfish`:
+  # sf_18 at the pinned commit, `make profile-build ARCH=armv8-dotprod`), so the nightly engine is the dev box's.
+  p3-goldens:
+    # Byte-identical GameAnalysis + PlayerReview.content for the 10 committed goldens (packages/chess-analysis/fixtures/
+    # golden/*.json) under the determinism rules (cache off, a fresh engine per game, Threads 1, no resume); plus the
+    # real-engine UCI driver test. With no goldens committed yet the job fails and uploads the proposed files to review.
+    runs-on: blacksmith-2vcpu-ubuntu-2404-arm
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+        with: { ref: "${{ env.REF }}" }
+      - uses: useblacksmith/setup-docker-builder@v1
+      - name: Stockfish 18 (the worker Dockerfile's stockfish stage)
+        uses: useblacksmith/build-push-action@v2
+        with:
+          context: .
+          file: apps/analysis-worker/Dockerfile
+          target: stockfish
+          platforms: linux/arm64
+          load: true
+          push: false
+          tags: rc-stockfish:nightly
+      - name: Extract the binary
+        run: |
+          id=$(docker create rc-stockfish:nightly)
+          docker cp "$id:/out/stockfish" "$RUNNER_TEMP/stockfish"
+          docker cp "$id:/out/doc/BUILD_INFO" "$RUNNER_TEMP/BUILD_INFO"
+          docker rm "$id"
+          cat "$RUNNER_TEMP/BUILD_INFO"
+          echo "SF_PATH=$RUNNER_TEMP/stockfish" >> "$GITHUB_ENV"
+      - uses: pnpm/action-setup@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: "${{ env.NODE_VERSION }}", cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - name: Real-engine UCI driver test (src/engine/uci.test.ts runs its engine cases with ENGINE_PATH)
+        run: ENGINE_PATH="$SF_PATH" pnpm --filter analysis-worker exec tsx --test src/engine/uci.test.ts
+      - name: Goldens byte-identical (make-golden --check)
+        run: |
+          mkdir -p perf/results
+          pnpm --filter analysis-worker exec tsx scripts/make-golden.ts --engine "$SF_PATH" --check \
+            --report "$GITHUB_WORKSPACE/perf/results/p03-goldens-${GITHUB_SHA}.json"
+      - name: Proposed goldens (when the check failed; review, then commit under fixtures/golden)
+        if: failure()
+        run: pnpm --filter analysis-worker exec tsx scripts/make-golden.ts --engine "$SF_PATH" --write --out "$RUNNER_TEMP/golden-proposed"
+      - if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: p3-goldens
+          path: |
+            perf/results/p03-goldens-*.json
+            ${{ runner.temp }}/golden-proposed/
+            ${{ runner.temp }}/BUILD_INFO
+          retention-days: 30
+          if-no-files-found: ignore
+
+  p3-label-stability:
+    # The same 10 games with the eval cache warm and with a forced failure at ply 20 + the resumed retry: labels equal
+    # on ≥ 98 % of plies and on every key moment, accuracy within ±0.5. On a failure, record the P3-D10 decision
+    # (graded positions bypass the cache) in packages/chess-analysis/README.md "Decisions recorded here".
+    runs-on: blacksmith-2vcpu-ubuntu-2404-arm
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v5
+        with: { ref: "${{ env.REF }}" }
+      - uses: useblacksmith/setup-docker-builder@v1
+      - uses: useblacksmith/build-push-action@v2
+        with:
+          context: .
+          file: apps/analysis-worker/Dockerfile
+          target: stockfish
+          platforms: linux/arm64
+          load: true
+          push: false
+          tags: rc-stockfish:nightly
+      - name: Extract the binary
+        run: |
+          id=$(docker create rc-stockfish:nightly)
+          docker cp "$id:/out/stockfish" "$RUNNER_TEMP/stockfish"
+          docker rm "$id"
+          echo "SF_PATH=$RUNNER_TEMP/stockfish" >> "$GITHUB_ENV"
+      - uses: pnpm/action-setup@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: "${{ env.NODE_VERSION }}", cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - name: Label stability (make-golden --stability)
+        run: |
+          mkdir -p perf/results
+          pnpm --filter analysis-worker exec tsx scripts/make-golden.ts --engine "$SF_PATH" --stability \
+            --report "$GITHUB_WORKSPACE/perf/results/p03-label-stability-${GITHUB_SHA}.json"
+      - if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: p3-label-stability
+          path: perf/results/p03-label-stability-*.json
+          retention-days: 30
+          if-no-files-found: ignore
+
+  p3-eval-provenance:
+    # Every stored eval in FX/grades/positions.jsonl, CA fixtures/labels and fixtures/golden is within ±30 cp of the
+    # sf18-v1 pass-1 search (or the same mate), so the corpora never drift from the real engine.
+    runs-on: blacksmith-2vcpu-ubuntu-2404-arm
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+        with: { ref: "${{ env.REF }}" }
+      - uses: useblacksmith/setup-docker-builder@v1
+      - uses: useblacksmith/build-push-action@v2
+        with:
+          context: .
+          file: apps/analysis-worker/Dockerfile
+          target: stockfish
+          platforms: linux/arm64
+          load: true
+          push: false
+          tags: rc-stockfish:nightly
+      - name: Extract the binary
+        run: |
+          id=$(docker create rc-stockfish:nightly)
+          docker cp "$id:/out/stockfish" "$RUNNER_TEMP/stockfish"
+          docker rm "$id"
+          echo "SF_PATH=$RUNNER_TEMP/stockfish" >> "$GITHUB_ENV"
+      - uses: pnpm/action-setup@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: "${{ env.NODE_VERSION }}", cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - name: Eval provenance (exit 1 = drift)
+        run: |
+          mkdir -p perf/results
+          ENGINE_PATH="$SF_PATH" pnpm --filter @repo/chess-analysis eval-provenance \
+            --report "$GITHUB_WORKSPACE/perf/results/p03-eval-provenance-${GITHUB_SHA}.json"
+      - if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: p3-eval-provenance
+          path: perf/results/p03-eval-provenance-*.json
+          retention-days: 30
+          if-no-files-found: ignore
+
+  # ── P4 provider canary and the payment provider's sandbox checkout (phase-04 plan §12.4, §12.5b) ───────────────────────────────────────
+  provider-canary:
+    # Read-only and polite (serial, 1 s apart, a User-Agent with the contact; packages/chess-import/scripts/canary.ts):
+    # the provider schemas in strict mode, every game through the mappers and replayed with chess.js. Never a database.
+    # Repository variables (owner): CANARY_CHESSCOM_USER (the owner's own public account), CANARY_LICHESS_USER,
+    # CANARY_ISSUE_ASSIGNEE (the owner's GitHub login: the drift issue's assignee).
+    runs-on: blacksmith-2vcpu-ubuntu-2404
+    timeout-minutes: 15
+    env:
+      UPSTREAM_CONTACT: hello@playchess.tech
+    steps:
+      - uses: actions/checkout@v5
+        with: { ref: "${{ env.REF }}" }
+      - uses: pnpm/action-setup@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: "${{ env.NODE_VERSION }}", cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - name: Canary (Chess.com + Lichess, strict schemas)
+        id: canary
+        env:
+          CHESSCOM_USER: ${{ vars.CANARY_CHESSCOM_USER }}
+          LICHESS_USER: ${{ vars.CANARY_LICHESS_USER }}
+        run: |
+          test -n "$CHESSCOM_USER" && test -n "$LICHESS_USER" || { echo "::error::set the repository variables CANARY_CHESSCOM_USER and CANARY_LICHESS_USER"; exit 1; }
+          pnpm --filter @repo/chess-import canary --chesscom "$CHESSCOM_USER" --lichess "$LICHESS_USER" --report "$RUNNER_TEMP/canary.json"
+      - if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: provider-canary
+          path: ${{ runner.temp }}/canary.json
+          retention-days: 30
+          if-no-files-found: ignore
+      - name: Remember the outcome
+        if: always()
+        run: echo '{"failed":${{ steps.canary.outcome == 'failure' }}}' > .canary-history.json
+      - name: Restore the previous outcome
+        if: always()
+        uses: actions/cache/restore@v5
+        with:
+          path: .canary-previous.json
+          key: canary-history-${{ github.run_id }}
+          restore-keys: canary-history-
+      - name: Two failures in a row open a provider-drift issue
+        if: always() && steps.canary.outcome == 'failure'
+        uses: actions/github-script@v8
+        env:
+          # The owner's GitHub login (repository variable, owner action). Not context.repo.owner: that is the
+          # organisation, which GitHub drops as an assignee (packages/chess-import/scripts/lib/drift-issue.cjs).
+          CANARY_ISSUE_ASSIGNEE: ${{ vars.CANARY_ISSUE_ASSIGNEE }}
+        with:
+          script: |
+            const fs = require("fs");
+            const previous = fs.existsSync(".canary-previous.json") ? JSON.parse(fs.readFileSync(".canary-previous.json", "utf8")) : { failed: false };
+            const { fileDriftIssue } = require(`${process.env.GITHUB_WORKSPACE}/packages/chess-import/scripts/lib/drift-issue.cjs`);
+            const out = await fileDriftIssue({ github, context, core, previous, assignee: process.env.CANARY_ISSUE_ASSIGNEE });
+            core.info(`provider-drift: ${JSON.stringify(out)}`);
+      - name: Save the outcome for tomorrow
+        if: always()
+        run: cp .canary-history.json .canary-previous.json
+      - if: always()
+        uses: actions/cache/save@v5
+        with:
+          path: .canary-previous.json
+          key: canary-history-${{ github.run_id }}
+
+  provider-hosted:
+    # checkout/provider-hosted.spec.ts (@provider-hosted, retries 2, quarantinable): a pool persona on the deployed dev
+    # site pays the provider's SANDBOX hosted checkout with card 4242 4242 4242 4242 and the real webhook (or the
+    # activation's own read) activates the trial. The dev deployment must use the sandbox (POLAR_SERVER=sandbox on
+    # replay-chess-dev, never production; the adapter refuses production outside a production app). The POLAR_SANDBOX_*
+    # values let the same spec run on a locally built web instead (playwright.config.ts providerSandboxEnv) when
+    # E2E_BASE_URL is cleared.
+    runs-on: blacksmith-4vcpu-ubuntu-2404
+    timeout-minutes: 30
+    concurrency: { group: e2e-dev-shared, cancel-in-progress: false }
+    env:
+      CI: "1"
+      PROVIDER_HOSTED: "1"
+      POLAR_SANDBOX_ACCESS_TOKEN: ${{ secrets.POLAR_SANDBOX_ACCESS_TOKEN }}
+      POLAR_SANDBOX_WEBHOOK_SECRET: ${{ secrets.POLAR_SANDBOX_WEBHOOK_SECRET }}
+      POLAR_SANDBOX_PRODUCT_ID_MONTHLY: ${{ secrets.POLAR_SANDBOX_PRODUCT_ID_MONTHLY }}
+      POLAR_SANDBOX_PRODUCT_ID_YEARLY: ${{ secrets.POLAR_SANDBOX_PRODUCT_ID_YEARLY }}
+      POLAR_SANDBOX_PRODUCT_ID_LIFETIME: ${{ secrets.POLAR_SANDBOX_PRODUCT_ID_LIFETIME }}
+      E2E_BASE_URL: https://replay-chess-dev-replaychess007-1069.vercel.app
+      VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
+      # The e2e remote-database guard (apps/web/e2e/fixtures/remote-db-guard.ts): this job tests the deployed dev
+      # site and its Neon dev branch on purpose.
+      E2E_ALLOW_REMOTE_DB: "1"
+      DATABASE_URL: ${{ secrets.DEV_DATABASE_URL }}
+      DIRECT_URL: ${{ secrets.DEV_DATABASE_URL }}
+      HASH_PEPPER: ${{ secrets.DEV_HASH_PEPPER }}
+      E2E_TEST_TOKEN: ${{ secrets.E2E_TEST_TOKEN }}
+      NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: ${{ secrets.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY }}
+      CLERK_PUBLISHABLE_KEY: ${{ secrets.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY }}
+      CLERK_SECRET_KEY: ${{ secrets.CLERK_SECRET_KEY }}
+      E2E_USER_A_EMAIL: ${{ secrets.E2E_USER_A_EMAIL }}
+      E2E_USER_A_PASSWORD: ${{ secrets.E2E_USER_A_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v5
+        with: { ref: "${{ env.REF }}" }
+      - uses: pnpm/action-setup@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: "${{ env.NODE_VERSION }}", cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter web exec playwright install --with-deps chromium
+      - run: pnpm --filter @repo/db generate
+      - name: The provider's sandbox hosted checkout on the dev site
+        env:
+          E2E_SKIP_HEALTH: "1"
+        run: pnpm --filter web exec playwright test --project=chromium e2e/specs/checkout/provider-hosted.spec.ts
+      - if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: provider-hosted-report
+          path: apps/web/playwright-report/
+          retention-days: 14
+          if-no-files-found: ignore
+
+  weakness-recompute-check:
+    # P6 (phase-06 plan §12.4 "Nightly on dev", TE P6 / X2; WP8): pool user 24 is reset to `weak-member` on the Neon dev
+    # branch (real CC0 games, graded by the DEV worker: the first night re-grades them, later nights keep them while
+    # they are under 6 h old, else re-grade), TR-12 is called on the dev site as that user, and the snapshot the real dev
+    # worker writes within 2 minutes is compared with the one the repository's code computes from the same rows
+    # (apps/analysis-worker/scripts/nightly-weakness-check.ts: status, counts, headline, the metrics document without
+    # times; the baseline id). A difference fails the job and opens a `weakness-drift` issue. Never the production
+    # branch or site (the scripts refuse them). Secrets (owner; names only): DEV_DATABASE_URL (the persona tool),
+    # DEV_WORKER_DATABASE_URL (replay_worker on the dev branch: the check only reads), DEV_ANALYSIS_WORKER_URL and
+    # DEV_WEB_INTERNAL_API_SECRET (a ring holding ONLY the worker-only kid `webwk`, "webwk:<base64>": the persona
+    # tool's kick signs with it and nothing else; the web's `web` kid may emit every socket event to any room, so it
+    # never goes to this job; FIX-2, the step below refuses any other kid), DEV_HASH_PEPPER,
+    # CLERK_SECRET_KEY (development), VERCEL_AUTOMATION_BYPASS_SECRET.
+    runs-on: blacksmith-2vcpu-ubuntu-2404
+    timeout-minutes: 45
+    concurrency: { group: e2e-dev-shared, cancel-in-progress: false }
+    env:
+      CI: "1"
+      DEV_URL: https://replay-chess-dev-replaychess007-1069.vercel.app
+      POOL: "24"
+      DATABASE_URL: ${{ secrets.DEV_DATABASE_URL }}
+      DIRECT_URL: ${{ secrets.DEV_DATABASE_URL }}
+      WORKER_DATABASE_URL: ${{ secrets.DEV_WORKER_DATABASE_URL }}
+      ANALYSIS_WORKER_URL: ${{ secrets.DEV_ANALYSIS_WORKER_URL }}
+      INTERNAL_API_SECRET: ${{ secrets.DEV_WEB_INTERNAL_API_SECRET }}
+      HASH_PEPPER: ${{ secrets.DEV_HASH_PEPPER }}
+      CLERK_SECRET_KEY: ${{ secrets.CLERK_SECRET_KEY }}
+      VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
+    steps:
+      - uses: actions/checkout@v5
+        with: { ref: "${{ env.REF }}" }
+      - uses: pnpm/action-setup@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: "${{ env.NODE_VERSION }}", cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @repo/db generate
+      - name: The internal key ring holds only `webwk` (least privilege; prints kid names only, never a key)
+        run: |
+          kids="$(printf '%s' "$INTERNAL_API_SECRET" | tr ',' '\n' | cut -d: -f1 | sort -u | tr '\n' ' ')"
+          if [ "$kids" != "webwk " ]; then echo "DEV_WEB_INTERNAL_API_SECRET must hold only the kid webwk (found: $kids)"; exit 1; fi
+      - name: Reset pool user 24 to weak-member on the dev branch (the dev worker grades its games)
+        working-directory: apps/web
+        # The user's reference id goes to a runner-temp file (never the log): the check reads users by ref only, since
+        # replay_worker has no SELECT on users.email (FIX-1).
+        run: npx tsx scripts/dev/personas.ts --reset "$POOL" --persona weak-member --ref-out "$RUNNER_TEMP/weakness-check-user.ref"
+      - name: TR-12 on the dev site; the dev worker's snapshot against the repository's
+        working-directory: apps/analysis-worker
+        run: |
+          npx tsx scripts/nightly-weakness-check.ts --user "e2e-pool${POOL}+clerk_test@chessbattle.dev" \
+            --user-ref-file "$RUNNER_TEMP/weakness-check-user.ref" --base-url "$DEV_URL" \
+            --timeout-sec 120 --out "$GITHUB_WORKSPACE/weakness-check.json"
+      - if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: weakness-recompute-check
+          path: weakness-check.json
+          retention-days: 14
+          if-no-files-found: ignore
+      - name: A difference opens a weakness-drift issue
+        if: failure()
+        uses: actions/github-script@v8
+        with:
+          script: |
+            const fs = require("fs");
+            let report = {};
+            try { report = JSON.parse(fs.readFileSync(`${process.env.GITHUB_WORKSPACE}/weakness-check.json`, "utf8")); } catch {}
+            const title = "weakness-drift: the dev worker's snapshot differs from the repository's";
+            const { data: open } = await github.rest.search.issuesAndPullRequests({
+              q: `repo:${context.repo.owner}/${context.repo.repo} is:issue is:open in:title "weakness-drift"`,
+            });
+            if (open.total_count) return;
+            await github.rest.issues.create({
+              ...context.repo,
+              title,
+              labels: ["weakness-drift"],
+              body: [
+                `Nightly run ${context.runId} (${process.env.REF}). See docs/runbooks/weakness.md "Drift".`,
+                "```json",
+                JSON.stringify({ tr12: report.tr12, status: report.status, games: report.games, baseline: report.baseline, error: report.error, diffs: report.diffs }, null, 2),
+                "```",
+              ].join("\n"),
+            });

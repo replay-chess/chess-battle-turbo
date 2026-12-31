@@ -1,0 +1,16 @@
+{"t":"open","v":1,"at":1797374779588,"ref":"cmxpajbuer5s2c2ctkio1uvs9","startFen":"rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1","tc":{"i":180000,"inc":2000},"colors":{"w":"clqw6515d91xvxy5wbjznf50o","b":"csedbe4pbzrqog58v8y990gtl"},"studyS":0}
+{"t":"phase","at":1797374779588,"phase":"first_move","endsAt":1797374784588,"side":"w"}
+{"t":"pres","at":1797374779588,"side":"b","online":true}
+{"t":"phase","at":1797374779588,"phase":"first_move","endsAt":1797374784588,"side":"w"}
+{"t":"ply","n":1,"uci":"d2d4","san":"d4","clk":180000,"spent":0,"at":1797374779589}
+{"t":"phase","at":1797374779589,"phase":"first_move","endsAt":1797374784589,"side":"b"}
+{"t":"ply","n":2,"uci":"d7d5","san":"d5","clk":180000,"spent":0,"at":1797374779646}
+{"t":"phase","at":1797374779646,"phase":"playing"}
+{"t":"ply","n":3,"uci":"c2c4","san":"c4","clk":182000,"spent":0,"at":1797374779704}
+{"t":"ply","n":4,"uci":"e7e6","san":"e6","clk":182000,"spent":0,"at":1797374779762}
+{"t":"ply","n":5,"uci":"b1c3","san":"Nc3","clk":184000,"spent":0,"at":1797374779820}
+{"t":"ply","n":6,"uci":"g8f6","san":"Nf6","clk":184000,"spent":0,"at":1797374779882}
+{"t":"draw","at":1797374779883,"by":"w","ply":6}
+{"t":"drawx","at":1797374779944,"by":"b","canAt":10}
+{"t":"ply","n":7,"uci":"c1g5","san":"Bg5","clk":185951,"spent":49,"at":1797374780006}
+{"t":"ply","n":8,"uci":"f8e7","san":"Be7","clk":186000,"spent":0,"at":1797374780065}

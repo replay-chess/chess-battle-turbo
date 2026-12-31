@@ -1,29 +1,41 @@
+// POST /api/chess/join (legacy friend join, kept until P9; phase-02 plan §6.6.2, §7.2). The join is ONE conditional
+// statement (`joinLiveGame`): `status = 'WAITING_FOR_OPPONENT' AND "opponentId" IS NULL AND "creatorId" <> me`, it fills
+// the empty colour and its display snapshot, inserts the joiner's game_players row and completes the creator's. Two
+// concurrent joiners: exactly one wins; the other gets 409 conflict {reason: already_started} (play-a B13). The
+// legacy "not available" / "expired" / "own game" answers and the response shape are unchanged.
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import * as Sentry from "@sentry/nextjs";
+import { timeClassOf } from "@repo/db/games";
 import { prisma } from "@/lib/prisma";
 import { ValidationError } from "@/lib/errors/validation-error";
 import { requireSubscribedUser } from "@/lib/auth/require-subscription";
-import { logger } from "@/lib/sentry/logger";
+import { ratingFor } from "@/lib/games/start.server";
+import { logger } from "@/lib/logger";
 import { trackUserAction } from "@/lib/metrics";
+import { legacyMaintenanceResponse } from "@/lib/api/maintenance";
+import { alreadyInGameBody } from "@/lib/play/live-game";
+import { joinLegacyInvite } from "@/lib/games/legacy-join.server";
+import { emitGamesChanged } from "@/lib/games/complete-analysis.server";
 
 const joinGameSchema = z.object({
   gameReferenceId: z.string().min(1, "Game reference ID is required"),
 });
 
+const PLAYER_SELECT = { referenceId: true, name: true, profilePictureUrl: true, code: true } as const;
+
 async function validateAndFetchGame(gameReferenceId: string) {
   const game = await prisma.game.findUnique({
     where: { referenceId: gameReferenceId },
-    include: {
-      creator: {
-        select: {
-          id: true,
-          referenceId: true,
-          name: true,
-          profilePictureUrl: true,
-          code: true,
-        },
-      },
+    select: {
+      id: true,
+      referenceId: true,
+      status: true,
+      creatorId: true,
+      expiresAt: true,
+      gameData: true,
+      initialTimeSeconds: true,
+      incrementSeconds: true,
     },
   });
 
@@ -52,6 +64,9 @@ async function validateAndFetchGame(gameReferenceId: string) {
 }
 
 export async function POST(request: NextRequest) {
+  // P11 (phase-11 plan §7.3, D10): no new pairing during an `online`/`all` maintenance window → 503 maintenance.
+  const down = await legacyMaintenanceResponse(request, "/api/chess/join");
+  if (down) return down;
   try {
     // 1. Authenticate user via Clerk session and require an active Player plan
     const gate = await requireSubscribedUser(request);
@@ -78,33 +93,54 @@ export async function POST(request: NextRequest) {
         throw new ValidationError("You cannot join your own game", 400);
       }
 
-      // 5. Update game - set opponent and change status to IN_PROGRESS
-      const updatedGame = await prisma.game.update({
-        where: { id: game.id },
-        data: {
-          opponentId: opponent.id,
-          status: "IN_PROGRESS",
-          startedAt: new Date(),
-        },
-        include: {
-          creator: {
-            select: {
-              referenceId: true,
-              name: true,
-              profilePictureUrl: true,
-              code: true,
-            },
-          },
-          opponent: {
-            select: {
-              referenceId: true,
-              name: true,
-              profilePictureUrl: true,
-              code: true,
-            },
-          },
+      // 5. Conditional join: fills the empty colour, the display snapshot and both game_players rows
+      const profile = await prisma.chessComProfile.findUnique({
+        where: { userId: opponent.id },
+        select: { bulletRating: true, blitzRating: true, rapidRating: true },
+      });
+      const timeClass = timeClassOf({ initialSeconds: game.initialTimeSeconds, incrementSeconds: game.incrementSeconds });
+      // One live game per player (fix-b, staging M7): locks, busy checks and the conditional join in one transaction.
+      const outcome = await joinLegacyInvite(prisma, {
+        gameId: game.id,
+        creatorId: game.creatorId,
+        ref: game.referenceId,
+        me: { userId: opponent.id, name: opponent.name, rating: ratingFor(profile, timeClass) },
+      });
+      if (outcome.kind === "busy") {
+        return NextResponse.json(
+          outcome.who === "me" ? alreadyInGameBody(outcome.gameRef) : alreadyInGameBody(null, "Your friend is in another game right now. Try again when it ends."),
+          { status: 409 },
+        );
+      }
+      const joined = outcome.kind === "joined" ? outcome.game : null;
+      if (!joined) {
+        return NextResponse.json(
+          { error: "This game has already started.", code: "conflict", details: { reason: "already_started" } },
+          { status: 409 }
+        );
+      }
+
+      const updatedGame = await prisma.game.findUnique({
+        where: { id: joined.id },
+        select: {
+          referenceId: true,
+          status: true,
+          initialTimeSeconds: true,
+          incrementSeconds: true,
+          startedAt: true,
+          expiresAt: true,
+          createdAt: true,
+          creator: { select: PLAYER_SELECT },
+          opponent: { select: PLAYER_SELECT },
         },
       });
+      if (!updatedGame) throw new ValidationError("Game not found", 404);
+      // fix-r14 item 2: both players' live game changed, and the socket's stale clock learns of a friend game that may
+      // never be opened there (it is cancelled 30 min after the join if the friend never connects). Never rejects.
+      await emitGamesChanged(
+        [updatedGame.creator?.referenceId, updatedGame.opponent?.referenceId].filter((r): r is string => Boolean(r)),
+        updatedGame.referenceId,
+      );
 
       // 6. Return success response
       return NextResponse.json(
@@ -175,7 +211,6 @@ export async function POST(request: NextRequest) {
     return NextResponse.json(
       {
         error: "Failed to join game",
-        details: error instanceof Error ? error.message : "Unknown error",
       },
       { status: 500 }
     );

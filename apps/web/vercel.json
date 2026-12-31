@@ -1,0 +1,29 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "regions": ["iad1"],
+  "git": {
+    "deploymentEnabled": {
+      "main": false
+    }
+  },
+  "crons": [
+    {
+      "path": "/api/cron/daily",
+      "schedule": "0 4 * * *"
+    }
+  ],
+  "functions": {
+    "app/api/coach/messages/route.ts": {
+      "maxDuration": 60,
+      "supportsCancellation": true
+    },
+    "app/api/coach/messages/[ref]/retry/route.ts": {
+      "maxDuration": 60,
+      "supportsCancellation": true
+    },
+    "app/api/me/games/export.pgn/route.ts": {
+      "maxDuration": 30,
+      "supportsCancellation": true
+    }
+  }
+}

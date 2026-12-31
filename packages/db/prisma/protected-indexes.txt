@@ -1,0 +1,70 @@
+# Indexes created by hand-written SQL in a migration (Prisma does not model them: partial indexes, expression
+# indexes). scripts/db/check-drift.ts ignores a `DROP INDEX` of these names in the migrate diff; any other
+# difference fails the check. One name per line. Later phases append their names here (there is no
+# protected-indexes.json). Never recreate the database with `prisma db push`: it would drop these indexes.
+
+# M2 (P2, phase-02 plan 6.3)
+games_white_player_idx
+games_black_player_idx
+games_rematch_of_idx
+games_open_idx
+
+# M3 (P3, phase-03 plan 6.3)
+jobs_ready_idx
+jobs_running_idx
+jobs_finished_idx
+openings_epd_idx
+shares_owner_idx
+shares_expires_idx
+shares_game_idx
+
+# m4s (P4 stage B, D2): the rows an unlink with "delete games" marked for the purge (partial, so raw SQL).
+game_players_purge_marked_idx
+
+# M4 (P4, phase-04 plan 6.2, 6.3). games_source_externalId_key is a Prisma @@unique (M2), so it is not listed.
+game_players_linked_account_idx
+linked_accounts_verified_key
+linked_accounts_autosync_idx
+import_runs_one_active
+import_runs_waiting_idx
+
+# M5 (P5, phase-05 plan 6.5). The other M5 indexes are Prisma @@unique / @@index rows, so they are not listed.
+training_attempts_puzzle_idx
+
+# M6 (P6, phase-06 plan 6.2): the member's active jobs (partial, so raw SQL).
+jobs_user_active_idx
+
+# M7 (P7, phase-07 plan 6.2). The other M7 indexes are Prisma @@unique / @@index rows, so they are not listed.
+coach_messages_streaming_key
+coach_messages_user_client_key
+coach_threads_game_idx
+coach_messages_created_brin
+
+# M8 (P8, phase-08 plan 6.2). The slug / lesson indexes are Prisma @unique / @@index rows, so they are not listed.
+chess_positions_practice_idx
+chess_positions_featured_recent_idx
+
+# M9 (P9, phase-09 plan 6.3). challenges_code_key, challenges_gameId_key and challenges_creatorId_status_idx are Prisma
+# @unique / @@index rows, so they are not listed.
+challenges_open_idx
+user_settings_reminder_idx
+game_players_h2h_idx
+shares_owner_created_idx
+
+# M10 (P10, phase-10 plan 6.4). The Prisma @unique / @@index rows (users_usernameKey_key, notifications_dedupeKey_key,
+# user_milestones_*, push_subscriptions_*, data_export_jobs_userId_requestedAt_idx, …) are not listed.
+# user_settings_reminder_idx is M9's (listed above); M10 re-states it with IF NOT EXISTS.
+users_username_prefix_idx
+notifications_pending_idx
+account_deletions_open_idx
+users_billing_reconcile_idx
+users_trial_ending_idx
+data_export_jobs_ready_idx
+reports_reported_user_idx
+
+# M12 (P12, phase-12 plan 6.2). tournaments_slug_key, tournaments_inviteCode_key,
+# tournaments_visibility_status_scheduledStartAt_idx, tournament_participants_rank_idx and chess_positions_status_idx are
+# Prisma @unique / @@index rows, so they are not listed.
+games_tournament_live_idx
+game_players_tournament_idx
+tournaments_finished_idx

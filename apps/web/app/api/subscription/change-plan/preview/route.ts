@@ -1,17 +1,25 @@
+// BIL-8 `POST /api/subscription/change-plan/preview` (phase-10 plan §7.1, §8.3). The billing provider has no exact
+// proration preview (`capabilities.planChangePreview` false), so neither handler asks it for one. With `account-v3` on:
+// route() answering `{preview: null, change, estimate}` — the local estimate (proration-estimate.ts) for an upgrade
+// charged now, null for a downgrade or a trial switch (nothing today): the modal's `preview_unavailable` path. With it
+// off: the legacy handler below, whose `PlanChangePreview` body is built from the same estimate and marked
+// `estimate: true`. Read-only at the provider (one subscription read, for ownership and the period).
+import { accountEndpoints } from "@repo/contracts/http/registry"
+import { route } from "@/lib/api/route"
+import { withAccountV3 } from "@/lib/billing/account-v3-route"
+import { actionDeps, previewPlanChange, upgradeEstimate } from "@/lib/billing/membership-actions.server"
+import { accountV3Gate } from "@/lib/services/profile"
+import { isSubscriptionInTrial } from "@/lib/billing/trial-rules"
 import { NextRequest, NextResponse } from "next/server"
-import { auth } from "@clerk/nextjs/server"
 import { z } from "zod"
-import { dodo } from "@/lib/dodo"
-import { PLAN_KEYS, resolvePlanFromProductId } from "@/lib/billing/plans"
+import { BILLING_PLANS, PLAN_KEYS } from "@/lib/billing/plans"
 import { getProductCatalog } from "@/lib/billing/products"
 import {
   decidePlanChange,
+  estimatedPlanChangePreview,
   isPlanChangeRejection,
-  mapPlanChangePreview,
 } from "@/lib/billing/subscription-action-rules"
 import {
-  buildChangePlanParams,
-  describeDodoError,
   errorResponse,
   getOwnedSubscription,
 } from "@/lib/billing/subscription-actions"
@@ -24,7 +32,9 @@ const previewBodySchema = z.object({
  * POST: what a plan change would cost right now, without applying it. The
  * upgrade modal shows this before the member confirms.
  */
-export async function POST(req: NextRequest) {
+async function legacyPOST(req: NextRequest) {
+  // Loaded on call (the P10 route() handler next to it must stay importable under plain Node in the int tests).
+  const { auth } = await import("@clerk/nextjs/server")
   const { userId } = await auth()
   if (!userId) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
@@ -52,6 +62,7 @@ export async function POST(req: NextRequest) {
     owned.planKey,
     owned.subscription.status,
     parsed.data.plan,
+    { inTrial: isSubscriptionInTrial(owned.subscription) },
   )
   if (isPlanChangeRejection(decision)) {
     return NextResponse.json(
@@ -60,25 +71,30 @@ export async function POST(req: NextRequest) {
     )
   }
 
-  try {
-    const raw = await dodo.subscriptions.previewChangePlan(
-      owned.subscription.subscription_id,
-      buildChangePlanParams(decision),
-    )
-    const catalog = getProductCatalog()
-    const preview = mapPlanChangePreview(raw, (productId) => {
-      const resolved = resolvePlanFromProductId(productId, catalog)
-      return {
-        planKey: resolved?.planKey ?? null,
-        interval: resolved?.interval ?? null,
-        priceCents: resolved?.priceCents ?? null,
-      }
-    })
-    return NextResponse.json({
-      ...preview,
-      change: { target: decision.target, kind: decision.kind, effectiveAt: decision.effectiveAt },
-    })
-  } catch (err) {
-    return errorResponse(describeDodoError(err, "preview the plan change"))
-  }
+  const now = new Date()
+  const estimate = upgradeEstimate(owned, decision, now)
+  const target = BILLING_PLANS[decision.target]
+  const preview = estimatedPlanChangePreview({
+    change: decision,
+    target: {
+      productId: getProductCatalog()[decision.target] ?? null,
+      planKey: decision.target,
+      interval: target.interval,
+      priceCents: target.priceCents,
+    },
+    estimateCents: estimate?.amountCents ?? null,
+    periodEnd: owned.subscription.currentPeriodEnd,
+    now,
+  })
+  return NextResponse.json({
+    ...preview,
+    change: { target: decision.target, kind: decision.kind, effectiveAt: decision.effectiveAt },
+  })
 }
+
+const p10POST = route({ ...accountEndpoints.subscriptionChangePlanPreview, gate: accountV3Gate }, async (ctx) => {
+  const out = await previewPlanChange(ctx.viewer!, ctx.body.plan, await actionDeps(ctx.now))
+  return { preview: null, change: out.change, estimate: out.estimate }
+})
+
+export const POST = withAccountV3(p10POST, legacyPOST)

@@ -1,16 +1,18 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
-  ACTIVATION_POLL_ATTEMPTS,
-  ACTIVATION_POLL_MS,
+  leaveActivation,
   SUBSCRIPTION_REQUIRED_CODE,
+  SESSION_RELOAD_CAP_MS,
   checkoutReturnPath,
   isEntitledClient,
+  isSubscriptionRequiredBody,
   isSubscriptionRequiredResponse,
+  reloadClerkSession,
   needsPaymentUpdate,
   paywallUrl,
+  pricingCheckoutReturnPath,
   stripCheckoutParams,
-  waitForEntitlement,
 } from "./client";
 
 describe("paywallUrl", () => {
@@ -30,8 +32,8 @@ describe("paywallUrl", () => {
 });
 
 describe("checkoutReturnPath", () => {
-  it("routes the return through /pricing with the gated path as redirect_url", () => {
-    assert.equal(checkoutReturnPath("/play"), "/pricing?redirect_url=%2Fplay");
+  it("routes the return through /checkout/activating with the gated path as redirect_url", () => {
+    assert.equal(checkoutReturnPath("/play"), "/checkout/activating?redirect_url=%2Fplay");
   });
 
   it("does not carry the paywall reason, so the return shows no paywall banner", () => {
@@ -52,11 +54,27 @@ describe("checkoutReturnPath", () => {
   });
 });
 
+describe("pricingCheckoutReturnPath", () => {
+  it("keeps the page's redirect_url", () => {
+    assert.equal(pricingCheckoutReturnPath("/game/abc", "/pricing?reason=required&redirect_url=%2Fgame%2Fabc"), "/checkout/activating?redirect_url=%2Fgame%2Fabc");
+  });
+  it("regression: D15 — a bare /pricing returns to /pricing through the activation page", () => {
+    assert.equal(pricingCheckoutReturnPath(null, "/pricing"), "/checkout/activating?redirect_url=%2Fpricing");
+    assert.equal(pricingCheckoutReturnPath(null, "/pricing?plan=yearly"), `/checkout/activating?redirect_url=${encodeURIComponent("/pricing?plan=yearly")}`);
+  });
+  it("drops the checkout-return fields and an unsafe redirect_url from the page's own path", () => {
+    assert.equal(
+      pricingCheckoutReturnPath(null, "/pricing?checkout=success&status=active&redirect_url=https%3A%2F%2Fevil.example&plan=yearly"),
+      `/checkout/activating?redirect_url=${encodeURIComponent("/pricing?plan=yearly")}`,
+    );
+  });
+});
+
 describe("stripCheckoutParams", () => {
-  it("removes the checkout flag and everything Dodo appends", () => {
+  it("removes the checkout flag and everything a checkout return appends", () => {
     assert.equal(
       stripCheckoutParams(
-        "/play?checkout=success&status=active&subscription_id=sub_1&session_id=cs_1&email=a%40b.c",
+        "/play?checkout=success&checkout_id=co_1&status=active&subscription_id=sub_1&session_id=cs_1&email=a%40b.c",
       ),
       "/play",
     );
@@ -80,90 +98,27 @@ describe("stripCheckoutParams", () => {
   });
 });
 
-describe("waitForEntitlement", () => {
-  const noWait = async () => {};
-
-  it("exports the activation schedule shared by every checkout return", () => {
-    assert.equal(ACTIVATION_POLL_MS, 2000);
-    assert.equal(ACTIVATION_POLL_ATTEMPTS, 6);
+describe("activation helpers (phase 4: the poll moved to /checkout/activating)", () => {
+  it("no client poll is exported any more (lib/billing/useActivation.ts owns the schedule)", async () => {
+    const mod = (await import("./client")) as Record<string, unknown>;
+    for (const gone of ["waitForEntitlement", "ACTIVATION_POLL_MS", "ACTIVATION_POLL_ATTEMPTS"]) assert.equal(mod[gone], undefined, gone);
   });
 
-  it("resolves true as soon as a refresh shows entitlement", async () => {
-    let refreshes = 0;
-    const entitled = await waitForEntitlement({
-      refresh: async () => {
-        refreshes += 1;
-      },
-      isEntitled: () => refreshes >= 3,
-      wait: noWait,
-    });
-    assert.equal(entitled, true);
-    assert.equal(refreshes, 3);
+  it("caps the Clerk session reload at 5 s", () => {
+    assert.equal(SESSION_RELOAD_CAP_MS, 5000);
   });
 
-  it("gives up after the configured attempts when entitlement never appears", async () => {
-    let refreshes = 0;
-    const waits: number[] = [];
-    const entitled = await waitForEntitlement({
-      refresh: async () => {
-        refreshes += 1;
-      },
-      isEntitled: () => false,
-      attempts: 3,
-      intervalMs: 50,
-      wait: async (ms) => {
-        waits.push(ms);
-      },
-    });
-    assert.equal(entitled, false);
-    assert.equal(refreshes, 4);
-    assert.deepEqual(waits, [50, 50, 50]);
+  it("reloadClerkSession is a no-op without a browser", async () => {
+    await reloadClerkSession();
   });
+});
 
-  it("stops polling once cancelled and reports false", async () => {
-    let refreshes = 0;
-    let cancelled = false;
-    const entitled = await waitForEntitlement({
-      refresh: async () => {
-        refreshes += 1;
-      },
-      isEntitled: () => true,
-      isCancelled: () => cancelled,
-      wait: async () => {
-        cancelled = true;
-      },
-    });
-    // Entitled after the first refresh, so it never needed to wait.
-    assert.equal(entitled, true);
-    assert.equal(refreshes, 1);
-
-    refreshes = 0;
-    cancelled = false;
-    const abandoned = await waitForEntitlement({
-      refresh: async () => {
-        refreshes += 1;
-      },
-      isEntitled: () => false,
-      isCancelled: () => cancelled,
-      wait: async () => {
-        cancelled = true;
-      },
-    });
-    assert.equal(abandoned, false);
-    assert.equal(refreshes, 1);
-  });
-
-  it("does not swallow a refresh that rejects", async () => {
-    await assert.rejects(
-      waitForEntitlement({
-        refresh: async () => {
-          throw new Error("network");
-        },
-        isEntitled: () => false,
-        wait: noWait,
-      }),
-      /network/,
-    );
+describe("leaveActivation", () => {
+  it("leaves with a document navigation (a client push raced Clerk's refresh after the session reload)", () => {
+    const assigned: string[] = [];
+    leaveActivation("/onboarding/done", { location: { assign: (u: string | URL) => assigned.push(String(u)) } });
+    assert.deepEqual(assigned, ["/onboarding/done"]);
+    assert.doesNotThrow(() => leaveActivation("/onboarding/done", undefined));
   });
 });
 
@@ -247,6 +202,20 @@ describe("isSubscriptionRequiredResponse", () => {
     assert.equal(await isSubscriptionRequiredResponse(json({ error: "nope" }, 400)), false);
     assert.equal(await isSubscriptionRequiredResponse(json({ success: true }, 200)), false);
     assert.equal(await isSubscriptionRequiredResponse(new Response("boom", { status: 500 })), false);
+  });
+
+  it("recognises the envelope's error.code (route() bodies)", async () => {
+    const res = json({ error: { code: SUBSCRIPTION_REQUIRED_CODE, message: "Members only" } }, 403);
+    assert.equal(await isSubscriptionRequiredResponse(res), true);
+  });
+
+  it("isSubscriptionRequiredBody reads both shapes and nothing else", () => {
+    assert.equal(isSubscriptionRequiredBody({ code: SUBSCRIPTION_REQUIRED_CODE }), true);
+    assert.equal(isSubscriptionRequiredBody({ error: { code: SUBSCRIPTION_REQUIRED_CODE } }), true);
+    assert.equal(isSubscriptionRequiredBody({ error: { code: "rate_limited" } }), false);
+    assert.equal(isSubscriptionRequiredBody({ error: SUBSCRIPTION_REQUIRED_CODE }), false);
+    assert.equal(isSubscriptionRequiredBody(null), false);
+    assert.equal(isSubscriptionRequiredBody("subscription_required"), false);
   });
 
   it("leaves the body readable for the caller", async () => {

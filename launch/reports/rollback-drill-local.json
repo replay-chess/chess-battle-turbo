@@ -1,0 +1,176 @@
+{
+  "rehearsal": "drill-local",
+  "label": "rollback-drill-local",
+  "at": "2026-12-19T10:00:11Z",
+  "mode": "rollback-drill",
+  "data": "synthetic",
+  "result": "pass",
+  "ok": true,
+  "durationMs": 10353,
+  "steps": [
+    {
+      "id": "r4-worker-stop",
+      "window": null,
+      "status": "ok",
+      "ok": true,
+      "startedAt": "2026-12-19T10:00:01Z",
+      "durationMs": 453,
+      "rc": 0,
+      "detail": "worker-stop hook rc 0"
+    },
+    {
+      "id": "r4-corrupt",
+      "window": null,
+      "status": "ok",
+      "ok": true,
+      "startedAt": "2026-12-19T10:00:02Z",
+      "durationMs": 43,
+      "rc": null,
+      "detail": "deleted 25 game_players and 5 linked_accounts rows",
+      "counts": {
+        "gamePlayers": 25,
+        "linkedAccounts": 5
+      }
+    },
+    {
+      "id": "r4-detect",
+      "window": null,
+      "status": "ok",
+      "ok": true,
+      "startedAt": "2026-12-19T10:00:02Z",
+      "durationMs": 749,
+      "rc": 1,
+      "detail": "FAIL 2 failure(s): upgraded:game_players_per_member_side, upgraded:chesscom_links_plus_invalid_eq_profiles (324 ms report (a path outside the repository)"
+    },
+    {
+      "id": "r4-restore",
+      "window": null,
+      "status": "ok",
+      "ok": true,
+      "startedAt": "2026-12-19T10:00:02Z",
+      "durationMs": 726,
+      "rc": null,
+      "detail": "restored from postlaunch in 706 ms",
+      "counts": {
+        "restoreMs": 706,
+        "budgetMs": 600000
+      }
+    },
+    {
+      "id": "r4-verify",
+      "window": null,
+      "status": "ok",
+      "ok": true,
+      "startedAt": "2026-12-19T10:00:03Z",
+      "durationMs": 731,
+      "rc": 0,
+      "detail": "PASS 0 failure(s) (272 ms report (a path outside the repository)"
+    },
+    {
+      "id": "r4-check-grants",
+      "window": null,
+      "status": "ok",
+      "ok": true,
+      "startedAt": "2026-12-19T10:00:04Z",
+      "durationMs": 437,
+      "rc": 0,
+      "detail": "check-grants: ok (no missing, no extra privilege no runtime role owns an object or has CREATE)"
+    },
+    {
+      "id": "r4-redeploy",
+      "window": null,
+      "status": "ok",
+      "ok": true,
+      "startedAt": "2026-12-19T10:00:04Z",
+      "durationMs": 4850,
+      "rc": null,
+      "detail": "future QUEUED rows: HOUSEKEEPING 1, BACKUP 1",
+      "counts": {
+        "housekeeping": 1,
+        "backup": 1
+      }
+    },
+    {
+      "id": "r0-abort",
+      "window": null,
+      "status": "ok",
+      "ok": true,
+      "startedAt": "2026-12-19T10:00:09Z",
+      "durationMs": 460,
+      "rc": 0,
+      "detail": "worker-stop hook rc 0"
+    },
+    {
+      "id": "r0-old-untouched",
+      "window": null,
+      "status": "ok",
+      "ok": true,
+      "startedAt": "2026-12-19T10:00:10Z",
+      "durationMs": 56,
+      "rc": null,
+      "detail": "11 tables unchanged",
+      "counts": {
+        "tables": 11,
+        "changed": 0
+      }
+    },
+    {
+      "id": "r0-restore",
+      "window": null,
+      "status": "ok",
+      "ok": true,
+      "startedAt": "2026-12-19T10:00:10Z",
+      "durationMs": 219,
+      "rc": null,
+      "detail": "restored from prelaunch in 202 ms",
+      "counts": {
+        "restoreMs": 202,
+        "budgetMs": 600000
+      }
+    },
+    {
+      "id": "r0-target-check",
+      "window": null,
+      "status": "ok",
+      "ok": true,
+      "startedAt": "2026-12-19T10:00:10Z",
+      "durationMs": 478,
+      "rc": 0,
+      "detail": "target check: ok"
+    },
+    {
+      "id": "r0-retry",
+      "window": null,
+      "status": "ok",
+      "ok": true,
+      "startedAt": "2026-12-19T10:00:10Z",
+      "durationMs": 1148,
+      "rc": 0,
+      "detail": "retry: restore ok, verify-counts restored rc 0"
+    }
+  ],
+  "drills": [
+    {
+      "id": "R4",
+      "durationMs": 7989,
+      "budgetMs": 3600000,
+      "withinBudget": true,
+      "restoreMs": 726,
+      "ok": true
+    },
+    {
+      "id": "R0",
+      "durationMs": 516,
+      "budgetMs": 120000,
+      "withinBudget": true,
+      "ok": true
+    },
+    {
+      "id": "D-neon",
+      "durationMs": 697,
+      "budgetMs": 600000,
+      "withinBudget": true,
+      "ok": true
+    }
+  ]
+}

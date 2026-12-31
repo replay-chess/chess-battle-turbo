@@ -1,0 +1,122 @@
+{
+  "tag": "local-f2ac48ad",
+  "journalVersion": 1,
+  "capturedFromCommit": "f2ac48ad492dcce2fd6a099511bcfed5d5de8383",
+  "capturedAt": "2026-12-15T22:46:21.237Z",
+  "generatedLocally": true,
+  "games": [
+    {
+      "file": "midgame-no-checkpoint.ndjson",
+      "what": "8 plies of a 5+0 game, none checkpointed (the journal is longer than the row)",
+      "startingFen": null,
+      "initialTimeSeconds": 300,
+      "incrementSeconds": 0,
+      "lineTypes": [
+        "open",
+        "phase",
+        "ply",
+        "pres"
+      ],
+      "moves": [
+        "e2e4",
+        "e7e5",
+        "g1f3",
+        "b8c6",
+        "f1b5",
+        "a7a6",
+        "b5a4",
+        "g8f6"
+      ],
+      "end": "crash",
+      "expect": {
+        "restore": "journal"
+      }
+    },
+    {
+      "file": "draw-declined-increment.ndjson",
+      "what": "a 3+2 game: 6 plies, a draw offer declined (cooldown lines), 2 more plies",
+      "startingFen": null,
+      "initialTimeSeconds": 180,
+      "incrementSeconds": 2,
+      "lineTypes": [
+        "draw",
+        "drawx",
+        "open",
+        "phase",
+        "ply",
+        "pres"
+      ],
+      "moves": [
+        "d2d4",
+        "d7d5",
+        "c2c4",
+        "e7e6",
+        "b1c3",
+        "g8f6",
+        "c1g5",
+        "f8e7"
+      ],
+      "end": "crash",
+      "expect": {
+        "restore": "journal"
+      }
+    },
+    {
+      "file": "mate-before-the-finish-write.ndjson",
+      "what": "fool's mate: the journal holds the end line; the reader must finish the game at boot",
+      "startingFen": null,
+      "initialTimeSeconds": 300,
+      "incrementSeconds": 0,
+      "lineTypes": [
+        "end",
+        "flushed",
+        "open",
+        "phase",
+        "ply",
+        "pres"
+      ],
+      "moves": [
+        "f2f3",
+        "e7e5",
+        "g2g4",
+        "d8h4"
+      ],
+      "end": "crash",
+      "expect": {
+        "restore": "finished",
+        "endMethod": "CHECKMATE"
+      }
+    },
+    {
+      "file": "drained-for-deploy.ndjson",
+      "what": "the deploy path: 10 plies of a 10+5 game, then the SIGTERM drain (clocks frozen: a freeze line, the row flushed)",
+      "startingFen": null,
+      "initialTimeSeconds": 600,
+      "incrementSeconds": 5,
+      "lineTypes": [
+        "flushed",
+        "freeze",
+        "open",
+        "phase",
+        "ply",
+        "pres"
+      ],
+      "moves": [
+        "c2c4",
+        "e7e5",
+        "b1c3",
+        "g8f6",
+        "g2g3",
+        "d7d5",
+        "c4d5",
+        "f6d5",
+        "f1g2",
+        "d5b6"
+      ],
+      "end": "drain",
+      "expect": {
+        "restore": "journal"
+      }
+    }
+  ]
+}

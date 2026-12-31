@@ -1,0 +1,18 @@
+/*
+ * S11 opening drill on phones (phase-08 plan S11 P/A: progress and status sit directly under the board). BoardStage's
+ * stack mode keeps 64 px for the aside, and none on a stage ≤ 620 px tall (its 150 % rule), which left the progress
+ * label "0 of 5 White moves" half under the button bar at 393×659 (FIX-2, round-2 R2-3). The drill keeps 72 px for the
+ * panel's padding, the progress bar and its label, never shrinking the board below the 220 px floor (DS README). Scoped to the drill's stage
+ * (`.rc-learn-s11`); one class more specific than board-stage.css's stack rule, inside the same container condition.
+ */
+@layer components {
+  @container rc-stage ((orientation: portrait) or (width < 590px)) and (width < 600px) {
+    .rc-learn-s11 .rc-stage__in {
+      --rc-board: min(
+        100cqw,
+        var(--rc-board-max),
+        max(220px, 100cqh - var(--rc-bars) - var(--rc-foot) - 72px)
+      );
+    }
+  }
+}

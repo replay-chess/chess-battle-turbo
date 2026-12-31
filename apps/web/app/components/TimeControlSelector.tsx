@@ -4,6 +4,7 @@ import React, { useState } from "react";
 import { cn } from "@/lib/utils";
 import { ChevronDown, ChevronUp } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
+import { poolOf, timeClassOf, type Pool } from "@repo/game-core/rules/timeClass";
 
 type TimeControl = {
   display: string;
@@ -12,12 +13,35 @@ type TimeControl = {
 };
 
 type GameMode = {
-  name: string;
+  name: Pool;
   icon: React.ReactNode;
   controls: TimeControl[];
 };
 
-const gameModes: GameMode[] = [
+/**
+ * The legacy picker's time controls. Each one's group is the shared classification (game-core `timeClassOf` +
+ * `poolOf`, plan 8.11: estimated = initial + 40 × increment; Bullet < 3 min, Blitz < 8 min, Rapid (incl. 30+0) above),
+ * the same one the game header, the review and the v3 hub use. Before, the groups were hand-written and 5 | 5 (estimated
+ * 8:20) sat under Blitz while its review said Rapid (staging F3).
+ */
+const CONTROLS: readonly TimeControl[] = [
+  { display: "1 min", time: 60, increment: 0 },
+  { display: "1 | 1", time: 60, increment: 1 },
+  { display: "2 | 1", time: 120, increment: 1 },
+  { display: "3 min", time: 180, increment: 0 },
+  { display: "3 | 2", time: 180, increment: 2 },
+  { display: "5 | 5", time: 300, increment: 5 },
+  { display: "10 min", time: 600, increment: 0 },
+  { display: "15 | 10", time: 900, increment: 10 },
+  { display: "30 min", time: 1800, increment: 0 },
+];
+
+/** The group label of a time control (Bullet, Blitz or Rapid). */
+export function timeControlGroup(time: number, increment: number): Pool {
+  return poolOf(timeClassOf({ initialSeconds: time, incrementSeconds: increment })) ?? "Rapid";
+}
+
+const GROUPS: Omit<GameMode, "controls">[] = [
   {
     name: "Bullet",
     icon: (
@@ -28,11 +52,6 @@ const gameModes: GameMode[] = [
         />
       </svg>
     ),
-    controls: [
-      { display: "1 min", time: 60, increment: 0 },
-      { display: "1 | 1", time: 60, increment: 1 },
-      { display: "2 | 1", time: 120, increment: 1 },
-    ],
   },
   {
     name: "Blitz",
@@ -44,11 +63,6 @@ const gameModes: GameMode[] = [
         />
       </svg>
     ),
-    controls: [
-      { display: "3 min", time: 180, increment: 0 },
-      { display: "3 | 2", time: 180, increment: 2 },
-      { display: "5 | 5", time: 300, increment: 5 },
-    ],
   },
   {
     name: "Rapid",
@@ -60,13 +74,10 @@ const gameModes: GameMode[] = [
         />
       </svg>
     ),
-    controls: [
-      { display: "10 min", time: 600, increment: 0 },
-      { display: "15 | 10", time: 900, increment: 10 },
-      { display: "30 min", time: 1800, increment: 0 },
-    ],
   },
 ];
+
+const gameModes: GameMode[] = GROUPS.map((g) => ({ ...g, controls: CONTROLS.filter((c) => timeControlGroup(c.time, c.increment) === g.name) }));
 
 export type TimeControlValue = {
   mode: string;
@@ -83,8 +94,10 @@ type TimeControlSelectorProps = {
 export default function TimeControlSelector({ value, onChange }: TimeControlSelectorProps) {
   const [isExpanded, setIsExpanded] = useState(false);
 
+  // The shown group comes from the time control itself (callers' `mode` defaults may predate the shared rule).
+  const group = timeControlGroup(value.time, value.increment);
   const getCurrentModeIcon = () => {
-    const mode = gameModes.find((m) => m.name === value.mode);
+    const mode = gameModes.find((m) => m.name === group);
     return mode?.icon || null;
   };
 
@@ -111,7 +124,7 @@ export default function TimeControlSelector({ value, onChange }: TimeControlSele
             style={{ fontFamily: "'Geist', sans-serif" }}
             className="text-cb-text-muted text-sm"
           >
-            {value.mode}
+            {group}
           </span>
         </div>
         {isExpanded ? (
@@ -144,7 +157,7 @@ export default function TimeControlSelector({ value, onChange }: TimeControlSele
                 </div>
                 <div className="flex gap-2">
                   {mode.controls.map((control) => {
-                    const isSelected = value.mode === mode.name && value.control === control.display;
+                    const isSelected = value.time === control.time && value.increment === control.increment;
                     return (
                       <button
                         key={control.display}

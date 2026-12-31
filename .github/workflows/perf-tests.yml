@@ -2,20 +2,34 @@ name: Performance Tests
 
 on:
   workflow_dispatch:
+    inputs:
+      suite:
+        description: "me = GET /api/me against the dev deployment (phase-01 plan §9.7); boot-cold = 50 first visits to an idle dev deployment (phase-13 plan §9.5; dispatch after 10 idle minutes); legacy = the retired perf-environment game scenarios (needs PERF_DATABASE_URL; the EC2 perf environment is gone, P13-D24)"
+        type: choice
+        options: [me, boot-cold, legacy]
+        default: me
+      web_app_url:
+        description: "me only: deployment to test (never production)"
+        default: https://replay-chess-dev-replaychess007-1069.vercel.app
 
 jobs:
   perf:
-    runs-on: ubuntu-latest
+    if: inputs.suite == 'legacy'
+    runs-on: blacksmith-4vcpu-ubuntu-2404
     timeout-minutes: 45
+    env:
+      # k6 reads system env into __ENV: the scenarios send it as x-perf-token (plan H9; the server
+      # ignores PERF_AUTH_BYPASS without a matching PERF_TOKEN and with test hooks off).
+      PERF_TOKEN: ${{ secrets.PERF_TOKEN }}
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@v5
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
-          node-version: 22
+          node-version: 24
           cache: pnpm
 
       - name: Install k6
@@ -162,7 +176,7 @@ jobs:
 
       - name: Upload results as artifact
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: perf-results-${{ github.sha }}
           path: |
@@ -191,3 +205,131 @@ jobs:
             exit 1
           fi
           echo "All perf thresholds passed!"
+
+  # GET /api/me (phase-01 plan §9.1, §9.7, §12.8): 20 VUs × 2 min, then 1 min of If-None-Match.
+  # Thresholds: me p95 < 150 ms (abortOnFail), checks > 99 %, 304 rate > 95 %. The JSON summary is uploaded as
+  # perf/results/p01-me-<sha>.json; commit it to perf/results/ (the workflow cannot write to the repo), and
+  # perf/compare.ts compares it with the previous phase's file.
+  # Secrets: CLERK_SECRET_KEY (Clerk DEVELOPMENT instance: sessions are minted through its Backend API),
+  # E2E_USER_A..D_EMAIL (existing dev users), VERCEL_AUTOMATION_BYPASS_SECRET (after Q-16, optional).
+  me:
+    if: inputs.suite == 'me'
+    runs-on: blacksmith-2vcpu-ubuntu-2404
+    timeout-minutes: 15
+    env:
+      WEB_APP_URL: ${{ inputs.web_app_url }}
+      CLERK_SECRET_KEY: ${{ secrets.CLERK_SECRET_KEY }}
+      ME_USER_EMAILS: ${{ secrets.E2E_USER_A_EMAIL }},${{ secrets.E2E_USER_B_EMAIL }},${{ secrets.E2E_USER_C_EMAIL }},${{ secrets.E2E_USER_D_EMAIL }}
+      VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: pnpm
+      - name: Refuse production
+        run: |
+          case "$WEB_APP_URL" in
+            *playchess.tech*|*replay-chess.vercel.app*) echo "::error::k6 never runs against production"; exit 1 ;;
+          esac
+      - name: Install k6
+        run: |
+          K6_VERSION="v1.6.0"
+          curl -sL "https://github.com/grafana/k6/releases/download/${K6_VERSION}/k6-${K6_VERSION}-linux-amd64.tar.gz" -o /tmp/k6.tar.gz
+          tar -xzf /tmp/k6.tar.gz -C /tmp
+          sudo mv /tmp/k6-${K6_VERSION}-linux-amd64/k6 /usr/local/bin/k6
+      - run: pnpm install --filter chess-battle-perf-k6 --filter . --frozen-lockfile
+      - run: cd perf/k6 && pnpm run build
+      - name: k6 me
+        id: me
+        run: |
+          mkdir -p perf/results
+          sha="$(git rev-parse --short=7 HEAD)"
+          echo "file=perf/results/p01-me-${sha}.json" >> "$GITHUB_OUTPUT"
+          cd perf/k6
+          k6 run dist/me.js -e RESULT_FILE="../results/p01-me-${sha}.json" 2>&1 | tee /tmp/me.log
+          exit "${PIPESTATUS[0]}"
+      - name: Compare with the previous phase (fails on a > 15 % regression)
+        if: always() && steps.me.outputs.file != ''
+        run: pnpm exec tsx perf/compare.ts --phase 1 --scenario me
+      - name: Post results to job summary
+        if: always()
+        run: |
+          {
+            echo "### k6 GET /api/me"
+            echo '```'
+            tail -12 /tmp/me.log 2>/dev/null
+            echo '```'
+            echo "Commit \`${{ steps.me.outputs.file }}\` to record the result (plan §12.8)."
+          } >> "$GITHUB_STEP_SUMMARY"
+      - if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: perf-me-${{ github.sha }}
+          path: |
+            ${{ steps.me.outputs.file }}
+            /tmp/me.log
+          retention-days: 30
+          if-no-files-found: ignore
+
+  # Phase 13 boot-cold (phase-13 plan §9.5, §12.7; QA package): 50 visitors' first request at once against the dev
+  # deployment after it sat idle (dispatch it after 10 minutes without traffic: the job sends no warm-up request).
+  # Public documents only (the dev site's member pages need sessions; the rehearsal-lane run with the smoke account's
+  # production sessions is the owner's laptop run in R#2, perf/README.md "Phase 13"). Pass: first request p99 ≤ 2.5 s.
+  boot-cold:
+    if: inputs.suite == 'boot-cold'
+    runs-on: blacksmith-2vcpu-ubuntu-2404
+    timeout-minutes: 10
+    env:
+      WEB_APP_URL: ${{ inputs.web_app_url }}
+      BOOT_PATHS: /,/pricing,/legends,/how-we-grade,/help
+      VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: pnpm
+      - name: Refuse production
+        run: |
+          case "$WEB_APP_URL" in
+            *playchess.tech*|*replay-chess.vercel.app*) echo "::error::k6 never runs against production"; exit 1 ;;
+          esac
+      - name: Install k6
+        run: |
+          K6_VERSION="v1.6.0"
+          curl -sL "https://github.com/grafana/k6/releases/download/${K6_VERSION}/k6-${K6_VERSION}-linux-amd64.tar.gz" -o /tmp/k6.tar.gz
+          tar -xzf /tmp/k6.tar.gz -C /tmp
+          sudo mv /tmp/k6-${K6_VERSION}-linux-amd64/k6 /usr/local/bin/k6
+      - run: pnpm install --filter chess-battle-perf-k6 --filter . --frozen-lockfile
+      - run: cd perf/k6 && pnpm run build
+      - name: k6 boot-cold
+        id: boot
+        run: |
+          mkdir -p perf/results
+          sha="$(git rev-parse --short=7 HEAD)"
+          echo "file=perf/results/p13-boot-cold-${sha}.json" >> "$GITHUB_OUTPUT"
+          cd perf/k6
+          k6 run dist/boot-cold.js -e RESULT_FILE="../results/p13-boot-cold-${sha}.json" 2>&1 | tee /tmp/boot-cold.log
+          exit "${PIPESTATUS[0]}"
+      - name: Post results to job summary
+        if: always()
+        run: |
+          {
+            echo "### k6 boot-cold"
+            echo '```'
+            tail -8 /tmp/boot-cold.log 2>/dev/null
+            echo '```'
+            echo "Commit \`${{ steps.boot.outputs.file }}\` to record the result (plan §12.7)."
+          } >> "$GITHUB_STEP_SUMMARY"
+      - if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: perf-boot-cold-${{ github.sha }}
+          path: |
+            ${{ steps.boot.outputs.file }}
+            /tmp/boot-cold.log
+          retention-days: 30
+          if-no-files-found: ignore

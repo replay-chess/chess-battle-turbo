@@ -1,8 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { createMatchRequest } from "@/lib/services/matchmaking";
+import { AlreadyInGameError, createMatchRequest } from "@/lib/services/matchmaking";
+import { alreadyInGameBody } from "@/lib/play/live-game";
 import { requireSubscribedUser } from "@/lib/auth/require-subscription";
 import { logger } from "@/lib/logger";
+import { legacyMaintenanceResponse } from "@/lib/api/maintenance";
 
 const createMatchRequestSchema = z.object({
   legendReferenceId: z.string().nullable().optional(),
@@ -18,6 +20,9 @@ const createMatchRequestSchema = z.object({
 });
 
 export async function POST(request: NextRequest) {
+  // P11 (phase-11 plan §7.3, D10): no new pairing during an `online`/`all` maintenance window → 503 maintenance.
+  const down = await legacyMaintenanceResponse(request, "/api/matchmaking/create-match-request");
+  if (down) return down;
   try {
     const gate = await requireSubscribedUser(request);
     if (gate.response) return gate.response;
@@ -60,6 +65,11 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    if (error instanceof AlreadyInGameError) {
+      // One live game per player (fix-b, staging M7): the member is playing a human game; the client offers it back.
+      return NextResponse.json({ success: false, ...alreadyInGameBody(error.gameRef) }, { status: 409 });
+    }
+
     if (error instanceof Error) {
       // Handle specific error messages
       if (error.message === "User not found") {
@@ -81,7 +91,6 @@ export async function POST(request: NextRequest) {
       {
         success: false,
         error: "Failed to create match request",
-        details: error instanceof Error ? error.message : "Unknown error",
       },
       { status: 500 }
     );

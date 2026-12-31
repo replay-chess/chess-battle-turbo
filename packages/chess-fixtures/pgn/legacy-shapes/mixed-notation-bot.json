@@ -1,0 +1,46 @@
+{
+  "synthetic": true,
+  "name": "mixed-notation-bot",
+  "class": "mixed-notation",
+  "ref": "B1",
+  "description": "A bot game whose history mixes verbose objects, SAN and UCI (the three shapes the old client wrote), with a promotion; the member played Black against the hard engine and lost on time.",
+  "game": {
+    "status": "COMPLETED",
+    "result": "CREATOR_TIMEOUT",
+    "tournament": false,
+    "opponentIsBot": true,
+    "startingFen": "4k3/P7/8/8/8/8/8/4K3 w - - 0 50",
+    "initialTimeSeconds": 300,
+    "incrementSeconds": 3,
+    "gameData": {
+      "gameMode": "AI",
+      "playerColor": "black",
+      "difficulty": "hard",
+      "moveHistory": [
+        {
+          "from": "a7",
+          "to": "a8",
+          "promotion": "q",
+          "san": "a8=Q+"
+        },
+        "Kd7",
+        "a8b7"
+      ],
+      "method": "timeout"
+    }
+  },
+  "expected": {
+    "mode": "BOT",
+    "creatorColor": "b",
+    "moves": "a7a8q e8d7 a8b7",
+    "plyCount": 3,
+    "endMethod": "TIMEOUT",
+    "outcome": "WHITE",
+    "gamePlayers": 1,
+    "flags": {
+      "truncated": false,
+      "mateFixed": false,
+      "colorUnknown": false
+    }
+  }
+}

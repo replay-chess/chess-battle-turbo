@@ -1,0 +1,13 @@
+[Event "Threefold repetition at ply 12 (early draw: 0 points)"]
+[Site "Replay Chess fixture"]
+[Date "????.??.??"]
+[White "White"]
+[Black "Black"]
+[Result "1/2-1/2"]
+[Termination "Normal"]
+[RcEnd "threefold"]
+[RcPlies "12"]
+[RcWhitePoints "0"]
+[RcBlackPoints "0"]
+
+1. e4 e5 2. Nf3 Nc6 3. Bc4 Bc5 4. Bf1 Bf8 5. Bc4 Bc5 6. Bf1 Bf8 1/2-1/2

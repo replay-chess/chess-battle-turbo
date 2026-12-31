@@ -1,0 +1,59 @@
+{
+  "slug": "morphy-opera-game",
+  "source": "Narration, prompts, hints, badges and intro/story/outro: design copy, DR/V3LessonPlayer.dc.html _rv0 (NA, PR, HI, GU). Score: sources/morphy-opera-game.pgn.",
+  "legend": "paul-morphy",
+  "legendOrder": 2,
+  "pathOrder": 1,
+  "title": "The Opera Game",
+  "idea": "Development beats material",
+  "themes": ["sacrifice", "pin", "mate"],
+  "event": "Paris",
+  "year": 1858,
+  "whiteName": "Paul Morphy",
+  "blackName": "Duke of Brunswick & Count Isouard",
+  "legendColor": "w",
+  "startPly": 18,
+  "endPly": 33,
+  "playItOut": { "position": "opera-game", "ply": 18 },
+  "mentions": [],
+  "intro": "Morphy, playing White, has just seen Black push b5. Press play and watch how fast his pieces arrive. The lesson stops three times for you to find his move.",
+  "story": "Paris, 1858. Morphy is at the opera, playing between acts against the Duke of Brunswick and Count Isouard, who consult on every move. He is already ahead in development, and he spends material to keep his pieces moving.",
+  "outro": "Rd8 is mate. Development beat material: Morphy mated with a rook and a bishop while Black still had a queen, a rook, a bishop and a knight.",
+  "narration": {
+    "19": "Morphy takes the pawn on b5 and offers his knight to open lines toward the black king.",
+    "20": "Black takes the knight. The c-pawn has left c6, so the bishop can now take on b5 with check.",
+    "21": "Check. Black can block on c6 or d7, or step aside with the king. A piece that blocks on d7 will be pinned to the king.",
+    "22": "Black blocks with the knight. It is pinned to the king.",
+    "23": "Castling long brings the rook to the d-file in one move. The bishop and the rook now both attack d7.",
+    "24": "The rook joins the guard: Black now defends d7 four times.",
+    "26": "Black takes back with the rook. The black rook on d7 is pinned as well.",
+    "27": "The second rook joins the attack on d7. The black rook there is pinned to its king and cannot move.",
+    "28": "Black offers a queen trade: from e6 the queen attacks White’s queen on b3.",
+    "29": "Bishop takes the rook with check. Black takes back with the knight, though Ke7, Kd8 and Qxd7 were also legal.",
+    "30": "Now only the knight on d7 stands between White’s rook and d8. Only the black king guards d8.",
+    "32": "Forced. The knight takes the queen, and the d-file is open."
+  },
+  "checkpoints": [
+    {
+      "ply": 25,
+      "prompt": "Your turn. Black defends d7 four times. What did Morphy play?",
+      "hint": "The knight on d7 is pinned to its king. Which of your pieces can take it?",
+      "correctText": "Correct: Rxd7, the rook takes the pinned knight. Whatever takes back on d7 is pinned in turn.",
+      "badge": "best"
+    },
+    {
+      "ply": 31,
+      "prompt": "Your turn. Only one black piece guards d8. What did Morphy play?",
+      "hint": "A check that the knight must answer. It is a sacrifice.",
+      "correctText": "Correct, because the queen sacrifice drags the knight away from d7: Qb8+!!",
+      "badge": "brilliant"
+    },
+    {
+      "ply": 33,
+      "prompt": "Your turn. Finish it the way Morphy did.",
+      "hint": "The rook on d1 has a clear path.",
+      "correctText": "Correct: Rd8 is mate. The bishop on g5 protects the rook, so the king cannot take it.",
+      "badge": "best"
+    }
+  ]
+}

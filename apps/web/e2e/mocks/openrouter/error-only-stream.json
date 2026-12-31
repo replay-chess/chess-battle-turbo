@@ -1,0 +1,37 @@
+{
+ "note": "A 200 stream whose only event is the error chunk (a failure before the first byte: retried).",
+ "status": 200,
+ "headers": {
+  "x-generation-id": "{{id}}"
+ },
+ "stream": [
+  {
+   "comment": "OPENROUTER PROCESSING"
+  },
+  {
+   "data": {
+    "id": "{{id}}",
+    "object": "chat.completion.chunk",
+    "created": "{{created}}",
+    "model": "{{model}}",
+    "provider": "{{provider}}",
+    "error": {
+     "code": 502,
+     "message": "Provider returned error",
+     "metadata": {
+      "error_type": "provider_error"
+     }
+    },
+    "choices": [
+     {
+      "index": 0,
+      "delta": {
+       "content": ""
+      },
+      "finish_reason": "error"
+     }
+    ]
+   }
+  }
+ ]
+}

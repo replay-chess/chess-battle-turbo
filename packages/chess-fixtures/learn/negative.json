@@ -1,0 +1,24 @@
+{
+  "about": "Inputs every learn pipeline must refuse (plan 12.4): verifyPosition() and the lesson build (J7).",
+  "fenSideNotToMoveInCheck": { "fen": "4k3/8/8/8/8/8/4R3/4K3 w - - 0 1", "issue": "The side not to move is in check" },
+  "fenTwoWhiteKings": { "fen": "4k3/8/8/8/8/8/8/K3K3 w - - 0 1" },
+  "pgnLeavesThePathAtPly12": {
+    "fen": "rn2kb1r/p3qppp/2p2n2/1p2p1B1/2B1P3/1QN5/PPP2PPP/R3K2R w KQkq - 0 10",
+    "pgn": "[Event \"Paris\"]\n[Result \"*\"]\n\n1.e4 e5 2.Nf3 d6 3.d4 Bg4 4.dxe5 Bxf3 5.Qxf3 dxe5 6.Bc4 Nd7 7.Qb3 Qe7 8.Nc3 c6 9.Bg5 b5 *",
+    "issue": "PGN does not reach the FEN at ply 18",
+    "divergesAtPly": 12
+  },
+  "storedLegendMoveIllegal": {
+    "fen": "b2r3r/k4p1p/p2q1np1/NppP4/3p1Q2/P4PPB/1PP4P/1K1RR3 w - - 1 24",
+    "source": "kasparov-topalov-1999.pgn",
+    "storedLegendMoveUci": "d1d8",
+    "issue": "Stored legend move d1d8 is not the next move (d1d4)"
+  },
+  "heroNotToMoveInPractice": {
+    "fen": "rn2kb1r/p3qppp/2p2n2/1p2p1B1/2B1P3/1QN5/PPP2PPP/R3K2R w KQkq - 0 10",
+    "source": "opera-game.pgn",
+    "heroSide": "b",
+    "issue": "Hero side b is not the side to move (w) in a practice position"
+  },
+  "lessonCheckpointOnOpponentPly": { "lesson": "morphy-opera-game", "legendColor": "w", "ply": 26, "issue": "checkpoint ply 26 is not a move by w" }
+}

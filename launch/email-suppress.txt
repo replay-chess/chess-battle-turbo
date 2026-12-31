@@ -1,0 +1,6 @@
+# Launch email suppression list (phase-13 plan §8.8; read by apps/web/scripts/launch/announce.ts).
+# One hash per line, never an address: the output of
+#   cd apps/web && pnpm exec tsx scripts/launch/announce.ts hash < address.txt
+# with the PRODUCTION HASH_PEPPER in the environment (the trial ledger's hash: sha256 of the pepper and the normalised
+# address). Lines starting with # and blank lines are ignored. Add an entry for anyone who asked not to receive these
+# notices (support requests, bounces and complaints reported by Resend); the owner reviews the list at T-5 d.

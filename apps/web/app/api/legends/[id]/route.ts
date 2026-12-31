@@ -1,8 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
-import { Prisma } from "@/app/generated/prisma";
+import { Prisma } from "@repo/db";
 import { logger } from "@/lib/logger";
+import { requireAdmin } from "@/lib/auth/require-admin";
+import { after } from "next/server";
+import { revalidateCatalog } from "@/lib/catalog/revalidate";
+import { tagsFor } from "@/lib/catalog/tags";
+import { deleteLegendUnlessLessons, legendHasLessonsMessage } from "@/lib/catalog/legend-delete.server";
 
 const updateLegendSchema = z.object({
   name: z.string().min(1, "Name is required").optional(),
@@ -28,6 +33,9 @@ export async function PUT(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const admin = await requireAdmin();
+  if (admin.error) return admin.error;
+
   try {
     const { id } = await params;
     const body = await request.json();
@@ -89,6 +97,7 @@ export async function PUT(
       where: { id: existingLegend.id },
       data: updateData,
     });
+    after(() => revalidateCatalog(tagsFor({ kind: "legend", slug: legend.slug }))); // P8 (phase-08 §7.4): purge the catalogue
 
     return NextResponse.json(
       {
@@ -124,7 +133,6 @@ export async function PUT(
     return NextResponse.json(
       {
         error: "Failed to update legend",
-        details: error instanceof Error ? error.message : "Unknown error",
       },
       { status: 500 }
     );
@@ -180,7 +188,6 @@ export async function GET(
     return NextResponse.json(
       {
         error: "Failed to fetch legend",
-        details: error instanceof Error ? error.message : "Unknown error",
       },
       { status: 500 }
     );
@@ -192,6 +199,9 @@ export async function DELETE(
   _request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const admin = await requireAdmin();
+  if (admin.error) return admin.error;
+
   try {
     const { id } = await params;
 
@@ -236,10 +246,13 @@ export async function DELETE(
 
     const totalGames = existingLegend._count.gamesAsWhite + existingLegend._count.gamesAsBlack;
 
-    // Delete the legend (FK constraints will automatically set chess_positions references to NULL)
-    await prisma.legend.delete({
-      where: { id: existingLegend.id },
-    });
+    // Delete the legend (FK constraints will automatically set chess_positions references to NULL). Lessons restrict
+    // the delete (M8): a legend with lessons answers 409, not the 500 the FK error would become.
+    const outcome = await deleteLegendUnlessLessons(prisma, existingLegend.id);
+    if (!outcome.deleted) {
+      return NextResponse.json({ error: legendHasLessonsMessage(outcome.lessons) }, { status: 409 });
+    }
+    after(() => revalidateCatalog([...tagsFor({ kind: "legend", slug: existingLegend.slug }), "positions"])); // P8 (§7.4)
 
     return NextResponse.json(
       {
@@ -261,7 +274,6 @@ export async function DELETE(
     return NextResponse.json(
       {
         error: "Failed to delete legend",
-        details: error instanceof Error ? error.message : "Unknown error",
       },
       { status: 500 }
     );

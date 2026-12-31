@@ -1,6 +1,7 @@
 import { test, expect, ChessBoardHelper } from "../fixtures";
 
-test.describe("Quick Match", () => {
+// `@legacy-play`: the legacy /play quick match; with play-hub-v3 on the queue replaces it (play/queue-match.spec.ts).
+test.describe("Quick Match @legacy-play", () => {
   test("should matchmake two players, play moves, and resign", async ({ playerH, playerI }) => {
     const boardA = new ChessBoardHelper(playerH.page);
     const boardB = new ChessBoardHelper(playerI.page);

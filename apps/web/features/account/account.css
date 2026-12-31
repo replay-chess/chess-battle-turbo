@@ -1,0 +1,24 @@
+/* Settings › Account (phase-10 plan §4.12; board V4SettingsAccount). The rows are WP2's `.st-row` (settings.css); these
+   are the inline groups the board opens under a row (`.acc`: the email code, the username field) and the danger row. */
+@layer components {
+  .ac-body { display: flex; flex-direction: column; gap: 4px; }
+  .ac-body > [role="alert"] { margin-top: 12px; }
+  .ac-inline {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    margin: 4px 0 8px;
+    padding: 16px;
+    border: 1px solid var(--cb-border);
+    background: var(--cb-surface);
+  }
+  .ac-actions { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; }
+  .ac-actions > .ac-grow { flex: 1 1 14rem; min-width: 0; }
+  .ac-code { width: 11rem; }
+  .ac-danger .st-row-label { color: var(--cb-bad); }
+  @media (max-width: 700px) {
+    .ac-inline { padding: 12px; }
+    .ac-actions > button { flex: 1 1 auto; }
+    .ac-code { width: 100%; }
+  }
+}

@@ -1,0 +1,40 @@
+{
+  "synthetic": true,
+  "name": "truncated-history",
+  "class": "truncated-history",
+  "ref": "B1",
+  "description": "An illegal entry (a king jump e1e3) in the middle of moveHistory: the replay keeps the legal prefix and flags meta.backfillTruncated.",
+  "game": {
+    "status": "COMPLETED",
+    "result": "OPPONENT_WON",
+    "tournament": false,
+    "opponentIsBot": false,
+    "startingFen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+    "initialTimeSeconds": 300,
+    "incrementSeconds": 3,
+    "gameData": {
+      "gameMode": "quick",
+      "moveHistory": [
+        "e2e4",
+        "e7e5",
+        "e1e3",
+        "g8f6"
+      ],
+      "method": "resignation"
+    }
+  },
+  "expected": {
+    "mode": "ONLINE",
+    "creatorColor": "w",
+    "moves": "e2e4 e7e5",
+    "plyCount": 2,
+    "endMethod": "RESIGNATION",
+    "outcome": "BLACK",
+    "gamePlayers": 2,
+    "flags": {
+      "truncated": true,
+      "mateFixed": false,
+      "colorUnknown": false
+    }
+  }
+}

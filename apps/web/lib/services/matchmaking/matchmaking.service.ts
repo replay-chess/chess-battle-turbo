@@ -7,12 +7,35 @@ import {
   getTimeControlType,
   TimeControlType,
 } from "./types";
-import { selectPositionFromLegends, getDefaultFen, selectOpeningPosition } from "./position-selector";
+import { createLiveGame } from "@repo/db/games";
+import {
+  findStartOpening,
+  legacyPositionInfo,
+  legendSideOf,
+  metaForInitial,
+  metaForOpening,
+  metaForPosition,
+  randomStartPosition,
+  type StartDb,
+  type StartPosition,
+} from "@/lib/games/start.server";
+import { rawDb } from "@/lib/games/snapshot.server";
+import { liveGameLockSql } from "@repo/db/live";
+import { readPlayingGames } from "@/lib/play/live-game";
+import { getDefaultFen } from "./position-selector";
 
 const DEMO_USER_CODE = "DEMO_PLAYER_001";
 const QUEUE_TIMEOUT_SECONDS = 60;
 const TIGHT_RATING_RANGE = 200;
 const WIDE_RATING_RANGE = 400;
+
+/** The member is playing a human game (409 already_in_game + its ref at the route). */
+export class AlreadyInGameError extends Error {
+  constructor(readonly gameRef: string) {
+    super("Finish your current game first.");
+    this.name = "AlreadyInGameError";
+  }
+}
 
 /**
  * Creates a new matchmaking request and attempts immediate matching
@@ -51,6 +74,10 @@ export async function createMatchRequest(
   if (existingEntry) {
     throw new Error("User already has an active queue entry");
   }
+
+  // 2b. One live game per player (fix-b, staging M7): no search while playing a human game.
+  const [playing] = await readPlayingGames(rawDb(prisma), [user.id]);
+  if (playing) throw new AlreadyInGameError(playing.ref);
 
   // 3. Determine time control type and get rating
   const timeControlType = getTimeControlType(input.initialTimeSeconds);
@@ -111,6 +138,24 @@ export async function createMatchRequest(
 }
 
 /**
+ * A random active position of either player's legend (else any random position), read through the caller's `tx`
+ * (the old position-selector used the global client inside the matching transaction, DB-11).
+ */
+async function pickLegendPosition(
+  tx: Pick<StartDb, "$queryRawUnsafe" | "legend">,
+  legendRef1: string | null | undefined,
+  legendRef2: string | null | undefined,
+): Promise<StartPosition | null> {
+  const refs = [legendRef1, legendRef2].filter((r): r is string => !!r);
+  if (refs.length > 0) {
+    const legends = await tx.legend.findMany({ where: { referenceId: { in: refs } }, select: { id: true } });
+    const own = legends.length > 0 ? await randomStartPosition(tx, legends.map((l) => l.id)) : null;
+    if (own) return own;
+  }
+  return randomStartPosition(tx, null);
+}
+
+/**
  * Try to find and match with an existing waiting player
  * Uses FOR UPDATE to lock the candidate row and prevent race conditions
  */
@@ -166,6 +211,12 @@ async function tryFindMatch(params: {
             AND "timeControlSeconds" = ${params.timeControlSeconds}
             AND "incrementSeconds" = ${params.incrementSeconds}
             AND "expiresAt" > NOW()
+            AND NOT EXISTS (
+              SELECT 1 FROM games g
+               WHERE g.status IN ('WAITING_FOR_OPPONENT', 'IN_PROGRESS') AND g.status = 'IN_PROGRESS'
+                 AND g.mode IN ('ONLINE', 'FRIEND', 'TOURNAMENT')
+                 AND (g."whitePlayerId" = matchmaking_queue."userId" OR g."blackPlayerId" = matchmaking_queue."userId")
+            )
             AND (
               rating IS NULL
               OR rating BETWEEN ${params.rating - WIDE_RATING_RANGE}
@@ -189,6 +240,12 @@ async function tryFindMatch(params: {
             AND "timeControlSeconds" = ${params.timeControlSeconds}
             AND "incrementSeconds" = ${params.incrementSeconds}
             AND "expiresAt" > NOW()
+            AND NOT EXISTS (
+              SELECT 1 FROM games g
+               WHERE g.status IN ('WAITING_FOR_OPPONENT', 'IN_PROGRESS') AND g.status = 'IN_PROGRESS'
+                 AND g.mode IN ('ONLINE', 'FRIEND', 'TOURNAMENT')
+                 AND (g."whitePlayerId" = matchmaking_queue."userId" OR g."blackPlayerId" = matchmaking_queue."userId")
+            )
           ORDER BY
             CASE WHEN rating IS NULL THEN 0 ELSE 1 END,
             "createdAt" ASC
@@ -198,6 +255,15 @@ async function tryFindMatch(params: {
 
     const opponent = opponents[0] ?? null;
     if (!opponent) {
+      return null;
+    }
+
+    // One live game per player (fix-b, staging M7): both members' live-game locks (the keys the accept use case and
+    // the socket matchmaker take), then a fresh check that neither is playing a human game; a busy pair is not matched
+    // (the caller keeps searching; the candidate filter above already skips members in a game).
+    const db = rawDb(tx);
+    await db.$executeRaw(liveGameLockSql([params.userId, opponent.userId]));
+    if ((await readPlayingGames(db, [params.userId, opponent.userId])).length > 0) {
       return null;
     }
 
@@ -211,84 +277,63 @@ async function tryFindMatch(params: {
       return null;
     }
 
-    // Check if either player has an opening selected
+    // Start: an opening when the caller picked one, else a position of either player's legend (else any random
+    // position). Read through `tx` (DB-11: never the global client inside the transaction).
     const openingRef = params.openingReferenceId || null;
-    let openingData = null;
-
-    if (openingRef) {
-      openingData = await selectOpeningPosition(openingRef);
-    }
-
-    // Select position from either legend (only if no opening)
-    const position = openingData ? null : await selectPositionFromLegends(
-      params.legendReferenceId,
-      opponent.legendReferenceId
-    );
+    const openingData = openingRef ? await findStartOpening(tx, openingRef) : null;
+    const position = openingData ? null : await pickLegendPosition(tx, params.legendReferenceId, opponent.legendReferenceId);
 
     // Random color assignment (for both legend and opening quick matches)
     const newPlayerIsWhite = Math.random() < 0.5;
     const whiteUserId = newPlayerIsWhite ? params.userId : opponent.userId;
     const blackUserId = newPlayerIsWhite ? opponent.userId : params.userId;
+    const me = { userId: params.userId, name: params.userName, rating: params.rating };
+    const them = { userId: opponent.userId, name: opponentUser.name, rating: opponent.rating };
 
-    // Build gameData based on opening vs legend
     const startingFen = openingData?.fen || position?.fen || getDefaultFen();
-    const chessPositionId = openingData ? null : (position?.id || null);
-
-    const positionInfo = openingData
-      ? {
-          whitePlayerName: null,
-          blackPlayerName: null,
-          tournamentName: null,
-          openingName: openingData.name,
-          openingEco: openingData.eco,
-          whitePlayerImageUrl: null,
-          blackPlayerImageUrl: null,
-        }
+    const meta = openingData
+      ? metaForOpening(openingData)
       : position
-        ? {
-            whitePlayerName: position.whitePlayerName ?? null,
-            blackPlayerName: position.blackPlayerName ?? null,
-            tournamentName: position.tournamentName ?? null,
-            whitePlayerImageUrl: position.whiteLegend?.profilePhotoUrl ?? null,
-            blackPlayerImageUrl: position.blackLegend?.profilePhotoUrl ?? null,
-          }
-        : null;
+        ? metaForPosition(position, legendSideOf(position))
+        : metaForInitial();
 
-    // Create the game
-    const game = await tx.game.create({
-      data: {
-        creatorId: whiteUserId,
-        opponentId: blackUserId,
-        chessPositionId,
-        openingId: openingData?.id ?? null,
-        startingFen,
-        initialTimeSeconds: params.timeControlSeconds,
-        incrementSeconds: params.incrementSeconds,
-        creatorTimeRemaining: params.timeControlSeconds,
-        opponentTimeRemaining: params.timeControlSeconds,
-        expiresAt: new Date(Date.now() + 60 * 60 * 1000),
-        status: "IN_PROGRESS",
-        startedAt: new Date(),
-        gameData: {
-          gameMode: "quick",
-          playAsLegend: !!params.legendReferenceId || !!opponent.legendReferenceId,
-          player1Legend: params.legendReferenceId,
-          player2Legend: opponent.legendReferenceId,
-          matchedAt: new Date().toISOString(),
-          positionInfo,
-          ...(openingData && {
-            selectedOpening: openingRef,
-            openingInfo: {
-              referenceId: openingData.referenceId,
-              name: openingData.name,
-              eco: openingData.eco,
-              pgn: openingData.pgn,
-              moveCount: openingData.moveCount,
-            },
-          }),
-        },
+    // Create the game with the P2 play columns, both display snapshots and both game_players rows, in one statement
+    // inside this transaction (phase-02 plan §6.6.2, §7.2). gameData stays for the v1 socket until the parity gate.
+    const created = await createLiveGame(rawDb(tx), {
+      mode: "ONLINE",
+      creatorId: whiteUserId,
+      opponentId: blackUserId,
+      white: newPlayerIsWhite ? me : them,
+      black: newPlayerIsWhite ? them : me,
+      startingFen,
+      initialTimeSeconds: params.timeControlSeconds,
+      incrementSeconds: params.incrementSeconds,
+      chessPositionId: openingData ? null : (position?.id ?? null),
+      openingId: openingData?.id ?? null,
+      meta,
+      expiresAt: new Date(Date.now() + 60 * 60 * 1000),
+      gameData: {
+        gameMode: "quick",
+        // The creator is the White player (H6 #11): the socket reads this, never randomises.
+        creatorColor: "white",
+        playAsLegend: !!params.legendReferenceId || !!opponent.legendReferenceId,
+        player1Legend: params.legendReferenceId,
+        player2Legend: opponent.legendReferenceId,
+        matchedAt: new Date().toISOString(),
+        positionInfo: legacyPositionInfo(position, openingData),
+        ...(openingData && {
+          selectedOpening: openingRef,
+          openingInfo: {
+            referenceId: openingData.referenceId,
+            name: openingData.name,
+            eco: openingData.eco,
+            pgn: openingData.pgn,
+            moveCount: openingData.moveCount,
+          },
+        }),
       },
     });
+    const game = { referenceId: created.ref };
 
     // Update opponent's queue entry to MATCHED
     await tx.matchmakingQueue.update({

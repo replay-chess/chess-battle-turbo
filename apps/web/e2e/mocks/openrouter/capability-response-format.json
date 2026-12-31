@@ -1,0 +1,11 @@
+{
+ "note": "A provider passthrough saying structured output is unsupported.",
+ "status": 400,
+ "headers": {},
+ "body": {
+  "error": {
+   "code": 400,
+   "message": "Provider returned error: response_format json_schema is not supported by this model"
+  }
+ }
+}

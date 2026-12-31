@@ -4,6 +4,7 @@ import { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "motion/react";
 import { cn } from "@/lib/utils";
 import { X, Trophy } from "lucide-react";
+import { publicHost } from "@/lib/public-origin";
 
 interface TwitterShareBannerProps {
   whitePlayerName: string | null;
@@ -44,7 +45,7 @@ function buildSubtitle(
   return "another legendary game";
 }
 
-const SITE_URL = "playchess.tech";
+const SITE_URL = publicHost();
 const SHARE_THRESHOLD = parseInt(process.env.NEXT_PUBLIC_TWITTER_SHARE_GAME_THRESHOLD || "5", 10);
 const modalEasing = [0.22, 1, 0.36, 1] as const;
 

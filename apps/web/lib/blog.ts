@@ -11,6 +11,8 @@ import {
   type BlogPostMetadata,
   type BlogPostSummary,
 } from "@/lib/blog-types";
+import { headingsOfSource } from "@/lib/blog-headings";
+import { BASE_URL, PAGE_TITLE_MAX } from "@/lib/seo";
 import {
   filterBlogPostsByTag,
   normalizeBlogTag,
@@ -55,6 +57,8 @@ const tagsSchema = z
 
 const metadataSchema = z.object({
   title: z.string().trim().min(10).max(110),
+  // seo-r1: the <title> part before " | ReplayChess" fits 60 characters in all (lib/seo.ts PAGE_TITLE_MAX).
+  seoTitle: z.string().trim().min(10).max(PAGE_TITLE_MAX).optional(),
   description: z.string().trim().min(50).max(180),
   publishedAt: z.iso.date(),
   updatedAt: z.iso.date().optional(),
@@ -66,6 +70,14 @@ const metadataSchema = z.object({
   tags: tagsSchema,
   featured: z.boolean().optional(),
   draft: z.boolean().optional(),
+  // Phase 11 (S6/S7): optional board and catalogue link of the v3 blog (StaticBoard.test.ts checks every FEN is legal).
+  fen: z
+    .string()
+    .trim()
+    .regex(/^([pnbrqkPNBRQK1-8]{1,8}\/){7}[pnbrqkPNBRQK1-8]{1,8} [wb] (-|[KQkq]{1,4}) (-|[a-h][36]) \d+ \d+$/)
+    .optional(),
+  orientation: z.enum(["white", "black"]).optional(),
+  positionSlug: z.string().regex(SLUG_PATTERN).max(120).optional(),
 });
 
 export const BLOG_AUTHORS: Record<string, BlogAuthor> = {
@@ -82,7 +94,36 @@ export const BLOG_AUTHORS: Record<string, BlogAuthor> = {
       height: 512,
     },
   },
+  // seo-r1: the house byline for articles written by the team rather than one person. It has no author page: the byline
+  // links to /about, and the article's JSON-LD names the site's Organization (app/_p11/root.p11-on.tsx).
+  "replay-chess": {
+    id: "replay-chess",
+    name: "ReplayChess",
+    bio: "The team building ReplayChess, the AI chess coach built from your own games.",
+    profilePath: "/about",
+    socialUrl: "https://x.com/anaestheticdev",
+    image: {
+      src: "/chess-logo-bnw.png",
+      alt: "The ReplayChess logo",
+      width: 500,
+      height: 500,
+    },
+    kind: "organization",
+  },
 };
+
+/** Whether the author has a /blog/author/<id> page (people only; seo-r1). */
+export function hasAuthorPage(author: BlogAuthor): boolean {
+  return author.kind !== "organization";
+}
+
+/** The article's JSON-LD `author`: the Person, or a reference to the site's Organization for the house byline. */
+export function authorJsonLd(author: BlogAuthor): Record<string, unknown> {
+  if (author.kind === "organization") {
+    return { "@type": "Organization", "@id": `${BASE_URL}/#organization`, name: author.name, url: BASE_URL };
+  }
+  return { "@type": "Person", name: author.name, url: `${BASE_URL}${author.profilePath}`, sameAs: [author.socialUrl] };
+}
 
 type MdxModule = {
   default: React.ComponentType;
@@ -247,6 +288,12 @@ export async function getRelatedPosts(post: BlogPostSummary, limit = 3) {
     )
     .slice(0, limit)
     .map(({ post: candidate }) => candidate);
+}
+
+/** Phase 11 (S7): the article's h2 headings for the table of contents. */
+export async function getBlogPostHeadings(slug: string): Promise<{ id: string; text: string }[]> {
+  if (!SLUG_PATTERN.test(slug)) return [];
+  return headingsOfSource(await readSource(slug));
 }
 
 export function isBlogCategory(value: string): value is BlogCategory {

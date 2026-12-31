@@ -1,0 +1,152 @@
+# WebSocket stack on the OCI server, run from /opt/replay-chess. The Next.js
+# app runs on Vercel. The image is built by .github/workflows/deploy-oci.yml;
+# the same workflow writes .env next to this file (secrets + WS_IMAGE tag).
+#
+# The analysis worker (phase-03 plan §3.2, P3-D8) is in compose profile `worker`:
+# only the dev bundle's .env sets COMPOSE_PROFILES=worker, WORKER_IMAGE,
+# WORKER_UPSTREAM=analysis-worker:3003 and ships .env.worker (secret
+# WORKER_DEV_ENV_FILE). The production socket box never runs this profile: its
+# worker is the separate VM (deploy/oci/worker/docker-compose.yml, phase-13 plan
+# §7.7), reached by Caddy at WORKER_UPSTREAM=10.42.0.30:3003 over the VCN.
+#
+# Names this file reads from the bundle's .env (deploy/oci/.env.socket.example):
+# WS_IMAGE, WS_HOST, WS_ALT_HOST, WS_PRIVATE_BIND, WORKER_UPSTREAM, APP_ENV and,
+# on dev only, COMPOSE_PROFILES and WORKER_IMAGE.
+
+services:
+  websocket:
+    image: ${WS_IMAGE}
+    env_file: .env
+    environment:
+      - NODE_ENV=production
+      - PORT=3002
+      # The game journal (phase-02 plan 7.6): survives container replacement on the ws_journal volume.
+      - JOURNAL_DIR=/data/journal
+    # APP_ENV, DATABASE_URL, SOCKET_TOKEN_SECRET, INTERNAL_API_SECRET, ALLOWED_ORIGINS, PROTOCOL_V1 and
+    # DRAIN_NOTICE_SECONDS come from .env (WS_ENV_FILE / WS_DEV_ENV_FILE).
+    # P13 (phase-13 plan §3.2): the production worker VM reaches /internal/emit and /internal/load over the VCN, so
+    # production publishes 3002 on the socket box's PRIVATE IP (WS_PRIVATE_BIND, read with `oci compute instance
+    # list-vnics`). Elsewhere it defaults to loopback, which no other machine can reach. The public IP is NATed onto
+    # that private IP by OCI, so the security list (3002 from 10.42.0.0/24 only) and setup-server.sh's DOCKER-USER
+    # rule are what keep it off the internet; Caddy (80/443) stays the only public entry.
+    ports:
+      - "${WS_PRIVATE_BIND:-127.0.0.1}:3002:3002"
+    restart: unless-stopped
+    # On SIGTERM the server freezes every clock, fsyncs the journal and flushes every game to the database
+    # (at most 20 s), then closes. Give it that time before Docker sends SIGKILL (plan 7.6 "Drain").
+    stop_grace_period: 30s
+    volumes:
+      - ws_journal:/data/journal
+    # /ready: 503 while draining, before the boot restore finished, or with an outbox older than 60 s.
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://127.0.0.1:3002/ready"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+    logging: &logging
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  analysis-worker:
+    profiles: ["worker"]
+    image: ${WORKER_IMAGE:-replay-chess-analysis-worker:not-deployed}
+    env_file:
+      - path: .env.worker
+        required: false
+    environment:
+      - NODE_ENV=production
+      - PORT=3003
+      - ENGINE_PATH=/usr/local/bin/stockfish
+      - EVAL_CACHE_PATH=/data/evalcache/evals.sqlite
+      - WS_INTERNAL_URL=http://websocket:3002
+      # fix-r24 A: the deployed image tag (deploy-oci.yml writes it into .env), the worker's Sentry release.
+      - RELEASE_TAG=${RELEASE_TAG:-}
+    # APP_ENV=dev, WORKER_DATABASE_URL (role replay_worker), INTERNAL_API_SECRET (ring: wk first, then ws, webwk, opswk;
+    # never web or ops, the worker refuses to boot holding them), WORKER_ID=dev-worker, EVAL_CACHE_SEED_URL,
+    # SENTRY_DSN, POSTHOG_PROJECT_KEY, POSTHOG_HOST come from .env.worker. Every worker that runs at the same time
+    # needs its own WORKER_ID (a laptop worker without one gets <APP_ENV>-<host>).
+    #
+    # P4 imports (phase-04 plan §7.9; all optional, defaults in parentheses), also from .env.worker:
+    # UPSTREAM_CONTACT (hello@playchess.tech, the provider User-Agent contact), IMPORT_WINDOW_MONTHS (12),
+    # IMPORT_MAX_GAMES (2000), IMPORT_ANALYSE_EAGER_TRIAL (20), IMPORT_ANALYSE_EAGER (50), IMPORT_ANALYSE_CAP (200),
+    # IMPORT_BACKLOG_SPREAD_DAYS (7), IMPORT_PAUSED (off: the ops kill switch, the I/O lane claims nothing),
+    # BILLING_PAYWALL (on), HASH_PEPPER, and on the dev box only IMPORT_FAULTS_ALLOWED=1 (the /dev/import fault table;
+    # the worker refuses to boot with it when APP_ENV=production). CHESSCOM_API_BASE / LICHESS_BASE_URL stay unset
+    # here (the real providers; any other value is refused with APP_ENV=production).
+    #
+    # P5 Mistake Bank (phase-05 plan §7.8; optional, defaults in parentheses), also from .env.worker:
+    # BANK_EXTRACT_ENABLED (on: the kill switch, off skips the extraction and leaves EXTRACT_MISTAKES rows queued),
+    # BANK_LINE_NODES (500000: the node budget of one puzzle-line search).
+    #
+    # P6 Weakness Profile (phase-06 plan §7.7; optional, defaults in parentheses), also from .env.worker:
+    # WEAKNESS_JOBS_ENABLED (on in dev, off in production until P13: the kill switch), WEAKNESS_ANALYSE_CAP (100),
+    # WEAKNESS_ANALYSE_CAP_TRIAL (20), WEAKNESS_DEBOUNCE_SEC (240, below 300), WEAKNESS_HEAL_MAX_ROWS (40). WEAKNESS_SEED_FREEZE is a test hook:
+    # never set here (the worker refuses to boot with it when APP_ENV=production).
+    #
+    # CPU isolation (P3-D8): the container's cgroup lives under worker-idle.slice (CPUWeight=idle, so cpu.idle = 1,
+    # created by setup-server.sh): under contention the socket container always wins. On top of that a hard cap of
+    # 0.75 core and the worker's own lag pause (it waits while the socket's loop-lag p99 > LAG_PAUSE_MS).
+    cgroup_parent: worker-idle.slice
+    cpus: "0.75"
+    mem_limit: 1g
+    restart: unless-stopped
+    # Docker's init (tini) is PID 1 and node its child: tini forwards SIGTERM (the drain below) and reaps zombies, and a
+    # crash is injectable for owner test T11. With node as PID 1 the kernel ignored `kill -9 1` from inside the
+    # container (a PID-namespace init), so the worker could not be crashed at all (dev pass D5). T11:
+    # `docker compose exec analysis-worker sh -c 'kill -9 -1'` (every process but init: node dies, tini exits 137,
+    # the restart policy restarts it; `docker kill` would be a manual stop, R14).
+    init: true
+    # SIGTERM: stop claiming, checkpoint the running analysis, release it without counting the attempt, exit.
+    stop_grace_period: 30s
+    volumes:
+      - worker_evalcache:/data/evalcache
+    # /ready: 200 once the engine answered readyok and the eval cache is open. Never published on the host; Caddy
+    # proxies only the signed /internal/analysis/* to it.
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3003/ready').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
+    depends_on:
+      - websocket
+    logging: *logging
+
+  caddy:
+    image: caddy:2-alpine
+    # The Caddyfile's sha256 (deploy-oci.yml writes CADDYFILE_SHA into .env). The single-file bind mount below keeps
+    # the inode it was created with and Caddy does not watch the file, so a new Caddyfile alone never reached the
+    # running Caddy (dev box, 2026-12-03 to 12-16: /engine/* stayed 404). A changed file changes this label, and
+    # `docker compose up -d` then recreates the container, which loads the new file.
+    labels:
+      - "chess.replay.caddyfile-sha=${CADDYFILE_SHA:-}"
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    environment:
+      - WS_HOST=${WS_HOST:-ws-chess.playchess.tech}
+      # P13: the second site name (ws-next.playchess.tech on prod until T+30 d; empty on dev).
+      - WS_ALT_HOST=${WS_ALT_HOST:-}
+      # Where the worker routes go (the deploy writes it into .env): analysis-worker:3003 on the dev box,
+      # 10.42.0.30:3003 on the production socket box. Unset: the worker routes answer 404 (Caddyfile).
+      - WORKER_UPSTREAM=${WORKER_UPSTREAM:-}
+      # APP_ENV from the stack's .env (dev / production): the worker's /internal/dev/* is proxied only with `dev`.
+      - APP_ENV=${APP_ENV:-}
+    depends_on:
+      - websocket
+    restart: unless-stopped
+    logging: *logging
+
+volumes:
+  caddy_data:
+  caddy_config:
+  ws_journal:
+  worker_evalcache:

@@ -1,0 +1,11 @@
+[Event "Linares"]
+[Site "Linares ESP"]
+[Date "1998.03.04"]
+[White "Veselin Topalov"]
+[Black "Alexei Shirov"]
+[Source "replay-chess repo: packages/db/prisma/fixtures/design-legend-positions.ts; owner to confirm against a published score"]
+[Result "0-1"]
+[SetUp "1"]
+[FEN "8/8/4kpp1/3p1b2/p6P/2B5/6P1/6K1 b - - 0 47"]
+
+47...Bh3 48.gxh3 Kf5 49.Kf2 Ke4 50.Bxf6 d4 51.Be7 Kd3 52.Bc5 Kc4 53.Be7 Kb3 0-1

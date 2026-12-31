@@ -1,0 +1,39 @@
+{
+  "synthetic": true,
+  "name": "unknown-colour",
+  "class": "unknown-colour",
+  "ref": "B2",
+  "description": "A friend game without creatorColor: both colour columns stay NULL, meta.colorUnknown, no outcome for a decisive result and no game_players rows.",
+  "game": {
+    "status": "COMPLETED",
+    "result": "CREATOR_WON",
+    "tournament": false,
+    "opponentIsBot": false,
+    "startingFen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+    "initialTimeSeconds": 300,
+    "incrementSeconds": 3,
+    "gameData": {
+      "gameMode": "friend",
+      "moveHistory": [
+        "d2d4",
+        "d7d5",
+        "c2c4"
+      ],
+      "method": "resignation"
+    }
+  },
+  "expected": {
+    "mode": "FRIEND",
+    "creatorColor": null,
+    "moves": "d2d4 d7d5 c2c4",
+    "plyCount": 3,
+    "endMethod": "RESIGNATION",
+    "outcome": null,
+    "gamePlayers": 0,
+    "flags": {
+      "truncated": false,
+      "mateFixed": false,
+      "colorUnknown": true
+    }
+  }
+}

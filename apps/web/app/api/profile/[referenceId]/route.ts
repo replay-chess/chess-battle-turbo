@@ -1,7 +1,43 @@
+// ALIAS `GET /api/profile/{referenceId}` (phase-10 plan §3.2, §7.1 "ALIAS"): with `account-v3` on (for anon: the route
+// reads no session) it resolves the ref to the username and answers PLY-1's public body with `Deprecation: true`, CDN
+// cached under `player:{usernameKey}` like PLY-1; P13 deletes it. With the flag off it is today's legacy route,
+// unchanged (`legacyProfileGet` below, served `private, no-store`), so the legacy profile page keeps working.
 import { NextRequest, NextResponse } from "next/server";
+import { playerCacheTag } from "@repo/contracts/http/players";
+import { accountEndpoints } from "@repo/contracts/http/registry";
+import { Prisma } from "@repo/db";
+import { ApiError } from "@/lib/api/api-error";
+import { respondWith } from "@/lib/api/respond";
+import { route } from "@/lib/api/route";
+import { getPublicPlayer } from "@/lib/data/players";
+import { gameOpponentName } from "@/lib/games/legend-opponent";
+import { rawDb } from "@/lib/games/snapshot.server";
+import { accountV3For } from "@/lib/services/profile";
 import { prisma } from "../../../../lib/prisma";
 import { ValidationError } from "@/lib/errors/validation-error";
 import { logger } from "@/lib/logger";
+import { legacyReplayRatings } from "@/lib/profile/legacy-ratings";
+
+export const dynamic = "force-dynamic";
+export const maxDuration = 10;
+
+export const GET = route(accountEndpoints.profileAlias, async (ctx) => {
+  if (!(await accountV3For(null))) {
+    const legacy = await legacyProfileGet(ctx.req, { params: Promise.resolve({ referenceId: ctx.params.referenceId }) });
+    legacy.headers.set("Cache-Control", "private, no-store");
+    return legacy;
+  }
+  const db = rawDb(prisma);
+  const rows = await db.$queryRaw<{ usernameKey: string | null }[]>(
+    Prisma.sql`SELECT "usernameKey" FROM users WHERE "referenceId" = ${ctx.params.referenceId} AND "isActive" LIMIT 1`,
+  );
+  const key = rows[0]?.usernameKey;
+  if (!key) throw new ApiError("not_found", { message: "No player with that profile." });
+  ctx.cacheTags(playerCacheTag(key));
+  const result = await getPublicPlayer(db, key, ctx.now);
+  if (result.kind !== "found") throw new ApiError("not_found", { message: "No player with that profile." });
+  return respondWith(result.body, { headers: { Deprecation: "true", Link: `</api/players/${result.body.player.username}>; rel="successor-version"` } });
+});
 
 const GAME_PLAYER_SELECT = {
   referenceId: true,
@@ -10,7 +46,7 @@ const GAME_PLAYER_SELECT = {
   code: true,
 } as const;
 
-export async function GET(
+async function legacyProfileGet(
   request: NextRequest,
   { params }: { params: Promise<{ referenceId: string }> }
 ) {
@@ -27,6 +63,9 @@ export async function GET(
       include: {
         stats: true,
         chessComProfile: true,
+        // fix-r6: the ReplayChess ratings by the sidebar's rule (the rows, else the seed from the links / onboarding).
+        ratings: { select: { pool: true, rating: true, rd: true, volatility: true, games: true, peak: true, seededFrom: true, updatedAt: true } },
+        linkedAccounts: { select: { provider: true, ratings: true } },
       },
     });
 
@@ -42,6 +81,7 @@ export async function GET(
     const recentGames = await prisma.game.findMany({
       where: {
         status: "COMPLETED",
+        source: "REPLAY", // P4: imported games are COMPLETED with creatorId = the importer; the legacy profile lists played games only
         OR: [{ creatorId: user.id }, { opponentId: user.id }],
       },
       orderBy: { completedAt: "desc" },
@@ -57,6 +97,12 @@ export async function GET(
         winnerId: true,
         creator: { select: GAME_PLAYER_SELECT },
         opponent: { select: GAME_PLAYER_SELECT },
+        // fix-r10 item 2: the one opponent-name rule (gameOpponentName): a legend game names the legend's opponent, an
+        // engine game "Engine <elo>", not the bot account's own name ("Chess Bot").
+        mode: true,
+        botElo: true,
+        meta: true,
+        players: { where: { userId: user.id }, select: { color: true, opponentName: true } },
       },
     });
 
@@ -80,15 +126,29 @@ export async function GET(
         outcome = "loss";
       }
 
+      const engine = game.mode === "BOT" || game.mode === "LEGEND_BOT";
+      const me = game.players[0];
+      const position = (game.meta as { position?: { name?: unknown } } | null)?.position;
+      const name = gameOpponentName({
+        mode: game.mode,
+        positionTitle: typeof position?.name === "string" ? position.name : null,
+        color: me?.color === "b" ? "b" : me?.color === "w" ? "w" : null,
+        opponentName: opponent?.name ?? me?.opponentName ?? "",
+        botElo: game.botElo,
+      });
+
       return {
         referenceId: game.referenceId,
-        opponent: opponent
-          ? {
-              name: opponent.name,
-              profilePictureUrl: opponent.profilePictureUrl,
-              code: opponent.code,
-            }
-          : null,
+        // An engine or legend game's opponent is not the bot account: its name by the rule, no picture, no profile link.
+        opponent: engine
+          ? { name, profilePictureUrl: null, code: null }
+          : opponent
+            ? {
+                name: opponent.name,
+                profilePictureUrl: opponent.profilePictureUrl,
+                code: opponent.code,
+              }
+            : null,
         outcome,
         result: game.result,
         timeControl: `${Math.floor(game.initialTimeSeconds / 60)}+${game.incrementSeconds}`,
@@ -120,6 +180,12 @@ export async function GET(
                 lastPlayedAt: user.stats.lastPlayedAt,
               }
             : null,
+          replayRatings: legacyReplayRatings({
+            gameRatings: user.ratings.map((r) => ({ ...r, pool: String(r.pool), updatedAt: r.updatedAt.toISOString() })),
+            linkedAccounts: user.linkedAccounts.map((l) => ({ provider: String(l.provider), ratings: l.ratings })),
+            initialRating: user.initialRating,
+            ratingBand: user.ratingBand,
+          }),
           chessComProfile: user.chessComProfile
             ? {
                 chessComHandle: user.chessComProfile.chessComHandle,
@@ -154,7 +220,6 @@ export async function GET(
     return NextResponse.json(
       {
         error: "Failed to fetch profile",
-        details: error instanceof Error ? error.message : "Unknown error",
       },
       { status: 500 }
     );

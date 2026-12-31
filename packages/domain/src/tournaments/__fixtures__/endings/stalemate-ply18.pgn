@@ -1,0 +1,18 @@
+[Event "Stalemate at ply 18 (early draw: 0 points, also on fire)"]
+[Site "Replay Chess fixture"]
+[Date "????.??.??"]
+[White "White"]
+[Black "Black"]
+[Result "1/2-1/2"]
+[SetUp "1"]
+[FEN "k7/8/8/8/8/8/7Q/4K3 b - - 0 50"]
+[Termination "Normal"]
+[RcEnd "stalemate"]
+[RcPlies "18"]
+[RcWhiteStreak "2"]
+[RcWhiteFire "true"]
+[RcWhitePoints "0"]
+[RcBlackPoints "0"]
+
+50. ... Ka7 51. Kf2 Ka6 52. Ke1 Kb6 53. Ke2 Kb7 54. Kf1 Kb6 55. Kg1 Ka7 56. Kg2 Ka6 57. Kh1 Ka7
+58. Kg1 Ka8 59. Qc7 1/2-1/2

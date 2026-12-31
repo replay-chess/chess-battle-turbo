@@ -20,6 +20,7 @@ node_modules
 .env.development.local
 .env.test.local
 .env.production.local
+.env.local-dev
 
 # Testing
 coverage
@@ -34,6 +35,8 @@ coverage
 .next/
 out/
 build
+# apps/web build-config modules (Phase 11 switch rule and variant points), not a build output
+!apps/web/config/build/
 dist
 
 
@@ -57,3 +60,17 @@ scripts/webreel/videos/
 
 .env*.local
 
+
+# ego-browser skill (local install, not committed)
+.agents/skills/ego-browser/
+.claude/skills/ego-browser
+
+# Claude Code agent worktrees (separate checkouts, never part of this repo)
+.claude/worktrees/
+
+# Phase 13 launch: dumps and owner ticks never enter the repository (launch/sql/*.sql are committed)
+launch/**/*.dump*
+launch/**/*.sql.gz
+launch/preflight-ticks.local.json
+# The environments file of CLAUDE.md (ids, hosts, accounts; plan OD-13): never committed
+CLAUDE.local.md

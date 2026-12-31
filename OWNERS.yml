@@ -1,0 +1,647 @@
+# Which phase owns which paths while it runs (phase-01 plan §13.5, P1-16; critique-feasibility §7).
+#
+# scripts/qa/check-owners.mjs lists, for a PR or push, every changed file that another ACTIVE phase owns.
+# Report-only in P1 (one stream of feature work). From `enforce_from_phase` on (P4, when two streams run) it
+# blocks, and a PR that touches another active phase's globs needs the label `owner-ok:<phase id>`.
+#
+# Format (a small YAML subset that check-owners.mjs parses without dependencies):
+#   - `key: value` scalars, nested maps by two-space indentation, `- item` lists of scalars, `#` comments.
+#   - globs use node:path matchesGlob syntax, relative to the repo root.
+#   - `status`: planned | active | done. Only `active` phases own anything for the check; set a phase to
+#     active when its first PR opens and to done at sign-off. `weeks` are calendar estimates (allocation.md
+#     §0, P1 starting 2026-11-02), for planning only.
+#   - `shared_add_only`: registry directories (registries are directories, CF §7). Any phase may ADD a file
+#     there; changing an existing file is a cross-phase touch when another active phase owns it. Barrel files
+#     (`index.ts`) take one appended line per phase and are reported, never blocked.
+version: 1
+enforce_from_phase: 4
+calendar_start: 2026-11-02
+
+shared_add_only:
+  - apps/web/lib/api/keys/
+  - apps/web/lib/flags/registry/
+  - apps/web/lib/auth/route-classes/
+  - apps/web/lib/cron/tasks/
+  - packages/contracts/src/http/registry/
+  - apps/web/e2e/personas/
+  - apps/web/config/redirects/
+  - apps/web/lib/seo/robots-rules/
+  - apps/web/lib/realtime/handlers/
+
+phases:
+  p01:
+    name: Design system, app shell, API foundations
+    status: active
+    weeks: 1-3
+    globs:
+      - apps/web/components/ui/**
+      - apps/web/components/shell/**
+      - apps/web/components/layout/**
+      - apps/web/components/system/**
+      - apps/web/components/data/**
+      - apps/web/app/dev/**
+      - apps/web/app/(system)/too-many-requests/**
+      - apps/web/app/(app)/layout.tsx
+      - apps/web/app/providers.tsx
+      - apps/web/middleware.ts
+      - apps/web/lib/api/*.ts
+      - apps/web/lib/api/queries/**
+      - apps/web/lib/api/keys/me.ts
+      - apps/web/lib/api/keys/catalog.ts
+      - apps/web/lib/api/keys/billing.ts
+      - apps/web/lib/api/keys/system.ts
+      - apps/web/lib/auth/**
+      - apps/web/lib/shell/**
+      - apps/web/lib/layout/**
+      - apps/web/lib/nav/**
+      - apps/web/lib/flags/*.ts
+      - apps/web/lib/flags/registry/p01.ts
+      - apps/web/lib/test-hooks/**
+      - apps/web/lib/rate-limit-db*.ts
+      - apps/web/lib/webhooks/**
+      - apps/web/lib/billing/entitlement*.ts
+      - apps/web/lib/cron/tasks/@(rate-limit-sweep|webhook-retention|membership-reconcile).ts
+      - apps/web/app/api/@(me|health|session|cron)/**
+      - apps/web/app/api/billing/refresh/**
+      - apps/web/app/api/webhook/**
+      - apps/web/test/**
+      - apps/web/e2e/fixtures/**
+      - apps/web/e2e/devices/**
+      - apps/web/e2e/personas/p01.ts
+      - apps/web/scripts/@(lint-delta|check-bundle-budgets).mjs
+      - apps/web/.lint-baseline.json
+      - packages/contracts/src/http/*.ts
+      - packages/analytics/**
+      - scripts/qa/**
+      - scripts/db/**
+      - .github/workflows/@(ci|nightly|post-deploy-dev|ops-weekly|backup-live).yml
+      - OWNERS.yml
+      - turbo.json
+
+  p02:
+    name: Board and live game
+    status: planned
+    weeks: 4-9
+    globs:
+      - apps/web/features/game/**
+      - apps/web/features/engine/**
+      - apps/web/components/board/**
+      - apps/web/app/game/**
+      - apps/web/lib/realtime/*.ts
+      - apps/web/lib/realtime/handlers/game.ts
+      - apps/web/lib/games/**
+      - apps/web/lib/api/keys/game.ts
+      - apps/web-socket/**
+      - packages/game-core/**
+      - .github/workflows/deploy-oci.yml
+
+  p03:
+    # phase-03 plan §13.1 (WP-A … WP-H). Active from the P3 stage-A build; done at the P3 sign-off.
+    name: Server analysis and Game Review
+    status: active
+    weeks: 10-15
+    globs:
+      - packages/chess-analysis/**
+      - packages/chess-fixtures/grades/**
+      - apps/analysis-worker/**
+      - packages/db/seed/**
+      - packages/db/scripts/backfill/**
+      - packages/db/scripts/roles/**
+      - packages/db/scripts/explain-hot.ts
+      - packages/db/src/jobs.ts
+      - packages/db/src/json/review.ts
+      - packages/db/src/json/legend.ts
+      - packages/db/src/json/share.ts
+      - packages/db/src/live/finish.fragments.p3.ts
+      - packages/contracts/src/http/review.ts
+      - packages/contracts/src/http/share.ts
+      - packages/contracts/src/http/practice.ts
+      - packages/contracts/src/http/legend.ts
+      - packages/contracts/src/http/plain.ts
+      - packages/contracts/src/socket/analysis.ts
+      - packages/contracts/src/internal/jobs.ts
+      - packages/contracts/src/internal/kick.ts
+      - packages/analytics/src/events/review.ts
+      - apps/web/features/review/**
+      - apps/web/features/share/**
+      - apps/web/features/games/**
+      - apps/web/features/legend-compare/**
+      - apps/web/features/practice/**
+      - apps/web/app/analysis/**
+      - apps/web/app/(app)/games/**
+      - apps/web/app/(app)/review/**
+      - apps/web/app/(app)/practice/**
+      - apps/web/app/(marketing)/how-we-grade/**
+      - apps/web/app/r/**
+      - apps/web/app/api/review/**
+      - apps/web/app/api/share/**
+      - apps/web/app/api/me/games/**
+      - apps/web/app/api/practice/**
+      - apps/web/app/dev/ui/review/**
+      - apps/web/app/dev/ui/game-over/**
+      - apps/web/app/dev/ui/games/**
+      - apps/web/app/dev/ui/compare/**
+      - apps/web/app/dev/ui/practice/**
+      - apps/web/lib/og/**
+      - apps/web/lib/services/analysis/**
+      - apps/web/lib/realtime/handlers/analysis.ts
+      - apps/web/lib/api/keys/review.ts
+      - apps/web/lib/api/queries/review.ts
+      - apps/web/lib/api/queries/games.ts
+      - apps/web/lib/api/mutations/review.ts
+      - apps/web/lib/api/mutations/share.ts
+      - apps/web/lib/flags/registry/p03.ts
+      - apps/web/lib/cron/tasks/worker-alive.ts
+      - apps/web/e2e/specs/review/**
+      - apps/web/e2e/devices/layout/review.*.ts
+      - apps/web/e2e/fixtures/analysis-worker.ts
+      - apps/web/e2e/personas/p03.ts
+      - apps/web/scripts/qa/posthog-event-check.ts
+      - perf/k6/src/scenarios/review-read.ts
+      - perf/k6/src/scenarios/games-list.ts
+      - perf/k6/src/lib/clerk-sessions.ts
+
+  p04:
+    name: Game import and onboarding v3
+    status: planned
+    weeks: 16-19
+    globs:
+      - apps/web/app/onboarding/**
+      - apps/web/lib/onboarding/**
+      - apps/web/lib/accounts/**
+      - apps/web/lib/chess-com.ts
+      - apps/web/app/api/accounts/**
+      - apps/web/app/api/import/**
+      - apps/web/lib/api/keys/account.ts
+
+  p05:
+    # phase-05 plan §13.2 (WP-A … WP-I). Active from the P5 stage-A build; done at the P5 sign-off. P5's files in
+    # registry directories (keys/home.ts, flags/registry/p05.ts, route-classes/p05.ts, personas/p05.ts,
+    # realtime/handlers/{train,home}.ts, contracts registry/{train,home,reports}.ts) are add-only rows of shared_add_only.
+    name: Mistake Bank, puzzles, Train and Home
+    status: active
+    weeks: 20-25
+    globs:
+      - packages/chess-training/**
+      - packages/game-core/src/rating/**
+      - packages/chess-analysis/src/bank/**
+      - packages/chess-analysis/src/puzzle/**
+      - packages/chess-analysis/src/themes/**
+      - packages/chess-analysis/src/epd.ts
+      - packages/chess-analysis/src/epd.test.ts
+      - packages/chess-analysis/scripts/theme-fixtures.ts
+      - packages/chess-fixtures/puzzles/**
+      - packages/chess-fixtures/design/v3-bank-session.json
+      - packages/chess-fixtures/design/v3-mistake-bank.json
+      - packages/contracts/src/http/train.ts
+      - packages/contracts/src/http/home.ts
+      - packages/contracts/src/http/reports.ts
+      - packages/contracts/src/http/fixtures/p05.ts
+      - packages/analytics/src/events/train.ts
+      - packages/analytics/src/events/home.ts
+      - packages/db/src/json/training.ts
+      - packages/db/seed/p05-*.ts
+      - packages/db/scripts/roles/*.p5.sql
+      - packages/db/prisma/migrations/20261114000000_m5a_jobkind_extract_mistakes/**
+      - packages/db/prisma/migrations/20261114000100_m5_training/**
+      - apps/analysis-worker/src/extract/**
+      - apps/analysis-worker/src/jobs/extract-mistakes.ts
+      - apps/analysis-worker/src/pipeline/final-batch/p05-bank.ts
+      - apps/analysis-worker/src/scheduler/recurring/training-hygiene.ts
+      - apps/web/features/train/**
+      - apps/web/components/train/**
+      - apps/web/components/home/**
+      - apps/web/lib/train/**
+      - apps/web/lib/home/**
+      - apps/web/lib/offline/**
+      - apps/web/lib/reports/**
+      - apps/web/lib/analytics/train-events.ts
+      - apps/web/lib/api/queries/train.ts
+      - apps/web/lib/api/queries/home.ts
+      - apps/web/app/(app)/home/**
+      - apps/web/app/(app)/train/**
+      - apps/web/app/api/train/**
+      - apps/web/app/api/home/**
+      - apps/web/app/api/reports/**
+      - apps/web/app/api/me/badges/**
+      - apps/web/app/dev/ui/train/**
+      - apps/web/app/dev/ui/home/**
+      - apps/web/app/dev/ui/_fixtures/train.ts
+      - apps/web/lib/api/keys/train.ts
+      - apps/web/scripts/puzzles/**
+      - apps/web/scripts/backfill/*mistake*.ts
+      - apps/web/scripts/backfill/p05-*.ts
+      - apps/web/scripts/explain-hot-queries.ts
+      - apps/web/scripts/qa/smoke-puzzle-shards.ts
+      - apps/web/e2e/mocks/puzzle-shards*.ts
+      - apps/web/e2e/scripts/seed-training.ts
+      - apps/web/e2e/specs/train/**
+      - apps/web/e2e/specs/a11y/train.spec.ts
+      - apps/web/e2e/specs/home.spec.ts
+      - apps/web/e2e/specs/request-budget.spec.ts
+      - apps/web/e2e/devices/layout/train.spec.ts
+      - apps/web/e2e/devices/layout/home.spec.ts
+      - apps/web/e2e/devices/layout/p05.visual.spec.ts
+      - perf/k6/src/scenarios/train-session.ts
+      - perf/k6/src/scenarios/api-read-mix.ts
+
+  p06:
+    # phase-06 plan §13 (WP1 … WP8; the real paths of the interface check). Active from the P6 stage-A build; done at the
+    # P6 sign-off. P6 files inside P5's directories (lib/train/weakness*, components/train/weakness/**, …) are listed
+    # here, so a P6 change there is P6's; P6's registry rows (flags/registry/p06.ts, personas/p06.ts,
+    # realtime/handlers/weakness.ts, redirects/p06.mjs) are add-only rows of shared_add_only.
+    name: Weakness Profile
+    status: active
+    weeks: 26-27
+    globs:
+      - packages/chess-training/src/weakness/**
+      - packages/chess-training/baselines/**
+      - packages/chess-training/scripts/**
+      - packages/chess-training/test/**
+      - packages/chess-training/src/extract.timepressure.test.ts
+      - packages/chess-analysis/src/clock.ts
+      - packages/chess-analysis/src/clock.test.ts
+      - packages/chess-analysis/src/eco-families.ts
+      - packages/chess-analysis/src/eco-families.test.ts
+      - packages/chess-analysis/src/weakness-inputs.ts
+      - packages/chess-analysis/src/weakness-inputs.test.ts
+      - packages/chess-analysis/fixtures/weakness-inputs*
+      - packages/chess-fixtures/weakness/**
+      - packages/contracts/src/http/weakness.ts
+      - packages/contracts/src/internal/weakness-metrics.ts
+      - packages/analytics/src/events/weakness.ts
+      - packages/analytics/src/events/weakness.test.ts
+      - packages/db/src/json/weakness.ts
+      - packages/db/src/weakness-jobs.ts
+      - packages/db/src/weakness-jobs.test.ts
+      - packages/db/seed/p06-*.ts
+      - packages/db/scripts/roles/*.p6.sql
+      - packages/db/prisma/migrations/20261117000000_m6_weakness/**
+      - apps/analysis-worker/src/weakness/**
+      - apps/analysis-worker/src/jobs/weakness-recompute.ts
+      - apps/analysis-worker/src/pipeline/final-batch/p06-weakness.ts
+      - apps/analysis-worker/src/scheduler/recurring/weakness.ts
+      - apps/analysis-worker/src/testing/weakness-world.ts
+      - apps/analysis-worker/scripts/bench-weakness.ts
+      - apps/analysis-worker/scripts/nightly-weakness-check*.ts
+      - apps/web/app/(app)/train/weakness/**
+      - apps/web/app/api/train/weakness/**
+      - apps/web/app/api/dev/emit/**
+      - apps/web/app/dev/ui/weakness/**
+      - apps/web/components/train/weakness/**
+      - apps/web/components/marketing/**
+      - apps/web/features/train/weakness/**
+      - apps/web/lib/train/weakness*
+      - apps/web/lib/api/queries/weakness*
+      - apps/web/scripts/backfill/*weakness*
+      - apps/web/scripts/backfill/p06-*
+      - apps/web/scripts/dev/p06-deps.ts
+      - apps/web/test/api/*weakness*
+      - apps/web/test/api/lights-up.int.test.ts
+      - apps/web/e2e/specs/weakness/**
+      - apps/web/e2e/scripts/*weakness*
+      - apps/web/e2e/devices/layout/weakness-demo.spec.ts
+      - apps/web/e2e/devices/layout/p06.visual.spec.ts
+      - apps/web/e2e/devices/layout/weakness.lab.spec.ts
+      - perf/k6/src/scenarios/weakness.ts
+      - docs/runbooks/weakness*.md
+      - docs/qa/phase-06-signoff.md
+
+  p07:
+    # phase-07 plan §13 (WP-A … WP-H). Active from the P7 stage-A build; done at the P7 sign-off. P7's files in registry
+    # directories (keys/coach.ts, flags/registry/p07.ts, personas/p07.ts, realtime/handlers/coach.ts, contracts
+    # registry/coach.ts) are add-only rows of shared_add_only. Shared files P7 edits with additive lines stay with their
+    # owner (the PR carries owner-ok:p01 / owner-ok:p03): apps/web/vercel.json, lib/sentry/*, lib/test-hooks/registry.ts,
+    # lib/analytics/share-redaction*, scripts/check-bundle-budgets*, the shell and review entry points, the worker's
+    # boot/env/lanes/jobs/final-batch/recurring barrels, packages/db/prisma/schema.prisma.
+    name: AI coach
+    status: active
+    weeks: 28-31
+    globs:
+      - apps/web/lib/coach/**
+      - apps/web/features/coach/**
+      - apps/web/lib/sse.ts
+      - apps/web/app/api/coach/**
+      - apps/web/lib/api/keys/coach.ts
+      - apps/web/lib/sse.test.ts
+      - apps/web/lib/api/keys/coach.test.ts
+      - apps/web/lib/api/queries/coach.ts
+      - apps/web/lib/api/errors.p07.test.ts
+      - apps/web/lib/analytics/coach-events*
+      - apps/web/lib/review/**
+      - apps/web/lib/flags/registry/p07.ts
+      - apps/web/lib/realtime/handlers/coach*
+      - apps/web/lib/shell/*.p07.test.ts
+      - apps/web/components/coach/**
+      - apps/web/components/billing/**
+      - apps/web/components/shell/PaletteAsk.tsx
+      - apps/web/features/review/components/ReviewCoach.tsx
+      - apps/web/app/(app)/coach/**
+      - apps/web/app/(app)/review/[[]ref]/coach/**
+      - apps/web/app/dev/ui/coach/**
+      - apps/web/test/api/coach/**
+      - apps/web/test/contracts/p07-*
+      - apps/web/test/integration/coach-query-budget*
+      - apps/web/scripts/coach/**
+      - apps/web/scripts/dev/@(set-membership|p07-personas)*
+      - apps/web/scripts/backfill/review-text-recent*
+      - apps/web/e2e/personas/p07.ts
+      - apps/web/e2e/mocks/openrouter-*
+      - apps/web/e2e/mocks/openrouter/**
+      - apps/web/e2e/specs/coach/**
+      - apps/web/e2e/fixtures/coach.ts
+      - apps/web/e2e/devices/coach/**
+      - apps/analysis-worker/src/engine/interactive*
+      - apps/analysis-worker/src/http/routes/engine-analyse*
+      - apps/analysis-worker/src/jobs/review-text*
+      - apps/analysis-worker/src/llm/**
+      - apps/analysis-worker/src/prompts/**
+      - apps/analysis-worker/src/pipeline/final-batch/p07-*
+      - apps/analysis-worker/src/scheduler/recurring/coach-housekeeping*
+      - apps/analysis-worker/src/queue/lanes.p7.int.test.ts
+      - packages/contracts/src/http/coach*.ts
+      - packages/contracts/src/http/registry/coach.ts
+      - packages/contracts/src/limits.ts
+      - packages/contracts/src/internal/engine.ts
+      - packages/contracts/src/internal/openrouter.ts
+      - packages/contracts/src/internal/test/@(engine.p7|openrouter).test.ts
+      - packages/contracts/src/socket/test/user.p7.test.ts
+      - packages/analytics/src/events/coach*.ts
+      - packages/chess-analysis/src/verify/**
+      - packages/chess-analysis/src/coach/**
+      - packages/chess-analysis/src/text/sentences*
+      - packages/chess-analysis/fixtures/coach/**
+      - packages/chess-analysis/fixtures/coach*.ts
+      - packages/db/prisma/migrations/20261118070000_m7_coach/**
+      - packages/db/src/json/coach*.ts
+      - packages/db/src/review-text*.ts
+      - packages/db/src/billing/entitled-sql*.ts
+      - packages/db/scripts/roles/*.p7.sql
+      - packages/db/seed/p07-*
+      - packages/db/test/@(m7|p07-personas).int.test.ts
+      - scripts/coach/**
+      - perf/k6/src/scenarios/@(coach-sse|coach-context|engine-analyse).ts
+      - perf/k6/src/lib/sse.ts
+      - .github/workflows/@(coach|coach-live).yml
+
+  p08:
+    # phase-08 plan §13.2 (WP-0 … WP-10b; the stage-A build's packages WP-0…9, WP-T, WP-J8, QA). Active from the P8
+    # stage-A build; done at the P8 sign-off. The real paths of interface-check §0.6/§4.1: no (marketing)/(immersive)
+    # route groups in this base, so the public pages are app/(marketing)/(learn)/** and the legacy copies
+    # app/(app)/legacy/** + app/legacy/** (deleted one release after their parity gates, §13.4). P8's files in registry
+    # directories (flags/registry/p08.ts, route-classes/p08.ts, robots-rules/p08.ts, redirects/p08.mjs, rewrites/p08.mjs,
+    # personas/p08.ts, contracts registry/{catalog,learn}.ts, keys/{learn,catalog}.ts, analytics events/learn.ts) are
+    # add-only rows of shared_add_only; P8's hooks in P2/P3/P5 files need the owner-ok label of that phase.
+    name: Learn (legends, legend practice, openings, lessons)
+    status: active
+    weeks: 16-21
+    globs:
+      - apps/web/lib/catalog/**
+      - apps/web/lib/learn/**
+      - apps/web/lib/data/catalog/**
+      - apps/web/lib/games/legend.server*
+      - apps/web/lib/seo/robots-rules/p08.ts
+      - apps/web/lib/auth/route-classes/p08.ts
+      - apps/web/lib/flags/registry/p08.ts
+      - apps/web/lib/api/keys/learn.ts
+      - apps/web/lib/api/keys/catalog.ts
+      - apps/web/lib/train/slots/**
+      - apps/web/components/learn/**
+      - apps/web/components/marketing/LearnSubNav.tsx
+      - apps/web/features/learn/**
+      - apps/web/features/legend-practice/**
+      - apps/web/app/(marketing)/**
+      - apps/web/app/(app)/learn/**
+      - apps/web/app/(app)/play/legend/**
+      - apps/web/app/(app)/legacy/**
+      - apps/web/app/legacy/**
+      - apps/web/app/api/learn/**
+      - apps/web/app/api/positions/**
+      - apps/web/app/api/admin/positions/**
+      - apps/web/app/api/admin/legends/**
+      - apps/web/app/api/internal/revalidate/**
+      - apps/web/app/sitemap-legends.xml/**
+      - apps/web/app/sitemap-openings.xml/**
+      - apps/web/app/sitemap-positions.xml/**
+      - apps/web/app/dev/ui/learn/**
+      - apps/web/app/dev/ui/_sections/learn.tsx
+      - apps/web/config/redirects/p08.mjs
+      - apps/web/config/rewrites/p08.mjs
+      - apps/web/content/**
+      - apps/web/scripts/lessons/**
+      - apps/web/scripts/openings/**
+      - apps/web/scripts/backfill/@(p08-common|r2-store|catalog-keys|explanations-to-r2|legend-practice-seed|legend-portraits)*
+      - apps/web/scripts/dev/p08-*
+      - apps/web/scripts/qa/learn-cache*
+      - apps/web/e2e/personas/p08.ts
+      - apps/web/e2e/specs/learn/**
+      - apps/web/e2e/devices/layout/learn*
+      - apps/web/e2e/devices/ui/learn*
+      - apps/web/test/api/learn/**
+      - packages/contracts/src/http/catalog.ts
+      - packages/contracts/src/http/learn.ts
+      - packages/contracts/src/http/registry/catalog.ts
+      - packages/contracts/src/http/registry/learn.ts
+      - packages/analytics/src/events/learn.ts
+      - packages/analytics/src/events/learn.test.ts
+      - packages/chess-training/src/lesson/**
+      - packages/chess-training/src/opening/**
+      - packages/game-core/src/legend/**
+      - packages/chess-fixtures/learn/**
+      - packages/db/src/json/@(legend-notes|move-notes|lesson-checkpoints)*
+      - packages/db/seed/p08-*
+      - packages/db/prisma/migrations/20261118080000_m8_learn/**
+      - packages/db/prisma/migrations/20261118080100_m8b_session_kind_openings/**
+      - perf/k6/src/scenarios/learn-*
+      - docs/qa/phase-08a-signoff.md
+      - docs/qa/phase-08b-signoff.md
+
+  p09:
+    # phase-09 plan §13.2 (WP-A … WP-L; build/phase9 build-plan.md splits). Active from the P9 stage-A build; done at the
+    # P9 sign-off. No `(shared)` route group: the pages live under `(app)` (interface check §0.1). P9's files in registry
+    # directories (keys/play.ts, flags/registry/p09.ts, route-classes/p09.ts, personas/p09.ts, redirects/p09.mjs,
+    # robots-rules/p09.ts, realtime/handlers/{challenge,queue,prefs}.ts, contracts registry/play.ts) are add-only rows
+    # of shared_add_only. The legacy deletion PR (§7.10) removes paths P1 and P2 own and is labelled per file.
+    name: Play hub, matchmaking, challenges, ratings
+    status: active
+    weeks: 22-25
+    globs:
+      - packages/domain/**
+      - packages/contracts/src/http/challenges.ts
+      - packages/contracts/src/http/position-share.ts
+      - packages/contracts/src/http/preferences.ts
+      - packages/contracts/src/http/play-paths.ts
+      - packages/contracts/src/http/p09-contracts.test.ts
+      - packages/contracts/src/http/fixtures/p09.ts
+      - packages/contracts/src/socket/queue.ts
+      - packages/contracts/src/socket/fixtures/queue.ts
+      - packages/contracts/src/socket/test/*.p9.test.ts
+      - packages/contracts/src/socket/test/socket-events-doc.test.ts
+      - packages/contracts/scripts/socket-events.ts
+      - packages/analytics/src/events/play.ts
+      - packages/analytics/src/events/play.test.ts
+      - packages/db/prisma/migrations/20261118090*/**
+      - packages/db/scripts/roles/*.p9.sql
+      - packages/db/src/live/createMatchedGame.ts
+      - packages/db/src/live/finish.fragments.p9.ts
+      - packages/db/seed/p09-*.ts
+      - packages/game-core/src/matchmaking/**
+      - packages/game-core/src/codes/**
+      - packages/game-core/src/rating/rules.ts
+      - packages/game-core/src/rating/stakes.ts
+      - packages/game-core/src/rating/seed.ts
+      - packages/game-core/src/bot/calibration.json
+      - apps/web-socket/src/queue/**
+      - apps/web-socket/src/game/ratingCache.ts
+      - apps/web-socket/src/game/repairRatings.ts
+      - apps/web-socket/test/queue.int.test.ts
+      - apps/analysis-worker/src/scheduler/recurring/challenges.ts
+      - apps/web/features/play/**
+      - apps/web/app/(app)/play/**
+      - apps/web/app/(app)/join/**
+      - apps/web/app/(app)/s/**
+      - apps/web/app/og/challenge/**
+      - apps/web/app/og/position/**
+      - apps/web/app/api/challenges/**
+      - apps/web/app/api/shared-positions/**
+      - apps/web/app/api/me/preferences/**
+      - apps/web/app/dev/ui/play/**
+      - apps/web/lib/play/**
+      - apps/web/lib/prefs/**
+      - apps/web/lib/data/challenges.ts
+      - apps/web/lib/data/shares.ts
+      - apps/web/lib/data/play.ts
+      - apps/web/lib/data/return-targets/play.ts
+      - apps/web/lib/site-url.ts
+      - apps/web/lib/api/keys/play.ts
+      - apps/web/lib/flags/registry/p09.ts
+      - apps/web/lib/auth/route-classes/p09.ts
+      - apps/web/lib/auth/route-classes/p09.test.ts
+      - apps/web/lib/realtime/handlers/challenge.ts
+      - apps/web/lib/realtime/handlers/queue.ts
+      - apps/web/lib/realtime/handlers/prefs.ts
+      - apps/web/config/redirects/p09.mjs
+      - apps/web/lib/seo/robots-rules/p09.ts
+      - apps/web/e2e/personas/p09.ts
+      - apps/web/e2e/specs/play/**
+      - apps/web/scripts/p9-preflight.ts
+      - apps/web/scripts/build-legend-pool.ts
+      - apps/web/scripts/backfill/seed-player-ratings.ts
+      - apps/web/test/api/challenges.test.ts
+      - apps/web/test/api/shared-positions.test.ts
+      - apps/web/test/api/og-*.test.ts
+      - apps/web/test/api/redirects.test.ts
+      - apps/web/app/(app)/queue/target*.ts
+      - apps/web/app/(app)/challenge/new/target*.ts
+      - docs/api/socket-events.md
+
+  p10:
+    name: Profile, settings, membership, notifications
+    # phase-10 plan §13 (WP0-WP6; build/phase10 build-plan.md splits). Active from the P10 stage-A build; done at the P10
+    # sign-off. P10's files in registry directories (keys/account.ts, flags/registry/p10.ts, route-classes/p10.ts,
+    # redirects/p10.mjs, personas/p10.ts, contracts registry/account.ts, realtime/handlers/{profile,blocks,membership,
+    # account,milestones}.ts) are add-only rows above; its edits of shared single files are listed in the hand-backs.
+    status: active
+    weeks: 32-36
+    globs:
+      - apps/web/lib/profile/**
+      - apps/web/lib/notify/**
+      - apps/web/lib/prefs/**
+      - apps/web/lib/r2/**
+      - apps/web/lib/p10/**
+      - apps/web/lib/milestones/**
+      - apps/web/lib/account/**
+      - apps/web/lib/presence/**
+      - apps/web/lib/sound/**
+      - apps/web/lib/billing/@(membership-view|pause-rules|proration-estimate|format)*
+      - apps/web/worker/push.ts
+      - apps/web/app/(app)/@(settings|membership|profile|u)/**
+      - apps/web/app/(marketing)/p/**
+      - apps/web/app/email/**
+      - apps/web/app/api/@(profile|settings|notifications|players|usernames|push|email)/**
+      - apps/web/app/api/me/@(profile|avatar|username|push-subscriptions|blocks|export|deletion-preview|rating-history|stats|milestones|players)/**
+      - apps/web/app/api/me/games/@(review-batch|export.pgn)/**
+      - apps/web/app/api/billing/@(membership|details|invoices|portal)/**
+      - apps/web/app/api/subscription/pause/**
+      - apps/web/app/api/subscription/payment-method/**
+      - apps/web/app/api/internal/@(account-purge|billing)/**
+      - apps/web/app/api/dev/@(billing|jobs|push-sink|notifications|account-deletions|fixtures)/**
+      - apps/web/app/dev/ui/account/**
+      - apps/web/features/@(profile|settings|membership|notifications|account)/**
+      - apps/web/e2e/specs/account/**
+      - apps/web/e2e/devices/account/**
+      - packages/contracts/src/http/@(players|profile|profile.rules|notifications|account)*.ts
+      - packages/contracts/src/http/p10-contracts.test.ts
+      - packages/contracts/src/socket/presence.ts
+      - packages/contracts/src/internal/account.ts
+      - packages/analytics/src/events/account*.ts
+      - packages/db/prisma/migrations/20261202*/**
+      - packages/db/scripts/roles/*.p10.sql
+      - packages/db/seed/p10-*.ts
+      - packages/domain/src/@(account|milestones|notify|presence)/**
+      - apps/analysis-worker/src/jobs/@(account|notify)/**
+      - apps/analysis-worker/src/scheduler/recurring/p10-*.ts
+      - apps/web-socket/src/presence/**
+      - apps/analysis-worker/src/notify/**
+      - perf/k6/src/scenarios/@(account-reads|guest-profile|prefs-write|notify-burst|delete-heavy).ts
+      - perf/k6/setup/@(notify-burst|push-mock).ts
+      - docs/perf/p10-plans.md
+      - docs/qa/phase-10-signoff.md
+
+  p11:
+    name: Public site, auth, system screens, PWA
+    status: planned
+    weeks: 32-36
+    globs:
+      - apps/web/app/(marketing)/page.tsx
+      - apps/web/app/(marketing)/@(pricing|blog|help|contact|legal|about)/**
+      - apps/web/app/(auth)/**
+      - apps/web/lib/pwa/**
+      - apps/web/lib/system/**
+      - apps/web/lib/offline/**
+      - apps/web/worker/index.ts
+
+  p12:
+    name: Tournaments and admin
+    status: planned
+    weeks: 26-29
+    globs:
+      - apps/web/features/tournaments/**
+      - apps/web/app/(admin)/**
+      - apps/web/lib/admin/**
+      - apps/web/lib/milestones/**
+      - apps/web/app/api/@(tournament|admin)/**
+      - apps/web/lib/api/keys/@(tournament|admin).ts
+      - apps/web/e2e/specs/@(tournaments|admin)/**
+      - apps/web/e2e/devices/layout/@(tournaments|p12.visual).spec.ts
+      - apps/web/e2e/fixtures/tournament-helpers.ts
+      - perf/k6/src/scenarios/tournament*.ts
+      - perf/explain/phase-12.md
+      - docs/qa/phase-12-signoff.md
+
+  p13:
+    name: Production launch
+    status: active
+    weeks: 37-38
+    globs:
+      - apps/web/lib/launch/**
+      - apps/web/lib/storage/**
+      - apps/web/scripts/launch/**
+      - apps/web/e2e/prod/**
+      - apps/web/playwright.prod.config.ts
+      - apps/web/worker/legacy-evict*
+      - apps/web/components/launch/**
+      - apps/web/e2e/specs/legacy-sw.spec.ts
+      - apps/web/e2e/fixtures/legacy-sw/**
+      - apps/web/e2e/fixtures/legacy-bundle/**
+      - packages/analytics/src/events/launch*
+      - apps/analysis-worker/src/backup/**
+      - scripts/ops/**
+      - launch/**
+      - ops/**
+      - deploy/oci/worker/**
+      - packages/chess-fixtures/pgn/legacy-shapes/**
+      - apps/web/e2e/specs/launch/**
+      - apps/web/e2e/scripts/launch-edge-server.ts
+      - apps/web/test/authz/launch-edge*
+      - perf/k6/src/scenarios/boot-cold.ts

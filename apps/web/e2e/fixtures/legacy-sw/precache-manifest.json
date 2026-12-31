@@ -1,0 +1,15 @@
+{
+  "synthetic": "SYNTHETIC FIXTURE (phase-13 interface check R5): reconstructed, not captured. The real list comes with the T-10 d capture of the live sw.js.",
+  "entries": [
+    { "url": "/_next/static/chunks/webpack-0a1b2c3d4e5f6a7b.js", "revision": "legacy-1" },
+    { "url": "/_next/static/chunks/framework-1b2c3d4e5f6a7b8c.js", "revision": "legacy-1" },
+    { "url": "/_next/static/chunks/main-app-2c3d4e5f6a7b8c9d.js", "revision": "legacy-1" },
+    { "url": "/_next/static/chunks/app/layout-3d4e5f6a7b8c9d0e.js", "revision": "legacy-1" },
+    { "url": "/_next/static/chunks/app/page-4e5f6a7b8c9d0e1f.js", "revision": "legacy-1" },
+    { "url": "/_next/static/css/5f6a7b8c9d0e1f2a.css", "revision": "legacy-1" },
+    { "url": "/_next/static/legacyBuildId/_buildManifest.js", "revision": "legacy-1" },
+    { "url": "/_next/static/legacyBuildId/_ssgManifest.js", "revision": "legacy-1" },
+    { "url": "/manifest.json", "revision": "legacy-1" },
+    { "url": "/icons/icon-192x192.png", "revision": "legacy-1" }
+  ]
+}
