@@ -24,6 +24,9 @@ import {
   INITIAL_UPDATE,
   isNewBuild,
   LATER_KEY,
+  SHOWN_KEY,
+  shownMarker,
+  updateShownAllowed,
   pollDue,
   updateReducer,
   waitedBucket,
@@ -112,9 +115,20 @@ class UpdateController {
         this.reload();
         return;
       }
-      case "shown":
+      case "shown": {
+        // fix-r29: a waiting update is detected again on every page load until it is applied, and each load sent
+        // `pwa_update_shown` (32 in one walk). Once per tab session per waiting update: the update waits on the build
+        // this page runs, so that build id is the marker (applying it loads a new build, which may report again).
+        const s = session();
+        if (!updateShownAllowed(s?.getItem(SHOWN_KEY) ?? null, BUILD_ID)) return;
+        try {
+          s?.setItem(SHOWN_KEY, shownMarker(BUILD_ID));
+        } catch {
+          // without storage: once per page load, as before
+        }
         trackOffline("pwa_update_shown", { source: f.source, deferred_in_game: f.deferredInGame });
         return;
+      }
       case "applied":
         trackOffline("pwa_update_applied", { deferred_in_game: f.deferredInGame, waited_ms_bucket: waitedBucket(f.waitedMs) });
         return;

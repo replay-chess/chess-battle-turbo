@@ -140,3 +140,13 @@ describe("helpers", () => {
     assert.equal(waitedBucket(4_000_000), "gte_1h");
   });
 });
+
+describe("pwa_update_shown once per session per waiting update (fix-r29)", () => {
+  it("regression: pwa-update-shown-every-load: the same build reports once; a new build may report again", async () => {
+    const { shownMarker, updateShownAllowed } = await import("./update-machine");
+    assert.equal(updateShownAllowed(null, "abc1234"), true);
+    assert.equal(updateShownAllowed(shownMarker("abc1234"), "abc1234"), false);
+    assert.equal(updateShownAllowed(shownMarker("abc1234"), "def5678"), true);
+    assert.equal(updateShownAllowed(shownMarker(undefined), undefined), false);
+  });
+});
