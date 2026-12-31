@@ -7,6 +7,7 @@
 import { absPly, type ClientAction, type ClientGame, type Out } from "@repo/game-core/client/reducer";
 import type { GameState } from "@repo/game-core/machine/types";
 import { trackGame } from "@/lib/analytics/game-events";
+import { msSincePageStart } from "@/lib/shell/nav-history";
 
 /** Sampled events (plan §10.1); every event is kept in the e2e test app so the specs can assert them. */
 function sampled(rate: number): boolean {
@@ -157,7 +158,9 @@ function maybeBoardReady(bot: boolean) {
 export function markBoardPainted(ref: string, bot: boolean, at: number = performance.now()): void {
   const r = marksFor(ref);
   if (r.boardAt !== null) return;
-  r.boardAt = Math.round(at); // performance.now() counts from the navigation start
+  // fix-r29: from THIS page's navigation start. `performance.now()` counts from the document's load, so a game opened
+  // by a client-side navigation reported the whole time since the tab was loaded (20,912–232,941 ms).
+  r.boardAt = msSincePageStart(at);
   maybeBoardReady(bot);
 }
 
@@ -165,7 +168,7 @@ export function markBoardPainted(ref: string, bot: boolean, at: number = perform
 export function markJoinAck(ref: string, at: number = performance.now()): void {
   const r = marksFor(ref);
   if (r.joinAckAt !== null) return;
-  r.joinAckAt = Math.round(at);
+  r.joinAckAt = msSincePageStart(at);
   maybeBoardReady(false);
 }
 

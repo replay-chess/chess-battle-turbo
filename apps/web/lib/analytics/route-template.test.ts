@@ -49,8 +49,12 @@ describe("route templates (lib/analytics/route-template.ts)", () => {
     assert.equal(notFoundTemplateOf("/u/jane_doe_smith"), "/u/[id]");
     assert.equal(notFoundTemplateOf("/blog/jane.doe.private"), "/blog/[id]");
     assert.equal(notFoundTemplateOf("/blog/some-old-post/extra"), "/blog/[id]/[id]");
-    assert.equal(notFoundTemplateOf("/JaneDoe"), "/[id]");
-    assert.equal(notFoundTemplateOf("/nope"), "/nope");
+    // fix-r29. regression: 404-raw-path-in-path-template: an unknown first segment is never sent as typed.
+    assert.equal(notFoundTemplateOf("/JaneDoe"), "/[unknown]");
+    assert.equal(notFoundTemplateOf("/nope"), "/[unknown]");
+    assert.equal(notFoundTemplateOf("/jane-doe/private/notes"), "/[unknown]");
+    assert.equal(notFoundTemplateOf("/pricing/old-page"), "/pricing/[id]");
+    assert.equal(notFoundTemplateOf("/train"), "/train");
     assert.equal(notFoundTemplateOf("/"), "/");
   });
 

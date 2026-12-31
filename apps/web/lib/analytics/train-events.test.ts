@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { afterEach, describe, it } from "node:test";
 import { parseEvent } from "@repo/analytics";
-import { intervalDays, isOverridden, trackTrain } from "./train-events";
+import { intervalDays, isOverridden, sessionEndEvent, sessionEndStats, trackTrain } from "./train-events";
 
 type SinkWindow = { location: { pathname: string }; __rcTelemetry?: Array<{ name: string; props: Record<string, unknown> }> };
 const g = globalThis as unknown as { window?: SinkWindow };
@@ -29,5 +29,15 @@ describe("trackTrain", () => {
     assert.equal(isOverridden("good", "good"), false);
     assert.equal(intervalDays(0.00694), 0.01);
     assert.equal(intervalDays(-1), 0);
+  });
+});
+
+describe("session end (fix-r29)", () => {
+  it("regression: end-session-reported-completed: End Session before the last item is abandoned", () => {
+    assert.equal(sessionEndEvent(false), "train_session_abandoned");
+    assert.equal(sessionEndEvent(true), "train_session_completed");
+    const stats = sessionEndStats([{ itemId: "a" }, { itemId: "ab" }, { itemId: "c" }], [{ itemId: "a", solved: false }, { itemId: "ab", solved: true }]);
+    assert.deepEqual(stats, { solved: 1, total: 2 });
+    assert.ok(parseEvent("train_session_abandoned", { kind: "practice", ...stats, perfect: false, duration_s: 12 }));
   });
 });

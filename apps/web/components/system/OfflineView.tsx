@@ -13,7 +13,7 @@
 // Frame: a static copy of the app shell (P1 V3Nav): sidebar or rail on desktop and iPad landscape, top bar + tab bar
 // on phones and iPad portrait. Plain links (no prefetch, no router): every target is either a page this member has
 // cached (the worker's allow-list) or comes back here.
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import Image from "next/image";
 import { UserRound, WifiOff, Wifi } from "lucide-react";
 import { Avatar } from "@/components/ui/avatar";
@@ -24,7 +24,7 @@ import { dayLabel, readOfflineSummary, savedLabel, type OfflineSummary } from "@
 import { OFFLINE_BOT_PLAYABLE } from "@/lib/offline/offline-bot";
 import { CHECKING_MIN_MS, mmss, RETRY_EVERY_MS } from "@/lib/offline/onlineReducer";
 import { offlineBucket, trackOffline } from "@/lib/offline/telemetry";
-import { probeReachability } from "@/lib/offline/reachability";
+import { probeReachability, wasOfflineAtOpen } from "@/lib/offline/reachability";
 import { useOnlineState } from "@/lib/offline/useOnline";
 import { routeTemplateOf } from "@/lib/analytics/route-template";
 import {
@@ -282,6 +282,8 @@ export function OfflineView() {
   const [now, setNow] = useState(() => Date.now());
   const [nextRetryAt, setNextRetryAt] = useState(() => Date.now() + RETRY_EVERY_MS);
   const [openedAt] = useState(() => Date.now());
+  // Whether this view has seen the app unreachable (see wasOfflineAtOpen; a failed check sets it too).
+  const sawOffline = useRef(false);
 
   // Each Retry (or the automatic retry) asks for one check; the effect runs it.
   const [request, setRequest] = useState(0);
@@ -297,7 +299,8 @@ export function OfflineView() {
       if (left > 0) await new Promise((r) => setTimeout(r, left));
       if (!live) return;
       setChecking(false);
-      if (reach !== "unreachable") setRecovered(true);
+      if (reach === "unreachable") sawOffline.current = true;
+      else setRecovered(true);
       if (reach === "healthy") setHealthy(true);
       else setNextRetryAt(Date.now() + RETRY_EVERY_MS);
     });
@@ -315,6 +318,7 @@ export function OfflineView() {
     // Opened while the browser says it is online (a bookmark, a stale tab): check at once instead of claiming
     // "You're Offline" until the first automatic retry (FIX-1, verify-1 UI m6).
     if (navigator.onLine) setRequest((n) => n + 1);
+    sawOffline.current = sawOffline.current || wasOfflineAtOpen(navigator.onLine, window.location.pathname);
     return () => {
       live = false;
     };
@@ -335,6 +339,7 @@ export function OfflineView() {
   // The browser's own `online` event, confirmed by the store's probe.
   useEffect(() => {
     if (online.status === "back_online") {
+      sawOffline.current = true; // the store only says "back online" after it was offline
       setRecovered(true);
       setHealthy(true); // the store's probe answered ok
     }
@@ -345,7 +350,9 @@ export function OfflineView() {
     return () => window.clearTimeout(id);
   }, [recovered, healthy]);
   useEffect(() => {
-    if (recovered) trackOffline("offline_back_online", { offline_ms_bucket: offlineBucket(Date.now() - openedAt) });
+    // fix-r29: only after an offline period. The page opened by its own address while the connection was fine (a
+    // bookmark, a stale tab) checks at once and "recovers" without ever having been offline; that sent the event.
+    if (recovered && sawOffline.current) trackOffline("offline_back_online", { offline_ms_bucket: offlineBucket(Date.now() - openedAt) });
   }, [recovered, openedAt]);
 
   const state: OfflineViewState = recovered ? "back_online" : checking ? "checking" : "offline";
