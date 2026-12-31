@@ -146,10 +146,10 @@ describe("launch-edge authorisation rows (unit)", () => {
     assert.ok(prod.every((r) => !matches(r, "replay-chess-abc.vercel.app")), "the production deployment URL is not a lane");
   });
 
-  it("noindex: a production build adds it on every host but the public apex (shatranj.tech)", () => {
+  it("noindex: a production build adds it on every host but the public one (www.playchess.tech)", () => {
     // The public host is the build's NEXT_PUBLIC_SITE_URL: named here, so the table does not depend on the runner's own
-    // value (CI's e2e job sets http://localhost:3000, which made the apex non-canonical: run 53001453692).
-    const production = { NEXT_PUBLIC_APP_ENV: "production", NEXT_PUBLIC_SITE_URL: `https://${LAUNCH_EDGE_HOSTS.apex}` };
+    // value (CI's e2e job sets http://localhost:3000, which made the public host non-canonical: run 53001453692).
+    const production = { NEXT_PUBLIC_APP_ENV: "production", NEXT_PUBLIC_SITE_URL: `https://${LAUNCH_EDGE_HOSTS.www}` };
     for (const [key, host] of Object.entries(LAUNCH_EDGE_HOSTS)) {
       // The production hosts as Vercel sends them: the forwarded host and the same `Host`.
       const hostOf = requestHostOf(new Headers(LAUNCH_EDGE_REQUEST_HEADERS[key as keyof typeof LAUNCH_EDGE_HOSTS]));

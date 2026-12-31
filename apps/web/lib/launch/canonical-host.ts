@@ -1,7 +1,7 @@
 // Non-canonical hosts say noindex (phase-13 plan §7.1 R5; owner P13-G). In production, any host other than the public
-// host (fix-r22 A: the host of NEXT_PUBLIC_SITE_URL, lib/public-origin.ts; shatranj.tech, apex, no `www.` assumed) answers
+// host (fix-r22 A: the host of NEXT_PUBLIC_SITE_URL, lib/public-origin.ts; www.playchess.tech in production, as written) answers
 // with `X-Robots-Tag: noindex, nofollow`: every generated *.vercel.app URL and any other alias. It used to be a fixed
-// list (www.playchess.tech, playchess.tech), so production on shatranj.tech said noindex on every response. Outside
+// list, which said noindex on every response while production was briefly on another host (2026-12-25). Outside
 // production every response already carries it (lib/auth/route-classes/rules.ts noindexFor), so this only adds the
 // production case. middleware.ts finish() applies it on a LAUNCH_EDGE build.
 import { noindexFor } from "@/lib/auth/route-classes/rules";
