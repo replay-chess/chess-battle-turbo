@@ -20,7 +20,7 @@
 import Link from "next/link";
 import { useEffect, useRef } from "react";
 import type { LegendSummaryDTO, ReviewStatusDTO } from "@repo/contracts/http/review";
-import { trackCoach } from "@/lib/analytics/coach-events";
+import { useReviewTextViewed } from "../useReviewTextViewed";
 import { useFlag } from "@/lib/flags/client";
 import { useReviewTextEvents } from "@/lib/realtime/handlers/coach";
 import { useController, useGame, useView } from "@/features/game/screen/GameContext";
@@ -223,12 +223,14 @@ function Coach({ facts }: { facts: GameFacts }) {
   useReviewTextEvents(facts.ref, { enabled: llmText && !facts.demo && status?.analysis.status === "done", queued: coachTextPending(status) });
   // The line fades in when the coach's text replaces the template while the card is on screen, never on load.
   const firstVerified = useRef(verified);
-  const reported = useRef<boolean | null>(null);
-  useEffect(() => {
-    if (!llmText || facts.demo || line === null || reported.current === verified) return;
-    reported.current = verified;
-    trackCoach("review_text_viewed", { source: verified ? "llm" : "template", verified, surface: "game_over" });
-  }, [llmText, facts.demo, line, verified]);
+  // fix-r29: once per page view, with the final source (was: template, then llm again after the swap).
+  useReviewTextViewed({
+    enabled: llmText && !facts.demo && line !== null,
+    surface: "game_over",
+    source: verified ? "llm" : "template",
+    verified,
+    pending: coachTextPending(status),
+  });
   if (!line) return null;
   // Announced by the primary's live region (it exists before the line arrives; this slot does not).
   return (

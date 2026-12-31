@@ -2,7 +2,7 @@
 
 // Tabs (SPEC 6.2; 02 §5.5): underline (`.tabs`), overline (TrainHub `.tab`) and
 // segmented (panel switchers drawn like Segmented). Automatic activation.
-import { createContext, use } from "react";
+import { createContext, use, useRef } from "react";
 import { Tabs as TabsPrimitive } from "radix-ui";
 import { cn } from "@/lib/utils";
 
@@ -17,10 +17,31 @@ export type TabsProps = React.ComponentProps<typeof TabsPrimitive.Root> & {
   variant?: TabsVariant;
 };
 
-export function Tabs({ variant = "underline", className, ...props }: TabsProps) {
+/**
+ * fix-r29: with a controlled `value`, Radix calls `onValueChange` twice for one click: on the trigger's mouse-down,
+ * and again on the focus that the same mouse-down causes (automatic activation), before the parent has re-rendered
+ * with the new value. Every handler ran twice (`play_tab_changed` was sent twice per click). The second call of the
+ * same value in the same task is dropped; a later click on the same tab (the parent refused the first) still goes
+ * through.
+ */
+export function useOncePerGesture(onValueChange: ((value: string) => void) | undefined): (value: string) => void {
+  const asked = useRef<string | null>(null);
+  return (value: string) => {
+    if (asked.current === value) return;
+    asked.current = value;
+    // The focus event follows the mouse-down in the same task; a timer runs after both.
+    setTimeout(() => {
+      asked.current = null;
+    }, 0);
+    onValueChange?.(value);
+  };
+}
+
+export function Tabs({ variant = "underline", className, onValueChange, ...props }: TabsProps) {
+  const change = useOncePerGesture(onValueChange);
   return (
     <VariantContext value={variant}>
-      <TabsPrimitive.Root data-variant={variant} className={cn("flex min-w-0 flex-col", className)} {...props} />
+      <TabsPrimitive.Root data-variant={variant} className={cn("flex min-w-0 flex-col", className)} onValueChange={change} {...props} />
     </VariantContext>
   );
 }

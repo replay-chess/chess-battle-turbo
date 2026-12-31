@@ -16,6 +16,20 @@ export function inAppNavCount(): number {
   return count;
 }
 
+// fix-r29: the path of the page a client-side navigation left. `document.referrer` only knows how the DOCUMENT was
+// reached, so after a soft navigation (landing CTA → /how-we-grade) it is empty or names another site, and
+// `how_we_grade_viewed.from` said "deeplink". Null until the first in-app navigation of this page load.
+let previous: string | null = null;
+
+export function previousInAppPath(): string | null {
+  return previous;
+}
+
+/** Test seam. */
+export function setPreviousInAppPathForTests(path: string | null): void {
+  previous = path;
+}
+
 let installed = false;
 
 /** Listens for `rc:navigation-start` once per page load. */
@@ -25,6 +39,8 @@ export function installNavHistory(): void {
   window.addEventListener("rc:navigation-start", (e) => {
     const detail = (e as CustomEvent<{ navigationType?: NavigationType }>).detail;
     if (detail?.navigationType) recordNavigation(detail.navigationType);
+    // The event fires before the URL changes: this is still the page being left.
+    previous = window.location.pathname;
   });
 }
 
