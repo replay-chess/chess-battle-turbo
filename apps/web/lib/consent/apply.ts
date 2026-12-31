@@ -165,19 +165,25 @@ const defaultDeps: ApplyDeps = {
  * first `$pageview` and `$web_vitals` are captured, so those carry `app_env` and the rest too. (Registering after
  * `init()` returned left the events captured during the init without them.) A client that never calls `loaded` (an
  * old build, a test double) still gets them right after `init()`.
+ * fix-r29: `member_state` is no longer reset to `unknown` on every load: it is what the page knows (the identify
+ * island's seeded viewer) or, for a signed-in browser, what PostHog persisted on the last load (read inside `loaded`,
+ * before it is overwritten).
  */
-export function initPosthogWithConsent(key: string, signedIn: boolean, memberState: MemberState = "unknown") {
+export function initPosthogWithConsent(key: string, signedIn: boolean, memberState?: MemberState) {
   return (posthog: PostHog) => {
-    const superProps = currentSuperProps(signedIn, memberState);
+    const propsFor = (ph: PostHog) => {
+      const persisted = typeof ph.get_property === "function" ? ph.get_property("member_state") : undefined;
+      return currentSuperProps(signedIn, memberState ?? initialMemberState(signedIn, persisted));
+    };
     let registered = false;
     posthog.init(key, {
       ...posthogInitOptions(),
       loaded: (ph) => {
         registered = true;
-        ph.register(superProps);
+        ph.register(propsFor(ph));
       },
     });
-    if (!registered) posthog.register(superProps);
+    if (!registered) posthog.register(propsFor(posthog));
   };
 }
 

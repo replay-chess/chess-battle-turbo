@@ -7,7 +7,10 @@
 //   viewport_w_bucket  lt600 | 600_899 | 900_1099 | 1100_1439 | 1440_plus
 //   zoom_bucket        80 | 100 | 110 | 125 | 150 | other (desktop browser zoom; touch devices report 100)
 //   signed_in          from the Clerk cookie hint (display only, lib/auth/auth-hint.ts)
-//   member_state       unknown | member | trial | none (the (app) identify island refines it from qk.me())
+//   member_state       unknown | member | trial | free (fix-r29: the person property's words, lib/billing/fanout.ts;
+//                      `none` became `free`). Known at init from the page's seeded viewer (`noteMemberState`, set by
+//                      the identify island) or from the value PostHog kept from this browser's last identified load;
+//                      `unknown` only for a signed-out visitor or a first signed-in load of a page with no viewer.
 //   is_pwa             display-mode standalone (or iOS navigator.standalone)
 
 export const DEVICE_CLASSES = ["desktop", "ipad_l", "ipad_p", "phone"] as const;
@@ -16,8 +19,35 @@ export const VIEWPORT_W_BUCKETS = ["lt600", "600_899", "900_1099", "1100_1439", 
 export type ViewportWBucket = (typeof VIEWPORT_W_BUCKETS)[number];
 export const ZOOM_BUCKETS = ["80", "100", "110", "125", "150", "other"] as const;
 export type ZoomBucket = (typeof ZOOM_BUCKETS)[number];
-export const MEMBER_STATES = ["unknown", "member", "trial", "none"] as const;
+export const MEMBER_STATES = ["unknown", "member", "trial", "free"] as const;
 export type MemberState = (typeof MEMBER_STATES)[number];
+
+// fix-r29: every full page load registered `member_state: "unknown"` at init and only the identify island corrected it,
+// after clerk-js had loaded, so the first events of each load (and every event of a page without a viewer) said
+// `unknown` for members too. The island now notes the viewer's state as soon as the page has it (the layout's seeded
+// qk.me(), at hydration, before PostHog's idle init); init reads it, and falls back to what PostHog persisted.
+let noted: MemberState = "unknown";
+
+/** The viewer's state as this page knows it (the identify island; `unknown` clears it). */
+export function noteMemberState(state: MemberState): void {
+  noted = state;
+}
+
+export function notedMemberState(): MemberState {
+  return noted;
+}
+
+/**
+ * The `member_state` to register at init: the page's own knowledge first; else, for a signed-in browser, the value
+ * PostHog persisted on an earlier load (identify resets it at sign-out); else `unknown`. `none` (the word before
+ * fix-r29) is read as `free`.
+ */
+export function initialMemberState(signedIn: boolean, persisted: unknown, known: MemberState = noted): MemberState {
+  if (known !== "unknown") return known;
+  if (!signedIn) return "unknown";
+  if (persisted === "none") return "free";
+  return persisted === "member" || persisted === "trial" || persisted === "free" ? persisted : "unknown";
+}
 
 export type SuperProps = {
   app_env: string;

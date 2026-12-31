@@ -443,4 +443,18 @@ describe("first touch and super properties (fix-r28)", () => {
     initPosthogWithConsent("phc_test", false)(ph as unknown as PostHog);
     assert.deepEqual(calls, ["init:start", "register:true", "pageview"]);
   });
+
+  it("regression: member-state-unknown-at-first-capture (fix-r29): init keeps the persisted member_state of a signed-in browser", () => {
+    const registered: Record<string, unknown>[] = [];
+    const ph = {
+      init: (_key: string, options: { loaded?: (p: unknown) => void }) => options.loaded?.(ph),
+      get_property: (name: string) => (name === "member_state" ? "member" : undefined),
+      register: (props: Record<string, unknown>) => void registered.push(props),
+    };
+    initPosthogWithConsent("phc_test", true)(ph as unknown as PostHog);
+    assert.equal(registered[0]!.member_state, "member");
+    registered.length = 0;
+    initPosthogWithConsent("phc_test", false)(ph as unknown as PostHog);
+    assert.equal(registered[0]!.member_state, "unknown", "signed out: never a stale value");
+  });
 });
