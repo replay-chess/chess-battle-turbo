@@ -27,8 +27,9 @@
 import type { PostHog } from "posthog-js";
 import { rememberedLanding } from "@/lib/analytics/first-touch";
 import { clearPosthogQueue, dropPendingEvents, flushPendingEvents, loadPosthog, loadedPosthog } from "@/lib/analytics/posthog-client";
-import { posthogRedactShareCodes, redactSharePath, replayShareRedaction } from "@/lib/analytics/share-redaction";
-import { currentSuperProps, type MemberState } from "@/lib/analytics/super-props";
+import { redactSharePath, replayShareRedaction } from "@/lib/analytics/share-redaction";
+import { posthogScrubEvent } from "@/lib/analytics/url-scrub";
+import { currentSuperProps, initialMemberState, type MemberState } from "@/lib/analytics/super-props";
 import { authHintFromCookies } from "@/lib/auth/auth-hint";
 import { withSentry } from "@/lib/sentry/lazy";
 import type { ConsentChoice, ConsentCookie } from "./cookie";
@@ -54,8 +55,9 @@ export function posthogInitOptions() {
     autocapture: false,
     // Flags come from qk.me().flags (P1-12), never from PostHog's /decide.
     advanced_disable_feature_flags: true,
-    // /r/<code> → /r/:code in every property (FIX-2).
-    before_send: posthogRedactShareCodes,
+    // /r/<code> → /r/:code in every property (FIX-2); fix-r29: only allow-listed query parameters leave the browser
+    // (lib/analytics/url-scrub.ts: a payment return's customer_session_token was in $current_url).
+    before_send: posthogScrubEvent,
   };
 }
 
