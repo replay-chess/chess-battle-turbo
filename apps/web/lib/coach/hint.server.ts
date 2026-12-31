@@ -30,6 +30,7 @@ import type { Viewer } from "@/lib/auth/viewer";
 import { rawTransaction } from "@/lib/games/snapshot.server";
 import { prisma } from "@/lib/prisma";
 import { coachBreaker, type BreakerState } from "./breaker.server";
+import { tracedLlm, type CoachTrace } from "./langfuse.server";
 import type { LlmProvider } from "./llm/types";
 import { answerCost, modelPrices, type AnswerCost } from "./pricing";
 import { bgChargeSql, localDay, zoneOf } from "./quota.server";
@@ -148,7 +149,7 @@ const defaultDeps: HintDeps = {
  * CO-6: the hint for `input` (throws 422 `illegal_position` / `illegal_moves`). `wording` = `llm` only for level 2 with
  * the `coach-hint-llm` flag on and the breaker not tripped.
  */
-export async function serveHint(input: CoachHint, opts: { llm: boolean; deps?: HintDeps }): Promise<HintServed> {
+export async function serveHint(input: CoachHint, opts: { llm: boolean; deps?: HintDeps; trace?: CoachTrace | null }): Promise<HintServed> {
   const template = hintText({ fen: input.fen, bestUci: input.bestUci, level: input.level });
   if (!template.ok) throw new ApiError(template.code);
   const deps = opts.deps ?? defaultDeps;
@@ -165,7 +166,7 @@ export async function serveHint(input: CoachHint, opts: { llm: boolean; deps?: H
     };
     if (wording === "template") return { response: templateResponse, source: "template" };
     // A failure here (provider down, timeout, misconfigured) throws: nothing is cached and the caller serves the template.
-    const out = await llmWording(await deps.llm(), { fen: input.fen, bestUci: input.bestUci, template: template.hint.text, highlight: template.hint.highlight });
+    const out = await llmWording(tracedLlm(await deps.llm(), opts.trace ?? null, () => ({ name: "hint-wording" })), { fen: input.fen, bestUci: input.bestUci, template: template.hint.text, highlight: template.hint.highlight });
     call = out.call;
     if (!out.text) return { response: templateResponse, source: "template" };
     return { response: { text: out.text, verified: true, highlight: template.hint.highlight }, source: "llm" };
@@ -181,6 +182,7 @@ export async function serveHint(input: CoachHint, opts: { llm: boolean; deps?: H
   } catch (err) {
     if (wording === "template") throw err;
     const fallback = await serveHint(input, { llm: false, deps });
+    opts.trace?.meta({ wording_failed: err instanceof Error ? err.name : "error" });
     return { ...fallback, call };
   }
 }

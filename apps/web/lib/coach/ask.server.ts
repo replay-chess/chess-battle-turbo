@@ -119,6 +119,7 @@ import {
 import { answerCost, chargeTokens, modelPrices } from "./pricing";
 import { assemblePrompt, PROMPT_CANARY, PROMPT_VERSION, regenerateMessage, type CacheTtl } from "./prompt";
 import { chatChargeSql, fairUseError, loadQuota, localDay, zoneOf, type QuotaResult } from "./quota.server";
+import { sendCoachTrace, startCoachTrace, tracedEngine, tracedLlm } from "./langfuse.server";
 import { captureCoachServerEvent, coachCount, coachDistribution, coachRequestSpan, coachSpan, coachSpanDone, reportBreakerTripped, reportCostUnknown, reportZeroCacheRead, type SpanSetter } from "./telemetry.server";
 import { storedEvalOf, type ToolName, type ToolOutcome } from "./tools";
 import { createSseWriter, type SseWriter } from "./sse-writer";
@@ -944,6 +945,16 @@ function openStream(p: Prepared, ctx: AskCtx, deps: AskDeps): Response {
 
   const o = emptyOutcome();
   o.reasoning = p.flags["coach-reasoning"] === true;
+  // Langfuse (langfuse.server.ts): null unless the keys are set. Recorded in memory here, sent in after().
+  const trace = startCoachTrace({
+    name: "coach-chat",
+    tags: ["coach-chat", `scope-${p.question.scope}`, ...(p.retry ? ["retry"] : [])],
+    sessionId: p.meta.threadRef,
+    userId: p.viewer.ref,
+    rootType: "agent",
+    input: { question: p.question.text, kind: p.question.kind, scope: p.question.scope, ply: p.question.ply, ...(p.question.chipKey ? { chip: p.question.chipKey } : {}), ...(p.question.whatIfUci ? { whatIf: p.question.whatIfUci } : {}) },
+    metadata: { request_id: ctx.requestId.slice(0, 64), coach_message_ref: p.meta.coachMessageRef, prompt_version: PROMPT_VERSION, retry: p.retry },
+  });
   const sentences: StoredSentence[] = [];
   const annotations = { arrows: [] as CoachStreamFrame<"annotation">["arrows"], squares: [] as string[], line: null as CoachStreamFrame<"annotation">["line"] };
   /** Every model call of the answer (the answer, the regenerate), each with the cost its provider priced. */
@@ -1263,7 +1274,7 @@ function openStream(p: Prepared, ctx: AskCtx, deps: AskDeps): Response {
     claims: catalogue().claims.map((c) => ({ id: c.id, kind: c.kind, key: c.key, text: c.text })),
   });
 
-  const engine: EngineClient = p.faults.engineDown ? async () => ({ ok: false, reason: "unavailable", ms: 0 }) : deps.engine;
+  const engine: EngineClient = tracedEngine(p.faults.engineDown ? async () => ({ ok: false, reason: "unavailable", ms: 0 }) : deps.engine, trace);
 
   /** One model call: the JSON items, rendered and shown sentence by sentence as each settles. */
   const recentText = recentAnswerTexts(p.history);
@@ -1360,6 +1371,7 @@ function openStream(p: Prepared, ctx: AskCtx, deps: AskDeps): Response {
     // (The composer's own choices, a repeat dropped or a connective it would not use, are not failures.)
     const failed = renderer.problems.filter((x) => x.kind !== "repeat" && x.kind !== "composer");
     coachSpanDone("coach.verify", { attempt, sentences: renderer.sentences, failed_rules: failed.map((x) => x.kind).join(",").slice(0, 200) }, verifyStarted, Date.now());
+    trace?.meta({ [`verify_${attempt}`]: { shown: renderer.sentences, accepted: renderer.accepted.length, failed_rules: failed.map((x) => x.kind).join(",").slice(0, 150) } });
     if (streamed.error !== null) {
       // FIX-3 M1: a call that failed after output started was billed; its estimate is charged with the answer.
       const spent = streamed.error instanceof LlmError ? streamed.error.spent : null;
@@ -1532,7 +1544,7 @@ function openStream(p: Prepared, ctx: AskCtx, deps: AskDeps): Response {
       reportSentry("coach.llm_config", "error", { error: loaded.err instanceof LlmConfigError ? "config" : "unknown" });
       return sentences.length > 0 ? { kind: "complete", truncated: false } : { kind: "fallback", reason: "upstream" };
     }
-    const llm: LlmProvider = loaded.llm;
+    const llm: LlmProvider = tracedLlm(loaded.llm, trace, (_req, call) => ({ name: call === 1 ? "answer" : "regenerate", metadata: { attempt: call } }));
     const ttl: CacheTtl = loaded.ttl;
 
     const c = catalogue();
@@ -1906,6 +1918,31 @@ function openStream(p: Prepared, ctx: AskCtx, deps: AskDeps): Response {
     const outcome = await done;
     await answerTelemetry(outcome, p.question, p.quota, p.viewer);
   });
+  if (trace) {
+    ctx.after(async () => {
+      const out = await done;
+      await sendCoachTrace(trace, {
+        output: { status: out.status, sentences: out.status === "fallback" ? [] : sentences.map((x) => x.t), ...(out.fallbackReason ? { fallback: out.fallbackReason } : {}) },
+        metadata: {
+          status: out.status,
+          verified: out.verified,
+          truncated: out.truncated,
+          counted: out.counted,
+          regenerated: out.regenerated,
+          sentences: out.sentences,
+          fallback_reason: out.fallbackReason ?? "none",
+          ...(out.failedRules.length > 0 ? { failed_rules: out.failedRules.join(",").slice(0, 150) } : {}),
+          ...(out.stopSource ? { stop_source: out.stopSource } : {}),
+          ...(out.refusalCategory ? { refusal_category: out.refusalCategory } : {}),
+          model: out.model ?? "none",
+          cost_micro_usd: out.costMicroUsd,
+          first_sentence_ms: out.firstSentenceMs,
+          latency_ms: out.latencyMs,
+        },
+        ...(out.status === "failed" ? { level: "ERROR" as const, statusMessage: "failed" } : out.status === "fallback" ? { level: "WARNING" as const, statusMessage: `fallback: ${out.fallbackReason ?? "unknown"}` } : {}),
+      });
+    });
+  }
   return sseResponse(writer, prestreamMs, p.timing);
 }
 

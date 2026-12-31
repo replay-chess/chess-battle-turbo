@@ -14,7 +14,8 @@ const MAIL = { text: SUPPORT_EMAIL, href: `mailto:${SUPPORT_EMAIL}` };
 /**
  * The processors (architecture §3.3.1), in the table's order. `name` is what the page prints; the marketing e2e spec
  * checks each named one. The payment provider is the billing adapter's legal entity (BILLING_PROVIDER_INFO, never typed
- * here); the AI model provider stays generic (R0.12).
+ * here); the AI model provider stays generic (R0.12). Langfuse (owner, 2026-12-31; docs/decisions.md "Langfuse") is the
+ * LLM tracing tool: the one processor besides the model provider that receives coach questions and answers.
  */
 export const PRIVACY_PROCESSORS: readonly { name: string; role: string; data: string }[] = [
   { name: "Vercel", role: "Hosts the website and the app", data: "Requests, IP addresses (in logs)" },
@@ -28,6 +29,7 @@ export const PRIVACY_PROCESSORS: readonly { name: string; role: string; data: st
     data: "Card and billing details, which we never see",
   },
   { name: "An AI model provider", role: "Writes the coach's explanations", data: "The positions and moves of the game being explained" },
+  { name: "Langfuse", role: "Keeps a record of coach conversations so we can check and improve the answers", data: "Your questions to the coach and its answers, under a random id" },
   { name: "PostHog", role: "Product analytics, only after you allow it", data: "Pages and features used, under a random id" },
   { name: "Sentry", role: "Error reports; session replay only after you allow it", data: "Error details without your name or email" },
   { name: "Resend", role: "Sends our emails", data: "Your email address and the message" },

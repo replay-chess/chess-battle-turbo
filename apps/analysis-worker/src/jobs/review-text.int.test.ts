@@ -35,6 +35,8 @@ import { EnginePool } from "../engine";
 import { FakeEngine } from "../engine/fake";
 import { createMockTextClient } from "../llm/mock";
 import type { JsonRequest, JsonResult, WorkerLlm } from "../llm";
+import type { PreparedTrace } from "@repo/contracts/internal/llm-trace";
+import { createLlmTracing } from "../obs/langfuse";
 import { silentLogger, type Logger } from "../obs/log";
 import { Metrics } from "../obs/metrics";
 import { RecordingProductEvents } from "../obs/posthog";
@@ -629,6 +631,39 @@ describe("REVIEW_TEXT through the real batch (Postgres, mock LLM)", { skip: skip
     await requeue(g01.id, "w", { v: 1, gameId: g01.id, color: "w", promptVersion: REVIEW_PROMPT_VERSION, llm: false });
     assert.equal(await runner(textHandlers().handlers).run(["REVIEW_TEXT"]), "done");
     assert.deepEqual(await headline(), today);
+  });
+
+  it("Langfuse (fix-r26): a job that calls the model is ONE trace with its model call(s); an outage is an ERROR trace; the job's result is unchanged", async () => {
+    await reset(g01.id);
+    await requeue(g01.id, "w", { v: 1, gameId: g01.id, color: "w", promptVersion: 1, llm: true });
+    const traces: PreparedTrace[] = [];
+    const tracing = createLlmTracing(null, { sink: (t) => void traces.push(t) });
+    assert.equal(await runner(textHandlers({ tracing }).handlers).run(["REVIEW_TEXT"]), "done");
+    await new Promise((resolve) => setImmediate(resolve)); // (the job does not await the send)
+    const row = await review(g01.id, "w");
+    assert.ok(row.textStatus === "READY" || row.textStatus === "FALLBACK", row.textStatus);
+    assert.equal(traces.length, 1);
+    const t = traces[0]!;
+    assert.equal(t.traceAttributes["langfuse.trace.name"], "review-text");
+    assert.equal(t.traceAttributes["session.id"], `review-${g01.ref}`);
+    assert.deepEqual(t.traceAttributes["langfuse.trace.tags"], ["review-text"]);
+    assert.equal(t.traceAttributes["langfuse.trace.metadata.status"], row.textStatus);
+    assert.ok(typeof t.traceAttributes["user.id"] === "string" && !String(t.traceAttributes["user.id"]).includes("@"));
+    const gens = t.observations.filter((o) => o.asType === "generation");
+    assert.ok(gens.length >= 1 && gens[0]!.name === "review-text-first");
+    const input = gens[0]!.attributes.input as { role: string; content: string }[];
+    assert.deepEqual(input.map((m) => m.role), ["system", "user"]);
+    assert.equal(gens[0]!.attributes.model, "mock");
+
+    // An outage: the attempt fails as before, and its trace says so.
+    await reset(g01.id);
+    await requeue(g01.id, "w", { v: 1, gameId: g01.id, color: "w", promptVersion: 1, llm: true });
+    assert.equal(await runner(textHandlers({ tracing, mockFault: "llm_down" }).handlers).run(["REVIEW_TEXT"]), "failed");
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(traces.length, 2);
+    const failed = traces[1]!.observations.find((o) => o.asType === "generation")!;
+    assert.equal(failed.attributes.level, "ERROR");
+    assert.equal(traces[1]!.traceAttributes["langfuse.trace.metadata.status"], "RETRY");
   });
 
   it("an LLM outage: the attempt is retried after 30 s; after the last attempt the templates are written as FALLBACK", async () => {

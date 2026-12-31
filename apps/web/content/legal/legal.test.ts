@@ -52,7 +52,7 @@ describe("legal documents", () => {
   });
 
   it("Privacy lists every processor of architecture §3.3.1 (the payment provider by its legal name, the AI provider generic) and both sources", () => {
-    const named = ["Vercel", "Neon", "Oracle Cloud", "Cloudflare", "Clerk", "PostHog", "Sentry", "Resend", "Google"];
+    const named = ["Vercel", "Neon", "Oracle Cloud", "Cloudflare", "Clerk", "Langfuse", "PostHog", "Sentry", "Resend", "Google"];
     const p = all(PRIVACY);
     for (const n of named) assert.ok(PRIVACY_PROCESSORS.some((x) => x.name === n) && p.includes(n), n);
     assert.ok(PRIVACY_PROCESSORS.some((x) => x.name === BILLING_PROVIDER_INFO.legalName && /merchant of record \(it uses Stripe to process cards\)/.test(x.role)));

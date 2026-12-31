@@ -975,3 +975,21 @@ conflict with this section, this section is in force.
 | BP-13 | Polar API version | Pinned to **`2027-01`** for every request (`POLAR_API_VERSION` in `providers/polar/info.ts`) and on the webhook endpoint (`api_version`). Bumped each quarter that needs it (Polar's versions live about nine months) | `docs/runbooks/billing.md` |
 | BP-14 | Activation | Success URL = an allow-listed activating path with `checkout_id={CHECKOUT_ID}`; the server reads the checkout (owned only when its customer is the viewer) and applies it. No status hint in the URL; a declined card stays on the provider page | `lib/data/billing.ts` |
 | BP-15 | Plan switch, cancel, resume, pause, portal | Behaviour unchanged: monthly → yearly now (prorated), yearly → monthly at period end, hidden while a renewal is unconfirmed; the preview is our local estimate; cancel = period end, resume undoes it; the portal session is created server-side for the viewer's own customer only | `lib/billing/subscription-actions.ts` |
+
+## Langfuse for LLM tracing (owner decision, 2026-12-31)
+
+Owner decision: the coach's model calls are traced in **Langfuse Cloud** (Hobby plan, 50,000 units a month), so one
+coach conversation can be opened and read: what the model was sent, what it answered, which engine searches ran, how
+long each step took and what it cost. **Prompts and answers are stored in Langfuse.** This reverses "no text in
+telemetry" (plan §10.1, §10.2) for this one tool only: Sentry and PostHog stay exactly as they were, with no prompt,
+question, answer or FEN.
+
+| # | Decision | Answer in force | Followed in |
+|---|---|---|---|
+| LF-1 | What is traced | One trace per coach answer that called the model or the engine (`coach-chat`), per LLM hint wording (`coach-hint`) and per REVIEW_TEXT job that called the model (`review-text`). A generation per model call (messages sent, answer, served model, tokens, cost from OpenRouter's `usage.cost` or `COACH_MODEL_PRICES`, time to first token), a tool observation per engine search, the verification and fallback outcome as trace metadata. Stored, reused and code-only answers send nothing (no model call; every observation is a billed unit) | `apps/web/lib/coach/langfuse.server.ts`, `apps/analysis-worker/src/obs/langfuse.ts`, shared core `packages/contracts/src/internal/llm-trace.ts` |
+| LF-2 | Identity | `sessionId` = the coach thread's public ref (review text: `review-<gameRef>`), `userId` = `User.referenceId`. Never an e-mail address, a name or a Clerk id. `environment` = `APP_ENV`, `release` = the build id (the Sentry release string). The Sentry trace id of the request is trace metadata `sentry_trace_id` | same |
+| LF-3 | Off by default | On only with `LANGFUSE_PUBLIC_KEY` and `LANGFUSE_SECRET_KEY` both set; `LANGFUSE_BASE_URL` (default the US cloud), `LANGFUSE_SAMPLE_RATE`, `LANGFUSE_TRACING=off` (kill switch). Never for `COACH_LLM_PROVIDER=mock`. While off no SDK is loaded | `ops/env/manifest.ts`, the env examples |
+| LF-4 | Next to Sentry | Sentry keeps the global OpenTelemetry tracer provider, context manager and propagator. Langfuse gets its own provider that is never registered (`setLangfuseTracerProvider`, the "isolated TracerProvider" set-up Langfuse documents for an existing Sentry set-up); its spans are made in `ROOT_CONTEXT` with explicit parents, so Sentry's sampling never drops them and nothing of Langfuse appears in Sentry | `langfuse.server.test.ts` (d) |
+| LF-5 | Never in the answer's way | A trace is recorded as plain data while the answer runs and sent afterwards (web: `after()`; worker: not awaited by the job) as one HTTP request with a 3 s limit. Every tracing function swallows its own errors | the unit tests (a)-(c) |
+| LF-6 | Masking | E-mail addresses and obvious secrets (API keys, bearer tokens, JWTs, `password=`) are replaced before the text leaves the process, and again by the SDK's mask hook | `maskSecrets` in the shared core |
+| LF-7 | Privacy policy | Langfuse is listed as a processor of coach conversations | `apps/web/content/legal/privacy.ts` |

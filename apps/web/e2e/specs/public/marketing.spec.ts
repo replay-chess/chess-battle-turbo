@@ -13,7 +13,7 @@ import { expect, test } from "../../fixtures/telemetry";
 test.beforeEach(() => test.slow());
 
 const POST = "/blog/kasparov-karpov-valencia-2009-nf6-sacrifice";
-const PROCESSORS = ["Vercel", "Neon", "Oracle Cloud", "Cloudflare", "Clerk", "PostHog", "Sentry", "Resend", "Google"];
+const PROCESSORS = ["Vercel", "Neon", "Oracle Cloud", "Cloudflare", "Clerk", "Langfuse", "PostHog", "Sentry", "Resend", "Google"];
 
 async function oneViewport(page: Page): Promise<void> {
   const m = await page.evaluate(() => ({ sh: document.scrollingElement!.scrollHeight, ih: innerHeight, sw: document.scrollingElement!.scrollWidth, iw: innerWidth }));
