@@ -91,6 +91,10 @@ describe("/r/[code] route", () => {
     for (const id of ["share-page", "share-nav", "share-body", "share-board", "share-stepper", "share-strip", "share-prev", "share-next", "share-position", "share-facts", "share-title", "share-accuracy", "share-moment", "share-summary", "share-signup", "share-badge", "share-arrow"]) {
       assert.match(html, new RegExp(`data-testid="${id}"`), id);
     }
+    // fix-r28: both trial buttons say where the visitor came from (`signup_source = share`); the nav link does not.
+    assert.match(html, /<a href="\/pricing\?source=share" class="btn" data-testid="share-signup">/);
+    assert.match(html, /<a href="\/pricing\?source=share" class="btn" data-testid="share-nav-trial">/);
+    assert.match(html, /<a href="\/pricing" class="navlink lbl" data-testid="share-nav-pricing">/);
     assert.match(html, /data-testid="share-page" data-state="ok"/);
     assert.match(html, new RegExp(`data-testid="share-stepper" data-index="${view.startIndex}"`));
     assert.match(html, /aria-current="true"/);

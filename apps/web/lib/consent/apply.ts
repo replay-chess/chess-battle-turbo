@@ -21,8 +21,12 @@
 //   replay off     getReplay()?.stop().
 //   marketing      nothing: no ad tags exist.
 // `consent_choice` is tracked only when analytics becomes true (a rejection is never sent: nothing may be).
+// fix-r28: while the bar is unanswered up to 50 events wait in memory (lib/analytics/posthog-client.ts); an accept
+// sends them with their own timestamps, a rejection forgets them. The first-touch cookie now holds the tab's first
+// page (lib/analytics/first-touch.ts, memory until consent) and the referring host.
 import type { PostHog } from "posthog-js";
-import { clearPosthogQueue, loadPosthog, loadedPosthog } from "@/lib/analytics/posthog-client";
+import { rememberedLanding } from "@/lib/analytics/first-touch";
+import { clearPosthogQueue, dropPendingEvents, flushPendingEvents, loadPosthog, loadedPosthog } from "@/lib/analytics/posthog-client";
 import { posthogRedactShareCodes, redactSharePath, replayShareRedaction } from "@/lib/analytics/share-redaction";
 import { currentSuperProps, type MemberState } from "@/lib/analytics/super-props";
 import { authHintFromCookies } from "@/lib/auth/auth-hint";
@@ -77,6 +81,15 @@ export type ApplyDeps = {
   storages: () => StorageLike[];
   location: () => { pathname: string; search: string; hostname: string; protocol: string } | null;
   signedIn: () => boolean;
+  /**
+   * fix-r28: the tab's first page (lib/analytics/first-touch.ts) with the document's referrer, for the first-touch
+   * cookie. Absent or null → the current location, no referrer.
+   */
+  landing?: () => { pathname: string; search: string; referrer: string } | null;
+  /** fix-r28: sends the events `track()` held while the bar was unanswered (with their own timestamps). */
+  flushPending?: () => void;
+  /** fix-r28: forgets them (a rejection, a withdrawal). */
+  dropPending?: () => void;
 };
 
 export type ConsentMethod = "accept_all" | "reject" | "save";
@@ -134,13 +147,35 @@ const defaultDeps: ApplyDeps = {
   },
   location: () => (typeof window === "undefined" ? null : window.location),
   signedIn: () => (typeof document === "undefined" ? false : authHintFromCookies(document.cookie).signedIn),
+  landing: () => {
+    const first = rememberedLanding();
+    if (first) return first;
+    if (typeof window === "undefined") return null;
+    return { pathname: window.location.pathname, search: window.location.search, referrer: document.referrer };
+  },
+  flushPending: () => void flushPendingEvents(),
+  dropPending: dropPendingEvents,
 };
 
-/** The init callback: today's PostHog options plus consent's (persistence, no flags, no recording), super props. */
+/**
+ * The init callback: today's PostHog options plus consent's (persistence, no flags, no recording), super props.
+ * fix-r28: the super properties are registered in PostHog's `loaded` callback, which runs inside `init()` before the
+ * first `$pageview` and `$web_vitals` are captured, so those carry `app_env` and the rest too. (Registering after
+ * `init()` returned left the events captured during the init without them.) A client that never calls `loaded` (an
+ * old build, a test double) still gets them right after `init()`.
+ */
 export function initPosthogWithConsent(key: string, signedIn: boolean, memberState: MemberState = "unknown") {
   return (posthog: PostHog) => {
-    posthog.init(key, posthogInitOptions());
-    posthog.register(currentSuperProps(signedIn, memberState));
+    const superProps = currentSuperProps(signedIn, memberState);
+    let registered = false;
+    posthog.init(key, {
+      ...posthogInitOptions(),
+      loaded: (ph) => {
+        registered = true;
+        ph.register(superProps);
+      },
+    });
+    if (!registered) posthog.register(superProps);
   };
 }
 
@@ -188,14 +223,34 @@ export function clearPosthogStorage(deps: Pick<ApplyDeps, "jar" | "storages" | "
 
 const UTM_VALUE = /^[A-Za-z0-9_.\-+]{1,64}$/;
 
-/** The first-touch value: UTM parameters (closed charset, ≤ 64 characters) and the landing path (share codes redacted). */
-export function firstTouchValue(pathname: string, search: string): string {
+/**
+ * The referring host of `referrer` (lower case), or null: none, unparsable, this site itself, or not a plain host name.
+ * The host only: never the referring page's path or query.
+ */
+export function referrerHostOf(referrer: string | null | undefined, ownHostname: string | null | undefined): string | null {
+  if (!referrer) return null;
+  let host: string;
+  try {
+    host = new URL(referrer).hostname.toLowerCase();
+  } catch {
+    return null;
+  }
+  if (!host || host === (ownHostname ?? "").toLowerCase()) return null;
+  return host.length <= 80 && /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$/.test(host) && !/^[0-9.]+$/.test(host) ? host : null;
+}
+
+/**
+ * The first-touch value: UTM parameters (closed charset, ≤ 64 characters), the referring host (`ref`, fix-r28) and the
+ * landing path (share codes redacted).
+ */
+export function firstTouchValue(pathname: string, search: string, referrerHost: string | null = null): string {
   const params = new URLSearchParams(search);
   const out = new URLSearchParams();
   for (const k of UTM_KEYS) {
     const v = params.get(k);
     if (v && UTM_VALUE.test(v)) out.set(k, v);
   }
+  if (referrerHost) out.set("ref", referrerHost);
   out.set("path", redactSharePath(pathname).slice(0, 120));
   return out.toString();
 }
@@ -206,7 +261,10 @@ function writeFirstTouch(deps: ApplyDeps): void {
   if (!jar || !loc) return;
   if (cookieNames(jar).includes(FIRST_TOUCH_COOKIE)) return;
   const secure = loc.protocol === "https:" ? "; Secure" : "";
-  jar.cookie = `${FIRST_TOUCH_COOKIE}=${encodeURIComponent(firstTouchValue(loc.pathname, loc.search))}; Max-Age=${FIRST_TOUCH_MAX_AGE_SEC}; Path=/; SameSite=Lax${secure}`;
+  // fix-r28: the tab's FIRST page (held in memory until now), not the page the bar was answered on.
+  const first = deps.landing?.() ?? null;
+  const value = firstTouchValue(first?.pathname ?? loc.pathname, first?.search ?? loc.search, referrerHostOf(first?.referrer, loc.hostname));
+  jar.cookie = `${FIRST_TOUCH_COOKIE}=${encodeURIComponent(value)}; Max-Age=${FIRST_TOUCH_MAX_AGE_SEC}; Path=/; SameSite=Lax${secure}`;
 }
 
 /** The send-time gate posthog-js consults before every request (its server rate limiter). */
@@ -301,6 +359,11 @@ export function followChoice(next: ConsentChoice | null, prev: ConsentChoice | n
   const p = prev ?? { analytics: false, replay: false, marketing: false };
   if (n.analytics && !p.analytics) enableAnalytics(deps, false);
   if (!n.analytics && p.analytics) withdrawAnalytics(deps);
+  // fix-r28: what `track()` held while this tab had no answer follows the answer that arrived.
+  if (next) {
+    if (n.analytics) deps.flushPending?.();
+    else deps.dropPending?.();
+  }
   if (n.replay && !p.replay) deps.startReplay();
   if (!n.replay && p.replay) deps.stopReplay();
 }
@@ -320,6 +383,10 @@ export function changeConsent(
   else if (!next.analytics) clearPosthogStorage(deps);
   if (next.replay && !was.replay) deps.startReplay();
   if (!next.replay && was.replay) deps.stopReplay();
+  // fix-r28: the events held while the bar was unanswered are sent (accepted) or forgotten (declined), before
+  // `consent_choice`, each with the time it happened.
+  if (next.analytics) deps.flushPending?.();
+  else deps.dropPending?.();
   if (next.analytics && !was.analytics) {
     deps.trackChoice({
       analytics: next.analytics,

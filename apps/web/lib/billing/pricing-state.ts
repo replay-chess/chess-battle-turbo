@@ -200,6 +200,16 @@ export type PricingCta =
   /** Viewer still resolving. */
   | { kind: "skeleton" };
 
+/**
+ * fix-r28: the sign-up source the pricing page hands on. A visitor who came from a shared review (`/r/<code>` links to
+ * `/pricing?source=share`) keeps `share` through to sign-up, so `account_created.signup_source` says where the account
+ * came from; everything else is `pricing`. Only this one value is taken from the query, never an arbitrary string.
+ */
+export type PricingSignupSource = "pricing" | "share";
+export function pricingSignupSource(raw: string | null | undefined): PricingSignupSource {
+  return raw === "share" ? "share" : "pricing";
+}
+
 export const TRIAL_CTA_LABEL = "Start 7-day free trial";
 export const PAID_CTA_LABEL = "Start Coaching";
 /**
@@ -207,7 +217,12 @@ export const PAID_CTA_LABEL = "Start Coaching";
  * it rides to sign-up so the visitor comes back to it after the trial starts. A member's Manage Billing is the adapter
  * in ./manage-billing.ts (`accountV3`: Settings › Membership), or the support line when it could only bounce.
  */
-export function pricingCta(state: PricingState, me: PricingViewer | null, redirectUrl: string | null, opts: { accountV3?: boolean } = {}): PricingCta {
+export function pricingCta(
+  state: PricingState,
+  me: PricingViewer | null,
+  redirectUrl: string | null,
+  opts: { accountV3?: boolean; signupSource?: PricingSignupSource } = {},
+): PricingCta {
   if (state.resolving) return { kind: "skeleton" };
   if (state.base === "free") return redirectUrl ? { kind: "open", href: redirectUrl, label: "Continue" } : { kind: "open", href: "/home", label: "Go to Home" };
   if (isMemberBase(state.base)) {
@@ -215,7 +230,7 @@ export function pricingCta(state: PricingState, me: PricingViewer | null, redire
     return manage ? { kind: "manage", href: manage.href, label: "Manage Billing", external: manage.external } : { kind: "billing_support", line: BILLING_BY_SUPPORT };
   }
   if (state.base === "logged_out") {
-    const params = new URLSearchParams({ plan: state.plan, source: "pricing" });
+    const params = new URLSearchParams({ plan: state.plan, source: opts.signupSource ?? "pricing" });
     if (redirectUrl) params.set("redirect_url", redirectUrl);
     return { kind: "sign_up", href: `/sign-up?${params.toString()}`, label: TRIAL_CTA_LABEL, trial: true };
   }
@@ -240,13 +255,13 @@ export type LifetimeOffer =
   | { kind: "onboarding"; href: string; label: string; note: string }
   | { kind: "checkout"; label: string; note: string };
 
-export function lifetimeOffer(state: PricingState, me: PricingViewer | null, redirectUrl: string | null): LifetimeOffer {
+export function lifetimeOffer(state: PricingState, me: PricingViewer | null, redirectUrl: string | null, signupSource: PricingSignupSource = "pricing"): LifetimeOffer {
   if (state.resolving) return { kind: "skeleton" };
   if (state.base === "lifetime") return { kind: "owned", label: LIFETIME_COPY.owned };
   if (state.base === "free") return { kind: "none" };
   const label = LIFETIME_COPY.cta;
   if (state.base === "logged_out") {
-    const params = new URLSearchParams({ plan: "lifetime", source: "pricing" });
+    const params = new URLSearchParams({ plan: "lifetime", source: signupSource });
     if (redirectUrl) params.set("redirect_url", redirectUrl);
     return { kind: "sign_up", href: `/sign-up?${params.toString()}`, label, note: LIFETIME_COPY.noTrial };
   }

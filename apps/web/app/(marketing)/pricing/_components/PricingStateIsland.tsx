@@ -39,6 +39,7 @@ import {
   membershipSummary,
   pricingCheckoutSource,
   pricingCta,
+  pricingSignupSource,
   type MeStatus,
   type PricingBase,
 } from "@/lib/billing/pricing-state";
@@ -147,7 +148,9 @@ export function PricingStateIsland({ footer }: { footer?: React.ReactNode }) {
   // P10 (WP4, P11 swap): a member's Manage Billing goes to Settings › Membership while `account-v3` is on; without a
   // billing portal (no provider customer, tester F1) the CTA is the support line.
   const accountV3 = useFlag("account-v3");
-  const cta = pricingCta(state, me.data ?? null, redirectUrl, { accountV3 });
+  // fix-r28: a visitor from a shared review (`/pricing?source=share`) keeps that source through to sign-up.
+  const signupSource = pricingSignupSource(params.get("source"));
+  const cta = pricingCta(state, me.data ?? null, redirectUrl, { accountV3, signupSource });
   const target = useReturnLabel(state.banner === "required" ? redirectUrl : null);
 
   const checkout = useStartCheckout();
@@ -211,7 +214,7 @@ export function PricingStateIsland({ footer }: { footer?: React.ReactNode }) {
     error: checkout.isError ? <CheckoutError error={checkout.error} onReady={() => checkout.reset()} /> : null,
   };
   const lifetime: LifetimeModel = {
-    offer: lifetimeOffer(state, me.data ?? null, redirectUrl),
+    offer: lifetimeOffer(state, me.data ?? null, redirectUrl, signupSource),
     pending: lifetimeCheckout.isPending,
     onCheckout: () => start(lifetimeCheckout, "lifetime"),
     error: lifetimeCheckout.isError ? <CheckoutError error={lifetimeCheckout.error} onReady={() => lifetimeCheckout.reset()} /> : null,

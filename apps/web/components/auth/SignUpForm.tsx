@@ -91,7 +91,7 @@ export function SignUpForm({
   const planKind = metadata.planIntent ?? "none";
   useEffect(() => {
     if (demo) return;
-    trackAuth("auth_signup_viewed", { source: sourceKind, plan: planKind });
+    trackAuth("auth_signup_viewed", { source: sourceKind, plan: planKind, form: "custom" });
   }, [demo, sourceKind, planKind]);
 
   const busy = phase !== "idle";

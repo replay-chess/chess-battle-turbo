@@ -43,7 +43,7 @@ export const COOKIE_INVENTORY: readonly InventoryEntry[] = [
   { name: "ph_*", kind: "localStorage", category: "analytics", provider: "PostHog", purpose: "The same, kept in the browser.", lifetime: "Until you switch analytics off" },
   { name: "ph_*", kind: "sessionStorage", category: "analytics", provider: "PostHog", purpose: "The current visit.", lifetime: "Until you close the tab" },
   { name: "__ph_opt_in_out_*", kind: "localStorage", category: "analytics", provider: "PostHog", purpose: "Whether analytics may record.", lifetime: "Until you switch analytics off" },
-  { name: "rc_ft", kind: "cookie", category: "analytics", provider: "ReplayChess", purpose: "Which campaign link brought you here (first visit only).", lifetime: "30 days" },
+  { name: "rc_ft", kind: "cookie", category: "analytics", provider: "ReplayChess", purpose: "Which campaign link or website brought you here (first visit only).", lifetime: "30 days" },
   // ── Error replay: only after you allow it ───────────────────────────────────────────────────────────────────
   { name: "sentryReplaySession", kind: "sessionStorage", category: "replay", provider: "Sentry", purpose: "Records the page when something breaks, without what you type.", lifetime: "Until you close the tab" },
   // ── Marketing: nothing today (no ad tags exist) ─────────────────────────────────────────────────────────────

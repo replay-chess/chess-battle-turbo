@@ -76,13 +76,20 @@ function head(meta: PageMeta): string {
   ].join("");
 }
 
+/**
+ * fix-r28: the page's two trial buttons carry where the visitor came from. `/pricing?source=share` hands `share` on to
+ * `/sign-up` (lib/billing/pricing-state.ts pricingSignupSource), so `account_created.signup_source` is `share` for an
+ * account that started on a shared review. The plain Pricing nav link stays as it was.
+ */
+export const SHARE_SIGNUP_HREF = "/pricing?source=share";
+
 function chrome(state: "ok" | "gone" | "not_found", main: string): string {
   return [
     `<div class="page" data-testid="share-page" data-state="${state}">`,
     `<header class="nav" data-testid="share-nav">`,
     `<a href="/" class="brand" data-testid="shell-brand"><img src="/chess-logo-72.png" alt="ReplayChess home" width="36" height="36"><span aria-hidden="true" class="wordmark">ReplayChess</span></a>`,
     `<nav aria-label="Main" style="display:flex"><a href="/pricing" class="navlink lbl" data-testid="share-nav-pricing">Pricing</a></nav>`,
-    `<a href="/pricing" class="btn" data-testid="share-nav-trial">Start Free Trial</a>`,
+    `<a href="${SHARE_SIGNUP_HREF}" class="btn" data-testid="share-nav-trial">Start Free Trial</a>`,
     `</header>`,
     `<main id="main">${main}</main>`,
     `<footer class="foot"><span>© Replay Chess</span>${FOOT.map((l) => `<a href="${l.href}">${esc(l.label)}</a>`).join("")}</footer>`,
@@ -192,7 +199,7 @@ export function sharePage(view: ShareView, opts: { image: string; island: Island
     view.moment ? `<p class="moment" data-testid="share-moment">${esc(view.moment.caption)}</p>` : "",
     view.summary.length ? `<div class="summary" data-testid="share-summary">${view.summary.map((s) => `<p>${esc(s)}</p>`).join("")}</div>` : "",
     `<div class="cta" data-testid="share-cta"><p>Get your own games reviewed, move by move.</p>`,
-    `<a href="/pricing" class="btn" data-testid="share-signup">Start 7-Day Free Trial</a></div>`,
+    `<a href="${SHARE_SIGNUP_HREF}" class="btn" data-testid="share-signup">Start 7-Day Free Trial</a></div>`,
     `</section>`,
   ].join("");
   const body = [

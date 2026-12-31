@@ -19,8 +19,9 @@ export function bootAnalytics(): void {
       person_profiles: "identified_only",
       // /r/<code> → /r/:code in $current_url, $pathname, $referrer and every other property (FIX-2).
       before_send: posthogRedactShareCodes,
+      // Tag every event with the deployment so dev traffic never mixes with prod. fix-r28: in `loaded`, which runs
+      // inside init() before the first `$pageview` / `$web_vitals` (registering after init() left those without it).
+      loaded: (ph) => ph.register({ app_env: process.env.NEXT_PUBLIC_APP_ENV || process.env.NODE_ENV }),
     });
-    // Tag every event with the deployment so dev traffic never mixes with prod.
-    posthog.register({ app_env: process.env.NEXT_PUBLIC_APP_ENV || process.env.NODE_ENV });
   });
 }

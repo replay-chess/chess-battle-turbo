@@ -21,6 +21,7 @@ import { prisma } from "@/lib/prisma";
 import { deleteAccount } from "@/lib/services/account-deletion";
 import { accountV3For } from "@/lib/services/profile";
 import { assignGeneratedUsername } from "@/lib/services/username";
+import { onSessionCreated } from "./session-started";
 import { displayName, handleClerkEvent, type ClerkEvent, type ClerkOutcome } from "@/lib/webhooks/clerk-events";
 
 export type ClerkP10Ctx = { now: Date; eventId: string; after: (task: () => unknown) => void };
@@ -60,6 +61,14 @@ function clerkIdOf(event: ClerkEvent): string | null {
 
 /** P1's handler plus P10's additions (the table above). */
 export async function handleClerkEventV3(event: ClerkEvent, ctx: ClerkP10Ctx): Promise<ClerkOutcome> {
+  // fix-r28: a sign-in → `auth_session_started` (lib/account/session-started.ts); nothing is written.
+  if (event.type === "session.created") {
+    return onSessionCreated(event, {
+      rowByClerkId,
+      after: ctx.after,
+      capture: async (name, props, distinctId) => (await import("@/lib/analytics/server-capture")).captureServerEvent(name, props, distinctId),
+    });
+  }
   const clerkId = clerkIdOf(event);
   if (!clerkId) return handleClerkEvent(event);
 
@@ -81,6 +90,14 @@ export async function handleClerkEventV3(event: ClerkEvent, ctx: ClerkP10Ctx): P
   }
 
   const outcome = await handleClerkEvent(event);
+  // fix-r28: the webhook linked the new Clerk user to an existing row (no insert, so no `account_created`).
+  if (event.type === "user.created" && outcome.relinked && outcome.userRef) {
+    const userRef = outcome.userRef;
+    ctx.after(async () => {
+      const { recordAccountRelinked } = await import("@/lib/auth/account-created");
+      await recordAccountRelinked({ userRef, user: event.data });
+    });
+  }
   if (event.type === "user.created" && outcome.userId != null && (await accountV3ForUserId(BigInt(outcome.userId)))) {
     await assignGeneratedUsername(BigInt(outcome.userId), { displayName: displayName(event.data as never) || null, now: ctx.now });
   }
