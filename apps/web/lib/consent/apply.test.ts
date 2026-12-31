@@ -14,8 +14,10 @@ import {
   clearPosthogStorage,
   firstTouchValue,
   gpcEnabled,
+  initPosthogWithConsent,
   isPosthogKey,
   posthogInitOptions,
+  referrerHostOf,
   resetApplyForTests,
   type ApplyDeps,
 } from "./apply";
@@ -395,5 +397,50 @@ describe("the real Replay loader (default deps, a fake Sentry SDK through lib/se
       if (prevDsn === undefined) delete process.env.NEXT_PUBLIC_SENTRY_DSN;
       else process.env.NEXT_PUBLIC_SENTRY_DSN = prevDsn;
     }
+  });
+});
+
+// fix-r28
+describe("first touch and super properties (fix-r28)", () => {
+  it("the cookie holds the tab's FIRST page and the referring host, not the page the bar was answered on", () => {
+    const h = harness({
+      landing: () => ({ pathname: "/blog/how-we-grade", search: "?utm_source=Reddit&utm_campaign=launch-2027&gclid=abc", referrer: "https://old.reddit.com/r/chess/comments/x?q=1" }),
+      location: () => ({ pathname: "/pricing", search: "", hostname: "www.playchess.tech", protocol: "https:" }),
+    });
+    changeConsent(cookieOf(ACCEPT_ALL), null, { method: "accept_all", source: "banner" }, h.deps);
+    const v = new URLSearchParams(decodeURIComponent(h.cookies.store.get(FIRST_TOUCH_COOKIE)!));
+    assert.deepEqual(Object.fromEntries(v), { utm_source: "Reddit", utm_campaign: "launch-2027", ref: "old.reddit.com", path: "/blog/how-we-grade" });
+  });
+
+  it("no cookie before consent, whatever the landing was; a rejection writes none", () => {
+    const h = harness({ landing: () => ({ pathname: "/", search: "?utm_source=news", referrer: "https://t.co/x" }) });
+    bootConsent(null, h.deps);
+    changeConsent(cookieOf(NO_CONSENT), null, { method: "reject", source: "banner" }, h.deps);
+    assert.equal(h.cookies.store.has(FIRST_TOUCH_COOKIE), false);
+  });
+
+  it("the referring host: a host only; this site, an IP, a bare name and junk are dropped", () => {
+    assert.equal(referrerHostOf("https://www.google.com/search?q=chess+review", "www.playchess.tech"), "www.google.com");
+    assert.equal(referrerHostOf("https://www.playchess.tech/pricing", "www.playchess.tech"), null);
+    assert.equal(referrerHostOf("http://192.168.1.4/x", "www.playchess.tech"), null);
+    assert.equal(referrerHostOf("http://localhost:3000/", "www.playchess.tech"), null);
+    assert.equal(referrerHostOf("not a url", "www.playchess.tech"), null);
+    assert.equal(referrerHostOf("", "www.playchess.tech"), null);
+    assert.equal(new URLSearchParams(firstTouchValue("/", "", "t.co")).get("ref"), "t.co");
+    assert.equal(new URLSearchParams(firstTouchValue("/", "")).get("ref"), null);
+  });
+
+  it("super properties are registered inside PostHog's `loaded` callback (before the first $pageview), once", () => {
+    const calls: string[] = [];
+    const ph = {
+      init: (_key: string, options: { loaded?: (p: unknown) => void }) => {
+        calls.push("init:start");
+        options.loaded?.(ph);
+        calls.push("pageview"); // posthog-js captures the first $pageview after `loaded` returns
+      },
+      register: (props: Record<string, unknown>) => void calls.push(`register:${String(props.app_env !== undefined)}`),
+    };
+    initPosthogWithConsent("phc_test", false)(ph as unknown as PostHog);
+    assert.deepEqual(calls, ["init:start", "register:true", "pageview"]);
   });
 });

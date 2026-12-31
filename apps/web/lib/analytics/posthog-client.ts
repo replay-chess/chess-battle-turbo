@@ -10,7 +10,7 @@
 // (lib/consent/apply.ts) loads it after the choice. With the switch off `analyticsAllowed()` is always true, so this
 // module behaves exactly as before (interface check R0.1).
 import type { PostHog } from "posthog-js";
-import { analyticsAllowed } from "@/lib/consent/store";
+import { analyticsAllowed, consentGateOn, getConsent } from "@/lib/consent/store";
 
 /** Calls made before the client finished loading wait here (oldest dropped past the cap). */
 export const POSTHOG_QUEUE_MAX = 100;
@@ -68,9 +68,78 @@ export function withPosthog(fn: (ph: PostHog) => void): void {
   queue.push(fn);
 }
 
-/** `posthog.capture` through the lazy client. */
-export function capturePosthog(event: string, props: Record<string, unknown>): void {
-  withPosthog((ph) => ph.capture(event, props));
+// ── Events before the consent bar is answered (fix-r28) ─────────────────────────────────────────────────────────────
+// While the visitor has not answered the bar (no stored choice), a captured event is neither sent nor lost: up to
+// PENDING_MAX wait in memory with their name, properties and the time they happened. Nothing is written to a cookie or
+// to storage and nothing leaves the browser. `flushPendingEvents()` (lib/consent/apply.ts, when the visitor allows
+// analytics) sends them with their own timestamps; `dropPendingEvents()` (a rejection, a withdrawal) and leaving the
+// page forget them. A visitor who already declined is never buffered. With the consent bar off nothing is ever held.
+
+/** At most this many events wait for the visitor's answer (the first ones are kept: they are the landing's). */
+export const PENDING_MAX = 50;
+
+type PendingEvent = { name: string; props: Record<string, unknown>; at: number; onSend?: () => void };
+const pending: PendingEvent[] = [];
+let unloadArmed = false;
+
+/** The bar is on and the visitor has not answered yet (a stored rejection is an answer). */
+function undecided(): boolean {
+  return consentGateOn() && getConsent() === null;
+}
+
+/**
+ * Keeps an event for the visitor's answer; false when it was not kept (not in a browser, already answered, or the
+ * buffer is full). `onSend` runs when (and only when) the event is sent.
+ */
+export function holdPendingEvent(name: string, props: Record<string, unknown>, onSend?: () => void): boolean {
+  if (typeof window === "undefined" || !undecided() || pending.length >= PENDING_MAX) return false;
+  pending.push({ name, props: { ...props }, at: Date.now(), ...(onSend ? { onSend } : {}) });
+  if (!unloadArmed && typeof window.addEventListener === "function") {
+    unloadArmed = true;
+    // Leaving the page ends the wait: nothing outlives the document.
+    window.addEventListener("pagehide", dropPendingEvents);
+  }
+  return true;
+}
+
+/** How many events wait for the visitor's answer (tests, the dev consent page). */
+export function pendingEventCount(): number {
+  return pending.length;
+}
+
+/**
+ * Sends what was held while the bar was unanswered, each event with the time it happened. A no-op (and the buffer is
+ * emptied) unless analytics is allowed now. Returns how many were sent.
+ */
+export function flushPendingEvents(): number {
+  const held = pending.splice(0);
+  try {
+    if (!analyticsAllowed()) return 0;
+    for (const e of held) {
+      e.onSend?.();
+      capturePosthog(e.name, e.props, new Date(e.at));
+    }
+    return held.length;
+  } catch {
+    return 0;
+  }
+}
+
+/** Forgets what was held (a rejection, a withdrawal, leaving the page). */
+export function dropPendingEvents(): void {
+  pending.length = 0;
+}
+
+/**
+ * `posthog.capture` through the lazy client; `timestamp`: when the event happened, if not now (fix-r28).
+ * Before the consent bar is answered the event is held (above) instead of dropped.
+ */
+export function capturePosthog(event: string, props: Record<string, unknown>, timestamp?: Date): void {
+  if (!timestamp && !analyticsAllowed() && Boolean(process.env.NEXT_PUBLIC_POSTHOG_KEY)) {
+    holdPendingEvent(event, props);
+    return;
+  }
+  withPosthog((ph) => (timestamp ? ph.capture(event, props, { timestamp }) : ph.capture(event, props)));
 }
 
 /** The initialised client, or null (not loaded, loading, or no key). For consent changes (lib/consent/apply.ts). */
@@ -88,4 +157,5 @@ export function resetPosthogClientForTests(): void {
   client = null;
   loading = false;
   queue.length = 0;
+  pending.length = 0;
 }

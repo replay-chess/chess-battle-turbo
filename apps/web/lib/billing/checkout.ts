@@ -133,7 +133,25 @@ export interface CheckoutDeps {
   origin(): string;
   /** Server event `trial_ledger_hit` (scheduled after the response). */
   ledgerHit(kind: "email" | "handle", viewer: Viewer): void;
+  /**
+   * fix-r28: server event `checkout_started_server` (scheduled after the response), once per answered checkout: a new
+   * session or the reused open one. The client's `checkout_started` needs analytics consent; this one does not, so the
+   * checkout step of the funnel is complete. Optional (unit-test fakes may leave it out). No amounts.
+   */
+  started?(props: CheckoutStartedProps, viewer: Viewer): void;
   warn(message: string): void;
+}
+
+export type CheckoutStartedProps = {
+  source: CheckoutBody["source"];
+  plan: ProductKey;
+  plan_interval?: "month" | "year";
+  is_trial: boolean;
+};
+
+/** `checkout_started_server` properties: lifetime has no interval. */
+export function checkoutStartedProps(plan: ProductKey, source: CheckoutBody["source"], trial: boolean): CheckoutStartedProps {
+  return { source, plan, ...(plan === "lifetime" ? {} : { plan_interval: plan === "yearly" ? ("year" as const) : ("month" as const) }), is_trial: trial };
 }
 
 function notConfigured(): ApiError {
@@ -230,6 +248,7 @@ export async function startCheckout(viewer: Viewer, body: CheckoutBody, now: Dat
   const reuse = pending === "open" ? reusableSession(user, body.plan) : null;
   if (reuse) {
     await deps.recordReuse({ userId: viewer.id, source: body.source, at: now });
+    deps.started?.(checkoutStartedProps(body.plan, body.source, reuse.trial), viewer);
     return checkoutData(body.plan, reuse.sessionId, reuse.checkoutUrl, reuse.trial, reuse.at);
   }
 
@@ -276,6 +295,7 @@ export async function startCheckout(viewer: Viewer, body: CheckoutBody, now: Dat
     trial,
     checkoutUrl: session.checkoutUrl,
   });
+  deps.started?.(checkoutStartedProps(body.plan, body.source, trial), viewer);
   return checkoutData(body.plan, session.sessionId, session.checkoutUrl, trial, now);
 }
 
@@ -346,6 +366,12 @@ export async function defaultCheckoutDeps(opts: {
       opts.after(async () => {
         const { captureBillingServerEvent } = await import("./server-events");
         await captureBillingServerEvent("trial_ledger_hit", { kind }, viewer.ref);
+      });
+    },
+    started(props, viewer) {
+      opts.after(async () => {
+        const { captureBillingServerEvent } = await import("./server-events");
+        await captureBillingServerEvent("checkout_started_server", props, viewer.ref);
       });
     },
     warn: (message) => opts.log("warn", message),

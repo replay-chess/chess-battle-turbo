@@ -84,9 +84,15 @@ describe("IMPORT_SYNC (Postgres, mock upstream)", { skip: skipInt }, () => {
     assert.equal(await w.runNext(ME), "done");
     // PostHog (plan 10.1): import_started then import_finished, registry-valid, keyed by the member's ref.
     assert.deepEqual(w.product.refused, []);
-    const names = w.product.events.map((e) => e.event);
+    // fix-r28: plus one `analysis_batch_queued` for the run's analyses (one event per run, never one per game).
+    const names = w.product.events.map((e) => e.event).filter((n) => n !== "analysis_batch_queued");
     assert.deepEqual(names, ["import_started", "import_finished"]);
-    const finishedEvent = w.product.events[1]!;
+    const finishedEvent = w.product.events.find((e) => e.event === "import_finished")!;
+    const batches = w.product.named("analysis_batch_queued");
+    assert.equal(batches.length, Number(finishedEvent.props.analysis_queued) > 0 ? 1 : 0);
+    for (const b of batches) {
+      assert.deepEqual([b.distinctId, b.props.source, b.props.reason, b.props.count], [u.ref, "chesscom", "import", finishedEvent.props.analysis_queued]);
+    }
     assert.equal(finishedEvent.distinctId, u.ref);
     assert.equal(finishedEvent.props.provider, "chesscom");
     assert.equal(finishedEvent.props.trigger, "initial");

@@ -11,6 +11,8 @@ export const SIGNUP_SOURCES = [
   "landing_price_yearly",
   "pricing",
   "challenge",
+  // fix-r28: the sign-up button of a shared review page (`/r/<code>` → `/pricing?source=share` → `/sign-up`).
+  "share",
   "other",
 ] as const;
 
@@ -24,6 +26,7 @@ export const SIGNUP_SOURCE_KIND_VALUES = [
   "position",
   "challenge",
   "blog",
+  "share",
   "other",
   "none",
 ] as const;
@@ -57,9 +60,81 @@ export function normalisePlanIntent(raw: unknown): PlanIntent | null {
   return raw === "monthly" || raw === "yearly" ? raw : null;
 }
 
-/** Clerk `unsafeMetadata` for a sign-up (plan S12). */
-export function signupMetadata(source: unknown, plan: unknown): { signupSource: string | null; planIntent: PlanIntent | null; v: 1 } {
-  return { signupSource: normaliseSignupSource(source), planIntent: normalisePlanIntent(plan), v: 1 };
+// ── First-touch acquisition (fix-r28) ───────────────────────────────────────────────────────────────────────────────
+// The visitor's first page is remembered in the `rc_ft` cookie, which exists only with analytics consent
+// (lib/consent/apply.ts). At sign-up its campaign values and the referring host ride in Clerk `unsafeMetadata.ft`, and
+// `account_created` carries them. `unsafeMetadata` is writable by the browser, so every value is checked again on the
+// server against the same closed formats (never free text, never a path or a query).
+
+/** `account_created.utm_*` (the @repo/analytics UTM_VALUE): lower case, closed charset, ≤ 64. */
+const UTM_VALUE = /^[a-z0-9][a-z0-9_.+-]{0,63}$/;
+/** `account_created.referrer_domain` (the @repo/analytics REFERRER_DOMAIN): a host only. */
+const REFERRER_DOMAIN = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$/;
+
+export type FirstTouch = { utm_source?: string; utm_medium?: string; utm_campaign?: string; referrer_domain?: string };
+
+function utmOf(raw: unknown): string | undefined {
+  if (typeof raw !== "string") return undefined;
+  const v = raw.trim().toLowerCase();
+  return UTM_VALUE.test(v) ? v : undefined;
+}
+
+/** A referring host (lower case, `www.` kept), or undefined: an unparsable value, an IP, a bare name or one over 80. */
+export function referrerDomainOf(raw: unknown): string | undefined {
+  if (typeof raw !== "string") return undefined;
+  const v = raw.trim().toLowerCase();
+  return v.length <= 80 && REFERRER_DOMAIN.test(v) && !/^[0-9.]+$/.test(v) ? v : undefined;
+}
+
+/** The allowlisted first-touch values of any record (`rc_ft` fields or `unsafeMetadata.ft`); unknown keys are dropped. */
+export function normaliseFirstTouch(raw: unknown): FirstTouch {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
+  const r = raw as Record<string, unknown>;
+  const out: FirstTouch = {};
+  const source = utmOf(r.utm_source);
+  const medium = utmOf(r.utm_medium);
+  const campaign = utmOf(r.utm_campaign);
+  const referrer = referrerDomainOf(r.referrer_domain);
+  if (source) out.utm_source = source;
+  if (medium) out.utm_medium = medium;
+  if (campaign) out.utm_campaign = campaign;
+  if (referrer) out.referrer_domain = referrer;
+  return out;
+}
+
+/** The `rc_ft` cookie's value (`utm_source=…&utm_campaign=…&ref=<host>&path=…`, already URL-decoded) as first-touch values. */
+export function firstTouchFromCookieValue(value: string | null | undefined): FirstTouch {
+  if (!value) return {};
+  try {
+    const p = new URLSearchParams(value);
+    return normaliseFirstTouch({
+      utm_source: p.get("utm_source"),
+      utm_medium: p.get("utm_medium"),
+      utm_campaign: p.get("utm_campaign"),
+      referrer_domain: p.get("ref"),
+    });
+  } catch {
+    return {};
+  }
+}
+
+/** The first-touch values of a Clerk user's `unsafeMetadata` (`ft`), checked again. */
+export function firstTouchFromMetadata(unsafeMetadata: unknown): FirstTouch {
+  if (!unsafeMetadata || typeof unsafeMetadata !== "object" || Array.isArray(unsafeMetadata)) return {};
+  return normaliseFirstTouch((unsafeMetadata as { ft?: unknown }).ft);
+}
+
+export type SignupMetadata = { signupSource: string | null; planIntent: PlanIntent | null; v: 1; ft?: FirstTouch };
+
+/** Clerk `unsafeMetadata` for a sign-up (plan S12); `ft` only when the visitor has first-touch values (fix-r28). */
+export function signupMetadata(source: unknown, plan: unknown, firstTouch?: FirstTouch | null): SignupMetadata {
+  const ft = normaliseFirstTouch(firstTouch);
+  return {
+    signupSource: normaliseSignupSource(source),
+    planIntent: normalisePlanIntent(plan),
+    v: 1,
+    ...(Object.keys(ft).length > 0 ? { ft } : {}),
+  };
 }
 
 /** The `signupSource` of a Clerk user's `unsafeMetadata` (webhook `unsafe_metadata`, Backend API `unsafeMetadata`). */

@@ -17,6 +17,7 @@ export const PLAY_BOT_STRENGTHS = [400, 800, 1200, 1600, 2000] as const;
 export const PLAY_DEVICES = ["desktop", "ipad_l", "ipad_p", "phone"] as const;
 export const PLAY_MEMBER_STATES = ["trial", "active", "past_due"] as const;
 export const QUEUE_ERROR_CODES = ["timeout", "connect", "already_in_game", "rate_limited", "moved", "internal"] as const;
+export const QUEUE_LEFT_OUTCOMES = ["matched", "cancelled", "timeout", "disconnected", "error"] as const;
 export const CHALLENGE_PAGE_STATES = ["default", "unavailable", "already_started", "own_link", "paywalled", "logged_out"] as const;
 export const SHARED_POSITION_STATES = ["default", "not_found", "paywalled", "signed_out", "owner"] as const;
 export const SHARED_POSITION_SOURCES = ["review", "compare", "practice", "legend"] as const;
@@ -114,6 +115,25 @@ export const playServerEvents = {
     rated: z.boolean(),
   }),
   queue_no_show: ev({ pool }),
+  /**
+   * fix-r28: the socket accepted a new search (never a resumed one: a reconnect, another tab or `since`). One per
+   * search, so `queue_joined_server` → `queue_left_server` is the server-side queue funnel.
+   */
+  queue_joined_server: ev({
+    pool,
+    tc,
+    position_mode: z.enum(["legend", "start"]).optional(),
+    rating_bucket: z.number().int().min(0).max(4_000).multipleOf(100),
+    provisional: z.boolean(),
+  }),
+  /** fix-r28: a search ended, one per member (a pair sends two `matched`). `widen_step`: 0 = the range never widened. */
+  queue_left_server: ev({
+    pool,
+    tc,
+    outcome: z.enum(QUEUE_LEFT_OUTCOMES),
+    wait_ms: ms,
+    widen_step: count(100),
+  }),
   game_created: ev({ mode: z.enum(["online", "friend"]), rated: z.boolean(), pool: pool.nullable(), source: z.enum(["queue", "challenge"]) }),
   challenge_accepted: ev({
     ms_since_created: ms,
@@ -122,6 +142,10 @@ export const playServerEvents = {
     /** The accepting user was created less than an hour before (the growth loop's last step). */
     signed_up_from_link: z.boolean(),
   }),
+  /** fix-r28: CHL-1 created a link (once per Idempotency-Key), from `after()`. */
+  challenge_created_server: ev({ tc, rated: z.boolean() }),
+  /** fix-r28: the same acceptance as `challenge_accepted`, under the link creator's ref (their link was used). */
+  challenge_link_accepted: ev({ rated: z.boolean(), start_from: z.enum(["start", "legend", "shared"]), ms_since_created: ms }),
   rating_changed: ev({
     pool,
     delta: z.number().int().min(-1_000).max(1_000),
@@ -137,6 +161,11 @@ export const playServerEvents = {
 } as const;
 
 export const playEvents = { ...playClientEvents, ...playServerEvents } as const;
+
+/** The person property `rating_band_<pool>` (fix-r28): the 200-wide band of a rating (1184 → 1000), clamped to 0…4000. */
+export function ratingBand(rating: number): number {
+  return Math.min(4_000, Math.max(0, Math.floor(rating / 200) * 200));
+}
 
 /** `rating_bucket` / `before_bucket`: the 100-wide bucket of a rating (1184 → 1100), clamped to 0…4000. */
 export function ratingBucket(rating: number): number {

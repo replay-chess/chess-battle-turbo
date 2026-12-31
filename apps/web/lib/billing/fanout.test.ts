@@ -3,7 +3,8 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { EntitlementSummary } from "./entitlement-rules";
-import { backlogKickBody, fanoutPlan, isPaidPeriod, onEntitlementApplied, onPaymentEffects, type FanoutDeps, type FanoutStep, type FanoutUser } from "./fanout";
+import { parseEvent } from "@repo/analytics";
+import { backlogKickBody, fanoutPlan, isPaidPeriod, onEntitlementApplied, onPaymentEffects, personEntitlementProps, planProps, type FanoutDeps, type FanoutStep, type FanoutUser } from "./fanout";
 
 const NOW = new Date("2026-11-12T10:00:00.000Z");
 const TRIAL_END = "2026-11-19T10:00:00.000Z";
@@ -145,7 +146,7 @@ describe("onEntitlementApplied", () => {
       handles: [{ provider: "chesscom", usernameLower: "knightowl_88", verified: false }],
       firstTrialAt: new Date("2026-11-12T09:59:00.000Z"),
     });
-    assert.deepEqual(calls.capture![0], ["trial_started", { plan_interval: "month", source: "onboarding" }, "cuserref000000000000000000"]);
+    assert.deepEqual(calls.capture![0], ["trial_started", { plan_interval: "month", plan: "monthly", source: "onboarding" }, "cuserref000000000000000000"]);
     assert.equal(calls.backlog, undefined, "no backlog during the trial (D4-09)");
   });
 
@@ -234,5 +235,99 @@ describe("backlog release kick (D1)", () => {
   });
   it("nothing queued: no kick", () => {
     assert.equal(backlogKickBody({ queued: 0, slots: [] }), null);
+  });
+});
+
+// fix-r28: the fan-out's analytics. `plan` is always sent; a lapse sends `membership_ended`; every applied change sets
+// the person's plan / interval / member state; the backlog release sends one batch event. Each property set is checked
+// against the registry, because a wrong one is dropped silently on the way to PostHog.
+describe("fan-out analytics (fix-r28)", () => {
+  const REF = "cuserref000000000000000000";
+  const tracked = () => {
+    const events: [string, Record<string, unknown>, string, unknown][] = [];
+    const { deps, calls } = fakeDeps({ track: async (event, props, id, person) => void events.push([event, props, id, person]) });
+    return { deps, calls, events };
+  };
+  const valid = (event: string, props: unknown) => assert.equal(parseEvent(event, props as Record<string, unknown>).ok, true, `${event} ${JSON.stringify(props)}`);
+
+  it("plan is always sent: a product id outside the catalogue falls back to the interval", () => {
+    assert.deepEqual(planProps(summary({ ...trialing, planKey: null })), { plan_interval: "month", plan: "monthly" });
+    assert.deepEqual(planProps(summary({ ...trialing, planKey: null, interval: "year" })), { plan_interval: "year", plan: "yearly" });
+    assert.deepEqual(planProps(summary({ ...trialing, planKey: "yearly", interval: "year" })), { plan_interval: "year", plan: "yearly" });
+    assert.deepEqual(planProps(summary({ ...trialing, planKey: "lifetime", interval: null })), { plan: "lifetime" });
+  });
+
+  it("trial_started and subscription_activated carry plan even without a catalogue plan key", async () => {
+    const unknownProduct = summary({ ...trialing, planKey: null, interval: "year" });
+    const a = fakeDeps();
+    await onEntitlementApplied(input(none, unknownProduct), a.deps);
+    assert.deepEqual(a.calls.capture![0], ["trial_started", { plan_interval: "year", plan: "yearly", source: "onboarding" }, REF]);
+    valid("trial_started", a.calls.capture![0]![1]);
+    const b = fakeDeps();
+    await onEntitlementApplied(input(unknownProduct, summary({ ...paidAfterTrial, planKey: null, interval: "year" })), b.deps);
+    assert.deepEqual(b.calls.capture![0], ["subscription_activated", { plan_interval: "year", plan: "yearly", source: "onboarding" }, REF]);
+    valid("subscription_activated", b.calls.capture![0]![1]);
+  });
+
+  it("new trialist: entitlement_changed sets the person's member_state, plan and interval", async () => {
+    const { deps, events } = tracked();
+    const out = await onEntitlementApplied(input(none, trialing), deps);
+    assert.equal(out.ran.at(-1), "entitlement_changed");
+    const person = { member_state: "trial", plan: "monthly", plan_interval: "month" };
+    assert.deepEqual(events, [["entitlement_changed", person, REF, { set: person }]]);
+    valid("entitlement_changed", person);
+  });
+
+  it("trial → paid: one batch event for the backlog, then the person becomes a member", async () => {
+    const { deps, events } = tracked();
+    const out = await onEntitlementApplied(input(trialing, paidAfterTrial), deps);
+    assert.deepEqual(out.ran, ["emit", "backlog", "backlog_event", "subscription_activated", "clear_pending", "entitlement_changed"]);
+    assert.deepEqual(events[0], ["analysis_batch_queued", { source: "mixed", count: 30, reason: "backlog_release" }, REF, undefined]);
+    valid("analysis_batch_queued", events[0]![1]);
+    assert.deepEqual(events[1]![1], { member_state: "member", plan: "monthly", plan_interval: "month" });
+  });
+
+  it("an empty backlog sends no batch event", async () => {
+    const events: string[] = [];
+    const { deps } = fakeDeps({ releaseBacklog: async () => ({ queued: 0, slices: 0 }), track: async (event) => void events.push(event) });
+    await onEntitlementApplied(input(trialing, paidAfterTrial), deps);
+    assert.deepEqual(events, ["entitlement_changed"]);
+  });
+
+  it("lapse: membership_ended with the plan that ended, and the person goes back to free / none", async () => {
+    const { deps, events } = tracked();
+    const out = await onEntitlementApplied(input(paidAfterTrial, lapsed), deps);
+    assert.deepEqual(out.ran, ["emit", "membership_ended", "membership_ended_event", "entitlement_changed"]);
+    assert.deepEqual(events[0], ["membership_ended", { plan_interval: "month", plan: "monthly", was_trial: false }, REF, undefined]);
+    valid("membership_ended", events[0]![1]);
+    const free = { member_state: "free", plan: "none", plan_interval: "none" };
+    assert.deepEqual(events[1], ["entitlement_changed", free, REF, { set: free }]);
+    valid("entitlement_changed", free);
+  });
+
+  it("a trial that ends without a charge is was_trial; a lifetime plan has no interval", async () => {
+    const { deps, events } = tracked();
+    await onEntitlementApplied(input(trialing, lapsed), deps);
+    assert.deepEqual(events[0]![1], { plan_interval: "month", plan: "monthly", was_trial: true });
+    assert.deepEqual(personEntitlementProps(summary({ ...paidNoTrial, planKey: "lifetime", interval: null })), { member_state: "member", plan: "lifetime", plan_interval: "none" });
+    valid("membership_ended", { plan: "unknown", was_trial: false });
+  });
+
+  it("no amounts, ever: the events carry enums and counts only", async () => {
+    const { deps, events } = tracked();
+    await onEntitlementApplied(input(paidAfterTrial, lapsed), deps);
+    await onEntitlementApplied(input(trialing, paidAfterTrial), deps);
+    for (const [, props] of events) for (const k of Object.keys(props)) assert.ok(!/price|amount|cents|currency|revenue/i.test(k), k);
+  });
+
+  it("a failing analytics call never stops the fan-out", async () => {
+    const { deps } = fakeDeps({
+      track: async () => {
+        throw new Error("posthog down");
+      },
+    });
+    const out = await onEntitlementApplied(input(paidAfterTrial, lapsed), deps);
+    assert.deepEqual(out.ran, ["emit", "membership_ended"]);
+    assert.deepEqual(out.failed, ["membership_ended_event", "entitlement_changed"]);
   });
 });

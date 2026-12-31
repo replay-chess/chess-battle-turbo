@@ -26,9 +26,12 @@ const samples: { [K in keyof typeof billingEvents]: Record<string, unknown> } = 
   checkout_activation_failed: { reason: "declined", source: "renew" },
   checkout_check_again_clicked: { source: "pricing" },
   checkout_support_clicked: { source: "unknown" },
-  trial_started: { plan_interval: "month", source: "onboarding" },
+  trial_started: { plan_interval: "month", source: "onboarding", plan: "monthly" },
   subscription_activated: { plan_interval: "year", source: "pricing", plan: "yearly" },
   trial_ledger_hit: { kind: "email" },
+  checkout_started_server: { source: "pricing", plan: "yearly", plan_interval: "year", is_trial: true },
+  membership_ended: { plan: "monthly", plan_interval: "month", was_trial: false },
+  entitlement_changed: { member_state: "trial", plan: "monthly", plan_interval: "month" },
 };
 
 describe("billing events (phase-04 plan 10.1)", () => {
@@ -55,7 +58,14 @@ describe("billing events (phase-04 plan 10.1)", () => {
       "checkout_started",
       "checkout_support_clicked",
     ]);
-    assert.deepEqual(Object.keys(billingServerEvents).sort(), ["subscription_activated", "trial_ledger_hit", "trial_started"]);
+    assert.deepEqual(Object.keys(billingServerEvents).sort(), [
+      "checkout_started_server", // fix-r28
+      "entitlement_changed", // fix-r28
+      "membership_ended", // fix-r28
+      "subscription_activated",
+      "trial_ledger_hit",
+      "trial_started",
+    ]);
     const earlier = new Set([...Object.keys(shellEvents), ...Object.keys(systemEvents), ...Object.keys(gameEvents), ...Object.keys(reviewEvents)]);
     for (const name of Object.keys(billingEvents)) assert.ok(!earlier.has(name), name);
   });
@@ -83,7 +93,10 @@ describe("billing events (phase-04 plan 10.1)", () => {
     assert.ok(billingClientEvents.checkout_returned.safeParse({ status_param: "none", source: "unknown" }).success);
     assert.ok(billingClientEvents.checkout_started.safeParse({ source: "pricing", plan: "lifetime", is_trial: false }).success);
     assert.ok(billingServerEvents.subscription_activated.safeParse({ source: "pricing", plan: "lifetime" }).success, "lifetime has no interval");
-    assert.ok(billingServerEvents.trial_started.safeParse({ plan_interval: "month", source: "onboarding" }).success, "plan stays optional");
+    // fix-r28: `plan` is always sent (it was missing on most dev events), so it is required.
+    assert.equal(billingServerEvents.trial_started.safeParse({ plan_interval: "month", source: "onboarding" }).success, false);
+    assert.equal(billingServerEvents.subscription_activated.safeParse({ plan_interval: "month", source: "pricing" }).success, false);
+    assert.ok(billingServerEvents.trial_started.safeParse({ plan_interval: "month", source: "onboarding", plan: "monthly" }).success);
     assert.equal(billingServerEvents.subscription_activated.safeParse({ source: "pricing", plan: "weekly" }).success, false);
   });
 });

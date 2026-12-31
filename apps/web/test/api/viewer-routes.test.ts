@@ -19,6 +19,19 @@ import { installTestDeps, jsonOf, noParams, request, viewerFixture } from "../he
 const { GET: getMe } = await import("@/app/api/me/route");
 const { POST: refresh } = await import("@/app/api/billing/refresh/route");
 const { setBillingProviderForTests } = await import("@/lib/billing/providers");
+const { setServerEventSink } = await import("@/lib/analytics/server-capture");
+
+/** Runs the given after() tasks with the server-event sink on and answers what they captured (fix-r28). */
+async function refreshEvents(tasks: (() => unknown)[]): Promise<[string, Record<string, unknown>, string][]> {
+  const events: [string, Record<string, unknown>, string][] = [];
+  const restore = setServerEventSink((event, properties, distinctId) => void events.push([event, properties, distinctId]));
+  try {
+    for (const task of tasks) await task();
+  } finally {
+    restore();
+  }
+  return events;
+}
 
 const ENV = { ROUTE_VALIDATE_RESPONSES: "1" };
 let restore: (() => void)[] = [];
@@ -136,12 +149,14 @@ describe("POST /api/billing/refresh", () => {
     assert.equal(legacy.paywall, true);
     assert.equal(legacy.customerId, "cus_fixture");
     assert.equal(legacy.subscription.id, "sub_fixture");
-    assert.equal(t.recorded.afterTasks.length, 0);
+    // fix-r28: the only after() task is the `billing_refreshed` event (no claims sync: nothing changed).
+    assert.equal(t.recorded.afterTasks.length, 1);
+    assert.deepEqual(await refreshEvents(t.recorded.afterTasks.slice(0, 1)), [["billing_refreshed", { result: "unchanged", source: "membership", app_env: "local" }, viewerFixture().ref]]);
     assert.deepEqual((t.recorded.rateLimitCalls[0]?.specs as { bucket: string }[])[0]?.bucket, "billing-refresh");
   });
 
   it("the provider unreachable → refreshed: false with the stored state", async () => {
-    deps({ userId: "user_1", viewer: viewerFixture() });
+    const t = deps({ userId: "user_1", viewer: viewerFixture() });
     provider({
       listSubscriptions: async () => {
         throw new Error("ETIMEDOUT");
@@ -150,6 +165,7 @@ describe("POST /api/billing/refresh", () => {
     const body = ok(BillingRefreshData).parse(await (await post()).json());
     assert.equal(body.data.refreshed, false);
     assert.equal(body.data.entitlement.entitled, true);
+    assert.deepEqual((await refreshEvents(t.recorded.afterTasks.slice(0, 1)))[0]?.[1], { result: "upstream_down", source: "membership", app_env: "local" });
   });
 
   it("linking the customer found by our reference schedules the claims sync and turns on the portal", async () => {
@@ -158,7 +174,9 @@ describe("POST /api/billing/refresh", () => {
     const body = ok(BillingRefreshData).parse(await (await post()).json());
     assert.equal(body.data.entitlement.hasBillingPortal, true);
     assert.equal((body.data.legacy as { customerId: string }).customerId, "cus_linked");
-    assert.equal(t.recorded.afterTasks.length, 1);
+    // The `billing_refreshed` event (fix-r28) and the claims sync.
+    assert.equal(t.recorded.afterTasks.length, 2);
+    assert.deepEqual((await refreshEvents(t.recorded.afterTasks.slice(0, 1)))[0]?.[1], { result: "changed", source: "membership", app_env: "local" });
   });
 
   it("429 from the billing-refresh bucket", async () => {

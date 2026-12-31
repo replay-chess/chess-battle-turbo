@@ -118,6 +118,8 @@ test.describe("contact @p11 @public", () => {
     expect(reference).toBe(`RC-${20000n + row.id}`);
     telemetry.forbid(email);
     await telemetry.expect("contact_submitted", { topic: "coach", signed_in: false }, { source: "client" });
+    // fix-r28: the server's own count of the stored message (no consent needed; the topic only, never the text).
+    await telemetry.expect("contact_received", { topic: "coach", signed_in: false }, { source: "server", timeout: 15_000 });
     expect(await page.evaluate(() => sessionStorage.getItem("rc.draft.contact"))).toBeNull();
   });
 

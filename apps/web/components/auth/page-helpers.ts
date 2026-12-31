@@ -1,13 +1,14 @@
 // Server helpers of the (auth) pages (phase-11 plan S11–S15, D5): the query values, the return path and its target,
 // the close-X destination. Server only (the catalogue adapter behind resolveReturnTarget).
 import "server-only";
-import { headers } from "next/headers";
+import { cookies, headers } from "next/headers";
 import type { ReturnTarget } from "@repo/contracts/http/return-target";
 import { classify } from "@/lib/auth/route-classes";
 import { BILLING_PLANS, formatPrice } from "@/lib/billing/plans";
 import { TRIAL_DAYS } from "@/lib/billing/trial-rules";
 import { resolveReturnTarget } from "@/lib/navigation/return-target.server";
 import { returnPathFromParam } from "@/lib/navigation/return-to";
+import { firstTouchFromCookieValue, type FirstTouch } from "@/lib/auth/signup-source";
 
 export type AuthSearchParams = Promise<Record<string, string | string[] | undefined>>;
 
@@ -46,4 +47,25 @@ export function closeHrefFor(returnPath: string | null): string {
 /** "7 days free, then $5 a month or $50 a year. A card is needed at checkout; one trial per person." (plan S12) */
 export function signUpPriceLine(): string {
   return `${TRIAL_DAYS} days free, then ${formatPrice(BILLING_PLANS.monthly.priceCents)} a month or ${formatPrice(BILLING_PLANS.yearly.priceCents)} a year. A card is needed at checkout; one trial per person.`;
+}
+
+/**
+ * fix-r28: the visitor's first-touch values (campaign and referring host) from the `rc_ft` cookie, which is written only
+ * after analytics consent (lib/consent/apply.ts). No cookie (no consent, or a first visit) → nothing.
+ */
+export async function firstTouchOfRequest(): Promise<FirstTouch> {
+  try {
+    const raw = (await cookies()).get("rc_ft")?.value;
+    return raw ? firstTouchFromCookieValue(safeDecode(raw)) : {};
+  } catch {
+    return {};
+  }
+}
+
+function safeDecode(v: string): string {
+  try {
+    return decodeURIComponent(v);
+  } catch {
+    return "";
+  }
 }

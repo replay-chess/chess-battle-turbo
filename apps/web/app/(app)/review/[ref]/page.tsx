@@ -6,6 +6,7 @@
 // P7 (phase-07 §5.6, D24): the one exception is the lazy REVIEW_TEXT enqueue, in `after()` (never on the render path),
 // only on a real page render (never a prefetch), with the `review-llm-text` flag on (lib/review/enqueue-review-text.ts).
 // The page reads whether the text is due beside the payload, so "writing…" is shown only for text that is queued.
+// fix-r28: and the server event `review_rendered {analysis_state}`, also in `after()` and never on a prefetch.
 import type { Metadata } from "next";
 import { HydrationBoundary } from "@tanstack/react-query";
 import { headers } from "next/headers";
@@ -15,6 +16,7 @@ import type { ReviewDTO } from "@repo/contracts/http/review";
 import { ReviewScreen, type ReviewSource } from "@/features/review/components/ReviewScreen";
 import { viewFromSearch } from "@/features/review/view-store";
 import { reviewGate } from "@/features/review/gate.server";
+import { captureServerEvent } from "@/lib/analytics/server-capture";
 import { qk } from "@/lib/api/keys";
 import { getReview, isNotFound } from "@/lib/data/review";
 import { dehydrateFor, getServerQueryClient } from "@/lib/query/server";
@@ -61,6 +63,13 @@ export default async function ReviewPage({ params, searchParams }: { params: Pro
       qc.setQueryData<ReviewDTO>(key, { ...dto, review: { ...dto.review, textJobQueued: true } });
     }
     after(() => enqueueReviewTextFor(rawDb(prisma), decision).catch(() => undefined));
+  }
+
+  // fix-r28: `review_rendered`, the server-side count of review opens (the client's `review_opened` needs analytics
+  // consent). Only on a real page render, never a prefetch; sent after the response.
+  if (wantsText) {
+    const analysisState = qc.getQueryData<ReviewDTO>(qk.review.detail(ref))?.status;
+    if (analysisState) after(() => captureServerEvent("review_rendered", { analysis_state: analysisState }, viewer.ref));
   }
 
   const view = viewFromSearch({ tab: one(sp.tab), ply: one(sp.ply), m: one(sp.m) });

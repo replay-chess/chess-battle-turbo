@@ -56,6 +56,14 @@ export const POST = route(playEndpoints.challengeAccept, async (ctx) => {
           viewer.ref,
         );
         await capturePlayServerEvent("game_created", { mode: "friend", rated: out.rated, pool, source: "challenge" }, viewer.ref);
+        // fix-r28: the same acceptance under the link CREATOR's ref (`challenge_accepted` is the accepter's): "my
+        // link was used" is the creator's step of the invite loop. A second event, not a `creator_ref` property: a
+        // user id is never an event property (it would also tie two people together in one event).
+        await capturePlayServerEvent(
+          "challenge_link_accepted",
+          { rated: out.rated, start_from: out.startFrom, ms_since_created: Math.min(out.msSinceCreated, 86_400_000) },
+          out.creatorRef,
+        );
       });
     }
     return { gameRef: out.gameRef, you: out.you, rated: out.rated };

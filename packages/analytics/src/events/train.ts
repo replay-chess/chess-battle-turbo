@@ -128,6 +128,10 @@ export const trainServerEvents = {
   train_attempts_applied: z
     .object({ n: count(50), ok: count(50), duplicates: count(50), conflicts: count(50), rejected: count(50), batch_ms: ms })
     .strict(),
+  /** fix-r28: W2 created a session (201; never a reuse or a replay). */
+  train_session_created: z.object({ kind: sessionKind }).strict(),
+  /** fix-r28: W4 ended a session (once; a second call sends nothing). */
+  train_session_ended: z.object({ kind: sessionKind, solved: count(500), total: count(500) }).strict(),
   /** Worker J1 (inside ANALYZE_GAME) and the EXTRACT_MISTAKES backfill, one per member side. */
   mistakes_extracted: z
     .object({

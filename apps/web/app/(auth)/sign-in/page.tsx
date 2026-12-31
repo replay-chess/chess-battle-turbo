@@ -27,7 +27,11 @@ export default async function SignInPage({ searchParams }: { searchParams: AuthS
   if (!custom) {
     return (
       <AuthShell {...shell}>
-        <PrebuiltSignIn returnPath={returnPath} banner={target ? <ReturnBanner {...returnBannerParts(target)} /> : null} />
+        <PrebuiltSignIn
+          returnPath={returnPath}
+          banner={target ? <ReturnBanner {...returnBannerParts(target)} /> : null}
+          viewed={{ has_return_target: !!target, target_kind: target?.kind ?? "none" }}
+        />
       </AuthShell>
     );
   }

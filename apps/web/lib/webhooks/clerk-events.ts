@@ -44,6 +44,8 @@ export type ClerkOutcome = WebhookOutcome & {
   claims?: "new" | "sync";
   /** The Clerk user id the claims go to. */
   clerkUserId?: string;
+  /** fix-r28: this call linked a new Clerk user to an existing row by its verified email (`account_relinked`). */
+  relinked?: true;
 };
 
 export interface ClerkUserRow {
@@ -128,7 +130,7 @@ async function provision(user: ClerkUserPayload, store: ClerkUserStore): Promise
     // AA F-23: relink only on a verified primary email.
     await store.update(byEmail.id, { googleId: user.id, isActive: true });
     store.warn("user.relinked", { user: String(byEmail.id) });
-    return { status: "applied", changed: true, userId: byEmail.id, userRef: byEmail.referenceId, claims: "sync", clerkUserId: user.id };
+    return { status: "applied", changed: true, userId: byEmail.id, userRef: byEmail.referenceId, claims: "sync", clerkUserId: user.id, relinked: true };
   }
 
   const input: NewUserInput = { googleId: user.id, email, name: displayName(user), profilePictureUrl: user.image_url ?? null };

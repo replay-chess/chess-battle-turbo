@@ -7,7 +7,8 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { ApiError } from "@/lib/api/api-error";
 import { viewerFixture } from "@/test/helpers/route-harness";
-import { PAYMENT_UPDATE_PATH, startCheckout, type CheckoutDeps, type CheckoutRecord, type CheckoutUser } from "./checkout";
+import { isConsentExempt, parseEvent } from "@repo/analytics";
+import { PAYMENT_UPDATE_PATH, checkoutStartedProps, startCheckout, type CheckoutDeps, type CheckoutRecord, type CheckoutStartedProps, type CheckoutUser } from "./checkout";
 import { createMemoryProvider } from "./providers/memory";
 import { BillingConfigError, BillingProviderError, type BillingProvider, type CheckoutInput, type CheckoutSnapshot, type SubscriptionSnapshot } from "./providers/types";
 import { enforcedHashes, type LedgerHandle } from "./trial-ledger";
@@ -409,5 +410,36 @@ describe("startCheckout", () => {
       });
       assert.deepEqual(seen.records, []);
     }
+  });
+});
+
+// fix-r28: `checkout_started_server`, the consent-free checkout step of the funnel. Enums and a boolean only.
+describe("checkout_started_server (fix-r28)", () => {
+  const started = () => {
+    const events: [CheckoutStartedProps, string][] = [];
+    return { events, over: { started: (props: CheckoutStartedProps, viewer: { ref: string }) => void events.push([props, viewer.ref]) } };
+  };
+
+  it("a new session: source, plan, interval and the trial offer, under the member's ref; valid against the registry", async () => {
+    const s = started();
+    const { d } = deps(user(), s.over);
+    await startCheckout(nonMember, body({ plan: "yearly", source: "paywall" }), NOW, d);
+    assert.deepEqual(s.events, [[{ source: "paywall", plan: "yearly", plan_interval: "year", is_trial: true }, nonMember.ref]]);
+    assert.equal(parseEvent("checkout_started_server", s.events[0]![0]).ok, true);
+    assert.ok(isConsentExempt("checkout_started_server"));
+  });
+
+  it("lifetime: no interval, never a trial; a ledger hit: no trial", async () => {
+    const s = started();
+    await startCheckout(nonMember, body({ plan: "lifetime" }), NOW, deps(user(), s.over).d);
+    assert.deepEqual(s.events[0]![0], { source: "pricing", plan: "lifetime", is_trial: false });
+    assert.equal(parseEvent("checkout_started_server", s.events[0]![0]).ok, true);
+    assert.deepEqual(checkoutStartedProps("monthly", "renew", false), { source: "renew", plan: "monthly", plan_interval: "month", is_trial: false });
+  });
+
+  it("a refused checkout sends nothing", async () => {
+    const s = started();
+    await rejectsWith(startCheckout(nonMember, body(), NOW, deps(user(), { ...s.over, api: null }).d), "not_configured");
+    assert.deepEqual(s.events, []);
   });
 });

@@ -14,8 +14,10 @@ import { authServerEvents } from "./events/auth";
 import { billingServerEvents } from "./events/billing";
 import { coachServerEvents } from "./events/coach";
 import { gameServerEvents, gameSocketEvents } from "./events/game";
+import { homeServerEvents } from "./events/home";
 import { importServerEvents } from "./events/import";
 import { learnServerEvents } from "./events/learn";
+import { marketingServerEvents } from "./events/marketing";
 import { onboardingServerEvents } from "./events/onboarding";
 import { playServerEvents } from "./events/play";
 import { reviewServerEvents } from "./events/review";
@@ -46,6 +48,9 @@ export const CONSENT_EXEMPT_REGISTRIES = {
   // Phase 12 (phase-12 plan §10.1 "(server)" events).
   tournaments: tournamentsServerEvents,
   admin: adminServerEvents,
+  // fix-r28: the server "rendered" / API events of Home and the contact form.
+  home: homeServerEvents,
+  marketing: marketingServerEvents,
 } as const;
 
 /** Every event name with `consentExempt: true`. */

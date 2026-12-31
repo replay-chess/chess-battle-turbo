@@ -588,6 +588,8 @@ class ImportSync {
           slices: Math.min((out[1] ?? []).length, 60),
           trigger: "paid_initial",
         });
+        // fix-r28: the analyses those games queue, as one batch event (never one `analysis_queued` per imported game).
+        this.product.capture("analysis_batch_queued", c.member.userRef, { source: provider, count: Math.min(released, 10_000), reason: "backlog_release" });
       }
     }
     let finished: FinishedRun | null;
@@ -613,6 +615,10 @@ class ImportSync {
         upstream_requests: Math.min(read.upstream.requests, 1_000),
         upstream_304_count: Math.min(read.upstream.notModified, 1_000),
       });
+      // fix-r28: the run's own analyses, one batch event per run (imported games send no `analysis_queued` each).
+      if (finished.analysisQueued > 0) {
+        this.product.capture("analysis_batch_queued", c.member.userRef, { source: provider, count: cap(finished.analysisQueued), reason: "import" });
+      }
     }
     if (finished) {
       await this.events.finished(

@@ -127,6 +127,10 @@ export const coachClientEvents = {
     .strict(),
 } as const;
 
+/** `member_state` of the cost events (the PERSON_MEMBER_STATES of ./billing.ts). */
+export const COACH_MEMBER_STATES = ["free", "trial", "member"] as const;
+const memberState = z.enum(COACH_MEMBER_STATES);
+
 export const coachServerEvents = {
   /** One per CO-3 / CO-4 response (replays and stored answers included), from `after()`. */
   coach_answer_completed: z
@@ -159,6 +163,8 @@ export const coachServerEvents = {
       period: z.enum(COACH_PERIODS),
       /** The requested model when OpenRouter served another one from `models[]`. */
       fallbackFrom: modelId.optional(),
+      /** fix-r28: the member's state when the answer was served (splits coach cost). */
+      member_state: memberState.optional(),
     })
     .strict(),
   coach_verification_failed: z
@@ -182,6 +188,8 @@ export const coachServerEvents = {
       failedFields: count(32),
       regenerated: z.boolean(),
       promptVersion,
+      /** fix-r28: the member's state when the text was written (splits review-text cost). */
+      member_state: memberState.optional(),
     })
     .strict(),
   coach_hint_served: z

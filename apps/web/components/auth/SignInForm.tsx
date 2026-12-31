@@ -65,7 +65,7 @@ export function SignInForm({ returnPath, target, initialEmail, oauthCancelled, d
 
   useEffect(() => {
     if (demo) return;
-    trackAuth("auth_signin_viewed", { has_return_target: !!target, target_kind: target?.kind ?? "none" });
+    trackAuth("auth_signin_viewed", { has_return_target: !!target, target_kind: target?.kind ?? "none", form: "custom" });
   }, [demo, target]);
 
   const destination = returnPath ?? "/home";

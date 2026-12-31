@@ -13,6 +13,7 @@ import {
   planFromQuery,
   pricingCheckoutSource,
   pricingCta,
+  pricingSignupSource,
   pricingHeadline,
   freeForNowSummary,
   showsSummary,
@@ -146,6 +147,10 @@ describe("pricingCta", () => {
       trial: true,
     });
     assert.equal((pricingCta(s, null, null) as { href: string }).href, "/sign-up?plan=yearly&source=pricing");
+    // fix-r28: a visitor from a shared review keeps `share` through to sign-up; nothing else is taken from the query.
+    assert.equal((pricingCta(s, null, null, { signupSource: pricingSignupSource("share") }) as { href: string }).href, "/sign-up?plan=yearly&source=share");
+    assert.equal((lifetimeOffer(s, null, null, pricingSignupSource("share")) as { href: string }).href, "/sign-up?plan=lifetime&source=share");
+    for (const raw of [null, undefined, "", "pricing", "evil", "landing_hero", "SHARE"]) assert.equal(pricingSignupSource(raw), "pricing");
   });
 
   it("logged_in → checkout with the trial; trial_used → Start Coaching; not onboarded → onboarding", () => {

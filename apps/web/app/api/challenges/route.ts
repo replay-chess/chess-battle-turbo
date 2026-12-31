@@ -13,7 +13,7 @@ import { IDEMPOTENCY_REPLAYED_HEADER, readIdempotencyKey, requestHash, withIdemp
 import { respondWith } from "@/lib/api/respond";
 import { route } from "@/lib/api/route";
 import { ApiError } from "@/lib/api/api-error";
-import { challengeCreateEnabledFor, challengeDeps, emitChallengeInvited, toApiError } from "@/lib/data/challenges";
+import { capturePlayServerEvent, challengeCreateEnabledFor, challengeDeps, emitChallengeInvited, toApiError } from "@/lib/data/challenges";
 import { rawDb, rawTransaction } from "@/lib/games/snapshot.server";
 import { prisma } from "@/lib/prisma";
 import { appOrigin } from "@/lib/site-url";
@@ -50,6 +50,13 @@ export const POST = route(playEndpoints.challengeCreate, async (ctx) => {
   const rematchOf = ctx.body.rematchOf;
   if (rematchOf && !out.replayed) {
     ctx.after(() => emitChallengeInvited({ creatorId: viewer.id, gameRef: rematchOf, code: out.body.code, fromName: viewer.user.name, tc: ctx.body.tc }));
+  }
+  // fix-r28: `challenge_created_server`, the server-side count of challenge links (the client's `challenge_created`
+  // needs analytics consent). Once per link: never on a replayed key. `rated` is the stored value (the server may
+  // have downgraded the request to casual).
+  if (!out.replayed) {
+    const rated = out.body.challenge.rated;
+    ctx.after(() => capturePlayServerEvent("challenge_created_server", { tc: ctx.body.tc, rated }, viewer.ref));
   }
   return respondWith(out.body, {
     status: 201,

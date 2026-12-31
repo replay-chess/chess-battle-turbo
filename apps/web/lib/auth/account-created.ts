@@ -10,7 +10,8 @@
 //      properties (consent-exempt server event, plan Q10). Skipped without a PostHog key.
 // Server code only (posthog-node, Prisma); never throws.
 import type { AuthServerEventName, EventProps } from "@repo/analytics";
-import { signupSourceFromMetadata, signupSourceKind } from "./signup-source";
+import type { PersonProps } from "@/lib/analytics/server-capture";
+import { firstTouchFromMetadata, signupSourceFromMetadata, signupSourceKind } from "./signup-source";
 
 /** The Clerk user fields this reads: webhook `UserJSON` (snake case) or Backend API `User` (camel case). */
 export type SignupUserShape = {
@@ -46,14 +47,41 @@ export function signupSourceOf(user: unknown): string | null {
   return signupSourceFromMetadata(u.unsafe_metadata ?? u.unsafeMetadata);
 }
 
+/**
+ * `account_created` properties. fix-r28: plus the first-touch campaign values and referring host from
+ * `unsafeMetadata.ft` (each checked again here; present only for a visitor who allowed analytics before signing up).
+ */
 export function accountCreatedProps(user: unknown): AccountCreatedProps {
+  const u = asShape(user);
+  return {
+    method: signupMethodOf(user),
+    signup_source: signupSourceKind(signupSourceOf(user)),
+    ...firstTouchFromMetadata(u.unsafe_metadata ?? u.unsafeMetadata),
+  };
+}
+
+/** `account_relinked` properties (fix-r28): the same method and source, no campaign values (it is not a new account). */
+export function accountRelinkedProps(user: unknown): EventProps<"account_relinked"> {
   return { method: signupMethodOf(user), signup_source: signupSourceKind(signupSourceOf(user)) };
+}
+
+/**
+ * The person properties `account_created` sets once (fix-r28): the sign-up day (UTC, `YYYY-MM-DD`), method and source.
+ * `$set_once`: a later event never overwrites them.
+ */
+export function signupPersonProps(props: Pick<AccountCreatedProps, "method" | "signup_source">, now: Date = new Date()): PersonProps {
+  return { setOnce: { signup_date: now.toISOString().slice(0, 10), signup_method: props.method, signup_source: props.signup_source } };
 }
 
 export type AccountCreatedDeps = {
   /** Writes `signupSource` when the row has none (1 statement). */
   writeSignupSource(userId: bigint, source: string): Promise<void>;
-  capture(event: AuthServerEventName, props: AccountCreatedProps, distinctId: string): Promise<void>;
+  capture(
+    event: AuthServerEventName,
+    props: AccountCreatedProps | EventProps<"account_relinked">,
+    distinctId: string,
+    person?: PersonProps,
+  ): Promise<void>;
 };
 
 type Capturer = { capture(e: { distinctId: string; event: string; properties: Record<string, unknown> }): void; flush(): Promise<void> };
@@ -89,10 +117,11 @@ export async function writeSignupSource(userId: bigint, source: string): Promise
 
 const defaultDeps: AccountCreatedDeps = {
   writeSignupSource,
-  async capture(event, props, distinctId) {
+  async capture(event, props, distinctId, person) {
     const client = await getCapturer();
     if (!client) return;
-    client.capture({ distinctId, event, properties: { ...props, app_env: appEnv() } });
+    const { personProperties } = await import("@/lib/analytics/server-capture");
+    client.capture({ distinctId, event, properties: { ...props, app_env: appEnv(), ...personProperties(person) } });
     await client.flush();
   },
 };
@@ -108,9 +137,35 @@ export async function recordAccountCreated(created: CreatedAccount, deps: Accoun
     }
   }
   try {
-    await deps.capture("account_created", accountCreatedProps(created.user), created.userRef);
+    const props = accountCreatedProps(created.user);
+    await deps.capture("account_created", props, created.userRef, signupPersonProps(props));
   } catch {
     // Telemetry never fails provisioning.
+  }
+}
+
+/**
+ * fix-r28: `account_relinked`, when a new Clerk user was linked to an EXISTING users row by its verified primary email
+ * (no row was inserted, so `account_created` is not sent). Call it inside after(). Never throws.
+ */
+export async function recordAccountRelinked(
+  relinked: Pick<CreatedAccount, "userRef" | "user">,
+  deps: Pick<AccountCreatedDeps, "capture"> = defaultDeps,
+): Promise<void> {
+  try {
+    await deps.capture("account_relinked", accountRelinkedProps(relinked.user), relinked.userRef);
+  } catch {
+    // Telemetry never fails provisioning.
+  }
+}
+
+/** Schedules recordAccountRelinked() after the response; outside a request scope it runs now. */
+export async function scheduleAccountRelinked(relinked: Pick<CreatedAccount, "userRef" | "user">): Promise<void> {
+  try {
+    const { after } = await import("next/server");
+    after(() => recordAccountRelinked(relinked));
+  } catch {
+    await recordAccountRelinked(relinked);
   }
 }
 

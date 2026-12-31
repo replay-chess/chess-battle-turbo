@@ -4,9 +4,17 @@
 // a wrong property set is dropped rather than sent. No usernames,
 // emails or handles ever (PII guard, §10.1). Skipped without a PostHog key (local dev, unit tests). Never throws.
 import { EVENTS, isEventName, type AccountsServerEventName } from "@repo/analytics";
+import { personProperties, type PersonProps } from "@/lib/analytics/server-capture";
 
 export type { AccountsServerEventName };
 export type AccountsEventSink = (event: AccountsServerEventName, properties: Record<string, unknown>, distinctId: string) => void;
+
+/** The person property `linked_providers` (fix-r28): the provider slugs the member has linked, sorted; no handles. */
+export const LINKED_PROVIDER_SLUGS = ["chesscom", "lichess"] as const;
+export function linkedProvidersPerson(providers: readonly string[]): PersonProps {
+  const known = LINKED_PROVIDER_SLUGS.filter((slug) => providers.some((p) => p.toLowerCase() === slug));
+  return { set: { linked_providers: known } };
+}
 
 type Capturer = { capture(e: { distinctId: string; event: string; properties: Record<string, unknown> }): void; flush(): Promise<void> };
 
@@ -44,12 +52,14 @@ export async function captureAccountsServerEvent(
   event: AccountsServerEventName,
   props: Record<string, unknown>,
   distinctId: string,
+  /** fix-r28: person properties (`$set` / `$set_once`), added after the event's own properties passed the registry. */
+  person?: PersonProps,
 ): Promise<boolean> {
   try {
     if (!isEventName(event)) return false;
     const parsed = (EVENTS[event] as unknown as { safeParse(v: unknown): { success: boolean; data?: unknown } }).safeParse(props);
     if (!parsed.success) return false;
-    const properties = { ...(parsed.data as Record<string, unknown>), app_env: appEnv() };
+    const properties = { ...(parsed.data as Record<string, unknown>), app_env: appEnv(), ...personProperties(person) };
     if (sink) {
       sink(event, properties, distinctId);
       return true;

@@ -26,7 +26,7 @@ import { RatingCache } from "./game/ratingCache";
 import type { LiveSession } from "./game/LiveSession";
 import { createQueueStore } from "./queue/store";
 import { captureQueueEvent } from "./queue/metrics";
-import { ratingBucketOf } from "./game/ratedGame";
+import { ratingBandOf, ratingBucketOf } from "./game/ratedGame";
 import { restoreAtBoot, type RestoreReport } from "./persist/restore";
 import type { LogFields, Logger, Metrics } from "./ports";
 
@@ -116,6 +116,9 @@ export async function bootServer(options: BootOptions): Promise<BootedServer> {
         before_bucket: ratingBucketOf(change.before),
         provisional: change.provisional,
         games: values[side].games,
+      }, {
+        // fix-r28: the person property `rating_band_<pool>` (200-wide band of the new rating).
+        [`rating_band_${change.pool}`]: ratingBandOf(values[side].rating),
       });
     }
     if (applied.repaired) {

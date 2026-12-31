@@ -44,6 +44,7 @@ const CoachRenewSheet = dynamic(() =>
           reason={r.reason}
           redirectUrl={r.redirectUrl}
           onPrimary={r.onRenew}
+          from="coach"
           secondary={[
             ...(r.onEngineLine
               ? [
@@ -56,7 +57,7 @@ const CoachRenewSheet = dynamic(() =>
                   },
                 ]
               : []),
-            { label: "Not now", sublabel: NOT_NOW_SUBLABEL, onSelect: r.onNotNow, icon: RenewSheetIcons.later, testId: "renew-not-now" },
+            { label: "Not now", sublabel: NOT_NOW_SUBLABEL, onSelect: r.onNotNow, icon: RenewSheetIcons.later, testId: "renew-not-now", dismiss: "not_now" },
           ]}
         />
       );

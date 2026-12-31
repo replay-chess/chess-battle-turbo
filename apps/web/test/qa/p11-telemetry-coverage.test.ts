@@ -24,10 +24,15 @@ const E2E = path.join(WEB, "e2e");
 
 /** Registered P11 events that no spec of this base can carry, with the reason and who lights them up. */
 const NOT_REACHABLE_HERE: Record<string, string> = {
-  renew_sheet_opened: "Phase 7's RenewSheet (not in this base; D18 fallback routes to /pricing?reason=ended)",
-  renew_option_clicked: "Phase 7's RenewSheet",
-  renew_cta_clicked: "Phase 7's RenewSheet",
-  renew_sheet_dismissed: "Phase 7's RenewSheet",
+  renew_sheet_opened:
+    "fix-r28 wired it in RenewSheet (the coach passes from=\"coach\"; unit: components/billing/RenewSheet.test.ts); the sheet shows only on the coach's in-place 402 (D18), which no P11 spec opens: the coach specs assert the coach's own coach_paywall_* events",
+  renew_option_clicked: "fix-r28: RenewSheet's primary action for a failed payment (same sheet, same reason)",
+  renew_cta_clicked: "fix-r28: RenewSheet's primary action (same sheet, same reason)",
+  renew_sheet_dismissed: "fix-r28: RenewSheet's Not now row (same sheet, same reason)",
+  account_relinked:
+    "fix-r28 server event: a NEW Clerk user whose verified email matches an existing users row (delete and re-create a Clerk user); unit: lib/auth/account-relinked.test.ts",
+  auth_session_started:
+    "fix-r28 server event: sent from Clerk's `session.created` webhook, which no e2e server receives (Clerk cannot reach it); unit: lib/account/session-started.test.ts",
   maintenance_refused_action:
     "notifyMaintenanceRefusal() is called by Phase 9's queue / challenge and Phase 12's find match on a `maintenance` socket ack (not in this base; the ack itself is proven by maintenance-in-game.spec.ts)",
   maintenance_offline_action:

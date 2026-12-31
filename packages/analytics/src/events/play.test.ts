@@ -32,7 +32,9 @@ describe("play events", () => {
       "challenge_signin_clicked", "challenge_trial_clicked", "challenge_watch_clicked", "shared_position_created",
       "shared_position_viewed", "shared_position_play", "shared_position_revoked",
     ];
-    const server = ["queue_matched", "queue_no_show", "game_created", "challenge_accepted", "rating_changed", "play_hub_rendered", "ratings_repaired"];
+    const server = ["queue_matched", "queue_no_show", "game_created", "challenge_accepted", "rating_changed", "play_hub_rendered", "ratings_repaired",
+      // fix-r28
+      "queue_joined_server", "queue_left_server", "challenge_created_server", "challenge_link_accepted"];
     assert.deepEqual(Object.keys(playClientEvents).sort(), [...client].sort());
     assert.deepEqual(Object.keys(playServerEvents).sort(), [...server].sort());
     assert.deepEqual(Object.keys(playEvents).sort(), [...client, ...server].sort());

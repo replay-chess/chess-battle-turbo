@@ -12,7 +12,7 @@
 // Phase 11 (plan §7.7, WP-C): when THIS call's insert created the row (`created`), `account_created` is sent and the
 // allowlisted `unsafeMetadata.signupSource` is copied to `User.signupSource`, from after() (lib/auth/account-created.ts).
 // The webhook does the same when its insert wins, so the event is sent exactly once per account.
-import { scheduleAccountCreated, type CreatedAccount, type SignupUserShape } from "@/lib/auth/account-created";
+import { scheduleAccountCreated, scheduleAccountRelinked, type CreatedAccount, type SignupUserShape } from "@/lib/auth/account-created";
 import { handleClerkEvent, type ClerkUserPayload, type ClerkUserStore } from "@/lib/webhooks/clerk-events";
 
 export type ProvisionResult =
@@ -33,6 +33,8 @@ export type ProvisionDeps = {
   store?: ClerkUserStore;
   /** This call's insert created the row (P11). Undefined → `account_created` + signupSource from after(). */
   onCreated?: (created: CreatedAccount) => unknown;
+  /** fix-r28: this call linked the Clerk user to an existing row. Undefined → `account_relinked` from after(). */
+  onRelinked?: (relinked: Pick<CreatedAccount, "userRef" | "user">) => unknown;
 };
 
 /** A Clerk Backend API `User` (the fields we read) as the webhook's `UserJSON` payload shape. */
@@ -116,6 +118,11 @@ export async function provisionUser(clerkUserId: string, deps?: ProvisionDeps): 
       const created: CreatedAccount = { userId: outcome.userId, userRef: outcome.userRef, user: clerkUser };
       if (d.onCreated) d.onCreated(created);
       else await scheduleAccountCreated(created);
+    } else if (outcome.relinked) {
+      // fix-r28: an existing row got a new Clerk user (no insert, so no `account_created`).
+      const relinked = { userRef: outcome.userRef, user: clerkUser };
+      if (d.onRelinked) d.onRelinked(relinked);
+      else await scheduleAccountRelinked(relinked);
     }
     return {
       status: "ok",

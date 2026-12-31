@@ -143,7 +143,13 @@ export async function signInWithOAuth(
 
 // ── Sign up (S12) and verify (S13) ──────────────────────────────────────────────────────────────────────────────────
 
-export type SignUpMetadata = { signupSource: string | null; planIntent: "monthly" | "yearly" | null; v: 1 };
+export type SignUpMetadata = {
+  signupSource: string | null;
+  planIntent: "monthly" | "yearly" | null;
+  v: 1;
+  /** fix-r28: first-touch acquisition (lib/auth/signup-source.ts FirstTouch), only with analytics consent. */
+  ft?: { utm_source?: string; utm_medium?: string; utm_campaign?: string; referrer_domain?: string };
+};
 
 export async function signUpWithPassword(
   signUp: SignUpResource,

@@ -19,6 +19,13 @@ export const ACTIVATION_FAIL_REASONS = ["declined", "cancelled", "url_status"] a
 /** What a checkout sells (CT/http/billing CheckoutPlan): the two subscriptions and the one-time lifetime purchase. */
 export const PLAN_KEYS = ["monthly", "yearly", "lifetime"] as const;
 export const PLAN_INTERVALS = ["month", "year"] as const;
+/** `membership_ended.plan`: the plan that ended, or `unknown` when the stored row names none. */
+export const PLAN_KEYS_OR_UNKNOWN = [...PLAN_KEYS, "unknown"] as const;
+/** The person property `member_state` (fix-r28), also on the coach's cost events. */
+export const PERSON_MEMBER_STATES = ["free", "trial", "member"] as const;
+/** The person properties `plan` and `plan_interval`: `none` once the membership has lapsed (or for lifetime's interval). */
+export const PERSON_PLANS = [...PLAN_KEYS, "none"] as const;
+export const PERSON_PLAN_INTERVALS = [...PLAN_INTERVALS, "none"] as const;
 
 const source = z.enum(CHECKOUT_EVENT_SOURCES);
 /** 0 .. 30 min. */
@@ -51,14 +58,32 @@ export const billingClientEvents = {
 // ── Server events (posthog-node in `after()`, distinct_id = User.referenceId) ────────────────────────────────────
 export const billingServerEvents = {
   /** The webhook fan-out, on the first trialing snapshot (plan 8.5.4 step 3). */
-  trial_started: z.object({ plan_interval: z.enum(PLAN_INTERVALS), source, plan: z.enum(PLAN_KEYS).optional() }).strict(),
+  trial_started: z.object({ plan_interval: z.enum(PLAN_INTERVALS), source, plan: z.enum(PLAN_KEYS) }).strict(),
   /**
    * The fan-out, when the first paid period starts (trial → paid, or a paid first subscription), or a lifetime purchase
    * is granted (`plan: "lifetime"`, no `plan_interval`).
    */
-  subscription_activated: z.object({ plan_interval: z.enum(PLAN_INTERVALS).optional(), source, plan: z.enum(PLAN_KEYS).optional() }).strict(),
+  subscription_activated: z.object({ plan_interval: z.enum(PLAN_INTERVALS).optional(), source, plan: z.enum(PLAN_KEYS) }).strict(),
   /** The checkout refused a trial because the ledger knew the person (fraud signal, plan 8.4). */
   trial_ledger_hit: z.object({ kind: z.enum(["email", "handle"]) }).strict(),
+  /**
+   * fix-r28: the server created a checkout session (lib/billing/checkout.ts), so a visitor who declined analytics still
+   * counts in the checkout funnel. No amount (owner 2026-12-31: money is read on the Polar dashboard).
+   */
+  checkout_started_server: z
+    .object({ source, plan: z.enum(PLAN_KEYS), plan_interval: z.enum(PLAN_INTERVALS).optional(), is_trial: z.boolean() })
+    .strict(),
+  /** fix-r28: the fan-out, when the entitlement is lost (the plan that ended; `was_trial`: it ended inside the trial). */
+  membership_ended: z
+    .object({ plan: z.enum(PLAN_KEYS_OR_UNKNOWN), plan_interval: z.enum(PLAN_INTERVALS).optional(), was_trial: z.boolean() })
+    .strict(),
+  /**
+   * fix-r28: the fan-out, once per applied entitlement change. It carries the person properties `plan`, `plan_interval`
+   * and `member_state` (`$set`), so every PostHog person can be split by them.
+   */
+  entitlement_changed: z
+    .object({ member_state: z.enum(PERSON_MEMBER_STATES), plan: z.enum(PERSON_PLANS), plan_interval: z.enum(PERSON_PLAN_INTERVALS) })
+    .strict(),
 } as const;
 
 export const billingEvents = { ...billingClientEvents, ...billingServerEvents } as const;

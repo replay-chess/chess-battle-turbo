@@ -121,6 +121,8 @@ export interface LoadedReviewText {
   timeZone: string;
   /** FIX-3 B1: the side's member is entitled now (the web's `isEntitled` in SQL, entitled-sql.ts). */
   entitled: boolean;
+  /** fix-r28: the member's trial is running now (`member_state` of `review_text_generated`). */
+  inTrial?: boolean;
   result: "win" | "loss" | "draw" | null;
   rating: number | null;
   analysis: {
@@ -153,6 +155,7 @@ export function loadStatement(gameId: string, color: "w" | "b"): Statement {
                 (SELECT o.name FROM openings o WHERE o.eco = g."ecoCode" ORDER BY o."moveCount", o.id LIMIT 1)) AS "openingName",
        gp."userId"::text AS "userId", u."referenceId" AS "userRef", u."timeZone", gp.result::text AS result,
        ${entitledSqlText("u")} AS entitled,
+       COALESCE(u."trialEndsAt" > (now() AT TIME ZONE 'UTC'), false) AS "inTrial",
        gp."ratingBefore",
        (SELECT json_build_object('version', a.version, 'engine', a.engine, 'evals', a.evals, 'second', a.second,
                                  'best', a.best, 'judgements', a.judgements, 'lines', a.lines,
@@ -210,6 +213,7 @@ export function toLoaded(row: Row): LoadedReviewText {
     userRef: String(row.userRef),
     timeZone: typeof row.timeZone === "string" && row.timeZone ? row.timeZone : "UTC",
     entitled: row.entitled === true,
+    inTrial: row.inTrial === true,
     result: RESULTS[String(row.result)] ?? null,
     rating: numOrNull(row.ratingBefore),
     analysis: a
@@ -1176,6 +1180,8 @@ async function announce(
     failedFields: Math.min(32, w.plan.failedFields),
     regenerated: info.regenerated,
     promptVersion: REVIEW_PROMPT_VERSION,
+    // fix-r28: splits the review-text cost by membership.
+    member_state: !loaded.entitled ? "free" : loaded.inTrial ? "trial" : "member",
   });
 }
 
