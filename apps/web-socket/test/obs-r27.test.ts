@@ -116,7 +116,10 @@ test("web heartbeat: a 503, a network error and a timeout are up 0; nothing thro
     ((_u: unknown, init?: { signal?: AbortSignal }) =>
       new Promise((_resolve, reject) => {
         calls++;
-        init?.signal?.addEventListener("abort", () => reject(init.signal!.reason));
+        // AbortSignal.timeout's timer is unref'd: with nothing else pending the event loop would end before the
+        // abort fires (seen on CI's Node 22). A referenced timer stands in for the open socket of a real request.
+        const open = setInterval(() => undefined, 1_000);
+        init?.signal?.addEventListener("abort", () => (clearInterval(open), reject(init.signal!.reason)));
       })) as unknown as typeof fetch,
   ];
   for (const fetchImpl of cases) {
