@@ -51,7 +51,7 @@ test(
 
     // Finish the lesson once (the coach shows every move: the quickest complete run).
     await lesson.open();
-    await lesson.primary().click();
+    await lesson.pressPrimary();
     for (let i = 0; i < 3; i++) {
       await lesson.playUntilGuess();
       await lesson.fresh();
@@ -66,7 +66,7 @@ test(
     await expect(lesson.primary()).toHaveText("Play Lesson");
 
     // Replay: answer challenge 1, play on to challenge 2, leave (the answer's flush and the idle flush save lastPly).
-    await lesson.primary().click();
+    await lesson.pressPrimary();
     await lesson.playUntilGuess();
     await lesson.move("d1", "d7");
     await lesson.playUntilGuess();

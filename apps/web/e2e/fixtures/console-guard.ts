@@ -58,9 +58,12 @@ const WEBKIT_NETWORK_NOISE = [
  * "ChunkLoadError: Loading chunk N failed. (error: https://<instance>.clerk.accounts.dev/npm/@clerk/…)". WebKit
  * reports the abort this way; Chrome cancels silently. Only Clerk's CDN chunks are excused: a chunk of our own
  * (`/_next/static/…`) that fails to load still fails the test.
+ * clerk-js 6 with @clerk/ui (Clerk Core 3) logs the same failure from its UI loader as "[Clerk UI] Failed to initialize
+ * component renderer: ChunkLoadError: Loading chunk N failed. (error: https://<instance>…/npm/@clerk/ui@…)", in Chrome
+ * too when the network is cut on purpose (offline-outbox.spec, CI run 53001453692).
  */
 export const CLERK_CHUNK_ABORT =
-  /^(?:ChunkLoadError: )?Loading chunk [\w-]+ failed\.\s*\(error: https:\/\/(?:[a-z0-9-]+\.clerk\.accounts\.dev|clerk\.[a-z0-9.-]+)\/npm\/@clerk\//;
+  /^(?:\[Clerk UI\] Failed to initialize component renderer: )?(?:ChunkLoadError: )?Loading chunk [\w-]+ failed\.\s*\(error: https:\/\/(?:[a-z0-9-]+\.clerk\.accounts\.dev|clerk\.[a-z0-9.-]+)\/npm\/@clerk\//;
 
 /**
  * Clerk's bot protection (development instance) probes `<id>.client.protect.clerk.com` on several ports; WebKit

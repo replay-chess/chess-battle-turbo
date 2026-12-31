@@ -147,13 +147,15 @@ describe("launch-edge authorisation rows (unit)", () => {
   });
 
   it("noindex: a production build adds it on every host but the public apex (shatranj.tech)", () => {
-    const production = { NEXT_PUBLIC_APP_ENV: "production" };
+    // The public host is the build's NEXT_PUBLIC_SITE_URL: named here, so the table does not depend on the runner's own
+    // value (CI's e2e job sets http://localhost:3000, which made the apex non-canonical: run 53001453692).
+    const production = { NEXT_PUBLIC_APP_ENV: "production", NEXT_PUBLIC_SITE_URL: `https://${LAUNCH_EDGE_HOSTS.apex}` };
     for (const [key, host] of Object.entries(LAUNCH_EDGE_HOSTS)) {
       // The production hosts as Vercel sends them: the forwarded host and the same `Host`.
       const hostOf = requestHostOf(new Headers(LAUNCH_EDGE_REQUEST_HEADERS[key as keyof typeof LAUNCH_EDGE_HOSTS]));
       assert.equal(nonCanonicalNoindex(hostOf, production), NOINDEX_IN_PRODUCTION[key as keyof typeof LAUNCH_EDGE_HOSTS], host);
       // Outside production every response already carries it (lib/auth/route-classes/rules.ts), so nothing is added.
-      assert.equal(nonCanonicalNoindex(hostOf, { NEXT_PUBLIC_APP_ENV: "test" }), false, host);
+      assert.equal(nonCanonicalNoindex(hostOf, { ...production, NEXT_PUBLIC_APP_ENV: "test" }), false, host);
     }
   });
 });

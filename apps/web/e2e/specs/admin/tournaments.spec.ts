@@ -31,6 +31,13 @@ import { expect, openAdmin, P12, runTag, signInAdmin, test, withE2eDb, type Admi
 
 test.describe.configure({ mode: "serial" });
 
+// WebKit only: a save or a cancel invalidates the admin list (`GET /api/admin/tournaments?limit=…` is refetched), and the
+// test's next `openAdmin` is a full load that cuts that refetch. The app catches it (TanStack's query state) and the
+// page that asked is gone, but WebKit reports a fetch cut by a navigation as an uncaught "… due to access control
+// checks." page error, which failed the test after every step had passed (CI run 53001453692, webkit-iphone, the retry).
+// Only this one same-origin read; any other /api path cut or refused still fails the test.
+test.use({ allowConsole: [/(?:^|\/)(?:localhost|127\.0\.0\.1)(?::\d+)?\/api\/admin\/tournaments\?limit=\d+ due to access control checks\.?$/] });
+
 const SMOKE = "@smoke";
 /** The form once hydrated (TournamentForm sets `data-hydrated`): input typed into the server HTML before that is lost. */
 const FORM_READY = '[data-testid="tournament-form"][data-hydrated]';

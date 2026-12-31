@@ -11,6 +11,8 @@
 //   - back online, Retry → "Back online" + "Reload this page", then the page reloads by itself (fix-r14);
 //   - sign-out: no rc-pages:u:* cache, no u:<ref>:* key and no `current` member left in rc-offline.
 // The iPad portrait frame shows the bank's saved positions as thumbnails (V3iPadPOffline).
+import { refreshSessionClaims } from "../../fixtures/auth";
+import { remoteDatabaseFindings } from "../../fixtures/remote-db-guard";
 import { recordContextEvents } from "../../fixtures/telemetry";
 import { expect, openReview, test } from "../review/_lib/review";
 import {
@@ -213,6 +215,15 @@ test.describe("offline page and per-user cache @p11 @prod-build", () => {
     const { page, context } = net;
     try {
       await signInMember(page, "S");
+      // S's bank comes from real imports on the dev database. A local database (CI's Postgres service, Docker) has none:
+      // S's row is new there, the bank snapshot never said "due" and this test timed out (CI run 53001453692). There S
+      // gets the `bank-member` persona's bank (the product's own writers) once its
+      // row exists (the first sign-in makes it). A remote database is never written.
+      if (remoteDatabaseFindings(process.env).length === 0) {
+        const { resetPersona } = await import("../../../scripts/dev/personas");
+        await resetPersona("S", "bank-member", { log: () => undefined });
+        await refreshSessionClaims(page);
+      }
       await swControlled(page);
       const ref = await viewerRef(page);
       // S's cards from today's imports are released over the next days (P5 daily release): read the bank three days on,

@@ -114,7 +114,10 @@ test.describe("P5 request budgets", { tag: ["@p5"] }, () => {
     });
   });
 
-  test("a 10-item drill costs at most 5 function invocations", async ({ persona, page, reviewDb, baseURL }, testInfo) => {
+  // fix-r6 (2026-12-17): a graded bank card is sent at once (lib/offline/outbox.ts noteEnqueued `now`), so the
+  // next page reads the new rating and counts; the outbox no longer waits for 3 cards or 4 s. The budget is therefore
+  // the page plus one W1 flush per card, and still no read.
+  test("a 10-item drill costs at most 11 function invocations (the page and one flush per graded card)", async ({ persona, page, reviewDb, baseURL }, testInfo) => {
     test.setTimeout(420_000);
     await persona("bank-member");
     const db = trainDb(reviewDb);
@@ -139,7 +142,7 @@ test.describe("P5 request budgets", { tag: ["@p5"] }, () => {
     await page.waitForTimeout(2_000);
     const reads = calls.filter((c) => c.startsWith("GET /api/"));
     expect(reads, "no /api read during the drill").toEqual([]);
-    expect(calls.length, `function invocations: ${calls.join(", ")}`).toBeLessThanOrEqual(5);
+    expect(calls.length, `function invocations: ${calls.join(", ")}`).toBeLessThanOrEqual(11);
     testInfo.annotations.push({ type: "invocations", description: calls.join(", ") });
   });
 

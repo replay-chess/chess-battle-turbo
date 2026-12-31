@@ -64,6 +64,12 @@ async function forgetNewBuild(page: Page): Promise<void> {
     localStorage.clear();
     sessionStorage.clear();
   });
+  // An unregistered registration lives on while a page it controls is open, and a register() for the same scope then
+  // brings it back with the new build's worker still active (CI run 53001453692, the member test: the sign-in pages
+  // had given that worker time to register; the old worker was installed as its update, and the update check the
+  // browser scheduled for the next navigation belonged to the worker that was replaced a moment later, so it was
+  // dropped and nothing was evicted for 90 s). Leaving the page lets the browser remove the registration for good.
+  await page.goto("about:blank");
 }
 
 /** Mode "legacy": the old page installs the old worker, which takes control and fills its caches and precache. */
@@ -73,6 +79,17 @@ async function becomeLegacyBrowser(page: Page, proxy: LegacySiteProxy): Promise<
   await expect(page.getByTestId("legacy-page")).toBeVisible();
   await expect
     .poll(async () => page.evaluate(() => Boolean(navigator.serviceWorker.controller)), { message: "the old worker controls the page", timeout: 30_000 })
+    .toBe(true);
+  // … and it is the registration's only worker, activated: nothing of an earlier registration is left to be replaced.
+  await expect
+    .poll(
+      async () =>
+        page.evaluate(async () => {
+          const reg = await navigator.serviceWorker.getRegistration("/");
+          return Boolean(reg && !reg.installing && !reg.waiting && reg.active?.state === "activated");
+        }),
+      { message: "the old worker is installed and activated", timeout: 30_000 },
+    )
     .toBe(true);
   await expect.poll(async () => Object.keys(await cacheContents(page)).sort(), { timeout: 30_000 }).toEqual(
     expect.arrayContaining([...LEGACY_CACHES].sort()),

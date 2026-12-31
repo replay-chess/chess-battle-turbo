@@ -10,6 +10,7 @@
 // socket token. Members are pool users leased to P10 personas (rows written by the persona writers).
 import { mergeTests, type Page, type Request } from "@playwright/test";
 import { expect, signIn, signInFresh, test as authTest } from "../../fixtures/auth";
+import { withE2eDb } from "../../fixtures/db";
 import { test as leaseTest } from "../../fixtures/lease";
 import { upstream } from "../../mocks/upstream-client";
 import { userRowByEmail } from "./_profile";
@@ -71,7 +72,15 @@ test.describe("P10 request budgets", { tag: [P10, "@local-only"] }, () => {
     expect(early.filter((x) => x !== "GET /api/billing/details"), "/settings/membership: only the billing card reads before load").toEqual([]);
     expect(membership.length, `/settings/membership: ${membership.map((s) => `${s.method} ${s.path}`).join(", ")}`).toBeLessThanOrEqual(3);
     expect(legacyProviderGets(membership)).toEqual([]);
-    const subscriptionReads = (await upstream.state()).requests.slice(before).filter((q) => q.provider === "billing" && /\/subscriptions/.test(q.path));
+    // This member's subscription only: the billing fake is shared by the run, and another worker's membership spec reads
+    // its own subscription meanwhile (CI run 53001453692: a GET of another member's subscription counted here).
+    const subscriptionId = (
+      await withE2eDb((db) => db.$queryRawUnsafe<{ id: string | null }[]>(`SELECT "subscriptionId" AS id FROM users WHERE lower(email) = lower($1)`, paid.email))
+    )[0]?.id;
+    expect(subscriptionId, "p10-paid-monthly has a subscription").toBeTruthy();
+    const subscriptionReads = (await upstream.state()).requests
+      .slice(before)
+      .filter((q) => q.provider === "billing" && /\/subscriptions/.test(q.path) && (q.path.includes(subscriptionId!) || q.path.includes(encodeURIComponent(subscriptionId!))));
     expect(subscriptionReads, "the plan card makes no provider call").toEqual([]);
   });
 });

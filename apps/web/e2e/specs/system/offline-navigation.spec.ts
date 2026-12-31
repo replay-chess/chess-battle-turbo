@@ -27,7 +27,15 @@ async function memberOnBank(browser: Browser, serviceWorkers: "allow" | "block")
   await page.goto(`${proxy.url}/about`, { waitUntil: "domcontentloaded" });
   await signInMember(page, "K", "/train/bank");
   if (serviceWorkers === "allow") await swControlled(page);
-  await expect(page.getByRole("link", { name: "Weakness Profile" }).first()).toBeVisible({ timeout: 60_000 });
+  const link = page.getByRole("link", { name: "Weakness Profile" }).first();
+  await expect(link).toBeVisible({ timeout: 60_000 });
+  // The link is in the server's HTML before React has hydrated it, and a click then is the browser's own full page
+  // load, not the router's move these tests are about (CI run 53001453692, a slow runner: the click came 480 ms after
+  // the load started, the request for /train/weakness carried no `rsc` header, and no hairline ever showed). React
+  // puts its props on the node when it hydrates it.
+  await expect
+    .poll(() => link.evaluate((el) => Object.keys(el).some((k) => k.startsWith("__reactProps$"))), { message: "the link is hydrated", timeout: 60_000 })
+    .toBe(true);
   return {
     page,
     proxy,
