@@ -138,8 +138,18 @@ export class LessonPage {
     for (let i = 0; i < 20 && (await this.ply()) < target; i++) await this.tick();
   }
 
+  /** The side panel's Play Lesson / Pause button (its label is asserted; a phone hides the panel and keeps the node). */
   primary(): Locator {
     return this.page.getByTestId("lesson-primary");
+  }
+
+  /**
+   * Presses Play Lesson / Pause where this layout shows it: the side panel's button, or on a phone the transport's
+   * play button in the footer (the panel is not on screen there, so a click on `lesson-primary` waited for the whole
+   * test timeout on webkit-iphone: CI run 53001453692).
+   */
+  async pressPrimary(): Promise<void> {
+    await this.page.locator('[data-testid="lesson-primary"]:visible, [data-testid="lesson-transport-phone"] button[aria-pressed]:visible').first().click();
   }
 
   text(): Locator {

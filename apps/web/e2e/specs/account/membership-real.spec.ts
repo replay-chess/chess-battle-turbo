@@ -42,6 +42,12 @@ async function rowOf(email: string): Promise<Row> {
   });
 }
 
+/** Whether a provider path names this member's subscription (its id as stored, plain or URL-encoded). */
+async function ownSubscriptionPath(email: string): Promise<(path: string) => boolean> {
+  const id = (await rowOf(email)).subscriptionId;
+  return (path) => id !== null && (path.includes(id) || path.includes(encodeURIComponent(id)));
+}
+
 /** Gives the leased persona a provider customer and its subscription in the billing fake (the seam then reaches it). */
 async function seedProvider(email: string, status?: "active" | "past_due"): Promise<Row> {
   const r = await rowOf(email);
@@ -75,7 +81,10 @@ test.describe("membership on real rows", { tag: [P10] }, () => {
       const view = await page.request.get("/api/billing/membership");
       expect(view.status()).toBe(200);
       expect(((await view.json()) as { data: { state: string } }).data.state).toBe(state);
-      const reqs = (await upstream.state()).requests.slice(before).filter((q) => q.provider === "billing" && /\/subscriptions/.test(q.path));
+      // This member's subscription only: the billing fake is shared by the run, and another worker's membership spec
+      // reads or changes its own subscription meanwhile (CI run 53001453692: a PATCH of another subscription counted here).
+      const mine = await ownSubscriptionPath(me.email);
+      const reqs = (await upstream.state()).requests.slice(before).filter((q) => q.provider === "billing" && /\/subscriptions/.test(q.path) && mine(q.path));
       expect(reqs, "no subscription read for the view").toEqual([]);
       if (state === "past_due") await expect(page.getByTestId("mb-pastdue")).toBeVisible();
       if (state === "trial") await expect(page.getByRole("progressbar")).toBeVisible();

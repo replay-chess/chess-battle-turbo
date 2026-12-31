@@ -3,7 +3,7 @@
 // with the checkpoint's hint and red rings on d1 and d2; unlimited retries; Show Me plays Rxd7 and the checkpoint
 // counts as shown (the stars drop to 2). 16.Qb8+ shown too (1 star, the floor); 17.Rd8# found → 1 star and the
 // sentence names both shown moves. Data: LRN-2 rows on rc-p8-dev-pg.
-import { expect, HINT_25, installPausedClock, LessonPage, lease, test } from "./_lib/lesson";
+import { expect, HINT_25, installPausedClock, LessonPage, lease, test, viewerRef } from "./_lib/lesson";
 
 test.describe.configure({ mode: "serial" });
 
@@ -17,7 +17,7 @@ test(
     await installPausedClock(page);
     const lesson = new LessonPage(page);
     await lesson.open();
-    await lesson.primary().click();
+    await lesson.pressPrimary();
     await lesson.playUntilGuess();
 
     await test.step("Rd2 is not Morphy's move: the hint text and red rings on d1 and d2", async () => {
@@ -59,7 +59,13 @@ test(
       await expect(page.getByTestId("lesson-complete-sentence")).toHaveText(
         "You found 1 of Morphy's 3 moves on the first try; the coach showed you 13.Rxd7 and 16.Qb8+.",
       );
-      await telemetry.expect("learn_lesson_checkpoint", { slug: "morphy-opera-game", ply: 25, result: "shown" }, { count: 1, source: "server" });
+      // This member's event only: lesson-resume and owner-script show the same move on other workers, and the server
+      // sink is shared by the run (CI run 53001453692 counted 2).
+      await telemetry.expect(
+        "learn_lesson_checkpoint",
+        { slug: "morphy-opera-game", ply: 25, result: "shown" },
+        { count: 1, source: "server", distinctId: await viewerRef(page) },
+      );
     });
   },
 );

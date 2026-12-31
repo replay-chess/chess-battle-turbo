@@ -57,6 +57,11 @@ test.describe("join from invite: lapsed member", { tag: ["@p12"] }, () => {
     )[0]!.code;
 
     const lapsed = await leasePersona("p12-lapsed");
+    // The lapsed member pays at this run's fake provider, which starts empty: a customer id kept on the pool user's
+    // row by an earlier run or step (the persona reset leaves `billingCustomerId` as it was) belongs to a provider
+    // instance that is gone, so the new customer never matched it, the paid subscription was refused as
+    // `billing.unmatched_paid_object` and the page stayed on "Still activating" (CI run 53001453692). The e2e database only.
+    await withE2eDb((db) => db.$executeRawUnsafe(`UPDATE users SET "billingCustomerId" = NULL WHERE lower(email) = lower($1)`, lapsed.email));
     const context = await browser.newContext({ baseURL: test.info().project.use.baseURL });
     try {
       const lp = await context.newPage();

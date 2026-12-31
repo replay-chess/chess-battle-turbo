@@ -43,14 +43,14 @@ test(
       await expect(page.getByTestId("lesson-challenge")).toHaveAttribute("aria-label", "Challenge 1 of 3");
       await expect(page.getByRole("grid", { name: "Lesson board. Start position" })).toBeVisible();
       expect(posts).toHaveLength(0);
-      await lesson.primary().click();
+      await lesson.pressPrimary();
       await lesson.playUntilPly(22);
       await expect(lesson.text()).toContainText(OPERA_SOURCE.narration["22"]!);
       await expect(page.getByRole("grid", { name: "Lesson board. After 11…Nbd7" })).toBeVisible();
     });
 
     await test.step("leave at ply 22: the idle flush saves ply 22; reopening resumes at the current challenge's prompt", async () => {
-      await lesson.primary().click(); // Pause
+      await lesson.pressPrimary(); // Pause
       await expect(lesson.player).not.toHaveAttribute("data-playing", "");
       const saved = page.waitForResponse((r) => r.url().includes("/api/learn/lessons/morphy-opera-game/progress") && r.status() === 200);
       await lesson.fresh();
@@ -117,7 +117,7 @@ test(
       await page.goto(`${LESSON}/complete?run=none&from=legend`);
       await page.getByTestId("lesson-complete-replay").click();
       await lesson.player.waitFor();
-      await lesson.primary().click();
+      await lesson.pressPrimary();
       await lesson.playUntilGuess();
       await lesson.move("d1", "d7");
       await lesson.playUntilGuess();
@@ -130,7 +130,7 @@ test(
       await expect(page.getByTestId("lesson-complete-milestone")).toHaveCount(0);
 
       await lesson.open();
-      await lesson.primary().click();
+      await lesson.pressPrimary();
       for (let i = 0; i < 3; i++) {
         await lesson.playUntilGuess();
         await lesson.fresh();
@@ -165,7 +165,7 @@ test(
       }
     });
     await lesson.open();
-    await lesson.primary().click();
+    await lesson.pressPrimary();
     await lesson.playUntilGuess();
     await lesson.move("d1", "d7");
     await lesson.playUntilGuess();

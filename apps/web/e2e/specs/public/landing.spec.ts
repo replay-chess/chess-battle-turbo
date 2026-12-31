@@ -7,6 +7,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { mergeTests, type Page } from "@playwright/test";
 import { test as authTest } from "../../fixtures/auth";
 import { expect, test as telemetryTest } from "../../fixtures/telemetry";
+import { publicOrigin } from "../../../lib/public-origin";
 import { signInViaPricing as signIn } from "./_lib/sign-in";
 
 const test = mergeTests(authTest, telemetryTest);
@@ -109,10 +110,11 @@ test.describe("landing v3 signed out @p11 @public @smoke", () => {
       ["Coaching Yearly", "50.00"],
       ["Coaching Lifetime", "200.00"],
     ]);
-    // seo-r1: the WebSite node, linked to the root Organization.
+    // seo-r1: the WebSite node, linked to the root Organization. Both on the deployment's public origin (fix-r22 B:
+    // NEXT_PUBLIC_SITE_URL, lib/public-origin.ts), which is this server in an e2e run and the production site in production.
     const site = (await jsonLd(page)).find((d) => (d as { "@type"?: string })["@type"] === "WebSite") as { url: string; publisher: { "@id": string } } | undefined;
-    expect(site?.url).toBe("https://www.playchess.tech");
-    expect(site?.publisher["@id"]).toBe("https://www.playchess.tech/#organization");
+    expect(site?.url).toBe(publicOrigin());
+    expect(site?.publisher["@id"]).toBe(`${publicOrigin()}/#organization`);
   });
 
   test("axe: no serious or critical violation on the landing", async ({ page }) => {

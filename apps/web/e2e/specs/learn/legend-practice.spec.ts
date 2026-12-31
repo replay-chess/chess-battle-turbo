@@ -80,7 +80,8 @@ test(
     await expect(page.getByTestId("positions-browser")).toBeVisible();
     await expect(page.getByTestId("positions-browser")).toHaveAttribute("data-selected", KT);
     // The CTA knows the visitor once the page has hydrated (MemberCta swaps label and href in place).
-    const cta = page.getByTestId("positions-cta");
+    // On a phone the same CTA sits in the bottom bar (`positions-bar-cta`); the detail panel's one is hidden.
+    const cta = page.locator('[data-testid="positions-cta"]:visible, [data-testid="positions-bar-cta"]:visible').first();
     await expect(cta).toHaveAttribute("data-visitor", "member", { timeout: 30_000 });
     await expect(cta).toHaveAttribute("href", `/play/legend/${KT}?entry=catalogue`);
     await cta.click();
@@ -150,11 +151,12 @@ test(
       delete (document as { hidden?: unknown }).hidden;
     });
     await expect(page.getByText("Paused while this tab was hidden")).toBeVisible({ timeout: 10_000 });
-    await page.getByTestId("legend-restart").click();
-    const confirm = page.getByTestId("restart-confirm-popover");
+    // Side mode: Restart in the panel's row and a popover; a phone: Restart in the bottom bar and a sheet.
+    await page.locator('[data-testid="legend-restart"]:visible, [data-testid="legend-restart-bar"]:visible').first().click();
+    const confirm = page.locator('[data-testid="restart-confirm-popover"]:visible, [data-testid="restart-confirm-sheet"]:visible').first();
     await expect(confirm).toContainText("Restart from the position?");
     await expect(confirm).toContainText("This game is discarded.");
-    await page.getByTestId("restart-confirm").click();
+    await confirm.getByTestId("restart-confirm").click();
     await page.waitForURL((u) => /\/game\//.test(u.pathname) && !u.pathname.endsWith(second), { timeout: 60_000, waitUntil: "commit" });
     const third = gameRef(page);
     await helper.waitForBoard();

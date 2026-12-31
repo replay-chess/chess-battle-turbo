@@ -70,8 +70,10 @@ test.describe("weakness profile · desktop-1440@100", { tag: ["@p6"] }, () => {
     // waiting for a frame under load (regression: weakness-tab-lab-in-suite, the P5 move → verdict precedent).
     const origin = new URL(page.url()).origin;
     const requests: string[] = [];
+    // Static assets are not the tabs' requests: the build's chunks, and the image optimiser (the notification prompt
+    // can open in this window and load its 48 px icon: webkit-iphone, CI run 53001453692).
     const onReq = (r: Request) => {
-      if (r.url().startsWith(origin) && !r.url().includes("/_next/static/")) requests.push(r.url());
+      if (r.url().startsWith(origin) && !r.url().includes("/_next/static/") && !r.url().includes("/_next/image?")) requests.push(r.url());
     };
     page.on("request", onReq);
     await page.getByTestId("weakness-tab-phase").click();

@@ -76,7 +76,12 @@ export async function offlineKeys(page: Page): Promise<string[]> {
     () =>
       new Promise<string[]>((resolve) => {
         const open = indexedDB.open("rc-offline");
-        open.onerror = () => resolve([]);
+        // Never create the database from here (see offlineValue).
+        open.onupgradeneeded = () => open.transaction?.abort();
+        open.onerror = (e) => {
+          e.preventDefault();
+          resolve([]);
+        };
         open.onsuccess = () => {
           const db = open.result;
           if (!db.objectStoreNames.contains("items")) {
@@ -104,7 +109,15 @@ export async function offlineValue<T>(page: Page, key: string): Promise<T | null
     (k) =>
       new Promise<T | null>((resolve) => {
         const open = indexedDB.open("rc-offline");
-        open.onerror = () => resolve(null);
+        // A read before the app's first write must not create the database: the app opens it through idb-keyval's
+        // createStore, which makes the `items` store only while creating the database, so an empty `rc-offline` left by
+        // this reader kept every later snapshot write failing (persona S polled right after its first page: CI run
+        // 53001453692). `upgradeneeded` here means "it does not exist yet": the open is aborted and nothing is created.
+        open.onupgradeneeded = () => open.transaction?.abort();
+        open.onerror = (e) => {
+          e.preventDefault();
+          resolve(null);
+        };
         open.onsuccess = () => {
           const db = open.result;
           if (!db.objectStoreNames.contains("items")) {

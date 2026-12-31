@@ -9,9 +9,9 @@ test("Opera lesson: paused at a later ply, another page, Back: the same ply", { 
   const lesson = new LessonPage(page);
   await lesson.open();
   expect(await lesson.ply()).toBe(START_PLY);
-  await lesson.primary().click(); // Play Lesson: one ply per 2 s
+  await lesson.pressPrimary(); // Play Lesson: one ply per 2 s
   await expect.poll(() => lesson.ply(), { timeout: 30_000 }).toBeGreaterThanOrEqual(START_PLY + 2);
-  await lesson.primary().click(); // Pause
+  await lesson.pressPrimary(); // Pause
   await expect(lesson.player).not.toHaveAttribute("data-playing", "");
   const paused = await lesson.ply();
   const url = page.url();

@@ -7,6 +7,7 @@
 import { mergeTests } from "@playwright/test";
 import { expect, signIn, test as authTest } from "../../fixtures/auth";
 import { test as leaseTest } from "../../fixtures/lease";
+import { publicOrigin } from "../../../lib/public-origin";
 import { P10, personaHandle } from "./_profile";
 
 const test = mergeTests(authTest, leaseTest);
@@ -36,7 +37,7 @@ test.describe("guest profile", { tag: [P10, "@state:V4ProfileOtherGuest.default"
     await expect(guest.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/);
     await expect(guest.locator('meta[property="og:title"]')).toHaveAttribute("content", new RegExp(`@${u}`));
     await expect(guest.locator('meta[property="og:image"]').first()).toHaveAttribute("content", /opengraph-image/);
-    await expect(guest.locator('link[rel="canonical"]')).toHaveAttribute("href", `https://playchess.tech/@${u}`);
+    await expect(guest.locator('link[rel="canonical"]')).toHaveAttribute("href", `${publicOrigin()}/@${u}`);
     const og = await guest.request.get(new URL((await guest.locator('meta[property="og:image"]').first().getAttribute("content"))!).pathname);
     expect(og.status()).toBe(200);
     expect(og.headers()["content-type"]).toContain("image/png");

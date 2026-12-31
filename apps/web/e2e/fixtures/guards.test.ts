@@ -53,6 +53,11 @@ describe("console guard rules", () => {
     assert.ok(CLERK_CHUNK_ABORT.test(clerk.replace("ChunkLoadError: ", "")));
     // The production instance serves its chunks from clerk.<domain>.
     assert.ok(CLERK_CHUNK_ABORT.test("Loading chunk 12 failed.\n(error: https://clerk.playchess.tech/npm/@clerk/clerk-js@5/dist/x.js)"));
+    // clerk-js 6 + @clerk/ui: the UI loader's own line, with the network cut on purpose (CI run 53001453692).
+    const ui =
+      "[Clerk UI] Failed to initialize component renderer: ChunkLoadError: Loading chunk 26 failed.\n(error: https://loving-martin-7959.clerk.accounts.dev/npm/@clerk/ui@1.48.0/dist/framework_ui_baa7a3_1.48.0.js)\n    at i.f.j (https://loving-martin-7959.clerk.accounts.dev/npm/@clerk/ui@1/dist/ui.browser.js:40:51926)";
+    assert.equal(classifyConsole("error", ui, []), null);
+    assert.equal(classifyConsole("error", ui.replace("loving-martin-7959.clerk.accounts.dev/npm/@clerk/ui@1.48.0", "localhost:3000/_next/static"), [])?.kind, "console");
     const own = "ChunkLoadError: Loading chunk 812 failed.\n(error: http://localhost:3000/_next/static/chunks/812.js)";
     assert.equal(classifyConsole("error", own, [])?.kind, "console");
     assert.equal(CLERK_CHUNK_ABORT.test("Loading chunk 9 failed.\n(error: https://evil.example/npm/@clerk/x.js)"), false);

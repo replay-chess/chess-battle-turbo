@@ -7,7 +7,11 @@
 import { mergeTests, type Page } from "@playwright/test";
 import { expect, signIn, test as authTest } from "../../fixtures/auth";
 import { test as leaseTest } from "../../fixtures/lease";
+import { publicHost } from "../../../lib/public-origin";
 import { P10, freshHandle, openAccount, personaHandle, resetAccountWindows, userRow } from "./_account";
+
+// The handle line shows the deployment's public host (fix-r22 B: NEXT_PUBLIC_SITE_URL), not a fixed production name.
+const SITE_HOST = publicHost();
 
 const test = mergeTests(authTest, leaseTest);
 
@@ -32,7 +36,7 @@ test.describe("account username", { tag: [P10, "@state:V4SettingsAccount.default
 
     await signIn(page, me.email, "", { landing: "/home" });
     await openAccount(page);
-    await expect(page.getByTestId("account-section")).toContainText(`playchess.tech/@${myOld}`);
+    await expect(page.getByTestId("account-section")).toContainText(`${SITE_HOST}/@${myOld}`);
 
     // Availability (SYS-7, debounced 300 ms): taken by the rival, reserved, invalid (no request), available.
     await page.getByTestId("account-username-change").click();
@@ -74,7 +78,7 @@ test.describe("account username", { tag: [P10, "@state:V4SettingsAccount.default
     await expect(loser.getByTestId("account-username-race")).toHaveAttribute("role", "alert");
     await expect(winner.getByTestId("account-username-race")).toHaveCount(0);
     await expect(winner.getByText(`Username changed to @${contested}`)).toBeVisible();
-    await expect(winner.getByTestId("account-section")).toContainText(`playchess.tech/@${contested}`);
+    await expect(winner.getByTestId("account-section")).toContainText(`${SITE_HOST}/@${contested}`);
     expect((await userRow(winnerEmail))!.username).toBe(contested);
 
     // The profile URL follows; the old handle redirects for 90 days.

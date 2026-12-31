@@ -28,11 +28,20 @@ test.describe("public player routes", { tag: [P10] }, () => {
       `/api/players/${u}/milestones`,
     ];
     for (const path of paths) {
-      const out = await anon.get(path);
-      const inn = await page.request.get(path);
-      expect(out.status(), path).toBe(200);
-      expect(inn.status(), path).toBe(200);
-      expect(await inn.text(), path).toBe(await out.text());
+      let out = await anon.get(path);
+      let inn = await page.request.get(path);
+      // The public loader is held in the data cache for the CDN lifetime (lib/data/players.ts), and the persona's rows
+      // are rewritten by every lease (new game times). When this lease follows an earlier one of the same pool user,
+      // the first read can still be the earlier copy and the second the refreshed one (CI run 53001453692: the two
+      // bodies differed only in the rating history's times, 120 s apart). Read the pair again until the cache has
+      // settled; the bodies of one settled moment must be byte-identical.
+      await expect(async () => {
+        out = await anon.get(path);
+        inn = await page.request.get(path);
+        expect(out.status(), path).toBe(200);
+        expect(inn.status(), path).toBe(200);
+        expect(await inn.text(), path).toBe(await out.text());
+      }).toPass({ timeout: 20_000, intervals: [500, 1_000, 2_000] });
       for (const r of [out, inn]) {
         const h = r.headers();
         expect(h["set-cookie"], path).toBeUndefined();
