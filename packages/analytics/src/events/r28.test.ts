@@ -24,7 +24,7 @@ const SERVER: Record<string, Record<string, unknown>> = {
   train_session_ended: { kind: "bank", solved: 3, total: 4 },
   challenge_created_server: { tc: "5+3", rated: true },
   challenge_link_accepted: { rated: true, start_from: "start", ms_since_created: 61_000 },
-  contact_received: { topic: "billing", signed_in: false },
+  contact_received: { topic: "billing", signed_in: false, delivery: "sent" },
   trial_started: { plan_interval: "month", source: "onboarding", plan: "monthly" },
   subscription_activated: { source: "pricing", plan: "lifetime" },
 };
@@ -59,7 +59,11 @@ describe("fix-r28 events", () => {
     assert.equal(parseEvent("queue_left_server", { ...SERVER.queue_left_server, outcome: "moved" }).ok, false);
     assert.equal(parseEvent("queue_joined_server", { ...SERVER.queue_joined_server, rating_bucket: 1184 }).ok, false);
     assert.equal(parseEvent("analysis_batch_queued", { source: "lichess", count: 0, reason: "import" }).ok, false, "an empty batch sends nothing");
-    assert.equal(parseEvent("contact_received", { topic: "billing", signed_in: true, message: "hi" }).ok, false);
+    assert.equal(parseEvent("contact_received", { topic: "billing", signed_in: true, delivery: "sent", message: "hi" }).ok, false);
+    // fix-r29: the delivery outcome is required and closed.
+    assert.equal(parseEvent("contact_received", { topic: "billing", signed_in: true }).ok, false);
+    assert.equal(parseEvent("contact_received", { topic: "billing", signed_in: true, delivery: "bounced" }).ok, false);
+    assert.ok(parseEvent("contact_received", { topic: "billing", signed_in: true, delivery: "failed" }).ok);
     assert.ok(parseEvent("queue_joined_server", { pool: "rapid", tc: "10+0", rating_bucket: 1500, provisional: false }).ok, "position_mode is optional");
   });
 

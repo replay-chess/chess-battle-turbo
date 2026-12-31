@@ -15,6 +15,8 @@ export const HELP_CONTACT_FROM = ["no_results", "still_stuck"] as const;
 /** Contact topics (CT http/contact ContactTopic); `none` when the page opened without `?topic=`. */
 export const CONTACT_TOPIC_PARAMS = ["billing", "importing", "coach", "bug", "other", "none"] as const;
 export const CONTACT_EVENT_TOPICS = ["billing", "importing", "coach", "bug", "other"] as const;
+/** What became of a stored message's support copy (apps/web lib/support/contact.server.ts DeliveryResult). */
+export const CONTACT_DELIVERIES = ["sent", "failed", "deferred", "skipped"] as const;
 /** The API error code of a failed send (`@repo/contracts/http/codes`), or `network`. */
 const errorCode = z.string().regex(/^[a-z][a-z0-9_]{0,47}$/);
 
@@ -46,8 +48,14 @@ export const marketingClientEvents = {
 
 /** Server events (posthog-node in `after()`). */
 export const marketingServerEvents = {
-  /** fix-r28: POST /api/contact stored a message (not a replay, not spam). The topic only; never the text. */
-  contact_received: z.object({ topic: z.enum(CONTACT_EVENT_TOPICS), signed_in: z.boolean() }).strict(),
+  /**
+   * fix-r28: POST /api/contact stored a message (not a replay, not spam). The topic only; never the text.
+   * fix-r29: `delivery` is what became of the support copy in the same request: `sent`; `failed` (the mail provider
+   * refused or timed out; the cron retries it); `deferred` (the day's send budget is spent); `skipped` (another sender
+   * had the row). The form answers 202 for a stored message whatever the delivery, so without it a failed send
+   * looked like a delivered one.
+   */
+  contact_received: z.object({ topic: z.enum(CONTACT_EVENT_TOPICS), signed_in: z.boolean(), delivery: z.enum(CONTACT_DELIVERIES) }).strict(),
 } as const;
 
 export const marketingEvents = { ...marketingClientEvents, ...marketingServerEvents } as const;
