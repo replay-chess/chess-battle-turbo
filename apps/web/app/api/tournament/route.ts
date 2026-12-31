@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { TournamentStatus } from "@repo/db";
 import { userOrDeleted } from "@/lib/services/tournament/tournament.service";
+import { logger } from "@/lib/logger";
 
 export async function GET(request: NextRequest) {
   try {
@@ -59,6 +60,8 @@ export async function GET(request: NextRequest) {
       },
     });
   } catch (error) {
+    // fix-r27: the failure was swallowed (a 500 with nothing in the logs or Sentry).
+    logger.error("legacy.tournament_list_failed", error, { route: "legacy.tournament.list" });
     return NextResponse.json(
       { error: "Failed to fetch tournaments" },
       { status: 500 }

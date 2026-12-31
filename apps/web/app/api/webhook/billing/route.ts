@@ -4,7 +4,7 @@ import { route } from "@/lib/api/route";
 import { syncClerkClaims } from "@/lib/auth/claims";
 import { billingProvider, billingWebhooks } from "@/lib/billing/providers";
 import { BillingConfigError, WebhookVerificationError, type BillingProvider, type VerifiedDelivery } from "@/lib/billing/providers/types";
-import { processWebhook, safeLogError, WebhookHandlerError, WebhookInFlightError } from "@/lib/webhooks/record";
+import { countWebhookEvent, processWebhook, safeLogError, WebhookHandlerError, WebhookInFlightError } from "@/lib/webhooks/record";
 
 // The provider wants a 2xx within 10 s: the pipeline's provider calls share an 8 s budget (webhook-apply.ts), so a
 // delivery normally ends well inside this. An unfinished claim keeps the event's other deliveries out for the lease
@@ -31,10 +31,13 @@ const CLAIM_LEASE_SEC = 30;
  * The secret is read per request, never at module load (`next build` imports this module without it).
  */
 export const POST = route({ ...webhookEndpoints.billing, rawBody: true }, async ({ req, rawBody, after, now }) => {
+  // fix-r27: `webhook.event{provider,type,outcome}`. A delivery refused before it is verified has no type and, until
+  // the adapter is known, the provider `billing`; processWebhook counts every delivery that gets past verification.
   let hooks;
   try {
     hooks = billingWebhooks();
   } catch (err) {
+    countWebhookEvent("billing", null, "refused");
     if (err instanceof BillingConfigError) {
       safeLogError("[billing] webhook refused: unsafe billing configuration");
       throw new ApiError("not_configured");
@@ -42,6 +45,7 @@ export const POST = route({ ...webhookEndpoints.billing, rawBody: true }, async 
     throw err;
   }
   if (!hooks) {
+    countWebhookEvent("billing", null, "refused");
     safeLogError("[billing] webhook secret is not set; refusing the webhook");
     throw new ApiError("not_configured");
   }
@@ -51,6 +55,7 @@ export const POST = route({ ...webhookEndpoints.billing, rawBody: true }, async 
   try {
     delivery = hooks.verifyWebhook(rawBody ?? "", req.headers, now);
   } catch (err) {
+    countWebhookEvent(providerId, null, "refused");
     if (err instanceof WebhookVerificationError) {
       if (err.reason === "not_configured") throw new ApiError("not_configured");
       if (err.reason === "wrong_version" || err.reason === "bad_json") {

@@ -3,6 +3,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { legacyAccessOf, legacyRefusal } from "@/lib/services/tournament/legacy-guard";
 import { resolveUser } from "@/lib/auth/resolve-user";
+import { logger } from "@/lib/logger";
 
 const cancelSchema = z.object({
   tournamentReferenceId: z.string().min(1),
@@ -48,6 +49,8 @@ export async function POST(request: NextRequest) {
         { status: 400 }
       );
     }
+    // fix-r27: the failure was swallowed (a 500 with nothing in the logs or Sentry).
+    logger.error("legacy.tournament_cancel_search_failed", error, { route: "legacy.tournament.cancel_search" });
     return NextResponse.json(
       { error: "Failed to cancel search" },
       { status: 500 }

@@ -1,6 +1,6 @@
 import * as Sentry from "@sentry/nextjs";
 import { cachedPrismaClient, createPrismaClient, withPoolBounds, type PrismaClient } from "@repo/db";
-import { retryRead } from "./api/prisma-errors";
+import { dbErrorCodeOf, retryRead } from "./api/prisma-errors";
 import { isWriteOperation, recordQuery } from "./api/timing";
 
 // The schema, migrations and client live in @repo/db (phase-02 plan 6.9). The client is attached to the global
@@ -37,6 +37,18 @@ function withTiming(base: PrismaClient): PrismaClient {
             undefined,
             (code) => console.warn(`db: ${name} retried once after ${code}`),
           );
+        } catch (err) {
+          // fix-r27 (audit item 10): every statement of the web app passes here, so this is where a database fault is
+          // counted (`db.error{code,where}`; never a unique conflict or a missing row). The error itself is unchanged.
+          const code = dbErrorCodeOf(err);
+          if (code) {
+            try {
+              Sentry.metrics.count("db.error", 1, { attributes: { code, where: "web" } });
+            } catch {
+              // Telemetry never breaks a statement.
+            }
+          }
+          throw err;
         } finally {
           recordQuery(performance.now() - started, write, name);
         }

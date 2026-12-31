@@ -43,6 +43,61 @@ function formatPrefix(context?: LogContext): string {
   return parts.length > 0 ? `[${parts.join(" ")}]` : "";
 }
 
+/**
+ * fix-r27 (audit item 11): what Sentry Logs gets. The message alone (`api`, `billing.activation_unknown_checkout`), so
+ * every line of one kind groups and can be counted, and the context as structured attributes (`route`, `status`,
+ * `durationMs`, …) that can be filtered and aggregated. Before, the context and the trace id were baked into the
+ * message, which made every line unique. Sentry attaches the trace itself. Null and undefined values are left out
+ * (an attribute is a string, a number or a boolean). The console line keeps the `[k=v …] message` form.
+ */
+export function logAttributes(context?: LogContext): Record<string, string | number | boolean> | undefined {
+  if (!context) return undefined;
+  const out: Record<string, string | number | boolean> = {};
+  for (const [key, value] of Object.entries(context)) {
+    if (value !== undefined && value !== null) out[key] = value;
+  }
+  return Object.keys(out).length > 0 ? out : undefined;
+}
+
+/**
+ * fix-r27 (audit item 1): Sentry counted ~3,100 web error items in 30 days as discarded by the SDK (`network_error`),
+ * each paired with a discarded log item, at every hour of the day, and a third of the server errors of the 31 Dec
+ * database incident; spans and metrics were never discarded, and the browser tunnel was measured working. The pair is
+ * what `logger.error(msg, err)` sends, so the likely source is a server report made after the SDK's end-of-request
+ * flush (from after(), a streamed server component, a fire-and-forget promise): still in flight when the platform
+ * suspends the function, failed when it resumes. A server-side error report now keeps the function alive (the
+ * platform's waitUntil, Vercel's request context) until it is sent, at most 2 s. Never throws; a no-op in the browser
+ * and where there is no waitUntil.
+ */
+export function keepAliveUntilSent(
+  Sentry: { flush(timeout?: number): PromiseLike<boolean> },
+  waitUntil: ((task: Promise<unknown>) => void) | undefined = platformWaitUntil(),
+): void {
+  if (typeof window !== "undefined") return;
+  try {
+    const sent = Promise.resolve(Sentry.flush(2000)).then(
+      () => undefined,
+      () => undefined,
+    );
+    waitUntil?.(sent);
+  } catch {
+    // Telemetry never breaks the app.
+  }
+}
+
+/** Vercel's `waitUntil` for the request in flight (what @vercel/functions reads), or undefined. */
+function platformWaitUntil(): ((task: Promise<unknown>) => void) | undefined {
+  try {
+    const store = (globalThis as Record<symbol, unknown>)[Symbol.for("@vercel/request-context")] as
+      | { get?: () => { waitUntil?: (task: Promise<unknown>) => void } | undefined }
+      | undefined;
+    const ctx = store?.get?.();
+    return typeof ctx?.waitUntil === "function" ? ctx.waitUntil.bind(ctx) : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 function prefixed(message: string, context?: LogContext): string {
   const prefix = formatPrefix(context);
   return prefix ? `${prefix} ${message}` : message;
@@ -56,25 +111,31 @@ function prefixed(message: string, context?: LogContext): string {
 function captureError(message: string, err: unknown, context?: LogContext): void {
   const extra: Record<string, unknown> = { ...context, log_message: message };
   if (err instanceof Error) {
-    withSentry((Sentry) => Sentry.captureException(err, { extra }));
+    withSentry((Sentry) => {
+      Sentry.captureException(err, { extra });
+      keepAliveUntilSent(Sentry);
+    });
     return;
   }
   extra.thrown_type = err === null ? "null" : typeof err;
   const wrapped = new Error(message);
-  withSentry((Sentry) => Sentry.captureException(wrapped, { extra }));
+  withSentry((Sentry) => {
+    Sentry.captureException(wrapped, { extra });
+    keepAliveUntilSent(Sentry);
+  });
 }
 
 export const logger = {
   info(message: string, context?: LogContext): void {
     const formatted = prefixed(message, context);
     if (isDev) console.log(formatted);
-    withSentry((Sentry) => Sentry.logger.info(formatted));
+    withSentry((Sentry) => Sentry.logger.info(message, logAttributes(context)));
   },
 
   warn(message: string, context?: LogContext): void {
     const formatted = prefixed(message, context);
     if (isDev || serverConsole) console.warn(formatted);
-    withSentry((Sentry) => Sentry.logger.warn(formatted));
+    withSentry((Sentry) => Sentry.logger.warn(message, logAttributes(context)));
   },
 
   /**
@@ -93,7 +154,10 @@ export const logger = {
       // The error's name only (its message or stack can carry user input; Sentry gets the object itself).
       console.error(err instanceof Error ? `${formatted} (${err.name})` : formatted);
     }
-    withSentry((Sentry) => Sentry.logger.error(formatted));
+    withSentry((Sentry) => {
+      Sentry.logger.error(message, logAttributes(context));
+      keepAliveUntilSent(Sentry);
+    });
     if (err !== undefined) captureError(message, err, context);
   },
 

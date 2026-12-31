@@ -51,3 +51,47 @@ describe("logger → the server console in production", () => {
     assert.deepEqual(lines, []);
   });
 });
+
+describe("logger → Sentry Logs attributes (fix-r27)", () => {
+  it("keeps strings, numbers and booleans; drops null and undefined; undefined when nothing is left", async () => {
+    const { logAttributes } = await import("./logger");
+    assert.deepEqual(logAttributes({ route: "me.get", status: 200, code: null, durationMs: 12.5, dbMs: 0, hit: false, x: undefined }), {
+      route: "me.get",
+      status: 200,
+      durationMs: 12.5,
+      dbMs: 0,
+      hit: false,
+    });
+    assert.equal(logAttributes({ code: null }), undefined);
+    assert.equal(logAttributes(undefined), undefined);
+  });
+});
+
+describe("keepAliveUntilSent (fix-r27)", () => {
+  it("hands the flush to waitUntil on the server and never throws", async () => {
+    const { keepAliveUntilSent } = await import("./logger");
+    const tasks: Promise<unknown>[] = [];
+    let timeout: number | undefined;
+    keepAliveUntilSent({ flush: (t) => ((timeout = t), Promise.resolve(true)) }, (task) => void tasks.push(task));
+    assert.equal(timeout, 2000);
+    assert.equal(tasks.length, 1);
+    await tasks[0];
+    // A rejected flush is swallowed; a throwing flush or waitUntil does not escape.
+    keepAliveUntilSent({ flush: () => Promise.reject(new Error("x")) }, (task) => void tasks.push(task));
+    await tasks[1];
+    keepAliveUntilSent({ flush: () => { throw new Error("x"); } }, undefined);
+    keepAliveUntilSent({ flush: () => Promise.resolve(true) }, () => { throw new Error("y"); });
+  });
+  it("does nothing in the browser", async () => {
+    const { keepAliveUntilSent } = await import("./logger");
+    const g = globalThis as { window?: unknown };
+    g.window = {};
+    try {
+      let called = 0;
+      keepAliveUntilSent({ flush: () => ((called += 1), Promise.resolve(true)) }, () => undefined);
+      assert.equal(called, 0);
+    } finally {
+      delete g.window;
+    }
+  });
+});

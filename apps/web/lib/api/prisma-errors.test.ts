@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { ApiError } from "./api-error";
-import { isRetryableConnectionError, mapPrismaError, prismaCodeOf, retryRead, withConnectionRetry } from "./prisma-errors";
+import { dbErrorCodeOf, isRetryableConnectionError, mapPrismaError, prismaCodeOf, retryRead, withConnectionRetry } from "./prisma-errors";
 
 const err = (fields: Record<string, unknown>) => Object.assign(new Error("prisma"), fields);
 
@@ -100,5 +100,20 @@ describe("prisma error mapping", () => {
     }, async () => undefined).catch((x: unknown) => x);
     assert.equal(prismaCodeOf(twice), "P1008");
     assert.equal(n, 2);
+  });
+});
+
+describe("dbErrorCodeOf (db.error{code})", () => {
+  it("names database faults and leaves data answers and other errors out", () => {
+    assert.equal(dbErrorCodeOf(err({ code: "P1001" })), "P1001");
+    assert.equal(dbErrorCodeOf(err({ errorCode: "P2024" })), "P2024");
+    assert.equal(dbErrorCodeOf(err({ code: "P2002" })), null);
+    assert.equal(dbErrorCodeOf(err({ code: "P2025" })), null);
+    assert.equal(dbErrorCodeOf(Object.assign(new Error("no engine"), { name: "PrismaClientInitializationError" })), "init");
+    assert.equal(dbErrorCodeOf(Object.assign(new Error("x"), { name: "PrismaClientRustPanicError" })), "panic");
+    assert.equal(dbErrorCodeOf(Object.assign(new Error("x"), { name: "PrismaClientUnknownRequestError" })), "unknown");
+    assert.equal(dbErrorCodeOf(Object.assign(new Error("x"), { name: "PrismaClientValidationError" })), "validation");
+    assert.equal(dbErrorCodeOf(new Error("x")), null);
+    assert.equal(dbErrorCodeOf(null), null);
   });
 });

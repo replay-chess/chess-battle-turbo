@@ -6,7 +6,7 @@ import { recordAccountCreated, signupSourceOf } from "@/lib/auth/account-created
 import { audit } from "@/lib/audit";
 import { NEW_USER_CLAIMS, syncClerkClaims } from "@/lib/auth/claims";
 import { clerkEventTime, type ClerkEvent, type ClerkOutcome } from "@/lib/webhooks/clerk-events";
-import { processWebhook, safeLogError, WebhookHandlerError, WebhookInFlightError } from "@/lib/webhooks/record";
+import { countWebhookEvent, processWebhook, safeLogError, WebhookHandlerError, WebhookInFlightError } from "@/lib/webhooks/record";
 import { importSentry } from "@/lib/sentry/import";
 
 // P10: 30 s (was 15): `user.deleted` runs the account deletion transaction (plan §7.1 ME-15 maxDuration 30).
@@ -41,7 +41,10 @@ async function writeNewUserClaims(outcome: ClerkOutcome): Promise<void> {
  */
 export const POST = route({ ...webhookEndpoints.clerk, rawBody: true }, async ({ req, rawBody, after, now }) => {
   const signingSecret = process.env.CLERK_WEBHOOK_SIGNING_SECRET?.trim();
+  // fix-r27: `webhook.event{provider,type,outcome}`: a refused delivery here (no type: the body is unverified);
+  // processWebhook counts every verified one.
   if (!signingSecret) {
+    countWebhookEvent("clerk", null, "refused");
     safeLogError("[Clerk] CLERK_WEBHOOK_SIGNING_SECRET is not set; refusing the webhook");
     throw new ApiError("not_configured");
   }
@@ -56,6 +59,7 @@ export const POST = route({ ...webhookEndpoints.clerk, rawBody: true }, async ({
     // route() already read the body (bounded); verifyWebhook reads it from a fresh Request.
     event = await verifyWebhook(new NextRequest(req.url, { method: "POST", headers: req.headers, body }), { signingSecret });
   } catch {
+    countWebhookEvent("clerk", null, "refused");
     throw new ApiError("unauthorized", { message: "Invalid webhook signature." });
   }
 

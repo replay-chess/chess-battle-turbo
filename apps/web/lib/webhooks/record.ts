@@ -15,6 +15,7 @@
  * claims for provider calls (lib/billing/webhook-apply.ts), kept 180 days, never with a payload.
  */
 import type { EventProps } from "@repo/analytics";
+import { withSentry } from "@/lib/sentry/lazy";
 
 /** `clerk`, `effect` (billing effect claims), or the billing adapter id (e.g. the provider's `info.id`). ≤ 16 chars. */
 export type WebhookProvider = string;
@@ -183,6 +184,36 @@ export function webhookProcessedProps(
   return { provider: provider === "clerk" ? "clerk" : "billing", type: safeType, outcome, changed, lag_ms: lag };
 }
 
+// ── Telemetry: Sentry counter `webhook.event{provider,type,outcome}` (fix-r27, audit item 8) ─────────────────────
+
+/** ok · duplicate · refused (signature, version, configuration) · ignored (unknown type, stale) · unmatched · in_flight · error */
+export type WebhookMetricOutcome = "ok" | "duplicate" | "refused" | "ignored" | "unmatched" | "in_flight" | "error";
+
+/** The counter's outcome for a recorded status. */
+export function webhookMetricOutcome(status: WebhookStatus | "duplicate"): WebhookMetricOutcome {
+  if (status === "applied") return "ok";
+  if (status === "stale") return "ignored";
+  return status;
+}
+
+/** The counter's attributes: provider `clerk` | `billing`, a well-formed event type or `unknown`. */
+export function webhookMetricAttributes(provider: WebhookProvider, type: string | null, outcome: WebhookMetricOutcome): { provider: string; type: string; outcome: string } {
+  return {
+    provider: provider === "clerk" ? "clerk" : "billing",
+    type: type !== null && /^[a-z][a-z0-9_.]{0,63}$/.test(type) ? type : "unknown",
+    outcome,
+  };
+}
+
+/**
+ * Counts one webhook delivery. `type` is null for a delivery refused before its signature was verified (an unverified
+ * body names nothing). Never throws.
+ */
+export function countWebhookEvent(provider: WebhookProvider, type: string | null, outcome: WebhookMetricOutcome): void {
+  const attributes = webhookMetricAttributes(provider, type, outcome);
+  withSentry((Sentry) => Sentry.metrics.count("webhook.event", 1, { attributes }));
+}
+
 type Capturer = {
   capture(e: { distinctId: string; event: string; properties: Record<string, unknown> }): void;
   flush(): Promise<void>;
@@ -271,6 +302,8 @@ export interface ProcessWebhookInput<O extends WebhookOutcome> {
   userRefOf?: (outcome: O) => string | null | undefined;
   sql?: WebhookSql;
   capture?: typeof captureWebhookProcessed;
+  /** Test seam for the `webhook.event` counter. */
+  count?: typeof countWebhookEvent;
 }
 
 /**
@@ -286,11 +319,16 @@ export async function processWebhook<O extends WebhookOutcome>(input: ProcessWeb
   const capture = input.capture ?? captureWebhookProcessed;
 
   const claim = await claimWebhook(provider, eventId, type, eventTime, input.payload, { sql: input.sql, leaseSec: input.leaseSec });
+  const count = input.count ?? countWebhookEvent;
   if (claim === "duplicate") {
+    count(provider, type, "duplicate");
     input.after(() => capture(webhookProcessedProps(provider, type, "duplicate", false, eventTime, receivedAt)));
     return { duplicate: true };
   }
-  if (claim === "in_flight") throw new WebhookInFlightError(provider, input.leaseSec);
+  if (claim === "in_flight") {
+    count(provider, type, "in_flight");
+    throw new WebhookInFlightError(provider, input.leaseSec);
+  }
 
   let outcome: O;
   try {
@@ -298,11 +336,13 @@ export async function processWebhook<O extends WebhookOutcome>(input: ProcessWeb
   } catch (err) {
     await finishWebhook(provider, eventId, { status: "error", error: safeErrorMessage(err) }, input.sql);
     input.after(() => capture(webhookProcessedProps(provider, type, "error", false, eventTime, receivedAt)));
+    count(provider, type, err instanceof WebhookInFlightError ? "in_flight" : "error");
     if (err instanceof WebhookInFlightError) throw err;
     throw new WebhookHandlerError(provider, err);
   }
 
   await finishWebhook(provider, eventId, outcome, input.sql);
+  count(provider, type, webhookMetricOutcome(outcome.status));
   const changed = outcome.changed ?? outcome.status === "applied";
   const ref = input.userRefOf?.(outcome) ?? null;
   input.after(async () => {
