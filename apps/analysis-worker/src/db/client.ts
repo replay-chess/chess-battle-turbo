@@ -102,6 +102,20 @@ export function isRetryableDbError(error: unknown, depth = 0): boolean {
   return isRetryableDbError(e.cause, depth + 1) || isRetryableDbError(e.sourceError, depth + 1);
 }
 
+/**
+ * fix-r27 (audit item 10): the `code` of `db.error{code,where}`: the SQLSTATE (`57P01`, `23505`, …) or the errno
+ * (`ECONNRESET`, …) of the error or of its cause, else `unknown`. A fixed vocabulary: never the message.
+ */
+export function dbErrorCode(error: unknown, depth = 0): string {
+  if (!error || typeof error !== "object" || depth > 4) return "unknown";
+  const e = error as { code?: unknown; cause?: unknown; sourceError?: unknown };
+  if (typeof e.code === "string" && /^[A-Z0-9_]{3,24}$/.test(e.code)) return e.code;
+  const inner = dbErrorCode(e.cause, depth + 1);
+  return inner !== "unknown" ? inner : dbErrorCode(e.sourceError, depth + 1);
+}
+
+const GUARD_SQLSTATES = new Set(["22012", "2201E"]);
+
 /** Wraps a driver with the retry rule and the counters. */
 export class CountingDb implements Db {
   readonly counters: DbCounters = { roundTrips: 0, statements: 0, retries: 0 };
@@ -110,6 +124,8 @@ export class CountingDb implements Db {
     private readonly driver: Driver,
     private readonly log?: Logger,
     private readonly onCount?: (c: DbCounters) => void,
+    /** Called once for every failure the caller sees (after the retry, if one was made). Never fails the call. */
+    private readonly onError?: (code: string) => void,
   ) {}
 
   private async run(ss: readonly Statement[], transaction: boolean): Promise<Row[][]> {
@@ -132,6 +148,14 @@ export class CountingDb implements Db {
         }
         if (attempt > 1 && typeof error === "object" && error !== null) {
           Object.defineProperty(error, RETRIED, { value: true, enumerable: false });
+        }
+        try {
+          const code = dbErrorCode(error);
+          // The two guard statements (queue/outcome.ts: a lost lock 22012, changed inputs 2201E) are the worker's own
+          // control flow, not database failures.
+          if (!GUARD_SQLSTATES.has(code)) this.onError?.(code);
+        } catch {
+          // Telemetry never replaces the database's own error.
         }
         throw error;
       }
@@ -208,9 +232,10 @@ export function createDb(
   opts: { url: string; driver: "neon" | "pg" },
   log?: Logger,
   onCount?: (c: DbCounters) => void,
+  onError?: (code: string) => void,
 ): CountingDb {
   const driver = opts.driver === "neon" ? neonDriver(opts.url) : pgDriver(opts.url, log);
-  return new CountingDb(driver, log, onCount);
+  return new CountingDb(driver, log, onCount, onError);
 }
 
 // ── Row helpers (drivers return int8 as string, float8 as number) ───────────────────────────────────────────────

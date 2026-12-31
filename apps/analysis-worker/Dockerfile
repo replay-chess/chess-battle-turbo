@@ -141,5 +141,13 @@ ENV ENGINE_PATH=/usr/local/bin/stockfish \
     EVAL_CACHE_PATH=/data/evalcache/evals.sqlite \
     PORT=3003
 EXPOSE 3003
+# fix-r27: the commit this image was built from, in the file BUILD_GIT_SHA next to package.json: the worker's Sentry
+# release (`worker@<sha>`) when the container is started without RELEASE_TAG (src/version.ts). A file, not an ENV: the
+# compose file passes `RELEASE_TAG=${RELEASE_TAG:-}`, and an empty value there would hide an image ENV. Last, so a new
+# commit rebuilds no layer above.
+ARG GIT_SHA=
+USER root
+RUN printf '%s' "${GIT_SHA}" > /app/apps/analysis-worker/BUILD_GIT_SHA
+USER node
 # SIGTERM → stop claiming, release the running job at its next checkpoint, exit (compose stop_grace_period 30 s).
 CMD ["node", "dist/main.cjs"]

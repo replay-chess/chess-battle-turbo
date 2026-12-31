@@ -36,7 +36,7 @@ import { SqlAnalysisStore } from "./pipeline/sql-store";
 import { createProductEvents, type ProductEvents } from "./obs/posthog";
 import { runJob } from "./jobs/runner";
 import { WORKER_VERSION, workerSentryRelease } from "./version";
-import { createLogger, type Logger } from "./obs/log";
+import { createLogger, logAttributesOf, type Logger } from "./obs/log";
 import { InteractiveEngine, interactiveEngineFactory } from "./engine/interactive";
 import { engineAnalyseRoute } from "./http/routes/engine-analyse";
 import { createWorkerLlm, describeLlm } from "./llm";
@@ -108,7 +108,6 @@ export async function bootWorker(env: WorkerEnv, o: WorkerOverrides = {}): Promi
   const clock = o.clock ?? realClock();
   const bootId = o.bootId ?? randomBytes(4).toString("hex");
   const me = `${env.workerId}-${bootId}`;
-  const log = o.log ?? createLogger(env.logLevel, { svc: "analysis-worker", worker: me });
   const metrics = new Metrics(
     { workerId: me, bootId, version: WORKER_VERSION, profile: ENGINE_PROFILE.id },
     clock.now(),
@@ -122,6 +121,13 @@ export async function bootWorker(env: WorkerEnv, o: WorkerOverrides = {}): Promi
           release: workerSentryRelease(),
         })
       : noopTelemetry);
+  // fix-r27 (audit item 5): warn and error entries and the job lifecycle summaries also go to Sentry Logs (obs/log.ts
+  // forwardsInfo), the way the socket's `forwardLog` does. stdout/stderr stay the full record.
+  const log =
+    o.log ??
+    createLogger(env.logLevel, { svc: "analysis-worker", worker: me }, undefined, (level, msg, fields) =>
+      telemetry.log?.(level, msg, logAttributesOf(fields)),
+    );
   log.info("worker booting", {
     appEnv: env.appEnv,
     engine: env.engine.kind,
@@ -163,10 +169,16 @@ export async function bootWorker(env: WorkerEnv, o: WorkerOverrides = {}): Promi
   // ── database, socket hop, handlers ─────────────────────────────────────────────────────────────────────────
   const db =
     o.db ??
-    createDb({ url: env.databaseUrl, driver: env.dbDriver }, log.child({ component: "db" }), (c) => {
-      metrics.dbStatements = c.statements;
-      metrics.dbRetries = c.retries;
-    });
+    createDb(
+      { url: env.databaseUrl, driver: env.dbDriver },
+      log.child({ component: "db" }),
+      (c) => {
+        metrics.dbStatements = c.statements;
+        metrics.dbRetries = c.retries;
+      },
+      // fix-r27 (audit item 10): every database failure a job sees, by SQLSTATE or errno.
+      (code) => telemetry.metric("count", "db.error", 1, { code, where: "worker" }),
+    );
   const emitter =
     o.emitter ??
     new Emitter({
@@ -277,6 +289,8 @@ export async function bootWorker(env: WorkerEnv, o: WorkerOverrides = {}): Promi
         keys: env.internalKeys,
         fetchImpl: o.fetchImpl,
         events,
+        // fix-r27: `email.send{template,outcome,code}` and `email.send_ms{outcome}` from the email transport.
+        metric: (kind, name, value, attributes) => telemetry.metric(kind, name, value, attributes),
         ...(o.notifyScopeUserIds ? { scopeUserIds: o.notifyScopeUserIds } : {}),
         // FIX-1 (plan §8.11): REVIEW_READY skips a member with a live socket (the socket's /internal/presence).
         ...(env.wsInternalUrl ? { online: socketPresence({ baseUrl: env.wsInternalUrl, keys: env.internalKeys, nowMs: () => clock.now(), fetchImpl: o.fetchImpl }) } : {}),

@@ -243,6 +243,8 @@ export function analyzeGameHandler(deps: AnalyzeDeps): JobHandler<"ANALYZE_GAME"
   const extensions = deps.extensions ?? FINAL_BATCH_EXTENSIONS;
   return {
     kind: "ANALYZE_GAME",
+    // fix-r27: its own transaction (`job.analyze`), failure count and finished-run duration (runner.ts sends no second one).
+    selfReports: ["span", "fail", "duration"],
     run: (ctx) => {
       const tags = {
         kind: "ANALYZE_GAME",
@@ -1286,7 +1288,8 @@ class Run {
     const measured = !run.regrade && MEASURED_REASONS.has(ctx.payload.reason) && game.completedAtMs !== null;
     const fromGameEnd = measured ? clampMs(now - (game.completedAtMs as number)) : null;
     const stats = this.searcher?.stats;
-    ctx.telemetry.metric("distribution", "worker.job.duration_ms", durationMs, { kind: "ANALYZE_GAME", pass: "total" });
+    // fix-r27: `outcome` as on the runner's generic sample, which this kind's finished run does not send a second time.
+    ctx.telemetry.metric("distribution", "worker.job.duration_ms", durationMs, { kind: "ANALYZE_GAME", pass: "total", outcome: "done" });
     if (!run.regrade) this.deps.weakness?.progress.noteAnalysisMs(durationMs);
     if (!run.regrade) {
       ctx.telemetry.metric("distribution", "worker.job.duration_ms", clampMs(run.pass1Ms), {

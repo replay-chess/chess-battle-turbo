@@ -22,6 +22,8 @@ import { JobError, throwIfAborted, type JobHandler } from "./types";
 export function legendCompareHandler(deps: { store: LegendCompareStore }): JobHandler<"LEGEND_COMPARE"> {
   return {
     kind: "LEGEND_COMPARE",
+    // fix-r27: its own transaction (`job.legend_compare`) and failure count (runner.ts sends no second one).
+    selfReports: ["span", "fail"],
     run: (ctx) =>
       ctx.telemetry.span(
         "job.legend_compare",

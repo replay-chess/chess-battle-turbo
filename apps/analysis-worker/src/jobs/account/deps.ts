@@ -3,6 +3,7 @@
 import type { KeyRing } from "@repo/contracts/internal/auth";
 import type { AccountSettings } from "../../config/env";
 import type { ProductEvents } from "../../obs/posthog";
+import type { EmailMetricSink } from "../../notify/transport";
 
 export interface AccountDeps {
   settings: AccountSettings;
@@ -19,4 +20,6 @@ export interface AccountDeps {
   online?: (userRefs: readonly string[]) => Promise<Set<string>>;
   /** Test seam only (boot's `notifyScopeUserIds`): the notification drains take only these members' rows. */
   scopeUserIds?: readonly string[];
+  /** fix-r27: where the email transport's `email.send` / `email.send_ms` go (the worker's telemetry); none = not sent. */
+  metric?: EmailMetricSink;
 }
