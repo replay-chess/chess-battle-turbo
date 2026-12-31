@@ -1326,6 +1326,9 @@ async function ask(
 export function reviewTextHandler(deps: ReviewTextDeps): JobHandler<"REVIEW_TEXT"> {
   return {
     kind: "REVIEW_TEXT",
+    // fix-r31: `review_text.job` is this job's transaction (§10.2, and the name the alerts read), so the runner opens
+    // no `job.REVIEW_TEXT` around it (fix-r27 missed this handler; the other handlers with a span of their own say so).
+    selfReports: ["span"],
     run: (ctx) =>
       // §10.2: `review_text.job` → `llm.parse` (each model call with its schema parse) and `review_text.verify`.
       ctx.telemetry.span("review_text.job", { kind: "REVIEW_TEXT", attempt: ctx.job.attempts, priority: ctx.job.priority }, async (span): Promise<JobOutcome> => {
@@ -1487,7 +1490,7 @@ export function reviewTextHandler(deps: ReviewTextDeps): JobHandler<"REVIEW_TEXT
           }
           throw error;
         }
-      }),
+      }, { transaction: true }),
     async onFailed({ ctx, failed, code }) {
       // Terminal (the last attempt): the templates as FALLBACK, so the review stops showing "writing…".
       if (!failed || failed.status !== "FAILED") return;
