@@ -17,7 +17,7 @@ import { QueueCard, type OfflineAction } from "./QueueCard";
 import {
   announcement,
   boardLabel,
-  colorWish,
+  COLOUR_AT_MATCH,
   hubHref,
   isSearchState,
   presetClock,
@@ -115,7 +115,7 @@ export function QueueScreen({ initial, demo, offlineAction }: QueueScreenProps) 
   const tc = match?.preset ?? params.tc;
   const clock = presetClock(tc);
   const searching = isSearchState(model.state);
-  const orientation = match?.you ?? (params.color === "black" ? "b" : "w");
+  const orientation = match?.you ?? "w";
   const ownRating = model.join ? `${model.join.rating.value}${model.join.rating.provisional ? "?" : ""}` : me.rating;
 
   // Esc = Cancel Search (§4.2 Interactions), unless a dialog, menu or field has the key.
@@ -162,7 +162,7 @@ export function QueueScreen({ initial, demo, offlineAction }: QueueScreenProps) 
       avatarUrl={me.avatarUrl}
       name={me.name}
       rating={ownRating}
-      sub={match ? `${SIDE_WORD[match.you]} · you` : colorWish(params.color)}
+      sub={match ? `${SIDE_WORD[match.you]} · you` : COLOUR_AT_MATCH}
       clock={clock}
       testId="queue-bar-you"
     />

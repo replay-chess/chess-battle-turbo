@@ -94,9 +94,9 @@ export function serverPhases(frames: readonly string[], ref: string): string[] {
   return out;
 }
 
-/** `/play/online?tc=5%2B3&pos=legend&color=random` */
-export function queueUrl(tc: string, pos: "legend" | "start" = "legend", color: "white" | "random" | "black" = "random"): string {
-  return `/play/online?${new URLSearchParams({ tc, pos, color }).toString()}`;
+/** `/play/online?tc=5%2B3&pos=legend` (fix-r25: Online is always a random colour; the page takes no colour). */
+export function queueUrl(tc: string, pos: "legend" | "start" = "legend"): string {
+  return `/play/online?${new URLSearchParams({ tc, pos }).toString()}`;
 }
 
 /** Every `/api/matchmaking/*` request the page makes (the socket matchmaker never needs one). */

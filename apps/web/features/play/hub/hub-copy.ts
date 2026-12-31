@@ -87,9 +87,9 @@ export function searchEmptyTitle(q: string): string {
   return `No legends match “${q.trim()}”`;
 }
 
-/** "Rated · Blitz pool · you play a random colour". */
-export function onlineNote(pool: RatingPool, color: HubColor): string {
-  return `Rated · ${poolWord(pool)} pool · you play ${color === "random" ? "a random colour" : color}`;
+/** "Rated · Blitz pool · you play a random colour" (fix-r25: Online is always a random colour; there is no picker). */
+export function onlineNote(pool: RatingPool): string {
+  return `Rated · ${poolWord(pool)} pool · you play a random colour`;
 }
 
 /** "You have a game in progress vs martin_k." */
@@ -159,7 +159,7 @@ export function opponentBar(input: {
         : { initials: "?", name: "Your friend", sub: "joins from your link" };
     case "online": {
       const r = input.rating ?? 1500;
-      return { initials: "?", name: "Opponent", sub: `about your rating · ${Math.round(r - 100)}–${Math.round(r + 100)}` };
+      return { initials: "?", name: "Opponent", sub: `closest rating first · ${Math.round(r - 100)}–${Math.round(r + 100)}` };
     }
   }
 }

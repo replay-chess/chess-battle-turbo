@@ -1,12 +1,21 @@
 // Matchmaking constants (phase-09 plan 8.2.1). `real` is production; `fast` is P2's TIMING_PROFILE=fast (APP_ENV=test
-// only, testing X5): widen and merge at 2 s, time out at 6 s, a 1 s countdown and a 3 s join window.
+// only, testing X5): the same schedule at a tenth of the time (widen and merge at 2 s, a step every 1 s, any rating at
+// 6 s, time out at 12 s), a 1 s countdown and a 3 s join window.
+//
+// The rating range of a search (fix-r25, owner 2026-12-31): ±RANGE_TIGHT until WIDEN_AT_MS; from then on RANGE_STEP
+// more at WIDEN_AT_MS and again every RANGE_STEP_MS; any rating from RANGE_ANY_AT_MS; the search ends at TIMEOUT_MS.
+// Real: ±100 (0–20 s), ±200 (20–30 s), ±300 (30–40 s), ±400 (40–50 s), ±500 (50–60 s), any rating (60–120 s).
 
 export interface QueueConfig {
   /** ± rating range before `WIDEN_AT_MS`. */
   RANGE_TIGHT: number;
-  /** ± rating range from `WIDEN_AT_MS`. */
-  RANGE_WIDE: number;
+  /** The first widening (the recent-opponent rule and the preset merge key off it too). */
   WIDEN_AT_MS: number;
+  /** Added to the range at `WIDEN_AT_MS` and again every `RANGE_STEP_MS` after it. */
+  RANGE_STEP: number;
+  RANGE_STEP_MS: number;
+  /** From this wait on the range is unlimited (any rating). */
+  RANGE_ANY_AT_MS: number;
   /** Different presets of the same group pair once both have waited this long; null switches merging off (D20). */
   MERGE_PRESETS_AT_MS: number | null;
   TIMEOUT_MS: number;
@@ -39,10 +48,12 @@ export interface QueueConfig {
 
 export const QUEUE_CONFIG_REAL: Readonly<QueueConfig> = Object.freeze({
   RANGE_TIGHT: 100,
-  RANGE_WIDE: 200,
   WIDEN_AT_MS: 20_000,
+  RANGE_STEP: 100,
+  RANGE_STEP_MS: 10_000,
+  RANGE_ANY_AT_MS: 60_000,
   MERGE_PRESETS_AT_MS: 20_000,
-  TIMEOUT_MS: 60_000,
+  TIMEOUT_MS: 120_000,
   TICK_MS: 1_000,
   DISCONNECT_GRACE_MS: 3_000,
   RECENT_OPPONENT_MS: 60_000,
@@ -51,7 +62,7 @@ export const QUEUE_CONFIG_REAL: Readonly<QueueConfig> = Object.freeze({
   MATCH_COUNTDOWN_MS: 3_000,
   ONLINE_JOIN_WINDOW_MS: 15_000,
   CREATE_RETRIES: 3,
-  SINCE_MAX_AGE_MS: 70_000,
+  SINCE_MAX_AGE_MS: 130_000,
   CREATE_BUDGET_MS: 8_000,
   IDENTITY_RECHECK_MS: 30_000,
 });
@@ -59,8 +70,10 @@ export const QUEUE_CONFIG_REAL: Readonly<QueueConfig> = Object.freeze({
 export const QUEUE_CONFIG_FAST: Readonly<QueueConfig> = Object.freeze({
   ...QUEUE_CONFIG_REAL,
   WIDEN_AT_MS: 2_000,
+  RANGE_STEP_MS: 1_000,
+  RANGE_ANY_AT_MS: 6_000,
   MERGE_PRESETS_AT_MS: 2_000,
-  TIMEOUT_MS: 6_000,
+  TIMEOUT_MS: 12_000,
   TICK_MS: 250,
   DISCONNECT_GRACE_MS: 1_000,
   RECENT_OPPONENT_MS: 6_000,

@@ -130,7 +130,7 @@ export function QueueCard({ model, params, preview, onCancel, onRetry, onPlayBot
             <HeldBanner until={model.held.until} offsetMs={model.join.offsetMs} frozenNow={frozenNow} />
           ) : model.state === "widened" && model.widened ? (
             <Banner tone="info" live="off" data-testid="queue-widened">
-              {QUEUE_COPY.widenedBanner(model.widened.range.plusMinus, model.widened.merged, pool)}
+              {QUEUE_COPY.widenedBanner(model.widened.range, model.widened.merged, pool)}
             </Banner>
           ) : null}
           {model.restarting ? (

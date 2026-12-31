@@ -120,13 +120,17 @@ describe("hub-state: URL → prefs → constants", () => {
     assert.equal(resolveSelection({}, { botStrength: 400 }, { ...CTX, blitzRating: 1590 }).strength, 400);
   });
 
-  it("colour defaults per tab (D10): Legend the hero side, Bot and Friend White, Online Random; prefs for Bot/Online", () => {
+  it("colour defaults per tab (D10): Legend the hero side, Bot and Friend White; prefs for Bot; Online always Random (fix-r25)", () => {
     assert.equal(defaultColor("legend", {}, P[1]!), "black");
     assert.equal(defaultColor("legend", {}, null), "white");
     assert.equal(defaultColor("bot", {}, null), "white");
     assert.equal(defaultColor("friend", { colorBot: "black" }, null), "white");
     assert.equal(defaultColor("online", {}, null), "random");
-    assert.equal(defaultColor("online", { colorOnline: "white" }, null), "white");
+    assert.equal(defaultColor("online", { colorOnline: "white" }, null), "random", "a stored Online colour is no longer read");
+    // Neither a stored preference nor a `color=` in the URL changes the Online tab's colour.
+    assert.equal(resolveSelection({ tab: "online", colors: { online: "black" } }, { colorOnline: "white" }, CTX).color, "random");
+    assert.equal(resolveSelection(initialOverrides({ tab: "online", color: "white" }, {}), {}, CTX).color, "random");
+    assert.equal(hubSearch({ tab: "online", tc: "3+2", colors: { online: "black" } }, "online"), "?tab=online&tc=3%2B2");
     const s = resolveSelection({ tab: "legend", position: "byrne-fischer-1956" }, {}, CTX);
     assert.equal(s.color, "black");
     assert.equal(previewSide(s.color), "b");
@@ -162,7 +166,7 @@ describe("hub-state: changes, the URL and the remembered leaves", () => {
     assert.deepEqual(back, { tab: "bot", tc: "5+3", color: "black", strength: 1600 });
   });
 
-  it("remembers tab, tc, strength, start, rated, position mode and the Bot/Online colours; never the position or opponent", () => {
+  it("remembers tab, tc, strength, start, rated, position mode and the Bot colour; never the position, opponent or an Online colour", () => {
     assert.deepEqual(prefsPatchOf("bot", { key: "tab", value: "legend" }), { lastTab: "legend" });
     assert.deepEqual(prefsPatchOf("bot", { key: "tc", value: "3+0" }), { tc: "3+0" });
     assert.deepEqual(prefsPatchOf("bot", { key: "strength", value: 1600 }), { botStrength: 1600 });
@@ -170,7 +174,7 @@ describe("hub-state: changes, the URL and the remembered leaves", () => {
     assert.deepEqual(prefsPatchOf("friend", { key: "rated", value: false }), { friendRated: false });
     assert.deepEqual(prefsPatchOf("online", { key: "pos", value: "start" }), { onlinePosition: "start" });
     assert.deepEqual(prefsPatchOf("bot", { key: "color", value: "black" }), { colorBot: "black" });
-    assert.deepEqual(prefsPatchOf("online", { key: "color", value: "white" }), { colorOnline: "white" });
+    assert.equal(prefsPatchOf("online", { key: "color", value: "white" }), null);
     assert.equal(prefsPatchOf("legend", { key: "color", value: "white" }), null);
     assert.equal(prefsPatchOf("friend", { key: "color", value: "white" }), null);
     assert.equal(prefsPatchOf("legend", { key: "position", value: "opera-game-1858" }), null);
@@ -202,16 +206,14 @@ describe("hub-state: what the CTA sends", () => {
   });
 
   it("Online: the queue URL with the same keys `/play/online` parses; the share path repeats the opponent", () => {
-    const href = onlineHref({ tc: "5+3", onlinePos: "legend", color: "random" });
-    assert.equal(href, "/play/online?tc=5%2B3&pos=legend&color=random");
+    const href = onlineHref({ tc: "5+3", onlinePos: "legend" });
+    assert.equal(href, "/play/online?tc=5%2B3&pos=legend", "no colour: Online is always random (fix-r25)");
     assert.equal(parseTc(new URL(href, "https://x").searchParams.get("tc")), "5+3");
     // The hub keeps its own builder (no queue-machine code in /play's bundle) but agrees with the queue's (WP-E's ask).
-    for (const color of ["white", "random", "black"] as const) {
-      for (const pos of ["start", "legend"] as const) {
-        const mine = onlineHref({ tc: "3+2", onlinePos: pos, color });
-        assert.equal(mine, queueHref({ tc: "3+2", pos, color }));
-        assert.deepEqual(parseQueueParams(new URL(mine, "https://x").searchParams), { tc: "3+2", pos, color });
-      }
+    for (const pos of ["start", "legend"] as const) {
+      const mine = onlineHref({ tc: "3+2", onlinePos: pos });
+      assert.equal(mine, queueHref({ tc: "3+2", pos }));
+      assert.deepEqual(parseQueueParams(new URL(mine, "https://x").searchParams), { tc: "3+2", pos });
     }
     assert.equal(friendSharePath("8KQ2XM7P", null), "/play/friend/8KQ2XM7P");
     assert.equal(friendSharePath("8KQ2XM7P", "martin_k"), "/play/friend/8KQ2XM7P?to=martin_k");

@@ -81,7 +81,7 @@ test.describe("one live game per player @p9", () => {
     await expect(L.getByTestId("hub-live-game-return")).toHaveAttribute("href", `/game/${gameRef}`);
 
     // The queue page sends a busy member to the game.
-    await L.goto("/play/online?tc=5%2B3&pos=start&color=random", { timeout: 120_000 });
+    await L.goto("/play/online?tc=5%2B3&pos=start", { timeout: 120_000 });
     await L.waitForURL((u) => u.pathname === `/game/${gameRef}`, { timeout: 60_000 });
 
     // The second (casual) link of L, accepted by N while L plays: refused, nothing written.

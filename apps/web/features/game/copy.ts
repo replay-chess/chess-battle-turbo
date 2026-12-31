@@ -642,9 +642,9 @@ export function newGameHref(state: Pick<GameState, "ref" | "mode" | "tc" | "posi
   if (state.mode === "ONLINE") {
     const tc = hubTimeControl(state.tc);
     const pos = state.position ? "legend" : "start";
-    // The queue's own URL shape (queueHref: tc, pos, color); a control the queue does not offer → the hub's Online tab.
+    // The queue's own URL shape (queueHref: tc, pos); a control the queue does not offer → the hub's Online tab.
     if (!tc) return `/play?${new URLSearchParams({ tab: "online", pos, src: "game_over" }).toString()}`;
-    return `/play/online?${new URLSearchParams({ tc, pos, color: "random" }).toString()}`;
+    return `/play/online?${new URLSearchParams({ tc, pos }).toString()}`;
   }
   // `src=game_over` tells the hub's play_hub_viewed.source where the member came from (the hub strips it from the URL).
   if (state.mode === "FRIEND") return "/play?tab=friend&src=game_over";

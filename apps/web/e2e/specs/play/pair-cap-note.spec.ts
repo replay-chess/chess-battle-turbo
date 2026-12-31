@@ -105,7 +105,7 @@ test.describe("friend challenges and the pair cap @p9", () => {
       await abortAtFirstMove(A, B);
 
       // The queue path: the pair is matched into a casual game and both screens say why.
-      const url = queueUrl("5+3", "start", "random");
+      const url = queueUrl("5+3", "start");
       await A.goto(url, { timeout: 120_000 });
       await expect(A.getByTestId("queue-screen")).toHaveAttribute("data-state", /^(searching|widened)$/, { timeout: 90_000 });
       await B.goto(url, { timeout: 120_000 });

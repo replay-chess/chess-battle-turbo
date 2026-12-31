@@ -19,9 +19,9 @@ test.describe("queue merge @p9", () => {
     await recordQueue(d.context);
     await recordQueue(e.context);
 
-    await d.page.goto(queueUrl("5+3", "legend", "random"), { timeout: 180_000 });
+    await d.page.goto(queueUrl("5+3", "legend"), { timeout: 180_000 });
     await expect(d.page.getByTestId("queue-screen")).toHaveAttribute("data-state", /^(searching|widened)$/, { timeout: 90_000 });
-    await e.page.goto(queueUrl("3+2", "legend", "random"), { timeout: 180_000 });
+    await e.page.goto(queueUrl("3+2", "legend"), { timeout: 180_000 });
     // E does not wait for the countdown: Go to the Board opens the game early (match_go_clicked_early, §10.1).
     await e.page.getByTestId("match-go").click({ timeout: 90_000 });
     await Promise.all([d.page.waitForURL(/\/game\//, { timeout: 60_000 }), e.page.waitForURL(/\/game\//, { timeout: 60_000 })]);

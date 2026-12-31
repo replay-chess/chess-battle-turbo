@@ -34,7 +34,7 @@ test.describe("arena and quick-match exclude each other", { tag: ["@p12", "@p9"]
 
     const tab1 = j.page;
     const tab2 = await j.context.newPage();
-    const url = queueUrl("15+10", "start", "random");
+    const url = queueUrl("15+10", "start");
 
     // 1. Quick match in tab 1, then Find Match in tab 2 → tab 1 is moved.
     await tab1.goto(url, { timeout: 180_000 });

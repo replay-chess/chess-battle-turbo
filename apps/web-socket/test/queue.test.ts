@@ -42,7 +42,7 @@ describe("config", () => {
     assert.equal(timingFor({ timingProfile: "fast", overrides: {} }).queue, QUEUE_CONFIG_FAST);
     assert.equal(timingFor({ timingProfile: "real", overrides: {} }).queue, QUEUE_CONFIG_REAL);
     assert.equal(QUEUE_CONFIG_FAST.WIDEN_AT_MS, 2_000);
-    assert.equal(QUEUE_CONFIG_FAST.TIMEOUT_MS, 6_000);
+    assert.equal(QUEUE_CONFIG_FAST.TIMEOUT_MS, 12_000);
   });
 });
 

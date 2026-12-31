@@ -343,7 +343,7 @@ test.describe("play real routes @p9", () => {
       await expectTapTargets(page, { root: "[data-rc-main]" });
 
       // /play/online: a real search on the job's socket server (A alone in a Blitz bucket), then Cancel leaves it.
-      await open(page, "/play/online?tc=5%2B3&pos=start&color=random", '[data-testid="queue-screen"]');
+      await open(page, "/play/online?tc=5%2B3&pos=start", '[data-testid="queue-screen"]');
       await expect(page.getByTestId("queue-screen")).toHaveAttribute("data-state", /^(searching|widened)$/, { timeout: 60_000 });
       await expectOneViewport(page);
       await expectBoard(page, "/play/online");

@@ -32,7 +32,7 @@ export default async function MatchDemoPage({ searchParams }: { searchParams: Pr
     <QueueScreen
       key={`${state}-${pos}-${merged}-${worst}`}
       initial={{
-        params: { tc: ack.preset, pos, color: "white" },
+        params: { tc: ack.preset, pos },
         preview: ack.preview,
         me: { name: "knightowl_88", initials: "KO", avatarUrl: null, rating: "1184?", ratingValue: ack.rating.value },
       }}

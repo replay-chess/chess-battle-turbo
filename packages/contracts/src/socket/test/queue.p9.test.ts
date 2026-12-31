@@ -28,7 +28,8 @@ describe("queue commands", () => {
     assert.equal(QUEUE_JOIN_MIN_INTERVAL_MS, 2_000);
     assert.deepEqual(COMMANDS["queue:leave"].errors, []);
     assert.equal(COMMANDS["queue:leave"].rate, null);
-    assert.equal(QUEUE_SINCE_MAX_MS, 70_000);
+    // fix-r25: the search runs 120 s (was 60 s); a resume is honoured for that + 10 s.
+    assert.equal(QUEUE_SINCE_MAX_MS, 130_000);
   });
 
   it("queue:join accepts every preset × start × colour and refuses anything else", () => {
@@ -52,6 +53,11 @@ describe("queue commands", () => {
       assert.equal(QueueJoinCommand.safeParse({ ...ok, [key]: bad }).success, false, `${key}=${String(bad)}`);
     }
     assert.equal(parseCommand("queue:join", {}).success, false);
+    // fix-r25: Online is always a random colour. The colour is optional and ignored by the server; an older client's
+    // "w" / "b" is still accepted (above), and a wrong spelling is still refused.
+    const noColour = parseCommand("queue:join", { tc: "5+3", position: "start" });
+    assert.equal(noColour.success, true);
+    assert.equal(noColour.success && noColour.data.color, undefined);
     // A client one release ahead may send fields this server does not know: stripped, not refused.
     const ahead = parseCommand("queue:join", { ...ok, mode: "arena" });
     assert.equal(ahead.success, true);
@@ -124,6 +130,18 @@ describe("queue events", () => {
     const s = queueEventFixtures()["queue:status"];
     assert.equal(QUEUE_EVENTS["queue:status"].safeParse({ ...s, widened: false }).success, false);
     assert.equal(QUEUE_EVENTS["queue:status"].safeParse({ ...s, group: "classical" }).success, false);
+  });
+
+  it("fix-r25: the range may say `any` (unlimited), in queue:status and in the join ack; nothing else is allowed there", () => {
+    const s = queueEventFixtures()["queue:status"];
+    const any = { min: 684, max: 1_684, plusMinus: 500, any: true };
+    const parsed = QUEUE_EVENTS["queue:status"].safeParse({ ...s, range: any });
+    assert.equal(parsed.success && parsed.data.range.any, true);
+    assert.equal(QUEUE_EVENTS["queue:status"].safeParse({ ...s, range: { ...any, any: false } }).success, false);
+    assert.equal(QUEUE_EVENTS["queue:status"].safeParse(s).success, true, "a server that never sends `any` is still valid");
+    assert.equal(COMMANDS["queue:join"].ack.safeParse({ ...queueJoinOkFixture(), range: any }).success, true);
+    // The window stays inside the rating bounds (the server clamps it).
+    assert.equal(QUEUE_EVENTS["queue:status"].safeParse({ ...s, range: { min: -100, max: 900, plusMinus: 500 } }).success, false);
   });
 
   it("pool keys: the bucket format, with or without the test-only e2eRun prefix; queueSub names the client subscription", () => {

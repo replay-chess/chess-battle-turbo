@@ -133,7 +133,10 @@ export type HubSelection = {
 
 const colorOfSide = (side: Side): HubColor => (side === "w" ? "white" : "black");
 
-/** Each tab's colour default (owner decision D10): Legend the hero side; Bot and Friend White; Online Random. */
+/**
+ * Each tab's colour default (owner decision D10): Legend the hero side; Bot and Friend White. Online is always Random
+ * (fix-r25, owner 2026-12-31: the Online tab has no colour picker; a stored `colorOnline` is no longer read).
+ */
 export function defaultColor(tab: HubTab, prefs: PlayPrefs, position: HubPosition | null): HubColor {
   switch (tab) {
     case "legend":
@@ -143,7 +146,7 @@ export function defaultColor(tab: HubTab, prefs: PlayPrefs, position: HubPositio
     case "friend":
       return "white";
     case "online":
-      return prefs.colorOnline ?? "random";
+      return "random";
   }
 }
 
@@ -161,7 +164,8 @@ export function resolveSelection(over: HubOverrides, prefs: PlayPrefs, ctx: HubC
     position,
     tc,
     pool: presetPool(tc),
-    color: over.colors?.[tab] ?? defaultColor(tab, prefs, position),
+    // Online is always a random colour: a `color=` in the URL (an old link) does not change it.
+    color: tab === "online" ? "random" : (over.colors?.[tab] ?? defaultColor(tab, prefs, position)),
     strength,
     friendStart,
     friendRated: over.rated ?? prefs.friendRated ?? true,
@@ -219,22 +223,22 @@ export function prefsPatchOf(tab: HubTab, change: HubChange): PlayPrefsPatch | n
     case "pos":
       return { onlinePosition: change.value };
     case "color":
-      return tab === "bot" ? { colorBot: change.value } : tab === "online" ? { colorOnline: change.value } : null;
+      return tab === "bot" ? { colorBot: change.value } : null;
     case "position":
       return null;
   }
 }
 
 /**
- * The query string for the overrides (fixed key order; `color` is the shown tab's; `opponent` only while the Friend
- * tab can use it). "" when nothing is chosen. `URLSearchParams` writes `5+3` as `5%2B3`.
+ * The query string for the overrides (fixed key order; `color` is the shown tab's, never the Online tab's, which has
+ * no colour choice; `opponent` only while the Friend tab can use it). "" when nothing is chosen. `URLSearchParams` writes `5+3` as `5%2B3`.
  */
 export function hubSearch(over: HubOverrides, tab: HubTab): string {
   const q = new URLSearchParams();
   if (over.tab) q.set("tab", over.tab);
   if (over.position) q.set("position", over.position);
   if (over.tc) q.set("tc", over.tc);
-  const color = over.colors?.[tab];
+  const color = tab === "online" ? undefined : over.colors?.[tab];
   if (color) q.set("color", color);
   if (over.strength) q.set("strength", String(over.strength));
   if (over.from) q.set("from", over.from);
@@ -275,9 +279,9 @@ export function challengeBody(sel: Pick<HubSelection, "friendStart" | "position"
   return { startFrom: "start", tc: sel.tc, color: sel.color, rated };
 }
 
-/** The Online CTA's target (`/play/online` parses the same keys with `parseTc`). */
-export function onlineHref(sel: Pick<HubSelection, "tc" | "onlinePos" | "color">): string {
-  const q = new URLSearchParams({ tc: sel.tc, pos: sel.onlinePos, color: sel.color });
+/** The Online CTA's target (`/play/online` parses the same keys with `parseTc`). No colour: Online is always random. */
+export function onlineHref(sel: Pick<HubSelection, "tc" | "onlinePos">): string {
+  const q = new URLSearchParams({ tc: sel.tc, pos: sel.onlinePos });
   return `/play/online?${q.toString()}`;
 }
 
