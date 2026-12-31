@@ -57,7 +57,10 @@ step() { # step <name> <command…>
   if [ -n "$ONLY" ] && [[ "$ONLY" != *",$name,"* ]]; then SKIPPED+=("$name"); return; fi
   printf '%-14s ' "$name"
   local start=$SECONDS
-  if ( set -eo pipefail; "$@" ) >"$LOG_DIR/$name.log" 2>&1; then
+  # Not inside `if`: bash ignores `set -e` in a condition, and a step with several commands would report only its last.
+  ( set -eo pipefail; "$@" ) >"$LOG_DIR/$name.log" 2>&1
+  local rc=$?
+  if [ "$rc" = 0 ]; then
     PASSED+=("$name"); echo "ok    $((SECONDS - start))s"
   else
     FAILED+=("$name"); echo "FAIL  $((SECONDS - start))s  ($LOG_DIR/$name.log)"
@@ -79,7 +82,12 @@ types() {
 orphans() { node scripts/qa/check-test-globs.mjs; }
 engine() { node apps/web/scripts/build-engine-assets.mjs && git diff --exit-code -- apps/web/features/engine/manifest.ts; }
 unit() {
-  pnpm --filter web test:unit
+  # As on CI, where the unit tests see a clean checkout: no gitignored apps/web/.env.test (the Playwright configs
+  # load it over the environment, and the remote-database guard then refuses to import them) and no earlier build
+  # (a test reads the last build's sw.js when one is present).
+  local empty_env="$LOG_DIR/empty.env"
+  : >"$empty_env"
+  E2E_ENV_FILE="$empty_env" NEXT_DIST_DIR=.next-none pnpm --filter web test:unit
   for p in @repo/contracts @repo/analytics @repo/db @repo/game-core @repo/chess-fixtures web-socket \
     @repo/chess-analysis @repo/chess-import @repo/chess-training analysis-worker @repo/domain; do
     pnpm --filter "$p" test
