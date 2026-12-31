@@ -3,8 +3,10 @@ generator client {
   output        = "../generated/prisma"
   // x64 Vercel/CI + arm64 OCI alpine (the socket server image, phase-02 plan 6.2). rhel-openssl-3.0.x is Vercel's
   // function runtime: "native" covers it when Vercel builds, and it is named here so a build made on another machine
-  // (a local `vercel build` deployed with --prebuilt) carries the engine too.
-  binaryTargets = ["native", "linux-musl-openssl-3.0.x", "linux-musl-arm64-openssl-3.0.x", "rhel-openssl-3.0.x"]
+  // (a local `vercel build` deployed with --prebuilt) carries the engine too. linux-arm64-openssl-3.0.x is the same
+  // runtime on ARM: a build made on an Apple Silicon Mac makes Vercel run the functions on arm64 (found 2026-12-31,
+  // when every database call on such a build failed with "could not locate the Query Engine").
+  binaryTargets = ["native", "linux-musl-openssl-3.0.x", "linux-musl-arm64-openssl-3.0.x", "rhel-openssl-3.0.x", "linux-arm64-openssl-3.0.x"]
 }
 
 datasource db {
