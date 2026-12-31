@@ -36,6 +36,22 @@ export function reportWarning(message: string, fields?: LogFields): void {
   });
 }
 
+/**
+ * An `info` / `warn` / `error` log entry → Sentry Logs (the logger's `onLog`; `enableLogs` in src/instrument.ts).
+ * The fields are the structured log fields the JSON line already carries (refs, plies, enums, counts: never emails
+ * or tokens, src/obs/logger.ts); undefined and null are dropped, strings are capped.
+ */
+export function forwardLog(level: "info" | "warn" | "error", message: string, fields: LogFields | undefined): void {
+  const attributes: Record<string, string | number | boolean> = {};
+  if (fields) {
+    for (const [key, v] of Object.entries(fields)) {
+      if (v === undefined || v === null) continue;
+      attributes[key] = typeof v === "string" ? v.slice(0, 256) : v;
+    }
+  }
+  Sentry.logger[level](message, attributes);
+}
+
 /** Metrics sink for the 60 s push (src/obs/metrics.ts). */
 export function sentryMetricsSink(): MetricsSink {
   return {

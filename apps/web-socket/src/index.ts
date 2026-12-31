@@ -10,7 +10,7 @@ import { timingFor } from "./config/timing";
 import { createLogger } from "./obs/logger";
 import { AggregatingMetrics } from "./obs/metrics";
 import { createPostHogTelemetry } from "./obs/posthog";
-import { flushSentry, reportError, reportWarning, sentryMetricsSink } from "./obs/sentry";
+import { flushSentry, reportError, reportWarning, sentryMetricsSink, forwardLog } from "./obs/sentry";
 import { DRAIN_BUDGET_MS } from "./persist/drain";
 import { restoreNotice } from "./system/notice";
 
@@ -22,7 +22,7 @@ async function main(): Promise<void> {
     console.error(`socket server refused to start: ${error instanceof EnvError ? error.message : String(error)}`);
     process.exit(1);
   }
-  const log = createLogger({ level: env.logLevel, base: { svc: "ws", env: env.appEnv }, onError: reportError });
+  const log = createLogger({ level: env.logLevel, base: { svc: "ws", env: env.appEnv }, onError: reportError, onLog: forwardLog });
   if (!env.databaseUrl) {
     log.error("DATABASE_URL is required (replay_realtime, pooled)");
     process.exit(1);
