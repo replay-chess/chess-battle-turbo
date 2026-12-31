@@ -27,9 +27,9 @@
 # POLAR_SANDBOX_PRODUCT_ID_{MONTHLY,YEARLY,LIFETIME} (the provider's sandbox: provider-hosted only).
 name: Nightly
 
+# Dev CI/CD is off (owner, 2026-12-31: "disable dev ci/cd we will just run prod ci"): nothing runs on a push or a
+# pull request to `dev`, and nothing runs on a schedule against `dev`. Start it by hand (workflow_dispatch) when needed.
 on:
-  schedule:
-    - cron: "30 21 * * *"
   workflow_dispatch:
     inputs:
       ref:

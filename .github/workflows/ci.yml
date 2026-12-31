@@ -29,17 +29,12 @@
 # The verify and integration jobs need none.
 name: CI
 
+# Dev CI/CD is off (owner, 2026-12-31: "disable dev ci/cd we will just run prod ci"): nothing runs on a push or a
+# pull request to `dev`, and nothing runs on a schedule against `dev`. Start it by hand (workflow_dispatch) when needed.
 on:
-  push:
-    branches: [dev]
-    # A push that changes only documentation or blog articles runs no CI (Vercel still builds the site; the e2e and
-    # devices suites run on pull requests). Any other file in the push runs the push pipeline below.
-    paths-ignore:
-      - "**/*.md"
-      - "docs/**"
-      - "apps/web/content/blog/**/*.mdx"
   pull_request:
-    branches: [dev]
+    branches: [main]
+  workflow_dispatch:
 
 concurrency:
   group: ci-${{ github.ref }}

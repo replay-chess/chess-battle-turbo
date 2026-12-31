@@ -21,12 +21,9 @@
 # PUZZLE_SHARD_BASE_URL = the public R2 base + "/puzzles").
 name: Post-deploy (dev)
 
+# Dev CI/CD is off (owner, 2026-12-31: "disable dev ci/cd we will just run prod ci"): nothing runs on a push or a
+# pull request to `dev`, and nothing runs on a schedule against `dev`. Start it by hand (workflow_dispatch) when needed.
 on:
-  deployment_status:
-  workflow_run:
-    workflows: ["Deploy WebSocket to OCI"]
-    types: [completed]
-    branches: [dev]
   workflow_dispatch:
     inputs:
       url:

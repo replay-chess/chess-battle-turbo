@@ -35,21 +35,9 @@ name: Deploy WebSocket to OCI
 # WS_DEV_ENV_FILE, WORKER_DEV_ENV_FILE; production (environment `production`): OCI_HOST, OCI_WORKER_HOST,
 # WS_ENV_FILE, WORKER_ENV_FILE.
 
+# Dev CI/CD is off (owner, 2026-12-31: "disable dev ci/cd we will just run prod ci"): nothing runs on a push or a
+# pull request to `dev`, and nothing runs on a schedule against `dev`. Start it by hand (workflow_dispatch) when needed.
 on:
-  push:
-    branches: [dev]
-    paths:
-      - "apps/web-socket/**"
-      - "apps/analysis-worker/**"
-      - "packages/db/**"
-      - "packages/game-core/**"
-      - "packages/contracts/**"
-      - "packages/chess-analysis/**"
-      - "packages/chess-import/**"
-      - "packages/chess-training/**"
-      - "packages/analytics/**"
-      - "deploy/oci/**"
-      - ".github/workflows/deploy-oci.yml"
   workflow_dispatch:
     inputs:
       environment:
