@@ -341,6 +341,12 @@ const MAIN_ENTRIES: readonly EnvEntry[] = [
   pub("COACH_EFFORT", ["web"], "chat reasoning effort (optional)"),
   pub("COACH_TEXT_EFFORT", ["web", "worker"], "review-text reasoning effort (optional)"),
   pub("COACH_TEXT_REASONING_TOKENS", ["worker"], "review-text reasoning token budget (optional)"),
+  // LLM tracing: Langfuse Cloud (owner, 2026-12-31; docs/decisions.md "Langfuse"). Off unless both keys are set.
+  sec("LANGFUSE_PUBLIC_KEY", ["web", "worker"], "Langfuse project public key, one project per environment (optional: coach tracing is off without both keys)"),
+  sec("LANGFUSE_SECRET_KEY", ["web", "worker"], "Langfuse project secret key (optional: coach tracing is off without both keys)"),
+  pub("LANGFUSE_BASE_URL", ["web", "worker"], "the Langfuse host of the project's region (optional; default https://us.cloud.langfuse.com, EU https://cloud.langfuse.com)"),
+  pub("LANGFUSE_SAMPLE_RATE", ["web", "worker"], "share of coach traces sent, 0-1 (optional; default 1)"),
+  pub("LANGFUSE_TRACING", ["web", "worker"], "off = the tracing kill switch (optional)"),
   // Dev fix rounds 7-11 (coach engine lane; added by the Phase 13 merge onto dev)
   pub("COACH_ENGINE_TIMEOUT_MS", ["web"], "the web's whole budget for one coach engine call, 1,000-15,000 (optional; default 5,000)"),
   pub("COACH_WHATIF_NODES", ["web"], "nodes a coach what-if asks the worker for (optional; default 100,000, clamped to the contract)"),

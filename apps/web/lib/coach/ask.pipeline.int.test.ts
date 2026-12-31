@@ -183,6 +183,54 @@ describe("ask pipeline (Postgres, real worker, mock + OpenRouter fake)", { skip:
 
   // ── Mock provider ────────────────────────────────────────────────────────────────────────────────────────────
   describe("mock provider", () => {
+    it("Langfuse (fix-r26): a model answer is ONE trace with the model call as a generation, the thread as the session and the member's ref as the user; engine searches are tool observations; no tracing, same answer", async () => {
+      const { setCoachTraceSink } = await import("./langfuse.server");
+      const traces: import("./langfuse.server").PreparedTrace[] = [];
+      const off = await fresh("pl-trace-off");
+      const plain = await checked(await w.ask(off.m, g01Ask(off.game)), off.m, off.game);
+      const restore = setCoachTraceSink((t) => void traces.push(t));
+      try {
+        const { m, game } = await fresh("pl-trace");
+        const r = await checked(await w.ask(m, g01Ask(game)), m, game);
+        assert.deepEqual(done(r), done(plain));
+        assert.deepEqual(framesOf(r.frames, "sentence").map((s) => s.data.text), framesOf(plain.frames, "sentence").map((s) => s.data.text));
+        assert.equal(traces.length, 1);
+        const t = traces[0]!;
+        assert.equal(t.traceAttributes["langfuse.trace.name"], "coach-chat");
+        assert.equal(t.traceAttributes["session.id"], metaOf(r).threadRef);
+        assert.equal(t.traceAttributes["user.id"], m.ref);
+        assert.ok((t.traceAttributes["langfuse.trace.tags"] as string[]).includes("coach-chat"));
+        assert.equal(t.traceAttributes["langfuse.trace.metadata.status"], "complete");
+        assert.equal(t.traceAttributes["langfuse.trace.metadata.coach_message_ref"], metaOf(r).coachMessageRef);
+        const [root, ...rest] = t.observations;
+        assert.equal(root!.asType, "agent");
+        assert.deepEqual((root!.attributes.output as { sentences: string[] }).sentences, framesOf(r.frames, "sentence").map((s) => s.data.text));
+        const gens = rest.filter((o) => o.asType === "generation");
+        assert.deepEqual(gens.map((g) => g.name), ["answer"]);
+        assert.ok(Array.isArray(gens[0]!.attributes.input) && (gens[0]!.attributes.input as unknown[]).length >= 2, "the messages sent");
+        assert.ok((gens[0]!.attributes.usageDetails?.total ?? 0) > 0);
+        for (const o of rest) assert.equal(o.parent, 0);
+        // The member is named by their opaque ref only.
+        assert.ok(!JSON.stringify(t).includes(m.email), "no e-mail address in the trace");
+        // A what-if in the same thread: its two engine searches are tool observations of a second trace, same session.
+        const wi = await checked(await w.ask(m, g01Ask(game, { kind: "whatif", chipKey: undefined, question: "What if a3?", whatIfUci: "a2a3" })), m, game, { reverify: false });
+        assert.equal(traces.length, 2);
+        const t2 = traces[1]!;
+        assert.equal(t2.traceAttributes["session.id"], metaOf(wi).threadRef);
+        assert.equal(metaOf(wi).threadRef, metaOf(r).threadRef);
+        const tools = t2.observations.filter((o) => o.asType === "tool");
+        assert.deepEqual(tools.map((o) => o.name).sort(), ["engine.whatif", "engine.whatif-base"]);
+        for (const o of tools) {
+          assert.equal(o.parent, 0);
+          assert.equal(typeof (o.attributes.input as { fen: string }).fen, "string");
+          assert.equal((o.attributes.output as { ok: boolean }).ok, true);
+        }
+        assert.deepEqual((t2.observations[0]!.attributes.input as { whatIf: string }).whatIf, "a2a3");
+      } finally {
+        restore();
+      }
+    });
+
     it("the normal path: verified sentences, COMPLETE, counted, cost and first sentence recorded; a follow-up sees the history", async () => {
       const { m, game } = await fresh("pl-normal");
       const r = await checked(await w.ask(m, g01Ask(game)), m, game);

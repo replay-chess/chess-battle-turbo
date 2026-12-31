@@ -54,6 +54,7 @@ import { MistakeTextV1, parseComparisonFacts, parseReviewContent, type ReviewCon
 import { keepShownSummary, reviewTextOutcome, reviewTextSql, type ReviewTextPatch, type ReviewTextRow, type ReviewTextWriteStatus } from "@repo/db/review-text";
 import { fromPrisma, num, numOrNull, stmt, wasRetried, type Row, type Statement } from "../db/client";
 import { LlmError, type JsonResult, type WorkerLlm, type WorkerMockFault } from "../llm";
+import { recordReviewCall, type LlmTrace, type LlmTracing } from "../obs/langfuse";
 import type { ProductEvents } from "../obs/posthog";
 import type { OpeningBook } from "../pipeline/openings";
 import {
@@ -88,6 +89,8 @@ export interface ReviewTextDeps {
   book?: OpeningBook;
   /** Mock provider only (tests, local runs): the fault the mock answers with. Never reaches OpenRouter. */
   mockFault?: WorkerMockFault;
+  /** Langfuse tracing of the model calls (obs/langfuse.ts); absent or null = off (no keys, the mock provider). */
+  tracing?: LlmTracing | null;
 }
 
 // ── load ────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -1285,18 +1288,33 @@ async function ask(
   llm: WorkerLlm,
   messages: { role: "user" | "assistant"; content: string }[],
   mockAnswer: ReviewTextV2,
+  trace: LlmTrace | null = null,
 ): Promise<JsonResult<ReviewTextV2>> {
-  return ctx.telemetry.span("llm.parse", { kind: "REVIEW_TEXT", call: messages.length > 1 ? "regenerate" : "first" }, () =>
-    llm.completeJson({
-      system: REVIEW_SYSTEM_V2,
-      messages,
-      schema: ReviewTextV2,
-      schemaName: REVIEW_SCHEMA_NAME,
-      maxTokens: REVIEW_MAX_TOKENS,
-      signal: ctx.signal,
-      mock: { answer: mockAnswer, fault: deps.mockFault ?? "normal" },
-    }),
-  );
+  const call = messages.length > 1 ? "regenerate" : "first";
+  const startMs = trace?.nowMs() ?? 0;
+  const traced = { name: `review-text-${call}`, startMs, system: REVIEW_SYSTEM_V2, messages, maxTokens: REVIEW_MAX_TOKENS, schemaName: REVIEW_SCHEMA_NAME };
+  return ctx.telemetry
+    .span("llm.parse", { kind: "REVIEW_TEXT", call }, () =>
+      llm.completeJson({
+        system: REVIEW_SYSTEM_V2,
+        messages,
+        schema: ReviewTextV2,
+        schemaName: REVIEW_SCHEMA_NAME,
+        maxTokens: REVIEW_MAX_TOKENS,
+        signal: ctx.signal,
+        mock: { answer: mockAnswer, fault: deps.mockFault ?? "normal" },
+      }),
+    )
+    .then(
+      (result) => {
+        recordReviewCall(trace, { ...traced, settled: { result } });
+        return result;
+      },
+      (error: unknown) => {
+        recordReviewCall(trace, { ...traced, settled: { error } });
+        throw error;
+      },
+    );
 }
 
 export function reviewTextHandler(deps: ReviewTextDeps): JobHandler<"REVIEW_TEXT"> {
@@ -1373,11 +1391,25 @@ export function reviewTextHandler(deps: ReviewTextDeps): JobHandler<"REVIEW_TEXT
         /** FIX-C D: the model calls of this attempt, and the fields still failing after them (for the fallback log). */
         const calls: JsonResult<ReviewTextV2>[] = [];
         let remaining: FieldFailure[] = [];
+        // Langfuse (obs/langfuse.ts): null unless the keys are set. Recorded in memory, sent when the attempt ends.
+        const trace =
+          deps.tracing?.start(
+            {
+              name: "review-text",
+              tags: ["review-text"],
+              sessionId: `review-${loaded.gameRef}`,
+              userId: loaded.userRef,
+              flatten: true,
+              input: { gameRef: loaded.gameRef, color },
+              metadata: { job_id: String(ctx.job.id), attempt: ctx.job.attempts, prompt_version: REVIEW_PROMPT_VERSION },
+            },
+            llm.name,
+          ) ?? null;
 
         try {
           const outcome = await modelReview({
             ask: async (messages) => {
-              const r = await ask(ctx, deps, llm, messages, mockAnswer);
+              const r = await ask(ctx, deps, llm, messages, mockAnswer, trace);
               calls.push(r);
               cost += r.cost.microUsd;
               if (r.cost.source === "unknown") ctx.telemetry.captureException(new Error("coach.cost_unknown"), { kind: "REVIEW_TEXT", model: r.model });
@@ -1426,8 +1458,18 @@ export function reviewTextHandler(deps: ReviewTextDeps): JobHandler<"REVIEW_TEXT
             else if (!outcome.written) ctx.log.warn("review text not written", { reason: outcome.reason });
           }
           await announce(ctx, deps, loaded, w, { ms: ctx.clock.now() - started, regenerated });
+          void deps.tracing?.send(trace, {
+            output: { status: plan.status, source: plan.source, failedFields: plan.failedFields },
+            metadata: { status: plan.status, source: plan.source, regenerated, ...(fallbackReasons.length ? { fallback_reasons: [...new Set(fallbackReasons)].join(",").slice(0, 150) } : {}), ...(outcome.refused ? { refused: outcome.refused } : {}) },
+            ...(plan.status === "READY" ? {} : { level: "WARNING" as const, statusMessage: `status: ${plan.status}` }),
+          });
           return "done";
         } catch (error) {
+          void deps.tracing?.send(trace, {
+            metadata: { status: "RETRY", regenerated },
+            level: "ERROR",
+            statusMessage: error instanceof LlmError ? `upstream_${error.kind}` : error instanceof Error ? error.name : "error",
+          });
           // A paid call was made but the attempt fails (the regenerate call failed, the lease was lost, shutdown):
           // its cost still reaches the member's bg cost and the global breaker (D6), as the chat path charges every
           // call. No lock guard: the spend is this process's own, whoever holds the job now.

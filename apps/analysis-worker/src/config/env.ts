@@ -58,6 +58,8 @@ import {
 } from "@repo/contracts/internal/engine";
 import { MICRO_USD_PER_USD, reviewTextLimitsFromEnv, type ReviewTextLimits } from "@repo/contracts/limits";
 import { llmConfigFromEnv, OpenRouterConfigError, type WorkerLlmConfig } from "../llm";
+import { llmTraceConfigFromEnv, type LlmTraceConfig } from "@repo/contracts/internal/llm-trace";
+import { workerSentryRelease } from "../version";
 
 export type AppEnvName = "dev" | "production" | "test" | "local";
 export type LogLevel = "debug" | "info" | "warn" | "error";
@@ -434,6 +436,11 @@ export interface CoachSettings {
   reviewLlmText: boolean;
   /** The LLM transport (llm/index.ts); null while REVIEW_LLM_TEXT is off (no key or model needed then). */
   llm: WorkerLlmConfig | null;
+  /**
+   * Langfuse tracing of the review-text model calls (obs/langfuse.ts): set only with LANGFUSE_PUBLIC_KEY and
+   * LANGFUSE_SECRET_KEY both present, LANGFUSE_TRACING not `off`, and the OpenRouter provider (the mock is never traced).
+   */
+  langfuse: LlmTraceConfig | null;
   /** The breaker budget of tomorrow's `coach_spend_days` row (D6), in µUSD. `maxMicroUsd` null = no ceiling. */
   budget: { floorMicroUsd: number; perMemberMicroUsd: number; maxMicroUsd: number | null };
   /**
@@ -485,6 +492,7 @@ export function parseCoachSettings(raw: RawEnv, appEnv: AppEnvName): CoachSettin
   return {
     reviewLlmText,
     llm,
+    langfuse: llm?.provider === "openrouter" ? llmTraceConfigFromEnv(raw, { environment: appEnv, release: workerSentryRelease(raw) }) : null,
     budget: { floorMicroUsd, perMemberMicroUsd, maxMicroUsd },
     reviewTextLimits: reviewText.limits,
     interactive: {

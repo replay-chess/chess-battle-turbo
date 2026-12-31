@@ -40,6 +40,7 @@ import { createLogger, type Logger } from "./obs/log";
 import { InteractiveEngine, interactiveEngineFactory } from "./engine/interactive";
 import { engineAnalyseRoute } from "./http/routes/engine-analyse";
 import { createWorkerLlm, describeLlm } from "./llm";
+import { createLlmTracing } from "./obs/langfuse";
 import { configureReviewTextEnqueue } from "./pipeline/final-batch/p07-review-text";
 import { Metrics } from "./obs/metrics";
 import { noopTelemetry, sentryTelemetry, type Telemetry } from "./obs/telemetry";
@@ -247,6 +248,9 @@ export async function bootWorker(env: WorkerEnv, o: WorkerOverrides = {}): Promi
     if (coach.llm.baseUrlIgnored) log.warn("OPENROUTER_BASE_URL is ignored outside APP_ENV dev/test");
   }
   configureReviewTextEnqueue(coach.reviewLlmText, coach.reviewTextLimits);
+  // Langfuse (obs/langfuse.ts): null unless the keys are set and the provider is OpenRouter. Host and rate only.
+  const llmTracing = createLlmTracing(coach.langfuse);
+  if (coach.langfuse) log.info("review text tracing", { langfuse: coach.langfuse.baseUrl, sampleRate: coach.langfuse.sampleRate, environment: coach.langfuse.environment });
   // P10 (phase-10 plan §7.8-7.10): the account and notification kinds; names and states only, never a secret.
   log.info("account jobs", describeAccount(env.account));
   // P13 (phase-13 plan §7.6): the nightly BACKUP; names and states only.
@@ -270,6 +274,7 @@ export async function bootWorker(env: WorkerEnv, o: WorkerOverrides = {}): Promi
         llmEnabled: coach.reviewLlmText,
         budgetFloorMicroUsd: coach.budget.floorMicroUsd,
         limits: coach.reviewTextLimits,
+        tracing: llmTracing,
       },
       // P10-WP4: the worker → web calls (INT-P2/P3, and INT-P1 for WP5) sign with the worker's own ring (kid `wk`).
       account: {
@@ -449,6 +454,7 @@ export async function bootWorker(env: WorkerEnv, o: WorkerOverrides = {}): Promi
       await batch.flushAll().catch((error: unknown) => log.warn("analysis:batch flush on stop failed", { error }));
       await mistakesAdded.flushAll().catch((error: unknown) => log.warn("mistakes:added flush on stop failed", { error }));
       await events.shutdown(2_000);
+      await llmTracing?.flush(2_000);
       await interactive.stop().catch((error: unknown) => log.warn("interactive engine stop failed", { error }));
       await engine.stop().catch((error: unknown) => log.warn("engine stop failed", { error }));
       evalCache?.close();
