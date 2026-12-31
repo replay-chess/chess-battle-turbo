@@ -8,7 +8,7 @@ import { parseCoachSettings } from "../config/env";
 import { LlmError, type JsonResult } from "../llm";
 import { createLlmTracing, recordReviewCall } from "./langfuse";
 
-const CONFIG: LlmTraceConfig = { publicKey: "pk-lf-test", secretKey: "sk-lf-test", baseUrl: "http://127.0.0.1:9", sampleRate: 1, environment: "test", release: "analysis-worker@test" };
+const CONFIG: LlmTraceConfig = { publicKey: "pk-lf-test", secretKey: "sk-lf-test", baseUrl: "http://127.0.0.1:9", sampleRate: 1, environment: "test", release: "worker@test" };
 const START = { name: "review-text", tags: ["review-text"], sessionId: "review-g_abc", userId: "cuser000000000000000000001", flatten: true, input: { gameRef: "g_abc", color: "w" } };
 
 function result(over: Partial<JsonResult<unknown>> = {}): JsonResult<unknown> {
@@ -57,7 +57,7 @@ describe("worker LLM tracing", () => {
     assert.equal(parseCoachSettings({ ...openrouter }, "dev").langfuse, null, "no keys");
     assert.equal(parseCoachSettings({ ...openrouter, ...keys, LANGFUSE_TRACING: "off" }, "dev").langfuse, null);
     const on = parseCoachSettings({ ...openrouter, ...keys, RELEASE_TAG: "abc123" }, "production").langfuse;
-    assert.deepEqual(on, { publicKey: "pk-lf-test", secretKey: "sk-lf-test", baseUrl: "https://us.cloud.langfuse.com", sampleRate: 1, environment: "production", release: "analysis-worker@abc123" });
+    assert.deepEqual(on, { publicKey: "pk-lf-test", secretKey: "sk-lf-test", baseUrl: "https://us.cloud.langfuse.com", sampleRate: 1, environment: "production", release: "worker@abc123" });
   });
 
   it("the mock provider is never traced, and a trace outside the sample is not recorded", () => {

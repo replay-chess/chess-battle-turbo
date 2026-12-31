@@ -407,7 +407,7 @@ const MAIN_ENTRIES: readonly EnvEntry[] = [
   // Sentry (one name per service env file, R-09)
   pub("NEXT_PUBLIC_SENTRY_DSN", ["web"], "Sentry project replay-chess-web", { req: ["web"] }),
   pub("SENTRY_DSN", ["socket", "worker"], "Sentry replay-chess-websocket (socket box) / replay-chess-worker (worker VM)", { req: ["socket", "worker"] }),
-  pub("RELEASE_TAG", ["socket", "worker"], "the deployed image tag, written by deploy-oci.yml into the bundle .env; the Sentry release websocket@<tag> / analysis-worker@<tag> (never set by hand)", { turbo: false }),
+  pub("RELEASE_TAG", ["socket", "worker"], "the deployed image tag, written by deploy-oci.yml into the bundle .env; the Sentry release websocket@<tag> / worker@<tag> (never set by hand)", { turbo: false }),
   sec("SENTRY_AUTH_TOKEN", ["web", "launch", "ci"], "Sentry org token for source maps and releases (Vercel build, GitHub production env)", { req: ["web"] }),
 
   // Ops and system (P11)
