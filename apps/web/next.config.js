@@ -108,6 +108,12 @@ const nextConfig = {
     // b7bea71, 2026-12-04), as it had in lint and type-check before. Next's webpack memory optimisations trade a little
     // compile time for a lower peak; the output is the same, so only the Vercel build opts in.
     ...(process.env.VERCEL === "1" && { webpackMemoryOptimizations: true }),
+    // With source maps on (SENTRY_AUTH_TOKEN set), five Vercel builds were killed for memory on 2026-12-25: without a
+    // build worker the server, edge and client compiles run one after another in a single process and their memory
+    // adds up. Next turns the worker off whenever a custom `webpack` function exists (this file has one), so it is
+    // turned back on here: each compile then runs in its own process and gives its memory back when it ends. Same
+    // output; only the Vercel build opts in.
+    ...(process.env.VERCEL === "1" && { webpackBuildWorker: true }),
   },
   // PostHog is proxied through /ingest so ad blockers don't drop events
   // (https://posthog.com/docs/advanced/proxy/nextjs)
