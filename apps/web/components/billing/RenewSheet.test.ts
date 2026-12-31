@@ -89,3 +89,27 @@ describe("RenewSheet", () => {
     assert.equal(mod.DEFAULT_RENEW_PRICE_LABEL, "$5 / month");
   });
 });
+
+// fix-r28: the sheet's four events (they had a schema and no call site).
+describe("RenewSheet events (fix-r28)", () => {
+  it("the primary action: a failed payment is the payment update, everything else the renew call to action", async () => {
+    const { parseEvent } = await import("@repo/analytics");
+    assert.deepEqual(mod.renewPrimaryEvent("payment_failed"), { name: "renew_option_clicked", props: { option: "update_payment" } });
+    for (const reason of ["trial_used", "expired", "trial_available", "paused"] as const) {
+      assert.deepEqual(mod.renewPrimaryEvent(reason), { name: "renew_cta_clicked", props: { plan: "monthly" } });
+    }
+    for (const reason of ["payment_failed", "expired"] as const) {
+      const e = mod.renewPrimaryEvent(reason);
+      assert.equal(parseEvent(e.name, e.props).ok, true);
+    }
+    assert.equal(parseEvent("renew_sheet_opened", { from: "coach", payment_first: false }).ok, true);
+    assert.equal(parseEvent("renew_sheet_dismissed", { method: "not_now" }).ok, true);
+  });
+
+  it("the coach's sheet names itself and marks Not now as the dismissal", async () => {
+    const { readFileSync } = await import("node:fs");
+    const src = readFileSync(new URL("../../features/coach/CoachPanel.tsx", import.meta.url), "utf8");
+    assert.match(src, /from="coach"/);
+    assert.match(src, /testId: "renew-not-now", dismiss: "not_now"/);
+  });
+});

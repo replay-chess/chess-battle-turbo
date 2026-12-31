@@ -38,9 +38,10 @@ import { NOT_NOW_SUBLABEL, RenewSheet, RenewSheetIcons } from "@/components/bill
 |---|---|---|---|
 | `reason` | `SubscriptionReason` (`@repo/contracts/http/codes`) | required | From the 402 body's `details.reason` (`ApiError.reason`). Picks the copy and the target. |
 | `redirectUrl` | `string` | required | Where the paywall page returns to after checkout. Same-site paths only: `paywallUrlFor()` drops anything else. |
-| `secondary` | `{ label, sublabel?, onSelect, icon?, testId? }[]` | `[]` | Rows under the primary action, in order. `icon` is decorative (18 px, `aria-hidden`). |
+| `secondary` | `{ label, sublabel?, onSelect, icon?, testId?, dismiss? }[]` | `[]` | Rows under the primary action, in order. `icon` is decorative (18 px, `aria-hidden`). `dismiss` (`"not_now"`, `"close"`, `"esc"`, `"scrim"`) marks a row that closes the sheet: with `from` set it sends `renew_sheet_dismissed`. |
 | `priceLabel` | `string` | `DEFAULT_RENEW_PRICE_LABEL` (`"$5 / month"`, from `BILLING_PLANS.monthly` in `lib/billing/plans.ts`; yearly is `"$50 / year"`, lifetime `$200` once) | Pass the member's own plan when known (P10 membership data). |
 | `onPrimary` | `() => void` | — | Runs before the primary link navigates (telemetry). |
+| `from` | `"play" \| "coach" \| "api_402" \| "dev"` | — | The screen that opened the sheet. With it the sheet sends `renew_sheet_opened {from, payment_first}` once, and on the primary action `renew_cta_clicked {plan: "monthly"}` (or `renew_option_clicked {option: "update_payment"}` for a failed payment). Absent: no event. |
 | `autoFocus` | `boolean` | `true` | Moves focus to the heading when the sheet appears. |
 | `grab` | `boolean` | `true` | The decorative grab handle the boards draw. |
 | `className` | `string` | — | Layout of the host (padding, width). |

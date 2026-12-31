@@ -754,7 +754,7 @@ async function replayResponse(
   ctx.after(() =>
     captureCoachServerEvent(
       "coach_answer_completed",
-      completedProps({ ...emptyOutcome(), status: "complete", verified: answer.verified, replay: true, sentences: shown.length, latencyMs: Math.round(deps.perf() - started) }, question, quota),
+      completedProps({ ...emptyOutcome(), status: "complete", verified: answer.verified, replay: true, sentences: shown.length, latencyMs: Math.round(deps.perf() - started) }, question, quota, ctx.viewer),
       ctx.viewer.ref,
     ),
   );
@@ -804,8 +804,15 @@ const RULES = new Set(["V1", "V2", "V3", "V4", "V5", "V6", "V7", "V8", "V9", "V1
 type VerifyRule = "V1" | "V2" | "V3" | "V4" | "V5" | "V6" | "V7" | "V8" | "V9" | "V10" | "V11" | "V12" | "V13" | "V14";
 const rulesOf = (rules: readonly string[]) => [...new Set(rules)].filter((r): r is VerifyRule => RULES.has(r));
 
-function completedProps(o: AnswerOutcome, q: Question, quota: QuotaResult) {
+/** fix-r28: `coach_answer_completed.member_state` (free | trial | member), so the coach's cost splits by it. */
+function memberStateOf(viewer: Pick<Viewer, "entitlement">): "free" | "trial" | "member" {
+  if (!viewer.entitlement.entitled) return "free";
+  return viewer.entitlement.trial.active ? "trial" : "member";
+}
+
+function completedProps(o: AnswerOutcome, q: Question, quota: QuotaResult, viewer?: Pick<Viewer, "entitlement">) {
   return {
+    ...(viewer ? { member_state: memberStateOf(viewer) } : {}),
     kind: q.kind,
     scope: q.scope,
     status: o.status,
@@ -1936,7 +1943,7 @@ export async function answerTelemetry(o: AnswerOutcome, q: Question, quota: Quot
   for (const t of o.tools) coachDistribution("coach.tool_ms", t.ms, { tool: t.tool, cached: String(t.cached) });
   for (const r of rulesOf(o.failedRules)) coachCount("coach.verify_fail", { rule: r });
   if (o.fallbackReason) coachCount("coach.fallback", { reason: o.fallbackReason });
-  await captureCoachServerEvent("coach_answer_completed", completedProps(o, q, quota), viewer.ref);
+  await captureCoachServerEvent("coach_answer_completed", completedProps(o, q, quota, viewer), viewer.ref);
   for (const f of o.failedAttempts) {
     const rules = rulesOf(f.rules);
     if (rules.length > 0) await captureCoachServerEvent("coach_verification_failed", { rules, attempt: f.attempt, kind: q.kind }, viewer.ref);

@@ -10,7 +10,9 @@
 //   4. the first paid period (trial → paid, or a paid first subscription): release the analysis backlog
 //      (`@repo/db/import-backlog`, idempotent) + `subscription_activated`;
 //   5. entitled → not entitled: `membershipEndedAt = eventTime` (nothing is cancelled; the worker parks runs);
-//   6. entitled: `pendingCheckout* = NULL`.
+//   6. entitled: `pendingCheckout* = NULL`;
+//   7. (fix-r28) PostHog: `entitlement_changed` with the person properties plan / plan_interval / member_state; on a
+//      lapse also `membership_ended`; with the backlog release one `analysis_batch_queued`.
 //
 // Every step is independent and idempotent: a failure is logged and the next step still runs (the fan-out never
 // throws, it runs after the response). Re-running the whole fan-out for the same change is harmless: the release only
@@ -55,7 +57,19 @@ export type FanoutStep =
   | "backlog"
   | "subscription_activated"
   | "membership_ended"
-  | "clear_pending";
+  | "clear_pending"
+  // fix-r28 (only with the optional `track` dependency): the analytics events of the fan-out.
+  | "membership_ended_event"
+  | "backlog_event"
+  | "entitlement_changed";
+
+/** fix-r28: the fan-out's newer analytics events (each registered in @repo/analytics and consent-exempt). */
+export type FanoutTrack = (
+  event: "membership_ended" | "entitlement_changed" | "analysis_batch_queued",
+  props: Record<string, string | number | boolean>,
+  distinctId: string,
+  person?: { set?: Record<string, string | number | boolean> },
+) => Promise<void>;
 
 export interface FanoutDeps {
   readUser(userId: bigint): Promise<FanoutUser | null>;
@@ -71,7 +85,7 @@ export interface FanoutDeps {
   clearPendingCheckout(userId: bigint): Promise<void>;
   capture(
     event: "trial_started" | "subscription_activated",
-    props: { plan_interval?: "month" | "year"; plan?: "monthly" | "yearly" | "lifetime"; source: EventSource },
+    props: { plan_interval?: "month" | "year"; plan: "monthly" | "yearly" | "lifetime"; source: EventSource },
     distinctId: string,
   ): Promise<void>;
   /** The wire Entitlement for the emit (membership.ts entitlementOf with the env's paywall switch). */
@@ -80,6 +94,11 @@ export interface FanoutDeps {
   now(): Date;
   /** The stored entitlement summary (the payment-failure emit carries the current state). */
   readSummary(userId: bigint): Promise<EntitlementSummary | null>;
+  /**
+   * fix-r28: `membership_ended`, `entitlement_changed` (with the person properties) and the backlog's
+   * `analysis_batch_queued`. Optional: without it (a unit test's fakes) none of the three is sent and no step is added.
+   */
+  track?: FanoutTrack;
 }
 
 type EventSource = "pricing" | "onboarding" | "paywall" | "renew" | "unknown";
@@ -137,10 +156,31 @@ function intervalOf(s: EntitlementSummary): "month" | "year" {
   return s.interval === "year" ? "year" : "month";
 }
 
-/** The event's plan props: a lifetime purchase has a plan but no interval. */
-function planProps(s: EntitlementSummary): { plan_interval?: "month" | "year"; plan?: "monthly" | "yearly" | "lifetime" } {
+/**
+ * The event's plan props: a lifetime purchase has a plan but no interval.
+ * fix-r28: `plan` is always sent. It used to be left out when the summary's `planKey` was null, which is every
+ * subscription whose provider product id is not in this build's catalogue (a sandbox product on dev, a product created
+ * after the build), and `trial_started` never sent it at all. The plan then follows the billing interval, which the
+ * subscription always has: a yearly interval is the yearly plan, anything else the monthly one.
+ */
+export function planProps(s: EntitlementSummary): { plan_interval?: "month" | "year"; plan: "monthly" | "yearly" | "lifetime" } {
   if (s.planKey === "lifetime") return { plan: "lifetime" };
-  return { plan_interval: intervalOf(s), ...(s.planKey === "monthly" || s.planKey === "yearly" ? { plan: s.planKey } : {}) };
+  const interval = intervalOf(s);
+  return { plan_interval: interval, plan: s.planKey === "monthly" || s.planKey === "yearly" ? s.planKey : interval === "year" ? "yearly" : "monthly" };
+}
+
+/**
+ * fix-r28: the person properties of an entitlement (`$set` on `entitlement_changed`): `member_state` free | trial |
+ * member, the plan and its interval, `none` where there is none (not entitled; lifetime has no interval).
+ */
+export function personEntitlementProps(s: EntitlementSummary): {
+  member_state: "free" | "trial" | "member";
+  plan: "monthly" | "yearly" | "lifetime" | "none";
+  plan_interval: "month" | "year" | "none";
+} {
+  if (!s.entitled) return { member_state: "free", plan: "none", plan_interval: "none" };
+  const p = planProps(s);
+  return { member_state: s.trial.active ? "trial" : "member", plan: p.plan, plan_interval: p.plan_interval ?? "none" };
 }
 
 /** The fan-out. Never throws; returns the steps that ran (and failed) for logs and tests. */
@@ -196,26 +236,57 @@ export async function onEntitlementApplied(
   if (plan.firstTrial) {
     await step("ledger", () => d.recordLedger({ email: u.email, handles: u.handles, firstTrialAt: u.trialStartedAt }));
     await step("trial_started", () =>
-      d.capture("trial_started", { plan_interval: intervalOf(input.after), source: eventSource(u.lastCheckoutSource) }, input.userRef),
+      d.capture("trial_started", { ...planProps(input.after), source: eventSource(u.lastCheckoutSource) }, input.userRef),
     );
   }
 
   // 4. The analysis backlog waits for the first charge (D4-09, 8.9).
   if (plan.firstPaid) {
+    let backlogGames = 0;
     await step("backlog", async () => {
       const released = await d.releaseBacklog(input.userId);
+      backlogGames = released.queued;
       d.log("info", "[billing] import backlog released", { user: String(input.userId), games: released.queued, slices: released.slices });
     });
+    // fix-r28: one event for the whole batch of analysis jobs the release queued (its games come from every linked
+    // account, so the source is `mixed`); the per-game `analysis_queued` events stay as they are.
+    const track = d.track;
+    if (track && backlogGames > 0) {
+      await step("backlog_event", () =>
+        track("analysis_batch_queued", { source: "mixed", count: Math.min(backlogGames, 10_000), reason: "backlog_release" }, input.userRef),
+      );
+    }
     await step("subscription_activated", () =>
       d.capture("subscription_activated", { ...planProps(input.after), source: eventSource(u.lastCheckoutSource) }, input.userRef),
     );
   }
 
   // 5. Lapse: remember when (a later return is a "returning member"); nothing is cancelled.
-  if (plan.lostEntitlement) await step("membership_ended", () => d.setMembershipEnded(input.userId, input.eventTime));
+  if (plan.lostEntitlement) {
+    await step("membership_ended", () => d.setMembershipEnded(input.userId, input.eventTime));
+    // fix-r28: the churn event (the plan that ended; `was_trial`: it never reached a paid period). No amounts.
+    const track = d.track;
+    const before = input.before;
+    if (track && before) {
+      await step("membership_ended_event", () => {
+        const ended = before.planKey === null && before.interval === null ? { plan: "unknown" as const } : planProps(before);
+        return track("membership_ended", { ...ended, was_trial: !isPaidPeriod(before) }, input.userRef);
+      });
+    }
+  }
 
   // 6. The pending checkout is done.
   if (input.after.entitled) await step("clear_pending", () => d.clearPendingCheckout(input.userId));
+
+  // 7. fix-r28: the person's plan, interval and member state in PostHog (`$set`), on every applied change, a lapse
+  //    included (`free` / `none`), so funnels and retention can be split by them.
+  const track = d.track;
+  if (track) {
+    await step("entitlement_changed", () => {
+      const person = personEntitlementProps(input.after);
+      return track("entitlement_changed", person, input.userRef, { set: person });
+    });
+  }
 
   return { ran, failed };
 }
@@ -378,7 +449,12 @@ async function defaultFanoutDeps(): Promise<FanoutDeps> {
     },
     async capture(event, props, distinctId) {
       const { captureBillingServerEvent } = await import("./server-events");
-      await captureBillingServerEvent(event, props, distinctId);
+      // `trial_started` needs an interval and always has one (lifetime never trials); a wrong set is dropped by the helper.
+      await captureBillingServerEvent(event, props as never, distinctId);
+    },
+    async track(event, props, distinctId, person) {
+      const { captureServerEvent } = await import("@/lib/analytics/server-capture");
+      await captureServerEvent(event, props as never, distinctId, person);
     },
     toWire(after, user, now) {
       return wireEntitlement(after, user, now);

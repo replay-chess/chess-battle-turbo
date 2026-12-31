@@ -83,6 +83,13 @@ export const POST = behindSwitch(
     if (fresh && !fresh.spam) {
       const id = fresh.id;
       ctx.after(() => deps.deliver(id));
+      // fix-r28: `contact_received`: a stored message (never a replay or a honeypot row). The topic and whether the
+      // sender was signed in; never the text, the email or the name. A signed-out sender has no person behind it.
+      const topic = ctx.body.topic;
+      ctx.after(async () => {
+        const { ANONYMOUS_DISTINCT_ID, captureServerEvent } = await import("@/lib/analytics/server-capture");
+        await captureServerEvent("contact_received", { topic, signed_in: viewer !== null }, viewer ? viewer.ref : ANONYMOUS_DISTINCT_ID, { anonymous: viewer === null });
+      });
     }
     return respondWith(out.body, {
       status: 202,

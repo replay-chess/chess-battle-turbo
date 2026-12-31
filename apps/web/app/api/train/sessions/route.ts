@@ -4,6 +4,7 @@
 // hourly session limit (30) and the daily puzzle fair use (400) are counted by the service from their source rows
 // (429 `rate_limited` with `details.reason` and `Retry-After`); a puzzle shard that is down is 502.
 import { trainEndpoints } from "@repo/contracts/http/registry";
+import { captureServerEvent } from "@/lib/analytics/server-capture";
 import { IDEMPOTENCY_REPLAYED_HEADER, readIdempotencyKey, requestHash, withIdempotency } from "@/lib/api/idempotency";
 import { getRouteDeps } from "@/lib/api/context";
 import { respondWith } from "@/lib/api/respond";
@@ -30,6 +31,12 @@ export const POST = route(trainEndpoints.sessionCreate, async (ctx) => {
       return { status: opened.created ? 201 : 200, body: opened.payload };
     },
   );
+  // fix-r28: `train_session_created`, the server-side count of training sessions by kind (the client's events need
+  // analytics consent). Only for a session this request created: never the reused ACTIVE one (200) or a replayed key.
+  if (out.status === 201 && !out.replayed) {
+    const kind = out.body.kind;
+    ctx.after(() => captureServerEvent("train_session_created", { kind }, viewer.ref));
+  }
   return respondWith(out.body, {
     status: out.status === 201 ? 201 : 200,
     ...(out.status === 201 ? { location: `/api/train/sessions/${out.body.ref}` } : {}),

@@ -21,11 +21,27 @@ export function memberStateOf(entitlement: { member: boolean; trial: { active: b
   return entitlement.member ? "member" : "none";
 }
 
-/** Identifies (ref) or resets (null) the PostHog client; a no-op until analytics is allowed and the client loads. */
+/**
+ * fix-r28: the PERSON property `member_state` of a viewer: free | trial | member, the values the server sets on
+ * `entitlement_changed` (lib/billing/fanout.ts). Unknown (the entitlement has not loaded) → null: nothing is set.
+ */
+export function personMemberState(memberState: MemberState): "free" | "trial" | "member" | null {
+  if (memberState === "trial" || memberState === "member") return memberState;
+  return memberState === "none" ? "free" : null;
+}
+
+/**
+ * Identifies (ref) or resets (null) the PostHog client; a no-op until analytics is allowed and the client loads.
+ * fix-r28: `identify` also sets the person property `member_state` (the super property of the same name only tags
+ * this browser's events; the person property lets every event of the person, server ones included, be split by it).
+ */
 export function identifyViewer(ref: string | null, memberState: MemberState = "unknown"): void {
   withPosthog((posthog) => {
     if (ref) {
-      if (posthog.get_distinct_id() !== ref) posthog.identify(ref);
+      const state = personMemberState(memberState);
+      const person = state ? { member_state: state } : undefined;
+      if (posthog.get_distinct_id() !== ref) posthog.identify(ref, person);
+      else if (person) posthog.setPersonProperties(person);
       posthog.register({ signed_in: true, member_state: memberState });
     } else {
       if (posthog._isIdentified()) posthog.reset();

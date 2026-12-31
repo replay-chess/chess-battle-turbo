@@ -6,6 +6,7 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { CompleteView, type CompleteLinks } from "@/features/review/complete/CompleteView";
+import { CompleteViewed } from "@/features/review/complete/CompleteViewed";
 import { reviewGate } from "@/features/review/gate.server";
 import { reviewPath, reviewSharePath } from "@/features/review/paths";
 import { ApiError } from "@/lib/api/api-error";
@@ -37,5 +38,11 @@ export default async function ReviewCompletePage({ params }: { params: Promise<{
     // would be sent to the paywall).
     coach: flags.coach && viewer.entitlement.member ? coachGamePath(ref, { from: "complete" }) : null,
   };
-  return <CompleteView view={view} links={links} />;
+  return (
+    <>
+      {/* fix-r28: `review_complete_viewed` (the page itself has no client code that could report the view). */}
+      <CompleteViewed moments={view.moments.length} found={view.found} />
+      <CompleteView view={view} links={links} />
+    </>
+  );
 }

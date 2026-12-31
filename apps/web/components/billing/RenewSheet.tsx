@@ -12,6 +12,7 @@ import { useEffect, useId, useRef, type ReactNode } from "react";
 import type { SubscriptionReason } from "@repo/contracts/http/codes";
 import { buttonVariants } from "@/components/ui/button";
 import { paywallUrlFor } from "@/lib/auth/membership";
+import { track } from "@/lib/analytics/track";
 import { useFlag } from "@/lib/flags/client";
 import { BILLING_PLANS, formatPrice } from "@/lib/billing/plans";
 import { TRIAL_DAYS } from "@/lib/billing/trial-rules";
@@ -91,7 +92,23 @@ export type RenewSheetSecondary = {
   icon?: ReactNode;
   /** `data-testid` of the row (the coach: `renew-engine-line`, `renew-not-now`). */
   testId?: string;
+  /** fix-r28: this row closes the sheet; with `from` set it sends `renew_sheet_dismissed {method}` ("Not now": `not_now`). */
+  dismiss?: RenewDismissMethod;
 };
+
+/** Where the sheet was opened (`renew_sheet_opened.from`, the registry's RENEW_SHEET_FROM). */
+export type RenewSheetFrom = "play" | "coach" | "api_402" | "dev";
+/** How it was closed (`renew_sheet_dismissed.method`, the registry's RENEW_DISMISS_METHODS). */
+export type RenewDismissMethod = "esc" | "scrim" | "not_now" | "close";
+
+/**
+ * fix-r28: the sheet's four events had a schema but no call site. What the primary action reports: a failed payment
+ * goes to the payment update (`renew_option_clicked {option: "update_payment"}`); every other reason is the renew /
+ * trial call to action, which names the default plan the button shows (`renew_cta_clicked {plan: "monthly"}`).
+ */
+export function renewPrimaryEvent(reason: SubscriptionReason): { name: "renew_option_clicked"; props: { option: "update_payment" } } | { name: "renew_cta_clicked"; props: { plan: "monthly" } } {
+  return reason === "payment_failed" ? { name: "renew_option_clicked", props: { option: "update_payment" } } : { name: "renew_cta_clicked", props: { plan: "monthly" } };
+}
 
 export type RenewSheetProps = {
   /** From the 402 body's `details.reason`. */
@@ -104,6 +121,12 @@ export type RenewSheetProps = {
   priceLabel?: string;
   /** Runs before the primary link navigates (telemetry). */
   onPrimary?: () => void;
+  /**
+   * fix-r28: the screen that opened the sheet. With it the sheet sends `renew_sheet_opened` once when it appears,
+   * `renew_cta_clicked` / `renew_option_clicked` on the primary action and `renew_sheet_dismissed` for a row that has
+   * `dismiss`. Absent (the default): no event, as before (the `/dev` demos).
+   */
+  from?: RenewSheetFrom;
   /** Move focus to the heading when the sheet appears. Default true. */
   autoFocus?: boolean;
   /** The decorative grab handle of the phone sheet. Default true (the boards draw it on every device). */
@@ -137,6 +160,7 @@ export function RenewSheet({
   secondary = [],
   priceLabel = DEFAULT_RENEW_PRICE_LABEL,
   onPrimary,
+  from,
   autoFocus = true,
   grab = true,
   className,
@@ -150,6 +174,22 @@ export function RenewSheet({
   useEffect(() => {
     if (autoFocus) headingRef.current?.focus({ preventScroll: true });
   }, [autoFocus]);
+
+  // fix-r28: once per appearance of the sheet (a change of `reason` while it is open is the same sheet).
+  const opened = useRef(false);
+  useEffect(() => {
+    if (!from || opened.current) return;
+    opened.current = true;
+    track("renew_sheet_opened", { from, payment_first: reason === "payment_failed" });
+  }, [from, reason]);
+  const primaryClicked = () => {
+    if (from) {
+      const e = renewPrimaryEvent(reason);
+      if (e.name === "renew_cta_clicked") track(e.name, e.props);
+      else track(e.name, e.props);
+    }
+    onPrimary?.();
+  };
 
   const primaryClass = cn(buttonVariants({ variant: "primary", size: "lg", block: true }), "h-auto whitespace-normal py-2 text-center");
 
@@ -171,11 +211,11 @@ export function RenewSheet({
       </h2>
       <p className="m-0 text-sm text-cb-text/70">{copy.body}</p>
       {href === CUSTOMER_PORTAL_PATH ? (
-        <a href={href} className={primaryClass} data-testid="renew-primary" onClick={onPrimary}>
+        <a href={href} className={primaryClass} data-testid="renew-primary" onClick={primaryClicked}>
           {copy.primary}
         </a>
       ) : (
-        <Link href={href} prefetch={false} className={primaryClass} data-testid="renew-primary" onClick={onPrimary}>
+        <Link href={href} prefetch={false} className={primaryClass} data-testid="renew-primary" onClick={primaryClicked}>
           {copy.primary}
         </Link>
       )}
@@ -185,7 +225,10 @@ export function RenewSheet({
             <button
               key={row.label}
               type="button"
-              onClick={row.onSelect}
+              onClick={() => {
+                if (from && row.dismiss) track("renew_sheet_dismissed", { method: row.dismiss });
+                row.onSelect();
+              }}
               data-testid={row.testId}
               className={cn(
                 "flex min-h-13 w-full cursor-pointer items-center gap-3 border-0 border-b border-solid border-cb-border bg-transparent px-3.5 py-1.5 text-left text-body text-cb-text transition-colors duration-150 hover:bg-cb-fill focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-cb-accent",

@@ -6,6 +6,7 @@
 // sets the 120 s `rc_act` bridge cookie (WP-F's lib/onboarding/claim-cookie.ts) so middleware lets the member through
 // before Clerk's session token carries `md.entitled`.
 import { activationEndpoints } from "@repo/contracts/http/registry";
+import { captureServerEvent } from "@/lib/analytics/server-capture";
 import { getRouteDeps } from "@/lib/api/context";
 import { respondWith } from "@/lib/api/respond";
 import { route } from "@/lib/api/route";
@@ -22,6 +23,12 @@ export const GET = route(activationEndpoints.activation, async (ctx) => {
   const result = await resolveActivation(viewer, ctx.query, { provider: true, now: ctx.now });
   deps.telemetry.setTag("provider_called", result.providerCalled ? "yes" : "no");
   if (result.via === "self_heal") deps.telemetry.distribution("activation.waited_ms", result.data.waitedMs, { via: "self_heal" });
+  // fix-r28: `billing_refreshed` (it had a schema and no call site): only for a poll that read the provider. The
+  // self-heal applied what it read (`changed`); any other answer after a provider read left the row as it was.
+  if (result.providerCalled) {
+    const refreshed = result.via === "self_heal" ? ("changed" as const) : ("unchanged" as const);
+    ctx.after(() => captureServerEvent("billing_refreshed", { result: refreshed, source: "activation" }, viewer.ref));
+  }
   if (result.data.state !== "active") return result.data;
 
   // The same refresh path as POST /api/billing/refresh (plan 7.5.2): an active answer syncs the Clerk claims after

@@ -9,7 +9,24 @@ import { getRouteDeps } from "@/lib/api/context";
 import { rawDb } from "@/lib/games/snapshot.server";
 import { kickImports } from "@/lib/jobs/import";
 import { legacyProfileColumns, type LinkEffect } from "./link-service";
-import { captureAccountsServerEvent } from "./telemetry";
+import { captureAccountsServerEvent, linkedProvidersPerson } from "./telemetry";
+
+/**
+ * fix-r28: the providers the member has linked right now (after the link or unlink committed), for the person property
+ * `linked_providers`. One indexed read inside after(); a failed read sends the event without the person property.
+ */
+async function linkedProvidersOf(userId: bigint): Promise<string[] | null> {
+  try {
+    const { prisma } = await import("@/lib/prisma");
+    const rows = await prisma.$queryRawUnsafe<{ provider: string }[]>(
+      `SELECT DISTINCT lower(provider::text) AS provider FROM linked_accounts WHERE "userId" = $1`,
+      userId,
+    );
+    return rows.map((r) => r.provider);
+  } catch {
+    return null;
+  }
+}
 
 export type EffectContext = { viewer: Pick<Viewer, "id" | "ref">; requestId: string; now: Date };
 
@@ -72,9 +89,11 @@ async function runOne(effect: LinkEffect, ctx: EffectContext): Promise<void> {
     case "revalidate":
       await revalidate(effect.tag);
       return;
-    case "event":
-      await captureAccountsServerEvent(effect.name, effect.props, ctx.viewer.ref);
+    case "event": {
+      const providers = await linkedProvidersOf(ctx.viewer.id);
+      await captureAccountsServerEvent(effect.name, effect.props, ctx.viewer.ref, providers ? linkedProvidersPerson(providers) : undefined);
       return;
+    }
     case "seed_ratings": {
       const [{ prisma }, { seedPlayerRatings }] = await Promise.all([
         import("@/lib/prisma"),
