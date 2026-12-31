@@ -6,6 +6,7 @@
 import "server-only";
 import type { NextRequest } from "next/server";
 import { getRouteDeps } from "@/lib/api/context";
+import { REQUEST_ID_HEADER, requestIdFrom } from "@/lib/api/request-id";
 import { accountV3For } from "@/lib/services/profile";
 
 type Handler = (req: NextRequest, rc: { params: Promise<unknown> }) => Promise<Response>;
@@ -23,11 +24,30 @@ export async function accountV3ForRequest(): Promise<boolean> {
 }
 
 /**
+ * The legacy answer with the request's id on it. These paths are registered route() endpoints, and every answer of one
+ * carries `x-request-id` (lib/api/README.md step 1; the authz walker checks it over HTTP): with the flag off the legacy
+ * handler answered without it, so a support lookup had nothing to go on. Status and body stay the legacy handler's.
+ */
+function withRequestId(req: NextRequest, res: Response): Response {
+  if (res.headers.get(REQUEST_ID_HEADER)) return res;
+  const requestId = requestIdFrom(req.headers);
+  try {
+    res.headers.set(REQUEST_ID_HEADER, requestId);
+    return res;
+  } catch {
+    // Immutable headers (a Response.redirect()): the same answer, rebuilt with the header.
+    const headers = new Headers(res.headers);
+    headers.set(REQUEST_ID_HEADER, requestId);
+    return new Response(res.body, { status: res.status, statusText: res.statusText, headers });
+  }
+}
+
+/**
  * One exported method that is the P10 route() handler when the flag is on and the legacy handler when it is off. The
  * P10 handler stays reachable as `.v3`, so the generated contract matrix (test/api/contract.test.ts) runs the flag-on
  * contract of these routes like every other route() handler.
  */
 export function withAccountV3<P extends Handler>(p10: P, legacy: Handler): Handler & { v3: P } {
-  const handler: Handler = async (req, rc) => ((await accountV3ForRequest()) ? p10(req, rc) : legacy(req, rc));
+  const handler: Handler = async (req, rc) => ((await accountV3ForRequest()) ? p10(req, rc) : withRequestId(req, await legacy(req, rc)));
   return Object.assign(handler, { v3: p10 });
 }
