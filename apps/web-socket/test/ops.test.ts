@@ -70,7 +70,9 @@ describe("metrics aggregation", () => {
     assert.equal(get("ws.move_latency_ms.p50")![1], 50);
     assert.equal(get("ws.move_latency_ms.p99")![1], 99);
     assert.equal(get("ws.loop_lag_ms.p99")![1], 7);
-    assert.equal(get("ws.games")![2].phase, "playing");
+    // fix-r27: every known phase is sent, zero when it has no game.
+    const games = Object.fromEntries(out.filter((o) => o[0] === "ws.games").map((o) => [o[2].phase, o[1]]));
+    assert.deepEqual(games, { waiting: 0, study: 0, first_move: 0, playing: 2, ended: 0, frozen: 0 });
     assert.equal(get("ws.outbox.oldest_ms")![1], 500);
     out.length = 0;
     push.pushNow();

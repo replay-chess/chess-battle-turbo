@@ -11,6 +11,7 @@ import { createLogger } from "./obs/logger";
 import { AggregatingMetrics } from "./obs/metrics";
 import { createPostHogTelemetry } from "./obs/posthog";
 import { flushSentry, reportError, reportWarning, sentryMetricsSink, forwardLog } from "./obs/sentry";
+import { startWebHealth } from "./obs/web-health";
 import { DRAIN_BUDGET_MS } from "./persist/drain";
 import { restoreNotice } from "./system/notice";
 
@@ -85,6 +86,8 @@ async function main(): Promise<void> {
     // P12 (interface check D-E): the arena engine boots only with TOURNAMENT_ENGINE=on.
     tournamentEngine: env.tournaments.engine ? "on" : "off",
   });
+  // fix-r27 (audit item 15): the web app's uptime heartbeat (gauges web.health.up / web.health.ms, every 60 s).
+  if (env.webAppUrl) startWebHealth({ webAppUrl: env.webAppUrl, sink: sentryMetricsSink(), base: { env: env.appEnv } });
   // P11 (phase-11 plan §7.5): the maintenance notice a restart during a window must keep (CDN-cached GET, no secret).
   void restoreNotice(server.handle.io, { webAppUrl: env.webAppUrl, log });
   await server.restore().catch((error: unknown) => {

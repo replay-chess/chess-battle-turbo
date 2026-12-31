@@ -18,10 +18,21 @@ function tagsOf(fields: LogFields | undefined): Record<string, string> {
   return tags;
 }
 
+/**
+ * fix-r27 (audit item 13): the Sentry user of an entry: `{ id }` = the log field `user`, the connection's opaque user
+ * reference (`socket.data.userRef`). Never an email or a name; null when the entry names no user.
+ */
+export function sentryUserOf(fields: LogFields | undefined): { id: string } | null {
+  const user = fields?.user;
+  return typeof user === "string" && /^[A-Za-z0-9_-]{1,64}$/.test(user) ? { id: user } : null;
+}
+
 /** An `error` log entry → a Sentry issue (the logger's `onError`). */
 export function reportError(message: string, fields: LogFields | undefined, error: unknown): void {
   Sentry.withScope((scope) => {
     scope.setTags(tagsOf(fields));
+    const user = sentryUserOf(fields);
+    if (user) scope.setUser(user);
     scope.setExtra("message", message);
     if (error instanceof Error) Sentry.captureException(error);
     else Sentry.captureMessage(error === undefined ? message : `${message}: ${String(error)}`, "error");
@@ -32,6 +43,8 @@ export function reportError(message: string, fields: LogFields | undefined, erro
 export function reportWarning(message: string, fields?: LogFields): void {
   Sentry.withScope((scope) => {
     scope.setTags(tagsOf(fields));
+    const user = sentryUserOf(fields);
+    if (user) scope.setUser(user);
     Sentry.captureMessage(message, "warning");
   });
 }
