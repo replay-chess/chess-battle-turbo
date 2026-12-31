@@ -1939,7 +1939,7 @@ function openStream(p: Prepared, ctx: AskCtx, deps: AskDeps): Response {
           first_sentence_ms: out.firstSentenceMs,
           latency_ms: out.latencyMs,
         },
-        ...(out.status === "failed" ? { level: "ERROR" as const, statusMessage: "failed" } : out.status === "fallback" ? { level: "WARNING" as const, statusMessage: `fallback: ${out.fallbackReason ?? "unknown"}` } : {}),
+        ...(out.status === "failed" ? { level: "ERROR" as const, statusMessage: "failed" } : out.status === "fallback" ? { level: "WARNING" as const, statusMessage: `fallback: ${out.fallbackReason ?? "unknown"}` } : out.status === "aborted" ? { statusMessage: "stopped" } : {}),
       });
     });
   }

@@ -45,9 +45,11 @@ type Env = Readonly<Record<string, string | undefined>>;
 
 /** The settings from env, or null when tracing is off (no keys, the kill switch, or the mock provider). */
 export function coachTraceConfig(env: Env = process.env): LlmTraceConfig | null {
+  // Next inlines only the literal `process.env.NEXT_PUBLIC_…` form; read through `env` it is undefined at runtime.
+  const buildId = env.NEXT_PUBLIC_BUILD_ID || (env === process.env ? process.env.NEXT_PUBLIC_BUILD_ID : undefined);
   const config = llmTraceConfigFromEnv(env, {
     environment: env.APP_ENV || env.NEXT_PUBLIC_APP_ENV,
-    release: env.NEXT_PUBLIC_BUILD_ID ? `web@${env.NEXT_PUBLIC_BUILD_ID}` : null,
+    release: buildId ? `web@${buildId}` : null,
   });
   if (!config) return null;
   // The provider as lib/coach/llm resolves it: unset means `mock` outside a production app. Scripted answers are
@@ -336,7 +338,9 @@ function replay(tracing: Tracing, p: PreparedTrace): void {
           : o.asType === "agent"
             ? tracing.startObservation(o.name, o.attributes, { ...options, asType: "agent" })
             : tracing.startObservation(o.name, o.attributes, options);
-    obs.otelSpan.setAttributes(p.traceAttributes);
+    // Session, user, tags and name go on every span; the trace's metadata only on the root, so a child's own
+    // fields are not buried under a copy of it.
+    obs.otelSpan.setAttributes(o.parent === null ? p.traceAttributes : Object.fromEntries(Object.entries(p.traceAttributes).filter(([k]) => !k.startsWith("langfuse.trace.metadata."))));
     made.push(obs);
   }
   for (let i = made.length - 1; i >= 0; i -= 1) made[i]!.end(p.observations[i]!.endTime);

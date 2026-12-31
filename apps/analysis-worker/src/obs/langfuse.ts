@@ -56,7 +56,9 @@ function replay(tracing: Tracing, p: PreparedTrace): void {
           : o.asType === "agent"
             ? tracing.startObservation(o.name, o.attributes, { ...options, asType: "agent" })
             : tracing.startObservation(o.name, o.attributes, options);
-    obs.otelSpan.setAttributes(p.traceAttributes);
+    // Session, user, tags and name go on every span; the trace's metadata only on the root, so a child's own
+    // fields are not buried under a copy of it.
+    obs.otelSpan.setAttributes(o.parent === null ? p.traceAttributes : Object.fromEntries(Object.entries(p.traceAttributes).filter(([k]) => !k.startsWith("langfuse.trace.metadata."))));
     made.push(obs);
   }
   for (let i = made.length - 1; i >= 0; i -= 1) made[i]!.end(p.observations[i]!.endTime);
