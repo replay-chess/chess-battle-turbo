@@ -12,6 +12,7 @@
 import { mergeTests } from "@playwright/test";
 import { expect, test as gameTest } from "../../fixtures/games";
 import { test as leaseTest } from "../../fixtures/lease";
+import { P12_ADMIN_POOL } from "@repo/db/seed/p12-persona-states";
 import { poolSlot } from "../../fixtures/users";
 import { ArenaJanitor, createArena, joinArena, startArena } from "../../fixtures/tournament-helpers";
 import { signInAdmin } from "../admin/_admin";
@@ -23,11 +24,9 @@ test.afterEach(async ({ request }) => janitor.clean(request));
 
 test.describe("arena and quick-match exclude each other", { tag: ["@p12", "@p9"] }, () => {
   test("quick match then Find Match moves the queue search; Find Match then quick match moves the arena search", { tag: ["@state:V3Queue.error"] }, async ({ page, leasePersona, seat, telemetry }, testInfo) => {
-    // The leased p12-admin is written to pool users 01-04 only (packages/db/seed/p12-persona-states.ts P12_ADMIN_POOL),
-    // that is, Playwright workers 0 and 1. The P12 step runs with --workers=2, so the test always runs there; the P9
-    // step selects it too (its @p9 tag) with 4 workers, where a third or fourth worker used to fail it with
-    // "SeedGuardError: p12-admin runs on pool users 1-4 only (got 5)" (CI run 53001453692).
-    test.skip(poolSlot(testInfo.parallelIndex) > 4, "p12-admin needs pool users 01-04 (workers 0-1); the P12 step runs this with --workers=2");
+    // The leased p12-admin is written to pool users 01-08 only (P12_ADMIN_POOL: CI's 4 workers), so only a run with more
+    // workers than CI's can land on a worker without an admin slot.
+    test.skip(poolSlot(testInfo.parallelIndex) > P12_ADMIN_POOL.to, `p12-admin needs pool users 1-${P12_ADMIN_POOL.to}`);
     test.setTimeout(360_000);
     await clearLiveGames(["J"]);
     await signInAdmin(page, leasePersona, "/admin");

@@ -72,7 +72,9 @@ describe("P10 persona states (phase-10 plan 6.10)", () => {
       ["p10-pastdue", "p10-paused", "p10-switching"],
     );
     // The game-holding modes and the two exact profile modes clear the member's games; only online games need the worker.
-    assert.deepEqual(P10_PERSONA_NAMES.filter((n) => s[n].clearGames), ["p10-profile", "p10-rival", "p10-delete", "p10-newcomer", "p10-unlinked"]);
+    assert.deepEqual(P10_PERSONA_NAMES.filter((n) => s[n].clearGames), ["p10-profile", "p10-rival", "p10-export", "p10-delete", "p10-newcomer", "p10-unlinked"]);
+    // regression: p10-export-no-games (games.pgn was empty on a fresh database).
+    assert.equal(s["p10-export"].legendGames, true);
     assert.deepEqual(P10_PERSONA_NAMES.filter((n) => s[n].online !== null && s[n].online!.analyse > 0), ["p10-profile", "p10-rival", "p10-delete"]);
     // new_user: no game at all; not_linked: games (the 2 legend games) but no link; neither keeps a stale link.
     assert.deepEqual(P10_PERSONA_NAMES.filter((n) => s[n].noLinkedAccount), ["p10-newcomer", "p10-unlinked"]);

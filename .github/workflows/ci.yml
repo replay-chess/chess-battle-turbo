@@ -803,7 +803,7 @@ jobs:
         # admin-v3 on (playwright.config.ts withP4Flags; the flags-off project serves them off) and the e2e socket's
         # TOURNAMENT_ENGINE=on (e2e/fixtures/socket-server.ts). Real rows only: arenas through ADM-8b as the leased
         # `p12-admin` (a pool user with a LOCAL ADMIN role, e2e/personas/p12.ts), joins through TOU-4a, pairing on the socket,
-        # scoring in P2's finish; TH-1 moves time, TH-2 removes each arena. At most 2 workers (pool users 01-04).
+        # scoring in P2's finish; TH-1 moves time, TH-2 removes each arena. 2 workers: the arenas share members A-P.
         # The P9 flags too (as the P9 step): the exclusivity spec searches P9's queue, and P12 ships on top of P9.
         if: success() || failure()
         env:

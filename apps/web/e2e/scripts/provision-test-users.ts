@@ -362,6 +362,44 @@ async function ensureUnentitledRow(db: UserDb, label: string, email: string, cle
   });
 }
 
+/** Clerk user id by lower-case email, one lookup for all of `emails` (an email without a Clerk user is left out). */
+async function findClerkUserIds(emails: readonly string[], key: string | undefined, doFetch: typeof fetch): Promise<Map<string, string>> {
+  if (!key || emails.length === 0) return new Map(); // the rows get a placeholder; sign-in relinks them by email
+  const params = new URLSearchParams({ limit: String(Math.min(emails.length, 100)) });
+  for (const e of emails) params.append("email_address", e);
+  const res = await doFetch(`https://api.clerk.com/v1/users?${params}`, {
+    headers: { Authorization: `Bearer ${key}` },
+    signal: AbortSignal.timeout(20_000),
+  });
+  if (!res.ok) throw new Error(`Clerk user lookup for the pool rows answered ${res.status}`);
+  const out = new Map<string, string>();
+  for (const u of (await res.json()) as ClerkLookup[]) {
+    for (const a of u.email_addresses ?? []) out.set(a.email_address.toLowerCase(), u.id);
+  }
+  return out;
+}
+
+/**
+ * Global setup: the `users` row of pool users 1..`slots` (the ones this run's workers can lease), created as `--pool`
+ * creates it when it is missing. A fresh database (every CI job) has none, and `leasePersona` only resets a row: until
+ * some other spec had signed that pool user in, a lease failed with "no users row for e2e-pool05…" (regression:
+ * pool-rows-fresh-db, CI run 53052466359, where the account and admin specs run first). Existing rows are not touched,
+ * and no Clerk user is created (`--pool` does that, once per Clerk instance). Returns the number of rows created.
+ */
+export async function ensurePoolRows(
+  db: UserDb,
+  slots: number,
+  opts: { key?: string; fetchImpl?: typeof fetch } = {},
+): Promise<number> {
+  const pool = Array.from({ length: Math.min(Math.max(slots, 0), POOL_SIZE) }, (_, i) => ({ label: String(i + 1), email: poolEmail(i + 1) }));
+  const rows = await db.user.findMany({ where: { email: { in: pool.map((p) => p.email) } }, select: { email: true } });
+  const have = new Set(rows.map((r) => r.email?.toLowerCase()));
+  const missing = pool.filter((p) => !have.has(p.email.toLowerCase()));
+  const ids = await findClerkUserIds(missing.map((p) => p.email), opts.key ?? process.env.CLERK_SECRET_KEY, opts.fetchImpl ?? fetch);
+  for (const p of missing) await ensureUnentitledRow(db, p.label, p.email, ids.get(p.email.toLowerCase()) ?? null);
+  return missing.length;
+}
+
 /**
  * R "never had a trial" (CLAUDE.md, users.ts): its email must not be in the trial ledger either. A checkout run as R
  * (membership.spec "checkout created with free trial") writes R's email hash there, after which the server rightly

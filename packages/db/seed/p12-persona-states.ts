@@ -6,7 +6,7 @@
 //   p12-admin    an active member whose LOCAL users.role is ADMIN: the admin console (/admin/**, ADM-*) and the admin
 //                tournament API that the tournament specs create their arenas through. It replaces the plan's
 //                dedicated E2E_ADMIN_EMAIL login, which this build may not create in Clerk (D-C). Only pool users
-//                01-04 (never 17-24, never a shared letter, never S) and only on a local Postgres: the writer refuses
+//                01-08 (never 17-24, never a shared letter, never S) and only on a local Postgres: the writer refuses
 //                any other target, so no real account is ever made an admin outside the local database. The ADMIN
 //                role is written AFTER the reset's Clerk claim sync, so the Clerk development instance keeps
 //                `role: USER` for the pool user: every admin check reads the database role (route() `auth: "admin"`,
@@ -32,14 +32,14 @@ export interface P12PersonaState {
   /** Design states (docs/qa/design-states.json `Board.state`) the persona is the starting point for. */
   states: readonly string[];
   billing: P12Billing;
-  /** users.role the writer leaves (ADMIN only on a local Postgres and pool users 01-04). */
+  /** users.role the writer leaves (ADMIN only on a local Postgres and pool users 01-08). */
   role: P12Role;
 }
 
 export const P12_PERSONA_STATES: Readonly<Record<P12PersonaName, P12PersonaState>> = Object.freeze({
   "p12-admin": {
     name: "p12-admin",
-    description: "Active member with the ADMIN role in the LOCAL database only (pool users 01-04): the admin console and API",
+    description: "Active member with the ADMIN role in the LOCAL database only (pool users 01-08): the admin console and API",
     states: [
       "V4Admin.default",
       "V4AdminPositions.default",
@@ -68,8 +68,12 @@ export function getP12PersonaState(name: string): P12PersonaState {
   return P12_PERSONA_STATES[name];
 }
 
-/** The pool users the ADMIN role may be written to (the ones apps/web/.env.test holds; D-C). */
-export const P12_ADMIN_POOL = { from: 1, to: 4 } as const;
+/**
+ * The pool users the ADMIN role may be written to (D-C): the two slots of each of CI's 4 Playwright workers. It was 1-4
+ * (2 workers), so the @smoke step's third and fourth workers could not lease p12-admin (regression:
+ * p12-admin-four-workers, CI run 53052466359).
+ */
+export const P12_ADMIN_POOL = { from: 1, to: 8 } as const;
 /** Pool users 17-24 hold the staging seed: no P12 persona is ever written to them. */
 export const P12_FORBIDDEN_POOL = { from: 17, to: 24 } as const;
 
@@ -78,7 +82,7 @@ const LOOPBACK_HOSTS: ReadonlySet<string> = new Set(["localhost", "127.0.0.1", "
 /**
  * Why a P12 persona may not be written to (`slot`, `host`), or null when it may. Pure: the writer and the tests call it.
  *   - pool users 17-24 (the staging seed) are refused for every P12 persona;
- *   - the ADMIN role needs a pool user 01-04 (not S, not a letter) and a loopback Postgres host (never the Neon dev
+ *   - the ADMIN role needs a pool user 01-08 (not S, not a letter) and a loopback Postgres host (never the Neon dev
  *     endpoint, which personas.ts otherwise accepts: no real account becomes an admin outside the local database).
  */
 export function p12TargetRefusal(state: Pick<P12PersonaState, "name" | "role">, slot: number | "S", host: string): string | null {
