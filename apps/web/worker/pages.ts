@@ -145,8 +145,19 @@ export async function handlePage(request: Request, deps: PageDeps): Promise<Resp
   const network: Promise<NetResult> = netFetch().then(
     async (res): Promise<NetResult> => {
       if (isMaintenanceResponse(res)) return { kind: "failed", res };
-      if (isStorable(res)) await cache.put(key, res.clone()).catch(() => undefined);
-      return { kind: "response", res };
+      if (!isStorable(res)) return { kind: "response", res };
+      // Two responses over one body in memory, not `res.clone()`: a clone answers with a stream, and WebKit deadlocks
+      // the worker when a navigation cancels one (config/pwa/p11.mjs WHOLE_BODY_ON_WEBKIT). Nothing is slower: the
+      // stored copy was always written, so the whole body read, before the answer. A body cut short is a failed fetch.
+      let body: Blob;
+      try {
+        body = await res.blob();
+      } catch (error) {
+        return { kind: "failed", res: null, error };
+      }
+      const copy = () => new Response(body, { status: res.status, statusText: res.statusText, headers: res.headers });
+      await cache.put(key, copy()).catch(() => undefined);
+      return { kind: "response", res: copy() };
     },
     (error: unknown): NetResult => ({ kind: "failed", res: null, error }),
   );

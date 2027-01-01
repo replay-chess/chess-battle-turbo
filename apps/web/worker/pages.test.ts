@@ -130,6 +130,27 @@ describe("NetworkFirst per user", () => {
     assert.equal(await stored!.text(), "play v1");
   });
 
+  // regression: sw-webkit-cancel-deadlock (config/pwa/p11.mjs WHOLE_BODY_ON_WEBKIT).
+  it("the answer and the stored copy are made from one body in memory, never a clone of the loading response", async () => {
+    const caches = new FakeCaches();
+    const net = html("<html>fresh</html>", { headers: { "content-type": "text/html", "x-a": "1" } });
+    net.clone = () => assert.fail("cloned");
+    const res = await handlePage(nav("/play"), deps(caches, { net: async () => net }));
+    assert.deepEqual([res.status, res.headers.get("x-a"), await res.text()], [200, "1", "<html>fresh</html>"]);
+    const stored = await (await caches.open(pagesCacheName("userA"))).match(`${ORIGIN}/play`);
+    assert.equal(await stored!.text(), "<html>fresh</html>");
+  });
+
+  it("a page whose body breaks off is a failed fetch: nothing stored, the retry answers", async () => {
+    const caches = new FakeCaches();
+    let n = 0;
+    const broken = () => new Response(new ReadableStream({ start: (c) => c.error(new TypeError("cut")) }), { status: 200 });
+    const res = await handlePage(nav("/play"), deps(caches, { online: () => true, net: async () => (n++ === 0 ? broken() : html("whole")) }));
+    assert.equal(await res.text(), "whole");
+    assert.equal(n, 2);
+    assert.equal(await (await caches.open(pagesCacheName("userA"))).match(`${ORIGIN}/play`), undefined);
+  });
+
   it("offline: the cached page, query ignored", async () => {
     const caches = new FakeCaches();
     await (await caches.open(pagesCacheName("userA"))).put(`${ORIGIN}/play`, html("cached play"));
