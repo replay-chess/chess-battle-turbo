@@ -273,6 +273,8 @@ test.describe("join from invite", { tag: ["@p12", "@smoke"] }, () => {
       for (const path of [`/t/${s}`, `/t/${s}/results`]) {
         const res = await p.goto(path, { waitUntil: "domcontentloaded" });
         await expect(p.getByTestId("tournament-not-found")).toBeVisible({ timeout: 60_000 });
+        // The title can arrive after the page's body: read at once, it was "" now and then.
+        await expect(p).toHaveTitle(/\S/, { timeout: 30_000 });
         out.push(`${path.replace(s, "<slug>")} ${res?.status()} ${await p.getByRole("heading", { level: 1 }).innerText()} | ${await p.title()}`);
       }
       for (const api of ["", "/participants", "/standings", "/results", "/me", "/results/me"]) {

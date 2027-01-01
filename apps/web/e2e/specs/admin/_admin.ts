@@ -1,6 +1,6 @@
 // Shared helpers of the P12 admin specs (phase-12 plan §12.3 `WEB/e2e/specs/admin/`; interface check D-C, D-D).
 //
-// The admin is the leased persona `p12-admin`: a pool user (01-04, never 17-24) whose LOCAL users.role is ADMIN; its
+// The admin is the leased persona `p12-admin`: a pool user (01-08, never 17-24) whose LOCAL users.role is ADMIN; its
 // Clerk claim stays `role: USER`, because every admin check reads the database role. No Clerk user is created, changed
 // or deleted here, and nothing reaches Clerk's ban/unban (the moderation seam records locally). Every row a spec
 // creates (positions, DB-only report targets, reports) is removed by the spec; seed rows it edits are put back.
@@ -38,6 +38,7 @@ export async function signInAdmin(
   const row = await userByEmail(me.email);
   expect(row?.role, "p12-admin is a local ADMIN").toBe("ADMIN");
   await signIn(page, me.email, "", { landing });
+  await healthRead(page, landing);
   return { email: me.email, pool: me.pool, id: row!.id, ref: row!.ref, username: row!.username };
 }
 
@@ -45,6 +46,17 @@ export async function signInAdmin(
 export async function openAdmin(page: Page, path: string): Promise<void> {
   await page.goto(path, { waitUntil: "domcontentloaded", timeout: 60_000 });
   await expect(page.getByTestId("admin-shell")).toBeVisible({ timeout: 60_000 });
+  await healthRead(page, path);
+}
+
+/**
+ * The dashboard asks for the servers' health on mount. A spec that leaves it with that read in flight fails the console
+ * guard on WebKit ("…/api/admin/health due to access control checks."), as with the sign-in's own reads
+ * (fixtures/auth.ts pendingViewerReads; regression: webkit-admin-health-cut).
+ */
+async function healthRead(page: Page, path: string): Promise<void> {
+  if (path !== "/admin") return;
+  await expect(page.getByTestId("admin-health")).toHaveAttribute("aria-busy", "false", { timeout: 60_000 });
 }
 
 /** ⌘S on macOS, Ctrl+S elsewhere (the editors' save shortcut). */

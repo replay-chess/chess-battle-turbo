@@ -25,7 +25,7 @@ import { randomUUID } from "node:crypto";
 import { mkdirSync } from "node:fs";
 import path from "node:path";
 import type { APIRequestContext, Page } from "@playwright/test";
-import { signIn } from "../../fixtures/auth";
+import { pendingViewerReads, signIn } from "../../fixtures/auth";
 import { letterEmail } from "../../fixtures/users";
 import { expect, openAdmin, P12, runTag, signInAdmin, test, withE2eDb, type AdminLogin } from "./_admin";
 
@@ -260,10 +260,14 @@ test.describe("admin tournaments", { tag: [P12] }, () => {
     expect(Math.abs(row!.startsAt.getTime() - Math.floor(startsAt.getTime() / 60_000) * 60_000)).toBeLessThan(1000);
     await telemetry.expect("admin_action", { action: "tournament.created", entity: "tournament", ok: true }, { source: "server", distinctId: admin.ref });
 
-    // Open Lobby → the room.
+    // Open Lobby → the room. Its reads finish before the spec leaves it: WebKit reports a cut one as a page error
+    // ("…/me?c=… due to access control checks."; regression: webkit-lobby-read-cut).
+    const room = `/api/tournaments/${row!.slug}`;
+    const roomReads = pendingViewerReads(page, { paths: [room, `${room}/me`, `${room}/participants`], swRegistration: false });
     await page.getByRole("link", { name: "Open Lobby" }).click();
     await expect(page).toHaveURL(new RegExp(`/t/${row!.slug}$`), { timeout: 60_000 });
     await expect(page.getByText(name).first()).toBeVisible({ timeout: 60_000 });
+    await roomReads.settled();
 
     // The row appears in the list.
     await openAdmin(page, "/admin/tournaments");
