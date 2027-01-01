@@ -44,6 +44,7 @@ On 2026-03-08 we ran `prisma migrate dev --name add-tournament-description` on a
 ## Accounts and browsers
 - Service accounts for Replay Chess are owned by **replaychess007@gmail.com**: Clerk, PostHog, Cloudflare (R2), Sentry, Vercel, and the new Neon account. Use **ego-browser** (ego-lite), which is logged in as that account, for any dashboard work on them.
 - **Polar** (polar.sh) belongs to the owner's main email (pandit.rohit0007@gmail.com). Use **Claude in Chrome** for the Polar dashboard (sandbox at sandbox.polar.sh; organization slug `replay-chess`).
+- **Always use the "Chess" Chrome profile for any Claude in Chrome activity for Replay Chess** (owner, 2027-01-02), including the Sentry, Cloudflare, Clerk, PostHog, Vercel, Langfuse and Polar dashboards and the app itself. Several Chrome profiles are connected: select the one named "Chess" before the first browser action (`list_connected_browsers`, then `select_browser`; if none is named "Chess", ask the owner to pick it in Chrome). Never use another profile for this project.
 - Test the app in a browser with **ego-browser**. Playwright (`apps/web/e2e`) is for the automated e2e regression suite.
 - When a browser task is done, close what you opened: in ego-browser call `task.finish({ keep: [] })` (or `page.close()` for extra pages); in Claude in Chrome close your tabs. Idle tabs waste memory.
 
@@ -54,8 +55,8 @@ On 2026-03-08 we ran `prisma migrate dev --name add-tournament-description` on a
 - Implementation plan: `docs/implementation-plan.md`.
 
 ## MCP servers
-- User scope (already connected): `neon` (old main account, live prod project `shy-morning-50748774`), `vercel` (replaychess007).
-- Local scope: `neon-replaychess` (new account, project `withered-cake-82837167`).
+- Every MCP server is configured for this project only, none globally (owner, 2027-01-02).
+- Local scope: `neon-replaychess` (new account, project `withered-cake-82837167`), `neon` (old main account, old project `shy-morning-50748774`, read-only), `vercel` (replaychess007).
 - Project scope (`.mcp.json`): `sentry`, `posthog`, `cloudflare` (the full Cloudflare API: DNS for playchess.tech and shatranj.tech, Email Routing, R2; replaced the two deprecated `cloudflare-bindings` / `cloudflare-observability` servers on 2026-12-31), `polar`, `polar-sandbox`, `clerk`, `resend`, `blacksmith`. They authenticate with OAuth on first use via `/mcp`; sign in as replaychess007@gmail.com.
 
 ## Environments
