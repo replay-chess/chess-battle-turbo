@@ -350,7 +350,10 @@ test.describe("play real routes @p9", () => {
       await expectActionInView(page, sel("queue-cancel"), "/play/online");
       if (mode === "tabbar") await expect(page.locator("[data-rc-tabbar]").filter({ visible: true })).toHaveCount(0);
       await page.getByTestId("queue-cancel").click();
-      await page.waitForURL(/\/play(\?|$)/, { timeout: 30_000 });
+      // Cancel lands on /play and the hub then writes its own query (?tab=online&tc=…): wait for that settled URL and
+      // the ready hub, or the next page.goto is interrupted by the hub's own navigation (CI run 53052466359).
+      await page.waitForURL(/\/play\?.*tab=online/, { timeout: 30_000 });
+      await expect(page.locator('[data-testid="play-hub"][data-ready]')).toBeVisible({ timeout: 30_000 });
 
       // /join/<code>: the dev seed's open challenge, created by a seed persona; A is a member → `default`.
       await open(page, `/join/${SEED_OPEN_CHALLENGE}`, "[data-rc-challenge]");
