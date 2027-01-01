@@ -34,6 +34,13 @@ describe("shouldReloadForChunk", () => {
     assert.equal(shouldReloadForChunk(new Error("Loading CSS chunk app failed"), "/play", memory(), T), true);
   });
 
+  it("never reloads for a chunk of Clerk's own UI (regression: clerk-chunk-reload)", () => {
+    const clerk = Object.assign(new Error("Loading chunk 26 failed.\n(error: https://clerk.example.com/npm/@clerk/ui@1/dist/26.js)"), { name: "ChunkLoadError" });
+    const s = memory();
+    assert.equal(shouldReloadForChunk(clerk, "/home", s, T), false);
+    assert.equal(s.m.size, 0, "no guard is spent on it");
+  });
+
   it("does not reload right after the update machine did", () => {
     const s = memory();
     s.setItem(CHUNK_RELOAD_KEY, String(T - 10_000));

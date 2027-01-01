@@ -52,11 +52,23 @@ type EnsureChunk = ((chunkId: string | number) => Promise<unknown>) & { rcRetry?
  */
 export const retryUrl = (file: string, attempt: number): string => (attempt > 0 ? `${file}${file.includes("?") ? "&" : "?"}rc-retry=${attempt}` : file);
 
-/** webpack's chunk-load rejection (JS or CSS), by name or message. */
+/**
+ * webpack's rejection for a chunk of this app (JS or CSS), by name or message.
+ *
+ * Other scripts on the page are webpack builds too: Clerk's UI loads its own chunks from Clerk's CDN and rejects with the
+ * same name and message, and webpack puts the file's URL in both. A file outside `/_next/static/` is not ours: it says
+ * nothing about our deploys. Counted as ours, it reloaded the page (useUpdate's "a deploy removed this chunk"): WebKit
+ * rejects a Clerk chunk that a navigation cut, so a visitor who left a page while Clerk's UI was still loading was
+ * brought back to it (regression: clerk-chunk-reload, CI run 53052466359 webkit-iphone join-invite: "interrupted by
+ * another navigation" to the page being left). An error that names no file is taken as ours, as before.
+ */
 export function isChunkLoadError(err: unknown): boolean {
   if (!err || typeof err !== "object") return false;
-  const e = err as { name?: unknown; message?: unknown };
-  return e.name === "ChunkLoadError" || (typeof e.message === "string" && /^Loading (?:CSS )?chunk \S+ failed/.test(e.message));
+  const e = err as { name?: unknown; message?: unknown; request?: unknown };
+  const message = typeof e.message === "string" ? e.message : "";
+  if (e.name !== "ChunkLoadError" && !/^Loading (?:CSS )?chunk \S+ failed/.test(message)) return false;
+  const file = typeof e.request === "string" ? e.request : /https?:\/\/[^\s)]+/.exec(message)?.[0];
+  return !file || file.includes("/_next/static/");
 }
 
 /** `load` with the retries: only chunk-load errors are retried; the last one is thrown after the last delay. */
