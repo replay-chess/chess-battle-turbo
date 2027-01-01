@@ -15,7 +15,7 @@
 import { useSyncExternalStore } from "react";
 import { BUILD_ID } from "@/lib/api/client";
 import { testSwHookAllowed } from "./test-sw";
-import { isChunkLoadError } from "@/lib/pwa/chunk-retry";
+import { isOwnChunkLoadError } from "@/lib/pwa/chunk-retry";
 import { useActivity } from "@/lib/system/activity";
 import { trackOffline } from "@/lib/offline/telemetry";
 import {
@@ -220,9 +220,10 @@ class UpdateController {
     // A chunk the deploy removed (after P1's three retries).
     // Not while offline (FIX-1): a chunk that failed for want of a connection is no deploy, and the reload would swap the
     // page (an offline drill and its outbox) for the worker's /offline fallback (regression r1 offline-outbox T8).
+    // Only this build's chunks: a chunk of Clerk's UI bundle says nothing about a deploy (isOwnChunkLoadError).
     const onChunk = (err: unknown) => {
       if (navigator.onLine === false) return;
-      if (isChunkLoadError(err)) this.dispatch({ type: "detect", source: "chunk", at: Date.now() });
+      if (isOwnChunkLoadError(err)) this.dispatch({ type: "detect", source: "chunk", at: Date.now() });
     };
     window.addEventListener("error", (e) => onChunk(e.error));
     window.addEventListener("unhandledrejection", (e) => onChunk(e.reason));

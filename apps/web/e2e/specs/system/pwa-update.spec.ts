@@ -75,13 +75,20 @@ test.describe("update prompt @p11 @prod-build", () => {
     // A chunk the deploy removed: one reload, then no more within the guard window.
     await page.goto("/home", { waitUntil: "domcontentloaded" });
     await expect.poll(() => page.evaluate(() => typeof (window as unknown as { __rcTestSw?: unknown }).__rcTestSw), { timeout: 30_000 }).toBe("object");
-    const chunkError = () =>
-      page.evaluate(() => {
+    const chunkError = (url = "/_next/static/chunks/99999.js") =>
+      page.evaluate((url) => {
         (window as unknown as { __beforeReload?: number }).__beforeReload = 1;
-        const e = new Error("Loading chunk 99999 failed.\n(error: /_next/static/chunks/99999.js)");
+        const e = new Error(`Loading chunk 99999 failed.\n(error: ${url})`);
         e.name = "ChunkLoadError";
         void Promise.reject(e);
-      });
+      }, url);
+    // A chunk of a third-party bundle (Clerk's UI, cut when the visitor leaves the page) is no deploy: no reload, no card
+    // (regression: webkit-clerk-chunk-reload, the reload replaced the visitor's navigation).
+    await chunkError("https://example.clerk.accounts.dev/npm/@clerk/ui@1.48.0/dist/framework_ui.js");
+    await page.waitForTimeout(1_500);
+    expect(await page.evaluate(() => (window as unknown as { __beforeReload?: number }).__beforeReload ?? 0), "no reload").toBe(1);
+    await expect(page.getByTestId(CARD)).toHaveCount(0);
+
     await chunkError();
     await expect.poll(() => page.evaluate(() => (window as unknown as { __beforeReload?: number }).__beforeReload ?? 0).catch(() => -1), { timeout: 30_000 }).toBe(0);
     await page.waitForLoadState("domcontentloaded");

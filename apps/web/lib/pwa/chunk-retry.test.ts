@@ -2,7 +2,7 @@
 // review's `?m=2` reload). A failed chunk load is retried at 0.5 / 1.5 / 3 s before it is reported; other errors are not.
 import assert from "node:assert/strict";
 import { describe, it, test } from "node:test";
-import { CHUNK_RETRY_DELAYS_MS, CHUNK_SCRIPT_GUARD, installChunkRetry, isChunkLoadError, retryingChunkLoader, retryUrl } from "./chunk-retry";
+import { CHUNK_RETRY_DELAYS_MS, CHUNK_SCRIPT_GUARD, installChunkRetry, isChunkLoadError, isOwnChunkLoadError, retryingChunkLoader, retryUrl } from "./chunk-retry";
 
 const chunkError = (id: number) => Object.assign(new Error(`Loading chunk ${id} failed.\n(error: http://x/_next/static/chunks/${id}.js)`), { name: "ChunkLoadError" });
 
@@ -14,15 +14,16 @@ describe("chunk retry", () => {
     assert.equal(isChunkLoadError(null), false);
   });
 
-  // regression: clerk-chunk-reload (webkit-iphone join-invite, profile-own, account-export: leaving a page while Clerk's
-  // UI loaded brought the visitor back to it).
-  it("another script's chunk is not ours: Clerk's UI from its CDN, by the message or by webpack's `request`", () => {
-    const url = "https://clerk.example.com/npm/@clerk/ui@1.48.0/dist/framework_ui_baa7a3_1.48.0.js";
-    assert.equal(isChunkLoadError(Object.assign(new Error(`Loading chunk 26 failed.\n(error: ${url})`), { name: "ChunkLoadError" })), false);
-    assert.equal(isChunkLoadError(Object.assign(new Error("Loading chunk 26 failed."), { name: "ChunkLoadError", request: url })), false);
-    const ours = "https://www.example.com/_next/static/chunks/26-abc.js?rc-retry=1";
-    assert.equal(isChunkLoadError(Object.assign(new Error(`Loading chunk 26 failed.\n(missing: ${ours})`), { name: "ChunkLoadError", request: ours })), true);
-    assert.equal(isChunkLoadError(Object.assign(new Error("Loading chunk 26 failed."), { name: "ChunkLoadError" })), true, "no file named: ours, as before");
+  it("a third-party bundle's chunk error is not this build's (regression: webkit-clerk-chunk-reload)", () => {
+    const url = "https://example.clerk.accounts.dev/npm/@clerk/ui@1.48.0/dist/framework_ui_baa7a3_1.48.0.js";
+    const clerk = Object.assign(new Error(`Loading chunk 26 failed.\n(error: ${url})`), { name: "ChunkLoadError", type: "error" });
+    assert.equal(isChunkLoadError(clerk), true);
+    assert.equal(isOwnChunkLoadError(clerk), false, "the URL in the message");
+    assert.equal(isOwnChunkLoadError(Object.assign(new Error("Loading chunk 26 failed."), { name: "ChunkLoadError", request: url })), false, "the URL in `request`");
+    assert.equal(isOwnChunkLoadError(chunkError(4654)), true);
+    assert.equal(isOwnChunkLoadError(new Error("Loading CSS chunk 12 failed.\n(/_next/static/css/x.css)")), true);
+    assert.equal(isOwnChunkLoadError(Object.assign(new Error("Loading chunk 7 failed."), { name: "ChunkLoadError" })), true, "no URL: ours");
+    assert.equal(isOwnChunkLoadError(new TypeError("x is not a function")), false);
   });
 
   it("a load that fails twice and then works resolves, after the first two delays", async () => {

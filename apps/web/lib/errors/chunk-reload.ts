@@ -8,7 +8,7 @@
 // - `rc.update.chunkReloadAt` (lib/pwa/update-machine.ts CHUNK_RELOAD_KEY, written by useUpdate on the same
 //   ChunkLoadError): the update machine reloaded within a minute → no second reload from the boundary, and vice versa
 //   (the boundary writes it too).
-import { isChunkLoadError } from "@/lib/pwa/chunk-retry";
+import { isOwnChunkLoadError } from "@/lib/pwa/chunk-retry";
 import { CHUNK_RELOAD_KEY, chunkReloadAllowed } from "@/lib/pwa/update-machine";
 
 export const CHUNK_PATH_KEY_PREFIX = "rc.chunk.";
@@ -39,7 +39,7 @@ function write(s: Storage | null, key: string, value: string): void {
  */
 export function shouldReloadForChunk(error: unknown, path: string, storage: Storage | null, now: number, online = true): boolean {
   if (!online) return false;
-  if (!isChunkLoadError(error)) return false;
+  if (!isOwnChunkLoadError(error)) return false; // not Clerk's UI chunks (isOwnChunkLoadError)
   const pathKey = `${CHUNK_PATH_KEY_PREFIX}${path}`;
   const last = Number(read(storage, pathKey));
   if (Number.isFinite(last) && last > 0 && now - last < CHUNK_PATH_GUARD_MS) return false;
