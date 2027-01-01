@@ -72,6 +72,17 @@ async function forgetNewBuild(page: Page): Promise<void> {
   await page.goto("about:blank");
 }
 
+/** On `path`, starts three requests the proxy never answers. */
+async function holdRequests(page: Page, path: string, held: string): Promise<void> {
+  await page.addInitScript(
+    ([at, url]) => {
+      if (window.location.pathname !== at) return;
+      for (let i = 0; i < 3; i++) void fetch(`${url}?${i}`).catch(() => undefined);
+    },
+    [path, held] as const,
+  );
+}
+
 /** Mode "legacy": the old page installs the old worker, which takes control and fills its caches and precache. */
 async function becomeLegacyBrowser(page: Page, proxy: LegacySiteProxy): Promise<void> {
   proxy.mode("legacy");
@@ -192,7 +203,11 @@ test.describe("returning legacy browser @p13 @prod-build", () => {
       proxy.mode("new");
       sink.length = 0;
       const path = `/game/${ref}`;
+      // Three requests stay open on the game page, as Clerk's protection probes did in CI (run 53052466359): with more
+      // than two in flight Chromium never looks for a new worker by itself, so the page has to ask for it.
+      await holdRequests(page, path, proxy.held);
       await page.goto(path, { waitUntil: "domcontentloaded" });
+      await expect.poll(() => proxy.holding(), { message: "three requests are held open" }).toBe(3);
       await expect.poll(() => legacyCachesLeft(page), { message: "the legacy caches are evicted", timeout: 90_000 }).toEqual([]);
       await expect
         .poll(async () => page.evaluate(() => JSON.parse(localStorage.getItem("rc:legacy-welcome:v1") ?? "null")), { timeout: 30_000 })

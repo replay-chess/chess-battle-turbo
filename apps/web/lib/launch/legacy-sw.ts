@@ -1,6 +1,6 @@
 // What the service worker and the page share about the legacy (pre-launch) service worker (phase-13 plan §4 S5, D13;
-// facts table "The live site's sw.js has skipWaiting + clientsClaim and 18 Workbox caches"). Pure constants and a
-// parser: imported by worker/legacy-evict.ts and by the page-side welcome (components/launch/), so neither imports the
+// facts table "The live site's sw.js has skipWaiting + clientsClaim and 18 Workbox caches"). Constants, a
+// parser and the update request: imported by worker/legacy-evict.ts and by the page-side welcome (components/launch/), so neither imports the
 // other.
 
 /** The 18 runtime caches of the live site's Workbox service worker (next-pwa's default runtimeCaching). */
@@ -50,4 +50,22 @@ export function isLegacyEvictedNote(data: unknown): data is LegacyEvictedNote {
   if (!data || typeof data !== "object") return false;
   const m = data as { type?: unknown; deleted?: unknown };
   return m.type === LEGACY_EVICTED && typeof m.deleted === "number" && Number.isInteger(m.deleted) && m.deleted >= 0 && m.deleted <= LEGACY_CACHE_NAMES.length;
+}
+
+/**
+ * Asks the browser to fetch `/sw.js` now, while the legacy worker still controls this browser. Chromium checks for a
+ * new worker by itself only once the page's network is almost quiet (at most two requests in flight for 0.5 s), so a
+ * page with three requests held open (bot-protection probes that never finish, long polls) never gets the new worker,
+ * and the legacy caches stay until the visitor leaves it (CI run 53052466359, a member on /game/<ref>). Never throws;
+ * false when there is no registration or the check failed (the browser's own check still follows a navigation).
+ */
+export async function requestNewWorker(container: Pick<ServiceWorkerContainer, "getRegistration"> | undefined): Promise<boolean> {
+  try {
+    const registration = await container?.getRegistration("/");
+    if (!registration) return false;
+    await registration.update();
+    return true;
+  } catch {
+    return false;
+  }
 }
