@@ -9,7 +9,8 @@ import { legendPoolUsable } from "@repo/game-core/matchmaking/position-of-day";
 import { expect, expectServerEvents, test } from "../../fixtures/games";
 import { QUEUE_SOCKET, clearLiveGames, gameRefOf, queueLog, queueUrl, recordQueue, serverPhases, viewerName, watchMatchmakingRequests } from "./_lib/queue";
 
-test.use({ socketKind: QUEUE_SOCKET });
+// live-banner plays with B and C in the chromium project at the same time: one at a time.
+test.use({ socketKind: QUEUE_SOCKET, heldLetters: ["B", "C"] });
 
 test.describe("queue match @smoke @p9", () => {
   test.beforeEach(async () => {
@@ -43,6 +44,12 @@ test.describe("queue match @smoke @p9", () => {
       await expect(b.page.getByTestId("queue-row-rating")).toHaveText(/^\d+–\d+ · ±\d+$/);
       await expect(b.page.getByTestId("queue-cancel")).toBeVisible();
 
+      // B is waiting already, so the matchmaker's next tick (up to 250 ms, or at once) pairs C: on a busy machine C's page got
+      // the join's answer and the match together and never rendered Searching (CI run 53246538382). C's match is handed
+      // over once C's screen has shown it.
+      c.link.holdIncoming("queue:matched", () =>
+        c.page.waitForFunction(() => /^(searching|widened)$/.test(document.querySelector('[data-testid="queue-screen"]')?.getAttribute("data-state") ?? ""), undefined, { timeout: 10_000 }),
+      );
       await c.page.goto(url, { timeout: 180_000 });
       await Promise.all([b.page.waitForURL(/\/game\//, { timeout: 60_000 }), c.page.waitForURL(/\/game\//, { timeout: 60_000 })]);
       const ref = gameRefOf(b.page.url());

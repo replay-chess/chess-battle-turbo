@@ -16,6 +16,8 @@ import { fileURLToPath } from "node:url";
 
 const DIR = path.dirname(fileURLToPath(import.meta.url));
 
+const HELD = "/__legacy/held";
+
 export type LegacyMode = "legacy" | "new";
 
 export type LegacySiteProxy = {
@@ -24,6 +26,10 @@ export type LegacySiteProxy = {
   mode(next: LegacyMode): void;
   /** How many document requests reached the app for `pathname` (any mode). */
   documents(pathname: string): number;
+  /** A path the proxy never answers (the request stays open until the page or the proxy closes). */
+  held: string;
+  /** How many requests to `held` are open. */
+  holding(): number;
   close(): Promise<void>;
 };
 
@@ -42,8 +48,14 @@ export async function startLegacySiteProxy(target: number): Promise<LegacySitePr
     "/sw.js": { type: "application/javascript; charset=utf-8", body: legacyServiceWorkerSource() },
   };
 
+  const open = new Set<http.ServerResponse>();
   const server = http.createServer((req, res) => {
     const url = new URL(req.url ?? "/", "http://localhost");
+    if (url.pathname === HELD) {
+      open.add(res);
+      res.on("close", () => open.delete(res));
+      return;
+    }
     const own = mode === "legacy" ? legacy[url.pathname] : undefined;
     if (own) {
       res.writeHead(200, { "content-type": own.type, "cache-control": "public, max-age=0, must-revalidate" });
@@ -80,6 +92,8 @@ export async function startLegacySiteProxy(target: number): Promise<LegacySitePr
       mode = next;
     },
     documents: (pathname) => docs.get(pathname) ?? 0,
+    held: HELD,
+    holding: () => open.size,
     close: () =>
       new Promise<void>((resolve) => {
         server.closeAllConnections();

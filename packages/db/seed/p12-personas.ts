@@ -3,7 +3,7 @@
 // endpoint or a local Postgres; pool users and S only), after P1's billing UPDATE, the P3-P10 states and the Clerk
 // claim sync, and by the integration test (packages/db/test/m12.int.test.ts) on a local Postgres. Carries its own
 // guards too: a shared e2e letter (A–R) is refused, pool users 17-24 (the staging seed) are refused, the ADMIN role is
-// written only to pool users 01-04 on a loopback Postgres (`p12TargetRefusal`), and the user-count tripwire runs before
+// written only to pool users 01-08 on a loopback Postgres (`p12TargetRefusal`), and the user-count tripwire runs before
 // any write.
 //
 // A reset:
@@ -21,7 +21,7 @@ import { SHARED_LETTER_EMAIL } from "./writer";
 const TX_TIMEOUT_MS = 20_000;
 
 export interface P12WriteOptions {
-  /** The pool slot of `email` (`S` for the persona user): the admin persona needs 01-04. */
+  /** The pool slot of `email` (`S` for the persona user): the admin persona needs 01-08. */
   slot: number | "S";
   /** The host of the target database (personas.ts passes the one its guard accepted). ADMIN needs a loopback host. */
   targetHost: string;

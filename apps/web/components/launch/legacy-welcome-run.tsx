@@ -23,7 +23,7 @@ import { toast } from "sonner";
 import { ToastBody } from "@/components/ui/toast";
 import { consentGateOn, getConsent, subscribeConsent } from "@/lib/consent/store";
 import { overlays, resolvePresentations, useOverlayStore } from "@/lib/overlays/store";
-import { LEGACY_MARKER_NAMES, LEGACY_NOTE_CACHE, LEGACY_NOTE_URL, isLegacyEvictedNote, type LegacyEvictedNote } from "@/lib/launch/legacy-sw";
+import { LEGACY_MARKER_NAMES, LEGACY_NOTE_CACHE, LEGACY_NOTE_URL, isLegacyEvictedNote, requestNewWorker, type LegacyEvictedNote } from "@/lib/launch/legacy-sw";
 import {
   localStore,
   markWelcomeShown,
@@ -109,6 +109,8 @@ let chain: Promise<void> = Promise.resolve();
 let choiceAt = 0;
 /** A note (or message) was already counted on this page: a later message is the same eviction. */
 let counted = false;
+/** The new worker was asked for on this page. */
+let asked = false;
 
 async function run(message: LegacyEvictedNote | null): Promise<void> {
   const local = localStore();
@@ -122,7 +124,14 @@ async function run(message: LegacyEvictedNote | null): Promise<void> {
     return;
   }
   // Wait for the worker's eviction before the toast and the event, so they carry its count (its message runs this again).
-  if (await evictionPending()) return;
+  // The new worker is asked for once: the browser's own check may never come on this page (lib/launch/legacy-sw.ts).
+  if (await evictionPending()) {
+    if (!asked && typeof navigator !== "undefined") {
+      asked = true;
+      void requestNewWorker(navigator.serviceWorker);
+    }
+    return;
+  }
   sendLegacyMigrated(local);
   if (welcomeToShow(local, window.location.pathname)) {
     if (consentAsking()) return; // the bar asks: a consent choice (or its deferral) runs this again

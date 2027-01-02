@@ -6,7 +6,7 @@
 //   - the leased admin (`p12-admin`, local role ADMIN, Clerk claim USER) gets the v3 shell and its nav; the legacy
 //     /admin/chess-positions URL lands on /admin/positions.
 // The admin `forbidden` state of the V4Admin board is the member view here. Data: rc-p12 `replay` (users A and pool
-// user 01-04 leased to p12-admin).
+// user 01-08 leased to p12-admin).
 import { expect, openAdmin, P12, signInAdmin, test } from "./_admin";
 
 test.describe.configure({ mode: "serial" });

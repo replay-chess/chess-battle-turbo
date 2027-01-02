@@ -90,7 +90,7 @@ import { coachFaults, type CoachFaults } from "./faults";
 import type { LlmFinal, LlmProvider, LlmRequest } from "./llm/types";
 import { LlmConfigError, LlmError } from "./llm/types";
 import {
-  isUniqueViolation,
+  isStreamingKeyViolation,
   loadBankStats,
   loadPriorByClientId,
   loadRetryTarget,
@@ -532,7 +532,7 @@ async function askInner(ctx: AskCtx, body: CoachAsk, deps: AskDeps, endRequest: 
       );
       return { quota, breaker, context, pre };
     } catch (err) {
-      if (isUniqueViolation(err, "coach_messages_streaming_key")) throw inFlightError(ctx);
+      if (isStreamingKeyViolation(err)) throw inFlightError(ctx);
       throw err;
     }
   });
@@ -673,7 +673,7 @@ async function retryInner(ctx: AskCtx, ref: string, deps: AskDeps, endRequest: S
     );
     claimed = Number(rows[0]?.claimed ?? 0);
   } catch (err) {
-    if (isUniqueViolation(err, "coach_messages_streaming_key")) throw inFlightError(ctx);
+    if (isStreamingKeyViolation(err)) throw inFlightError(ctx);
     throw err;
   }
   if (claimed === 0) throw inFlightError(ctx);

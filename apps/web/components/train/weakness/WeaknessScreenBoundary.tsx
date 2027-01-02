@@ -6,14 +6,21 @@
 // was dropped before a client navigation back here. As a server-rendered fallback it carried ≈ 9 KB of never-shown
 // markup in each flight and put /train/weakness over its 12 KB RSC budget (regression: weakness-rsc-flight;
 // e2e/specs/request-budget.spec.ts "P6 request budgets").
+//
+// The seeded query is hydrated here too, not by a <HydrationBoundary> in the page: each client component a page renders
+// puts the route's whole chunk list in the flight (21 chunks, 1.1 kB), and one more shared chunk in two lists put
+// the flight 10 B over the same budget (CI run 53246538382).
 import { Suspense, type ComponentProps } from "react";
+import { HydrationBoundary, type DehydratedState } from "@tanstack/react-query";
 import { WeaknessScreen } from "./WeaknessScreen";
 import { WeaknessSkeleton } from "./WeaknessSkeleton";
 
-export function WeaknessScreenBoundary(props: ComponentProps<typeof WeaknessScreen>) {
+export function WeaknessScreenBoundary({ state, ...props }: ComponentProps<typeof WeaknessScreen> & { state: DehydratedState }) {
   return (
-    <Suspense fallback={<WeaknessSkeleton />}>
-      <WeaknessScreen {...props} />
-    </Suspense>
+    <HydrationBoundary state={state}>
+      <Suspense fallback={<WeaknessSkeleton />}>
+        <WeaknessScreen {...props} />
+      </Suspense>
+    </HydrationBoundary>
   );
 }

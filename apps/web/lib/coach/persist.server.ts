@@ -419,6 +419,16 @@ export function isUniqueViolation(err: unknown, index?: string): boolean {
   return unique && (!index || text.includes(index) || e.code === "P2002");
 }
 
+/**
+ * A 23505 of coach_messages_streaming_key (one answer streaming per member). Postgres names the index in the error's
+ * message, but Prisma sometimes reports only its detail, `Key ("userId")=(…) already exists.`: the index is the one
+ * unique key of this table on "userId" alone, so that detail names it too. Without this a lost race answered 500, not
+ * 409 in_flight (regression: streaming-key-detail-only; idempotency.int.test "two questions of one member at once").
+ */
+export function isStreamingKeyViolation(err: unknown): boolean {
+  return isUniqueViolation(err, "coach_messages_streaming_key") || isUniqueViolation(err, 'Key ("userId")=(');
+}
+
 export async function runPrestream(db: Db, input: AskInsert): Promise<PrestreamResult> {
   const rows = await db.$queryRaw<PrestreamRow[]>(askPrestreamSql(input));
   const row = rows[0];

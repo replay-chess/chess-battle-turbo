@@ -211,6 +211,8 @@ export function transportError(): Error & { transient: boolean } {
 export interface ArenaServer {
   url: string;
   handle: SocketServerHandle;
+  /** The games `game:join` can load. */
+  persistence: MemoryPersistence;
   metrics: ReturnType<typeof createMemoryMetrics>;
   close(): Promise<void>;
 }
@@ -224,9 +226,10 @@ export async function startArenaServer(opts: {
   queueStore?: QueueStore | null;
 }): Promise<ArenaServer> {
   const metrics = createMemoryMetrics();
+  const persistence = new MemoryPersistence();
   const handle = createSocketServer({
     env: testEnv({ TOURNAMENT_ENGINE: "on", ...opts.env }),
-    persistence: new MemoryPersistence(),
+    persistence,
     metrics,
     log: SILENT_LOGGER,
     timing: testTiming(),
@@ -240,6 +243,7 @@ export async function startArenaServer(opts: {
   return {
     url: `http://127.0.0.1:${port}`,
     handle,
+    persistence,
     metrics,
     close: async () => {
       closeAllClients();

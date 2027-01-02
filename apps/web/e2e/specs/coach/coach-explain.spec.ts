@@ -65,10 +65,33 @@ for (const device of ["desktop-1440", "iphone"] as const satisfies readonly Coac
         await expect(page.getByTestId("coach-board")).toHaveAttribute("data-input", "", { timeout: 30_000 });
 
         const before = await page.getByTestId("coach-bubble").count();
-        const clickedAt = Date.now();
+        // Timed in the page, from the click event to the frame that shows the sentence. `expect().toBeVisible()` looks at
+        // about 0, 100, 350, 850 and 1850 ms after the click call returns, so a wall clock around it reads 850 ms plus
+        // the click for anything that came after 350 ms (CI run 53246538382: 1044 ms).
+        const firstSentence = await page.evaluateHandle((bubbleIndex) => {
+          const shown = new Promise<number>((resolve) => {
+            document.addEventListener(
+              "click",
+              () => {
+                // Not the event's own timeStamp: WebKit gives Playwright's click one from another clock.
+                const clickedAt = performance.now();
+                const look = () => {
+                  const el = document.querySelectorAll('[data-testid="coach-bubble"]')[bubbleIndex]?.querySelector('[data-testid="coach-sentence"]');
+                  if (el && el.getBoundingClientRect().height > 0) resolve(performance.now() - clickedAt);
+                  else requestAnimationFrame(look);
+                };
+                requestAnimationFrame(look);
+              },
+              { capture: true, once: true },
+            );
+          });
+          return { shown };
+        }, before);
         await visibleTestId(page, "coach-explain").click();
         await expect(page.getByTestId("coach-bubble").nth(before).getByTestId("coach-sentence").first()).toBeVisible({ timeout: 10_000 });
-        const firstSentenceMs = Date.now() - clickedAt;
+        const firstSentenceMs = await firstSentence.evaluate((h) => h.shown);
+        test.info().annotations.push({ type: "first-sentence-ms", description: String(Math.round(firstSentenceMs)) });
+        expect(firstSentenceMs, "a measured duration").toBeGreaterThan(0);
         const bubble = await settled(page, before + 1);
         await expect(bubble).toHaveAttribute("data-status", "complete");
         await expect(bubble).toHaveAttribute("data-verified", "");

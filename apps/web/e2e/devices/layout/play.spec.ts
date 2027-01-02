@@ -350,7 +350,11 @@ test.describe("play real routes @p9", () => {
       await expectActionInView(page, sel("queue-cancel"), "/play/online");
       if (mode === "tabbar") await expect(page.locator("[data-rc-tabbar]").filter({ visible: true })).toHaveCount(0);
       await page.getByTestId("queue-cancel").click();
-      await page.waitForURL(/\/play(\?|$)/, { timeout: 30_000 });
+      // Cancel goes to /play?tab=online&tc=…&pos=… (queue-machine.ts hubHref). Leave only once the hub is hydrated. (CI run
+      // 53052466359, WebKit: the next page.goto was replaced by a reload of this URL. The app reloaded itself when the
+      // navigation cut a chunk of Clerk's UI; lib/pwa/chunk-retry.ts isOwnChunkLoadError.)
+      await page.waitForURL(/\/play\?.*tab=online/, { timeout: 30_000 });
+      await expect(page.locator('[data-testid="play-hub"][data-ready]')).toBeVisible({ timeout: 30_000 });
 
       // /join/<code>: the dev seed's open challenge, created by a seed persona; A is a member → `default`.
       await open(page, `/join/${SEED_OPEN_CHALLENGE}`, "[data-rc-challenge]");

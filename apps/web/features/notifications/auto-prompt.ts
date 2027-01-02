@@ -8,9 +8,14 @@
 //   - for the two automatic moments only (`review_complete`, `bank_add`; plan: "once after the first review completes
 //     or the first bank add"): no "Not now" in the last 30 days (dismissals.ts `notifPromptAllowed`), and neither
 //     moment has opened it on this device before (`rc:notif-auto:v1`). The challenge entry is the member's own click
-//     ("Tell me when they join"), so it opens whenever the browser can still ask.
+//     ("Tell me when they join"), so it opens whenever the browser can still ask;
+//   - for the same two moments: no in-app navigation is on its way. The prompt's pushState reaches Next's patch, and the
+//     router then drops the pending navigation (lib/navigation/replace-url.ts, fix-r30): "Start drill" did nothing when
+//     the frame of a bank add arrived between the click and the runner's page (CI run 53246538382, weakness/drill.spec).
+//     Nothing is marked as shown, so the next such moment asks.
 // Pure over injected browser facts; auto-prompt.test.ts pins every rule.
 import type { NotifPromptEntry } from "@repo/contracts/http/notifications.plain";
+import { navWatch } from "@/lib/shell/nav-watch";
 import { notifPromptAllowed } from "./dismissals";
 import { openNotifPrompt } from "./prompt-url";
 
@@ -49,6 +54,8 @@ export interface AutoPromptEnv {
   permission: NotificationPermission | null;
   /** iPhone/iPad Safari outside the Home Screen app (no Notification API there): the install-first state applies. */
   iosBrowser: boolean;
+  /** An in-app navigation has started and not yet landed. */
+  navigating: boolean;
   store: KV | null;
   now: number;
 }
@@ -68,6 +75,7 @@ export function autoPromptAllowed(entry: AutoEntry, env: AutoPromptEnv): boolean
   if (!env.hostMounted) return false;
   if (env.permission === null ? !env.iosBrowser : env.permission !== "default") return false;
   if (entry === "challenge") return true;
+  if (env.navigating) return false;
   if (!notifPromptAllowed(env.store, env.now)) return false;
   return typeof shownEntries(env.store).auto !== "number";
 }
@@ -97,7 +105,7 @@ function browserEnv(now: number): AutoPromptEnv {
   const ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
   const standalone = window.matchMedia?.("(display-mode: standalone)").matches === true;
   const permission = typeof Notification === "undefined" ? null : Notification.permission;
-  return { hostMounted: hosts > 0, permission, iosBrowser: ios && !standalone, store, now };
+  return { hostMounted: hosts > 0, permission, iosBrowser: ios && !standalone, navigating: navWatch()?.pending() != null, store, now };
 }
 
 /** Opens the prompt for an automatic entry point when the rules allow it; returns whether it opened. */

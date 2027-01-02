@@ -4,22 +4,18 @@ import type { Browser, BrowserContext, Page, TestInfo } from "@playwright/test";
 import { startSlowDocumentProxy, type SlowDocumentProxy } from "../../../fixtures/slow-document";
 import { WEB_PORT } from "../../../fixtures/socket-server";
 import { expect } from "@playwright/test";
-import { clerk, setupClerkTestingToken } from "@clerk/testing/playwright";
-import { allowLocalhostDomainCookies, ensureViewer } from "../../../fixtures/auth";
+import { signIn } from "../../../fixtures/auth";
 import { letterEmail } from "../../../fixtures/users";
 
 /**
- * Signs `page` in as a shared letter user (Clerk ticket, as the shared `signIn` fixture does), starting from /sign-in:
- * on NEXT_PUBLIC_PUBLIC_V3 builds `/` is a static page without Clerk, so the shared fixture's wait for window.Clerk on
- * `/` never ends (request to the fixture's owner in the WP-E hand-back). Lands on `landing`.
+ * Signs `page` in as a shared letter user with the shared fixture, then opens `landing`. The fixture signs in on a page
+ * that stays where it is and lets its reads finish. This helper used to sign in on /sign-in, which sends a signed-in
+ * member on to /home by itself: the `goto` below cut that page while it streamed (WebKit: "TypeError: Load failed", a
+ * console-guard failure), or came after it had already shown the install prompt once (regression:
+ * webkit-sign-in-page-moves-on, CI run 53052466359 pwa-install).
  */
 export async function signInMember(page: Page, letter: string, landing = "/home"): Promise<void> {
-  await allowLocalhostDomainCookies(page);
-  await setupClerkTestingToken({ page });
-  await page.goto("/sign-in", { waitUntil: "domcontentloaded", timeout: 60_000 });
-  await page.waitForFunction(() => (window as unknown as { Clerk?: { loaded?: boolean } }).Clerk?.loaded === true, null, { timeout: 60_000 });
-  await clerk.signIn({ page, emailAddress: letterEmail(letter) });
-  await ensureViewer(page);
+  await signIn(page, letterEmail(letter), "");
   await page.goto(landing, { waitUntil: "domcontentloaded", timeout: 60_000 });
 }
 

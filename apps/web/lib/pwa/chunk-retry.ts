@@ -52,11 +52,25 @@ type EnsureChunk = ((chunkId: string | number) => Promise<unknown>) & { rcRetry?
  */
 export const retryUrl = (file: string, attempt: number): string => (attempt > 0 ? `${file}${file.includes("?") ? "&" : "?"}rc-retry=${attempt}` : file);
 
-/** webpack's chunk-load rejection (JS or CSS), by name or message. */
+/** webpack's rejection for a chunk (JS or CSS), by name or message. Any webpack build's: see isOwnChunkLoadError. */
 export function isChunkLoadError(err: unknown): boolean {
   if (!err || typeof err !== "object") return false;
   const e = err as { name?: unknown; message?: unknown };
   return e.name === "ChunkLoadError" || (typeof e.message === "string" && /^Loading (?:CSS )?chunk \S+ failed/.test(e.message));
+}
+
+/**
+ * A chunk-load error of this app's build (`/_next/…`), not of a third-party bundle that is webpack-built too. Clerk's UI
+ * script loads its own chunks from Clerk's CDN and rejects with the same `ChunkLoadError` (regression:
+ * webkit-clerk-chunk-reload, CI run 53052466359: WebKit cut such a load when the visitor left the page, the update
+ * machine took it for a deploy and reloaded, and the reload replaced the navigation). webpack puts the chunk's URL in
+ * `request` and in the message; an error that names no URL counts as ours.
+ */
+export function isOwnChunkLoadError(err: unknown): boolean {
+  if (!isChunkLoadError(err)) return false;
+  const e = err as { request?: unknown; message?: unknown };
+  const url = typeof e.request === "string" && e.request ? e.request : /https?:\/\/[^\s)]+/.exec(String(e.message ?? ""))?.[0];
+  return url === undefined || url.includes("/_next/");
 }
 
 /** `load` with the retries: only chunk-load errors are retried; the last one is thrown after the last delay. */

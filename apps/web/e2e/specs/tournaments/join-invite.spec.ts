@@ -32,6 +32,7 @@ import {
 import { withE2eDb } from "../../fixtures/db";
 import { letterEmail } from "../../fixtures/users";
 import { signInAdmin } from "../admin/_admin";
+import { waitHydrated } from "../onboarding/_lib/p04";
 
 const test = mergeTests(gameTest, leaseTest);
 const janitor = new ArenaJanitor();
@@ -235,6 +236,10 @@ test.describe("join from invite", { tag: ["@p12", "@smoke"] }, () => {
         await sp.goto(invite, { waitUntil: "domcontentloaded" });
         await expect(sp.getByTestId("join-card")).toHaveAttribute("data-state", "signed_out", { timeout: 60_000 });
         await expect(sp.getByTestId("join-sign-in")).toHaveText("Sign In to Join");
+        // The click arms the automatic join for this tab (features/tournaments/autojoin.ts), from a listener the page has
+        // once it is hydrated. Before that the link still leads to sign-in, and the way back shows "Join Tournament"
+        // (CI run 53246538382: J came back and nothing joined).
+        await waitHydrated(sp, '[data-testid="join-sign-in"]');
         await sp.getByTestId("join-sign-in").click();
         await expect(sp).toHaveURL(/\/sign-in/, { timeout: 60_000 });
         const landing = new URL(new URL(sp.url()).searchParams.get("redirect_url") ?? "", "http://x");
@@ -273,6 +278,8 @@ test.describe("join from invite", { tag: ["@p12", "@smoke"] }, () => {
       for (const path of [`/t/${s}`, `/t/${s}/results`]) {
         const res = await p.goto(path, { waitUntil: "domcontentloaded" });
         await expect(p.getByTestId("tournament-not-found")).toBeVisible({ timeout: 60_000 });
+        // The title can arrive after the page's body: read at once, it was "" now and then.
+        await expect(p).toHaveTitle(/\S/, { timeout: 30_000 });
         out.push(`${path.replace(s, "<slug>")} ${res?.status()} ${await p.getByRole("heading", { level: 1 }).innerText()} | ${await p.title()}`);
       }
       for (const api of ["", "/participants", "/standings", "/results", "/me", "/results/me"]) {

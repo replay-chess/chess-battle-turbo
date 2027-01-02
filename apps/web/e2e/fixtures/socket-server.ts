@@ -298,6 +298,8 @@ export type SocketLink = {
   refuseWith(code: string | null): void;
   /** Delays every frame from the page to the server (optimistic-UI specs). */
   delayOutgoing(ms: number): void;
+  /** Keeps the next `event` from the page (and what follows it, in order) until `until` settles: bound its wait. */
+  holdIncoming(event: string, until: () => Promise<unknown>): void;
   /** Answers the next `event` command itself with `ack` (after `delayMs`) instead of forwarding it: a forced ack. */
   forceAck(event: string, ack: unknown, delayMs?: number): void;
 };
@@ -318,6 +320,7 @@ export async function linkContext(context: BrowserContext, kind: SocketKind): Pr
   let delay = 0;
   let connections = 0;
   const forced = new Map<string, { ack: unknown; delayMs: number }>();
+  const held = new Map<string, () => Promise<unknown>>();
 
   await context.route(SOCKET_POLL, (route) => route.abort("connectionrefused"));
   await context.routeWebSocket(SOCKET_WS, (ws) => {
@@ -361,6 +364,14 @@ export async function linkContext(context: BrowserContext, kind: SocketKind): Pr
       upOpen = true;
       for (const m of pending.splice(0)) up.send(m);
     };
+    let incoming: Promise<void> | null = null;
+    const deliver = (data: string | Buffer) => {
+      try {
+        ws.send(data);
+      } catch {
+        // page side already gone
+      }
+    };
     up.onmessage = (e: MessageEvent) => {
       const data = typeof e.data === "string" ? e.data : Buffer.from(e.data as ArrayBuffer);
       if (typeof data === "string") {
@@ -370,11 +381,19 @@ export async function linkContext(context: BrowserContext, kind: SocketKind): Pr
           dropped += 1000;
         }
       }
-      try {
-        ws.send(data);
-      } catch {
-        // page side already gone
+      const event = typeof data === "string" ? /^42\["([^"]+)"/.exec(data)?.[1] : undefined;
+      const until = event ? held.get(event) : undefined;
+      if (event && until) {
+        held.delete(event);
+        incoming = Promise.resolve(incoming)
+          .then(until)
+          .then(
+            () => undefined,
+            () => undefined,
+          );
       }
+      if (incoming) incoming = incoming.then(() => deliver(data));
+      else deliver(data);
     };
     up.onclose = closePage;
     up.onerror = closePage;
@@ -440,6 +459,9 @@ export async function linkContext(context: BrowserContext, kind: SocketKind): Pr
     },
     delayOutgoing(ms) {
       delay = ms;
+    },
+    holdIncoming(event, until) {
+      held.set(event, until);
     },
     forceAck(event, ack, delayMs = 0) {
       forced.set(event, { ack, delayMs });

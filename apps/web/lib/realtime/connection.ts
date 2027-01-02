@@ -30,6 +30,8 @@ export const HIDDEN_DISCONNECT_MS = 5 * 60_000;
 export const TOKEN_REFRESH_BEFORE_S = 120;
 export const AUTH_RETRY_EVERY_MS = 3_000;
 export const AUTH_RETRY_FOR_MS = 120_000;
+/** After a refused handshake (`rate_limited`). The server does not count refused ones, so a retry never extends the wait. */
+export const REFUSED_RETRY_EVERY_MS = 5_000;
 export const AUTH_RECOVERED_SHOW_MS = 3_000;
 export const COMMAND_TIMEOUT_MS = 5_000;
 
@@ -99,6 +101,7 @@ export class RealtimeConnection {
   private hiddenTimer: ReturnType<typeof setTimeout> | null = null;
   private refreshTimer: ReturnType<typeof setTimeout> | null = null;
   private authTimer: ReturnType<typeof setTimeout> | null = null;
+  private refusedTimer: ReturnType<typeof setTimeout> | null = null;
   private token: SocketToken | null = null;
   private hello: HelloState | null = null;
   private lastUseq = 0;
@@ -309,6 +312,8 @@ export class RealtimeConnection {
         return;
       }
       if (this.state !== "unauthorized") this.setState(online() ? "reconnecting" : "offline");
+      // socket.io reconnects by itself after a network error, never after the server refused the handshake.
+      if (!s.active) this.retryRefused(s);
     });
 
     if (typeof window !== "undefined") {
@@ -356,6 +361,15 @@ export class RealtimeConnection {
     }, AUTH_RETRY_EVERY_MS);
   }
 
+  /** A handshake the server refused (`rate_limited`: 20 a minute per member): try again until it lets the page in. */
+  private retryRefused(s: LooseSocket): void {
+    if (this.refusedTimer) clearTimeout(this.refusedTimer);
+    this.refusedTimer = setTimeout(() => {
+      this.refusedTimer = null;
+      if (!this.destroyed && this.holds.size > 0 && !s.connected && !s.active) s.connect();
+    }, REFUSED_RETRY_EVERY_MS + Math.random() * 1_000);
+  }
+
   private onVisibility(): void {
     if (document.hidden) {
       const critical = [...this.holds.keys()].some((h) => CRITICAL.has(h));
@@ -395,8 +409,10 @@ export class RealtimeConnection {
     this.disarmRefresh();
     if (this.hiddenTimer) clearTimeout(this.hiddenTimer);
     if (this.authTimer) clearTimeout(this.authTimer);
+    if (this.refusedTimer) clearTimeout(this.refusedTimer);
     this.hiddenTimer = null;
     this.authTimer = null;
+    this.refusedTimer = null;
   }
 
   private async freshToken(force = false): Promise<SocketToken | null> {

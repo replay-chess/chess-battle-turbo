@@ -8,7 +8,7 @@
 import { mergeTests } from "@playwright/test";
 import { expect, signIn, test as authTest } from "../../fixtures/auth";
 import { test as leaseTest } from "../../fixtures/lease";
-import { P10, htmlAttr, openSettings, recordPrefsRequests } from "./_settings";
+import { P10, htmlAttr, openSettings, recordPrefsRequests, watchUserRoom } from "./_settings";
 
 const test = mergeTests(authTest, leaseTest);
 
@@ -25,6 +25,7 @@ test.describe("settings sync", { tag: [P10, "@smoke", "@state:V4SettingsBoard.de
     // Another device: a second browser context, signed in as the same member, on a page with a socket (Settings).
     const other = await browser.newContext();
     const phone = await other.newPage();
+    const phoneJoined = watchUserRoom(phone);
     await signIn(phone, me.email, "", { landing: "/settings/appearance" });
     await openSettings(phone, "/settings/appearance");
 
@@ -32,6 +33,10 @@ test.describe("settings sync", { tag: [P10, "@smoke", "@state:V4SettingsBoard.de
     const sibling = await page.context().newPage();
     await openSettings(sibling, "/settings/pieces");
     const siblingRequests = recordPrefsRequests(sibling);
+
+    // The phone hears `prefs:updated` only once its socket is in the user room, and the page is ready before that (CI run
+    // 53052466359: a change saved in between never reached it). The 3 s below measure the sync, not the connection.
+    await phoneJoined();
 
     await page.getByTestId("board-theme-walnut").click();
     expect(await htmlAttr(page, "data-board-theme")).toBe("walnut");
@@ -51,7 +56,10 @@ test.describe("settings sync", { tag: [P10, "@smoke", "@state:V4SettingsBoard.de
     await expect(page.getByTestId("settings-save-pill")).toHaveAttribute("data-state", "saved", { timeout: 15_000 });
     await expect.poll(() => htmlAttr(phone, "data-board-theme"), { timeout: 3_000 }).toBe("sage");
 
-    // Reload: the first frame already carries the stored theme (the inline bootstrap ran before paint).
+    // Reload: the first frame already carries the stored theme (the inline bootstrap ran before paint). `sibling` was
+    // opened last, so this tab is in the background: Chromium may draw no frame there, and requestAnimationFrame then
+    // never runs (CI run 53052466359: no first frame in 15 s). Bring it to the front first.
+    await page.bringToFront();
     await page.addInitScript(() => {
       requestAnimationFrame(() => {
         (window as unknown as { __firstFrame: unknown }).__firstFrame = {

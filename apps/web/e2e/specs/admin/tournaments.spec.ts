@@ -25,7 +25,7 @@ import { randomUUID } from "node:crypto";
 import { mkdirSync } from "node:fs";
 import path from "node:path";
 import type { APIRequestContext, Page } from "@playwright/test";
-import { signIn } from "../../fixtures/auth";
+import { pendingViewerReads, signIn } from "../../fixtures/auth";
 import { letterEmail } from "../../fixtures/users";
 import { expect, openAdmin, P12, runTag, signInAdmin, test, withE2eDb, type AdminLogin } from "./_admin";
 
@@ -260,10 +260,14 @@ test.describe("admin tournaments", { tag: [P12] }, () => {
     expect(Math.abs(row!.startsAt.getTime() - Math.floor(startsAt.getTime() / 60_000) * 60_000)).toBeLessThan(1000);
     await telemetry.expect("admin_action", { action: "tournament.created", entity: "tournament", ok: true }, { source: "server", distinctId: admin.ref });
 
-    // Open Lobby → the room.
+    // Open Lobby → the room. Its reads finish before the spec leaves it: WebKit reports a cut one as a page error
+    // ("…/me?c=… due to access control checks."; regression: webkit-lobby-read-cut).
+    const room = `/api/tournaments/${row!.slug}`;
+    const roomReads = pendingViewerReads(page, { paths: [room, `${room}/me`, `${room}/participants`], swRegistration: false });
     await page.getByRole("link", { name: "Open Lobby" }).click();
     await expect(page).toHaveURL(new RegExp(`/t/${row!.slug}$`), { timeout: 60_000 });
     await expect(page.getByText(name).first()).toBeVisible({ timeout: 60_000 });
+    await roomReads.settled();
 
     // The row appears in the list.
     await openAdmin(page, "/admin/tournaments");
@@ -417,6 +421,15 @@ test.describe("admin tournaments", { tag: [P12] }, () => {
     expect(direct.status()).toBe(403);
     expect((await direct.json()).error).toMatchObject({ code: "reverification_required", message: "Confirm it's you to cancel this tournament." });
 
+    // Clerk's session arrives only after the dialog is open (an action right after the page loads): the dialog waits for
+    // it instead of saying the account cannot confirm (regression: step-up-before-clerk).
+    let clerkMayLoad!: () => void;
+    const dialogOpen = new Promise<void>((resolve) => (clerkMayLoad = resolve));
+    const clerkClient = (url: URL) => url.hostname.endsWith(".clerk.accounts.dev") && url.pathname === "/v1/client";
+    await page.route(clerkClient, async (route) => {
+      await dialogOpen;
+      await route.continue();
+    });
     await openAdmin(page, "/admin/tournaments");
     await rowAction(page, name, "Cancel");
     const dialog = page.getByTestId("cancel-tournament-dialog");
@@ -424,6 +437,7 @@ test.describe("admin tournaments", { tag: [P12] }, () => {
     await dialog.getByRole("button", { name: "Cancel Tournament" }).click();
     const stepUp = page.getByTestId("step-up-dialog");
     await expect(stepUp).toContainText("To cancel this tournament, confirm it's you.", { timeout: 30_000 });
+    clerkMayLoad();
     await expect(stepUp.getByTestId("step-up-prompt")).toContainText("We sent a 6-digit code to", { timeout: 30_000 });
     // Closing it: nothing changed, said in the cancel dialog, which is usable again.
     await stepUp.getByTestId("step-up-cancel").click();
@@ -617,11 +631,19 @@ async function titleOverlaps(page: Page): Promise<string[]> {
   });
 }
 
-/** An editable seeded tournament (LOBBY) for the edit form's layout; null when the seed has none. */
+/** The LOBBY arenas of the P12 dev seed (packages/db/seed/p12-dev.ts). */
+const SEEDED_LOBBIES = ["sunday-fischer-cup-4yp", "invite-only-duel-7cm", "tal-attack-night-bgp"];
+
+/**
+ * An editable seeded tournament (LOBBY) for the edit form's layout; null when the seed has none. Only the seed's own:
+ * an arena that a spec in another worker has just made starts or is deleted while this one reads it (a 404 instead of
+ * the form; P12 step run locally, 2027-01-02).
+ */
 async function seededLobbySlug(): Promise<string | null> {
   return withE2eDb(async (db) => {
     const rows = await db.$queryRawUnsafe<{ slug: string }[]>(
-      `SELECT slug FROM tournaments WHERE slug IS NOT NULL AND status = 'LOBBY' AND "scheduledStartAt" > now() + interval '15 minutes' ORDER BY "scheduledStartAt" LIMIT 1`,
+      `SELECT slug FROM tournaments WHERE slug = ANY($1) AND status = 'LOBBY' AND "scheduledStartAt" > now() + interval '15 minutes' ORDER BY "scheduledStartAt" LIMIT 1`,
+      SEEDED_LOBBIES,
     );
     return rows[0]?.slug ?? null;
   });

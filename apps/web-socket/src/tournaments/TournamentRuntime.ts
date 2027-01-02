@@ -817,11 +817,16 @@ export class TournamentRuntime {
     return null;
   }
 
-  /** Any live human game of the member in this process (a player is never in two live games). */
+  /**
+   * Any human game the member is playing in this process (a player is never in two live games). Their own friend link
+   * that nobody has joined is not one, as for INT-10's check and every other path that creates a game
+   * (apps/web/lib/play/live-game.ts): its session stays in memory for as long as any of their tabs shows it.
+   */
   private liveGameOf(userRef: string): string | null {
     for (const session of this.deps.registry.all()) {
       const s = session.state;
       if (s.phase === "ended") continue;
+      if (s.phase === "waiting" && (!s.seats.w.ref || !s.seats.b.ref)) continue;
       if (s.seats.w.ref === userRef || s.seats.b.ref === userRef) return s.ref;
     }
     return null;

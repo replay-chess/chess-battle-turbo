@@ -3,6 +3,7 @@
 // never shared letters (these specs change preferences).
 import type { Page } from "@playwright/test";
 import { expect } from "@playwright/test";
+import { parseSocketIoFrame } from "../review/_lib/socket-frames";
 
 export const P10 = "@p10";
 
@@ -28,4 +29,29 @@ export function recordPrefsRequests(page: Page): { method: string; url: string }
     if (new URL(r.url()).pathname === "/api/me/preferences") out.push({ method: r.method(), url: r.url() });
   });
   return out;
+}
+
+/**
+ * Tracks the page's socket from now on; the returned wait resolves once the socket of the page's latest document has
+ * joined the member's user room. The server sends `session:hello` right after the join (apps/web-socket
+ * src/app.ts), and only a socket in the room hears `prefs:updated`: a preference another device saves before
+ * that reaches this page at its next load, by design (lib/prefs/sync.ts). The limit covers a refused handshake: the specs
+ * of this step share a few members, who reach the server's 20 handshakes a minute; the page then tries again until it
+ * is let in (lib/realtime/connection.ts retryRefused).
+ */
+export function watchUserRoom(page: Page): () => Promise<void> {
+  let joined = false;
+  let doc = 0;
+  page.on("request", (r) => {
+    if (!r.isNavigationRequest() || r.frame() !== page.mainFrame()) return;
+    doc++;
+    joined = false;
+  });
+  page.on("websocket", (ws) => {
+    const mine = doc;
+    ws.on("framereceived", ({ payload }) => {
+      if (mine === doc && typeof payload === "string" && parseSocketIoFrame(payload)?.event === "session:hello") joined = true;
+    });
+  });
+  return () => expect.poll(() => joined, { timeout: 90_000, message: "the page's socket joined the user room (session:hello)" }).toBe(true);
 }

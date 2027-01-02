@@ -6,7 +6,6 @@
 // (app/loading-boundaries.test.ts; train-document.spec.ts: a streamed segment that hydration client-renders leaves the
 // server's hidden copy in the document with every test id). The page is in the document's shell; WeaknessSkeleton is
 // the design's `loading` state: the demo route, and the client Suspense fallback of WeaknessScreenBoundary.
-import { HydrationBoundary } from "@tanstack/react-query";
 import { parseTab } from "@/components/train/weakness/copy";
 import { WeaknessScreenBoundary } from "@/components/train/weakness/WeaknessScreenBoundary";
 import { qk } from "@/lib/api/keys";
@@ -21,11 +20,7 @@ export default async function WeaknessPage({ searchParams }: { searchParams: Pro
   const qc = getServerQueryClient();
   await qc.prefetchQuery({ queryKey: qk.train.weakness(), queryFn: () => loadWeakness(viewer) });
   const p = await searchParams;
-  return (
-    <HydrationBoundary state={dehydrateFor(qc)}>
-      {/* The client Suspense with the skeleton fallback (WeaknessScreenBoundary): the seeded query never suspends on the
-          server, so nothing streams, and the skeleton's markup stays out of the RSC flight. */}
-      <WeaknessScreenBoundary initialTab={parseTab(p.tab)} entry={entryOf(p.from)} />
-    </HydrationBoundary>
-  );
+  // The one client component of this page: it hydrates the seeded query and holds the client Suspense with the skeleton
+  // fallback. The query never suspends on the server, so nothing streams, and the flight stays small (see there).
+  return <WeaknessScreenBoundary state={dehydrateFor(qc)} initialTab={parseTab(p.tab)} entry={entryOf(p.from)} />;
 }

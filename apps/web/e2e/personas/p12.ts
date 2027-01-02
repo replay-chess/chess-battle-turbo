@@ -4,7 +4,7 @@
 // `clearP12State` (users.role back to USER) on every reset before the Clerk claim sync, and `writeP12Persona` for a P12
 // persona after it.
 //
-//   p12-admin    leasePersona("p12-admin"): an active member whose LOCAL users.role is ADMIN (pool users 01-04 on a
+//   p12-admin    leasePersona("p12-admin"): an active member whose LOCAL users.role is ADMIN (pool users 01-08 on a
 //                local Postgres only; the writer refuses any other target). Replaces the plan's E2E_ADMIN_EMAIL login
 //                until the owner provisions one (stage B). Its Clerk claim stays `role: USER`: admin checks read the
 //                database role. Sign in with the pool user's email (`poolEmail(slot)`) like every leased persona.
