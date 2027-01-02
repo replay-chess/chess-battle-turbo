@@ -276,7 +276,10 @@ export const test = mergeTests(authTest, telemetryTest).extend<GameFixtures, Wor
     { auto: true, timeout: HOLD_WAIT_MAX_MS },
   ],
   // The telemetry window opens once the letters are held: the events of the test that had them before are not counted.
-  _telemetryRecorder: async ({ _heldLetters: _held, _telemetryRecorder }, provide) => provide(_telemetryRecorder),
+  _telemetryRecorder: async ({ _heldLetters, _telemetryRecorder }, provide) => {
+    void _heldLetters; // named only to come after it
+    await provide(_telemetryRecorder);
+  },
 
   seat: async ({ browser, socketKind, allowConsole, consoleGuard, _telemetryRecorder }, provide, testInfo: TestInfo) => {
     const opened: { context: BrowserContext; problems: ReturnType<typeof guardContext> }[] = [];
@@ -309,7 +312,8 @@ export const test = mergeTests(authTest, telemetryTest).extend<GameFixtures, Wor
     }
   },
 
-  seedGame: async ({ _heldLetters: _held, gameDb }, provide) => {
+  seedGame: async ({ _heldLetters, gameDb }, provide) => {
+    void _heldLetters; // named only to come after it
     const seeded: bigint[] = [];
     await provide(async (name, white, black, opts = {}) => {
       const w = await resolveFixtureUser(gameDb, white.ref);

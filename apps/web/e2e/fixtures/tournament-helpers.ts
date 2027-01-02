@@ -302,7 +302,13 @@ export async function findMatch(seat: Seat, slug: string, opts: { navigate?: boo
   let refused: ReturnType<typeof findMatchRefusal> = null;
   try {
     await expect
-      .poll(async () => ((refused = findMatchRefusal(seat, mark)) ? "refused" : await attribute("data-state")), { timeout: 30_000 })
+      .poll(
+        async () => {
+          refused = findMatchRefusal(seat, mark);
+          return refused ? "refused" : await attribute("data-state");
+        },
+        { timeout: 30_000 },
+      )
       .toMatch(/searching|matched|in_game|refused/);
   } catch (err) {
     // No answer from the server: a refusal the page made itself (`not_connected`) is on the screen.
