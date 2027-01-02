@@ -39,6 +39,29 @@ export async function withE2eDb<T>(fn: (db: PrismaClient) => Promise<T>, env: Re
   }
 }
 
+/**
+ * Holds one named lock per name across every Playwright worker of the run, waiting for the ones another test holds.
+ * Postgres session advisory locks, taken in name order so two tests that want several names cannot block each other;
+ * a worker that dies frees its locks with its connection. Returns the release.
+ */
+export async function holdRunLocks(names: readonly string[]): Promise<() => Promise<void>> {
+  const url = e2eDbUrl();
+  if (!url) throw new Error(dbFixtureUnavailable() ?? "e2e db fixture unavailable");
+  const single = new URL(url);
+  single.searchParams.set("connection_limit", "1");
+  const { PrismaClient } = await import("@repo/db");
+  const db = new PrismaClient({ datasourceUrl: single.toString() });
+  try {
+    for (const name of [...new Set(names)].sort()) {
+      await db.$executeRawUnsafe(`SELECT pg_advisory_lock(hashtext('rc-e2e-hold'), hashtext($1))`, name);
+    }
+  } catch (err) {
+    await db.$disconnect();
+    throw err;
+  }
+  return () => db.$disconnect();
+}
+
 /** Moves a challenge's expiry `minutes` into the past (before its first view). Returns the rows changed (0 or 1). */
 export function expireChallenge(code: string, minutes = 1): Promise<number> {
   return withE2eDb((db) =>

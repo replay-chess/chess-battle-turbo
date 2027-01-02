@@ -46,6 +46,9 @@ test.afterEach(async ({ request }) => janitor.clean(request));
 
 const TOURNAMENT_URL = /^\/(api\/)?tournament/;
 
+// friend-full plays with A-D too, in other workers, and a player who is in a game gets no match.
+test.use({ heldLetters: ["A", "B", "C", "D"] });
+
 test.describe("arena: four players, a watcher, results", { tag: ["@p12", "@smoke"] }, () => {
   test(
     "invite → lobby → arena → two games → end → results, with telemetry",

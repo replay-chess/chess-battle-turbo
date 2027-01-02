@@ -631,11 +631,19 @@ async function titleOverlaps(page: Page): Promise<string[]> {
   });
 }
 
-/** An editable seeded tournament (LOBBY) for the edit form's layout; null when the seed has none. */
+/** The LOBBY arenas of the P12 dev seed (packages/db/seed/p12-dev.ts). */
+const SEEDED_LOBBIES = ["sunday-fischer-cup-4yp", "invite-only-duel-7cm", "tal-attack-night-bgp"];
+
+/**
+ * An editable seeded tournament (LOBBY) for the edit form's layout; null when the seed has none. Only the seed's own:
+ * an arena that a spec in another worker has just made starts or is deleted while this one reads it (a 404 instead of
+ * the form; P12 step run locally, 2027-01-02).
+ */
 async function seededLobbySlug(): Promise<string | null> {
   return withE2eDb(async (db) => {
     const rows = await db.$queryRawUnsafe<{ slug: string }[]>(
-      `SELECT slug FROM tournaments WHERE slug IS NOT NULL AND status = 'LOBBY' AND "scheduledStartAt" > now() + interval '15 minutes' ORDER BY "scheduledStartAt" LIMIT 1`,
+      `SELECT slug FROM tournaments WHERE slug = ANY($1) AND status = 'LOBBY' AND "scheduledStartAt" > now() + interval '15 minutes' ORDER BY "scheduledStartAt" LIMIT 1`,
+      SEEDED_LOBBIES,
     );
     return rows[0]?.slug ?? null;
   });

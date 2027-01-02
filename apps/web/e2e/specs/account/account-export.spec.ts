@@ -28,14 +28,28 @@ test.describe("account export", { tag: [P10, "@smoke", "@state:V4SettingsAccount
     await expect(request).toHaveText("Request export");
     await expect(page.getByTestId("account-section")).toContainText("Games as PGN, reviews and settings as JSON");
 
+    // The row's states as the page shows them: the worker can build a small archive before the next look at the page, so
+    // "Preparing…" is read from this log (CI run 53246538382: the download link was there within 250 ms of the click).
+    await page.evaluate(() => {
+      const w = window as unknown as { __exportRow: string[] };
+      w.__exportRow = [];
+      const read = () => {
+        const control = document.querySelector("[data-testid='account-export-request'], [data-testid='account-export-download']");
+        const line = `${control?.getAttribute("data-phase")} | ${document.querySelector("[data-testid='account-section']")?.textContent?.includes("We will email a link within an hour.")}`;
+        if (w.__exportRow.at(-1) !== line) w.__exportRow.push(line);
+      };
+      new MutationObserver(read).observe(document, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ["data-phase"] });
+    });
+
     const [posted] = await Promise.all([
       page.waitForResponse((r) => new URL(r.url()).pathname === "/api/me/export" && r.request().method() === "POST"),
       request.click(),
     ]);
     expect(posted.status()).toBe(202);
     expect(posted.request().headers()["idempotency-key"], "the request carries an Idempotency-Key").toBeTruthy();
-    await expect(page.getByTestId("account-export-request")).toHaveAttribute("data-phase", "busy");
-    await expect(page.getByTestId("account-section")).toContainText("We will email a link within an hour.");
+    await expect
+      .poll(() => page.evaluate(() => (window as unknown as { __exportRow: string[] }).__exportRow), { message: "Preparing…, with the email line", timeout: 15_000 })
+      .toContain("busy | true");
 
     // The worker builds the ZIP; the socket (or the fallback poll) flips the row without a reload.
     const download = page.getByTestId("account-export-download");

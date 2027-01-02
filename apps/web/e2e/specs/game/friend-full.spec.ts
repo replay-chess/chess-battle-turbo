@@ -41,6 +41,12 @@ function mainLine(): { uci: string[]; finalFen: string; lastSan: string } {
 // `@legacy-play`: the legacy /play friend flow (playwright.config.ts leaves it out with play-hub-v3 on, where a friend
 // game is a challenge link: e2e/specs/play/challenge.spec.ts creates, accepts and plays one).
 test.describe("friend game", { tag: p2("@smoke", "@local-only", "@legacy-play") }, () => {
+  // Both tests (and arena.spec.ts) play with these letters, in parallel workers: one at a time. regression: CI run
+  // 53246538382 (webkit-iphone: C and D played the main line in one worker, and the other's create and accept were
+  // refused, "Finish your current game first").
+  // eslint-disable-next-line no-empty-pattern -- Playwright needs a destructuring pattern here
+  test.use({ heldLetters: async ({}, provide, testInfo) => provide(seatLetters(testInfo, ["A", "B"], ["C", "D"])) });
+
   test(
     "create from /play on a legend, join by link, study, ready, first move",
     { tag: gameTags("state", ["waiting", "study", "abort", "their_move"]) },
