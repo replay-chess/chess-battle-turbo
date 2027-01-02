@@ -3,12 +3,14 @@ import { FullConfig } from "@playwright/test";
 import type { PrismaClient } from "@repo/db";
 import { assertFixtureHealth } from "./fixtures/health";
 import { assertLocalE2eDatabases } from "./fixtures/remote-db-guard";
-import { clearReadOnlyTrialLedger, entitleSharedMembers, restoreReadOnlyUsers } from "./scripts/provision-test-users";
+import { POOL_SLOTS_PER_WORKER } from "./fixtures/users";
+import { clearReadOnlyTrialLedger, ensurePoolRows, entitleSharedMembers, restoreReadOnlyUsers } from "./scripts/provision-test-users";
 import { sweepThrowawayUsers } from "./scripts/sweep-throwaway-users";
 
 // Global setup (phase-01 plan §12.0, CT X3/X4):
 // 1. run lock: one E2E run at a time on the shared dev database;
-// 2. re-entitle the shared members A–P (idempotent upsert) and restore the read-only Q and R, rows and Clerk claims;
+// 2. re-entitle the shared members A–P (idempotent upsert), restore the read-only Q and R, rows and Clerk claims, and
+//    create the missing rows of the pool users this run's workers can lease;
 // 3. fixture health: fail clearly when A–P, Q or R drifted;
 // 4. sweep throwaway Clerk users older than 2 h, fail near the Clerk user cap.
 // Escape hatches for local debugging (never in CI): E2E_SKIP_RUN_LOCK=1,
@@ -71,7 +73,7 @@ async function takeRunLock(url: string): Promise<(() => Promise<void>) | null> {
   };
 }
 
-export default async function globalSetup(_config: FullConfig) {
+export default async function globalSetup(config: FullConfig) {
   assertLocalE2eDatabases();
   const letters = "ABCDEFGHIJKLMNOP".split("");
   const required = letters.flatMap((l) => [`E2E_USER_${l}_EMAIL`, `E2E_USER_${l}_PASSWORD`]);
@@ -104,6 +106,8 @@ export default async function globalSetup(_config: FullConfig) {
         // paywall-r-stale-claims, paywall.spec T10: "/home: to the pricing page", got /onboarding).
         await restoreReadOnlyUsers(db);
         await clearReadOnlyTrialLedger(db);
+        const pool = await ensurePoolRows(db, config.workers * POOL_SLOTS_PER_WORKER);
+        if (pool) console.log(`[global-setup] created ${pool} persona pool row(s)`);
       }
       if (process.env.E2E_SKIP_HEALTH !== "1" || ci) {
         const warnings = await assertFixtureHealth(db);

@@ -14,6 +14,17 @@ describe("chunk retry", () => {
     assert.equal(isChunkLoadError(null), false);
   });
 
+  // regression: clerk-chunk-reload (webkit-iphone join-invite, profile-own, account-export: leaving a page while Clerk's
+  // UI loaded brought the visitor back to it).
+  it("another script's chunk is not ours: Clerk's UI from its CDN, by the message or by webpack's `request`", () => {
+    const url = "https://clerk.example.com/npm/@clerk/ui@1.48.0/dist/framework_ui_baa7a3_1.48.0.js";
+    assert.equal(isChunkLoadError(Object.assign(new Error(`Loading chunk 26 failed.\n(error: ${url})`), { name: "ChunkLoadError" })), false);
+    assert.equal(isChunkLoadError(Object.assign(new Error("Loading chunk 26 failed."), { name: "ChunkLoadError", request: url })), false);
+    const ours = "https://www.example.com/_next/static/chunks/26-abc.js?rc-retry=1";
+    assert.equal(isChunkLoadError(Object.assign(new Error(`Loading chunk 26 failed.\n(missing: ${ours})`), { name: "ChunkLoadError", request: ours })), true);
+    assert.equal(isChunkLoadError(Object.assign(new Error("Loading chunk 26 failed."), { name: "ChunkLoadError" })), true, "no file named: ours, as before");
+  });
+
   it("a load that fails twice and then works resolves, after the first two delays", async () => {
     const waits: number[] = [];
     let calls = 0;

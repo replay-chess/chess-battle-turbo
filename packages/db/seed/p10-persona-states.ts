@@ -175,9 +175,13 @@ export const P10_PERSONA_STATES: Readonly<Record<P10PersonaName, P10PersonaState
   "p10-export": {
     ...BASE,
     name: "p10-export",
-    description: "Member with no data export yet (the once-per-24 h export limit starts at 0)",
+    description: "Member with 2 legend practice games and no data export yet (the once-per-24 h export limit starts at 0)",
     states: ["V4SettingsAccount.default"],
     usernamePrefix: "p10e",
+    // games.pgn needs games of this member: without them the archive held only what an earlier persona had left on the
+    // pool user, and nothing on a fresh database (regression: p10-export-no-games).
+    clearGames: true,
+    legendGames: true,
   },
   "p10-notify": {
     ...BASE,

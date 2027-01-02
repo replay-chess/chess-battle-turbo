@@ -39,7 +39,8 @@ describe("PWA_V3 options", () => {
   it("both document routes recover a failed fetch through worker/navigation.ts (self.rcRecoverNavigation), not straight to /offline", async () => {
     for (const r of o.workboxOptions.runtimeCaching.slice(0, 2)) {
       const plugins = (r.options as { plugins?: { handlerDidError?: (ctx: unknown) => Promise<unknown> }[] }).plugins ?? [];
-      assert.deepEqual(plugins, [pwa.RECOVER_NAVIGATION], r.options?.cacheName);
+      assert.equal(plugins[0], pwa.RECOVER_NAVIGATION, r.options?.cacheName);
+      assert.equal(plugins.filter((p) => "handlerDidError" in p).length, 1, "one failure plugin, so next-pwa adds none");
     }
     const g = globalThis as unknown as { self?: unknown };
     const had = "self" in g;
@@ -51,6 +52,45 @@ describe("PWA_V3 options", () => {
       g.self = { fallback: async () => (calls.push("fallback"), "offline") };
       assert.equal(await pwa.RECOVER_NAVIGATION.handlerDidError({ request: {}, error: new TypeError("x") } as never), "offline", "an old worker file: next-pwa's fallback");
       assert.deepEqual(calls, ["recover", "fallback"]);
+    } finally {
+      if (had) g.self = prev;
+      else delete g.self;
+    }
+  });
+
+  // regression: sw-webkit-cancel-deadlock (CI run 53052466359: WebKit `page.goto` hung for 60 s on the admin pages).
+  it("every route that stores a response reads its whole body first on WebKit, and only there", async () => {
+    for (const r of o.workboxOptions.runtimeCaching) {
+      const plugins = (r.options as { plugins?: unknown[] }).plugins ?? [];
+      assert.equal(plugins.includes(pwa.WHOLE_BODY_ON_WEBKIT), r.handler !== "NetworkOnly", r.options?.cacheName);
+    }
+    const SAFARI = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Mobile/15E148 Safari/604.1";
+    const CHROME_IOS = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/140.0.0.0 Mobile/15E148 Safari/604.1";
+    const CHROME = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36";
+    const FIREFOX = "Mozilla/5.0 (X11; Linux x86_64; rv:140.0) Gecko/20100101 Firefox/140.0";
+    const g = globalThis as unknown as { self?: unknown };
+    const had = "self" in g;
+    const prev = g.self;
+    const through = (userAgent: string, response: Response) => {
+      g.self = { navigator: { userAgent } };
+      return pwa.WHOLE_BODY_ON_WEBKIT.fetchDidSucceed({ response } as never) as Promise<Response>;
+    };
+    try {
+      for (const ua of [SAFARI, CHROME_IOS]) {
+        const net = new Response("body{}", { status: 200, headers: { "content-type": "text/css", "x-a": "1" } });
+        const out = await through(ua, net);
+        assert.notEqual(out, net, "a new response over the body in memory");
+        assert.equal(net.bodyUsed, true);
+        assert.deepEqual([out.status, out.headers.get("content-type"), out.headers.get("x-a"), await out.text()], [200, "text/css", "1", "body{}"]);
+        const missing = await through(ua, new Response("no", { status: 404 }));
+        assert.deepEqual([missing.status, await missing.text()], [404, "no"]);
+        for (const same of [new Response(null, { status: 304 }), { type: "opaque", status: 0 } as Response]) assert.equal(await through(ua, same), same);
+      }
+      for (const ua of [CHROME, FIREFOX]) {
+        const net = new Response("x");
+        assert.equal(await through(ua, net), net, "other browsers keep streaming");
+        assert.equal(net.bodyUsed, false);
+      }
     } finally {
       if (had) g.self = prev;
       else delete g.self;

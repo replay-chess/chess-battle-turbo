@@ -108,9 +108,11 @@ for (const v of VARIANTS) {
         await clickReady(page, "account-chesscom-lookup");
         await expect(foundCard).toContainText(`Found ${handle}`, { timeout: 30_000 });
         await tid(page, "account-chesscom-confirm").click();
-        await expect(tid(page, "account-card-chesscom")).toBeVisible({ timeout: 60_000 });
-        expect(linkPosts).toHaveLength(1);
-        await expect(panel(page)).toHaveAttribute("data-state", "syncing");
+        // Waited for, not read at once: the card is on the page before the link too, so nothing else says the POST has left
+        // (regression: connected-link-post-race, webkit-iphone in CI run 53052466359).
+        await expect.poll(() => linkPosts.length, { message: "the confirm sends the link", timeout: 30_000 }).toBe(1);
+        await expect(panel(page)).toHaveAttribute("data-state", "syncing", { timeout: 60_000 });
+        expect(linkPosts, "one link per confirm").toHaveLength(1);
         await expect(toast(page, new RegExp(`Sync finished · ${FIXTURE_IMPORTABLE} new games`))).toBeVisible({ timeout: 180_000 });
         // The fixture account has 3 games the import skips (a parse error, unrated, chess960): the finished run reports
         // them for 24 h, which is the `private_games` board.

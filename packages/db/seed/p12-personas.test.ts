@@ -66,14 +66,14 @@ describe("P12 persona states", () => {
 });
 
 describe("p12TargetRefusal (no real account becomes an admin outside the local database)", () => {
-  it("allows the admin role on pool users 01-04 of a loopback Postgres only", () => {
+  it("allows the admin role on pool users 01-08 of a loopback Postgres only", () => {
     for (let slot = P12_ADMIN_POOL.from; slot <= P12_ADMIN_POOL.to; slot++) {
       for (const host of ["127.0.0.1", "localhost", "::1", "LOCALHOST"]) assert.equal(p12TargetRefusal(admin, slot, host), null, `${slot}@${host}`);
     }
-    assert.match(p12TargetRefusal(admin, 5, "127.0.0.1") ?? "", /pool users 1-4 only/);
-    assert.match(p12TargetRefusal(admin, 0, "127.0.0.1") ?? "", /pool users 1-4 only/);
-    assert.match(p12TargetRefusal(admin, "S", "127.0.0.1") ?? "", /pool users 1-4 only/);
-    assert.match(p12TargetRefusal(admin, 2.5, "127.0.0.1") ?? "", /pool users 1-4 only/);
+    assert.match(p12TargetRefusal(admin, 9, "127.0.0.1") ?? "", /pool users 1-8 only/);
+    assert.match(p12TargetRefusal(admin, 0, "127.0.0.1") ?? "", /pool users 1-8 only/);
+    assert.match(p12TargetRefusal(admin, "S", "127.0.0.1") ?? "", /pool users 1-8 only/);
+    assert.match(p12TargetRefusal(admin, 2.5, "127.0.0.1") ?? "", /pool users 1-8 only/);
   });
 
   it("refuses the admin role on any non-loopback host (the Neon dev endpoint, a CI service name, a LAN address)", () => {

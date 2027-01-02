@@ -3,11 +3,12 @@
 // within 500 ms with 0 requests to /api/me/preferences (BroadcastChannel + the version skip); a second context (another
 // device) follows within 3 s through `prefs:updated` on the user room; offline → "Saved on this device · Couldn't
 // sync" after the retries, online → "SAVED · SYNCED"; a reload shows Walnut from the first frame (no flash: the
-// pre-paint bootstrap), checked at the first animation frame and kept as a screenshot.
+// pre-paint bootstrap), checked at the first animation frame that has page content and kept as a screenshot.
 // Data: pool user leased to `p10-profile`; the PATCHes go through ME-3b into user_settings.
 import { mergeTests } from "@playwright/test";
 import { expect, signIn, test as authTest } from "../../fixtures/auth";
 import { test as leaseTest } from "../../fixtures/lease";
+import { recordSocketEvents } from "../review/_lib/socket-frames";
 import { P10, htmlAttr, openSettings, recordPrefsRequests } from "./_settings";
 
 const test = mergeTests(authTest, leaseTest);
@@ -26,7 +27,11 @@ test.describe("settings sync", { tag: [P10, "@smoke", "@state:V4SettingsBoard.de
     const other = await browser.newContext();
     const phone = await other.newPage();
     await signIn(phone, me.email, "", { landing: "/settings/appearance" });
+    const phoneEvents = recordSocketEvents(phone);
     await openSettings(phone, "/settings/appearance");
+    // `session:hello` follows the join of the member's room. A change made before it reaches no one on this device, and
+    // the 3 s below are for the frame, not for the connection (CI run 53052466359 changed the board too early).
+    await expect.poll(() => phoneEvents.some((e) => e.event === "session:hello"), { message: "the phone's socket is connected", timeout: 60_000 }).toBe(true);
 
     // A sibling tab of the first browser.
     const sibling = await page.context().newPage();
@@ -52,13 +57,16 @@ test.describe("settings sync", { tag: [P10, "@smoke", "@state:V4SettingsBoard.de
     await expect.poll(() => htmlAttr(phone, "data-board-theme"), { timeout: 3_000 }).toBe("sage");
 
     // Reload: the first frame already carries the stored theme (the inline bootstrap ran before paint).
+    // A frame may come before the HTML does (an empty document, nothing to flash): the first one with body content counts.
     await page.addInitScript(() => {
-      requestAnimationFrame(() => {
+      const sample = () => {
+        if (!document.body?.firstElementChild) return void requestAnimationFrame(sample);
         (window as unknown as { __firstFrame: unknown }).__firstFrame = {
           theme: document.documentElement.getAttribute("data-board-theme"),
           dark: document.documentElement.classList.contains("dark"),
         };
-      });
+      };
+      requestAnimationFrame(sample);
     });
     await page.reload({ waitUntil: "commit" });
     await expect.poll(() => page.evaluate(() => (window as unknown as { __firstFrame?: { theme: string } }).__firstFrame?.theme ?? null)).toBe("sage");

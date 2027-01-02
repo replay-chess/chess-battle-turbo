@@ -387,7 +387,7 @@ describe("M12: tournaments and admin schema (Postgres)", { skip: TEST_URL ? fals
 
     await assert.rejects(writeP12Persona(db, email, "p12-admin", { slot: 1, targetHost: "ep-x.us-east-1.aws.neon.tech" }), /local Postgres only/);
     await assert.rejects(writeP12Persona(db, email, "p12-admin", { slot: 18, targetHost: "127.0.0.1" }), /staging seed/);
-    await assert.rejects(writeP12Persona(db, email, "p12-admin", { slot: "S", targetHost: "127.0.0.1" }), /pool users 1-4 only/);
+    await assert.rejects(writeP12Persona(db, email, "p12-admin", { slot: "S", targetHost: "127.0.0.1" }), /pool users 1-8 only/);
     await assert.rejects(writeP12Persona(db, "e2e-playera+clerk_test@chessbattle.dev", "p12-admin", { slot: 1, targetHost: "127.0.0.1" }), /shared e2e user/);
     assert.equal(await role(), "USER", "a refused write changes nothing");
 

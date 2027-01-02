@@ -38,6 +38,30 @@ const NETWORK_ERROR_ON_FAILURE = {
 };
 
 /**
+ * WebKit only: a file's whole body is read before Workbox stores and answers it (fix-r33, sw-webkit-cancel-deadlock).
+ *
+ * Workbox clones every response it stores (`fetchAndCachePut`). A clone of a response that is still loading turns
+ * both copies into streams, and when a navigation cancels such a load WebKit (26.0) deadlocks its service-worker
+ * thread: WebServiceWorkerFetchTaskClient::doCancel holds a lock, ReadableStream::cancel calls didFinish in the same
+ * call, and didFinish waits for that lock. The worker then answers nothing, so every later navigation hangs until the
+ * browser ends the worker (WebKit bug 305769, fixed on its trunk in January 2026). Leaving a page while its files
+ * still load is enough (CI run 53052466359: `page.goto` timed out after 60 s on /admin pages; locally 5 of 24 runs
+ * hung, 0 of 24 with this plugin).
+ *
+ * A body already in memory is cloned without a stream, so there is nothing to cancel. Other browsers keep streaming.
+ * Opaque answers and answers that may have no body pass through. Copied into sw.js as source: no closure.
+ */
+export const WHOLE_BODY_ON_WEBKIT = {
+  fetchDidSucceed: async ({ response }) => {
+    const ua = self.navigator.userAgent;
+    if (!/AppleWebKit\//.test(ua) || /Chrom(?:e|ium)\//.test(ua)) return response;
+    if (response.type === "opaque" || [204, 205, 304].includes(response.status)) return response;
+    const body = await response.blob();
+    return new Response(body, { status: response.status, statusText: response.statusText, headers: response.headers });
+  },
+};
+
+/**
  * Options for `withPWAInit` (@ducanh2912/next-pwa). Off: today's options. WP-E adds the `PWA_V3` branch (§7.6).
  * @param {Record<string, string | undefined>} env
  */
@@ -96,7 +120,7 @@ export function pwaOptions(env = process.env) {
           handler: "CacheFirst",
           options: {
             cacheName: "rc-engine-v18",
-            plugins: [NETWORK_ERROR_ON_FAILURE],
+            plugins: [NETWORK_ERROR_ON_FAILURE, WHOLE_BODY_ON_WEBKIT],
             expiration: { maxEntries: 10 },
             cacheableResponse: { statuses: [0, 200] },
           },
@@ -110,7 +134,7 @@ export function pwaOptions(env = process.env) {
           handler: "CacheFirst",
           options: {
             cacheName: "next-static",
-            plugins: [NETWORK_ERROR_ON_FAILURE],
+            plugins: [NETWORK_ERROR_ON_FAILURE, WHOLE_BODY_ON_WEBKIT],
             expiration: { maxEntries: 200, maxAgeSeconds: 30 * 24 * 60 * 60 },
             cacheableResponse: { statuses: [200] },
           },
@@ -121,7 +145,7 @@ export function pwaOptions(env = process.env) {
           handler: "StaleWhileRevalidate",
           options: {
             cacheName: "next-image",
-            plugins: [NETWORK_ERROR_ON_FAILURE],
+            plugins: [NETWORK_ERROR_ON_FAILURE, WHOLE_BODY_ON_WEBKIT],
             expiration: { maxEntries: 64, maxAgeSeconds: 24 * 60 * 60 },
             cacheableResponse: { statuses: [200] },
           },
@@ -138,7 +162,7 @@ export function pwaOptions(env = process.env) {
           handler: "StaleWhileRevalidate",
           options: {
             cacheName: "static-image-assets",
-            plugins: [NETWORK_ERROR_ON_FAILURE],
+            plugins: [NETWORK_ERROR_ON_FAILURE, WHOLE_BODY_ON_WEBKIT],
             expiration: { maxEntries: 64, maxAgeSeconds: 30 * 24 * 60 * 60 },
             cacheableResponse: { statuses: [200] },
           },
@@ -148,7 +172,7 @@ export function pwaOptions(env = process.env) {
           handler: "CacheFirst",
           options: {
             cacheName: "google-fonts-webfonts",
-            plugins: [NETWORK_ERROR_ON_FAILURE],
+            plugins: [NETWORK_ERROR_ON_FAILURE, WHOLE_BODY_ON_WEBKIT],
             expiration: { maxEntries: 4, maxAgeSeconds: 365 * 24 * 60 * 60 },
             cacheableResponse: { statuses: [0, 200] },
           },
@@ -304,7 +328,7 @@ export function pwaV3Options(env = process.env) {
       cacheName: "rc-public",
       expiration: { maxEntries: 30, maxAgeSeconds: 7 * 24 * 60 * 60 },
       cacheableResponse: { statuses: [200] },
-      plugins: [RECOVER_NAVIGATION],
+      plugins: [RECOVER_NAVIGATION, WHOLE_BODY_ON_WEBKIT],
     },
   };
   const today = pwaOptions({ ...env, NEXT_PUBLIC_PWA_V3: "off" });

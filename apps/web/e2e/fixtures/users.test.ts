@@ -3,6 +3,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
+import { P12_ADMIN_POOL } from "@repo/db/seed/p12-persona-states";
 import {
   MUTATING_HELPERS,
   POOL_SIZE,
@@ -98,6 +99,11 @@ describe("E2E user registry", () => {
     assert.equal(seen.size, POOL_SIZE);
     assert.ok(Math.min(...seen) === 1 && Math.max(...seen) === POOL_SIZE);
     assert.throws(() => poolSlot(workers, 0), /pool exhausted/);
+    // regression: p12-admin-four-workers (CI run 53052466359: "p12-admin runs on pool users 1-4 only (got 5)"): every
+    // slot of CI's 4 workers (playwright.config.ts) may hold the admin persona.
+    for (let w = 0; w < 4; w++) {
+      for (let i = 0; i < POOL_SLOTS_PER_WORKER; i++) assert.ok(poolSlot(w, i) <= P12_ADMIN_POOL.to, `worker ${w} slot ${i}`);
+    }
     assert.throws(() => poolSlot(0, POOL_SLOTS_PER_WORKER), /at most/);
   });
 

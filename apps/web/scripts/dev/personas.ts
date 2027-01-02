@@ -314,7 +314,7 @@ export async function resetPersona(target: string, personaName: string, opts: Re
     await p12Writer.clearP12State(db, email, { log });
     await syncPersonaClaims(db, email, env.clerkKey, now, log);
     // p12-admin's LOCAL ADMIN role is written after the claim sync (it never reaches Clerk); the writer refuses any target
-    // but pool users 01-04 on a loopback Postgres.
+    // but pool users 01-08 on a loopback Postgres.
     if (isP12Persona(persona)) await p12Writer.writeP12Persona(db, email, persona.p12, { slot: p12Slot(email), targetHost: host, log });
     log(`[personas] applied ${persona.name} to ${email}`);
     return { email, persona: persona.name, row, applied: true, refs };
