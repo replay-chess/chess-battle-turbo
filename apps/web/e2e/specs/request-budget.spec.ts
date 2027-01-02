@@ -165,6 +165,9 @@ test.describe("P5 request budgets", { tag: ["@p5"] }, () => {
     await gotoOk(page, "/train");
     await expect(page.locator(ready).first()).toBeVisible({ timeout: 120_000 });
     await expect(page.getByTestId("train-header")).toContainText("Friday");
+    // The hub is visible before the page has hydrated: its own notice read can still be to come, and was then counted
+    // with the next page's (CI run 53246538382: 2 notice reads).
+    await settle(page);
     const patched = await page.evaluate(async () => {
       const r = await fetch("/api/train/prefs", { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ timeZone: "Asia/Calcutta" }) });
       return r.status;
