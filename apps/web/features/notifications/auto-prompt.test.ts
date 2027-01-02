@@ -11,7 +11,7 @@ function kv() {
   return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v) };
 }
 const NOW = Date.parse("2026-12-02T12:00:00Z");
-const env = (over: Partial<AutoPromptEnv> = {}): AutoPromptEnv => ({ hostMounted: true, permission: "default", iosBrowser: false, store: kv(), now: NOW, ...over });
+const env = (over: Partial<AutoPromptEnv> = {}): AutoPromptEnv => ({ hostMounted: true, permission: "default", iosBrowser: false, navigating: false, store: kv(), now: NOW, ...over });
 
 describe("notification prompt: automatic entry points", () => {
   it("needs the host (account-v3) and a browser that can still ask", () => {
@@ -33,6 +33,17 @@ describe("notification prompt: automatic entry points", () => {
     snoozeNotifPrompt(snoozed, NOW);
     assert.equal(autoPromptAllowed("bank_add", env({ store: snoozed, now: NOW + 29 * 86_400_000 })), false);
     assert.equal(autoPromptAllowed("bank_add", env({ store: snoozed, now: NOW + 31 * 86_400_000 })), true);
+  });
+
+  // regression: CI run 53246538382 (weakness/drill.spec): the prompt opened by a bank add cancelled the navigation of
+  // the "Start drill" click, and the member stayed on the page.
+  it("neither automatic moment opens it while an in-app navigation is on its way; the next one does", () => {
+    const store = kv();
+    for (const entry of ["review_complete", "bank_add"] as const) {
+      assert.equal(autoPromptAllowed(entry, env({ store, navigating: true })), false);
+      assert.equal(autoPromptAllowed(entry, env({ store })), true);
+    }
+    assert.equal(autoPromptAllowed("challenge", env({ store, navigating: true })), true, "the member's own click");
   });
 
   it("the challenge click opens it whenever the browser can ask (no once-rule, no snooze)", () => {
