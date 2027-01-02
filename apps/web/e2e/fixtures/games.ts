@@ -18,6 +18,7 @@ import type { PrismaClient } from "@repo/db";
 import { test as authTest, signIn } from "./auth";
 import { ChessBoardHelper } from "./chess-board";
 import { finishGuard, guardContext } from "./console-guard";
+import { dbFixtureUnavailable, holdRunLocks } from "./db";
 import { isEventName } from "@repo/analytics";
 import { auditEvents, expect, matchesProps, test as telemetryTest, type CapturedEvent, type ExpectOptions, type Match, type Telemetry } from "./telemetry";
 import { letterEmail } from "./users";
@@ -61,6 +62,14 @@ type SeatOptions = { viewport?: { width: number; height: number }; kind?: Socket
 type GameFixtures = {
   /** Which socket server the seats talk to (option). */
   socketKind: SocketKind;
+  /**
+   * Letters this test keeps to itself until its seats are closed (option). A test that holds one waits while another
+   * test of the run holds it, before its hooks, its telemetry window and its time start. A player can be in one live
+   * game only, and the workers share the letters: a spec whose players create, accept or are paired into a game holds
+   * them, and so does every other spec that plays with the same letters in the same CI step.
+   */
+  heldLetters: readonly string[];
+  _heldLetters: void;
   seat: (letter: string, opts?: SeatOptions) => Promise<Seat>;
   /** `endedMinutesAgo` back-dates the fixture (G-ENDED older than ALREADY_ENDED_AFTER_MS → already_ended). */
   seedGame: (name: FixtureName, white: Seat, black: Seat, opts?: { endedMinutesAgo?: number }) => Promise<{ ref: string; id: bigint }>;
@@ -69,6 +78,9 @@ type GameFixtures = {
 };
 
 type WorkerFixtures = { gameDb: PrismaClient };
+
+/** The longest a test waits for its letters (`heldLetters`). */
+const HOLD_WAIT_MAX_MS = 20 * 60_000;
 
 const INIT_SCRIPT = `(() => {
   if (window.__rcTelemetryInstalled) return;
@@ -252,6 +264,20 @@ export const test = mergeTests(authTest, telemetryTest).extend<GameFixtures, Wor
     { scope: "worker" },
   ],
 
+  heldLetters: [[], { option: true }],
+  // Automatic, so it comes before the hooks; its own timeout, so the wait is not the test's time. A run against a
+  // deployed site has no shared database to lock in (and runs one worker).
+  _heldLetters: [
+    async ({ heldLetters }, provide) => {
+      const release = heldLetters.length && !dbFixtureUnavailable() ? await holdRunLocks(heldLetters) : null;
+      await provide();
+      await release?.();
+    },
+    { auto: true, timeout: HOLD_WAIT_MAX_MS },
+  ],
+  // The telemetry window opens once the letters are held: the events of the test that had them before are not counted.
+  _telemetryRecorder: async ({ _heldLetters: _held, _telemetryRecorder }, provide) => provide(_telemetryRecorder),
+
   seat: async ({ browser, socketKind, allowConsole, consoleGuard, _telemetryRecorder }, provide, testInfo: TestInfo) => {
     const opened: { context: BrowserContext; problems: ReturnType<typeof guardContext> }[] = [];
     const clientEvents: CapturedEvent[] = [];
@@ -283,7 +309,7 @@ export const test = mergeTests(authTest, telemetryTest).extend<GameFixtures, Wor
     }
   },
 
-  seedGame: async ({ gameDb }, provide) => {
+  seedGame: async ({ _heldLetters: _held, gameDb }, provide) => {
     const seeded: bigint[] = [];
     await provide(async (name, white, black, opts = {}) => {
       const w = await resolveFixtureUser(gameDb, white.ref);

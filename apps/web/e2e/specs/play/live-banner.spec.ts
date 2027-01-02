@@ -53,8 +53,10 @@ async function liveGameWithTabs(seat: (l: string) => Promise<Seat>, seedGame: (n
   return { j, k, s, tabs, ref: g.ref };
 }
 
-// The tests share their two members: one after the other (the chromium project runs files fully parallel).
+// The tests share their two members: one after the other (the chromium project runs files fully parallel), and never
+// while queue-match pairs the same two in the play-queue project (CI run 53246538382: each one's clean-up and games broke the other).
 test.describe.configure({ mode: "serial" });
+test.use({ heldLetters: ["B", "C"] });
 
 test.describe("the hub banner follows the game @p9", () => {
   test.beforeEach(async () => {
