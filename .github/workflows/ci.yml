@@ -717,12 +717,12 @@ jobs:
         env:
           E2E_PHASES: "7"
         run: pnpm --filter web exec playwright test --project=chromium --project=webkit-iphone
-      - name: Keep the P5 step's report and results (the P8 step writes the same folders)
+      - name: Keep the P7 step's report and results (the P8 step writes the same folders)
         if: success() || failure()
         working-directory: apps/web
         run: |
-          if [ -d playwright-report ]; then mv playwright-report playwright-report-p5; fi
-          if [ -d test-results ]; then mv test-results test-results-p5; fi
+          if [ -d playwright-report ]; then mv playwright-report playwright-report-p7; fi
+          if [ -d test-results ]; then mv test-results test-results-p7; fi
       - name: P8 Learn specs (@p8 on chromium; the @smoke ones on webkit-iphone)
         # phase-08 plan §12.3: every @p8 spec (e2e/specs/learn/**: the public catalogues, redirects, the spoiler spec, the
         # legend practice game, the lessons, the opening drill and deck, the lights-up slots) on the same build and
@@ -731,12 +731,12 @@ jobs:
         env:
           E2E_PHASES: "8"
         run: pnpm --filter web exec playwright test --project=chromium --project=webkit-iphone
-      - name: Keep the P5 step's report and results (the P9 step writes the same folders)
+      - name: Keep the P8 step's report and results (the P9 step writes the same folders)
         if: success() || failure()
         working-directory: apps/web
         run: |
-          if [ -d playwright-report ]; then mv playwright-report playwright-report-p5; fi
-          if [ -d test-results ]; then mv test-results test-results-p5; fi
+          if [ -d playwright-report ]; then mv playwright-report playwright-report-p8; fi
+          if [ -d test-results ]; then mv test-results test-results-p8; fi
       - name: P9 Play hub, queue, challenges, ratings and shared positions (@p9, play-hub-v3 on)
         # phase-09 plan §12.0 X2/X11, §12.4: every @p9 spec on the same build, with the P9 flags on for this step only
         # (the steps above run the earlier phases against the site as it is today: playwright.config.ts leaves @p9 out
@@ -763,12 +763,12 @@ jobs:
         env:
           E2E_PHASES: "10"
         run: pnpm --filter web exec playwright test --project=chromium --project=webkit-iphone
-      - name: Keep the P6 step's report and results (the P11 steps write the same folders)
+      - name: Keep the P10 step's report and results (the P11 steps write the same folders)
         if: success() || failure()
         working-directory: apps/web
         run: |
-          if [ -d playwright-report ]; then mv playwright-report playwright-report-p6; fi
-          if [ -d test-results ]; then mv test-results test-results-p6; fi
+          if [ -d playwright-report ]; then mv playwright-report playwright-report-p10; fi
+          if [ -d test-results ]; then mv test-results test-results-p10; fi
       - name: P11 public site, auth and system screens (@p11 on chromium, @p11 @smoke on webkit-iphone)
         # phase-11 plan §12.3: e2e/specs/{public,auth,system,p11}/** on the same v3 build and servers; Clerk is the
         # development instance (testing token), FAPI errors are stood in at the route, nothing creates a Clerk user (the
@@ -865,9 +865,9 @@ jobs:
             apps/web/playwright-report-smoke/
             apps/web/playwright-report-p5/
             apps/web/playwright-report-p6/
-            apps/web/playwright-report-p5/
-            apps/web/playwright-report-p5/
-            apps/web/playwright-report-p6/
+            apps/web/playwright-report-p7/
+            apps/web/playwright-report-p8/
+            apps/web/playwright-report-p10/
             apps/web/playwright-report-p11/
             apps/web/playwright-report-p9/
             apps/web/playwright-report-p11-sw/
@@ -876,9 +876,9 @@ jobs:
             apps/web/test-results-smoke/results.json
             apps/web/test-results-p5/results.json
             apps/web/test-results-p6/results.json
-            apps/web/test-results-p5/results.json
-            apps/web/test-results-p5/results.json
-            apps/web/test-results-p6/results.json
+            apps/web/test-results-p7/results.json
+            apps/web/test-results-p8/results.json
+            apps/web/test-results-p10/results.json
             apps/web/test-results-p11/results.json
             apps/web/test-results-p9/results.json
             apps/web/test-results-p11-sw/results.json
@@ -900,18 +900,18 @@ jobs:
             apps/web/playwright-report-smoke/
             apps/web/playwright-report-p5/
             apps/web/playwright-report-p6/
-            apps/web/playwright-report-p5/
-            apps/web/playwright-report-p5/
-            apps/web/playwright-report-p6/
+            apps/web/playwright-report-p7/
+            apps/web/playwright-report-p8/
+            apps/web/playwright-report-p10/
             apps/web/playwright-report-p11/
             apps/web/playwright-report-p9/
             apps/web/test-results/
             apps/web/test-results-smoke/
             apps/web/test-results-p5/
             apps/web/test-results-p6/
-            apps/web/test-results-p5/
-            apps/web/test-results-p5/
-            apps/web/test-results-p6/
+            apps/web/test-results-p7/
+            apps/web/test-results-p8/
+            apps/web/test-results-p10/
             apps/web/test-results-p11/
             apps/web/test-results-p9/
           retention-days: 7
