@@ -1,8 +1,8 @@
 // The socket is built after socket.io-client loads on the first hold (phase-04 plan §9.6; FIX-1): handlers registered
 // before that are attached when it is built, and nothing is loaded or connected without a hold.
 import assert from "node:assert/strict";
-import { describe, it } from "node:test";
-import { loadSocketIo, RealtimeConnection } from "./connection";
+import { describe, it, mock } from "node:test";
+import { loadSocketIo, REFUSED_RETRY_EVERY_MS, RealtimeConnection } from "./connection";
 
 const tick = () => new Promise((r) => setTimeout(r, 0));
 
@@ -56,6 +56,45 @@ describe("RealtimeConnection browser online/offline", () => {
       conn.destroy();
       if (!hadWindow) delete g.window;
       if (!hadDocument) delete g.document;
+    }
+  });
+});
+
+describe("RealtimeConnection refused handshake", () => {
+  it("regression: refused-never-retried (P10 settings-sync): after `rate_limited` the page connects again by itself, and stops once nothing holds the socket", async () => {
+    const conn = new RealtimeConnection({ url: "http://127.0.0.1:9", buildId: "test", fetchToken: async () => null });
+    try {
+      const release = conn.acquire("user");
+      await loadSocketIo();
+      await tick();
+      const built = (conn as unknown as { socket: { connect(): unknown; disconnect(): unknown; listeners(e: string): ((err: Error) => void)[] } | null }).socket;
+      assert.ok(built, "built after the load");
+      built.disconnect();
+      let active = false;
+      let connects = 0;
+      Object.defineProperty(built, "active", { get: () => active });
+      built.connect = () => ((active = true), connects++);
+      // What socket.io-client does when the server answers CONNECT_ERROR: the socket turns inactive, then the event.
+      const refuse = () => {
+        active = false;
+        for (const fn of built.listeners("connect_error")) fn(new Error("rate_limited"));
+      };
+      mock.timers.enable({ apis: ["setTimeout"] });
+      refuse();
+      assert.equal(conn.getState(), "reconnecting");
+      assert.equal(connects, 0, "not at once");
+      mock.timers.tick(REFUSED_RETRY_EVERY_MS + 1_000);
+      assert.equal(connects, 1, "tried again");
+      refuse();
+      mock.timers.tick(REFUSED_RETRY_EVERY_MS + 1_000);
+      assert.equal(connects, 2, "and again after another refusal");
+      refuse();
+      release();
+      mock.timers.tick(REFUSED_RETRY_EVERY_MS + 1_000);
+      assert.equal(connects, 2, "nothing holds the socket any more");
+    } finally {
+      mock.timers.reset();
+      conn.destroy();
     }
   });
 });

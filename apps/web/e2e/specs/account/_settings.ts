@@ -35,7 +35,9 @@ export function recordPrefsRequests(page: Page): { method: string; url: string }
  * Tracks the page's socket from now on; the returned wait resolves once the socket of the page's latest document has
  * joined the member's user room. The server sends `session:hello` right after the join (apps/web-socket
  * src/app.ts), and only a socket in the room hears `prefs:updated`: a preference another device saves before
- * that reaches this page at its next load, by design (lib/prefs/sync.ts).
+ * that reaches this page at its next load, by design (lib/prefs/sync.ts). The limit covers a refused handshake: the specs
+ * of this step share a few members, who reach the server's 20 handshakes a minute; the page then tries again until it
+ * is let in (lib/realtime/connection.ts retryRefused).
  */
 export function watchUserRoom(page: Page): () => Promise<void> {
   let joined = false;
@@ -51,5 +53,5 @@ export function watchUserRoom(page: Page): () => Promise<void> {
       if (mine === doc && typeof payload === "string" && parseSocketIoFrame(payload)?.event === "session:hello") joined = true;
     });
   });
-  return () => expect.poll(() => joined, { timeout: 30_000, message: "the page's socket joined the user room (session:hello)" }).toBe(true);
+  return () => expect.poll(() => joined, { timeout: 90_000, message: "the page's socket joined the user room (session:hello)" }).toBe(true);
 }
