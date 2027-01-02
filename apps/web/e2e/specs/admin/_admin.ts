@@ -5,7 +5,7 @@
 // or deleted here, and nothing reaches Clerk's ban/unban (the moderation seam records locally). Every row a spec
 // creates (positions, DB-only report targets, reports) is removed by the spec; seed rows it edits are put back.
 import { mergeTests, type Page } from "@playwright/test";
-import { expect, signIn, test as authTest } from "../../fixtures/auth";
+import { expect, pendingViewerReads, signIn, test as authTest } from "../../fixtures/auth";
 import { withE2eDb } from "../../fixtures/db";
 import { test as leaseTest } from "../../fixtures/lease";
 import { test as telemetryTest } from "../../fixtures/telemetry";
@@ -37,8 +37,14 @@ export async function signInAdmin(
   const me = await leasePersona("p12-admin");
   const row = await userByEmail(me.email);
   expect(row?.role, "p12-admin is a local ADMIN").toBe("ADMIN");
+  const reads = pendingViewerReads(page);
   await signIn(page, me.email, "", { landing });
   await healthRead(page, landing);
+  // UserSync reads the viewer once Clerk has loaded on `landing`, which on a busy machine is later than the quiet moment
+  // signIn waits for: a spec that left the page then cut that read, which WebKit reports as a page error ("…/api/me due
+  // to access control checks.", arena.spec; the same report as regression webkit-signin-late-reads).
+  await page.waitForFunction(() => (window as unknown as { Clerk?: { loaded?: boolean } }).Clerk?.loaded === true, undefined, { timeout: 15_000 }).catch(() => undefined);
+  await reads.settled();
   return { email: me.email, pool: me.pool, id: row!.id, ref: row!.ref, username: row!.username };
 }
 
