@@ -9,7 +9,7 @@ import type { SystemNoticeV1 } from "@repo/contracts/http/system";
 import { ROOM } from "@repo/contracts/socket/rooms";
 import type { QueueStore } from "../../src/queue/store";
 import { applyNotice } from "../../src/system/notice";
-import { cmd, connect, startServer, until, user, waitFor, type User } from "../helpers";
+import { cmd, connect, delay, record, startServer, until, user, waitFor, type User } from "../helpers";
 import { MemoryTournamentStore, SLUG, StubWeb, participant, scheduleItem, startArenaServer, type ArenaServer } from "./support";
 
 const WEB_KEY = randomBytes(32).toString("base64");
@@ -169,6 +169,57 @@ describe("arena search exclusivity, refusals and maintenance (engine on)", () =>
     assert.equal(mirror.row(outsider.ref)?.joinOrder, 3);
     await emit("tournament:player_left", { slug: SLUG, playerRef: outsider.ref, count: 2, at: Date.now() });
     assert.equal(mirror.has(outsider.ref), false, "the leave removed the row");
+  });
+});
+
+describe("find_match and the member's other games", () => {
+  const vera = user("vera_b");
+  const owl = user("knightowl_88");
+  const web = new StubWeb();
+  let server: ArenaServer;
+
+  before(async () => {
+    const now = Date.now();
+    web.items = [scheduleItem({ status: "active", startsAtMs: now - 10 * 60_000, endsAtMs: now + 50 * 60_000 })];
+    const store = new MemoryTournamentStore([participant(vera, { joinOrder: 1 }), participant(owl, { joinOrder: 2 })], 0);
+    server = await startArenaServer({ web, store });
+    await server.handle.arena!.start();
+  });
+  after(async () => {
+    await server.close();
+  });
+
+  // regression: CI run 53246538382 (arena.spec): a friend link nobody had answered kept its creator out of every arena
+  // match for as long as any tab showed it.
+  test("the member's own friend link that nobody has joined does not block; the joined game does", async () => {
+    const link = server.persistence.add(record({ white: vera, black: null }));
+    const waitingTab = await connect(server.url, vera, { r: R });
+    assert.equal((await cmd(waitingTab.socket, "game:join", { ref: link.ref })).ok, true);
+    const arenaTab = await connect(server.url, vera, { r: R });
+    const found = await cmd(arenaTab.socket, "tournament:find_match", { slug: SLUG });
+    assert.equal(found.ok, true, JSON.stringify(found));
+    await cmd(arenaTab.socket, "tournament:cancel_search", { slug: SLUG });
+
+    // The friend joins (the row has both players) and opens the game: now it is a game being played.
+    server.persistence.add(record({ ref: link.ref, white: vera, black: owl }));
+    const friend = await connect(server.url, owl, { r: R });
+    assert.equal((await cmd(friend.socket, "game:join", { ref: link.ref })).ok, true);
+    await delay(2_100); // one find_match per 2 s per user
+    for (const tab of [arenaTab, friend]) {
+      const refused = await cmd(tab.socket, "tournament:find_match", { slug: SLUG });
+      assert.deepEqual([refused.code, refused.gameRef], ["already_in_game", link.ref]);
+    }
+  });
+
+  test("a friend game both have joined blocks before the friend connects", async () => {
+    const rival = user("rival");
+    const game = server.persistence.add(record({ white: rival, black: user("late_friend") }));
+    web.users.set(rival.ref, rival);
+    const tab = await connect(server.url, rival, { r: R });
+    server.handle.arena!.mirrorOf(SLUG)!.applyJoin({ ref: rival.ref, username: null, displayName: "Rival", avatarUrl: null, rating: 1500, joinOrder: 3 });
+    assert.equal((await cmd(tab.socket, "game:join", { ref: game.ref })).ok, true);
+    const refused = await cmd(tab.socket, "tournament:find_match", { slug: SLUG });
+    assert.deepEqual([refused.code, refused.gameRef], ["already_in_game", game.ref]);
   });
 });
 
