@@ -5,7 +5,7 @@
 //   C: a fallback whose engine line does not answer the question says so.
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { historyPairsOf, type HistoryRow } from "./persist.server";
+import { historyPairsOf, isStreamingKeyViolation, type HistoryRow } from "./persist.server";
 import { historyMessages } from "./prompt";
 import { PROMPT_VERSION } from "./prompts/system-v1";
 import { questionNamesOtherMove } from "./ask.server";
@@ -57,5 +57,21 @@ describe("fallback relevance (C)", () => {
   it("a question the line does answer", () => {
     assert.equal(questionNamesOtherMove("What's the plan here?", line), false);
     assert.equal(questionNamesOtherMove("Why Rxa6?", line), false);
+  });
+});
+
+// regression: streaming-key-detail-only. A lost race for the member's one streaming answer reached the client as 500:
+// Prisma reported the 23505 with the detail only, and the check looked for the index's name.
+describe("the streaming key's unique violation, in each form Prisma reports it", () => {
+  const raw = (message: string) => Object.assign(new Error(`Raw query failed. Code: \`23505\`. Message: \`${message}\``), { code: "P2010", meta: { code: "23505", message } });
+  it("by the index's name, and by the detail alone", () => {
+    assert.equal(isStreamingKeyViolation(raw('duplicate key value violates unique constraint "coach_messages_streaming_key"')), true);
+    assert.equal(isStreamingKeyViolation(raw('Key ("userId")=(4299) already exists.')), true);
+  });
+  it("not another key of the table, and not another error", () => {
+    assert.equal(isStreamingKeyViolation(raw('Key ("userId", "clientId")=(4299, abc) already exists.')), false);
+    assert.equal(isStreamingKeyViolation(raw('duplicate key value violates unique constraint "coach_messages_user_client_key"')), false);
+    assert.equal(isStreamingKeyViolation(Object.assign(new Error("Raw query failed. Code: `23503`."), { code: "P2010", meta: { code: "23503", message: "violates foreign key constraint" } })), false);
+    assert.equal(isStreamingKeyViolation(null), false);
   });
 });
