@@ -259,20 +259,60 @@ export async function offerDraw(seat: Seat): Promise<void> {
   await seat.page.getByTestId("offer-draw-menu-item").click();
 }
 
-/** On /t/<slug> (opened unless `navigate: false`): Find Match, and wait for the arena to leave idle. */
+/** The server's refusal of this seat's `tournament:find_match` in the frames received since `mark`, or null. */
+function findMatchRefusal(seat: Seat, mark: number): { code: string; gameRef?: string } | null {
+  const sent = seat.link.sent();
+  for (let i = sent.length - 1; i >= 0; i--) {
+    const id = /^42(\d+)\["tournament:find_match"/.exec(sent[i]!)?.[1];
+    if (!id) continue;
+    const ack = seat.link.framesSince(mark).find((f) => f.startsWith(`43${id}[`));
+    const answer = ack ? (JSON.parse(ack.slice(2 + id.length)) as [{ ok: boolean; code?: string; gameRef?: string }])[0] : null;
+    return answer && !answer.ok ? { code: answer.code ?? "no code", gameRef: answer.gameRef } : null;
+  }
+  return null;
+}
+
+/** "FRIEND WAITING_FOR_OPPONENT, <white> v <black>, created <time>": which game made a player busy. */
+async function describeGame(ref: string): Promise<string> {
+  const rows = await withE2eDb((db) =>
+    db.$queryRawUnsafe<{ line: string }[]>(
+      `SELECT concat_ws(' ', g.mode, g.status || ',', coalesce(w.email, 'nobody'), 'v', coalesce(b.email, 'nobody') || ', created', g."createdAt") AS line
+         FROM games g LEFT JOIN users w ON w.id = g."whitePlayerId" LEFT JOIN users b ON b.id = g."blackPlayerId" WHERE g."referenceId" = $1`,
+      ref,
+    ),
+  ).catch(() => []);
+  return rows[0]?.line ?? "not in the database";
+}
+
+/**
+ * On /t/<slug> (opened unless `navigate: false`): Find Match, and wait for the arena to leave idle. A refused search
+ * fails at once with the server's code and, for `already_in_game`, the game. The refusal is read from the socket's
+ * answer: on `already_in_game` the page leaves for that game, and the arena with its `data-find-refusal` is gone
+ * (CI run 53246538382: the read of that attribute had no timeout and held the test for its whole 19 minutes).
+ */
 export async function findMatch(seat: Seat, slug: string, opts: { navigate?: boolean } = {}): Promise<void> {
   if (opts.navigate !== false) {
     await seat.page.goto(`/t/${slug}`, { waitUntil: "domcontentloaded", timeout: 120_000 });
     await expect(seat.page.getByTestId("arena-screen")).toBeVisible({ timeout: 60_000 });
   }
+  const mark = seat.link.mark();
   await seat.page.getByTestId("find-match").click();
   const screen = seat.page.getByTestId("arena-screen");
+  const attribute = (name: string) => screen.getAttribute(name, { timeout: 1_000 }).catch(() => null);
+  let refused: ReturnType<typeof findMatchRefusal> = null;
   try {
-    await expect(screen).toHaveAttribute("data-state", /searching|matched|in_game/, { timeout: 30_000 });
+    await expect
+      .poll(async () => ((refused = findMatchRefusal(seat, mark)) ? "refused" : await attribute("data-state")), { timeout: 30_000 })
+      .toMatch(/searching|matched|in_game|refused/);
   } catch (err) {
-    // A refused search names itself on the screen (`data-find-refusal`, the ack's code): say which one.
-    const refusal = await screen.getAttribute("data-find-refusal").catch(() => null);
-    throw new Error(`Find Match on ${slug} did not leave idle${refusal ? `: refused with ${refusal}` : " (no refusal code on the screen)"}`, { cause: err });
+    // No answer from the server: a refusal the page made itself (`not_connected`) is on the screen.
+    const code = await attribute("data-find-refusal");
+    throw new Error(`${seat.letter}: Find Match on ${slug} did not leave idle${code ? `: refused with ${code}` : " (no refusal)"}`, { cause: err });
+  }
+  const r = refused as ReturnType<typeof findMatchRefusal>;
+  if (r) {
+    const game = r.gameRef ? ` (${r.gameRef}: ${await describeGame(r.gameRef)})` : "";
+    throw new Error(`${seat.letter}: Find Match on ${slug} was refused with ${r.code}${game}`);
   }
 }
 
