@@ -421,6 +421,15 @@ test.describe("admin tournaments", { tag: [P12] }, () => {
     expect(direct.status()).toBe(403);
     expect((await direct.json()).error).toMatchObject({ code: "reverification_required", message: "Confirm it's you to cancel this tournament." });
 
+    // Clerk's session arrives only after the dialog is open (an action right after the page loads): the dialog waits for
+    // it instead of saying the account cannot confirm (regression: step-up-before-clerk).
+    let clerkMayLoad!: () => void;
+    const dialogOpen = new Promise<void>((resolve) => (clerkMayLoad = resolve));
+    const clerkClient = (url: URL) => url.hostname.endsWith(".clerk.accounts.dev") && url.pathname === "/v1/client";
+    await page.route(clerkClient, async (route) => {
+      await dialogOpen;
+      await route.continue();
+    });
     await openAdmin(page, "/admin/tournaments");
     await rowAction(page, name, "Cancel");
     const dialog = page.getByTestId("cancel-tournament-dialog");
@@ -428,6 +437,7 @@ test.describe("admin tournaments", { tag: [P12] }, () => {
     await dialog.getByRole("button", { name: "Cancel Tournament" }).click();
     const stepUp = page.getByTestId("step-up-dialog");
     await expect(stepUp).toContainText("To cancel this tournament, confirm it's you.", { timeout: 30_000 });
+    clerkMayLoad();
     await expect(stepUp.getByTestId("step-up-prompt")).toContainText("We sent a 6-digit code to", { timeout: 30_000 });
     // Closing it: nothing changed, said in the cancel dialog, which is usable again.
     await stepUp.getByTestId("step-up-cancel").click();

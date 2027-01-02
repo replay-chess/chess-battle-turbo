@@ -83,7 +83,7 @@ function StepUpDialog({
   action: string;
   onClose: () => void;
 }) {
-  const { session } = useSession();
+  const { isLoaded, session } = useSession();
   const [stage, setStage] = useState<StepUpStage>("first");
   const [factors, setFactors] = useState<StepUpFactor[] | null>(null);
   const [factor, setFactor] = useState<StepUpFactor | null>(null);
@@ -135,7 +135,8 @@ function StepUpDialog({
     [pick],
   );
 
-  // A new request starts the flow.
+  // A new request starts the flow, once Clerk has loaded: an action taken right after the page opened is refused before
+  // the session arrives, and the dialog then shows "starting" until it does (regression: step-up-before-clerk).
   useEffect(() => {
     if (!request) return;
     settled.current = false;
@@ -144,6 +145,7 @@ function StepUpDialog({
     setChoosing(false);
     setError(null);
     setValue("");
+    if (!isLoaded) return;
     if (!s) {
       setFactors([]);
       setError(C.noFactor);
@@ -165,8 +167,8 @@ function StepUpDialog({
     return () => {
       alive = false;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per request
-  }, [request]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per request, when Clerk is ready
+  }, [request, isLoaded]);
 
   const submit = async () => {
     if (!s || !factor || busy) return;
