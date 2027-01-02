@@ -72,10 +72,12 @@ for (const device of ["desktop-1440", "iphone"] as const satisfies readonly Coac
           const shown = new Promise<number>((resolve) => {
             document.addEventListener(
               "click",
-              (click) => {
+              () => {
+                // Not the event's own timeStamp: WebKit gives Playwright's click one from another clock.
+                const clickedAt = performance.now();
                 const look = () => {
                   const el = document.querySelectorAll('[data-testid="coach-bubble"]')[bubbleIndex]?.querySelector('[data-testid="coach-sentence"]');
-                  if (el && el.getBoundingClientRect().height > 0) resolve(performance.now() - click.timeStamp);
+                  if (el && el.getBoundingClientRect().height > 0) resolve(performance.now() - clickedAt);
                   else requestAnimationFrame(look);
                 };
                 requestAnimationFrame(look);
@@ -89,6 +91,7 @@ for (const device of ["desktop-1440", "iphone"] as const satisfies readonly Coac
         await expect(page.getByTestId("coach-bubble").nth(before).getByTestId("coach-sentence").first()).toBeVisible({ timeout: 10_000 });
         const firstSentenceMs = await firstSentence.evaluate((h) => h.shown);
         test.info().annotations.push({ type: "first-sentence-ms", description: String(Math.round(firstSentenceMs)) });
+        expect(firstSentenceMs, "a measured duration").toBeGreaterThan(0);
         const bubble = await settled(page, before + 1);
         await expect(bubble).toHaveAttribute("data-status", "complete");
         await expect(bubble).toHaveAttribute("data-verified", "");
